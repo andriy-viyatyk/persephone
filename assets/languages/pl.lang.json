@@ -1703,7 +1703,7 @@
     "settings.defaultProfile": "Domyślny",
     "settings.defaultThemeApplyFailed": "Nie udało się zastosować motywu.",
     "settings.defaultThemeQuickAria": "Motyw {slot}: {name}",
-    "settings.deleteProfileConfirmation": "Usunąć profil „{name}”? Wszystkie dane przeglądania (pliki cookie, pamięć i pamięć podręczna) tego profilu zostaną trwale usunięte.",
+    "settings.deleteProfileConfirmation": "Usunąć profil „{name}”? Jego otwarte strony zostaną zatrzymane, a niezapisane dane wpisane na nich zostaną utracone. Wszystkie dane przeglądania (pliki cookie, pamięć i pamięć podręczna) tego profilu zostaną trwale usunięte.",
     "settings.deleteProfileTitle": "Usuwanie profilu",
     "settings.editorBehaviorDescription": "Domyślne zawijanie wierszy dla nowych stron edytora tekstu. Istniejące strony zachowują własne zapisane ustawienie.",
     "settings.editorBehaviorTitle": "Zachowanie edytora",
@@ -2554,7 +2554,26 @@
     "api.dataFileSaveFailed": "Nie udało się zapisać pliku {file}: {error}",
     "api.settingsInvalidAtStart": "Plik ustawień zawiera błąd w wierszu {line}, kolumnie {column}: {error}. Używane są ustawienia domyślne. Twój plik zachowano jako {copy}.",
     "api.settingsInvalidRunning": "Plik ustawień zawiera błąd w wierszu {line}, kolumnie {column}: {error}. Do czasu jego poprawienia używane są bieżące ustawienia.",
-    "api.settingsKeptAside": "Przed zapisaniem nowego ustawienia plik ustawień z błędem zachowano jako {copy}."
+    "api.settingsKeptAside": "Przed zapisaniem nowego ustawienia plik ustawień z błędem zachowano jako {copy}.",
+    "browser.downloadsLoseQuestion": {
+      "one": "{count} pobieranie z tej strony prywatnej nie jest jeszcze zapisane i zostanie utracone. Kontynuować?",
+      "few": "{count} pobierania z tej strony prywatnej nie są jeszcze zapisane i zostaną utracone. Kontynuować?",
+      "many": "{count} pobierań z tej strony prywatnej nie jest jeszcze zapisanych i zostanie utraconych. Kontynuować?",
+      "other": "{count} pobierania z tej strony prywatnej nie jest jeszcze zapisane i zostanie utracone. Kontynuować?"
+    },
+    "browser.linkRouteUnavailable": "Nie otwarto: łącza nie można otworzyć przez trasę strony, z której pochodzi.",
+    "browser.pageCrashed": "Ta strona uległa awarii.",
+    "browser.pageSourceFailed": "Nie można odczytać źródła strony: {error}",
+    "browser.permissionProtectedContent": "Treści chronione (DRM)",
+    "browser.permissionProtectedContentRequest": "Ta witryna chce odtwarzać treści chronione (DRM). Wybranie „Zezwól” spowoduje ponowne załadowanie strony.",
+    "browser.profileMissing": "Profil przeglądarki „{name}” nie istnieje, dlatego nie załadowano żadnej strony.",
+    "browser.profileMissingHelp": "Dodaj profil ponownie w Ustawieniach → Profile przeglądarki, a następnie ponów próbę.",
+    "browser.settingsNotRead": "Persephone nie może odczytać pliku ustawień, więc ustawienia serwera proxy nie są znane i nie załadowano żadnej strony.",
+    "browser.settingsNotReadHelp": "Zwolnij lub przywróć plik appSettings.json, a następnie ponów próbę. Jeśli uszkodzony plik został odłożony na bok, po ponownym uruchomieniu zostaną użyte ustawienia domyślne.",
+    "editors.notShownRouted": "Nie pokazano: ta zawartość pochodzi ze strony Tor lub strony korzystającej z serwera proxy, a jej wyświetlenie mogłoby użyć Twojego bezpośredniego połączenia.",
+    "editors.sourceSessionEnded": "Nie załadowano: to źródło otwarto w sesji przeglądarki, która już się zakończyła. Otwórz łącze ponownie z jego strony.",
+    "main.downloadsQueueFull": "Pobierania z tej strony czekają już na okno dialogowe zapisywania. Najpierw na nie odpowiedz, a następnie pobierz ten plik ponownie.",
+    "settings.deleteSharedProfileConfirmation": "Usunąć profil „{name}”? Jego otwarte strony zostaną zatrzymane, a niezapisane dane wpisane na nich zostaną utracone. Jego dane przeglądania są współdzielone z innym profilem i zostaną zachowane."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3986,7 +4005,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4782,6 +4801,20 @@
     "api.dataFileSaveFailed": "126f3a44",
     "api.settingsInvalidAtStart": "5b037154",
     "api.settingsInvalidRunning": "b55222c0",
-    "api.settingsKeptAside": "d44a0220"
+    "api.settingsKeptAside": "d44a0220",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

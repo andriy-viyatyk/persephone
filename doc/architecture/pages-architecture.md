@@ -349,34 +349,42 @@ that survives navigation.
 
 ---
 
-### Session-only pages
+### Private and routed pages
 
-A page opened out of an Incognito or Tor page carries `PageModel.sessionPrivacy` (`"user"`, or `"agent"`
-when the source page was opened by an agent). `api/pages/page-session-privacy.ts` owns the rules. The flag
-only tightens (`"user"` wins), is never cleared, and is shown by an icon on the tab.
+A page opened out of a browser page, or out of a page derived from one, carries one record, `PageModel.sourceSession`
+(`shared/source-session.ts`): `privacy` (`"user"` or `"agent"`, from Incognito and Tor) and `route` (`"tor"`,
+`"incognito"`, `"profile:<name>"` or `"unknown"`, from Tor and proxied pages, and from a page whose route is not ready).
+`api/pages/page-source-session.ts` owns the rules. The record only tightens and is never cleared; a value that is not
+understood counts as private and routed. Privacy is shown by an icon on the tab.
 
-Opens take a `sessionOnly` request (on `ILinkData` and the page-creating functions):
+One `sourceSession` field carries it on `ILinkData`, the capability context, page descriptors and the page-creating
+functions:
 
 | Value | Meaning |
 |---|---|
-| `"user"` / `"agent"` | Mark the new page |
+| record | Mark the new page |
 | `false` | Not derived from the focused page |
-| `undefined` | Inherit a session-only focused page's flag while a user action is recent (not for plain local paths or empty documents) |
+| `undefined` | Inherit the focused page's record while a user action is recent (not for plain local paths or empty documents) |
 
-A function that creates a page out of another page passes
-`sessionOnly: pageSessionPrivacy(sourcePage) ?? false`; a creating function resolves the request before its
-first `await` and first write. `linkToLinkData` removes the field, so a stored link cannot set it.
+A function that creates a page out of another passes `pageSourceSession(page) ?? false`, and resolves the request
+before its first `await` and first write. `linkToLinkData` removes the field, so a stored link cannot set it.
 
-What the flag changes:
+**Privacy** (`isSessionOnlyPage`):
 
-- **Disk.** The page is left out of the window state file and recent files. `editorCache.keepInMemory(id)` keeps
-  its editor and content-host cache files in memory, and is called before the editor's first write;
-  `EditorDraftStore` then writes no file for such an id.
+- **Disk.** The page is left out of the window state file and recent files. The `editor-factory.ts` constructors take
+  `sessionOnly` and call `editorCache.keepInMemory` before the first write; `EditorDraftStore` then writes no file.
 - **Tab actions.** No move to another window and no duplicate (`page-tab-state.ts`); there is no quit prompt.
-- **Grouped output.** It goes only into an empty or already session-only page, which is marked first.
-- **Agents.** A `"user"` page is listed as "Private page" and its members refuse with `private-page`; the app
-  window cannot be automated while one is visible. An agent's opens never inherit from the focused page; a
-  board's carry the privacy of the board's own page.
+- **Grouped output.** It goes only into an empty or already private page, which is marked first.
+- **Agents.** A `"user"` page is listed as "Private page" and its members refuse with `private-page`; the app window
+  cannot be automated while one is visible. Dialogs, popup menus and toasts it raises (or raised while it is in front)
+  are marked once (`api/dialogs/agent-visibility.ts`): an agent sees that they exist and their severity, may only cancel
+  a dialog, and cannot use window screen automation while one is on screen.
+
+**Route** (`mayLoadDirectly`): the app loads nothing of the page's content over the direct connection by itself. HTML
+preview and diagrams are not drawn, Markdown and link lists request no remote media, thumbnail or favicon, content is
+not handed to a board or capability provider that could load from it, and an `http(s)` link opens in a browser page on
+the same route or is refused. A destination that the user names for one link is followed. The record of a proxied
+profile's page is saved with the page, so a restart keeps the route.
 
 ## 3. Page Actions Taxonomy
 
@@ -593,7 +601,7 @@ An answer from the target that does not arrive (crash, reload, close) is replace
 
 Main marks every board editor owner in the page descriptor as in transit before the source is asked. The source still disposes its editor models, but owner-scoped jobs and resumable capability sessions are not released by that teardown. After the target accepted, main binds the owners it restored to that window and releases the rest; when the page stays, `rollBack` returns every owner to the source. Closing the target later releases them as usual.
 
-**Unchanged by a move:** pinned-left tabs travel, right-pinned pages, locked board pages and session-only pages do not move, private browser pages move but are never written to disk. A grouped page leaves its group; a restored one is grouped again.
+**Unchanged by a move:** pinned-left tabs travel, right-pinned pages, locked board pages and private derived pages (`sourceSession.privacy`) do not move, private browser pages move but are never written to disk. A grouped page leaves its group; a restored one is grouped again.
 
 **Implementation:** [`page-move.ts`](../../src/main/windows/page-move.ts) (main), [`drag-model.ts`](../../src/main/windows/drag-model.ts) (drag record), [`PageTransfer.ts`](../../src/renderer/api/pages/PageTransfer.ts) (renderer), [`PageTabView.ts`](../../src/renderer/ui/tabs/PageTabView.ts) (drag handlers)
 

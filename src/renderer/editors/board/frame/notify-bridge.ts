@@ -1,4 +1,5 @@
 import type { BoardToHostEvents } from "../../../../ipc/board-bridge/frame-protocol";
+import { isPrivateToUser } from "../../../api/dialogs/agent-visibility";
 import { logRemoteNotify } from "../../../scripting/ai-vision/event-log";
 import type { BoardEditorModel } from "../BoardEditorModel";
 import { boardNotifyLimiter } from "./board-notify-limiter";
@@ -10,7 +11,7 @@ export class NotifyBridge {
     ): void {
         if (typeof message.text !== "string") return;
         const pageId = model.page?.id;
-        if (!pageId) return;
+        if (!pageId || isPrivateToUser(model.page)) return;
         const normalizedText = message.text.replace(/\s+/g, " ").trim();
         if (!normalizedText) return;
         const text = normalizedText.length > 512

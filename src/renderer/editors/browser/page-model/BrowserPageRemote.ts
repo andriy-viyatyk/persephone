@@ -80,6 +80,7 @@ export class BrowserPageRemote {
 
     constructor(private readonly model: BrowserEditor) {
         model.tabReleased.subscribe((tabId) => this.onTabReleased(tabId));
+        model.documentLeft.subscribe((tabId) => this.onNavigation(tabId));
     }
 
     /** The tab's record, created on first write and only for a tab still in `state.tabs` (a late event for a released tab must not recreate it). */
@@ -188,15 +189,13 @@ export class BrowserPageRemote {
         if (!this.disposed) this.changed.send(undefined);
     };
 
-    onNavigation(tabId: string): boolean {
-        const touched = this.hasRegisteredTab(tabId);
+    private onNavigation(tabId: string): void {
         this.clear(tabId);
         const state = this.states.get(tabId);
         if (state) {
             state.pendingShapeComparison = undefined;
             state.liveModelAtLoadStart = undefined;
         }
-        return touched;
     }
 
     onNavigationApplied(touched: boolean, url?: string): void {

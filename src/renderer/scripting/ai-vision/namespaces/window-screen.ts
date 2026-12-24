@@ -17,7 +17,7 @@ whole app-window accessibility tree: the shell plus the active page's visible co
 - Coordinates (clickAt, dragTo, mouse*, wheel) are CSS pixels of the app window's renderer viewport.
 - No navigation, browser tabs, dialog policy, fullPage screenshot or network history; hover does not
   force CSS :hover. consoleMessages and pageErrors read Persephone's renderer records.
-- Refused while a visible page is in Incognito or Tor mode.`;
+- Refused while a visible page is private, or a private page's dialog, menu or toast is on screen.`;
 
 /**
  * The app-window boundary is stricter than the adjacent browser-page boundary: see windowScreenRefusal

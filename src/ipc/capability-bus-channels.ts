@@ -1,4 +1,5 @@
 import type { CapabilityErrorCode as ClientErrorCode, CapabilityMethod } from "../shared/capability-contract";
+import type { SourceSession } from "../shared/source-session";
 
 export interface IntentEnvelope {
     id: string;
@@ -47,8 +48,8 @@ export interface BoundOpenDispatch {
     request: IntentRequest;
     /** Link-handler routing only: the board page main selected in the target window. The renderer revalidates it. */
     pageId?: string;
-    /** Carried to the page this open creates; see `CapabilityInvokeContext.sessionOnly`. */
-    sessionOnly?: "user" | "agent" | false;
+    /** Carried to the page this open creates; see `CapabilityInvokeContext.sourceSession`. */
+    sourceSession?: SourceSession | false;
 }
 
 export interface CapabilityKey { id: string; version: number; provider: string; handlerKey: string }
@@ -65,8 +66,8 @@ export interface CapabilityInvokeContext {
     parentRequestId?: string;
     deadlineMs?: number;
     linkHandler?: boolean;
-    /** "Session only" request of the renderer (see page-session-privacy.ts); main honors it for platform callers. */
-    sessionOnly?: "user" | "agent" | false;
+    /** Privacy and route request of the renderer (see page-source-session.ts); main honors it for platform callers. */
+    sourceSession?: SourceSession | false;
 }
 export type CapabilityProvider = CapabilityKey & { name: string; origin: "board" | "platform"; title?: string; priority: number; accepts?: readonly string[]; representation?: string; methods: Readonly<Record<string, CapabilityMethod>> };
 export interface CapabilityClientInvoke { requestId: string; key: CapabilityKey; method: string; args: unknown[]; filter?: CapabilityClientOptions["filter"]; asAgent?: boolean }

@@ -125,7 +125,7 @@ function walk(node: Root | Element, options: RehypeMarkdownOverridesOptions, ori
         }
 
         // Every element, so no loading attribute depends on a tag list.
-        if (origin === "untrusted") applyUntrustedResourcePolicy(properties, documentUrl);
+        if (origin !== "local") applyUntrustedResourcePolicy(properties, documentUrl, origin);
 
         if (child.tagName === "a") {
             rewriteLinkProperty(child, "href", filePath, wikiRoot);

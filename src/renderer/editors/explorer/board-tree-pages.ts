@@ -3,7 +3,7 @@ import { isBoardOpenTreeRequest } from "../../../shared/board/board-tree-request
 import { isValidBoardTreePath } from "../../../shared/board/board-tree-path";
 import type { PagesModel } from "../../api/pages/PagesModel";
 import { PageModel } from "../../api/pages/PageModel";
-import type { SessionPrivacy } from "../../../shared/browser-agent-access";
+import type { SourceSession } from "../../../shared/source-session";
 import { attachExplorerSync, pageExplorer } from "./page-explorer";
 import type { ExplorerEditor } from "./ExplorerEditorModel";
 import { refreshExplorerTree } from "./explorer-tree-refresh";
@@ -57,8 +57,8 @@ export async function openBoardTreePage(
     pages: PagesModel,
     request: unknown,
     callerRoot: string,
-    /** Privacy of the calling board's page; the new tree page carries it. */
-    sessionOnly?: SessionPrivacy,
+    /** Record of the calling board's page; the new tree page carries it. */
+    sourceSession?: SourceSession,
 ): Promise<void> {
     if (!isBoardOpenTreeRequest(request) || !isValidBoardTreePath(request.rootPath)) {
         throw new Error("Invalid board openTree request.");
@@ -83,7 +83,7 @@ export async function openBoardTreePage(
     };
     const title = request.title ?? `${request.type} — ${request.rootPath}`;
     const page = new PageModel();
-    if (sessionOnly) page.markSessionOnly(sessionOnly);
+    page.markSource(sourceSession);
     let explorer: ExplorerEditor | undefined;
     try {
         explorer = attachExplorerSync(page, { rootPath: request.rootPath, tree, title });
@@ -95,7 +95,7 @@ export async function openBoardTreePage(
     }
 
     // Keep lookup and insertion in one synchronous turn so concurrent opens cannot duplicate pages.
-    pages.lifecycle.addPage(null, page, undefined, { sessionOnly: sessionOnly ?? false });
+    pages.lifecycle.addPage(null, page, undefined, { sourceSession: sourceSession ?? false });
     pages.navigation.showPage(page.id);
     await page.restore.start(async () => explorer?.restore());
 }

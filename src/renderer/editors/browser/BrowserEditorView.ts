@@ -35,21 +35,27 @@ import "../../uikit/Spinner/Spinner.css";
 import "../../uikit/Dot/Dot.css";
 import "../../uikit/Splitter/Splitter.css";
 
-interface ProfileNetworkErrorProps { model: BrowserEditor; error: string; }
+interface ProfileNetworkErrorProps { model: BrowserEditor; error: string; reason?: "missing-profile" | "unread-settings"; }
 
 /** Shown instead of the page's webviews when its profile proxy could not be applied. */
 class ProfileNetworkErrorView extends VanillaView<ProfileNetworkErrorProps> {
+    private readonly heading = createTextElement("", { size: "md" });
     private readonly message = createTextElement("", { size: "sm", color: "light" });
     private readonly retry: ButtonView;
 
     public constructor(props: ProfileNetworkErrorProps) {
         super(props, createPanelElement({ name: "profile-network-error", position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 5, background: "dark", direction: "column", align: "center", gap: "lg", paddingTop: "xxxl" }));
         this.retry = this.child(new ButtonView({ name: "profile-network-retry", children: t("browser.profileNetworkRetry"), onClick: () => { void props.model.retryProfileNetwork(); } }));
-        this.root.append(createTextElement(t("browser.profileNetworkUnavailable"), { size: "md" }), this.message, this.retry.root);
+        this.root.append(this.heading, this.message, this.retry.root);
     }
     protected onMount(): void { this.retry.mount(); this.sync(this.props); }
     protected onUpdate(props: ProfileNetworkErrorProps): void { this.sync(props); }
-    private sync(props: ProfileNetworkErrorProps): void { this.message.textContent = t("browser.profileNetworkRetryHelp", { error: props.error }); }
+    private sync(props: ProfileNetworkErrorProps): void {
+        this.heading.textContent = props.reason ? props.error : t("browser.profileNetworkUnavailable");
+        this.message.textContent = props.reason === "missing-profile" ? t("browser.profileMissingHelp")
+            : props.reason === "unread-settings" ? t("browser.settingsNotReadHelp")
+            : t("browser.profileNetworkRetryHelp", { error: props.error });
+    }
 }
 
 class StaticNodeView extends VanillaView<Record<string, never>> { public constructor(root: HTMLElement) { super({}, root); } }
@@ -199,8 +205,8 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
     }
     private syncNetworkError(state: BrowserEditorState): void {
         if (state.isTor || state.route.status !== "failed") { this.networkView = undefined; this.networkSwap.clear(); return; }
-        const { error } = state.route;
-        let created: ProfileNetworkErrorView | undefined; this.networkSwap.set("network", () => { created = new ProfileNetworkErrorView({ model: this.model, error }); this.networkView = created; return created; }); created?.mount(); this.networkView?.update({ model: this.model, error });
+        const { error, reason } = state.route;
+        let created: ProfileNetworkErrorView | undefined; this.networkSwap.set("network", () => { created = new ProfileNetworkErrorView({ model: this.model, error, reason }); this.networkView = created; return created; }); created?.mount(); this.networkView?.update({ model: this.model, error, reason });
     }
     private syncClick(state: BrowserEditorState): void {
         if (!state.popupOpen) { this.clickSwap.clear(); return; }

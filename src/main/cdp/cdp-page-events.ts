@@ -286,6 +286,8 @@ export async function resolvePageEventsTarget(
 
 async function pageEventsForTarget(key: string, target: PageEventsTarget): Promise<PageEventState> {
     const { webContents: wc, cdp, sessionId, ownerId } = target;
+    // A crashed page answers nothing; its history stays readable and a reload can still be armed.
+    if (!target.isBoard && wc.isCrashed()) return pageEventState(key, target);
     if (!target.isBoard && key !== APP_WINDOW_CDP_KEY) await ensureNetworkCollector(key, wc, cdp);
     const state = pageEventState(key, target);
     // A board's history lives as long as its editor, through frame reloads and window moves.

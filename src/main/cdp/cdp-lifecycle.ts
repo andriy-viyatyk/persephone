@@ -64,7 +64,7 @@ export function createCdpLifecycleMethods(
                 try { target.attach(target.registration.host); return true; } catch { return false; }
             }
             const wc = target.webContents;
-            if (!wc || wc.isDestroyed()) return false;
+            if (!wc || wc.isDestroyed() || wc.isCrashed()) return false;
             if (options?.aiVisionBinding === true && !onAiVisionSignal) return false;
             try {
                 target.attach(wc);

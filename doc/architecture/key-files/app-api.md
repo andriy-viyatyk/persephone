@@ -25,6 +25,7 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | Dialog/popper data and model contracts | `/src/renderer/api/dialogs/dialog-types.ts` |
 | Dialog/popper view registry | `/src/renderer/api/dialogs/dialog-view-registry.ts` |
 | Dialog/popper state and the one end of a dialog or popper (first close wins, `model.dispose()`, then the promise settles); `isModalOpen` / `isPageAutoFocusBlocked` | `/src/renderer/api/dialogs/dialogs-state.ts` |
+| Which dialogs, popup menus and toasts an agent may not read (those of a user's private page) | `/src/renderer/api/dialogs/agent-visibility.ts` |
 | av-grid context menu shown through the app popup menu | `/src/renderer/api/dialogs/grid-context-menu.ts` |
 | Namespace collision dialog model (non-blocking advisory at board registration; Register-anyway / Cancel) | `/src/renderer/api/dialogs/NamespaceCollisionDialog.ts` |
 | Open URL dialog model | `/src/renderer/api/dialogs/OpenUrlDialog.ts` |

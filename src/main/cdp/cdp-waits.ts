@@ -1,6 +1,8 @@
 import type { WebContents } from "electron";
 import type { BrowserResponsePattern, BrowserResponseResult, BrowserResponseWaitOptions } from "../../ipc/browser-ipc";
 import { APP_WINDOW_CDP_KEY } from "../../ipc/api-types";
+import { PAGE_CRASHED_MESSAGE } from "../../shared/browser-page-globals";
+import { onWebContentsGone } from "../ipc/webcontents-lifetime";
 import { boardFrameRegistry } from "../board-host/BoardFrameRegistry";
 import { errMessage, isRecord } from "../../shared/utils";
 import { AUTOMATION_TIMEOUTS, NETWORK_IDLE_QUIET_MS, clampAutomationTimeout } from "../../shared/automation-timeouts";
@@ -48,6 +50,7 @@ export async function armResponseWait(
     const board = target.kind === "board" ? target.registration : undefined;
     const wc = target.webContents;
     if (!wc || wc.isDestroyed()) throw new Error("WebContents not found or destroyed");
+    if (wc.isCrashed()) throw new Error(PAGE_CRASHED_MESSAGE);
     const cdp = target.attach(wc);
     const rootSessionId = board ? await resolveBoardSession(board) : undefined;
     if (board && !rootSessionId) throw new Error("Board frame not ready for CDP (still loading?)");
@@ -185,6 +188,7 @@ export async function armNavigationWait(
     const target = resolveRoute();
     const wc = target.kind === "browser" ? target.webContents : undefined;
     if (!wc || wc.isDestroyed()) throw new Error("WebContents not found or destroyed");
+    if (wc.isCrashed()) return armRecoveryWait(key, wc, kind, timeout, urlMatches);
     // The navigation this wait watches starts outside CDP (a webview reload or loadURL), so cdpSend's
     // restore would come after the new document. After a re-attach, re-arm init scripts and routes first (US-2404).
     await restoreBrowserTestTargetState(key, wc, target, resolveBoardSession);
@@ -197,6 +201,7 @@ export async function armNavigationWait(
     // The wait can fail before the caller awaits it.
     promise.catch((): void => undefined);
     let cleanupEvent = () => {};
+    let cleanupCrash = () => {};
     const timer: { id?: ReturnType<typeof setTimeout> } = {};
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
@@ -222,6 +227,7 @@ export async function armNavigationWait(
         if (timer.id) clearTimeout(timer.id);
         if (idleTimer) clearTimeout(idleTimer);
         cleanupEvent();
+        cleanupCrash();
         if (error) fail(error);
         else settle({ url: currentUrl, status: /^(about|data):/i.test(currentUrl) ? null : responseStatus });
     };
@@ -308,6 +314,7 @@ export async function armNavigationWait(
         }
     };
     cleanupEvent = cdp.subscribeCdpEvents(eventHandler);
+    cleanupCrash = onWebContentsGone(wc, () => finish(new Error(PAGE_CRASHED_MESSAGE)), { events: ["render-process-gone"] });
     navigationWaits.set(token, { key, wc, promise, cancel: () => finish(new Error("Navigation wait was cancelled.")) });
     try {
         await cdp.enableDomain("Page");
@@ -339,12 +346,66 @@ export async function armNavigationWait(
         throw error;
     }
     // Armed before maybeFinish can start the idle timer; finish clears both.
-    if (!settled) timer.id = setTimeout(() => finish(new Error(`Timed out waiting for ${kind === "url" ? "URL match" : "navigation"} after ${timeout} ms (timeout ${timeout} ms).`)), timeout);
+    if (!settled) timer.id = setTimeout(() => finish(navigationTimeoutError(kind, timeout)), timeout);
     if (kind === "url" && urlMatches(currentUrl)) {
         committed = true;
         navigationStarted = true;
         maybeFinish();
     }
+    return token;
+}
+
+function navigationTimeoutError(kind: "navigation" | "url", timeout: number): Error {
+    return new Error(`Timed out waiting for ${kind === "url" ? "URL match" : "navigation"} after ${timeout} ms (timeout ${timeout} ms).`);
+}
+
+/**
+ * The wait for a page that has crashed: there is no process to attach to, so it follows the events of the
+ * contents. Every `waitUntil` resolves at load stop.
+ */
+function armRecoveryWait(
+    key: string,
+    wc: WebContents,
+    kind: "navigation" | "url",
+    timeout: number,
+    urlMatches: (url: string) => boolean,
+): string {
+    const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    let settle!: (result: { url: string; status: number | null }) => void;
+    let fail!: (error: Error) => void;
+    const promise = new Promise<{ url: string; status: number | null }>((resolve, reject) => { settle = resolve; fail = reject; });
+    // The wait can fail before the caller awaits it.
+    promise.catch((): void => undefined);
+    let committed: { url: string; status: number | null } | undefined;
+    let settled = false;
+    const onNavigate = (_event: unknown, url: string, httpResponseCode: number): void => {
+        committed = { url, status: httpResponseCode > 0 ? httpResponseCode : null };
+    };
+    const onStopLoading = (): void => {
+        if (committed && urlMatches(committed.url)) finish(undefined, committed);
+    };
+    const onFail = (_event: unknown, errorCode: number, description: string, _url: string, isMainFrame: boolean): void => {
+        if (isMainFrame && errorCode !== -3) finish(new Error(`Main-frame navigation failed: ${description}`));
+    };
+    const stopWatching = onWebContentsGone(wc, () => finish(new Error(PAGE_CRASHED_MESSAGE)),
+        { events: ["render-process-gone", "destroyed"] });
+    const finish = (error?: Error, result?: { url: string; status: number | null }): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        stopWatching();
+        if (!wc.isDestroyed()) {
+            wc.removeListener("did-navigate", onNavigate);
+            wc.removeListener("did-stop-loading", onStopLoading);
+            wc.removeListener("did-fail-provisional-load", onFail);
+        }
+        if (error) fail(error); else if (result) settle(result);
+    };
+    const timer = setTimeout(() => finish(navigationTimeoutError(kind, timeout)), timeout);
+    wc.on("did-navigate", onNavigate);
+    wc.on("did-stop-loading", onStopLoading);
+    wc.on("did-fail-provisional-load", onFail);
+    navigationWaits.set(token, { key, wc, promise, cancel: () => finish(new Error("Navigation wait was cancelled.")) });
     return token;
 }
 

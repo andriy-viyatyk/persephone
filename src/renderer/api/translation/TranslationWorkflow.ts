@@ -5,6 +5,7 @@ import { ui } from "../ui";
 import { t } from "../../../shared/i18n/t";
 import type { TextTranslationProvider, TranslationDescription, TranslationDownloadProgress, TranslationOperation, TranslationPair } from "./TextTranslationProvider";
 import { getTextTranslationProvider } from "./TextTranslationProvider";
+import type { DialogRaiser } from "../dialogs/agent-visibility";
 
 export async function listBrowserTranslationTargets(): Promise<Array<{ value: string; label: string }>> {
     const appTarget = { value: "app", label: t("translation.appLanguage") };
@@ -73,10 +74,11 @@ export async function downloadTranslationRoute(
     onProgress: (progress: { loaded: number; total: number; text: string }) => void,
     setOperation: (operation: TranslationOperation<unknown>) => void,
     isCancelled: () => boolean,
+    raiser?: DialogRaiser,
 ): Promise<boolean> {
     const answer = await ui.confirm(t("translation.downloadConsent", { size: formatBytes(route.missingBytes) }), {
         title, buttons: [t("translation.download"), t("translation.cancel")], defaultButton: t("translation.cancel"),
-    });
+    }, raiser);
     if (answer !== t("translation.download") || isCancelled()) return false;
     const operation = providerClient.download(provider, from, to, scope, (progress: TranslationDownloadProgress) => {
         onProgress({
@@ -95,7 +97,8 @@ export async function downloadTranslationRoute(
         return true;
     } catch (error: unknown) {
         const code = (error as { code?: unknown }).code;
-        if (code !== "cancelled") void ui.notify(t("translation.downloadFailed", { message: errMessage(error, "") }), "warning");
+        if (code !== "cancelled") void ui.notify(
+            t("translation.downloadFailed", { message: errMessage(error, "") }), "warning", undefined, raiser);
         return false;
     }
 }

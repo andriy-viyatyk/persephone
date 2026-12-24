@@ -32,6 +32,7 @@ import { VideoStreamSession } from "./VideoStreamSession";
 import type { VideoStreamStartOptions } from "./VideoStreamSession";
 import { ViewPort } from "../base/view-port";
 import type { IAudibleEditor } from "../base/audible-editor";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 interface VideoViewPort {
     mediaElement(): HTMLMediaElement | null;
@@ -105,6 +106,7 @@ export class VideoEditor extends EditorModel<VideoEditorState> implements IAudib
             getPipe: () => this.pipe,
             setPipe: (pipe) => { this.pipe = pipe; },
             getPageId: () => this.page?.id,
+            getRaiser: () => editorRaiser(this),
             getSourceLink: () => this.sourceLink,
             setLoading: (streamUrl) => this.state.update((current) => {
                 current.playerState = "loading";
@@ -298,6 +300,7 @@ export class VideoEditor extends EditorModel<VideoEditorState> implements IAudib
     openInVlc = async () => {
         const { url, format, streamUrl } = this.state.get();
         if (!url) return;
+        const raiser = editorRaiser(this);
 
         try {
             const vlcUrl = format === "m3u8" ? url : streamUrl;
@@ -305,7 +308,7 @@ export class VideoEditor extends EditorModel<VideoEditorState> implements IAudib
             await api.openInVlc(vlcUrl, settings.get("vlc-path"));
         } catch (e: unknown) {
             const message = errMessage(e);
-            ui.textDialog({ title: t("editors.vlcError"), text: message, readOnly: true });
+            ui.textDialog({ title: t("editors.vlcError"), text: message, readOnly: true }, raiser);
         }
     };
 

@@ -388,6 +388,12 @@ export abstract class EditorModel<
         return this.modified;
     }
 
+    /** True when the editor holds something that a close, a move or a restart cannot keep. */
+    get unsavedSessionData(): boolean { return false; }
+
+    /** Asks before that is lost. False: keep it. */
+    confirmSessionLoss(): Promise<boolean> { return Promise.resolve(true); }
+
     /** A value that changes with every new unsaved edit; `modified` alone stays true after "Don't save". */
     unsavedStamp(): unknown {
         return this.contentHost?.state.get().content;

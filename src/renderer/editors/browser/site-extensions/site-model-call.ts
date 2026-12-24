@@ -1,3 +1,4 @@
+import { PAGE_CRASHED_MESSAGE } from "../../../../shared/browser-page-globals";
 import { codedError } from "../../../../shared/coded-error";
 import { fromWireError } from "../../../../shared/wire-error";
 import { errMessage } from "../../../../shared/utils";
@@ -25,6 +26,8 @@ export async function callSiteModelMethod(
     model: BrowserEditor, tabId: string, method: string, args: unknown[], signal: AbortSignal,
 ): Promise<unknown> {
     signal.throwIfAborted();
+    const crashed = (): Error => codedError("page-navigated", PAGE_CRASHED_MESSAGE);
+    if (model.findTab(tabId)?.crashed) throw crashed();
     await ensureTargetReady(model.target, tabId);
     const webview = model.webview.get(tabId);
     if (!webview) throw codedError("page-navigated", "The session page is not available");
@@ -32,10 +35,23 @@ export async function callSiteModelMethod(
         const fail = (): void => reject(signal.reason instanceof Error ? signal.reason : codedError("cancelled", "The call was cancelled"));
         if (signal.aborted) fail(); else signal.addEventListener("abort", fail, { once: true });
     });
-    const reply: unknown = await Promise.race([
-        (webview.executeJavaScript(createCallExposedExpression(method, args)) as Promise<unknown>).catch((error: unknown) => { throw mapExecuteError(error); }),
-        aborted,
-    ]);
+    // `executeJavaScript` stays pending on a crashed page.
+    let stopWatching = (): void => {};
+    const gone = new Promise<never>((_, reject) => {
+        stopWatching = model.documentLeft.subscribe((left) => {
+            if (left === tabId && model.findTab(tabId)?.crashed) reject(crashed());
+        });
+    });
+    let reply: unknown;
+    try {
+        reply = await Promise.race([
+            (webview.executeJavaScript(createCallExposedExpression(method, args)) as Promise<unknown>).catch((error: unknown) => { throw mapExecuteError(error); }),
+            aborted,
+            gone,
+        ]);
+    } finally {
+        stopWatching();
+    }
     const envelope = reply as { ok?: unknown; value?: unknown; error?: unknown } | null;
     if (!envelope || typeof envelope !== "object") throw codedError("script-error", "The page returned an invalid reply");
     if (envelope.ok === true) return envelope.value;

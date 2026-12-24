@@ -11,6 +11,9 @@ import { codedError } from "../../../shared/coded-error";
 import { EditorId } from "../../../shared/editor-ids";
 import { isPrivateBrowserSession, type IBrowserAccessFlags } from "../../../shared/browser-agent-access";
 import { pages } from "../pages";
+import { dialogsState } from "../dialogs/dialogs-state";
+import { getVisibleAppPopupMenu } from "../dialogs/showPopupMenu";
+import { alertsBarModel, visibleAlerts } from "../../uikit/Notification/AlertsBar";
 
 /**
  * Persephone's own window is stricter than a browser page: its snapshot and screenshots include the active private page,
@@ -18,9 +21,17 @@ import { pages } from "../pages";
  * One rule: the AiVision descriptor (`restricted`) and the agent screen's access hook both call it.
  */
 export function windowScreenRefusal(): string | undefined {
+    const onScreen = dialogsState.get().some((dialog) => dialog.hiddenFromAgents)
+        || getVisibleAppPopupMenu()?.hiddenFromAgents
+        || visibleAlerts(alertsBarModel.state.get().alerts).some((alert) => alert.hiddenFromAgents);
+    if (onScreen) {
+        return "Persephone's own window cannot be automated while a dialog, menu or notification of a private page is "
+            + "on screen. Ask the user to answer it (dialogs[i].cancel(), menus[0].close() or ui.alerts.close(key) "
+            + "dismiss it), then retry.";
+    }
     const visiblePages = pages.state.get().pages.filter((page) => pages.query.isPageVisible(page.id));
     for (const page of visiblePages) {
-        if (page.sessionPrivacy === "user") {
+        if (page.sourceSession?.privacy === "user") {
             return "Persephone's own window cannot be automated while a visible page was opened out of a private page. "
                 + "Whole-window snapshots and actions would expose it. Hide that page, then retry.";
         }

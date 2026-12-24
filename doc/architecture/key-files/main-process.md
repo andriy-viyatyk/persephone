@@ -74,6 +74,7 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | Windows virtual desktop enumeration, COM placement/current-desktop probe, and koffi adapter | `/src/main/windows/virtual-desktop-manager.ts` |
 | Voice Typing shortcut and session routing per window, right Ctrl tap, text insertion with clipboard fallback | `/src/main/windows/voice-typing-controller.ts` |
 | Per-WebContents lifecycle subscriptions sharing one native listener per WebContents and event | `/src/main/ipc/webcontents-lifetime.ts` |
+| Reads of a web page that may have crashed: fail at once or when the process goes (`whileAlive`) | `/src/main/ipc/page-crash.ts` |
 | Close handshake of one window (`eBeforeQuit`, its answers, the limits after which a window is destroyed) | `/src/main/windows/window-close.ts` |
 | Window focus order and reveal (focus history) | `/src/main/windows/window-focus-history.ts` |
 | Platform-specific window readiness, position restore and position persistence policy | `/src/main/windows/window-platform-policy.ts` |

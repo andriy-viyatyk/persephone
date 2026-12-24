@@ -27,7 +27,8 @@ export function initBrowserHandlers(): void {
     guardedIpcOn(BrowserChannel.allowPopups, (event, key: string, popupId?: string) => browserPageGuardService.allowPopups(event, key, popupId));
     guardedIpcOn(BrowserChannel.navigationIntent, (event, request: BrowserNavigationIntentRequest) => browserPageGuardService.noteNavigationIntent(event, request));
     guardedIpcOn(BrowserChannel.hardReload, (_event, key: string) => browserService.hardReload(key));
-    guardedIpcHandle(BrowserChannel.clearProfileData, (_event, partition: string) => browserService.clearProfileData(partition));
+    guardedIpcHandle(BrowserChannel.clearProfileData, (_event, partition: string, deleted?: boolean) =>
+        browserService.clearProfileData(partition, deleted === true));
     guardedIpcHandle(BrowserChannel.clearCache, (_event, partition: string) => browserService.clearCache(partition));
     guardedIpcHandle(BrowserChannel.collectDom, (_event, key: string) => browserService.collectDom(key));
     guardedIpcHandle(BrowserChannel.collectLoadedResources, (_event, key: string) => browserService.collectLoadedResources(key));

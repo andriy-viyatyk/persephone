@@ -11,9 +11,9 @@ const open = (event: IpcMainInvokeEvent, partition: string): boolean =>
     openPrivateSession(partition, event.sender, torService.privateSessionEnd(partition));
 
 export function initTorHandlers(): void {
-    guardedIpcHandle(TorChannel.arm, (event, socksPort: number, partition: string) => {
+    guardedIpcHandle(TorChannel.arm, (event, partition: string) => {
         if (!open(event, partition)) throw new Error(ENDED);
-        return torService.armPartition(socksPort, partition);
+        return torService.armPartition(partition);
     });
     guardedIpcHandle(TorChannel.start, (event, torExePath: string, socksPort: number, partition: string) =>
         open(event, partition)

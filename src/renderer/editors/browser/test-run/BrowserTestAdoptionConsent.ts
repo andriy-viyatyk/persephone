@@ -2,6 +2,7 @@ import { api } from "../../../../ipc/renderer/api";
 import { t } from "../../../../shared/i18n/t";
 import { errMessage } from "../../../../shared/utils";
 import { DialogButton, dialogButton } from "../../../api/dialogs/dialog-buttons";
+import { pages } from "../../../api/pages";
 
 export type TestAdoptionAnswer = "granted" | "denied" | "asking";
 
@@ -41,7 +42,7 @@ export class BrowserTestAdoptionConsent {
                 title: t("api.testAccessTitle"),
                 message: t("api.testAccessConfirmation", { title: description.title, host: description.host }),
                 buttons: [dialogButton(DialogButton.yes), dialogButton(DialogButton.no)],
-            });
+            }, pages.query.findPage(pageId));
             this.record(runId, pageId, choice === DialogButton.yes ? "granted" : "denied");
         } catch (error) {
             console.warn("Test access prompt failed: " + errMessage(error));

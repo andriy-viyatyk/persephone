@@ -2,6 +2,7 @@ import { Subscription } from "../../core/state/events";
 import { TGlobalState } from "../../core/state/state";
 import { isFocusInSidebar } from "../../core/utils/focus-utils";
 import type { TDialogModel } from "../../core/state/model";
+import { isHiddenFromAgents } from "./agent-visibility";
 import type { IDialogViewData, IPopperViewData, TPopperModel } from "./dialog-types";
 
 export const dialogsState = new TGlobalState<IDialogViewData[]>([]);
@@ -47,6 +48,7 @@ function settleOnClose<R>(model: TDialogModel<any, R>, remove: () => void): Prom
 
 export async function showDialog<R>(data: DialogRequest<R>): Promise<R | undefined> {
     data.internalId = crypto.randomUUID();
+    data.hiddenFromAgents = isHiddenFromAgents(data.raiser);
     const result = settleOnClose(data.model, () => {
         dialogsState.set((items) => items.filter((item) => item !== data));
         onDialogClosed.send(undefined);
@@ -62,6 +64,7 @@ export async function showPopper<R>(data: PopperRequest<R>): Promise<R | undefin
         if (poppers.includes(data)) popperState.set(poppers.filter((popper) => popper !== data));
     });
     data.model.result = result;
+    data.hiddenFromAgents = isHiddenFromAgents(data.raiser);
     popperState.set((items) => [...items, data]);
     return result;
 }

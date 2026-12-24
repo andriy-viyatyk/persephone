@@ -145,7 +145,7 @@ export class PageHistory {
             if (await isSourceMissing(entry.filePath)) {
                 entries.pop();
                 this.onChanged();
-                ui.notify(t("api.fileNotFound", { name: fpBasename(entry.filePath) }), "error");
+                ui.notify(t("api.fileNotFound", { name: fpBasename(entry.filePath) }), "error", undefined, this.page);
                 return false;
             }
             const source = await pipeForStoredSource(entry.sourceLink, entry.filePath, { unknownScheme: "reject" });
@@ -171,7 +171,7 @@ export class PageHistory {
             ui.notify(t("api.failedToOpenNamedFileWithError", {
                 name: fpBasename(entry.filePath),
                 error: errMessage(error),
-            }), "error");
+            }), "error", undefined, this.page);
             throw error;
         } finally {
             pipe?.dispose();

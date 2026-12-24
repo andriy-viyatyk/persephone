@@ -11,6 +11,7 @@ export const mainCatalog = {
     unsavedChangesCancel: { message: "Cancel" },
     preventMoreDialogs: { message: "Prevent this page from creating additional dialogs" },
     downloadsBlocked: { message: "This page tried to download several files automatically. The extra downloads were blocked; click a download link to download a file." },
+    downloadsQueueFull: { message: "Downloads of this page are already waiting for a Save dialog. Answer those first, then download this file again." },
     downloadPrivateOwnerUnknown: { message: "This private page's download could not be attributed to the page and was cancelled. Try again once the page has loaded." },
     dataResetOpenWindows: { message: "The list of open windows could not be read and was reset. The old file was kept as {copy}" },
     dataResetWindowSession: { message: "The saved tabs of a window could not be read. The file was kept as {copy}" },

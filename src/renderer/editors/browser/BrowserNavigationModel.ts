@@ -7,6 +7,7 @@ import { isLoopbackHost } from "./url-display";
 import { SEARCH_ENGINES, detectSearchEngine, type SearchEngine } from "./search-engines";
 import { DEFAULT_URL, type BrowserTabData } from "./browser-state";
 import type { BrowserEditor } from "./BrowserEditor";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 /** A dotless name with a port and nothing after it is an address from this port on (and for 80, 443).
  *  Below it `word:number` is mostly a search: python:3, node:20, psalm:119, tel:911. */
@@ -80,13 +81,16 @@ export class BrowserNavigationModel {
     };
 
     navigate = (url: string) => {
+        this.model.tor.forgetPendingUrl();
         const normalizedUrl = this.resolveAddressInput(url);
         if (!normalizedUrl) return;
 
         const tab = this.model.activeTab;
         if (!tab) return;
         // With no webview the URL is only kept on the tab; it loads through the route after Retry or Reconnect.
-        if (this.model.state.get().route.status === "failed") ui.notify(t("browser.routeNotReady"), "warning");
+        const { route } = this.model.state.get();
+        if (route.status === "failed") ui.notify(route.reason ? route.error : t("browser.routeNotReady"), "warning",
+            undefined, editorRaiser(this.model));
         this.model.state.update((state) => {
             const active = state.tabs.find((item) => item.id === tab.id);
             if (active) active.homeUrl = normalizedUrl;

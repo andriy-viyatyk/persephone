@@ -5,6 +5,8 @@ import { TextHostEditorModel } from "../base/TextHostEditorModel";
 import { TextFileModel } from "../content-host/TextFileModel";
 import { themeState } from "../../theme/theme-state";
 import { renderMermaid } from "./render-mermaid";
+import { mayLoadDirectly, pageSourceSession } from "../../api/pages/page-source-session";
+import type { InternalCapabilityInvokeOptions } from "../../api/capabilities/CapabilitiesClient";
 import type { IImageExport } from "../base/IImageExport";
 import { rasterToPngBlob } from "../../core/utils/image-raster";
 import { ImageActions } from "../shared/image-actions";
@@ -92,6 +94,11 @@ export class MermaidEditor
 
     focus(): void {
         this.queue.send({ type: "focus" });
+    }
+
+    setPage(page: Parameters<TextHostEditorModel["setPage"]>[0]): void {
+        super.setPage(page);
+        if (page && this._host) this.renderImmediately();
     }
 
     adoptHost(host: TextFileModel): void {
@@ -202,6 +209,17 @@ export class MermaidEditor
     }
 
     private renderRequest(generation: number): void {
+        // Until the page is known its route is not: `setPage` renders.
+        if (!this.page) return;
+        // An image shape in the source can fetch.
+        if (!mayLoadDirectly(this.page)) {
+            this.state.update((s) => {
+                s.svgUrl = "";
+                s.error = t("editors.notShownRouted");
+                s.loading = false;
+            });
+            return;
+        }
         const content = this._host?.state.get().content ?? "";
         const { lightMode, look, layout } = this.state.get();
         void renderMermaid(content, lightMode, { look, layout })
@@ -283,7 +301,9 @@ export class MermaidEditor
         const title = (this.displayTitle || "Mermaid").replace(/\.\w+$/, "") + ".excalidraw";
         let result: DiagramEditResult;
         try {
-            result = await app.capabilities.invoke("diagram.edit", { source, title });
+            const invoke: InternalCapabilityInvokeOptions = { sourceSession: pageSourceSession(this.page) };
+            // With options the call takes the untyped overload.
+            result = await app.capabilities.invoke("diagram.edit", { source, title }, invoke) as DiagramEditResult;
         } catch (error) {
             if (getMissingEditCapabilityMessage(error, "diagram.edit")) throw error;
             throw new Error(`Mermaid preview cannot open the Excalidraw page: ${errMessage(error)}`, { cause: error });
@@ -305,6 +325,7 @@ export class MermaidEditor
     }
 
     private async renderForAction(action: string): Promise<string> {
+        if (!mayLoadDirectly(this.page)) throw new Error(t("editors.notShownRouted"));
         const currentUrl = this.state.get().svgUrl;
         if (currentUrl) return currentUrl;
 

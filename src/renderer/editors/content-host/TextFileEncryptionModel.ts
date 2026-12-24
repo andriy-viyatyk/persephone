@@ -46,7 +46,7 @@ export class TextFileEncryptionModel {
         await this.change(async (now) => {
             switch (documentKind(now.content, now.password)) {
                 case "locked":
-                    ui.notify(t("editors.fileAlreadyEncrypted"), "warning");
+                    this.warn(t("editors.fileAlreadyEncrypted"));
                     return undefined;
                 case "unlocked":
                     return { content: now.content, password, edited: true };
@@ -64,7 +64,7 @@ export class TextFileEncryptionModel {
     encryptWithCurrentPassword = async (): Promise<void> => {
         await this.change(async (now) => {
             if (now.password === undefined) {
-                ui.notify(t("editors.noPasswordSetForEncryption"), "warning");
+                this.warn(t("editors.noPasswordSetForEncryption"));
                 return undefined;
             }
             return {
@@ -95,8 +95,12 @@ export class TextFileEncryptionModel {
     /** A document that was never read must not be encrypted: that would be a new, empty text. */
     private refuseUnread(): boolean {
         if (!this.model.loadError) return false;
-        ui.notify(t("editors.notSavedUnread", { title: this.model.title }), "warning");
+        this.warn(t("editors.notSavedUnread", { title: this.model.title }));
         return true;
+    }
+
+    private warn(message: string): void {
+        void ui.notify(message, "warning", undefined, this.model.page);
     }
 
     showEncryptionDialog = async (message?: string) => {
@@ -106,7 +110,7 @@ export class TextFileEncryptionModel {
         const password = await ui.password({
             mode,
             message: message ?? (mode === "change" ? t("dialogs.passwordChangeNotice") : undefined),
-        });
+        }, this.model.page);
         if (!password) return;
 
         if (mode === "decrypt") {
@@ -149,7 +153,7 @@ export class TextFileEncryptionModel {
                     return true;
                 } catch (error) {
                     if (!isCurrent(now, this.model.state.get())) continue;
-                    ui.notify(errMessage(error, "Unknown encryption error"), "warning");
+                    this.warn(errMessage(error, "Unknown encryption error"));
                     return false;
                 }
             }

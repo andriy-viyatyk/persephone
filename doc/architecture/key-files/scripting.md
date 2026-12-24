@@ -67,6 +67,7 @@ Script execution, script wrappers and facades, `call` nodes and the script type 
 | Script globals and generated execution prefixes | `/src/renderer/scripting/script-globals.ts` |
 | Script origin predicates (`isAgentCaller`, `originOpensAgentPages`, `scriptRunOrigin`) | `/src/renderer/scripting/script-origin.ts` |
 | A script's `ui`: lazy facade, Log View page, console forwarding | `/src/renderer/scripting/script-ui.ts` |
+| A script's `app.ui`: what it raises names the script's page; agents get private toasts without text | `/src/renderer/scripting/api-wrapper/ScriptUiView.ts` |
 | Script library preparation and cache invalidation (re-required modules are removed from both `require.cache` and their parent's `children`) | `/src/renderer/scripting/ScriptLibrary.ts`, `/src/renderer/scripting/library-require.ts`, `/src/renderer/scripting/ScriptContext.ts` |
 | Script execution orchestration and unhandled-rejection window | `/src/renderer/scripting/ScriptRunner.ts` |
 | TypeScript transpilation | `/src/renderer/scripting/transpile.ts` |

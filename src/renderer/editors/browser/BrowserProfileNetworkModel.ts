@@ -1,6 +1,7 @@
 const { ipcRenderer } = require("electron");
 import { settings } from "../../api/settings/settings";
 import type { AppSettingsKey, BrowserProfile } from "../../api/settings/settings-schema";
+import { browserProfiles } from "../../api/browser-profiles";
 import { ui } from "../../api/ui";
 import { BrowserNetworkChannel, proxyLabel } from "../../../ipc/browser-network-ipc";
 import type { BrowserNetwork, BrowserNetworkApplyResult } from "../../../ipc/browser-network-ipc";
@@ -9,6 +10,7 @@ import { t } from "../../../shared/i18n/t";
 import { isWebImageUrl } from "../../../shared/browser-navigation-policy";
 import { closedImageRoute, profileImageRoute, resolveRoutedSrc, torImageRoute } from "../link-editor/routed-src";
 import type { ImageRoute } from "../link-editor/routed-src";
+import type { SourceRoute } from "../../../shared/source-session";
 import { DisposableStore } from "../../../shared/disposable-store";
 import { LatestRequest } from "../../core/utils/latest-request";
 import type { BrowserEditor } from "./BrowserEditor";
@@ -20,8 +22,11 @@ import type { BrowserEditor } from "./BrowserEditor";
  * A malformed proxy entry is passed through rather than read as direct: main
  * rejects it and the page refuses to load, which is the fail-closed outcome for
  * a profile the user meant to proxy.
+ *
+ * `undefined`: the settings are not known or the profile is not in the list, so the page has no route.
  */
-export function resolveProfileNetwork(profileName: string, isIncognito = false): BrowserNetwork {
+export function resolveProfileNetwork(profileName: string, isIncognito = false): BrowserNetwork | undefined {
+    if (!settings.routesKnown || (!isIncognito && !browserProfiles.exists(profileName))) return undefined;
     const network: BrowserNetwork | undefined = isIncognito
         ? settings.get("browser-incognito-network")
         : profileName
@@ -46,8 +51,8 @@ export class BrowserProfileNetworkModel {
     /** Set by the first `armProxy`; from then on the page follows settings edits. */
     private armed = false;
     private disposed = false;
-    /** The network `armProxy` last asked for. */
-    private lastNetwork: BrowserNetwork | undefined;
+    /** Stopped for a missing profile: only Retry resumes, not a settings edit. */
+    private stopped = false;
     /** A superseded attempt writes nothing to the page. */
     private readonly latest = new LatestRequest();
 
@@ -58,20 +63,12 @@ export class BrowserProfileNetworkModel {
                 // Only a page that has been armed follows edits (a failed one too, so
                 // fixing the setting recovers it); one still being created arms itself
                 // with the current value anyway.
-                if (!this.armed) return;
+                if (!this.armed || this.stopped) return;
                 void this.armProxy().catch((err: unknown) => {
                     ui.notify(t("browser.profileNetworkApplyFailed", { error: ipcErrorMessage(err) }), "error");
                 });
             }));
         }
-    }
-
-    /** A deleted profile's open page stays on its last route: with no entry left, the settings would read as "direct". */
-    private desiredNetwork(): BrowserNetwork {
-        const { profileName, isIncognito } = this.model.state.get();
-        const removed = !isIncognito && !!profileName
-            && !settings.get("browser-profiles").some((profile) => profile.name === profileName);
-        return (removed && this.lastNetwork) || resolveProfileNetwork(profileName, isIncognito);
     }
 
     private get applies(): boolean {
@@ -87,8 +84,22 @@ export class BrowserProfileNetworkModel {
     armProxy = async (): Promise<void> => {
         if (this.disposed || !this.applies) return;
         this.armed = true;
-        const network = this.desiredNetwork();
-        this.lastNetwork = network;
+        const { profileName, isIncognito } = this.model.state.get();
+        const network = resolveProfileNetwork(profileName, isIncognito);
+        // Only a missing profile waits for Retry. Unread settings resume by themselves: what is read is the saved route.
+        this.stopped = !network && settings.routesKnown;
+        if (!network) {
+            this.latest.cancel(); // an apply in flight writes nothing
+            this.appliedKey = undefined;
+            this.model.state.update((s) => {
+                s.networkToken = "";
+                s.networkLabel = "";
+                s.route = settings.routesKnown
+                    ? { status: "failed", error: t("browser.profileMissing", { name: profileName }), reason: "missing-profile" }
+                    : { status: "failed", error: t("browser.settingsNotRead"), reason: "unread-settings" };
+            });
+            return;
+        }
         const key = JSON.stringify(network);
         const previousKey = this.appliedKey;
         if (key === previousKey) return;
@@ -120,7 +131,17 @@ export class BrowserProfileNetworkModel {
     /** True when this page's traffic is, or is meant to be, routed: Tor or a proxy. */
     get routed(): boolean {
         const s = this.model.state.get();
-        return s.isTor || !!s.networkLabel || this.desiredNetwork().kind === "proxy";
+        return s.isTor || !!s.networkLabel || resolveProfileNetwork(s.profileName, s.isIncognito)?.kind !== "direct";
+    }
+
+    /**
+     * The route that content taken out of this page must stay on: undefined only for a page known to be direct.
+     */
+    get sourceRoute(): SourceRoute | undefined {
+        const s = this.model.state.get();
+        if (s.isTor) return "tor";
+        if (!this.routed && s.route.status === "ready") return undefined;
+        return s.isIncognito ? "incognito" : `profile:${s.profileName ?? ""}`;
     }
 
     /**

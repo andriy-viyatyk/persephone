@@ -180,4 +180,6 @@ export const editorsCatalog = {
     loadErrorMneme: { message: "Waiting for Mneme to connect.", note: "Shown in place of the editor until Mneme connects. Mneme is a product name and stays unchanged." },
     notSavedUnread: { message: '"{title}" was not saved: its content has not been loaded.', note: "{title} is the tab title." },
     bookmarksUnreadable: { message: "The bookmarks file could not be read: {error}", note: "{error} is the reason." },
+    sourceSessionEnded: { message: "Not loaded: this source was opened through a browser session that has ended. Open the link again from its page.", note: "Load error of a file taken from a proxied, Tor or Incognito browser page." },
+    notShownRouted: { message: "Not shown: this content came from a Tor or proxied page, and showing it could use your direct connection.", note: "Shown in place of a preview or a diagram. Tor is a product name." },
 } satisfies Record<string, EnglishCatalogEntry>;

@@ -12,7 +12,10 @@ import {
     toFileUrl,
     effectivePathOf,
     virtualPipeDescriptor,
+    isRemoteSource,
 } from "./link-utils";
+import { resolveSourceSession } from "../api/pages/page-source-session";
+import { t } from "../../shared/i18n/t";
 
 /** Register the Layer 2 file fallback and the registry-backed scheme dispatcher. */
 export function registerResolvers(): void {
@@ -20,6 +23,13 @@ export function registerResolvers(): void {
     app.events.openLink.subscribe(async (data) => runOpenStep(data, async () => {
         // Link resolution runs after a parser supplies the URL.
         if (isHttpUrl(data.url!)) return;
+
+        // A share or a `file:` URL with a host leaves the machine directly, so routed content cannot open one.
+        if (isRemoteSource(data.url!)
+            && resolveSourceSession(data.sourceSession, false, app.pages.query.focusedPage)?.route) {
+            data.action = { kind: "notice", message: t("browser.linkRouteUnavailable"), level: "warning" };
+            return;
+        }
 
         // Explicit browser intent for a local path → open it in a browser instead of an editor.
         if (data.target === "browser" || data.browserMode) {

@@ -1,3 +1,5 @@
+import type { SourceSession } from "./source-session";
+
 /** Serialized content pipe (provider + persistent transformers + encoding).
  *  Identical shape to today's `IEditorState.pipe`; relocated under
  *  `HostDescriptor` because the pipe is host-owned, not editor-owned. */
@@ -65,7 +67,12 @@ export interface PageDescriptor {
     /** Popover width and height the user chose, in CSS pixels (earlier builds stored fractions of 1 or less, which restore drops). */
     popoverSize?: { width: number; height: number; fullHeight?: boolean };
     modified: boolean;
-    /** Set on a page opened out of a private page. Such a descriptor is never written to the window-state file. */
+    /**
+     * What the page inherited from the page it was opened out of. A descriptor with `privacy` is never written to the
+     * window-state file; a `route` alone is saved.
+     */
+    sourceSession?: SourceSession;
+    /** Legacy, read only: the privacy of a descriptor made by an older build. */
     sessionOnly?: "user" | "agent";
     /** Index of the window this page is being moved to; see `window-state.ts`. */
     movingTo?: number;

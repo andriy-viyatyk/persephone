@@ -194,7 +194,6 @@ export class BrowserTabsModel {
         this.model.state.update((s) => {
             this.activeTabHistory.push(s.activeTabId);
             s.activeTabId = internalTabId;
-            if (this.model.find.state.get().findBarVisible) this.model.find.reset();
         });
         this.syncPageTitle();
         this.model.urlBar.syncFromUrl(tab.url);

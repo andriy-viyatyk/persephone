@@ -1,3 +1,23 @@
+## EPIC-278 — Private pages and guests (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.5 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): BRW2-1 to BRW2-3 with BRW2-B4, B5 and B7 to B9, CORE2-5, SCR2-4
+with SCR2-B4, decision D5, and what EPIC-271 left. What is taken out of a page carries one record, `SourceSession` (privacy and route), through every opener, the
+page and its descriptor; routed content loads nothing directly (`mayLoadDirectly`), its links open on the same route, and a source that was opened through a
+session is never fetched without one. `documentLeft` ends the state of a document; a crashed page says so. The end of a private session is announced once and
+ends its downloads and handles; the user is asked before. Tor refuses protected media and notifications, Incognito asks (`web-permission-rules.ts` and a
+permissions policy header). A missing profile, unread settings and a Tor that is not ready have no route. Dialogs, menus and notifications of a user's private
+page are neutral for agents (`agent-visibility.ts`). Fourteen new messages and one changed in every pack; no bridge change. Epic, plan review and checks by Opus 5.6; plans, code,
+review, documents and translations by Sonnet 5.6. New and rewritten UI tests run one by one, all passed; the full suite has not run on this code.
+[Epic doc](EPIC-278.md).
+
+- [x] US-2585: "session only" is applied where a page's editor is created.
+- [x] US-2586: one record for what a page inherits: privacy and route.
+- [x] US-2587: one "document left" signal per tab; crashed pages; the find bar.
+- [x] US-2588: the end of a private session ends its downloads and handles.
+- [x] US-2589: protected media and notifications in private pages.
+- [x] US-2590: a missing profile and a missing Tor load nothing.
+- [x] US-2591: dialogs and notifications know the page that raised them.
+
 ## EPIC-277 — Trees, links and Git views (code review round two)
 
 Completed 2026-12-24. Roadmap item 1.4 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): EDT2-2 to EDT2-4 with EDT2-B3 to B12, and MAIN2-B3 to

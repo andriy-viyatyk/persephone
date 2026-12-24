@@ -16,6 +16,8 @@ import color from "../../../theme/color";
 import { WindowsIcon } from "../../../theme/language-icons";
 import { createIconElement } from "../../../uikit/shared/slots";
 import { canOpenInPersephone, openInPersephone } from "../../../content/open-in-persephone";
+import { pages } from "../../../api/pages";
+import { pageSourceSession, type SourceSession } from "../../../api/pages/page-source-session";
 import {
     closePopper,
     showPopper,
@@ -24,6 +26,17 @@ import {
 import { TPopperModel } from "../../../api/dialogs/dialog-types";
 import type { DialogViewProps } from "../../../api/dialogs/dialog-view-registry";
 import { registerDialogView } from "../../../api/dialogs/dialog-view-registry";
+
+/** What a file opened from the popup inherits: the owner page's record, or an unknown route for a routed entry. */
+function downloadSource(entry: DownloadEntry, privateOwnerId: string | undefined): SourceSession | undefined {
+    const owner = privateOwnerId ? pageSourceSession(pages.query.findPage(privateOwnerId)) : undefined;
+    if (owner) return owner;
+    if (!privateOwnerId && !entry.routed) return undefined;
+    return {
+        ...(privateOwnerId ? { privacy: "user" as const } : {}),
+        ...(entry.routed ? { route: "unknown" as const } : {}),
+    };
+}
 
 // =============================================================================
 // Module-private model
@@ -262,7 +275,7 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
                     icon: createOpenIconPair(createIconElement("persephone")),
                     onClick: () => {
                         closeDownloadsPopup();
-                        void openInPersephone(savePath, this.privateOwnerId ? "user" : undefined);
+                        void openInPersephone(savePath, downloadSource(entry, this.privateOwnerId));
                     },
                 }));
             }

@@ -1541,7 +1541,7 @@
     "settings.defaultProfile": "既定",
     "settings.defaultThemeApplyFailed": "テーマを適用できませんでした。",
     "settings.defaultThemeQuickAria": "{slot} テーマ: {name}",
-    "settings.deleteProfileConfirmation": "プロファイル「{name}」を削除しますか？このプロファイルの閲覧データ（Cookie、ストレージ、キャッシュ）はすべて完全に削除されます。",
+    "settings.deleteProfileConfirmation": "プロファイル「{name}」を削除しますか？開いているページは停止し、そこで入力した未保存の内容は失われます。このプロファイルの閲覧データ（Cookie、ストレージ、キャッシュ）はすべて完全に削除されます。",
     "settings.deleteProfileTitle": "プロファイルの削除",
     "settings.editorBehaviorDescription": "新しく表示するテキスト エディター ページの既定の折り返し設定。既存のページには、それぞれの保存済み設定が適用されます。",
     "settings.editorBehaviorTitle": "エディターの動作",
@@ -2359,7 +2359,23 @@
     "api.dataFileSaveFailed": "{file} を保存できませんでした: {error}",
     "api.settingsInvalidAtStart": "設定ファイルの {line} 行 {column} 列にエラーがあります: {error}。既定の設定を使用しています。お使いのファイルは {copy} として保存されています。",
     "api.settingsInvalidRunning": "設定ファイルの {line} 行 {column} 列にエラーがあります: {error}。修正されるまで、現在の設定が引き続き使用されます。",
-    "api.settingsKeptAside": "新しい設定を保存する前に、エラーのある設定ファイルを {copy} として保存しました。"
+    "api.settingsKeptAside": "新しい設定を保存する前に、エラーのある設定ファイルを {copy} として保存しました。",
+    "browser.downloadsLoseQuestion": {
+      "other": "このプライベート ページの {count} 件のダウンロードはまだ保存されておらず、失われます。続行しますか？"
+    },
+    "browser.linkRouteUnavailable": "開きませんでした: このリンクは、リンク元ページの経路では開けません。",
+    "browser.pageCrashed": "このページはクラッシュしました。",
+    "browser.pageSourceFailed": "ページのソースを読み取れませんでした: {error}",
+    "browser.permissionProtectedContent": "保護されたコンテンツ (DRM)",
+    "browser.permissionProtectedContentRequest": "このサイトが保護されたコンテンツ (DRM) の再生を求めています。許可するとページが再読み込みされます。",
+    "browser.profileMissing": "ブラウザー プロファイル「{name}」は存在しないため、ページは読み込まれません。",
+    "browser.profileMissingHelp": "[設定] の [ブラウザー プロファイル] でプロファイルを追加し直してから、再試行してください。",
+    "browser.settingsNotRead": "Persephone が設定ファイルを読み取れなかったため、プロキシの設定が不明で、ページは読み込まれません。",
+    "browser.settingsNotReadHelp": "appSettings.json を解放するか復元してから、再試行してください。破損したファイルが退避された場合は、再起動すると既定の設定が使われます。",
+    "editors.notShownRouted": "表示していません: このコンテンツは Tor またはプロキシ経由のページから取得されたもので、表示すると直接接続が使われる可能性があります。",
+    "editors.sourceSessionEnded": "読み込みませんでした: このソースは、すでに終了したブラウザー セッションを通じて開かれたものです。元のページからリンクをもう一度開いてください。",
+    "main.downloadsQueueFull": "このページのダウンロードはすでに保存ダイアログを待っています。先にそれらに応答してから、このファイルをもう一度ダウンロードしてください。",
+    "settings.deleteSharedProfileConfirmation": "プロファイル「{name}」を削除しますか？開いているページは停止し、そこで入力した未保存の内容は失われます。閲覧データは別のプロファイルと共有されているため、保持されます。"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3791,7 +3807,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4587,6 +4603,20 @@
     "api.dataFileSaveFailed": "126f3a44",
     "api.settingsInvalidAtStart": "5b037154",
     "api.settingsInvalidRunning": "b55222c0",
-    "api.settingsKeptAside": "d44a0220"
+    "api.settingsKeptAside": "d44a0220",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

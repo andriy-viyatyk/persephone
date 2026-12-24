@@ -47,6 +47,7 @@ export class PopupBlockedView extends VanillaView<{ model: BrowserEditor; count:
 }
 
 function permissionsText(prompt: BrowserPermissionPrompt): string {
+    if (prompt.permissions[0] === "mediaKeySystem") return t("browser.permissionProtectedContentRequest");
     const names = prompt.permissions.map((permission) => permission === "openExternal"
         ? t(BROWSER_PERMISSION_LABELS.openExternal.prompt, { scheme: prompt.externalScheme || "external" })
         : BROWSER_PERMISSION_LABELS[permission as keyof typeof BROWSER_PERMISSION_LABELS]

@@ -1541,7 +1541,7 @@
     "settings.defaultProfile": "默认",
     "settings.defaultThemeApplyFailed": "无法应用主题。",
     "settings.defaultThemeQuickAria": "{slot}主题：{name}",
-    "settings.deleteProfileConfirmation": "要删除“{name}”配置文件吗？此配置文件的所有浏览数据（Cookie、存储和缓存）都将被永久删除。",
+    "settings.deleteProfileConfirmation": "要删除“{name}”配置文件吗？其打开的页面将停止，页面中未保存的输入将丢失。此配置文件的所有浏览数据（Cookie、存储和缓存）都将被永久删除。",
     "settings.deleteProfileTitle": "删除配置文件",
     "settings.editorBehaviorDescription": "新显示的文本编辑器页面默认使用的自动换行设置。现有页面保留各自已保存的设置。",
     "settings.editorBehaviorTitle": "编辑器行为",
@@ -2359,7 +2359,23 @@
     "api.dataFileSaveFailed": "无法保存 {file}：{error}",
     "api.settingsInvalidAtStart": "设置文件第 {line} 行第 {column} 列有错误：{error}。当前使用默认设置。您的文件已保留为 {copy}。",
     "api.settingsInvalidRunning": "设置文件第 {line} 行第 {column} 列有错误：{error}。在修复之前将继续使用当前设置。",
-    "api.settingsKeptAside": "保存新设置之前，有错误的设置文件已保留为 {copy}。"
+    "api.settingsKeptAside": "保存新设置之前，有错误的设置文件已保留为 {copy}。",
+    "browser.downloadsLoseQuestion": {
+      "other": "此私有页面有 {count} 个下载内容尚未保存，将会丢失。要继续吗？"
+    },
+    "browser.linkRouteUnavailable": "未打开：无法通过链接来源页面的路由打开该链接。",
+    "browser.pageCrashed": "此页面已崩溃。",
+    "browser.pageSourceFailed": "无法读取页面源代码：{error}",
+    "browser.permissionProtectedContent": "受保护内容（DRM）",
+    "browser.permissionProtectedContentRequest": "此网站想要播放受保护内容（DRM）。选择“允许”将重新加载页面。",
+    "browser.profileMissing": "浏览器配置文件“{name}”不存在，因此未加载任何页面。",
+    "browser.profileMissingHelp": "请在“设置”→“浏览器配置文件”中重新添加该配置文件，然后重试。",
+    "browser.settingsNotRead": "Persephone 无法读取其设置文件，因此代理设置未知，未加载任何页面。",
+    "browser.settingsNotReadHelp": "请解除对 appSettings.json 的占用或将其恢复，然后重试。如果损坏的文件已被移到一旁，重启后将使用默认设置。",
+    "editors.notShownRouted": "未显示：此内容来自 Tor 页面或使用代理的页面，显示它可能会使用你的直接连接。",
+    "editors.sourceSessionEnded": "未加载：此来源是通过一个已结束的浏览器会话打开的。请从其页面重新打开链接。",
+    "main.downloadsQueueFull": "此页面的下载已在等待“保存”对话框。请先处理这些对话框，然后重新下载此文件。",
+    "settings.deleteSharedProfileConfirmation": "要删除“{name}”配置文件吗？其打开的页面将停止，页面中未保存的输入将丢失。其浏览数据与另一个配置文件共享，将予以保留。"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3791,7 +3807,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4587,6 +4603,20 @@
     "api.dataFileSaveFailed": "126f3a44",
     "api.settingsInvalidAtStart": "5b037154",
     "api.settingsInvalidRunning": "b55222c0",
-    "api.settingsKeptAside": "d44a0220"
+    "api.settingsKeptAside": "d44a0220",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

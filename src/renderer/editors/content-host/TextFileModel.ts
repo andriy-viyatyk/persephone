@@ -188,7 +188,7 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
     io = new TextFileIOModel(this);
     encryption = new TextFileEncryptionModel(this);
     actions = new TextFileActionsModel(this);
-    script = new ScriptPanelModel();
+    script = new ScriptPanelModel(() => this.page);
 
     // =========================================================================
     // Git repo detection 
@@ -397,7 +397,7 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
             value: this.state.get().title,
             buttons: [DialogButton.rename, DialogButton.cancel],
             selectAll: true,
-        });
+        }, this.page);
         if (inputResult?.button === DialogButton.rename && inputResult.value) {
             await this.renameFile(inputResult.value);
         }

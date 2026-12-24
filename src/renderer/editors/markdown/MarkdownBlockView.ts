@@ -26,6 +26,7 @@ import { rehypeDetailsBody } from "./rehypeDetailsBody";
 import { createRehypeHighlight } from "./rehypeHighlight";
 import { rehypeMarkdownOverrides } from "./rehypeMarkdownOverrides";
 import { createCodeBlockNode, createPreBlockNode } from "./CodeBlock";
+import type { SourceSession } from "../../api/pages/page-source-session";
 import { createMarkdownImageNode } from "./MarkdownImage";
 import { createTableBlockNode } from "./TableBlock";
 import {
@@ -48,6 +49,8 @@ export interface MarkdownBlockProps {
     filePath?: string;
     /** Content origin. Absent: derived from `filePath`; no path is untrusted. */
     origin?: MarkdownOrigin;
+    /** Record of the page the content is on; links opened from the content carry it. */
+    sourceSession?: SourceSession;
     /** Additional CSS class on the root element. */
     className?: string;
     /** Inline style on the root element. */
@@ -158,7 +161,7 @@ function renderNode(
     if (node.tagName === "pre") return createPreBlockNode(node, mermaidLightMode, context);
     if (node.tagName === "table") return createTableBlockNode(node, context);
     if (node.tagName === "img") {
-        const view = createMarkdownImageNode(toDomProperties(node.properties, "html"));
+        const view = createMarkdownImageNode(toDomProperties(node.properties, "html"), () => this.props.sourceSession);
         context.track(view);
         return view.root;
     }
@@ -306,7 +309,7 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
                     const { app } = await import("../../api/app");
                     const { createLinkData } = await import("../../../shared/link-data");
                     await app.events.openRawLink.sendAsync(
-                        createLinkData(href, { sourceId: "markdown-link" }),
+                        createLinkData(href, { sourceId: "markdown-link", sourceSession: this.props.sourceSession }),
                     );
                 },
             });

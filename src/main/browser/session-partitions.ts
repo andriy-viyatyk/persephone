@@ -19,6 +19,11 @@ export function sessionFor(partition: string): Session {
     return ses;
 }
 
+/** The kind of a web page's session. An in-memory session main does not know counts as Tor, the strictest. */
+export function webSessionKind(ses: Session): BrowserPartition["kind"] {
+    return partitions.get(ses)?.kind ?? (ses.isPersistent() ? "profile" : "tor");
+}
+
 /** Undefined for a session that is not a known browser session. */
 export function partitionOf(ses: Session): BrowserPartition | undefined {
     return partitions.get(ses);

@@ -7,7 +7,7 @@ import {
 import { CapabilityError, toCapabilityError } from "../capability-error";
 import { pages } from "../pages";
 import type { PageModel } from "../pages/PageModel";
-import type { SessionPrivacyRequest } from "../pages/page-session-privacy";
+import type { SourceSessionRequest } from "../pages/page-source-session";
 
 export interface BoardCapabilityFrame {
     readonly boardRoot: string;
@@ -24,7 +24,7 @@ type DispatchRoute = {
     readonly registration: CapabilityRegistration;
     readonly request: IntentRequest;
     /** Marks the page when this route opens a new one; an already open page is never marked. */
-    readonly sessionOnly?: SessionPrivacyRequest;
+    readonly sourceSession?: SourceSessionRequest;
     readonly resolve: (value: unknown) => void;
     readonly reject: (error: CapabilityError) => void;
     reservation?: PageReservation;
@@ -88,7 +88,7 @@ class BoardCapabilityDispatcher {
         registration: CapabilityRegistration,
         request: IntentRequest,
         selectedPageId?: string,
-        sessionOnly?: SessionPrivacyRequest,
+        sourceSession?: SourceSessionRequest,
     ): Promise<unknown> {
         const root = boardRootOf(registration);
         if (!root) {
@@ -111,7 +111,7 @@ class BoardCapabilityDispatcher {
         const route: DispatchRoute = {
             registration,
             request,
-            sessionOnly,
+            sourceSession,
             resolve: (value) => settlers.resolve(value),
             reject: (error) => settlers.reject(error),
             active: false,
@@ -177,7 +177,7 @@ class BoardCapabilityDispatcher {
                 reservation.createdPage = true;
                 this.bindPage(reservation, page);
             },
-            opener.sessionOnly,
+            opener.sourceSession,
         ).then((page) => {
             reservation.opening = false;
             if (!page) throw new CapabilityError("handler-closed", "The capability handler page did not open.");

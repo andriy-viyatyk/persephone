@@ -238,6 +238,10 @@ held but not drawn. When the bar is full, an older info, success or warning toas
 persistent is pushed out, and its `notify()` promise resolves `undefined`. Each entry has `key`,
 `type`, `message`, `createdAt` (milliseconds since the Unix epoch), and `visible`.
 
+For an agent, the text of a notification from a private (Incognito or Tor) page of the user is
+replaced, the entry has `hidden: true`, and `closeAll()` keeps it. Your own scripts always see the
+text.
+
 ### count(type?) → `number`
 
 Count all held alerts, optionally filtering by `"info"`, `"success"`, `"warning"`, or `"error"`.

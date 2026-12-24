@@ -15,6 +15,7 @@ import { Readable } from "node:stream";
 import { session } from "electron";
 import type { Session } from "electron";
 import { torService } from "./tor-service";
+import { isEndedPrivateSession, onPrivateSessionEnded } from "../browser/private-session";
 import { errMessage } from "../../shared/utils";
 import { isRedirectStatus, redirectHop } from "../../shared/http-redirect";
 import { BoardGrant } from "../../shared/board/board-grant";
@@ -56,6 +57,25 @@ interface SessionSourceEntry {
 }
 
 const sessionSources = new Map<string, SessionSourceEntry>();
+
+/** One abort signal per session: its running fetches end with it. */
+const sessionEnds = new WeakMap<Session, AbortController>();
+
+function endSignal(ses: Session): AbortSignal {
+    let controller = sessionEnds.get(ses);
+    if (!controller) sessionEnds.set(ses, controller = new AbortController());
+    return controller.signal;
+}
+
+/** A private session ended: its handles are gone and its running fetches stop. */
+function dropSessionSources(ses: Session): void {
+    for (const [handle, entry] of sessionSources) {
+        if (entry.session !== ses) continue;
+        clearTimeout(entry.expiryTimer);
+        sessionSources.delete(handle);
+    }
+    sessionEnds.get(ses)?.abort();
+}
 
 /** Register a private browser session and return its opaque hand-off handle. */
 export function registerSessionSource(
@@ -114,6 +134,7 @@ export function bindSessionSourceToBoard(
 export function registerSessionSrcProtocol(partition: string): void {
     const appSession = session.fromPartition(partition);
     appSession.protocol.handle("session-src", handleSessionSrc);
+    onPrivateSessionEnded(dropSessionSources);
 }
 
 // The renderer fetches this scheme cross-origin. The handle, not the origin, is the capability.
@@ -154,7 +175,8 @@ async function serveSessionSrc(request: Request): Promise<Response> {
     }
 
     const entry = sessionSources.get(handle);
-    if (!entry || entry.expiresAt <= Date.now()) {
+    // A handle registered after its session ended is refused too.
+    if (!entry || entry.expiresAt <= Date.now() || isEndedPrivateSession(entry.session)) {
         if (entry) {
             clearTimeout(entry.expiryTimer);
             sessionSources.delete(handle);
@@ -188,8 +210,10 @@ async function serveSessionSrc(request: Request): Promise<Response> {
                     body,
                     addresses: addresses ?? [],
                     session: entry.session,
+                    signal: endSignal(entry.session),
                 })
                 : await entry.session.fetch(currentUrl, {
+                    signal: endSignal(entry.session),
                     method,
                     headers,
                     ...(body ? { body } : {}),
@@ -227,10 +251,11 @@ interface PinnedSessionFetchOptions {
     body?: ArrayBuffer;
     addresses: BoardNetworkAddress[];
     session: Session;
+    signal: AbortSignal;
 }
 
 async function pinnedSessionFetch(url: string, options: PinnedSessionFetchOptions): Promise<Response> {
-    const { method, body, addresses, session } = options;
+    const { method, body, addresses, session, signal } = options;
     // A per-hop copy: the redirect loop carries its headers into the next hop, and a cookie added
     // for this host must not follow a redirect to another one.
     const headers = new Headers(options.headers);
@@ -255,6 +280,7 @@ async function pinnedSessionFetch(url: string, options: PinnedSessionFetchOption
             method,
             headers: Object.fromEntries(headers),
             agent,
+            signal,
             lookup: pinnedLookup(addresses) as typeof import("node:dns").lookup,
             timeout: 30_000,
             ...(isHttps ? { rejectUnauthorized: true } : {}),

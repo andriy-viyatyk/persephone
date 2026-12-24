@@ -12,7 +12,7 @@ async function openBrowserTab(url: string, profile: BrowserSessionProfile): Prom
         // The session's own URL, not something taken out of the focused page.
         const pageId = await pages.openUrlInBrowserTab(url, {
             ...(options.profileName ? { profileName: options.profileName } : {}),
-            sessionOnly: false,
+            sourceSession: false,
         });
         return { pageId, sameProfile: true };
     }

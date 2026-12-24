@@ -26,7 +26,7 @@ import {
     validateProxyEndpoint,
 } from "../../ipc/browser-network-ipc";
 import type { BrowserNetwork, BrowserNetworkApplyResult, EgressIpInfo } from "../../ipc/browser-network-ipc";
-import { applySessionProxy, lookupGeo, PROXY_LOOPBACK_TOO, setSessionDirect } from "./session-proxy";
+import { applySessionProxy, lookupGeo, PROXY_LOOPBACK_TOO, setSessionDirect, DEAD_PROXY_RULES } from "./session-proxy";
 import { registerSessionSource } from "./session-src-protocol";
 import type { PrivateSessionEnd } from "../browser/private-session";
 import { createRoutedFetchHandler, isHttpUrl } from "./routed-fetch-protocol";
@@ -43,8 +43,6 @@ const TOKEN_RE = /^[a-f0-9]{32}$/;
 const LOOKUP_TIMEOUT_MS = 20_000;
 /** Keyless IP echo, used when no geo provider reports the address. */
 const IP_ECHO_URL = "https://api.ipify.org?format=json";
-/** A proxy that accepts nothing: every request of the session fails, none goes direct. */
-const BLOCKED_PROXY_RULES = "socks5://127.0.0.1:0";
 
 interface ProxiedPartition {
     readonly rules: string;
@@ -67,6 +65,14 @@ class BrowserNetworkService {
             throw new Error(`Not a browser profile partition: ${partition}`);
         }
         return this.changes.run(partition, () => this.applyNow(partition, network));
+    }
+
+    /** The profile was deleted: nothing more leaves its session, and `release` ends before a later `apply` of the partition. */
+    retire(partition: string, release: () => Promise<void>): Promise<void> {
+        return this.changes.run(partition, async () => {
+            await this.refuse(partition);
+            await release();
+        });
     }
 
     /** Call only inside `changes.run(partition, ...)`. */
@@ -126,7 +132,7 @@ class BrowserNetworkService {
         const ses = sessionFor(partition);
         this.setGuestWebRtcPolicy(ses, true);
         try {
-            await applySessionProxy(ses, BLOCKED_PROXY_RULES, PROXY_LOOPBACK_TOO);
+            await applySessionProxy(ses, DEAD_PROXY_RULES, PROXY_LOOPBACK_TOO);
         } catch (err) {
             console.warn(`[browser-network] Could not block a refused session: ${errMessage(err)}`);
         }

@@ -21,6 +21,7 @@ import { showConfirmationDialog } from "./dialogs/ConfirmationDialog";
 import { showInputDialog } from "./dialogs/InputDialog";
 import { showPasswordDialog } from "./dialogs/PasswordDialog";
 import { showTextDialog } from "./dialogs/TextDialog";
+import { isHiddenFromAgents, type DialogRaiser } from "./dialogs/agent-visibility";
 
 export function listAlerts(): IAlert[] {
     const all = alertsBarModel.state.get().alerts;
@@ -62,6 +63,28 @@ const alerts: IAlerts = {
     closeAll: closeAllAlerts,
 };
 
+const HIDDEN_ALERT_MESSAGE = "Notification of a private page (hidden from agents).";
+
+/** `ui.alerts` for agents: the toast of a user's private page keeps its place, not its text. */
+export const agentAlerts: IAlerts = {
+    list: () => {
+        const hidden = new Set(alertsBarModel.state.get().alerts
+            .filter((alert) => alert.hiddenFromAgents).map((alert) => alert.key));
+        return listAlerts().map((alert) => hidden.has(alert.key)
+            ? { ...alert, message: HIDDEN_ALERT_MESSAGE, hidden: true }
+            : alert);
+    },
+    count: countAlerts,
+    close: closeAlert,
+    // Dismissing all does not take away what the agent could not read.
+    closeAll: (type?: NotificationType) => {
+        const readable = alertsBarModel.state.get().alerts
+            .filter((alert) => !alert.hiddenFromAgents && (type === undefined || alert.type === type));
+        readable.forEach((alert) => alert.onClose());
+        return readable.length;
+    },
+};
+
 /** Internal renderer request for a declaration-scoped temporary reveal. */
 export interface IHighlightRevealRequest {
     readonly selector: string;
@@ -85,33 +108,41 @@ declare global {
 class UserInterface implements IUserInterface {
     readonly alerts = alerts;
 
-    async confirm(message: string, options?: IConfirmOptions): Promise<string | null> {
+    // The `raiser` parameters are internal (not in types/ui.d.ts): the page the text comes from.
+    async confirm(message: string, options?: IConfirmOptions, raiser?: DialogRaiser): Promise<string | null> {
         const result = await showConfirmationDialog({
             message,
             ...options,
-        });
+        }, raiser);
         return result ?? null;
     }
 
-    async input(message: string, options?: IInputOptions): Promise<IInputResult | null> {
+    async input(message: string, options?: IInputOptions, raiser?: DialogRaiser): Promise<IInputResult | null> {
         const result = await showInputDialog({
             message,
             ...options,
-        });
+        }, raiser);
         return result ?? null;
     }
 
-    async password(options?: IPasswordOptions): Promise<string | null> {
-        const result = await showPasswordDialog(options);
+    async password(options?: IPasswordOptions, raiser?: DialogRaiser): Promise<string | null> {
+        const result = await showPasswordDialog(options, raiser);
         return result ?? null;
     }
 
-    notify(message: string, type?: NotificationType, options?: INotifyOptions): Promise<string | undefined> {
-        return alertsBarModel.addAlert(message, type ?? "info", options?.persistent === true) as Promise<string | undefined>;
+    notify(
+        message: string,
+        type?: NotificationType,
+        options?: INotifyOptions,
+        raiser?: DialogRaiser,
+    ): Promise<string | undefined> {
+        return alertsBarModel.addAlert(
+            message, type ?? "info", options?.persistent === true, isHiddenFromAgents(raiser),
+        ) as Promise<string | undefined>;
     }
 
-    async textDialog(options: ITextDialogOptions): Promise<ITextDialogResult | null> {
-        const result = await showTextDialog(options);
+    async textDialog(options: ITextDialogOptions, raiser?: DialogRaiser): Promise<ITextDialogResult | null> {
+        const result = await showTextDialog(options, raiser);
         return result ?? null;
     }
 

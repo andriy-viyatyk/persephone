@@ -1721,7 +1721,7 @@
     "settings.defaultProfile": "Numatytasis",
     "settings.defaultThemeApplyFailed": "Nepavyko pritaikyti temos.",
     "settings.defaultThemeQuickAria": "Tema „{slot}“: {name}",
-    "settings.deleteProfileConfirmation": "Panaikinti profilį „{name}“? Visi šio profilio naršymo duomenys (slapukai, saugykla, podėlis) bus panaikinti visam laikui.",
+    "settings.deleteProfileConfirmation": "Panaikinti profilį „{name}“? Atidaryti jo puslapiai bus sustabdyti, o juose neįrašyta įvestis bus prarasta. Visi šio profilio naršymo duomenys (slapukai, saugykla, podėlis) bus panaikinti visam laikui.",
     "settings.deleteProfileTitle": "Panaikinti profilį",
     "settings.editorBehaviorDescription": "Numatytasis žodžių laužymas naujai atveriamiems teksto rengyklės puslapiams. Esami puslapiai išsaugo savo pasirinkimą.",
     "settings.editorBehaviorTitle": "Rengyklės veiksena",
@@ -2554,7 +2554,26 @@
     "editors.notSavedChanged": "„{title}“ neįrašytas: failas diske pakeistas. Spustelėkite, kad pasirinktumėte, ką palikti.",
     "editors.notSavedEncoding": "„{title}“ neįrašytas: jo koduotėje negali būti kai kurių simbolių. Spustelėkite, kad įrašytumėte.",
     "editors.notSavedNeedsSaveAs": "„{title}“ neįrašytas: reikia naudoti „Įrašyti kaip“. Spustelėkite, kad įrašytumėte.",
-    "editors.onDiskTitle": "{title} (diske)"
+    "editors.onDiskTitle": "{title} (diske)",
+    "browser.downloadsLoseQuestion": {
+      "one": "{count} šio privataus puslapio atsisiuntimas dar neįrašytas ir bus prarastas. Tęsti?",
+      "few": "{count} šio privataus puslapio atsisiuntimai dar neįrašyti ir bus prarasti. Tęsti?",
+      "many": "{count} šio privataus puslapio atsisiuntimo dar neįrašyta ir bus prarasta. Tęsti?",
+      "other": "{count} šio privataus puslapio atsisiuntimų dar neįrašyta ir bus prarasta. Tęsti?"
+    },
+    "browser.linkRouteUnavailable": "Neatidaryta: saito negalima atidaryti puslapio, iš kurio jis atėjo, maršrutu.",
+    "browser.pageCrashed": "Šis puslapis užstrigo.",
+    "browser.pageSourceFailed": "Nepavyko nuskaityti puslapio šaltinio: {error}",
+    "browser.permissionProtectedContent": "Apsaugotas turinys (DRM)",
+    "browser.permissionProtectedContentRequest": "Ši svetainė nori leisti apsaugotą turinį (DRM). Pasirinkus „Leisti“, puslapis įkeliamas iš naujo.",
+    "browser.profileMissing": "Naršyklės profilio „{name}“ nėra, todėl joks puslapis neįkeliamas.",
+    "browser.profileMissingHelp": "Dar kartą pridėkite profilį skiltyje Parametrai → Naršyklės profiliai, tada bandykite dar kartą.",
+    "browser.settingsNotRead": "Persephone nepavyko nuskaityti parametrų failo, todėl tarpinio serverio parametrai nežinomi ir joks puslapis neįkeliamas.",
+    "browser.settingsNotReadHelp": "Atlaisvinkite arba atkurkite appSettings.json, tada bandykite dar kartą. Jei sugadintas failas buvo atidėtas į šalį, paleidus iš naujo bus naudojami numatytieji parametrai.",
+    "editors.notShownRouted": "Nerodoma: šis turinys gautas iš „Tor“ arba per tarpinį serverį atidaryto puslapio, o jį rodant galėtų būti naudojamas jūsų tiesioginis ryšys.",
+    "editors.sourceSessionEnded": "Neįkelta: šis šaltinis buvo atidarytas per naršymo seansą, kuris jau baigėsi. Dar kartą atidarykite saitą iš jo puslapio.",
+    "main.downloadsQueueFull": "Šio puslapio atsisiuntimai jau laukia įrašymo dialogo lango. Pirmiausia atsakykite į juos, tada vėl atsisiųskite šį failą.",
+    "settings.deleteSharedProfileConfirmation": "Panaikinti profilį „{name}“? Atidaryti jo puslapiai bus sustabdyti, o juose neįrašyta įvestis bus prarasta. Jo naršymo duomenys bendrinami su kitu profiliu ir bus išsaugoti."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4004,7 +4023,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4782,6 +4801,20 @@
     "editors.notSavedChanged": "f3de26ab",
     "editors.notSavedEncoding": "56b466f3",
     "editors.notSavedNeedsSaveAs": "096d9aa7",
-    "editors.onDiskTitle": "573892c2"
+    "editors.onDiskTitle": "573892c2",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

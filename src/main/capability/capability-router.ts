@@ -18,6 +18,7 @@ import { capabilityBackendRegistry } from "./capability-backend-registry";
 import { boardLinkWindowRouter } from "../board/board-link-window-router";
 import type { ResumeOwner } from "../capability-resume/ResumeOwner";
 import { CapabilityInvocation, HandlerSlots, type MainCapabilityInvocationContext } from "./capability-invocation";
+import type { SourceSession } from "../../shared/source-session";
 
 export type { MainCapabilityInvocationContext };
 
@@ -31,7 +32,7 @@ export interface CapabilityCallContext {
     /** Window-selection request from an app window link pipeline; the capability client sets it only for platform callers. */
     linkHandler?: boolean;
     /** How the page an open creates is kept; set by the capability client for platform callers only. */
-    sessionOnly?: "user" | "agent" | false;
+    sourceSession?: SourceSession | false;
     channelDelivery?: ChannelDelivery;
 }
 
@@ -291,7 +292,7 @@ class CapabilityRouter {
                 ...(registration.alwaysOpensNewPage !== undefined ? { alwaysOpensNewPage: registration.alwaysOpensNewPage } : {}) },
             request: { requestId, id: registration.id, version: registration.version, payload, chain: [...invocation.chain], depth: invocation.depth, deadlineAt },
             ...(lease?.pageId ? { pageId: lease.pageId } : {}),
-            ...(context.sessionOnly !== undefined ? { sessionOnly: context.sessionOnly } : {}),
+            ...(context.sourceSession !== undefined ? { sourceSession: context.sourceSession } : {}),
         };
         invocation.arm({ deadlineAt, reauthorize: () => { this.authorize(bound, method); },
             releaseSlot: this.slots.take(registration.handlerKey) });

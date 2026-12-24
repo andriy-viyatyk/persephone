@@ -1,5 +1,5 @@
 import { pages } from "../../api/pages";
-import { resolveSessionPrivacy } from "../../api/pages/page-session-privacy";
+import { resolveSourceSession } from "../../api/pages/page-source-session";
 import { settings } from "../../api/settings/settings";
 import { shell } from "../../api/shell";
 import { boardRegistry } from "../../api/boards/board-registry";
@@ -35,10 +35,11 @@ export async function openBrowserAction(
         return;
     }
 
-    // A link opened out of a session-only page stays inside the app unless the user named another destination.
-    const sessionOnly = resolveSessionPrivacy(data.sessionOnly, false, pages.query.focusedPage);
-    if (sessionOnly && (browserMode === undefined || browserMode === "internal")) {
-        await pages.openUrlInBrowserTab(data.url!, { external: true, sessionOnly });
+    // A link opened out of a session-only or routed page stays inside the app, on the same route, unless the user
+    // named another destination.
+    const sourceSession = resolveSourceSession(data.sourceSession, false, pages.query.focusedPage);
+    if (sourceSession && (browserMode === undefined || browserMode === "internal")) {
+        await pages.openUrlInBrowserTab(data.url!, { external: true, sourceSession });
         return;
     }
 
@@ -78,7 +79,7 @@ async function externalLaunchDecision(data: ILinkData): Promise<"allow" | "inter
             title: t("api.externalLinkTitle"),
             message: t("api.externalLinkUnattributed", { url: data.url ?? "" }),
             buttons: [dialogButton(OPEN_EXTERNAL_LINK), dialogButton(DialogButton.cancel)],
-        }) === OPEN_EXTERNAL_LINK ? "allow" : "deny";
+        }, data.sourceSession ? { sourceSession: data.sourceSession } : undefined) === OPEN_EXTERNAL_LINK ? "allow" : "deny";
     }
     if (boardRegistry.grant(data.boardRoot)?.allows("openExternal")) return "allow";
     const isWebLink = /^https?:\/\//i.test(data.url ?? "");

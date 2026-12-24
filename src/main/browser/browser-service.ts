@@ -14,6 +14,7 @@ import { isValidPageZoom } from "../../shared/browser-zoom";
 import { app, IpcMainEvent, IpcMainInvokeEvent, session } from "electron";
 import { globalMuteService } from "../media/global-mute-service";
 import { collectDom, collectLoadedResources } from "./browser-dom-snapshot";
+import { whileAlive } from "../ipc/page-crash";
 import type { BrowserGuest } from "./BrowserGuest";
 import { createGuestHostHooks, GuestAttachPairing } from "./guest-registration";
 import { browserGuests } from "./BrowserGuestRegistry";
@@ -32,14 +33,17 @@ import {
     BrowserSitePermissions,
 } from "../../ipc/browser-ipc";
 import { appPartition, fileAccessPersistPartition } from "../core/constants";
-import { clearProfilePermissionDecisions, getSitePermissionEntries, hasSavedProfilePermissionDecisions, listProfilePermissionDecisions, removeProfilePermissionDecision, resetSitePermissionDecisions, setSitePermissionDecision } from "../permissions/site-permission-store";
+import { clearProfilePermissionDecisions, getSitePermissionEntries, hasSavedProfilePermissionDecisions, listProfilePermissionDecisions, normalizeOrigin, removeProfilePermissionDecision, resetSitePermissionDecisions, setSitePermissionDecision } from "../permissions/site-permission-store";
 import { resolvePermissionRequest } from "../permissions/permission-policy-service";
 import { isPersistentBrowserProfilePartition } from "./browser-partition-policy";
 import { sessionFor } from "./session-partitions";
-import { emptySession } from "./empty-session";
+import { emptySession, waitForNoContents } from "./empty-session";
 import { browserNetworkService } from "../network/browser-network-service";
 import { parseBrowserPartition } from "../../shared/browser-partition";
 import { registerSiteExtensionRequestSession } from "../site-extensions/site-extension-request-service";
+
+/** How long a deleted profile's open pages get to close before its data is emptied anyway. */
+const DELETED_PROFILE_PAGES_MS = 10_000;
 
 // Track sessions whose User-Agent has already been cleaned
 const cleanedSessions = new WeakSet<Electron.Session>();
@@ -218,7 +222,9 @@ export const browserService = {
         const registration = ownedRegistration(event, request.registrationKey);
         if (!registration || !isBrowserPermissionSession(registration) || typeof request.key !== "string"
             || (request.decision !== "allow" && request.decision !== "block")) return false;
-        return setSitePermissionDecision(registration.webContents.session, registration.webContents.getURL(), request.key, request.decision);
+        // The answer is for the origin that the popover showed, not for the page the tab has moved to.
+        if (typeof request.origin !== "string" || normalizeOrigin(registration.webContents.getURL()) !== request.origin) return false;
+        return setSitePermissionDecision(registration.webContents.session, request.origin, request.key, request.decision);
     },
     resetSitePermissions(event: IpcMainInvokeEvent, request: BrowserSitePermissionRegistrationRequest): boolean {
         const registration = ownedRegistration(event, request?.registrationKey);
@@ -256,14 +262,23 @@ export const browserService = {
         const registration = browserGuests.get(key);
         registration?.hardReload();
     },
-    async clearProfileData(partition: string): Promise<void> {
+    /** `deleted`: the profile is gone, so its session stops for good and is emptied once its pages have closed. */
+    async clearProfileData(partition: string, deleted = false): Promise<void> {
         if (!isPersistentBrowserProfilePartition(partition)) {
             console.warn(`[IPC] Rejected invalid partition for ${BrowserChannel.clearProfileData}`);
             return;
         }
-        const failures = await emptySession(sessionFor(partition));
-        // The renderer keeps the profile and tells the user, so they can try again.
-        if (failures.length) throw new Error(failures.join("; "));
+        const ses = sessionFor(partition);
+        const empty = async (): Promise<void> => {
+            const failures = await emptySession(ses);
+            // The renderer keeps the profile and tells the user, so they can try again.
+            if (failures.length) throw new Error(failures.join("; "));
+        };
+        if (!deleted) return empty();
+        await browserNetworkService.retire(partition, async () => {
+            await waitForNoContents(ses, DELETED_PROFILE_PAGES_MS);
+            await empty();
+        });
     },
     async clearCache(partition: string): Promise<void> {
         if (!isPersistentBrowserProfilePartition(partition)) {
@@ -271,14 +286,23 @@ export const browserService = {
             return;
         }
         const ses = sessionFor(partition);
-        // Page caches only — cookies, localStorage, IndexedDB and File System are site data and stay.
+        // Page caches only — cookies, localStorage, IndexedDB and File System are site data and stay, and so do service
+        // workers and cache storage, which another open page of the profile uses.
         await Promise.all([
             ses.clearCache(),
             ses.clearCodeCaches({}),
             ses.clearSharedDictionaryCache(),
-            ses.clearStorageData({ storages: ["serviceworkers", "cachestorage", "shadercache"] }),
+            ses.clearStorageData({ storages: ["shadercache"] }),
         ]);
     },
-    collectDom(key: string) { return collectDom(browserGuests.get(key)); },
-    collectLoadedResources(key: string) { return collectLoadedResources(browserGuests.get(key)); },
+    collectDom(key: string) {
+        const guest = browserGuests.get(key);
+        if (!guest || guest.webContents.isDestroyed()) return collectDom(undefined);
+        return whileAlive(guest.webContents, () => collectDom(guest));
+    },
+    collectLoadedResources(key: string) {
+        const guest = browserGuests.get(key);
+        if (!guest || guest.webContents.isDestroyed()) return collectLoadedResources(undefined);
+        return whileAlive(guest.webContents, () => collectLoadedResources(guest));
+    },
 };

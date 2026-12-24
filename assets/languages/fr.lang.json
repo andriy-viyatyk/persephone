@@ -1649,7 +1649,7 @@
     "settings.defaultProfile": "Par défaut",
     "settings.defaultThemeApplyFailed": "Impossible d’appliquer le thème.",
     "settings.defaultThemeQuickAria": "Thème {slot} : {name}",
-    "settings.deleteProfileConfirmation": "Supprimer le profil « {name} » ? Toutes ses données de navigation (cookies, stockage, cache) seront définitivement supprimées.",
+    "settings.deleteProfileConfirmation": "Supprimer le profil « {name} » ? Ses pages ouvertes s’arrêtent et les saisies non enregistrées qu’elles contiennent sont perdues. Toutes ses données de navigation (cookies, stockage, cache) seront définitivement supprimées.",
     "settings.deleteProfileTitle": "Supprimer le profil",
     "settings.editorBehaviorDescription": "Retour à la ligne par défaut pour les nouvelles pages de l’éditeur de texte. Les pages existantes conservent leur propre choix enregistré.",
     "settings.editorBehaviorTitle": "Comportement de l’éditeur",
@@ -2489,7 +2489,25 @@
     "api.dataFileSaveFailed": "Impossible d’enregistrer {file} : {error}",
     "api.settingsInvalidAtStart": "Le fichier de paramètres contient une erreur à la ligne {line}, colonne {column} : {error}. Les paramètres par défaut sont utilisés. Votre fichier a été conservé sous {copy}.",
     "api.settingsInvalidRunning": "Le fichier de paramètres contient une erreur à la ligne {line}, colonne {column} : {error}. Les paramètres actuels restent utilisés jusqu’à sa correction.",
-    "api.settingsKeptAside": "Le fichier de paramètres contenant l’erreur a été conservé sous {copy} avant l’enregistrement du nouveau paramètre."
+    "api.settingsKeptAside": "Le fichier de paramètres contenant l’erreur a été conservé sous {copy} avant l’enregistrement du nouveau paramètre.",
+    "browser.downloadsLoseQuestion": {
+      "one": "{count} téléchargement de cette page privée n’est pas encore enregistré et sera perdu. Continuer ?",
+      "many": "{count} téléchargements de cette page privée ne sont pas encore enregistrés et seront perdus. Continuer ?",
+      "other": "{count} téléchargements de cette page privée ne sont pas encore enregistrés et seront perdus. Continuer ?"
+    },
+    "browser.linkRouteUnavailable": "Non ouvert : le lien ne peut pas être ouvert par l’itinéraire de la page dont il provient.",
+    "browser.pageCrashed": "Cette page a cessé de fonctionner.",
+    "browser.pageSourceFailed": "Impossible de lire le code source de la page : {error}",
+    "browser.permissionProtectedContent": "Contenu protégé (DRM)",
+    "browser.permissionProtectedContentRequest": "Ce site souhaite lire du contenu protégé (DRM). Autoriser actualise la page.",
+    "browser.profileMissing": "Le profil de navigateur « {name} » n’existe pas. Aucune page n’est chargée.",
+    "browser.profileMissingHelp": "Ajoutez de nouveau le profil dans Paramètres → Profils de navigateur, puis réessayez.",
+    "browser.settingsNotRead": "Persephone n’a pas pu lire son fichier de paramètres. Les paramètres du proxy sont donc inconnus et aucune page n’est chargée.",
+    "browser.settingsNotReadHelp": "Libérez ou restaurez appSettings.json, puis réessayez. Si un fichier endommagé a été mis de côté, un redémarrage utilise les paramètres par défaut.",
+    "editors.notShownRouted": "Non affiché : ce contenu provient d’une page Tor ou ouverte via un proxy, et son affichage pourrait utiliser votre connexion directe.",
+    "editors.sourceSessionEnded": "Non chargé : cette source a été ouverte via une session de navigation qui est terminée. Ouvrez de nouveau le lien depuis sa page.",
+    "main.downloadsQueueFull": "Des téléchargements de cette page attendent déjà une boîte de dialogue d’enregistrement. Répondez-y d’abord, puis téléchargez de nouveau ce fichier.",
+    "settings.deleteSharedProfileConfirmation": "Supprimer le profil « {name} » ? Ses pages ouvertes s’arrêtent et les saisies non enregistrées qu’elles contiennent sont perdues. Ses données de navigation sont partagées avec un autre profil et sont conservées."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3921,7 +3939,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4717,6 +4735,20 @@
     "api.dataFileSaveFailed": "126f3a44",
     "api.settingsInvalidAtStart": "5b037154",
     "api.settingsInvalidRunning": "b55222c0",
-    "api.settingsKeptAside": "d44a0220"
+    "api.settingsKeptAside": "d44a0220",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

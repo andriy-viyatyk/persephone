@@ -5,7 +5,7 @@ import type { ISecondaryViewsState, SecondaryViewsModel } from "./SecondaryViews
 import type { IPageState } from "./PageModel";
 import type { IDocumentPages } from "./document-pages";
 import type { PageHistorySnapshot } from "../../../shared/persistence";
-import type { SessionPrivacy } from "../../../shared/browser-agent-access";
+import type { SourceSession } from "../../../shared/source-session";
 
 /**
  * The editor↔owner contract that `EditorModel.page` is typed as. `PageModel`
@@ -58,7 +58,7 @@ export interface IPageHost {
     /** The board a board-mode window was launched for; its tab is locked first. */
     readonly isLockedBoardPage?: boolean;
     /** Set when the page was opened out of a private page: nothing about it is written to disk. */
-    readonly sessionPrivacy?: SessionPrivacy;
+    readonly sourceSession?: SourceSession;
     /** The window's pages, for a text document on this page; set by `PagesModel.attachPage`. */
     readonly documentPages?: IDocumentPages;
 

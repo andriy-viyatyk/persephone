@@ -1703,7 +1703,7 @@
     "settings.defaultProfile": "Па змаўчанні",
     "settings.defaultThemeApplyFailed": "Не ўдалося прымяніць тэму.",
     "settings.defaultThemeQuickAria": "Тэма {slot}: {name}",
-    "settings.deleteProfileConfirmation": "Выдаліць профіль «{name}»? Усе даныя браўзера (файлы cookie, сховішча, кэш) гэтага профілю будуць незваротна выдалены.",
+    "settings.deleteProfileConfirmation": "Выдаліць профіль «{name}»? Яго адкрытыя старонкі спыняцца, а незахаваны ўвод на іх будзе страчаны. Усе даныя браўзера (файлы cookie, сховішча, кэш) гэтага профілю будуць незваротна выдалены.",
     "settings.deleteProfileTitle": "Выдаліць профіль",
     "settings.editorBehaviorDescription": "Перанос слоў па змаўчанні для новых старонак тэкставага рэдактара. Наяўныя старонкі захоўваюць свой выбар.",
     "settings.editorBehaviorTitle": "Паводзіны рэдактара",
@@ -2554,7 +2554,26 @@
     "api.dataFileSaveFailed": "Не ўдалося захаваць файл {file}: {error}",
     "api.settingsInvalidAtStart": "У файле параметраў памылка ў радку {line}, слупку {column}: {error}. Выкарыстоўваюцца параметры па змаўчанні. Ваш файл захаваны як {copy}.",
     "api.settingsInvalidRunning": "У файле параметраў памылка ў радку {line}, слупку {column}: {error}. Пакуль яна не выпраўлена, выкарыстоўваюцца бягучыя параметры.",
-    "api.settingsKeptAside": "Перад захаваннем новага параметра файл параметраў з памылкай быў захаваны як {copy}."
+    "api.settingsKeptAside": "Перад захаваннем новага параметра файл параметраў з памылкай быў захаваны як {copy}.",
+    "browser.downloadsLoseQuestion": {
+      "one": "{count} спампоўка гэтай прыватнай старонкі яшчэ не захавана і будзе страчана. Працягнуць?",
+      "few": "{count} спампоўкі гэтай прыватнай старонкі яшчэ не захаваны і будуць страчаны. Працягнуць?",
+      "many": "{count} спамповак гэтай прыватнай старонкі яшчэ не захаваны і будуць страчаны. Працягнуць?",
+      "other": "{count} спампоўкі гэтай прыватнай старонкі яшчэ не захаваны і будуць страчаны. Працягнуць?"
+    },
+    "browser.linkRouteUnavailable": "Не адкрыта: спасылку нельга адкрыць па маршруце старонкі, з якой яна паходзіць.",
+    "browser.pageCrashed": "Гэта старонка аварыйна завяршыла працу.",
+    "browser.pageSourceFailed": "Не ўдалося прачытаць зыходны код старонкі: {error}",
+    "browser.permissionProtectedContent": "Абароненае змесціва (DRM)",
+    "browser.permissionProtectedContentRequest": "Гэты сайт хоча прайграць абароненае змесціва (DRM). Дазвол перазагрузіць старонку.",
+    "browser.profileMissing": "Профіль браўзера «{name}» не існуе, таму старонка не загружана.",
+    "browser.profileMissingHelp": "Дадайце профіль зноў у раздзеле «Параметры → Профілі браўзера», а потым паўтарыце спробу.",
+    "browser.settingsNotRead": "Persephone не змог прачытаць свой файл параметраў, таму налады проксі-сервера невядомыя і старонка не загружана.",
+    "browser.settingsNotReadHelp": "Вызваліце або аднавіце appSettings.json, а потым паўтарыце спробу. Калі пашкоджаны файл быў адкладзены, пасля перазапуску будуць выкарыстаны параметры па змаўчанні.",
+    "editors.notShownRouted": "Не паказана: гэта змесціва паходзіць са старонкі, адкрытай праз Tor або проксі-сервер, і яго паказ мог бы выкарыстаць ваша прамое злучэнне.",
+    "editors.sourceSessionEnded": "Не загружана: гэта крыніца была адкрыта праз сеанс браўзера, які ўжо завершаны. Адкрыйце спасылку зноў з яе старонкі.",
+    "main.downloadsQueueFull": "Спампоўкі гэтай старонкі ўжо чакаюць дыялогу захавання. Спачатку адкажыце на іх, а потым спампуйце гэты файл зноў.",
+    "settings.deleteSharedProfileConfirmation": "Выдаліць профіль «{name}»? Яго адкрытыя старонкі спыняцца, а незахаваны ўвод на іх будзе страчаны. Яго даныя браўзера выкарыстоўваюцца сумесна з іншым профілем і будуць захаваны."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3986,7 +4005,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4782,6 +4801,20 @@
     "api.dataFileSaveFailed": "126f3a44",
     "api.settingsInvalidAtStart": "5b037154",
     "api.settingsInvalidRunning": "b55222c0",
-    "api.settingsKeptAside": "d44a0220"
+    "api.settingsKeptAside": "d44a0220",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

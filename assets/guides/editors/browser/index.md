@@ -63,6 +63,8 @@ page naming the site and the access; answer with **Allow** or **Block** (file ac
 [layout](layout.md#when-a-page-asks-for-permission)). Choices for regular profiles are saved between
 app runs. Incognito and Tor choices stay in memory for that private session and end with it.
 
+Tor and Incognito pages have [stricter permissions](network-and-agent.md#permissions-in-private-pages).
+
 On HTTPS pages, the site-info popover also has **View certificate**
 ([details](layout.md#when-site-permissions-are-open)).
 
@@ -104,8 +106,6 @@ Monaco language for the file type, **Open in Persephone** also opens the file in
 completed, failed, and cancelled entries from the list. Incognito and Tor pages list only their own
 downloads, including downloads started from their pop-up windows. If a private download cannot be tied to its
 page, it is cancelled with a notice instead of being listed; try again once the page has loaded.
-On Windows, a saved download is marked as coming from the internet (Mark-of-the-Web). For Incognito, Tor,
-and proxied pages the mark omits the source and referrer addresses; downloads from normal pages keep them.
 
 Linux keyring, Widevine DRM, downloads and unavailable Windows single sign-on are covered in [Network and agent API](network-and-agent.md#linux-browser-security-and-drm).
 

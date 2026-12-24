@@ -13,7 +13,7 @@ export async function invokeCapabilityAction(
     if ("provider" in action) {
         try {
             await capabilities.invokeLinkHandler(action.id, action.payload, {
-                version: action.version, provider: action.provider, sessionOnly: data.sessionOnly,
+                version: action.version, provider: action.provider, sourceSession: data.sourceSession,
             });
         } catch (error: unknown) {
             ui.notify(t("api.failedToOpenBoardLink", { error: errMessage(error) }), "error");
@@ -23,7 +23,7 @@ export async function invokeCapabilityAction(
 
     if (action.id === "image.edit") {
         try {
-            await openImageForEdit(action.payload, { sessionOnly: data.sessionOnly });
+            await openImageForEdit(action.payload, { sourceSession: data.sourceSession });
         } catch (error) {
             notifyEditCapabilityFailure(error, "image.edit", t("api.failedToOpenImageForEditing"));
         }
@@ -31,7 +31,7 @@ export async function invokeCapabilityAction(
     }
 
     try {
-        const options = { version: 1, sessionOnly: data.sessionOnly };
+        const options = { version: 1, sourceSession: data.sourceSession };
         await capabilities.invoke("http.request.open", action.payload, options);
     } catch (error: unknown) {
         if (error instanceof CapabilityError && error.code === "no-handler") {

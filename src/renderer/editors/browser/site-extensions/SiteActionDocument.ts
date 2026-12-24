@@ -8,8 +8,9 @@ import { validateSiteActionResult } from "./site-extension-actions";
 import type { BrowserEditor } from "../BrowserEditor";
 import type { SiteExtensionSource } from "./site-extension-source";
 import { boundExtensionError } from "./site-extension-result";
-import { openSiteActionResult, openSiteActionVideo, type SiteActionVideoItem } from "./SiteActionResults";
+import type { SiteActionVideoItem } from "./SiteActionResults";
 import { ACTION_ERROR_MAX_LENGTH, createInvokeActionExpression, createResolveFetchExpression } from "./site-runtime-calls";
+import { editorRaiser } from "../../../api/dialogs/agent-visibility";
 
 // Tuning: action publication debounce, in-flight fetch cap, fetch URL cap, run timeout, choice lifetime.
 const PUBLISH_DEBOUNCE_MS = 100;
@@ -122,13 +123,9 @@ export class SiteActionDocument {
             if (result === cancelled) { timedOut = !settled; return { status: "not-current" }; }
             if (this.runVersion !== runVersion || !this.isCurrent(true)) return { status: "not-current" };
             if (result === undefined) { timedOut = !settled; throw new Error(t("browser.siteActionTimeout")); }
-            const outcome = await openSiteActionResult(validateSiteActionResult(result), {
+            const outcome = await this.deps.model.pageLinks.openSiteActionResult(validateSiteActionResult(result), this.tabId, {
                 isCurrent: () => this.runVersion === runVersion && this.isCurrent(true),
                 offerChoice: (items) => this.offerChoice(items, runVersion),
-                sessionOnly: this.deps.model.pageLinks.privacy,
-                routedPage: this.deps.model.network.routed
-                    ? { openUrl: (url) => this.deps.model.pageLinks.openLink(url, this.tabId, "menu") }
-                    : undefined,
             });
             // An opened result already happened, and opening a URL as a new inner tab of this page is
             // itself what makes the document stop being current; report what was done.
@@ -137,7 +134,7 @@ export class SiteActionDocument {
         } catch (error) {
             if (this.runVersion !== runVersion || !this.isCurrent(true)) return { status: "not-current" };
             const message = boundExtensionError(errMessage(error, t("browser.siteActionFailure")));
-            ui.notify(t("browser.siteActionFailed", { error: message }), "error");
+            ui.notify(t("browser.siteActionFailed", { error: message }), "error", undefined, editorRaiser(this.deps.model));
             return { status: "error", error: message };
         } finally { if (timer) clearTimeout(timer); this.cancelRun = undefined; if (!timedOut) this.running = false; }
     }
@@ -150,14 +147,13 @@ export class SiteActionDocument {
         if (!choice || choice.runVersion !== this.runVersion || choice.expires < Date.now()
             || !Number.isInteger(index) || !choice.items[index] || !this.isCurrent(true)) return { status: "not-current" };
         try {
-            const outcome = await openSiteActionVideo(choice.items[index],
-                () => this.runVersion === choice.runVersion && this.isCurrent(true), this.deps.model.pageLinks.privacy,
-                this.deps.model.network.routed);
+            const outcome = await this.deps.model.pageLinks.openSiteActionVideo(choice.items[index],
+                () => this.runVersion === choice.runVersion && this.isCurrent(true));
             return choice.runVersion === this.runVersion && this.isCurrent(true) ? outcome : { status: "not-current" };
         } catch (error) {
             if (!this.isCurrent(true) || choice.runVersion !== this.runVersion) return { status: "not-current" };
             const message = boundExtensionError(errMessage(error));
-            ui.notify(t("browser.siteActionFailed", { error: message }), "error");
+            ui.notify(t("browser.siteActionFailed", { error: message }), "error", undefined, editorRaiser(this.deps.model));
             return { status: "error", error: message };
         }
     }

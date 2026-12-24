@@ -11,11 +11,13 @@ import { ui } from "../../api/ui";
 import { api } from "../../../ipc/renderer/api";
 import { blobToDataUrl } from "../../core/utils/image-raster";
 import type { IImageExport } from "../base/IImageExport";
+import { mayLoadDirectly } from "../../api/pages/page-source-session";
 import type { IImageEditSource, ImageEditPayload } from "../base/IImageEditSource";
 import { ImageActions, type ImageExportAction } from "../shared/image-actions";
 import { notifyEditCapabilityFailure, type EditCapabilityId } from "../../api/capability-feedback";
 import { errMessage } from "../../../shared/utils";
 import { ViewPort } from "../base/view-port";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 interface HtmlViewPort {
     captureRect(): { left: number; top: number; width: number; height: number };
@@ -100,6 +102,7 @@ export class HtmlEditor extends TextHostEditorModel<HtmlEditorState, HtmlQueueEv
      *  practice; a background-tab script call to `exportPng()` will reject.
      *  @throws if the preview iframe is not mounted / has no visible area. */
     async exportPng(): Promise<Blob> {
+        if (!mayLoadDirectly(this.page)) throw new Error(t("editors.notShownRouted"));
         const port = this.viewPort.get();
         if (!port) throw new Error("HTML preview is not mounted");
         const r = port.captureRect();
@@ -129,6 +132,7 @@ export class HtmlEditor extends TextHostEditorModel<HtmlEditorState, HtmlQueueEv
         capability?: EditCapabilityId,
     ): Promise<void> {
         if (this.state.get().capturing) return;
+        const raiser = editorRaiser(this);
         this.state.update((s) => {
             s.capturing = true;
         });
@@ -136,7 +140,7 @@ export class HtmlEditor extends TextHostEditorModel<HtmlEditorState, HtmlQueueEv
             await action(await this.exportPng());
         } catch (err) {
             if (capability) notifyEditCapabilityFailure(err, capability, failMessage);
-            else ui.notify(`${failMessage}: ${errMessage(err)}`, "error");
+            else ui.notify(`${failMessage}: ${errMessage(err)}`, "error", undefined, raiser);
         } finally {
             this.state.update((s) => {
                 s.capturing = false;
@@ -155,7 +159,7 @@ export class HtmlEditor extends TextHostEditorModel<HtmlEditorState, HtmlQueueEv
             : action === "open-in-image-view" ? "Failed to open image" : "Failed to open image for editing";
         return this.withCapture(async (blob) => {
             await run(blob);
-            if (action === "copy") ui.notify(t("editors.imageCopiedToClipboard"), "success");
+            if (action === "copy") ui.notify(t("editors.imageCopiedToClipboard"), "success", undefined, editorRaiser(this));
         }, failMessage, action === "edit-image" ? "image.edit" : undefined);
     }
 

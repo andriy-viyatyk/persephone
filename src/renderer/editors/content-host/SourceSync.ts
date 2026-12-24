@@ -297,7 +297,7 @@ export class SourceSync {
     notifyNotSaved(message: string): void {
         if (this.toastOpen) return;
         this.toastOpen = true;
-        void ui.notify(message, "warning", { persistent: true }).then((result) => {
+        void ui.notify(message, "warning", { persistent: true }, this.model.page).then((result) => {
             this.toastOpen = false;
             if (result === "clicked" && !this.disposed) void this.model.saveFile();
         });
@@ -433,11 +433,12 @@ export class SourceSync {
         pipe: IContentPipe, document: DocumentSnapshot, asUtf8: boolean, fresh: boolean,
     ): Promise<boolean> {
         const target = asUtf8 ? pipe.clone({ encoding: "utf-8" }) : pipe;
+        const raiser = this.model.page;
         try {
             await target.writeText(document.content);
         } catch (error: unknown) {
             if (target !== pipe) target.dispose();
-            ui.notify(errMessage(error, "Failed to save file."), "warning");
+            ui.notify(errMessage(error, "Failed to save file."), "warning", undefined, raiser);
             if (!fresh) await this.noteFailedWrite(pipe);
             return false;
         }
@@ -485,6 +486,7 @@ export class SourceSync {
     }
 
     private async reloadOnRequest(): Promise<void> {
+        const raiser = this.model.page;
         try {
             await this.queue.run(async () => {
                 const pull = this.model.remoteEdits.pull();
@@ -505,7 +507,7 @@ export class SourceSync {
                 if (this.isCurrent(before)) this.apply(read, source);
             });
         } catch (error: unknown) {
-            ui.notify(errMessage(error, "Failed to reload file."), "warning");
+            ui.notify(errMessage(error, "Failed to reload file."), "warning", undefined, raiser);
         }
     }
 

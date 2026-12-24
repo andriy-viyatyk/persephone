@@ -1,13 +1,12 @@
 import type { Session } from "electron";
 import type { BrowserSitePermissionKey } from "../../ipc/browser-ipc";
 import { JsonFileStore } from "../storage/json-file-store";
-import { partitionOf } from "../browser/session-partitions";
+import { partitionOf, webSessionKind } from "../browser/session-partitions";
+import { isPrivatePageSession, onPrivateSessionEnded } from "../browser/private-session";
+import { offeredPermissionKeys, PROMPTABLE, type BrowserPermissionKey } from "./web-permission-rules";
 import { profileStorageKey } from "../../shared/browser-partition";
 
-export type BrowserPermissionKey =
-    | "camera" | "microphone" | "geolocation" | "notifications" | "midi" | "midiSysex"
-    | "clipboard-read" | "idle-detection" | "window-management" | "speaker-selection"
-    | `openExternal:${string}`;
+export type { BrowserPermissionKey };
 export type PermissionDecision = "allow" | "block";
 export interface SitePermissionEntry {
     key: BrowserSitePermissionKey;
@@ -16,10 +15,6 @@ export interface SitePermissionEntry {
 
 type PermissionStoreData = { version: 1; profiles: Record<string, Record<string, Record<string, PermissionDecision>>> };
 
-export const PROMPTABLE = new Set<BrowserPermissionKey>([
-    "camera", "microphone", "geolocation", "notifications", "midi", "midiSysex",
-    "clipboard-read", "idle-detection", "window-management", "speaker-selection",
-]);
 export const EXTERNAL_SCHEMES = new Set(["http", "https", "mailto", "tel"]);
 /** 80 name characters (the longest the permission endpoints accepted) × 9 (a 3-byte character as three %XX). */
 const PROFILE_KEY_MAX_LENGTH = 80 * 9;
@@ -67,7 +62,7 @@ function sanitizePermissionStore(raw: unknown): PermissionStoreData | null {
 }
 
 function isSitePermissionKey(key: string): key is BrowserPermissionKey {
-    if (PROMPTABLE.has(key as BrowserPermissionKey)) return true;
+    if (key === "mediaKeySystem" || PROMPTABLE.has(key as BrowserPermissionKey)) return true;
     const match = /^openExternal:([a-z][a-z0-9+.-]*)$/.exec(key);
     return Boolean(match && EXTERNAL_SCHEMES.has(match[1]));
 }
@@ -145,17 +140,18 @@ export class SitePermissionStore {
         const decisions = profileName === null
             ? Array.from(this.decisionMap(ses, profileName)?.entries() ?? [])
             : Object.entries(this.store.profiles[profileName]?.[origin] ?? {});
+        const offered = offeredPermissionKeys(webSessionKind(ses));
         const remembered: SitePermissionEntry[] = decisions.flatMap(([storedKey, decision]) => {
             const key = profileName === null
                 ? storedKey.startsWith(`${origin}\u0000`) ? storedKey.slice(origin.length + 1) : ""
                 : storedKey;
-            return key && isSitePermissionKey(key) && (PROMPTABLE.has(key) || EXTERNAL_SCHEMES.has(key.slice("openExternal:".length)))
+            return key && isSitePermissionKey(key) && (offered.has(key) || EXTERNAL_SCHEMES.has(key.slice("openExternal:".length)))
                 ? [{ key: key as BrowserPermissionKey, decision }]
                 : [];
         });
         const byKey = new Map(remembered.map(({ key, decision }) => [key, decision]));
         return [
-            ...Array.from(PROMPTABLE).map((key) => ({ key, decision: byKey.get(key) })),
+            ...Array.from(offered).map((key) => ({ key, decision: byKey.get(key) })),
             ...remembered.filter(({ key }) => key.startsWith("openExternal:")) as SitePermissionEntry[],
         ];
     }
@@ -197,6 +193,11 @@ export class SitePermissionStore {
         return partition.kind === "profile" ? savedKey(partition.profileName) ?? null : null;
     }
 
+    /** A private session ended: its answers go with it. */
+    forgetSession(ses: Session): void {
+        this.privateDecisions.delete(ses);
+    }
+
     private decisionMap(ses: Session, profileName: string | null): Map<string, PermissionDecision> | undefined {
         if (profileName !== null) return undefined;
         let decisions = this.privateDecisions.get(ses);
@@ -210,6 +211,14 @@ export class SitePermissionStore {
 }
 
 export const sitePermissionStore = new SitePermissionStore();
+onPrivateSessionEnded((ses) => sitePermissionStore.forgetSession(ses));
+
+/** May a document of this session use protected media? `topUrl` is the page's top-level address. */
+export function mayUseProtectedMedia(ses: Session, topUrl: string | undefined): boolean {
+    if (!isPrivatePageSession(ses)) return true; // the app window and profiles
+    const origin = normalizeOrigin(topUrl);
+    return webSessionKind(ses) === "incognito" && !!origin && sitePermissionStore.get(ses, origin, "mediaKeySystem") === "allow";
+}
 
 export function getSitePermissionEntries(ses: Session, originValue: string): SitePermissionEntry[] {
     const origin = normalizeOrigin(originValue);
@@ -229,6 +238,7 @@ export function setSitePermissionDecision(
     const profileName = sitePermissionStore.profileKeyFor(ses);
     if (profileName === undefined) return false;
     if (key.startsWith("openExternal:") && !sitePermissionStore.get(ses, origin, key)) return false;
+    if (!key.startsWith("openExternal:") && !offeredPermissionKeys(webSessionKind(ses)).has(key)) return false;
     sitePermissionStore.set(ses, profileName, origin, key, decision);
     return true;
 }

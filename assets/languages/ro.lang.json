@@ -1649,7 +1649,7 @@
     "settings.defaultProfile": "Implicit",
     "settings.defaultThemeApplyFailed": "Aplicarea temei nu a reușit.",
     "settings.defaultThemeQuickAria": "Tema {slot}: {name}",
-    "settings.deleteProfileConfirmation": "Ștergeți profilul „{name}”? Toate datele de navigare (cookie-uri, spațiu de stocare, cache) ale acestui profil vor fi șterse definitiv.",
+    "settings.deleteProfileConfirmation": "Ștergeți profilul „{name}”? Paginile deschise ale acestuia se opresc, iar datele introduse și nesalvate din ele se pierd. Toate datele de navigare (cookie-uri, spațiu de stocare, cache) ale acestui profil vor fi șterse definitiv.",
     "settings.deleteProfileTitle": "Ștergere profil",
     "settings.editorBehaviorDescription": "Încadrare implicită a textului pentru paginile noi din editorul Text. Paginile existente își păstrează opțiunea salvată.",
     "settings.editorBehaviorTitle": "Comportamentul editorului",
@@ -2489,7 +2489,25 @@
     "api.dataFileSaveFailed": "Fișierul {file} nu a putut fi salvat: {error}",
     "api.settingsInvalidAtStart": "Fișierul de setări conține o eroare la linia {line}, coloana {column}: {error}. Se utilizează setările implicite. Fișierul dumneavoastră a fost păstrat ca {copy}.",
     "api.settingsInvalidRunning": "Fișierul de setări conține o eroare la linia {line}, coloana {column}: {error}. Setările curente rămân în uz până la remedierea ei.",
-    "api.settingsKeptAside": "Fișierul de setări cu eroare a fost păstrat ca {copy} înainte de salvarea noii setări."
+    "api.settingsKeptAside": "Fișierul de setări cu eroare a fost păstrat ca {copy} înainte de salvarea noii setări.",
+    "browser.downloadsLoseQuestion": {
+      "one": "{count} descărcare din această pagină privată nu este încă salvată și se va pierde. Continuați?",
+      "few": "{count} descărcări din această pagină privată nu sunt încă salvate și se vor pierde. Continuați?",
+      "other": "{count} de descărcări din această pagină privată nu sunt încă salvate și se vor pierde. Continuați?"
+    },
+    "browser.linkRouteUnavailable": "Nu s-a deschis: linkul nu poate fi deschis pe ruta paginii din care provine.",
+    "browser.pageCrashed": "Această pagină s-a blocat.",
+    "browser.pageSourceFailed": "Sursa paginii nu a putut fi citită: {error}",
+    "browser.permissionProtectedContent": "Conținut protejat (DRM)",
+    "browser.permissionProtectedContentRequest": "Acest site vrea să redea conținut protejat (DRM). Opțiunea „Permitere” reîncarcă pagina.",
+    "browser.profileMissing": "Profilul de browser „{name}” nu există, așadar nu se încarcă nicio pagină.",
+    "browser.profileMissingHelp": "Adăugați din nou profilul în Setări → Profiluri Browser, apoi reîncercați.",
+    "browser.settingsNotRead": "Persephone nu a putut citi fișierul de setări, așadar setările proxy nu sunt cunoscute și nu se încarcă nicio pagină.",
+    "browser.settingsNotReadHelp": "Eliberați sau restaurați appSettings.json, apoi reîncercați. Dacă un fișier deteriorat a fost pus deoparte, după repornire se folosesc setările implicite.",
+    "editors.notShownRouted": "Nu se afișează: acest conținut provine dintr-o pagină Tor sau deschisă prin proxy, iar afișarea lui ar putea folosi conexiunea dvs. directă.",
+    "editors.sourceSessionEnded": "Nu s-a încărcat: această sursă a fost deschisă printr-o sesiune de browser care s-a încheiat. Deschideți din nou linkul din pagina lui.",
+    "main.downloadsQueueFull": "Descărcările acestei pagini așteaptă deja o casetă de dialog de salvare. Răspundeți mai întâi la acestea, apoi descărcați din nou acest fișier.",
+    "settings.deleteSharedProfileConfirmation": "Ștergeți profilul „{name}”? Paginile deschise ale acestuia se opresc, iar datele introduse și nesalvate din ele se pierd. Datele sale de navigare sunt partajate cu alt profil și sunt păstrate."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3921,7 +3939,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4717,6 +4735,20 @@
     "api.dataFileSaveFailed": "126f3a44",
     "api.settingsInvalidAtStart": "5b037154",
     "api.settingsInvalidRunning": "b55222c0",
-    "api.settingsKeptAside": "d44a0220"
+    "api.settingsKeptAside": "d44a0220",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

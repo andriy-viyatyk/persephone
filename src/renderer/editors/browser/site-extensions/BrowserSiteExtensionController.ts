@@ -56,6 +56,8 @@ export class BrowserSiteExtensionController {
         });
         model.webview.guestDetached.subscribe((tabId) => this.releaseGuest(tabId));
         model.tabReleased.subscribe((tabId) => this.onTabReleased(tabId));
+        model.documentLeft.subscribe((tabId) => this.onNavigation(tabId));
+        model.activeTabLeft.subscribe((tabId) => this.onActiveTabChanged(tabId));
         this.unsubscribeTrust = siteExtensionTrust.subscribeSnapshot((snapshot) => this.refreshTrust(snapshot));
     }
 
@@ -80,11 +82,7 @@ export class BrowserSiteExtensionController {
         void this.inject(tabId);
     }
 
-    onNavigationStarted(tabId: string, isMainFrame: boolean, isSameDocument: boolean): void {
-        if (isMainFrame && !isSameDocument) this.clear(tabId);
-    }
-
-    onNavigation(tabId: string): void {
+    private onNavigation(tabId: string): void {
         this.clear(tabId);
         this.temporary.forgetTab(tabId);
         this.siteDocuments.set(tabId, this.documentId(tabId) + 1);
@@ -104,7 +102,7 @@ export class BrowserSiteExtensionController {
         this.prompts.forgetTab(tabId);
     }
 
-    onActiveTabChanged(tabId: string): void {
+    private onActiveTabChanged(tabId: string): void {
         this.actionDocuments.get(tabId)?.interrupt();
     }
 

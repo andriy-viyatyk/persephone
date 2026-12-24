@@ -10,6 +10,7 @@ import { ui } from "../ui";
 import type { PagesModel } from "./PagesModel";
 import type { PageModel } from "./PageModel";
 import { canBeginDetach, canDuplicateModel } from "./page-tab-state";
+import { confirmSessionLoss } from "./session-loss";
 import { pullEditorsEdits } from "../../editors/content-host/remote-edits";
 
 /*
@@ -88,6 +89,9 @@ export class PageTransfer {
         if (this.model.query.isRightPinned(page.id)) {
             throw new Error("Right-pinned pages cannot be moved between windows.");
         }
+        // A move starts a new private session: ask before unsaved downloads end with the old one.
+        if (!(await confirmSessionLoss(this.model, [page]))) return null;
+        if (this.model.query.findPage(pageId) !== page || !canBeginDetach(page) || this.departing.has(page.id)) return null;
 
         // Marked first, while the page is still in the tab strip: a failure before the removal changes nothing.
         const entry: Departing = {
@@ -271,6 +275,8 @@ export class PageTransfer {
                 pinned: false,
                 pinSide: undefined,
                 modified: sourceDesc.modified,
+                // The route of the source page; a page with privacy cannot be duplicated.
+                sourceSession: sourceDesc.sourceSession,
                 mainEditorId: oldMainIndex >= 0 ? editors[oldMainIndex].id : null,
                 editors,
                 sidebar: undefined,
@@ -334,7 +340,7 @@ export class PageTransfer {
         if (targetIndex >= 0 && pages[targetIndex]?.isLockedBoardPage) targetIndex++;
 
         if (targetIndex === -1) {
-            this.model.lifecycle.addPage(page.mainEditor, page, undefined, { sessionOnly: false });
+            this.model.lifecycle.addPage(page.mainEditor, page, undefined, { sourceSession: false });
             this.model.closeFirstPageIfEmpty();
         } else {
             this.model.attachPage(page);

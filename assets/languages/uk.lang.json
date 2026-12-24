@@ -1703,7 +1703,7 @@
     "settings.defaultProfile": "За замовчуванням",
     "settings.defaultThemeApplyFailed": "Не вдалося застосувати тему.",
     "settings.defaultThemeQuickAria": "Тема {slot}: {name}",
-    "settings.deleteProfileConfirmation": "Видалити профіль «{name}»? Усі дані перегляду (файли cookie, сховище, кеш) цього профілю буде остаточно видалено.",
+    "settings.deleteProfileConfirmation": "Видалити профіль «{name}»? Його відкриті сторінки припинять роботу, а незбережені введені на них дані буде втрачено. Усі дані перегляду (файли cookie, сховище, кеш) цього профілю буде остаточно видалено.",
     "settings.deleteProfileTitle": "Видалення профілю",
     "settings.editorBehaviorDescription": "Перенесення слів за замовчуванням для нових сторінок текстового редактора. Наявні сторінки зберігають власний вибір.",
     "settings.editorBehaviorTitle": "Поведінка редактора",
@@ -2554,7 +2554,26 @@
     "api.dataFileSaveFailed": "Не вдалося зберегти файл {file}: {error}",
     "api.settingsInvalidAtStart": "У файлі параметрів помилка в рядку {line}, стовпці {column}: {error}. Використовуються параметри за замовчуванням. Ваш файл збережено як {copy}.",
     "api.settingsInvalidRunning": "У файлі параметрів помилка в рядку {line}, стовпці {column}: {error}. Доки її не виправлено, використовуються поточні параметри.",
-    "api.settingsKeptAside": "Перед збереженням нового параметра файл параметрів із помилкою збережено як {copy}."
+    "api.settingsKeptAside": "Перед збереженням нового параметра файл параметрів із помилкою збережено як {copy}.",
+    "browser.downloadsLoseQuestion": {
+      "one": "{count} завантаження з цієї приватної сторінки ще не збережено, і його буде втрачено. Продовжити?",
+      "few": "{count} завантаження з цієї приватної сторінки ще не збережено, і їх буде втрачено. Продовжити?",
+      "many": "{count} завантажень з цієї приватної сторінки ще не збережено, і їх буде втрачено. Продовжити?",
+      "other": "{count} завантаження з цієї приватної сторінки ще не збережено, і його буде втрачено. Продовжити?"
+    },
+    "browser.linkRouteUnavailable": "Не відкрито: посилання не можна відкрити за маршрутом сторінки, з якої воно походить.",
+    "browser.pageCrashed": "Ця сторінка аварійно завершила роботу.",
+    "browser.pageSourceFailed": "Не вдалося прочитати вихідний код сторінки: {error}",
+    "browser.permissionProtectedContent": "Захищений вміст (DRM)",
+    "browser.permissionProtectedContentRequest": "Цей сайт хоче відтворювати захищений вміст (DRM). Якщо натиснути «Дозволити», сторінка перезавантажиться.",
+    "browser.profileMissing": "Профілю браузера «{name}» не існує, тому сторінку не завантажено.",
+    "browser.profileMissingHelp": "Додайте профіль знову в розділі «Параметри» → «Профілі браузера», а потім повторіть спробу.",
+    "browser.settingsNotRead": "Persephone не вдалося прочитати файл параметрів, тому параметри проксі-сервера невідомі й сторінку не завантажено.",
+    "browser.settingsNotReadHelp": "Звільніть або відновіть appSettings.json, а потім повторіть спробу. Якщо пошкоджений файл відкладено вбік, після перезапуску буде використано параметри за замовчуванням.",
+    "editors.notShownRouted": "Не показано: цей вміст отримано зі сторінки Tor або сторінки через проксі-сервер, і його показ міг би використати ваше пряме підключення.",
+    "editors.sourceSessionEnded": "Не завантажено: це джерело відкрито через сеанс браузера, який уже завершився. Відкрийте посилання знову з його сторінки.",
+    "main.downloadsQueueFull": "Завантаження з цієї сторінки вже чекають на діалогове вікно збереження. Спочатку дайте відповідь на них, а потім завантажте цей файл ще раз.",
+    "settings.deleteSharedProfileConfirmation": "Видалити профіль «{name}»? Його відкриті сторінки припинять роботу, а незбережені введені на них дані буде втрачено. Його дані перегляду спільні з іншим профілем і будуть збережені."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3986,7 +4005,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4782,6 +4801,20 @@
     "api.dataFileSaveFailed": "126f3a44",
     "api.settingsInvalidAtStart": "5b037154",
     "api.settingsInvalidRunning": "b55222c0",
-    "api.settingsKeptAside": "d44a0220"
+    "api.settingsKeptAside": "d44a0220",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

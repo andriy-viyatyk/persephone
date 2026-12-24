@@ -239,6 +239,28 @@ export default [
         }
     }),
 
+    // US-2587: a download starts a navigation but keeps the document, so its request stays open.
+    test("a download link keeps the permission request", async (ctx) => {
+        await ctx.app.downloads.clearCompleted();
+        try {
+            await withFreshPage(ctx, "prompt-life.html", async (page) => {
+                await page.editor.waitFor({ selector: "#request" });
+                await page.editor.click("#request");
+                await waitForScreen(ctx, page, promptBar);
+                await page.editor.click("#download");
+                await ctx.waitFor(
+                    (active) => active.app.downloads.downloads,
+                    (items) => items.some((item) => item.filename === "keep.txt" && item.status === "completed"),
+                    { message: "the download completes", timeout: 30000 },
+                );
+                ctx.expect(await page.editor.evaluate("() => document.querySelector('#permission-result').textContent")).toBe("waiting");
+                await allowPrompt(ctx, page);
+            });
+        } finally {
+            await ctx.app.downloads.clearCompleted();
+        }
+    }),
+
     // Allow changes the app-wide popup limiter state, so this must remain the final test in the module.
     test("blocked popup bar can be dismissed and Allow opens later tabs", async (ctx) => {
         const page = await openBrowserPage(ctx, fixturePage(ctx, "permissions", "popups.html"));

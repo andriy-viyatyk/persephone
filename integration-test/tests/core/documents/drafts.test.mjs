@@ -577,4 +577,38 @@ export default [
             }
         }
     }, { requires: ["launch"] }),
+    test("a session-only link list writes no draft", async (ctx) => {
+        let browser;
+        let pageId;
+        let ordinary;
+        const marker = uniqueMarker("session-only-links");
+        try {
+            browser = await ctx.openBrowser(ctx.httpUrl("/browser/page-tools/resources.html"), { incognito: true });
+            await browser.waitFor({ selector: "#resources-ready" });
+            const browserId = browser.pageId;
+            const known = new Set((await ctx.app.pages.all).map((item) => item.id));
+            await ctx.app.pages.showPage(browserId);
+            // Menu rows are disabled until the tab knows its address: reopen the menu until the row is enabled.
+            await ctx.waitFor((active) => active.script(`
+                const row = document.querySelector('[data-name="page-menu"] [data-name="show-resources"]');
+                const enabled = Boolean(row) && !row.hasAttribute("data-disabled");
+                (enabled ? row : document.querySelector('[data-name="page-slot"][data-page-id="${browserId}"] [data-name="toolbar-more"]'))?.click();
+                return enabled;`), (text) => text === "true");
+            const pages = await ctx.waitFor(async (active) => await active.app.pages.all,
+                (items) => items.some((item) => !known.has(item.id)));
+            pageId = pages.find((item) => !known.has(item.id)).id;
+            await ctx.app.pages.showPage(pageId);
+            const links = { links: [{ id: "m", title: marker, href: "https://example.invalid/", category: "", tags: [] }], state: {} };
+            await setContent(ctx, pageId, `${JSON.stringify(links, null, 2)}\n`);
+            // A later edit of an ordinary page reaching the disk shows the private page had its chance to write.
+            ordinary = await openBytes(ctx, `${root}/session-only-links/ordinary.txt`, "ordinary source\n");
+            await setContent(ctx, ordinary.id, "ordinary later edit\n");
+            await waitForSavedModified(ctx, [ordinary.id]);
+            await waitForDraft(ctx, await hostId(ctx, ordinary.id), (text) => text === "ordinary later edit\n");
+            ctx.expect(await content(ctx, pageId)).toContain(marker);
+            await expectNoMarkersOnDisk(ctx, await profileFolder(ctx), [marker]);
+        } finally {
+            await closeOwnedPages(ctx, [pageId, ordinary?.id, browser?.pageId]);
+        }
+    }, { requires: ["launch"] }),
 ];

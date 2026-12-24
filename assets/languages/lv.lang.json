@@ -1667,7 +1667,7 @@
     "settings.defaultProfile": "Noklusējums",
     "settings.defaultThemeApplyFailed": "Neizdevās lietot motīvu.",
     "settings.defaultThemeQuickAria": "Motīvs {slot}: {name}",
-    "settings.deleteProfileConfirmation": "Vai dzēst profilu “{name}”? Visi šī profila pārlūkošanas dati (sīkfaili, krātuve, kešatmiņa) tiks neatgriezeniski noņemti.",
+    "settings.deleteProfileConfirmation": "Vai dzēst profilu “{name}”? Tā atvērtās lapas tiks apturētas, un nesaglabātā ievade tajās tiks zaudēta. Visi šī profila pārlūkošanas dati (sīkfaili, krātuve, kešatmiņa) tiks neatgriezeniski noņemti.",
     "settings.deleteProfileTitle": "Profila dzēšana",
     "settings.editorBehaviorDescription": "Jaunajām teksta redaktora lapām noklusēti lietot vārdu aplaušanu. Esošajās lapās tiek saglabāta to izvēle.",
     "settings.editorBehaviorTitle": "Redaktora darbība",
@@ -2489,7 +2489,25 @@
     "editors.notSavedChanged": "“{title}” netika saglabāts: fails diskā ir mainīts. Noklikšķiniet, lai izvēlētos, ko paturēt.",
     "editors.notSavedEncoding": "“{title}” netika saglabāts: tā kodējumā nevar ietvert dažas rakstzīmes. Noklikšķiniet, lai saglabātu.",
     "editors.notSavedNeedsSaveAs": "“{title}” netika saglabāts: jāizmanto “Saglabāt kā”. Noklikšķiniet, lai saglabātu.",
-    "editors.onDiskTitle": "{title} (diskā)"
+    "editors.onDiskTitle": "{title} (diskā)",
+    "browser.downloadsLoseQuestion": {
+      "zero": "{count} šīs privātās lapas lejupielāžu vēl nav saglabātas, un tās tiks zaudētas. Vai turpināt?",
+      "one": "{count} šīs privātās lapas lejupielāde vēl nav saglabāta un tiks zaudēta. Vai turpināt?",
+      "other": "{count} šīs privātās lapas lejupielādes vēl nav saglabātas un tiks zaudētas. Vai turpināt?"
+    },
+    "browser.linkRouteUnavailable": "Netika atvērts: saiti nevar atvērt pa tās lapas maršrutu, no kuras tā nāk.",
+    "browser.pageCrashed": "Šī lapa avarēja.",
+    "browser.pageSourceFailed": "Neizdevās nolasīt lapas avotu: {error}",
+    "browser.permissionProtectedContent": "Aizsargāts saturs (DRM)",
+    "browser.permissionProtectedContentRequest": "Šī vietne vēlas atskaņot aizsargātu saturu (DRM). Izvēloties “Atļaut”, lapa tiek pārlādēta.",
+    "browser.profileMissing": "Pārlūka profils “{name}” nepastāv, tāpēc neviena lapa netiek ielādēta.",
+    "browser.profileMissingHelp": "Vēlreiz pievienojiet profilu sadaļā Iestatījumi → Pārlūka profili un pēc tam mēģiniet vēlreiz.",
+    "browser.settingsNotRead": "Persephone neizdevās nolasīt iestatījumu failu, tāpēc starpniekservera iestatījumi nav zināmi un neviena lapa netiek ielādēta.",
+    "browser.settingsNotReadHelp": "Atbrīvojiet vai atjaunojiet appSettings.json un pēc tam mēģiniet vēlreiz. Ja bojātais fails tika nolikts malā, pēc restartēšanas tiek izmantoti noklusējuma iestatījumi.",
+    "editors.notShownRouted": "Netiek rādīts: šis saturs nāk no Tor lapas vai lapas ar starpniekserveri, un tā rādīšana varētu izmantot jūsu tiešo savienojumu.",
+    "editors.sourceSessionEnded": "Netika ielādēts: šis avots tika atvērts pārlūka sesijā, kas ir beigusies. Vēlreiz atveriet saiti no tās lapas.",
+    "main.downloadsQueueFull": "Šīs lapas lejupielādes jau gaida saglabāšanas dialoglodziņu. Vispirms atbildiet uz tiem un pēc tam lejupielādējiet šo failu vēlreiz.",
+    "settings.deleteSharedProfileConfirmation": "Vai dzēst profilu “{name}”? Tā atvērtās lapas tiks apturētas, un nesaglabātā ievade tajās tiks zaudēta. Tā pārlūkošanas dati tiek koplietoti ar citu profilu un tiks saglabāti."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3939,7 +3957,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4717,6 +4735,20 @@
     "editors.notSavedChanged": "f3de26ab",
     "editors.notSavedEncoding": "56b466f3",
     "editors.notSavedNeedsSaveAs": "096d9aa7",
-    "editors.onDiskTitle": "573892c2"
+    "editors.onDiskTitle": "573892c2",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

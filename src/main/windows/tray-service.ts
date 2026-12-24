@@ -80,6 +80,9 @@ export class TrayService {
     /** Close-to-tray needs a reachable tray: the one resolved answer for the settings row and the close decision. */
     closeToTrayAvailable(): boolean { return this.supported && this.backend.available(); }
 
+    /** False when a hidden window could not be brought back (no reachable tray). */
+    mayHideLastWindow(): boolean { return !(this.supported && !this.backend.available()); }
+
     /** Called when the last normal window starts closing: re-check the tray host. Never in test instances. */
     refreshForClose(): void {
         if (!this.supported || isTestInstance()) return;
@@ -89,7 +92,7 @@ export class TrayService {
     /** What happens to the last normal window once the renderer has answered. Waits for a pending probe. */
     async resolveLastWindowClose(canQuit: boolean): Promise<"hide" | "quit"> {
         if (this.supported) await this.backend.pending;
-        const strandsApp = this.supported && !this.backend.available();
+        const strandsApp = !this.mayHideLastWindow();
         return canQuit || strandsApp ? "quit" : "hide";
     }
 }

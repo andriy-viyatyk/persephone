@@ -15,6 +15,7 @@ import { isPrivateBrowserSession } from "./agent-access";
 import { createIconElement } from "../../uikit/shared/slots";
 import { resolveBrowserProfile } from "./browser-profile";
 import { DEFAULT_URL } from "./browser-state";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 const SELECT_BOOKMARK_FILE_ID = "select-bookmarks-file";
 const CREATE_BOOKMARK_FILE_ID = "create-bookmarks-file";
@@ -112,7 +113,7 @@ export class BrowserBookmarksModel {
                     { id: CREATE_BOOKMARK_FILE_ID, label: t("browser.bookmarksCreateFile") },
                     DialogButton.cancel,
                 ],
-            });
+            }, editorRaiser(this.model));
 
             if (choice === SELECT_BOOKMARK_FILE_ID) {
                 const result = await api.showOpenFileDialog({
@@ -178,7 +179,7 @@ export class BrowserBookmarksModel {
             await current.dispose();
         }
         const bookmarks = new BrowserBookmarks(filePath);
-        const ok = await bookmarks.init();
+        const ok = await bookmarks.init({ raiser: editorRaiser(this.model) });
         if (this.disposed || generation !== this.bookmarkLifecycleGeneration || !ok) {
             await bookmarks.dispose();
             return null;
@@ -207,6 +208,7 @@ export class BrowserBookmarksModel {
                 onClick: () => this.model.tabs.addTab(link.href),
             }] : [],
             imageRoute: () => this.model.network.imageRoute,
+            sourceSession: () => this.model.pageLinks.sourceSession,
         };
         bookmarks.linkEditor.setEmbedding(embedding);
         bookmarks.panelHost.setInitialWidth(this.model.state.get().bookmarksSidebarWidth);
@@ -382,6 +384,7 @@ export class BrowserBookmarksModel {
             tags: bmState.tags,
             discoveredImages: bookmarkEvent.discoveredImages,
             imageProxy: bm.linkEditor.imageProxy,
+            raiser: editorRaiser(this.model),
         });
 
         if (!result) return;

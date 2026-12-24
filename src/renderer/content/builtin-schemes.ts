@@ -15,6 +15,8 @@ import { editorCatalog } from "../editors/base/editor-catalog";
 import { isBoardEditorId } from "../../shared/board/board-editor-id";
 import { getGuidePage } from "../guides";
 import { editorRegistry } from "../editors/base/editorRegistry";
+import { app } from "../api/app";
+import { resolveSourceSession } from "../api/pages/page-source-session";
 
 async function parsePassThrough(data: ILinkData, context: SchemeHookContext): Promise<void> {
     data.url = data.href;
@@ -168,6 +170,22 @@ async function resolveGuide(data: ILinkData, context: SchemeHookContext): Promis
 
 async function resolveHttp(data: ILinkData, context: SchemeHookContext): Promise<void> {
     // Scheme resolution runs after the parser supplies the URL.
+    // A link out of routed content opens in a browser page on the same route, whatever editor it asks for.
+    const source = resolveSourceSession(data.sourceSession, false, app.pages.query.focusedPage);
+    const named = data.browserMode !== undefined && data.browserMode !== "internal";
+    if (source?.route && !named && !data.sessionHandle) {
+        data.sourceSession = source;
+        // A request with a method, headers or body cannot be carried by a browser page.
+        if (data.target === "http.request.open" || (data.method && data.method !== "GET") || data.body !== undefined) {
+            data.action = { kind: "notice", message: t("browser.linkRouteUnavailable"), level: "warning" };
+            return;
+        }
+        data.pipeDescriptor = resolveUrlToPipeDescriptor(data.url!, data) ?? undefined;
+        if (data.pipeDescriptor) data.pipe = context.createPipe(data.pipeDescriptor);
+        data.action = { kind: "browser" };
+        return;
+    }
+
     if (data.target === "http.request.open") {
         const title = requestTitle(data.url!);
         const payload = {

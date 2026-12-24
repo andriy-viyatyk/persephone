@@ -25,6 +25,37 @@ async function waitForTorIdle(ctx, timeout = 15000) {
         (status) => !status.running && !status.pending && status.activePartitions.length === 0, { timeout });
 }
 
+const pause = () => new Promise((resolve) => setTimeout(resolve, 2000));
+
+/** One fake SOCKS proxy that stands for a program on the Tor port which is not our Tor. */
+async function withForeignProxy(ctx, body) {
+    const foreign = await startFakeSocks(answer);
+    const pages = [];
+    let restore = async () => {};
+    const useTorrc = async (text) => {
+        await restore();
+        const tor = await installFakeTor(ctx, foreign.port, text);
+        restore = () => tor.restore();
+    };
+    const closePages = async () => {
+        await closeOwnedPages(ctx, pages);
+        pages.length = 0;
+        await waitForTorIdle(ctx, 75000);
+    };
+    try {
+        await waitForTorIdle(ctx);
+        await body({ foreign, pages, useTorrc, closePages });
+    } finally {
+        try {
+            await closePages();
+        } finally {
+            try { await restore(); } finally { await foreign.close(); }
+        }
+    }
+}
+
+const openedPage = (ctx, pages) => ctx.app.pages[pages[pages.length - 1]];
+
 /** Two fake SOCKS proxies, A's port in torrc. The daemon is gone before the settings are restored. */
 async function withTwoProxies(ctx, body) {
     const a = await startFakeSocks(answer);
@@ -57,6 +88,38 @@ async function openTorPage(ctx, url, pages) {
 const waitForHit = (ctx, proxy, path) => ctx.waitFor(() => proxy.hits.includes(path), Boolean, { timeout: 30000 });
 
 export default [
+    test("a Tor page sends nothing to a foreign program on the port", async (ctx) => {
+        await withForeignProxy(ctx, async ({ foreign, pages, useTorrc, closePages }) => {
+            const seen = {};
+            for (const [name, torrc] of [
+                ["starting", "while :; do /usr/bin/sleep 1; done\n"],
+                ["failed", "exit 1\n"],
+            ]) {
+                await useTorrc(torrc);
+                await openTorPage(ctx, undefined, pages);
+                await pause();
+                await openedPage(ctx, pages).editor.navigate(`http://tor-port.test/${name}`);
+                await pause();
+                seen[name] = foreign.hits.filter((hit) => hit === `/${name}`).length;
+                await closePages();
+            }
+            ctx.expect(seen).toEqual({ starting: 0, failed: 0 });
+            ctx.expect(foreign.targets).toEqual([]);
+        });
+    }, { requires: ["launch"] }),
+
+    test("a Tor page sends nothing to the port after Tor ended", async (ctx) => {
+        await withForeignProxy(ctx, async ({ foreign, pages, useTorrc }) => {
+            await useTorrc('echo "Bootstrapped 100%"\n/usr/bin/sleep 8\nexit 1\n');
+            await openTorPage(ctx, "http://tor-port.test/first", pages);
+            await waitForHit(ctx, foreign, "/first");
+            await ctx.waitFor("main.tor.status", (status) => !status.running && !status.pending, { timeout: 30000 });
+            await openedPage(ctx, pages).editor.navigate("http://tor-port.test/after-exit");
+            await pause();
+            ctx.expect(foreign.hits.filter((hit) => hit === "/after-exit")).toEqual([]);
+        });
+    }, { requires: ["launch"] }),
+
     test("Tor follows the port setting before a start and keeps the running port", async (ctx) => {
         await withTwoProxies(ctx, async ({ a, b, pages, torrc }) => {
             await openTorPage(ctx, "http://tor-port.test/first", pages);

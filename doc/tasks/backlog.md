@@ -233,8 +233,6 @@ written; the doc carries the research notes.
 
 - [ ] **An open Edit Columns popover stays after its page closes** and covers the next page. (US-2448)
 - [ ] **Ctrl+S does nothing while a Grid cell editor is open.** (US-2448)
-- [ ] **A kept download of a private page that moved to another window** is not listed there; its file goes when the
-  source window or the app closes. (US-2449)
 - [ ] **Mneme:** `write` has no "create only" mode, so New File checks first and then writes. It needs a sidecar
   change. (US-2446)
 - [ ] **Page tab Rename** checks before it renames (a small gap) and refuses a case-only rename on Windows; it can use
@@ -334,8 +332,24 @@ The larger ones are in the [review's roadmap](../reviews/code-review-2026-12-24.
   popup, when it turns DNS prefetch on there and the pointer is over a link. Chromium has no switch for it; candidate for an Electron report. (US-2547)
 - [ ] **A page can restyle the Cinema button** so that a real click meant for something else starts Cinema mode. A button outside the page's DOM
   would end it. (US-2552)
-- [ ] **A browser profile named "default"** shares data, permissions and search history with the built-in default profile. Reserve the name. (US-2551)
 - [ ] **A board can `openRawLink` a document into its own page** and so gets read access to it as a source, for local files and Mneme documents. (US-2548)
+
+### Follow-ups from EPIC-278 (private pages and guests)
+
+- [ ] **Protected media can still be used from an `about:blank` popup of a Tor or Incognito page,** and from a document that a site's service worker
+  builds itself: neither has response headers. Chromium has no switch per session; candidate for an Electron report. (US-2589)
+- [ ] **A user can switch a routed page to an installed board editor.** The board gets the text and may load remote content directly. Ask first, or do not
+  offer such boards on a page with a route. (US-2586)
+- [ ] **Changing the language reloads every window** and ends its private pages and their downloads without the question that a close asks
+  (`handleReloadForLanguage`; use `confirmSessionLoss`). (US-2588)
+- [ ] **A normal download that is running is lost at quit without a question.** Only private pages ask now. (US-2588)
+- [ ] **Downloads that automation captured in an Incognito page** can stay in the temporary folder of the computer for up to 24 hours
+  (`download-capture.ts`); the end of the session could remove them. (US-2588)
+- [ ] **A window recording that already runs is not stopped** when a private page or its dialog appears; only the start is refused. (US-2591)
+- [ ] **Mute, hard reload, DOM and log reads and prompt answers do not check which window owns the guest** (rest of BRW-9 of the first review);
+  `unregister` does.
+- [ ] **The permission policy still holds the app window, boards and web pages in one file** (rest of BRW2-4). The rules of web pages have their own
+  table now (`web-permission-rules.ts`), and the file passes the null checks.
 
 ### Follow-ups from EPIC-277 (trees, links and Git views)
 
@@ -440,14 +454,6 @@ and it will come back with any new "service asks the renderer" request. The `req
 adapter's policy table (`board-settings-adapter.ts`, US-2374) is only a guard. A real fix moves the var store, with
 decryption, to a main-process owner with one state shared by all windows; the "create storage" and unlock prompts still
 need a window. Size L; plan separately.
-
-### A popup's download Save dialog outlives the popup (found in EPIC-244)
-
-A download from a browser popup window parents its Save dialog to the popup window itself
-(`DownloadService.getParentWindow`). Closing the popup (by the user, its page, or `closePopup()`) while that dialog is
-open leaves the dialog on screen with no parent, and the download stays pending until someone answers it. Seen live in
-EPIC-244 with an Incognito popup; the code is the same before the epic. A fix could parent the dialog to the page's host
-window (the owner's `host` from `pageOwnerOf`) or cancel the download's dialog when its popup closes. Size S.
 
 ### "The default normal window" is spelled in two places (found in EPIC-245)
 
@@ -1006,7 +1012,6 @@ programme closed.
 | Discard for toolsets and site extensions | A local change blocks an update, and the only way out is Remove, which deletes the folder and a toolset's `.env`. CAT-8 of the 2026-12-21 review: move `discard` from `BoardCheckoutService` to `CatalogCheckoutService`, with a question. Easier since EPIC-259 (main owns the record). | Low |
 | Tools tab does not notice a manifest changed on disk | `registeredTools` reads manifests when a toolset is registered or an item changes; a manifest edited, deleted or restored outside Persephone keeps its old state (for example no Publish button) until then. Read again when the tab opens. Seen in EPIC-259. | Low |
 | Renaming an open Explorer root from outside is not noticed | Windows sends no event for the watched folder itself, so the tree shows old rows until a refresh (`path-watch-service`). Seen in EPIC-258 (US-2471). | Low |
-| Tor pages send requests to a foreign program on the Tor port | A Tor page is put on the configured port before Tor is up and stays there after a failed start, so another program on that port gets its requests. Use a dead proxy until the app's own Tor is ready. Seen in EPIC-264 (US-2508). | Medium |
 | `.asar` files outside path watching | `file-trash.ts`, `app.fs.stat` and `FileTreeProvider.stat` use Electron's patched `fs`: an `.asar` file looks like a folder and stays open, so moving it to the Recycle Bin or renaming it can fail. Seen in EPIC-264 (US-2508). | Low |
 | A nested capability call can outlive the time of its parent | `deadlineAt` sent to the provider is not cut to the parent's remaining time; more than ten `open` calls at once also stack `before-quit` listeners. Seen in EPIC-264 (US-2502). | Low |
 | Plural forms of `menus.truncatedResultSummary` in the Slovak and Lithuanian packs | `many` and `other` look swapped (`many` is the form for fractions there). Seen in EPIC-264. | Low |

@@ -12,6 +12,7 @@ import { errMessage } from "../../../shared/utils";
 import { guard } from "../../core/utils/guard";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { ImageActionSource, ImageActions } from "./image-actions";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 export type ImageToolbarAction = "draw" | "save" | "copy";
 export type ImageMenuAction = "save-as-png" | "open-in-image-view" | "edit-image";
@@ -145,10 +146,11 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
     };
 
     private readonly copy = (): void => {
+        const raiser = editorRaiser(this.model as unknown as Parameters<typeof editorRaiser>[0]);
         void this.model.imageActions.copy().catch((error: unknown) => {
             const key = this.props.namePrefix === "svg-" ? "editors.failedToCopySvgImage" : "editors.failedToCopyMermaidImage";
             if (this.props.namePrefix === "svg-" || this.props.namePrefix === "mermaid-") {
-                ui.notify(t(key, { error: errMessage(error) }), "error");
+                ui.notify(t(key, { error: errMessage(error) }), "error", undefined, raiser);
             }
         });
     };

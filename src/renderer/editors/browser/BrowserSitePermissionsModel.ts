@@ -6,6 +6,7 @@ import { ui } from "../../api/ui";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 import type { BrowserEditor } from "./BrowserEditor";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 interface BrowserSitePermissionsState {
     open: boolean;
@@ -85,9 +86,11 @@ export class BrowserSitePermissionsModel {
 
     set = async (key: BrowserSitePermissionKey, decision: "allow" | "block"): Promise<void> => {
         const registrationKey = this.registrationKey;
-        const changed = await this.editor.guest.setSitePermission(registrationKey, key, decision);
-        if (!changed || registrationKey !== this.registrationKey) return;
-        this.state.update((state) => { state.changed = true; });
+        const origin = this.state.get().permissions.origin; // the heading the user sees
+        const changed = await this.editor.guest.setSitePermission(registrationKey, origin, key, decision);
+        if (registrationKey !== this.registrationKey) return;
+        // A refused answer (the page moved on) reloads too, so that the switch shows the stored value.
+        if (changed) this.state.update((state) => { state.changed = true; });
         await this.load();
     };
 
@@ -119,21 +122,22 @@ export class BrowserSitePermissionsModel {
     viewCertificate = async (): Promise<void> => {
         if (this.state.get().certificateBusy) return;
         this.state.update((state) => { state.certificateBusy = true; });
+        const raiser = editorRaiser(this.editor);
         try {
             const { sourceTabId, sourceUrl, certificateAvailable } = this.state.get();
             const certificate = await this.getCertificate(sourceTabId);
             if (!certificate) {
-                await ui.notify(t("browser.certificateUnavailable"), "warning");
+                await ui.notify(t("browser.certificateUnavailable"), "warning", undefined, raiser);
                 return;
             }
             if (!URL.canParse(sourceUrl) || new URL(sourceUrl).origin !== new URL(certificate.url).origin) {
-                await ui.notify(t("browser.certificatePageChanged"), "warning");
+                await ui.notify(t("browser.certificatePageChanged"), "warning", undefined, raiser);
                 return;
             }
-            const sessionOnly = this.editor.pageLinks.privacy;
-            const title = sessionOnly ? "Certificate" : new URL(sourceUrl).hostname;
+            const sourceSession = this.editor.pageLinks.sourceSession;
+            const title = sourceSession?.privacy ? "Certificate" : new URL(sourceUrl).hostname;
             if (certificateAvailable) {
-                const invoke: InternalCapabilityInvokeOptions = { version: 1, sessionOnly: sessionOnly ?? false };
+                const invoke: InternalCapabilityInvokeOptions = { version: 1, sourceSession: sourceSession ?? false };
                 await capabilities.invoke("certificate.view", {
                     title, certificates: certificate.certificates, source: { url: certificate.url },
                 }, invoke);
@@ -145,7 +149,7 @@ export class BrowserSitePermissionsModel {
             }
             this.close();
         } catch (error) {
-            await ui.notify(t("browser.certificateViewFailed", { error: errMessage(error) }), "error");
+            await ui.notify(t("browser.certificateViewFailed", { error: errMessage(error) }), "error", undefined, raiser);
         } finally {
             this.state.update((state) => { state.certificateBusy = false; });
         }

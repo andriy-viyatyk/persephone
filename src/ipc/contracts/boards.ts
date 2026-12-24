@@ -119,7 +119,8 @@ export interface BoardsApi {
 }
 
 export interface BoardsEvents {
-    eBoardNotify: EventObject<BoardNotifyMsg>;
+    /** `ownerId`: the board editor the toast comes from, when it is one. */
+    eBoardNotify: EventObject<BoardNotifyMsg & { ownerId?: string }>;
     ePublishedBoardsUpdated: EventObject<PublishedBoardsCatalog>;
     eBoardInstallProgress: EventObject<{ installId: string; receivedBytes: number; totalBytes: number }>;
     eBoardSnapshotChanged: EventObject<import("../board-snapshot-channels").BoardSnapshot>;

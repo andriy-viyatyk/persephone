@@ -2,7 +2,7 @@ import { t } from "../../../shared/i18n/t";
 import { EditorId } from "../../../shared/editor-ids";
 import type { EditorView } from "../../../shared/types";
 import { canGroupLocked } from "./page-tab-state";
-import { pageSessionPrivacy } from "./page-session-privacy";
+import { pageSourceSession } from "./page-source-session";
 import type { PageModel } from "./PageModel";
 import type { PagesModel } from "./PagesModel";
 import type { TextFileModel } from "../../editors/content-host/TextFileModel";
@@ -41,7 +41,7 @@ export class DocumentPages implements IDocumentPages {
         const diskPage = this.pages.lifecycle.addEditorPage(
             EditorId.monaco as EditorView, language ?? "plaintext", t("editors.onDiskTitle", { title }),
             disk.content, undefined,
-            { sessionOnly: pageSessionPrivacy(page) ?? false, password: disk.password },
+            { sourceSession: pageSourceSession(page) ?? false, password: disk.password },
         );
         // A pinned document stays in the pinned strip and is then the left side.
         if (page.pinSide !== "left") {

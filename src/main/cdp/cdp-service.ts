@@ -15,6 +15,7 @@ import {
     type CdpOwnedFrames,
 } from "../../ipc/browser-ipc";
 import { APP_WINDOW_CDP_KEY } from "../../ipc/api-types";
+import { whileAlive } from "../ipc/page-crash";
 import { createNetworkResponseBodyResolver } from "./cdp-network-response-bodies";
 import { isDocumentReplaced, isSessionGone, SessionLostError } from "./cdp-child-sessions";
 import { CdpTarget, type CdpFeatureTarget } from "./CdpTarget";
@@ -253,11 +254,13 @@ export const cdpService = {
         if (target.kind === "board") return boardSend(target.registration, method, params, sessionId);
         const wc = target.webContents;
         if (!wc || wc.isDestroyed()) throw new Error("WebContents not found or destroyed");
-        if (!target.cdp?.attached) { try { attachTarget(wc); } catch { throw new Error("Failed to attach CDP debugger"); } }
-        const cdp = target.cdp ?? attachTarget(wc);
-        await cdpPageTestFeatures.restoreBrowserTestTargetState(key, wc, target, resolveBoardSession);
-        await cdpNetworkCollector.ensureNetworkCollector(key, wc, cdp);
-        return attachTarget(wc).send(method, params, sessionId);
+        return whileAlive(wc, async () => {
+            if (!target.cdp?.attached) { try { attachTarget(wc); } catch { throw new Error("Failed to attach CDP debugger"); } }
+            const cdp = target.cdp ?? attachTarget(wc);
+            await cdpPageTestFeatures.restoreBrowserTestTargetState(key, wc, target, resolveBoardSession);
+            await cdpNetworkCollector.ensureNetworkCollector(key, wc, cdp);
+            return attachTarget(wc).send(method, params, sessionId);
+        });
     },
     async cdpOwnedFrames(event: Electron.IpcMainInvokeEvent, key: string): Promise<CdpOwnedFrames> {
         const target = resolveTarget(key, event.sender);
@@ -265,8 +268,11 @@ export const cdpService = {
         if (target.kind === "board") return { frames: [] };
         const wc = target.webContents;
         if (!wc || wc.isDestroyed()) throw new Error(target.kind === "app" ? "App window is gone" : "WebContents not found or destroyed");
-        let cdp: CdpTarget;
-        try { cdp = attachTarget(wc); } catch { throw new Error("Failed to attach CDP debugger"); }
-        return cdp.children.ownedFrames();
+        const ownedFrames = (): Promise<CdpOwnedFrames> => {
+            let cdp: CdpTarget;
+            try { cdp = attachTarget(wc); } catch { throw new Error("Failed to attach CDP debugger"); }
+            return cdp.children.ownedFrames();
+        };
+        return target.kind === "browser" ? whileAlive(wc, async () => ownedFrames()) : ownedFrames();
     },
 };

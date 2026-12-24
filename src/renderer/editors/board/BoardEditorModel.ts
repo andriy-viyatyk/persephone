@@ -60,6 +60,7 @@ import type { BoardSourceContext } from "../../../shared/board-source-context";
 import type { ILink } from "../../api/types/io.tree";
 import { findSourceProvider, navigateToSourceItem } from "../shared/source-context";
 import { getPlatformFeature } from "../../../shared/platform-features";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 export interface BoardEditorState extends EditorStateBase {
     /** State-type discriminator. */
@@ -469,6 +470,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         if (!this.modified) return true;
         const pageId = this.page?.id;
         if (pageId) pages.navigation.showPage(pageId);
+        const raiser = editorRaiser(this);
         const choice = await ui.confirm(
             t("board.saveChangesConfirmation", { name: this.title }),
             {
@@ -476,6 +478,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
                 buttons: [DialogButton.save, DialogButton.dontSave, DialogButton.cancel],
                 defaultButton: DialogButton.save,
             },
+            raiser,
         );
         if (choice === DialogButton.dontSave) {
             // Best effort: let the board drop page-scoped drafts it keeps for app restarts before teardown.
@@ -502,7 +505,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
             return true;
         } catch (error: unknown) {
             this.releaseError = errMessage(error, "The board did not finish saving.");
-            void ui.notify(t("board.saveChangesFailed", { error: this.releaseError }), "error");
+            void ui.notify(t("board.saveChangesFailed", { error: this.releaseError }), "error", undefined, raiser);
             return false;
         }
     }
@@ -607,7 +610,8 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
             ({ pipe: this.pipe } = await pipeForStoredSource(
                 this.state.get().sourceLink,
                 source,
-                { unknownScheme: "file" },
+                // Throws for a source whose session has ended.
+                { unknownScheme: "file", sessionHandle: this.sourceInbox.sessionHandleFor(source) },
             ));
         }
 

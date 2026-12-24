@@ -2,6 +2,9 @@ import type { BrowserEditor } from "../BrowserEditor";
 import type { BrowserTabData } from "../browser-state";
 import { parseGuestMessage } from "../../../../ipc/browser-guest-messages";
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
+import { createTextElement } from "../../../uikit/Text/text-style";
+import { ButtonView } from "../../../uikit/Button/ButtonView";
+import { t } from "../../../../shared/i18n/t";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { SubtreeSwap } from "../../../uikit/shared/subtree-swap";
 import color from "../../../theme/color";
@@ -19,7 +22,6 @@ const isBlankUrl = (url: string | undefined): boolean => !url || url === "about:
 interface BrowserWebviewItemProps {
     model: BrowserEditor;
     tab: BrowserTabData;
-    isActive: boolean;
     partition: string;
 }
 
@@ -62,6 +64,12 @@ class BrowserWebviewItemView extends VanillaView<BrowserWebviewItemProps> {
                     + "previous webview is still connected (US-806)",
             );
         }
+        // A crashed page leaves neither full screen nor a pointer lock behind.
+        this.bind(this.model.state, () => !!this.model.findTab(this.tabId)?.crashed, (crashed) => {
+            if (!crashed) return;
+            this.setHtmlFullscreen(false);
+            this.model.webview.exclusiveAccess.hide(this.tabId);
+        });
         this.model.webview.attach(this.tabId, this.webview);
         this.own(() => { this.model.webview.detach(this.tabId, this.webview); });
         // The first load waits for the site-extension request rules, so a trusted extension's
@@ -117,7 +125,7 @@ class BrowserWebviewItemView extends VanillaView<BrowserWebviewItemProps> {
         this.own(() => document.removeEventListener("keydown", onDocumentKeyDown, true));
 
         const onFoundInPage = (event: Electron.FoundInPageEvent): void => {
-            if (this.props.isActive) this.model.find.foundInPage(event.result);
+            if (this.model.state.get().activeTabId === this.tabId) this.model.find.foundInPage(event.result);
         };
         this.listenNative("found-in-page", onFoundInPage);
     }
@@ -141,6 +149,23 @@ class BrowserWebviewItemView extends VanillaView<BrowserWebviewItemProps> {
     private listenNative(type: string, listener: (event: never) => void): void {
         this.webview.addEventListener(type, listener as EventListener);
         this.own(() => this.webview.removeEventListener(type, listener as EventListener));
+    }
+}
+
+/** Covers a tab whose page process is gone; Reload starts a new one. */
+class CrashedPageView extends VanillaView<{ model: BrowserEditor; tabId: string }> {
+    private readonly reload: ButtonView;
+
+    public constructor(props: { model: BrowserEditor; tabId: string }) {
+        super(props, createPanelElement({ name: "browser-page-crashed", position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 5, background: "dark", direction: "column", align: "center", justify: "center", gap: "lg" }));
+        this.reload = this.child(new ButtonView({ name: "browser-page-crashed-reload", children: t("browser.toolbarReload"), onClick: () => { props.model.webview.reload(); } }));
+        this.root.append(createTextElement(t("browser.pageCrashed"), { size: "md" }), this.reload.root);
+    }
+
+    protected onMount(): void {
+        this.reload.mount();
+        // Focus was in the dead page: move it here, so F5 works from the host.
+        if (document.activeElement === this.props.model.webview.get(this.props.tabId)) this.reload.root.focus();
     }
 }
 
@@ -172,6 +197,7 @@ export class BrowserTabPageView extends VanillaView<{ model: BrowserEditor; tabI
     private readonly webview: BrowserWebviewItemView;
     private readonly blankSwap: SubtreeSwap<"blank">;
     private blankView: BlankPageLinksView | undefined;
+    private readonly crashSwap: SubtreeSwap<"crashed">;
 
     public constructor(props: { model: BrowserEditor; tabId: string }) {
         const tab = props.model.findTab(props.tabId);
@@ -179,9 +205,11 @@ export class BrowserTabPageView extends VanillaView<{ model: BrowserEditor; tabI
         super(props, document.createElement("div"));
         this.root.style.position = "absolute"; this.root.style.inset = "0";
         this.model = props.model;
-        this.webview = this.child(new BrowserWebviewItemView({ model: props.model, tab, isActive: props.model.state.get().activeTabId === props.tabId, partition: props.model.partition }));
+        this.webview = this.child(new BrowserWebviewItemView({ model: props.model, tab, partition: props.model.partition }));
         this.blankSwap = new SubtreeSwap(this.root);
         this.own(() => this.blankSwap.dispose());
+        this.crashSwap = new SubtreeSwap(this.root);
+        this.own(() => this.crashSwap.dispose());
     }
 
     protected onMount(): void {
@@ -195,7 +223,12 @@ export class BrowserTabPageView extends VanillaView<{ model: BrowserEditor; tabI
         const state = this.model.state.get();
         const tab = this.model.findTab(this.props.tabId);
         if (!tab) return;
-        this.webview.update({ model: this.model, tab, isActive: state.activeTabId === this.props.tabId, partition: this.model.partition });
+        this.webview.update({ model: this.model, tab, partition: this.model.partition });
+        if (tab.crashed) {
+            let created: CrashedPageView | undefined;
+            this.crashSwap.set("crashed", () => (created = new CrashedPageView({ model: this.model, tabId: this.props.tabId })));
+            created?.mount();
+        } else this.crashSwap.clear();
         const bookmarks = state.bookmarksReady ? this.model.bookmarks.bookmarks : null;
         const showBlankPage = isBlankUrl(tab.url) && !tab.loading && !!bookmarks;
         if (!showBlankPage || !bookmarks) { this.blankView = undefined; this.blankSwap.clear(); return; }

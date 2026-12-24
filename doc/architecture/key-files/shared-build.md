@@ -33,6 +33,7 @@ Shared code with no other area, preload, scripts, configuration, sidecar crates 
 | Cross-process file, URL, and diff launch-input contract | `/src/shared/launch-input.ts` |
 | Shared microphone-cleaning types, tuning defaults, range, and settings normalization | `/src/shared/microphone-cleaning-types.ts` |
 | Shared notification-click observation and browser/board focus restoration | `/src/shared/notification-click-observer.ts`, `/src/preload-webview/notification-click.ts`, `/src/renderer/editors/browser/browser-notification-focus.ts`, `/src/renderer/editors/board/frame/board-notification-focus.ts` |
+| Record of what is taken out of a private or routed page: parse and merge, never loosening | `/src/shared/source-session.ts` |
 | Origin label for host-drawn browser surfaces (popup titles, page dialogs, prompts, notices) | `/src/shared/origin-label.ts` |
 | First-owner claim registry shared by main and renderer; callers normalize keys and clear claims by origin | `/src/shared/ownership-registry.ts` |
 | Shared request/reply correlation with timeout, abort and metadata-filtered settlement | `/src/shared/pending-requests.ts` |

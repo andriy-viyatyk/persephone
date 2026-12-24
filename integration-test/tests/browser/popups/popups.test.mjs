@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { test } from "../../../lib/context.mjs";
+import { inMain } from "../../helpers/main-script.mjs";
 import { closePage } from "../helpers.mjs";
 
 const pageText = "US-2055 popup fixture";
@@ -530,6 +531,30 @@ export default [
             ctx.expect(error).toBeTruthy();
             ctx.expect(error.message).toContain("refused to close");
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.popups, (items) => items.some((item) => item.id === popup.id))).toBeTruthy();
+        } finally {
+            await cleanup(ctx, server, page);
+        }
+    }),
+
+    // US-2587: Escape is not a user gesture, as in Chrome.
+    test("Escape is not a gesture", async (ctx) => {
+        const server = await startServer();
+        let page;
+        try {
+            page = await openBrowser(ctx, server, "escape-not-gesture");
+            await waitForPopupRateWindow(ctx, page);
+            await inMain(ctx, `const guest = electron.webContents.getAllWebContents()
+                .find((contents) => contents.getURL() === ${JSON.stringify(`${server.url}/parent`)});
+                guest.emit("before-input-event",
+                    { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } },
+                    { type: "keyDown", key: "Escape", code: "Escape", control: false, alt: false, shift: false, meta: false });
+                return true;`);
+            await ctx.app.pages[page.id].editor.evaluate("window.open('/popup-target', '_blank'); 1");
+            const outcome = await ctx.waitFor(async (active) => ({
+                tabs: (await active.app.pages[page.id].editor.tabs).length,
+                blocked: await active.app.window.screen.count('[data-name="popup-blocked-bar"]'),
+            }), (state) => state.tabs > 1 || state.blocked > 0);
+            ctx.expect(outcome).toEqual({ tabs: 1, blocked: 1 });
         } finally {
             await cleanup(ctx, server, page);
         }

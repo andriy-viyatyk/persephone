@@ -11,7 +11,7 @@ import { app, BrowserWindow, session, Session, type WebContents } from "electron
 import { TorChannel, TorIpInfo, TorStatus } from "../../ipc/tor-ipc";
 import { SidecarProcess, type SidecarStartResult } from "../processes/sidecar-process";
 import { errMessage } from "../../shared/utils";
-import { applySessionProxy, lookupGeo, PROXY_LOOPBACK_TOO } from "./session-proxy";
+import { applySessionProxy, DEAD_PROXY_RULES, lookupGeo, PROXY_LOOPBACK_TOO } from "./session-proxy";
 import type { PrivateSessionEnd } from "../browser/private-session";
 import { onWebContentsGone } from "../ipc/webcontents-lifetime";
 import { resolveTorExecutable } from "./tor-executable";
@@ -38,18 +38,19 @@ class TorService {
     private fetchLeases = new Map<number, number>();
     private fetchIdleTimer: ReturnType<typeof setTimeout> | undefined;
     /**
-     * Every partition carrying the Tor SOCKS proxy: armed, bootstrapped, or ended
-     * (an ended partition keeps the proxy for the rest of the run).
+     * Every partition of a Tor page: armed, bootstrapped, or ended. Its proxy is the SOCKS port while our daemon is
+     * ready and the dead proxy otherwise; an ended partition stays on the dead proxy for the rest of the run.
      * Answers "is this a Tor session?" for the WebRTC and client-certificate policies,
      * which must hold from the first navigation — before `activePartitions` includes it.
      */
     private proxiedPartitions = new Set<string>();
     /**
-     * The port of the daemon that runs or is starting; only while there is none, the
-     * port that armed pages wait on. A changed `tor.socks-port` setting therefore
+     * The port of the daemon that runs or is starting. A changed `tor.socks-port` setting therefore
      * applies at the next start. Shared by every partition, like the daemon.
      */
     private socksPort = 9050;
+    /** Partitions whose page is gone: they never point at the port again. */
+    private readonly endedPartitions = new Set<string>();
     /** Partitions whose SOCKS proxy was applied: the ones a webview may be attached on. */
     private routedPartitions = new Set<string>();
     /** Retained so `restart()` can respawn without the renderer re-supplying it. */
@@ -65,8 +66,10 @@ class TorService {
         // Died after bootstrapping. Without this broadcast the page keeps a
         // green dot while Tor is gone — requests fail closed, but the user has
         // no way to know short of opening the info dialog.
-        onUnexpectedExit: (code) =>
-            this.broadcastStatus("error", `Tor exited with code ${code}`),
+        onUnexpectedExit: (code) => {
+            void this.repoint();
+            this.broadcastStatus("error", `Tor exited with code ${code}`);
+        },
     });
 
     // -------------------------------------------------------------------------
@@ -74,20 +77,19 @@ class TorService {
     // -------------------------------------------------------------------------
 
     /**
-     * Point `partition` at the SOCKS port before the daemon exists, so the
+     * Put `partition` on the dead proxy before the daemon is ready (on the SOCKS port when it already is), so the
      * partition fails closed from the moment it is created.
      *
      * Chromium treats a proxy-less session as DIRECT, so without this every Tor
      * page leaks whatever loads while the daemon is still bootstrapping — and
      * everything, forever, if the bootstrap fails. Arming makes that window
-     * surface as ERR_SOCKS_CONNECTION_FAILED instead.
+     * surface as a proxy error instead.
      *
      * Deliberately does **not** touch `activePartitions`: that set (via
      * `isActiveTorPartition`) answers "is this a live, bootstrapped Tor session?"
      * for `tor-src://` and `checkIp`, and an armed partition is not one yet.
      */
-    async armPartition(socksPort: number, partition: string): Promise<void> {
-        if (!this.sidecar.isRunning && !this.sidecar.pending) this.socksPort = socksPort;
+    async armPartition(partition: string): Promise<void> {
         await this.setProxyForPartition(partition);
     }
 
@@ -122,14 +124,11 @@ class TorService {
             return { success: false, error: errMessage(error) };
         }
         this.socksPort = port;
-        const result = await (restart ? this.sidecar.restart(executable, args) : this.sidecar.start(executable, args));
-        // A partition of a daemon that died may still point at its port. One that cannot be moved keeps its old SOCKS
-        // port, so it fails closed, and must not fail the start for the others.
-        if (result.success) {
-            await Promise.all([...this.activePartitions].map((p) => this.setProxyForPartition(p).catch((error: unknown) => {
-                this.broadcastLog(`Could not apply the proxy to ${p}: ${errMessage(error)}`);
-            })));
-        }
+        const starting = restart ? this.sidecar.restart(executable, args) : this.sidecar.start(executable, args);
+        // A restart has stopped the old daemon by now: its port is free, so every session leaves it.
+        if (restart) void this.repoint();
+        const result = await starting;
+        await this.repoint();
         return result;
     }
 
@@ -164,13 +163,14 @@ class TorService {
     }
 
     /**
-     * The Tor page is gone. Its session stays on the SOCKS port for the rest of the run (never direct: a straggler
+     * The Tor page is gone. Its session stays on the dead proxy for the rest of the run (never direct: a straggler
      * must not leave from the real address) and in `proxiedPartitions`; the daemon stops when nothing else uses it.
      */
     privateSessionEnd(partition: string): PrivateSessionEnd {
         return {
             keepRoute: async () => {
                 this.activePartitions.delete(partition); // first: tor-src, checkIp, restart go inert
+                this.endedPartitions.add(partition);
                 await this.setProxyForPartition(partition);
             },
             afterEmptied: () => this.stopIfIdle(),
@@ -236,10 +236,10 @@ class TorService {
         if (afterFetch) {
             this.fetchIdleTimer = setTimeout(() => {
                 this.fetchIdleTimer = undefined;
-                if (this.activePartitions.size === 0 && this.fetchLeases.size === 0) this.sidecar.stop();
+                if (this.activePartitions.size === 0 && this.fetchLeases.size === 0) this.stopDaemon();
             }, FETCH_IDLE_GRACE_MS);
         } else {
-            this.sidecar.stop();
+            this.stopDaemon();
         }
     }
 
@@ -355,7 +355,7 @@ class TorService {
         // Every page may have closed while the old process was exiting: its stop found no process.
         // A pending fetch grace timer keeps the daemon.
         if (this.activePartitions.size === 0 && this.fetchLeases.size === 0 && this.fetchIdleTimer === undefined) {
-            this.sidecar.stop();
+            this.stopDaemon();
         }
         return result;
     }
@@ -410,14 +410,27 @@ class TorService {
     // Session proxy management
     // -------------------------------------------------------------------------
 
+    /** The SOCKS port only while our own daemon is ready: else another program on that port would get the requests. */
     private async setProxyForPartition(partition: string): Promise<void> {
         this.proxiedPartitions.add(partition);
+        const live = this.sidecar.isRunning && !this.endedPartitions.has(partition);
         await applySessionProxy(
             session.fromPartition(partition),
-            `socks5://127.0.0.1:${this.socksPort}`,
+            live ? `socks5://127.0.0.1:${this.socksPort}` : DEAD_PROXY_RULES,
             PROXY_LOOPBACK_TOO,
         );
         this.routedPartitions.add(partition);
+    }
+
+    /** Every Tor session follows the daemon. One that cannot be moved is logged and must not fail the others. */
+    private async repoint(): Promise<void> {
+        await Promise.all([...this.proxiedPartitions].map((p) => this.setProxyForPartition(p).catch((error: unknown) => {
+            this.broadcastLog(`Could not apply the proxy to ${p}: ${errMessage(error)}`);
+        })));
+    }
+
+    private stopDaemon(): void {
+        if (this.sidecar.stop()) void this.repoint();
     }
 
     // -------------------------------------------------------------------------

@@ -17,6 +17,12 @@ export function downloadsInScope(entries: readonly DownloadEntry[], privateOwner
     return entries.filter((entry) => entry.privateOwnerId === privateOwnerId);
 }
 
+/** The downloads a private page loses with its session: running, not saved yet, or kept after a failed save. */
+export function unsavedDownloads(entries: readonly DownloadEntry[], privateOwnerId: string): DownloadEntry[] {
+    return downloadsInScope(entries, privateOwnerId)
+        .filter((d) => d.status === "downloading" || d.status === "awaitingPath" || d.canSaveAgain);
+}
+
 /**
  * Downloads — Global download tracking service.
  * Manages download state synchronized from main process.
@@ -116,12 +122,6 @@ class Downloads extends TModel<DownloadsState> implements IDownloads {
     saveAgain = (id: string) => api.saveDownloadAgain(id);
     discardDownload = (id: string) => api.discardDownload(id);
     removeDownload = (id: string) => api.removeDownload(id);
-    /** Delete the unsaved downloads of a private page that is closing. */
-    discardUnsaved = (privateOwnerId: string): void => {
-        for (const download of downloadsInScope(this.state.get().downloads, privateOwnerId)) {
-            if (download.canSaveAgain) void this.discardDownload(download.id);
-        }
-    };
     showInFolder = (id: string) => api.showDownloadInFolder(id);
     /** Clear finished normal downloads, or those of one private page. */
     clearCompleted = (privateOwnerId?: string) => api.clearCompletedDownloads(privateOwnerId);

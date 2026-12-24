@@ -3,13 +3,13 @@ import type { ParsedHttpRequest } from "../../core/utils/curl-parser";
 import { editorRegistry } from "../base/editorRegistry";
 import { VideoEditor } from "./VideoEditor";
 import type { PagesModel } from "../../api/pages/PagesModel";
-import type { SessionPrivacyRequest } from "../../api/pages/page-session-privacy";
+import type { SourceSessionRequest } from "../../api/pages/page-source-session";
 
 export async function openSiteActionVideo(
     model: PagesModel,
     request: ParsedHttpRequest,
     isCurrent: () => boolean,
-    options?: { sessionOnly?: SessionPrivacyRequest },
+    options?: { sourceSession?: SourceSessionRequest },
 ): Promise<boolean> {
     const editor = await editorRegistry.createEditor(EditorId.videoView);
     if (!(editor instanceof VideoEditor)) throw new Error("Video editor was not created");

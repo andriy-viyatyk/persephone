@@ -19,9 +19,11 @@ import { LinkCollection, isInCategory, movedCategoryPath, normalizeCategory, typ
 import { LinkImporter } from "./link-importer";
 import { showEditLinkDialog } from "./EditLinkDialog";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
-import type { ImageRoute } from "./routed-src";
+import { pageImageRoute, type ImageRoute } from "./routed-src";
 import { isBoardContextSourceId } from "../base/editor-ids";
-import { isSessionOnlyPage } from "../../api/pages/page-session-privacy";
+import {
+    isSessionOnlyPage, mayLoadDirectly, pageSourceSession, type SourceSession,
+} from "../../api/pages/page-source-session";
 
 const IMPORT_ALL = englishMessage("links.importAll");
 const MAX_LISTED_FOLDERS = 5;
@@ -35,6 +37,8 @@ export interface LinkEditorEmbedding {
     adjustOpenLink(data: ILinkData): void;
     extraMenuItems(link: LinkItem): MenuItem[];
     imageRoute(): ImageRoute | null;
+    /** What a link or an image opened out of the embedded list carries: the embedding page's record. */
+    sourceSession(): SourceSession | undefined;
 }
 
 /**
@@ -132,7 +136,12 @@ export class LinkEditor
 
     /** Current routing for remote images, read fresh at render time. */
     get imageProxy(): ImageRoute | null {
-        return this.embedding?.imageRoute() ?? null;
+        return this.embedding ? this.embedding.imageRoute() : pageImageRoute(this.page);
+    }
+
+    /** What a link or an image opened out of this collection carries. */
+    get linkSourceSession(): SourceSession | undefined {
+        return this.embedding ? this.embedding.sourceSession() : pageSourceSession(this.page);
     }
 
     /**
@@ -140,7 +149,11 @@ export class LinkEditor
      * that would leave a trace on disk — e.g. arming a favicon download.
      */
     get isPrivatePage(): boolean {
-        return !!this.imageProxy?.private || isSessionOnlyPage(this.page);
+        // An embedded list has no page of its own: the embedding answers.
+        if (this.embedding) {
+            return !!this.embedding.imageRoute()?.private || !!this.embedding.sourceSession()?.route;
+        }
+        return isSessionOnlyPage(this.page) || !mayLoadDirectly(this.page);
     }
 
     // Save debounce — today's pattern:
@@ -546,6 +559,7 @@ export class LinkEditor
             const choice = await ui.confirm(
                 t("links.importFolderLimit", { count: SCAN_LIMIT }),
                 { title: t("links.importFolderTitle"), buttons: [IMPORT_ALL, DialogButton.cancel] },
+                this.page,
             );
             if (choice !== IMPORT_ALL) return;
             prepared = await this.importer.prepare(items, this.state.get().data.links, target, 0);
@@ -565,14 +579,14 @@ export class LinkEditor
             const names = unreadable.slice(0, MAX_LISTED_FOLDERS);
             const remaining = unreadable.length - names.length;
             if (remaining > 0) names.push(t("menus.andMoreItems", { count: remaining }));
-            app.ui.notify(t("links.foldersNotImported", { names: names.join(", ") }), "warning");
+            ui.notify(t("links.foldersNotImported", { names: names.join(", ") }), "warning", undefined, this.page);
         }
         if (added.length > 1) {
-            app.ui.notify(t("links.importedLinks", { count: added.length }), "info");
+            ui.notify(t("links.importedLinks", { count: added.length }), "info", undefined, this.page);
         } else if (!added.length && moved) {
-            app.ui.notify(t("links.movedLinks", { count: moved }), "info");
+            ui.notify(t("links.movedLinks", { count: moved }), "info", undefined, this.page);
         } else if (!added.length && !unreadable.length) {
-            app.ui.notify(t("links.allLinksAlreadyExist"), "info");
+            ui.notify(t("links.allLinksAlreadyExist"), "info", undefined, this.page);
         }
     };
 
@@ -588,6 +602,7 @@ export class LinkEditor
             const bt = await ui.confirm(
                 t("links.deleteLinkConfirmation", { label }),
                 { title: t("links.deleteLinkTitle"), buttons: [DialogButton.delete, DialogButton.cancel] },
+                this.page,
             );
             this.containerElement?.focus();
             if (bt !== DialogButton.delete) return;
@@ -617,6 +632,7 @@ export class LinkEditor
         const result = await ui.confirm(
             t("links.moveCategoryConfirmation", { count, ...{ fromCategory, toCategory: newCategory } }),
             { title: t("links.moveCategoryTitle"), buttons: [DialogButton.move, DialogButton.cancel] },
+            this.page,
         );
 
         if (result !== DialogButton.move) return;
@@ -686,6 +702,7 @@ export class LinkEditor
             categories: state.categories,
             tags: state.tags,
             imageProxy: this.imageProxy,
+            raiser: this.page,
         });
 
         this.containerElement?.focus();
@@ -742,6 +759,7 @@ export class LinkEditor
             // sourceLink.selectedTag === undefined and falls back to the full,
             // unfiltered link list. Mirrors navigateToTrack's re-propagation.
             ...(sourceId === "link-tag" ? { selectedTag: this.state.get().selectedTag } : undefined),
+            sourceSession: this.linkSourceSession,
             ...(this.page ? { pageId: this.page.id, fallbackTarget: EditorId.monaco, title: item.title } : undefined),
         });
         void app.events.openRawLink.sendAsync(data);
@@ -751,7 +769,9 @@ export class LinkEditor
         const url = link.href;
         if (!url) return;
 
-        const linkData = createLinkData(url, { target: link.target || undefined });
+        const linkData = createLinkData(url, {
+            target: link.target || undefined, sourceSession: this.linkSourceSession,
+        });
 
         // Let owner (e.g., Browser) modify linkData before pipeline dispatch
         this.embedding?.adjustOpenLink(linkData);

@@ -13,7 +13,7 @@ import { isFileBackedPipe } from "../../content/archive-entry-form";
 import { fs as appFs } from "../../api/fs";
 import { editorCache } from "../../api/editor-cache";
 import { ui } from "../../api/ui";
-import { pipeFromSourcePath } from "../../content/rebuild-pipe";
+import { pipeForStoredSource } from "../../content/rebuild-pipe";
 import type { IImageExport } from "../base/IImageExport";
 import type { MenuItem } from "../../uikit/Menu/index";
 import { blobToDataUrl, getImageDimensions, rasterToPngBlob } from "../../core/utils/image-raster";
@@ -29,6 +29,7 @@ import { ImageAnnotationModel, type ImageSize } from "./ImageAnnotationModel";
 import { ImageAnnotationStore } from "./ImageAnnotationStore";
 import { ImageAnnotationExport } from "./ImageAnnotationExport";
 import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 function extToMime(ext: string): string {
     const mime = mimeTypeForPath(`file${ext.toLowerCase()}`);
@@ -91,13 +92,13 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
         }, (annotationState) => annotationState.marks));
     }
 
-    /** Reconstruct pipe from `filePath` if not already present. Legacy
-     *  compat for restore paths that don't carry a live pipe. */
+    /** Reconstruct the pipe from the stored source if not already present. */
     private async ensurePipe(): Promise<void> {
         if (this.pipe) return;
-        const filePath = this.state.get().filePath;
+        const { filePath, sourceLink } = this.state.get();
         if (!filePath) return;
-        this.pipe = await pipeFromSourcePath(filePath);
+        // The stored descriptor keeps what a path cannot say, such as that the source needs a session.
+        ({ pipe: this.pipe } = await pipeForStoredSource(sourceLink, filePath, { unknownScheme: "file" }));
     }
 
     /** The web address that did not load; the page shows its cached copy. */
@@ -220,6 +221,8 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
                         ui.notify(
                 t("editors.failedToLoadImage", { error: errMessage(err) }),
                             "error",
+                            undefined,
+                            editorRaiser(this),
                         );
                     }
                 }
@@ -253,7 +256,7 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
                 return this.loadAnnotationDimensions();
             }
             // The host only: a signed address is long and holds a signature.
-            ui.notify(t("editors.failedToLoadImage", { error: new URL(webUrl).host }), "error");
+            ui.notify(t("editors.failedToLoadImage", { error: new URL(webUrl).host }), "error", undefined, editorRaiser(this));
             return undefined;
         }
     }
@@ -368,7 +371,7 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
         return await showConfirmationDialog({
             title: t("editors.unsavedChanges"),
             message: t("editors.discardImageAnnotations"),
-        }) === "Yes";
+        }, editorRaiser(this)) === "Yes";
     }
 
     override confirmReleaseFor(reason: "normal" | "board-window-quit"): Promise<boolean> {
@@ -393,6 +396,7 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
      *  cached URL) and falls back to fetching the runtime URL. */
     saveOriginal = async (): Promise<void> => {
         const { filePath, url } = this.state.get();
+        const raiser = editorRaiser(this);
         await this.ensurePipe();
         const sourceName = filePath
             ? fpBasename(filePath)
@@ -424,7 +428,7 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
             }
             await appFs.saveBinaryFile(savePath, buffer);
         } catch (err) {
-            ui.notify(t("editors.failedToSaveImage", { error: errMessage(err) }), "error");
+            ui.notify(t("editors.failedToSaveImage", { error: errMessage(err) }), "error", undefined, raiser);
         }
     };
 

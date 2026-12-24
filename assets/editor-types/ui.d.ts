@@ -183,6 +183,8 @@ export interface IAlert {
     readonly createdAt: number;
     /** Whether this alert is drawn: the first three, plus a newest non-error toast behind them. */
     readonly visible: boolean;
+    /** Set for agents when the text is hidden (the toast of a private page of the user). */
+    readonly hidden?: boolean;
 }
 
 /** Read and dismiss the toast notifications held by this renderer window. */

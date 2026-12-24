@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
@@ -5,7 +6,9 @@ import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "..
 import { userData } from "../../boards/helpers.mjs";
 import { moveToNewWindow } from "../../core/documents/helpers.mjs";
 import { closeOwnedPages } from "../../helpers/shell-helpers.mjs";
-import { clearProfileData, deleteProfile } from "./helpers.mjs";
+import { clearProfileData, deleteProfile, startProxy } from "./helpers.mjs";
+import { lockFile } from "../../helpers/lock-file.mjs";
+import { startRecordingServer } from "../tor/fake-tor.mjs";
 
 const ADD_BOOKMARK_TITLE = "Add Bookmark";
 const EDIT_BOOKMARK_TITLE = "Edit Bookmark";
@@ -164,7 +167,7 @@ async function withHistoryProfile(ctx, body) {
         (content) => parts.every((part) => content.includes(part)), { timeout: 15000 });
     try {
         await addProfile();
-        await body({ name, file, addProfile, history, waitForHistory, windows });
+        await body({ profiles, name, file, addProfile, history, waitForHistory, windows });
     } finally {
         await cancelPendingDialog(ctx);
         for (const index of windows) {
@@ -176,7 +179,201 @@ async function withHistoryProfile(ctx, body) {
     }
 }
 
+/** Run `body` with main scripting on. */
+async function withMainScripting(ctx, body) {
+    const enabled = await ctx.app.settings.get("main.scripting.enabled");
+    try {
+        if (!enabled) await ctx.app.settings.set("main.scripting.enabled", true);
+        await body();
+    } finally {
+        if (!enabled) await restoreSetting(ctx, "main.scripting.enabled", enabled);
+    }
+}
+
+const settle = (ctx) => mainScript(ctx, "await new Promise((resolve) => setTimeout(resolve, 2000)); return true;");
+
+/** How many webContents of any window use the profile's session. */
+const profileContents = (ctx, name) => mainScript(ctx, `const ses = electron.session.fromPartition(${JSON.stringify(`persist:browser-${name}`)});
+    return electron.webContents.getAllWebContents().filter((c) => !c.isDestroyed() && c.session === ses).length;`);
+
+const browserPages = async (ctx) => (await ctx.app.pages.all).filter((page) => page.editor === "browser-view").length;
+
 export default [
+    test("a page of an unknown profile loads nothing", async (ctx) => {
+        const server = await startRecordingServer((_request, response) => {
+            response.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" });
+            response.end("<!doctype html><title>US-2590</title>");
+        });
+        try {
+            await withMainScripting(ctx, () => withHistoryProfile(ctx, async ({ name }) => {
+                const url = `http://127.0.0.1:${server.port}`;
+                const before = await browserPages(ctx);
+                await ctx.app.ui.alerts.closeAll();
+                await ctx.app.pages.openUrlInBrowserTab(`${url}/unknown`, { profileName: "us2590 none" });
+                await ctx.app.pages.openUrlInBrowserTab(`${url}/case`, { profileName: name.toLowerCase() });
+                await ctx.app.pages.showBrowserPage({ profileName: "us2590 none", url: `${url}/shown` });
+                await settle(ctx);
+                const alerts = await ctx.app.ui.alerts.list();
+                ctx.expect({
+                    hits: server.hits.filter((hit) => hit !== "/favicon.ico").join(" "),
+                    newPages: (await browserPages(ctx)) - before,
+                    told: alerts.some((alert) => alert.message.includes("does not exist")),
+                }).toEqual({ hits: "", newPages: 0, told: true });
+            }));
+        } finally {
+            await server.close();
+        }
+    }, { requires: ["launch"] }),
+
+    test("a window that cannot read the settings loads nothing", async (ctx) => {
+        const server = await startRecordingServer((_request, response) => {
+            response.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" });
+            response.end("<!doctype html><title>US-2590</title>");
+        });
+        const proxy = await startProxy({ url: "" });
+        const original = await ctx.app.settings.get("browser-default-network");
+        const defaultProfile = await ctx.app.settings.get("browser-default-profile");
+        const known = new Set((await ctx.app.pages.all).map((page) => page.id));
+        let index;
+        let unlock;
+        const release = async () => {
+            const current = unlock;
+            unlock = undefined;
+            await current?.();
+        };
+        try {
+            await ctx.app.settings.set("browser-default-profile", "");
+            await ctx.app.settings.set("browser-default-network", { kind: "proxy", protocol: "http", host: "127.0.0.1", port: proxy.port });
+            const file = path.join(await userData(ctx), "data", "appSettings.json");
+            await ctx.waitFor(() => readFile(file, "utf8").catch(() => ""),
+                (text) => text.includes(String(proxy.port)), { timeout: 10000 });
+            const anchor = (await ctx.app.pages.addEmptyPage()).id;
+            await activatePage(ctx, anchor);
+            unlock = await lockFile(file, "None");
+            index = await moveToNewWindow(ctx, anchor);
+            const win = (member, args = []) => ctx.call(`windows[${index}].${member}`, args);
+            await win("pages.showBrowserPage", [{ url: `http://127.0.0.1:${server.port}/locked` }]);
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            const pages = await ctx.call(`windows[${index}].pages.all`);
+            const alerts = await win("ui.alerts.list");
+            ctx.expect({
+                hits: server.hits.filter((hit) => hit !== "/favicon.ico").join(" "),
+                proxied: proxy.requests.join(" "),
+                browserPages: pages.filter((page) => page.editor === "browser-view").length,
+                told: alerts.some((alert) => alert.message.includes("could not read its settings file")),
+            }).toEqual({ hits: "", proxied: "", browserPages: 0, told: true });
+
+            await release();
+            await ctx.waitFor(() => win("settings.get", ["browser-default-network"]),
+                (network) => network.port === proxy.port, { timeout: 40000 });
+            await win("pages.showBrowserPage", [{ url: "http://route-test.invalid/after" }]);
+            await ctx.waitFor(() => proxy.requests.includes("http://route-test.invalid/after"), Boolean, { timeout: 15000 });
+        } finally {
+            await release();
+            await restoreSetting(ctx, "browser-default-network", original);
+            await restoreSetting(ctx, "browser-default-profile", defaultProfile);
+            if (index !== undefined) {
+                try { await ctx.call(`windows[${index}].window.close`, []); } catch { /* already closed */ }
+            }
+            await closeOwnedPages(ctx, (await ctx.app.pages.all).map((page) => page.id).filter((id) => !known.has(id)));
+            await server.close();
+            await proxy.close();
+        }
+    }, { requires: ["launch", "windows"] }),
+
+    test("deleting a profile stops its pages in every window", async (ctx) => {
+        await withMainScripting(ctx, () => withHistoryProfile(ctx, async ({ profiles, name, windows }) => {
+            // A direct profile: the data is observed without a request.
+            const addDirect = () => ctx.app.settings.set("browser-profiles", [...profiles, { name, color: "Dodger Blue" }]);
+            await addDirect();
+            const url = fixturePage(ctx, "profiles", "storage.html");
+            const anchor = (await ctx.app.pages.addEmptyPage()).id;
+            const first = await openBrowserPage(ctx, url, { profile: name });
+            await first.editor.waitFor({ selector: "#ready" });
+            await first.editor.evaluate(`() => localStorage.setItem("us2590", "before delete")`);
+
+            await activatePage(ctx, anchor);
+            const index = await moveToNewWindow(ctx, anchor);
+            windows.add(index);
+            await ctx.call(`windows[${index}].pages.showBrowserPage`, [{ profileName: name, url }]);
+            await ctx.waitFor(() => profileContents(ctx, name), (count) => count === 2, { timeout: 15000 });
+
+            await deleteProfile(ctx, name);
+            await ctx.waitFor(() => profileContents(ctx, name), (count) => count === 0, { timeout: 20000 });
+
+            await addDirect();
+            const again = await openBrowserPage(ctx, url, { profile: name });
+            await again.editor.waitFor({ selector: "#ready" });
+            ctx.expect(await again.editor.evaluate(`() => localStorage.getItem("us2590")`)).toBe(null);
+            ctx.expect(await profileContents(ctx, name)).toBe(1);
+
+            await activatePage(ctx, first.id);
+            await ctx.app.window.screen.click(`[data-page-id="${first.id}"] [data-name="profile-network-retry"]`);
+            await ctx.waitFor(() => profileContents(ctx, name), (count) => count === 2, { timeout: 15000 });
+        }));
+    }, { requires: ["launch"] }),
+
+    test("a profile named default cannot be added, and deleting an old one keeps the built-in data", async (ctx) => {
+        const profiles = await ctx.app.settings.get("browser-profiles");
+        const defaultProfile = await ctx.app.settings.get("browser-default-profile");
+        const url = fixturePage(ctx, "profiles", "storage.html");
+        let page;
+        try {
+            await ctx.app.settings.set("browser-default-profile", "");
+            await ctx.app.pages.showSettingsPage();
+            const input = `[data-name="settings-section-browser-profiles"] input[placeholder="Profile name"]`;
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(
+                `() => !!document.querySelector(${JSON.stringify(input)})`), Boolean);
+            await ctx.app.window.screen.evaluate(`() => {
+                const input = document.querySelector(${JSON.stringify(input)});
+                input.focus();
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Default");
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+                input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
+            }`);
+            const added = (await ctx.app.settings.get("browser-profiles")).some((profile) => profile.name === "Default");
+
+            await ctx.app.settings.set("browser-profiles", [...profiles, { name: "default", color: "Dodger Blue" }]);
+            page = await openBrowserPage(ctx, url);
+            await page.editor.waitFor({ selector: "#ready" });
+            await page.editor.evaluate(`() => localStorage.setItem("us2590-default", "built-in")`);
+            await closeBrowserPage(ctx, page);
+            // The "default" badge of the default profile would read like the row's name, so it moves to a later row.
+            await ctx.app.settings.set("browser-profiles", [
+                ...profiles, { name: "default", color: "Dodger Blue" }, { name: "us2590 badge", color: "Dodger Blue" },
+            ]);
+            await ctx.app.settings.set("browser-default-profile", "us2590 badge");
+            await deleteProfile(ctx, "default");
+            await ctx.app.settings.set("browser-default-profile", "");
+            page = await openBrowserPage(ctx, url);
+            await page.editor.waitFor({ selector: "#ready" });
+            const kept = await page.editor.evaluate(`() => localStorage.getItem("us2590-default")`);
+            await page.editor.evaluate(`() => localStorage.removeItem("us2590-default")`);
+            ctx.expect({ added, kept }).toEqual({ added: false, kept: "built-in" });
+        } finally {
+            await cancelPendingDialog(ctx);
+            await closeBrowserPage(ctx, page);
+            await restoreSetting(ctx, "browser-profiles", profiles);
+            await restoreSetting(ctx, "browser-default-profile", defaultProfile);
+        }
+    }, { requires: ["launch"] }),
+
+    test("closing one page of a profile keeps the site's cache storage", async (ctx) => {
+        await withMainScripting(ctx, () => withHistoryProfile(ctx, async ({ profiles, name }) => {
+            await ctx.app.settings.set("browser-profiles", [...profiles, { name, color: "Dodger Blue" }]);
+            const url = fixturePage(ctx, "profiles", "storage.html");
+            const first = await openBrowserPage(ctx, url, { profile: name });
+            await first.editor.waitFor({ selector: "#ready" });
+            const second = await openBrowserPage(ctx, url, { profile: name });
+            await second.editor.waitFor({ selector: "#ready" });
+            await first.editor.evaluate(`() => caches.open("us2590").then((c) => c.put("/x", new Response("x")))`);
+            ctx.expect(await first.editor.evaluate(`() => caches.has("us2590")`)).toBe(true);
+            await ctx.app.pages.closePage(second.id);
+            await settle(ctx);
+            ctx.expect(await first.editor.evaluate(`() => caches.has("us2590")`)).toBe(true);
+        }));
+    }, { requires: ["launch"] }),
+
     test("deleting a browser profile deletes its search history", async (ctx) => {
         await withHistoryProfile(ctx, async ({ name, file, addProfile, history, waitForHistory }) => {
             const url = fixturePage(ctx, "profiles", "storage.html");

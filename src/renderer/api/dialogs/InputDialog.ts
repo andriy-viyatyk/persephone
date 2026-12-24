@@ -3,6 +3,7 @@ import { TComponentState } from "../../core/state/state";
 import { alertsBarModel } from "../../uikit/Notification/AlertsBar";
 import { errMessage } from "../../../shared/utils";
 import { showDialog } from "./dialogs-state";
+import { isHiddenFromAgents, type DialogRaiser } from "./agent-visibility";
 import { DialogButton, dialogButton, dialogButtonLabel, normalizeDialogButton, type DialogButtonInput } from "./dialog-buttons";
 
 export const inputDialogId = Symbol("inputDialog");
@@ -46,6 +47,8 @@ export interface InputResult {
 
 export class InputDialogModel extends TDialogModel<InputDialogProps, InputResult | undefined> {
     private running = false;
+    /** Who raised this dialog, for the toast it may raise after it closed. */
+    raiser: DialogRaiser;
 
     /** The single way a button answers. False: the dialog stays open, or was closed meanwhile. */
     press = async (buttonId: string): Promise<boolean> => {
@@ -72,7 +75,7 @@ export class InputDialogModel extends TDialogModel<InputDialogProps, InputResult
             await submit.run(value, () => this.isLive);
             return !this.isLive ? false : await this.close(result);
         } catch (error: unknown) {
-            if (!this.isLive) void alertsBarModel.addAlert(errMessage(error), "warning");
+            if (!this.isLive) void alertsBarModel.addAlert(errMessage(error), "warning", false, isHiddenFromAgents(this.raiser));
             else this.state.update((s) => { s.error = errMessage(error); });
             return false;
         } finally {
@@ -103,7 +106,7 @@ export class InputDialogModel extends TDialogModel<InputDialogProps, InputResult
     };
 }
 
-export function showInputDialog(props: InputDialogProps): Promise<InputResult | undefined> {
+export function showInputDialog(props: InputDialogProps, raiser?: DialogRaiser): Promise<InputResult | undefined> {
     const modelState = {
         ...defaultInputDialogProps,
         ...props,
@@ -111,8 +114,10 @@ export function showInputDialog(props: InputDialogProps): Promise<InputResult | 
     modelState.buttons = modelState.buttons?.map(normalizeDialogButton);
 
     const model = new InputDialogModel(new TComponentState(modelState));
+    model.raiser = raiser;
     return showDialog({
         viewId: inputDialogId,
         model,
+        raiser,
     });
 }

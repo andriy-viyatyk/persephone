@@ -3,7 +3,8 @@
 > **Status:** the roadmap ([§5](#5-proposed-roadmap)) is accepted, with the decisions in [§6](#6-decisions). Done so far: 0.1 in
 > [EPIC-270](../epics/EPIC-270.md), 0.2 in [EPIC-271](../epics/EPIC-271.md), 0.3 in [EPIC-272](../epics/EPIC-272.md) and 0.4 in
 > [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md), 1.2 in
-> [EPIC-275](../epics/EPIC-275.md), 1.3 in [EPIC-276](../epics/EPIC-276.md) and 1.4 in [EPIC-277](../epics/EPIC-277.md).
+> [EPIC-275](../epics/EPIC-275.md), 1.3 in [EPIC-276](../epics/EPIC-276.md), 1.4 in [EPIC-277](../epics/EPIC-277.md) and 1.5 in
+> [EPIC-278](../epics/EPIC-278.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -124,9 +125,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
 - **1.3 Grid: done** in [EPIC-276](../epics/EPIC-276.md): EDC2-1, with EDC2-B2, B3, B5, B6 and B7. Also EDC2-2 with EDC2-B8, EDC2-B4 and EDC2-B9.
 - **1.4 Trees, links and Git views: done** in [EPIC-277](../epics/EPIC-277.md): EDT2-2 to EDT2-4, with EDT2-B3 to B12 and MAIN2-B3 to B5. Also small
   items of the two reports about trees, links, file search and Git.
-- **1.5 Private pages and guests:** BRW2-1 to BRW2-3, SCR2-4, with the open BRW2 bugs and SCR2-B4. Also decision D5: protected media (`mediaKeySystem`) and
-  notifications are refused in Tor pages and asked for in Incognito (`permission-policy-service.ts`; no bug entry covers it). Also what EPIC-271
-  left: a new page of a *deleted* proxied profile opens on the direct route; open pages of a deleted profile stay open.
+- **1.5 Private pages and guests: done** in [EPIC-278](../epics/EPIC-278.md): BRW2-1 to BRW2-3 with BRW2-B4, B5 and B7 to B9, SCR2-4 with SCR2-B4, decision D5, and
+  the deleted profiles that EPIC-271 left. Also CORE2-5, the rules half of BRW2-4, and the privacy part of SCR2-B7 (a script whose page closes).
 - **1.6 Board editor:** BED-2, BED-3 and PLAT2-2, with the open BED bugs and PLAT2-B3. Also three findings of EPIC-271: a board without permissions
   can make Windows contact another computer by a UNC path (`board-file-access.ts` calls `realpath` before the scope check);
   `content.open()` of a board's own content-provider scheme always fails; `persephone.fetch({ proxy })` does not check the proxy's own address.
@@ -137,7 +137,7 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
 - **1.9 Catalogs:** CAT2-2 and CAT2-4, with the open CAT2 bugs. Also the board side of CAT2-B10: Uninstall of a board that was published in place
   deletes the author's folder (found in EPIC-270; decision D2 fits).
 - **1.10 Keyboard, dropdowns, popovers:** UI2-1 and UI2-2, with all UI2 bugs except B5.
-- **1.11 Scripts and automation:** SCR2-1, SCR2-3, AUT2-4, with the open SCR2 and AUT2 bugs.
+- **1.11 Scripts and automation:** SCR2-1, SCR2-3, AUT2-4, with the open SCR2 and AUT2 bugs (of SCR2-B7 the privacy part is done).
 - **1.12 Snip tool and launcher:** NAT-4 and NAT-5, with NAT-B21 to B24, B26 and B28 to B31.
 
 ### 5.3 Phase 2: cheaper work later
@@ -239,8 +239,8 @@ in the order of section 5.
 | [CORE2-B6](code-review-2026-12-24/04-renderer-core.md) | Medium | Fixed (EPIC-275) | older | `file://` links to a network share do not open: every relative link in Markdown on a share is dead |
 | [BRW2-B2](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-271) | older | Text copied in an Incognito or Tor page is saved in the clipboard history, where agents can read it |
 | [BRW2-B3](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-271) | older | A link the user opens in Incognito can open in an Incognito page that an agent owns |
-| [BRW2-B4](code-review-2026-12-24/05-browser.md) | Medium | CONFIRMED | older | Pages taken out of a Tor or proxied page load their content over the direct connection |
-| [BRW2-B5](code-review-2026-12-24/05-browser.md) | Medium | CONFIRMED | older | Clicking a download link removes the site's actions and denies an open permission request |
+| [BRW2-B4](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-278) | older | Pages taken out of a Tor or proxied page load their content over the direct connection |
+| [BRW2-B5](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-278) | older | Clicking a download link removes the site's actions and denies an open permission request |
 | [BRW2-B6](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-271) | older | Deleting a browser profile, or clearing its data, leaves its search history |
 | [BRW2-B10](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-271) | older | A frame inside a page can cover the whole page through Cinema mode |
 | [AUT2-B1](code-review-2026-12-24/06-automation-testing.md) | Medium | PLAUSIBLE | older | A Ctrl, Alt or Meta chord for an element in a cross-site iframe is sent to the main frame |
@@ -251,7 +251,7 @@ in the order of section 5.
 | [SCR2-B1](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-270) | older | The script panel edits an old copy of a library script and overwrites the file |
 | [SCR2-B2](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | `highlight`, `elements` and `page.panels.explorer` do not exist in scripts, although typed and documented |
 | [SCR2-B3](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | The Log View drops lines that another program appends, and a parse error never goes away |
-| [SCR2-B4](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | An agent sees the dialogs and notifications of a user's private page |
+| [SCR2-B4](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-278) | older | An agent sees the dialogs and notifications of a user's private page |
 | [SCR2-B6](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | Setting `columns` on a Log View grid changes nothing |
 | [EDC2-B2](code-review-2026-12-24/08-editors-content.md) | Medium | Fixed (EPIC-276) | older | The CSV delimiter is guessed again on every attach, and editing under a wrong guess damages the file |
 | [EDC2-B3](code-review-2026-12-24/08-editors-content.md) | Medium | Fixed (EPIC-276) | older | The Grid hides JSON and JSONL columns that only a few rows have |
@@ -330,9 +330,9 @@ in the order of section 5.
 | [CORE2-B7](code-review-2026-12-24/04-renderer-core.md) | Low | Fixed (EPIC-275) | older | Text that never pauses is never written to its draft |
 | [CORE2-B8](code-review-2026-12-24/04-renderer-core.md) | Low | Fixed (EPIC-275) | older | One large file stops the loading of a whole TypeScript project |
 | [CORE2-B9](code-review-2026-12-24/04-renderer-core.md) | Low | Fixed (EPIC-275) | older | A pasted cURL command with an option that takes a value opens the wrong address |
-| [BRW2-B7](code-review-2026-12-24/05-browser.md) | Low | CONFIRMED | older | A crashed web page shows an empty area with no message |
-| [BRW2-B8](code-review-2026-12-24/05-browser.md) | Low | CONFIRMED | older | The find bar shows the numbers of another tab |
-| [BRW2-B9](code-review-2026-12-24/05-browser.md) | Low | PLAUSIBLE | older | A download from a private page is added to Windows' list of recent files |
+| [BRW2-B7](code-review-2026-12-24/05-browser.md) | Low | Fixed (EPIC-278) | older | A crashed web page shows an empty area with no message |
+| [BRW2-B8](code-review-2026-12-24/05-browser.md) | Low | Fixed (EPIC-278) | older | The find bar shows the numbers of another tab |
+| [BRW2-B9](code-review-2026-12-24/05-browser.md) | Low | Fixed (EPIC-278) | older | A download from a private page is added to Windows' list of recent files |
 | [AUT2-B6](code-review-2026-12-24/06-automation-testing.md) | Low | PLAUSIBLE | older | `waitForResponse` does not end at its own timeout while a frame is blocked |
 | [AUT2-B7](code-review-2026-12-24/06-automation-testing.md) | Low | CONFIRMED | older | Releasing a modifier reports it as still held |
 | [AUT2-B8](code-review-2026-12-24/06-automation-testing.md) | Low | CONFIRMED | older | A narrowed run throws the rest of the failure list away |
@@ -388,7 +388,7 @@ in the order of section 5.
 | [CAT2-2](code-review-2026-12-24/03-catalogs-tools.md) | P1 | M | The list of registered toolsets moves to main |
 | [CAT2-4](code-review-2026-12-24/03-catalogs-tools.md) | P1 | S | A catalog checkout step that prepares, then applies |
 | [CORE2-1](code-review-2026-12-24/04-renderer-core.md) | P1 | S | One place that changes the source of a text document - **done (EPIC-270)** |
-| [BRW2-1](code-review-2026-12-24/05-browser.md) | P1 | M | One record for what a page inherits: privacy and route |
+| [BRW2-1](code-review-2026-12-24/05-browser.md) | P1 | M | One record for what a page inherits: privacy and route - **done (EPIC-278)** |
 | [AUT2-1](code-review-2026-12-24/06-automation-testing.md) | P1 | M | Make the suite shorter |
 | [SCR2-1](code-review-2026-12-24/07-scripting-agent-surface.md) | P1 | M | Give scripts the same members as the `call` tree, and let the compiler check it |
 | [EDT2-1](code-review-2026-12-24/09-editors-tools.md) | P1 | M | One owner for local copy and move - **done (EPIC-270)** |
@@ -405,16 +405,16 @@ in the order of section 5.
 | [CAT2-3](code-review-2026-12-24/03-catalogs-tools.md) | P2 | L | One publish and release flow without policies (CAT-3 and CAT-4 of the first round, still open) |
 | [CORE2-2](code-review-2026-12-24/04-renderer-core.md) | P2 | M | An archive entry is a source, not a transform - **done (EPIC-275)** |
 | [CORE2-3](code-review-2026-12-24/04-renderer-core.md) | P2 | S | A failed load is a state of the document, not an empty text - **done (EPIC-275)** |
-| [CORE2-5](code-review-2026-12-24/04-renderer-core.md) | P2 | S | "Session only" is applied where a page's editor is created |
-| [BRW2-2](code-review-2026-12-24/05-browser.md) | P2 | S | One "document left" signal per tab |
-| [BRW2-3](code-review-2026-12-24/05-browser.md) | P2 | S | The end of a private session also ends its downloads and handles |
-| [BRW2-4](code-review-2026-12-24/05-browser.md) | P2 | S | Split the permission policy (BRW-4, still open) |
+| [CORE2-5](code-review-2026-12-24/04-renderer-core.md) | P2 | S | "Session only" is applied where a page's editor is created - **done (EPIC-278)** |
+| [BRW2-2](code-review-2026-12-24/05-browser.md) | P2 | S | One "document left" signal per tab - **done (EPIC-278)** |
+| [BRW2-3](code-review-2026-12-24/05-browser.md) | P2 | S | The end of a private session also ends its downloads and handles - **done (EPIC-278)** |
+| [BRW2-4](code-review-2026-12-24/05-browser.md) | P2 | S | Split the permission policy (BRW-4, still open) - **rules of web pages done (EPIC-278)**; the split is in the backlog |
 | [AUT2-2](code-review-2026-12-24/06-automation-testing.md) | P2 | S | One way to start a test app |
 | [AUT2-3](code-review-2026-12-24/06-automation-testing.md) | P2 | M | Shared test helpers, and a matcher for a rejected call |
 | [AUT2-4](code-review-2026-12-24/06-automation-testing.md) | P2 | S | `type` and `pressKey` go through the action pipeline |
 | [SCR2-2](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | S | The library script of the panel gets one owner - **done (EPIC-270)** |
 | [SCR2-3](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | S | `JsonlLogDocument` compares text, not line counts |
-| [SCR2-4](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | M | Dialogs and notifications know the page that raised them |
+| [SCR2-4](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | M | Dialogs and notifications know the page that raised them - **done (EPIC-278)** |
 | [EDC2-1](code-review-2026-12-24/08-editors-content.md) | P2 | M | Write the rows nobody touched from their source text - **done (EPIC-276)** |
 | [EDC2-2](code-review-2026-12-24/08-editors-content.md) | P2 | S | One owner for "install the new editor after a wait" - **done (EPIC-276)** |
 | [EDT2-2](code-review-2026-12-24/09-editors-tools.md) | P2 | S | One kind of target path for a drop - **done (EPIC-277)** |

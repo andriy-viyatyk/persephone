@@ -88,8 +88,9 @@ const VIDEO_FILL_STYLE: ReadonlyArray<readonly [string, string]> = [
     ["background", "black"],
     ["z-index", "2147483647"],
 ];
-/** Set on <html> once this runtime manages a document; a parent frame looks for it. */
-const RUNTIME_MARKER = "data-persephone-cinema";
+/** Set on <html> in the preload's isolated world once this runtime manages a document; a parent frame looks for it. */
+const RUNTIME_MARKER = Symbol.for("persephone.cinema");
+const runsCinema = (target: Document): boolean => RUNTIME_MARKER in target.documentElement;
 
 let activeState: CinemaState | null = null;
 let cinemaButton: HTMLElement | null = null;
@@ -562,7 +563,7 @@ function assistedVideoAtPoint(x: number, y: number): { video: HTMLVideoElement; 
         if (x < frameRect.left || x > frameRect.right || y < frameRect.top || y > frameRect.bottom) continue;
         let childDocument: Document | null = null;
         try { childDocument = frame.contentDocument; } catch { /* cross-origin */ }
-        if (!childDocument?.documentElement || childDocument.documentElement.hasAttribute(RUNTIME_MARKER)) continue;
+        if (!childDocument?.documentElement || runsCinema(childDocument)) continue;
         const childX = x - frameRect.left - frame.clientLeft;
         const childY = y - frameRect.top - frame.clientTop;
         let best: HTMLVideoElement | null = null;
@@ -612,7 +613,7 @@ function trackPointer(): void {
     const watchFrame = (frame: HTMLIFrameElement): void => {
         let childDocument: Document | null = null;
         try { childDocument = frame.contentDocument; } catch { /* cross-origin */ }
-        if (!childDocument?.documentElement || childDocument.documentElement.hasAttribute(RUNTIME_MARKER) || watchedDocuments.has(childDocument)) return;
+        if (!childDocument?.documentElement || runsCinema(childDocument) || watchedDocuments.has(childDocument)) return;
         watchedDocuments.add(childDocument);
         childDocument.addEventListener("mousemove", (event) => {
             const frameRect = frame.getBoundingClientRect();
@@ -631,7 +632,7 @@ function trackPointer(): void {
 }
 
 function initializeCinemaMode(): void {
-    document.documentElement.setAttribute(RUNTIME_MARKER, "");
+    (document.documentElement as unknown as Record<symbol, boolean>)[RUNTIME_MARKER] = true;
     trackPointer();
     const processVideo = (video: HTMLVideoElement): void => attachVideoListeners(video);
     document.querySelectorAll<HTMLVideoElement>("video").forEach(processVideo);

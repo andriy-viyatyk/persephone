@@ -33,6 +33,8 @@ class Settings implements ISettings {
 
     private readonly state = new TGlobalState({ settings: defaultSettings });
     private readonly _initPromise: Promise<void>;
+    /** A damaged file was set aside at start; cleared when a file written by someone else is read. */
+    private setAside = false;
     private readonly file = new WatchedDataFile<SettingsValues>({
         fileName: settingsFileName,
         watchName: "settings",
@@ -42,7 +44,10 @@ class Settings implements ISettings {
         serialize: serializeSettings,
         onValue: (value, origin) => this.applyFileValue(value, origin),
         messages: {
-            invalidAtStart: (problem, copy) => t("api.settingsInvalidAtStart", { ...problemParams(problem), copy }),
+            invalidAtStart: (problem, copy) => {
+                this.setAside = true;
+                return t("api.settingsInvalidAtStart", { ...problemParams(problem), copy });
+            },
             invalidRunning: (problem) => t("api.settingsInvalidRunning", problemParams(problem)),
             keptBeforeSave: (copy) => t("api.settingsKeptAside", { copy }),
         },
@@ -51,6 +56,11 @@ class Settings implements ISettings {
     constructor() {
         this.onChanged = wrapSubscription(this._onChanged);
         this._initPromise = this.init();
+    }
+
+    /** False: the network settings are not the user's, so no browser page may use them. */
+    get routesKnown(): boolean {
+        return this.file.isRead && !this.setAside;
     }
 
     /** Wait until settings are loaded from disk. */
@@ -138,6 +148,8 @@ class Settings implements ISettings {
      * and emitting would start them a second time.
      */
     private applyFileValue(value: SettingsValues, origin: DataOrigin): void {
+        // The app's own rewrite is an echo and does not arrive as a reload: the user restored the file.
+        if (origin === "reload") this.setAside = false;
         const previous = this.state.get().settings as Record<string, unknown>;
         const next = { ...value } as Record<string, unknown>;
         // Union of both key sets: a key deleted from the file reverts to its default,

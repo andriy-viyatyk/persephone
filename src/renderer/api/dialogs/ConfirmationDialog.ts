@@ -1,4 +1,5 @@
 import { showDialog } from "./dialogs-state";
+import type { DialogRaiser } from "./agent-visibility";
 import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
 import { DialogButton, dialogButton, normalizeDialogButton, type DialogButtonDefinition, type DialogButtonInput } from "./dialog-buttons";
@@ -30,7 +31,7 @@ const defaultConfirmationDialogProps: ConfirmationDialogProps = {
     buttons: [dialogButton(DialogButton.yes), dialogButton(DialogButton.cancel)],
 };
 
-export function showConfirmationDialog(props: ConfirmationDialogProps): Promise<string | undefined> {
+export function showConfirmationDialog(props: ConfirmationDialogProps, raiser?: DialogRaiser): Promise<string | undefined> {
     const modelState = {
         ...defaultConfirmationDialogProps,
         ...props,
@@ -42,5 +43,6 @@ export function showConfirmationDialog(props: ConfirmationDialogProps): Promise<
     return showDialog({
         viewId: confirmationDialogId,
         model,
+        raiser,
     });
 }

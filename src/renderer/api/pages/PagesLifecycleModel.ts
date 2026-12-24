@@ -5,11 +5,9 @@ import { EditorView } from "../../../shared/types";
 import { t } from "../../../shared/i18n/t";
 import { cleanForStorage } from "../../../shared/link-data";
 import type { ILinkData } from "../../../shared/link-data";
-import { newTextFileModel } from "../../editors/content-host/TextFileModel";
 import { attachExplorer } from "../../editors/explorer/page-explorer";
 import { api } from "../../../ipc/renderer/api";
 import { recent } from "../recent";
-import { editorCache } from "../editor-cache";
 import { editorRegistry } from "../../editors/base/editorRegistry";
 import { PageModel } from "./PageModel";
 import { navigatePageTo, type NavigatePageToOptions } from "./PageNavigator";
@@ -19,8 +17,8 @@ import { restoreOpenedEditor } from "../../editors/base/host-transfer";
 import { fpBasename } from "../../core/utils/file-path";
 import { applyOpenHints, prepareOpenedEditor, registerOpenSession } from "./open-request";
 import type { PageOpenRequest } from "./open-request";
-import { isOwnContent, isSessionOnlyPage, resolveSessionPrivacy } from "./page-session-privacy";
-import type { SessionPrivacy, SessionPrivacyRequest } from "./page-session-privacy";
+import { isOwnContent, isSessionOnlyPage, resolveSourceSession } from "./page-source-session";
+import type { SourceSession, SourceSessionRequest } from "./page-source-session";
 import { canBulkClose } from "./page-tab-state";
 
 import type { ILink } from "../../api/types/io.tree";
@@ -29,7 +27,7 @@ import type { IContentPipe } from "../../api/types/io.pipe";
 import { pipeForStoredSource, pipeFromSourcePath } from "../../content/rebuild-pipe";
 import { openImageForEdit } from "../capability-feedback";
 import {
-    createEditorFromContentHost,
+    newTextPageEditor,
     constructEditorFromFile,
     createEditorFromFolder,
 } from "../../editors/editor-factory";
@@ -56,9 +54,9 @@ export interface PageOpenInterceptor {
     }): Promise<OpenInterceptorOutcome<NavigatePageToOptions>>;
 }
 
-/** The one option the page-creating functions share; see page-session-privacy.ts. */
+/** The one option the page-creating functions share; see page-source-session.ts. */
 export interface PageSessionOptions {
-    sessionOnly?: SessionPrivacyRequest;
+    sourceSession?: SourceSessionRequest;
 }
 
 export class PagesLifecycleModel {
@@ -108,8 +106,8 @@ export class PagesLifecycleModel {
 
     // Core page operations
 
-    private sessionPrivacy(requested: SessionPrivacyRequest, ownContent: boolean): SessionPrivacy | undefined {
-        return resolveSessionPrivacy(requested, ownContent, this.model.query.focusedPage);
+    private sourceFor(requested: SourceSessionRequest, ownContent: boolean): SourceSession | undefined {
+        return resolveSourceSession(requested, ownContent, this.model.query.focusedPage);
     }
 
     /**
@@ -124,10 +122,10 @@ export class PagesLifecycleModel {
         onPageCreated?: (page: PageModel) => void,
         options?: PageSessionOptions,
     ): PageModel => {
-        const privacy = this.sessionPrivacy(options?.sessionOnly, isOwnContent(editor));
+        const source = this.sourceFor(options?.sourceSession, isOwnContent(editor));
         const page = existingPage ?? new PageModel();
         // Before attach and before the first save of the window state.
-        if (privacy) page.markSessionOnly(privacy);
+        page.markSource(source);
         if (editor && !page.mainEditor) {
             page.attach(editor);
             page.assignMain(editor.id);
@@ -198,8 +196,8 @@ export class PagesLifecycleModel {
             const editorLink = source.sourceLink !== retrySource ? source.sourceLink : sourceLink;
             const editor = await constructEditorFromFile(filePath ?? "", pipe, target, title, {
                 forceText: options?.forceTextEditor,
+                sessionOnly: !!page.sourceSession?.privacy,
             });
-            if (page.sessionPrivacy) editorCache.keepInMemory(editor.id);
             if (editorLink) {
                 (editor.contentHost ?? editor).state.update((state) => { state.sourceLink = editorLink; });
             }
@@ -211,12 +209,10 @@ export class PagesLifecycleModel {
     };
 
     addEmptyPage = (options?: PageSessionOptions): PageModel => {
-        const privacy = this.sessionPrivacy(options?.sessionOnly, true);
-        const emptyFile = newTextFileModel("");
-        if (privacy) editorCache.keepInMemory(emptyFile.id);
-        emptyFile.restore();
-        return this.addPage(createEditorFromContentHost(emptyFile), undefined, undefined, {
-            sessionOnly: privacy ?? false,
+        const source = this.sourceFor(options?.sourceSession, true);
+        const { editor } = newTextPageEditor({ sessionOnly: !!source?.privacy });
+        return this.addPage(editor, undefined, undefined, {
+            sourceSession: source ?? false,
         });
     };
 
@@ -258,35 +254,33 @@ export class PagesLifecycleModel {
                 `Cannot create '${editor}' with addEditorPage() — it is a standalone editor that requires a specialized model. Use the dedicated method instead (e.g., showBrowserPage(), showAboutPage(), openFile()).`,
             );
         }
-        const privacy = this.sessionPrivacy(options?.sessionOnly, !content);
-        const editorModel = newTextFileModel("");
-        if (privacy) editorCache.keepInMemory(editorModel.id);
-        editorModel.state.update((s) => {
-            s.title = title;
-            s.language = language;
-            s.editor = editorRegistry.validateForLanguage(editor, language) as EditorView;
+        const source = this.sourceFor(options?.sourceSession, !content);
+        const { editor: pageEditor } = newTextPageEditor({
+            sessionOnly: !!source?.privacy,
+            state: (s) => {
+                s.title = title;
+                s.language = language;
+                s.editor = editorRegistry.validateForLanguage(editor, language) as EditorView;
+            },
+            fill: (host) => {
+                // Before the content: the first draft must already be encrypted.
+                if (options?.password) {
+                    host.encryption.applySource({ content: "", password: options.password, encoding: "utf-8" });
+                }
+                if (content) host.changeContent(content);
+                if (editorSettings) host.setEditorState(host.state.get().editor ?? editor, editorSettings);
+            },
         });
-        // Before the content: the first draft must already be encrypted.
-        if (options?.password) {
-            editorModel.encryption.applySource({ content: "", password: options.password, encoding: "utf-8" });
-        }
-        if (content) {
-            editorModel.changeContent(content);
-        }
-        if (editorSettings) {
-            editorModel.setEditorState(editorModel.state.get().editor ?? editor, editorSettings);
-        }
-        editorModel.restore();
-        return this.addPage(createEditorFromContentHost(editorModel), undefined, undefined, {
-            sessionOnly: privacy ?? false,
+        return this.addPage(pageEditor, undefined, undefined, {
+            sourceSession: source ?? false,
         });
     };
 
     addDrawPage = async (dataUrl: string, title?: string, options?: PageSessionOptions): Promise<PageModel> => {
-        const privacy = this.sessionPrivacy(options?.sessionOnly, false);
+        const source = this.sourceFor(options?.sourceSession, false);
         const { pageId } = await openImageForEdit(
             { dataUrl, title: title ?? "untitled" },
-            { sessionOnly: privacy ?? false },
+            { sourceSession: source ?? false },
         );
         const page = this.model.query.findPage(pageId);
         if (!page) throw new Error(`Drawing page was not found after opening: ${pageId}`);
@@ -298,28 +292,27 @@ export class PagesLifecycleModel {
         title?: string,
         options?: PageSessionOptions,
     ): PageModel => {
-        const privacy = this.sessionPrivacy(options?.sessionOnly, false);
+        const source = this.sourceFor(options?.sourceSession, false);
         const { title: normalizedTitle, content } = buildLinkEditorContent(links, title);
 
-        const editorModel = newTextFileModel("");
-        if (privacy) editorCache.keepInMemory(editorModel.id);
-        editorModel.state.update((s) => {
-            s.title = normalizedTitle;
-            s.language = "json";
-            s.editor = editorRegistry.validateForLanguage(EditorId.linkView, "json") as EditorView;
+        const { editor } = newTextPageEditor({
+            sessionOnly: !!source?.privacy,
+            state: (s) => {
+                s.title = normalizedTitle;
+                s.language = "json";
+                s.editor = editorRegistry.validateForLanguage(EditorId.linkView, "json") as EditorView;
+            },
+            fill: (host) => host.changeContent(content),
         });
-        editorModel.restore();
-        editorModel.changeContent(content);
 
         const page = new PageModel();
-        const editor = createEditorFromContentHost(editorModel);
         editor.secondaryView = ["link-category"];
         page.attach(editor);
         page.assignMain(editor.id);
         page.ensureSecondaryViewsModel();
         page.expandPanel("link-category");
 
-        this.addPage(null, page, undefined, { sessionOnly: privacy ?? false });
+        this.addPage(null, page, undefined, { sourceSession: source ?? false });
         this.model.closeFirstPageIfEmpty();
         return page;
     };
@@ -332,8 +325,8 @@ export class PagesLifecycleModel {
         options?: OpenFileOptions,
     ): Promise<PageModel | undefined> => {
         if (!filePath && options?.folderPath === undefined) return undefined;
-        const privacy = this.sessionPrivacy(
-            options?.sessionOnly,
+        const source = this.sourceFor(
+            options?.sourceSession,
             options?.folderPath !== undefined || isOwnContent(filePath),
         );
         const intercepted = await this.interceptOpenFile({ filePath, pipe, options });
@@ -362,8 +355,8 @@ export class PagesLifecycleModel {
             if (existingPage.restore.state.get().status !== "ready") {
                 pipe?.dispose();
             } else {
-                // An existing page is saved; it does not take over the pipe of a session-only open.
-                const adopted = !privacy
+                // An existing page is saved; it does not take over the pipe of a session-only or routed open.
+                const adopted = !source
                     && existingPage.mainEditor?.traits.get(REOPEN_TRAIT)?.onReopen(pipe) === true;
                 if (!adopted) pipe?.dispose();
                 // A source that failed or was missing is tried again.
@@ -398,9 +391,9 @@ export class PagesLifecycleModel {
             t("api.failedToOpenNamedFile", { name: fpBasename(filePath ?? request.folderPath ?? "folder") }),
             async () => {
                 if (request.folderPath !== undefined) {
-                    const folderEditor = await createEditorFromFolder(request.target ?? "", request.folderPath);
-                    if (privacy) editorCache.keepInMemory(folderEditor.id);
-                    return folderEditor;
+                    return createEditorFromFolder(request.target ?? "", request.folderPath, {
+                        sessionOnly: !!source?.privacy,
+                    });
                 }
                 const constructed = await constructEditorFromFile(
                     filePath as string,
@@ -410,9 +403,9 @@ export class PagesLifecycleModel {
                     {
                         forceText: !!(request.forceTextEditor || request.revealLine || request.highlightText),
                         selectPreview: false,
+                        sessionOnly: !!source?.privacy,
                     },
                 );
-                if (privacy) editorCache.keepInMemory(constructed.id);
                 const defersRestore = constructed.deferRestoreOnOpen;
                 if (!defersRestore) await constructed.restore();
                 return constructed;
@@ -443,7 +436,7 @@ export class PagesLifecycleModel {
             page.restore.retry = () => this.retryOpen(page, retryOptions);
         }
         const addedPage = this.addPage(editor, page, options?.onPageCreated, {
-            sessionOnly: privacy ?? false,
+            sourceSession: source ?? false,
         });
         const applyCurrentPageHints = (): void => {
             if (this.model.query.findPage(addedPage.id) !== addedPage) return;
@@ -478,19 +471,20 @@ export class PagesLifecycleModel {
         if (!params) return;
         const { firstPath, secondPath } = params;
         if (!firstPath || !secondPath) return;
-        const privacy = this.sessionPrivacy(
-            options?.sessionOnly,
+        const source = this.sourceFor(
+            options?.sourceSession,
             isOwnContent(firstPath) && isOwnContent(secondPath),
         );
         const addFile = async (path: string): Promise<PageModel | undefined> => {
             const pipe = await pipeFromSourcePath(path);
             const editor = await guard(t("api.failedToOpenNamedFile", { name: fpBasename(path) }), async () => {
-                const constructed = await constructEditorFromFile(path, pipe);
-                if (privacy) editorCache.keepInMemory(constructed.id);
+                const constructed = await constructEditorFromFile(path, pipe, undefined, undefined, {
+                    sessionOnly: !!source?.privacy,
+                });
                 return restoreOpenedEditor(constructed);
             });
             if (!editor) { pipe?.dispose(); return undefined; }
-            return this.addPage(editor, undefined, undefined, { sessionOnly: privacy ?? false });
+            return this.addPage(editor, undefined, undefined, { sourceSession: source ?? false });
         };
         let existingFirst = this.model.query.findPageByFilePath(firstPath);
         let existingSecond = this.model.query.findPageByFilePath(secondPath);

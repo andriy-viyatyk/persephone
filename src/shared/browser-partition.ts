@@ -59,3 +59,8 @@ export function profileStorageKey(name: string): string | undefined {
     }
     return /^[^/]+\/?$/.test(key) ? key.replace(/\/$/, "") : undefined;
 }
+
+/** True when the two names' sessions use one folder on disk. "" is the built-in default profile. */
+export function sameProfileStorage(a: string, b: string): boolean {
+    return (profileStorageKey(a) ?? a.toLowerCase()) === (profileStorageKey(b) ?? b.toLowerCase());
+}

@@ -73,9 +73,9 @@ export function tabMenuAvailability(page: PageModel, mode: PageTabViewMode): Tab
         close: !isRight && !page.pinned,
         closeOthers: !isRight,
         closeRight: !isRight && !page.pinned,
-        detach: !isRight && !page.pinned && !page.sessionPrivacy,
+        detach: !isRight && !page.pinned && !page.sourceSession?.privacy,
         detachDisabled: page.isInert,
-        duplicate: !isRight && !page.isInert && !page.sessionPrivacy,
+        duplicate: !isRight && !page.isInert && !page.sourceSession?.privacy,
     };
 }
 
@@ -105,7 +105,7 @@ export function canBulkClose(page: PageModel): boolean {
 
 export function canBeginDetach(page: PageModel): boolean {
     // A session-only page stays: moving it would have to write its content to disk.
-    return !page.isLockedBoardPage && !page.isInert && !page.sessionPrivacy;
+    return !page.isLockedBoardPage && !page.isInert && !page.sourceSession?.privacy;
 }
 
 /** A tab drag may carry this page to another window. */
@@ -114,7 +114,7 @@ export function canMoveToWindow(page: PageModel): boolean {
 }
 
 export function canDuplicateModel(page?: PageModel): page is PageModel {
-    return Boolean(page?.mainEditor) && !page?.isInert && !page?.sessionPrivacy;
+    return Boolean(page?.mainEditor) && !page?.isInert && !page?.sourceSession?.privacy;
 }
 
 export function canCloseNormal(page: PageModel): boolean {

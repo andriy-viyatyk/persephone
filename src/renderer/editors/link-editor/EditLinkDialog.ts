@@ -1,3 +1,4 @@
+import type { DialogRaiser } from "../../api/dialogs/agent-visibility";
 import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
 import { showDialog } from "../../api/dialogs/dialogs-state";
@@ -112,6 +113,8 @@ export interface ShowEditLinkDialogOptions {
     /** — route to fetch preview/discovered images through. Pass the
      *  owning LinkEditor's `imageProxy`; omit on direct pages. */
     imageProxy?: ImageRoute | null;
+    /** The page the link comes from, so agents do not read a private one. */
+    raiser?: DialogRaiser;
 }
 
 export function showEditLinkDialog(options: ShowEditLinkDialogOptions = {}): Promise<EditLinkResult> {
@@ -135,5 +138,6 @@ export function showEditLinkDialog(options: ShowEditLinkDialogOptions = {}): Pro
     return showDialog({
         viewId: editLinkDialogId,
         model,
+        raiser: options.raiser,
     });
 }

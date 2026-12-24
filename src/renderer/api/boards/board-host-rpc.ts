@@ -22,7 +22,7 @@ import { openBoardTreePage, refreshBoardTreePages } from "../../editors/explorer
 import { isBoardRefreshTreeRequest } from "../../../shared/board/board-tree-request";
 import { isAcceptedBoardLinkHandler, isAcceptedBoardSchemeForRoot, schemeOf } from "../../content/scheme-registry";
 import { fpIsAbsolute } from "../../core/utils/file-path";
-import { pageSessionPrivacy } from "../pages/page-session-privacy";
+import { pageSourceSession } from "../pages/page-source-session";
 
 function cloneJson(value: unknown): unknown {
     const seen = new Set<object>();
@@ -220,8 +220,8 @@ export function registerBoardHostRpc(server: RendererRpcServer): void {
             if (!isAllowedBoardLinkTarget(target, boardRoot)) {
                 throw new Error("The Board does not own this link scheme.");
             }
-            // What a session-only board page opens is session only too; the board cannot say otherwise.
-            const sourcePrivacy = pageSessionPrivacy(
+            // What a session-only or routed board page opens stays so; the board cannot say otherwise.
+            const sourceSession = pageSourceSession(
                 pages.query.findPage(typeof params.ownerId === "string" ? params.ownerId : ""),
             );
             const page = inPlace
@@ -230,24 +230,25 @@ export function registerBoardHostRpc(server: RendererRpcServer): void {
             if (!inPlace && editor === EditorId.imageView && target.startsWith("data:image/")) {
                 const blob = await (await fetch(target)).blob();
                 await pages.openImageInNewTab(URL.createObjectURL(blob), "Image", undefined, {
-                    sessionOnly: sourcePrivacy,
+                    sourceSession,
                 });
                 return null;
             }
             // A board's Run page is an ordinary browser page; a session-only board's link takes the pipeline instead.
-            if (!inPlace && editor === EditorId.browserView && reuseKey !== undefined && !sourcePrivacy) {
+            if (!inPlace && editor === EditorId.browserView && reuseKey !== undefined && !sourceSession) {
                 await pages.boardPageRouter.openBoardRunPage(boardRoot, reuseKey, target);
                 return null;
             }
             await app.events.openRawLink.sendAsync(createLinkData(target, {
                 sourceId: "board", boardRoot, target: editor, revealLine, highlightText, waitForPageReady: true,
                 ...(page ? { pageId: page.id } : {}),
-                ...(sourcePrivacy ? { sessionOnly: sourcePrivacy } : {}),
+                ...(sourceSession ? { sourceSession } : {}),
             }));
             return null;
         } catch (error: unknown) {
             const action = editor === EditorId.imageView ? t("api.failedToOpenImage") : t("api.failedToOpenLink");
-            void ui.notify(t("api.actionFailed", { action, error: errMessage(error) }), "error");
+            void ui.notify(t("api.actionFailed", { action, error: errMessage(error) }), "error", undefined,
+                pages.query.findPage(typeof params.ownerId === "string" ? params.ownerId : ""));
             throw error;
         }
     });
@@ -255,7 +256,7 @@ export function registerBoardHostRpc(server: RendererRpcServer): void {
         if (!params || typeof params.boardRoot !== "string" || !params.boardRoot) {
             throw new Error("Invalid board openTree request.");
         }
-        await openBoardTreePage(pages, params, params.boardRoot, pageSessionPrivacy(
+        await openBoardTreePage(pages, params, params.boardRoot, pageSourceSession(
             pages.query.findPage(typeof params.ownerId === "string" ? params.ownerId : ""),
         ));
         return null;

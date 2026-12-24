@@ -14,6 +14,7 @@ import { browserPopups } from "./BrowserPopupRegistry";
 import { settlePermissionRequestsForWebContents } from "../permissions/permission-policy-service";
 import { clearNetworkLog } from "../network/network-logger";
 import { clearCdpTargetState } from "../cdp/cdp-service";
+import { whileAlive } from "../ipc/page-crash";
 
 type AnyEventHandler = (...args: unknown[]) => void;
 interface EventTarget {
@@ -107,6 +108,9 @@ export class BrowserGuest {
         };
 
         on("did-navigate", (_event: Electron.Event, url: string) => {
+            // The old document is gone: its requests are settled before the renderer hears of the commit,
+            // so a request of the new document cannot be caught by this.
+            settlePermissionRequestsForWebContents(this.webContents);
             this.popups.onNavigated(url);
             this.sendEvent("did-navigate", { url, canGoBack: this.webContents.canGoBack(), canGoForward: this.webContents.canGoForward() });
         });
@@ -115,14 +119,23 @@ export class BrowserGuest {
                 url, canGoBack: this.webContents.canGoBack(), canGoForward: this.webContents.canGoForward(), isMainFrame,
             });
         });
-        on("did-start-navigation", (_event: Electron.Event, url: string, inPlace: boolean, isMainFrame: boolean) => {
-            if (!inPlace) this.navigationGeneration++;
-            if (isMainFrame) {
-                if (!inPlace) settlePermissionRequestsForWebContents(this.webContents); // a same-document change keeps its prompts
-                this.sendEvent("did-start-navigation", { url, isMainFrame, isSameDocument: inPlace });
-            }
+        // An error page replaces the document without `did-navigate`. -3 (aborted: stop, download) keeps it.
+        on("did-fail-provisional-load", (_event: Electron.Event, errorCode: number, _description: string, _url: string, isMainFrame: boolean) => {
+            if (!isMainFrame || errorCode === -3) return;
+            settlePermissionRequestsForWebContents(this.webContents);
+            this.sendEvent("did-fail-navigation", {});
         });
-        on("render-process-gone", () => settlePermissionRequestsForWebContents(this.webContents));
+        on("did-start-navigation", (_event: Electron.Event, _url: string, inPlace: boolean) => {
+            if (!inPlace) this.navigationGeneration++;
+        });
+        on("render-process-gone", () => {
+            settlePermissionRequestsForWebContents(this.webContents);
+            if (this.disposed) return;
+            this.navigationGeneration++;
+            this.pressed = null;
+            if (this.htmlFullscreen) this.setHtmlFullscreen(false); // Electron may not send leave-html-full-screen
+            this.sendEvent("guest-crashed", {});
+        });
         on("did-start-loading", () => this.sendEvent("did-start-loading", {}));
         on("did-stop-loading", () => {
             this.unload.clearBypass();
@@ -256,7 +269,11 @@ export class BrowserGuest {
         }
     }
 
-    async enterFullscreen(selector?: string): Promise<{ fullscreen: boolean }> {
+    enterFullscreen(selector?: string): Promise<{ fullscreen: boolean }> {
+        return whileAlive(this.webContents, () => this.selectAndEnterFullscreen(selector));
+    }
+
+    private async selectAndEnterFullscreen(selector?: string): Promise<{ fullscreen: boolean }> {
         const generation = this.navigationGeneration;
         const mainFrame = this.webContents.mainFrame;
         const frames = selector === undefined ? [mainFrame, ...mainFrame.framesInSubtree.filter(frame => frame !== mainFrame)] : [mainFrame];

@@ -18,7 +18,7 @@ import type { IAiCallContext, IScriptCallContext } from "../ai-vision/root";
 import { isAgentCaller, originOpensAgentPages } from "../script-origin";
 import { FileTreeProvider } from "../../content/tree-providers/FileTreeProvider";
 import { fpDirname } from "../../core/utils/file-path";
-import { pageSessionPrivacy, type SessionPrivacyRequest } from "../../api/pages/page-session-privacy";
+import { pageSourceSession, type SourceSessionRequest } from "../../api/pages/page-source-session";
 
 // AiVision: the kind-level description of this wrapper. Kept next to the members it
 // describes so a new method and its descriptor entry land in the same diff.
@@ -45,7 +45,7 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
         name: "closePage", kind: "method", signature: "closePage(pageId) -> boolean",
         summary: "Close a page; false when closing is refused or the unsaved-changes dialog is cancelled.",
         caution: "a discarded page's changes are lost",
-        help: "A modified page raises an unsaved-changes dialog, and the call returns dialog attention while it is open. Answer it with dialogs[i].click(button) or dialogs[i].cancel().",
+        help: "A modified page, or a private browser page with unsaved downloads, raises a dialog, and the call returns dialog attention while it is open. Answer it with dialogs[i].click(button) or dialogs[i].cancel().",
     },
     { name: "openFileWithDialog", kind: "method", signature: "openFileWithDialog()", summary: "Show the OS open-file dialog to the user." },
     { name: "navigatePageTo", kind: "method", signature: "navigatePageTo(pageId, newFilePath, options?: { revealLine, highlightText, forceTextEditor })", summary: "Point an existing page, editorless ones included, at another file. false when cancelled, closed or replaced by a newer navigation." },
@@ -126,14 +126,14 @@ export class PageCollectionWrapper implements IAiVisible {
 
     /**
      * What this caller's opens ask for. An agent's never inherit "session only" from the focused page (the user
-     * may be typing in a private one while it works); a board's carry the privacy of the board's own page, and
-     * the board cannot say otherwise. The user's own scripts leave it to the safety net.
+     * may be typing in a private one while it works); a board's carry the privacy and route of the board's own
+     * page, and the board cannot say otherwise. The user's own scripts leave it to the safety net.
      */
-    get sessionRequest(): SessionPrivacyRequest {
+    get sourceRequest(): SourceSessionRequest {
         const { origin } = this.callContext;
         if (!isAgentCaller(origin)) return undefined;
         if (origin !== "board") return false;
-        return pageSessionPrivacy(this.pages.query.findPage(this.callerPageId)) ?? false;
+        return pageSourceSession(this.pages.query.findPage(this.callerPageId)) ?? false;
     }
 
     /** MCP-originated context ("agent"): browser pages opened here are marked as the agent's own. */
@@ -262,7 +262,7 @@ export class PageCollectionWrapper implements IAiVisible {
     // ── Lifecycle ─────────────────────────────────────────────────────
 
     async openFile(filePath: string): Promise<PageWrapper | undefined> {
-        const page = await this.pages.openPath(filePath, { sessionOnly: this.sessionRequest });
+        const page = await this.pages.openPath(filePath, { sourceSession: this.sourceRequest });
         return this.wrap(page);
     }
 
@@ -275,7 +275,7 @@ export class PageCollectionWrapper implements IAiVisible {
             );
         }
         const page = await this.pages.openPath(provider.getFolderOpenUrl(folderPath), {
-            sessionOnly: this.sessionRequest,
+            sourceSession: this.sourceRequest,
         });
         return this.wrap(page);
     }
@@ -302,14 +302,14 @@ export class PageCollectionWrapper implements IAiVisible {
         },
     ): Promise<boolean> {
         markPageAttended(pageId);
-        const sessionOnly = this.sessionRequest;
+        const sourceSession = this.sourceRequest;
         return this.pages.lifecycle.navigatePageTo(
-            pageId, newFilePath, sessionOnly ? { ...options, sessionOnly } : options,
+            pageId, newFilePath, sourceSession ? { ...options, sourceSession } : options,
         );
     }
 
     addEmptyPage(): PageWrapper {
-        const page = this.pages.lifecycle.addEmptyPage({ sessionOnly: this.sessionRequest });
+        const page = this.pages.lifecycle.addEmptyPage({ sourceSession: this.sourceRequest });
         return this.wrap(page);
     }
 
@@ -320,13 +320,13 @@ export class PageCollectionWrapper implements IAiVisible {
         content?: string,
     ): PageWrapper {
         const page = this.pages.lifecycle.addEditorPage(
-            editor, language, title, content, undefined, { sessionOnly: this.sessionRequest },
+            editor, language, title, content, undefined, { sourceSession: this.sourceRequest },
         );
         return this.wrap(page);
     }
 
     async addDrawPage(dataUrl: string, title?: string): Promise<PageWrapper> {
-        const page = await this.pages.lifecycle.addDrawPage(dataUrl, title, { sessionOnly: this.sessionRequest });
+        const page = await this.pages.lifecycle.addDrawPage(dataUrl, title, { sourceSession: this.sourceRequest });
         return this.wrap(page);
     }
 
@@ -334,7 +334,7 @@ export class PageCollectionWrapper implements IAiVisible {
         links: (ILink | string)[],
         title?: string,
     ): PageWrapper {
-        const page = this.pages.lifecycle.openLinks(links, title, { sessionOnly: this.sessionRequest });
+        const page = this.pages.lifecycle.openLinks(links, title, { sourceSession: this.sourceRequest });
         return this.wrap(page);
     }
 
@@ -342,7 +342,7 @@ export class PageCollectionWrapper implements IAiVisible {
         firstPath: string;
         secondPath: string;
     }): Promise<void> {
-        return this.pages.lifecycle.openDiff(params, { sessionOnly: this.sessionRequest });
+        return this.pages.lifecycle.openDiff(params, { sourceSession: this.sourceRequest });
     }
 
     showAboutPage(): Promise<void> {
@@ -390,7 +390,7 @@ export class PageCollectionWrapper implements IAiVisible {
             ...(options?.profileName !== undefined ? { profileName: options.profileName } : {}),
             ...(options?.external !== undefined ? { external: options.external } : {}),
             ...(this.openedByAgent ? { openedByAgent: true } : {}),
-            sessionOnly: this.sessionRequest,
+            sourceSession: this.sourceRequest,
         };
         return this.pages.openUrlInBrowserTab(href, internalOptions);
     }
@@ -407,7 +407,7 @@ export class PageCollectionWrapper implements IAiVisible {
         const { app } = await import("../../api/app");
         await app.openRawLink(href, {
             ...(options?.editor !== undefined ? { editor: options.editor } : {}),
-            sessionOnly: this.sessionRequest,
+            sourceSession: this.sourceRequest,
         });
     }
 

@@ -46,7 +46,7 @@ export interface WindowApi {
 export interface WindowEvents {
     eKeepScreenAwakeChanged: EventObject<KeepScreenAwakeStatus>;
     eWindowMaximized: EventObject<boolean>;
-    eBeforeQuit: EventObject<void>;
+    eBeforeQuit: EventObject<{ mayHide: boolean }>;
     eReloadForLanguage: EventObject<void>;
     eShowPage: EventObject<string>;
     eZoomChanged: EventObject<number>;

@@ -30,7 +30,9 @@ import { serviceChannelPorts } from "../module-service/service-channel-ports";
 import { capabilityIndex } from "./capability-index";
 import { boardCapabilityDispatcher } from "./BoardCapabilityDispatcher";
 import { pages } from "../pages";
-import { inheritedSessionPrivacy, type SessionPrivacyRequest } from "../pages/page-session-privacy";
+import { inheritedSourceSession, type SourceSessionRequest } from "../pages/page-source-session";
+import { boardRegistry } from "../boards/board-registry";
+import { t } from "../../../shared/i18n/t";
 import { contentViewRepresentation } from "./platform-payload-validators";
 
 function matchesFilter(registration: CapabilityRegistration, filter?: CapabilityHandlerFilter): boolean {
@@ -90,8 +92,8 @@ function logCancelFailure(error: unknown): void {
 
 export interface InternalCapabilityInvokeOptions extends CapabilityInvokeOptions {
     readonly linkHandler?: boolean;
-    /** Privacy of the page the payload came from; carried to the page the handler creates. */
-    readonly sessionOnly?: SessionPrivacyRequest;
+    /** Privacy and route of the page the payload came from; carried to the page the handler creates. */
+    readonly sourceSession?: SourceSessionRequest;
 }
 
 function watchCaller(opts: CapabilityInvokeOptions | undefined, cancel: () => void): () => void {
@@ -176,7 +178,12 @@ export class CapabilitiesClient implements ICapabilities {
         }
         const version = parsed.version ?? opts?.version;
         // Before any await: the handler runs later, when the user action may no longer count as recent.
-        const sessionOnly = opts?.sessionOnly ?? inheritedSessionPrivacy(pages.query.focusedPage);
+        const sourceSession = opts?.sourceSession ?? inheritedSourceSession(pages.query.focusedPage);
+        const routed = !!(sourceSession && sourceSession.route);
+        // A diagram board draws the source, and an image shape in it can fetch.
+        if (routed && parsed.bareId === "diagram.edit") {
+            throw new CapabilityError("rejected", t("editors.notShownRouted"));
+        }
 
         const controller = new AbortController();
         const stopWatching = watchCaller(opts, () => controller.abort());
@@ -184,12 +191,17 @@ export class CapabilitiesClient implements ICapabilities {
             const filter = parsed.bareId === "content.view"
                 ? { ...opts?.filter, representation: contentViewRepresentation(payload) }
                 : opts?.filter;
-            const provider = unwrapClientResult(await api.capabilityGet(parsed.bareId, {
+            const bareId = parsed.bareId;
+            const get = async (named: string | undefined) => unwrapClientResult(await api.capabilityGet(bareId, {
                 forOpen: true,
                 ...(version !== undefined ? { version } : {}),
-                ...(opts?.provider ? { provider: opts.provider } : {}),
+                ...(named ? { provider: named } : {}),
                 ...(filter ? { filter } : {}),
             }));
+            let provider = await get(opts?.provider);
+            if (provider && routed && (parsed.bareId === "text.open" || parsed.bareId === "content.view")) {
+                provider = await this.bundledProvider(provider, parsed.bareId, get);
+            }
             if (!provider) throw noHandlerError(id, version);
             if (controller.signal.aborted) throw new CapabilityError("cancelled", "Capability invocation was cancelled.");
             const requestId = crypto.randomUUID();
@@ -202,12 +214,36 @@ export class CapabilitiesClient implements ICapabilities {
                 { requestId, key, method: "open", args: [payload], ...(filter ? { filter } : {}) },
                 { ...(parentRequestId ? { parentRequestId } : {}), ...(opts?.deadlineMs !== undefined ? { deadlineMs: opts.deadlineMs } : {}),
                     ...(opts?.linkHandler ? { linkHandler: true } : {}),
-                    ...(sessionOnly !== undefined ? { sessionOnly } : {}) },
+                    ...(sourceSession !== undefined ? { sourceSession } : {}) },
             ));
             return outcomeFrom(outcome as CapabilityOutcome | null);
         } catch (error) {
             throw withNoHandlerMessage(toCapabilityError(error, `Capability "${id}" was rejected.`), id, version);
         } finally { stopWatching(); }
+    }
+
+    /**
+     * Routed content is not given to a board the user installed: it could load from it. `selected` when that is
+     * platform or bundled, otherwise the best provider that is.
+     */
+    private async bundledProvider<T extends { provider: string; origin: "board" | "platform" }>(
+        selected: T,
+        id: string,
+        get: (provider: string) => Promise<T | null>,
+    ): Promise<T | null> {
+        const allowed = (entry: { provider: string; origin: "board" | "platform" }): boolean => {
+            if (entry.origin === "platform") return true;
+            const root = this.index.boardRootOf(entry.provider, id);
+            return !!root && boardRegistry.isBundled(root);
+        };
+        if (allowed(selected)) return selected;
+        const others = unwrapClientResult(await api.capabilityProviders(id)).filter(allowed)
+            .sort((a, b) => b.priority - a.priority);
+        for (const other of others) {
+            const resolved = await get(other.provider);
+            if (resolved) return resolved;
+        }
+        return null;
     }
 
     /** Invoke a board link handler with internal cross-window routing enabled. */

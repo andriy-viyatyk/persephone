@@ -18,8 +18,7 @@ import type {
     MarkdownBodyState,
     MarkdownQueueEvent,
 } from "./MarkdownBodyModel";
-import type { SessionPrivacy } from "../../../shared/browser-agent-access";
-import { pageSessionPrivacy } from "../../api/pages/page-session-privacy";
+import { pageSourceSession, type SourceSession } from "../../api/pages/page-source-session";
 import { isGuideHref, isLocalMarkdownHref } from "./markdown-nav";
 import { markdownOriginForPath, type MarkdownOrigin } from "./markdown-sanitize";
 
@@ -94,9 +93,10 @@ function scrollPanelProps(
 }
 
 /** A page without a path holds text the user, a script or an agent put there, so it is local. */
-function bodyOrigin(filePath: string | undefined, sessionPrivacy: SessionPrivacy | undefined): MarkdownOrigin {
-    // Content of a session-only page came out of a private page.
-    if (sessionPrivacy) return "untrusted";
+function bodyOrigin(filePath: string | undefined, source: SourceSession | undefined): MarkdownOrigin {
+    // Content of a session-only or routed page came out of a browser page.
+    if (source?.route) return "routed";
+    if (source?.privacy) return "untrusted";
     return filePath ? markdownOriginForPath(filePath) : "local";
 }
 
@@ -108,6 +108,8 @@ function sameBlockProps(a: MarkdownBlockProps | undefined, b: MarkdownBlockProps
         && a.compact === b.compact
         && a.filePath === b.filePath
         && a.origin === b.origin
+        && a.sourceSession?.privacy === b.sourceSession?.privacy
+        && a.sourceSession?.route === b.sourceSession?.route
         && a.onMatchCountChange === b.onMatchCountChange
         && a.onDetailsCountChange === b.onDetailsCountChange;
 }
@@ -236,7 +238,8 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
             highlightText: this.getHighlightText(),
             compact,
             filePath: this.hostProjection.filePath,
-            origin: bodyOrigin(this.hostProjection.filePath, pageSessionPrivacy(this.model.page)),
+            origin: bodyOrigin(this.hostProjection.filePath, pageSourceSession(this.model.page)),
+            sourceSession: pageSourceSession(this.model.page),
             onMatchCountChange: this.onMatchCountChange,
             onDetailsCountChange: this.onDetailsCountChange,
         }));
@@ -466,7 +469,8 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
             highlightText: this.getHighlightText(),
             compact: state.compactMode,
             filePath: this.hostProjection.filePath,
-            origin: bodyOrigin(this.hostProjection.filePath, pageSessionPrivacy(this.model.page)),
+            origin: bodyOrigin(this.hostProjection.filePath, pageSourceSession(this.model.page)),
+            sourceSession: pageSourceSession(this.model.page),
             onMatchCountChange: this.onMatchCountChange,
             onDetailsCountChange: this.onDetailsCountChange,
         };

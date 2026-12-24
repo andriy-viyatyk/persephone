@@ -36,6 +36,7 @@ export class TextFileActionsModel {
             const confirmBt = await ui.confirm(
                 t("editors.doYouWantToSaveChanges", { title }),
                 { title: t("editors.unsavedChanges"), buttons: [DialogButton.save, DialogButton.dontSave, DialogButton.cancel], defaultButton: DialogButton.save },
+                this.model.page,
             );
 
             if (confirmBt === DialogButton.dontSave) return true;

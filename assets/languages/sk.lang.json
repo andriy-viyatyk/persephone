@@ -1703,7 +1703,7 @@
     "settings.defaultProfile": "Predvolené",
     "settings.defaultThemeApplyFailed": "Motív sa nepodarilo použiť.",
     "settings.defaultThemeQuickAria": "Motív {slot}: {name}",
-    "settings.deleteProfileConfirmation": "Odstrániť profil „{name}“? Všetky údaje prehliadania (súbory cookie, úložisko, vyrovnávacia pamäť) tohto profilu sa natrvalo odstránia.",
+    "settings.deleteProfileConfirmation": "Odstrániť profil „{name}“? Jeho otvorené stránky sa zastavia a neuložené vstupy na nich sa stratia. Všetky údaje prehliadania (súbory cookie, úložisko, vyrovnávacia pamäť) tohto profilu sa natrvalo odstránia.",
     "settings.deleteProfileTitle": "Odstránenie profilu",
     "settings.editorBehaviorDescription": "Predvolené zalamovanie riadkov pre novo otvorené strany textového editora. Existujúce strany si ponechajú vlastnú uloženú voľbu.",
     "settings.editorBehaviorTitle": "Správanie editora",
@@ -2554,7 +2554,26 @@
     "api.dataFileSaveFailed": "Súbor {file} sa nepodarilo uložiť: {error}",
     "api.settingsInvalidAtStart": "Súbor nastavení obsahuje chybu v riadku {line}, stĺpci {column}: {error}. Používajú sa predvolené nastavenia. Váš súbor sa zachoval ako {copy}.",
     "api.settingsInvalidRunning": "Súbor nastavení obsahuje chybu v riadku {line}, stĺpci {column}: {error}. Kým sa neopraví, používajú sa aktuálne nastavenia.",
-    "api.settingsKeptAside": "Pred uložením nového nastavenia sa súbor nastavení s chybou zachoval ako {copy}."
+    "api.settingsKeptAside": "Pred uložením nového nastavenia sa súbor nastavení s chybou zachoval ako {copy}.",
+    "browser.downloadsLoseQuestion": {
+      "one": "{count} sťahovanie z tejto súkromnej stránky ešte nie je uložené a stratí sa. Pokračovať?",
+      "few": "{count} sťahovania z tejto súkromnej stránky ešte nie sú uložené a stratia sa. Pokračovať?",
+      "many": "{count} sťahovania z tejto súkromnej stránky ešte nie je uloženého a stratí sa. Pokračovať?",
+      "other": "{count} sťahovaní z tejto súkromnej stránky ešte nie je uložených a stratí sa. Pokračovať?"
+    },
+    "browser.linkRouteUnavailable": "Neotvorilo sa: prepojenie nemožno otvoriť cez trasu stránky, z ktorej pochádza.",
+    "browser.pageCrashed": "Táto stránka zlyhala.",
+    "browser.pageSourceFailed": "Zdrojový kód stránky sa nepodarilo prečítať: {error}",
+    "browser.permissionProtectedContent": "Chránený obsah (DRM)",
+    "browser.permissionProtectedContentRequest": "Táto lokalita chce prehrávať chránený obsah (DRM). Voľbou „Povoliť“ sa stránka znova načíta.",
+    "browser.profileMissing": "Profil prehliadača „{name}“ neexistuje, preto sa nenačíta žiadna stránka.",
+    "browser.profileMissingHelp": "Pridajte profil znova v časti Nastavenia → Profily prehliadača a potom to skúste znova.",
+    "browser.settingsNotRead": "Persephone nedokázala prečítať súbor nastavení, preto nastavenia proxy servera nie sú známe a nenačíta sa žiadna stránka.",
+    "browser.settingsNotReadHelp": "Uvoľnite alebo obnovte súbor appSettings.json a potom to skúste znova. Ak bol poškodený súbor odložený nabok, po reštarte sa použijú predvolené nastavenia.",
+    "editors.notShownRouted": "Nezobrazuje sa: tento obsah pochádza zo stránky Tor alebo stránky cez proxy server a jeho zobrazenie by mohlo použiť vaše priame pripojenie.",
+    "editors.sourceSessionEnded": "Nenačítalo sa: tento zdroj bol otvorený cez reláciu prehliadača, ktorá sa už skončila. Otvorte prepojenie znova z jeho stránky.",
+    "main.downloadsQueueFull": "Sťahovania z tejto stránky už čakajú na dialógové okno uloženia. Najprv na ne odpovedzte a potom tento súbor stiahnite znova.",
+    "settings.deleteSharedProfileConfirmation": "Odstrániť profil „{name}“? Jeho otvorené stránky sa zastavia a neuložené vstupy na nich sa stratia. Jeho údaje prehliadania sú zdieľané s iným profilom a zachovajú sa."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3986,7 +4005,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4782,6 +4801,20 @@
     "api.dataFileSaveFailed": "126f3a44",
     "api.settingsInvalidAtStart": "5b037154",
     "api.settingsInvalidRunning": "b55222c0",
-    "api.settingsKeptAside": "d44a0220"
+    "api.settingsKeptAside": "d44a0220",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

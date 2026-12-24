@@ -90,6 +90,11 @@ export class WatchedDataFile<T> {
     }
 
     /** Empty before `start` resolved the data folder. */
+    /** False while the file was not read: the value is a stand-in. */
+    get isRead(): boolean {
+        return this.established;
+    }
+
     get filePath(): string {
         return this.path;
     }

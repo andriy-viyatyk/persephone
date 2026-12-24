@@ -1,9 +1,11 @@
 /**
- * A session can have one listener per `webRequest` event. This module owns `onBeforeSendHeaders`,
- * `onCompleted` and `onErrorOccurred`, and calls the Windows sign-in step and the network log.
+ * A session can have one listener per `webRequest` event. This module owns `onBeforeSendHeaders`, `onHeadersReceived`,
+ * `onCompleted` and `onErrorOccurred`, and calls the Windows sign-in step, the protected-media rule and the network log.
  */
 import { app, Session } from "electron";
 import { captureNetworkStart, logRequest, recordCompleted, recordFailed } from "./network-logger";
+import { mayUseProtectedMedia } from "../permissions/site-permission-store";
+import { withProtectedMediaOff } from "../permissions/web-permission-rules";
 import { addWindowsSsoHeaders, redactWindowsSsoHeaders, wantsWindowsSso } from "../os/windows-sso";
 
 /** Sessions already hooked — prevent double-hooking. */
@@ -38,6 +40,14 @@ function hookSession(ses: Session): void {
         logRequest(details, { ...details.requestHeaders });
         // Pass through unchanged
         callback({ requestHeaders: details.requestHeaders });
+    });
+
+    // Every response of a private session, so that a response a service worker passes on keeps the header.
+    ses.webRequest.onHeadersReceived(filter, (details, callback) => {
+        const contents = details.webContents && !details.webContents.isDestroyed() ? details.webContents : undefined;
+        const topUrl = details.resourceType === "mainFrame" ? details.url : contents?.getURL();
+        if (mayUseProtectedMedia(ses, topUrl)) { callback({}); return; }
+        callback({ responseHeaders: withProtectedMediaOff(details.responseHeaders ?? {}) });
     });
 
     ses.webRequest.onCompleted(filter, (details) => recordCompleted(details));

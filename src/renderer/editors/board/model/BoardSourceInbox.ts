@@ -47,6 +47,12 @@ export class BoardSourceInbox {
 
     restore(blocked: boolean): void {
         this.restoreBlocked = blocked;
+        if (!blocked) return;
+        // The session that gave the stored source is gone: asking for it again is refused, not sent directly.
+        const source = this.options.getSource();
+        for (const url of [source.url, source.filePath]) {
+            if (url) this.sessionBoundSources.add(url);
+        }
     }
 
     currentSourceUrl(): string | undefined {

@@ -41,7 +41,7 @@ const defaultAlertsBarState = {
 type AlertsBarState = typeof defaultAlertsBarState;
 
 class AlertsBarModel extends TModel<AlertsBarState> {
-    addAlert = (message: string, type: TMessageType, persistent = false) => {
+    addAlert = (message: string, type: TMessageType, persistent = false, hiddenFromAgents = false) => {
         return new Promise((resolve) => {
             const alertData: AlertData = {
                 message,
@@ -49,6 +49,7 @@ class AlertsBarModel extends TModel<AlertsBarState> {
                 key: getAlertId(),
                 createdAt: Date.now(),
                 ...(persistent ? { persistent: true } : {}),
+                ...(hiddenFromAgents ? { hiddenFromAgents: true } : {}),
                 // eslint-disable-next-line @typescript-eslint/no-empty-function
                 onClose: () => {},
             };
@@ -70,7 +71,8 @@ class AlertsBarModel extends TModel<AlertsBarState> {
                 s.alerts = [...s.alerts, alertData];
             });
 
-            if (type === 'error') {
+            // Agents read renderer console messages.
+            if (type === 'error' && !hiddenFromAgents) {
                 // eslint-disable-next-line no-console
                 console.error(message);
             }

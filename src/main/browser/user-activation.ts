@@ -27,9 +27,10 @@ export class UserActivation {
         if (mouse.type === "mouseDown" || mouse.type === "mouseUp") this.note();
     }
 
-    /** Note a gesture from a `before-input-event` payload: a key press the page or host has not cancelled. */
+    /** Note a gesture from a `before-input-event` payload: a key press the page or host has not cancelled.
+     *  Escape is not a gesture, as in Chrome. */
     noteKey(event: Electron.Event, input: Electron.Input): void {
-        if (input.type === "keyDown" && !event.defaultPrevented) this.note();
+        if (input.type === "keyDown" && input.key !== "Escape" && !event.defaultPrevented) this.note();
     }
 }
 

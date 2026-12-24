@@ -15,6 +15,7 @@ Main-process browser: guests, sessions, permissions, downloads, Tor, profile net
 | Emptying a session (private session end and "clear profile data") | `/src/main/browser/empty-session.ts` |
 | Relay of a frame's Cinema mode enter to its parent frame | `/src/main/browser/cinema-relay.ts` |
 | DNS prefetch opt-out preload of browser sessions | `/src/preload-dns-opt-out.ts` |
+| Guest report of a refused protected media request, once per document (Incognito asks the user) | `/src/preload-webview/protected-media-reporter.ts` |
 | Browser page guards: user activation, popup gate with per-tab grant, `beforeunload` confirm, JS dialogs, download limiter | `/src/main/browser/user-activation.ts`, `/src/main/browser/popup-gate.ts`, `/src/main/browser/unload-guard.ts`, `/src/main/browser/page-dialog-guard.ts`, `/src/main/browser/download-request-limiter.ts`, `/src/main/browser/browser-page-guard-service.ts` |
 | TLS client-certificate policy (no certificate for Tor, proxied and in-memory browser sessions; persistent direct sessions keep Electron's selection) | `/src/main/network/client-certificate-policy.ts` |
 | Browser captured downloads: armed test-page capture, confined temporary files, metadata and run-folder attachment | `/src/main/downloads/download-capture.ts`, `/src/renderer/scripting/api-wrapper/browser/BrowserDownloadCapture.ts`, `/src/test-host/captured-downloads.ts`, `/src/test-host/url-redaction.ts` |
@@ -28,6 +29,7 @@ Main-process browser: guests, sessions, permissions, downloads, Tor, profile net
 | Session proxy primitives shared by Tor and profile networks (one proxy, no `direct://` fallback, close connections; set direct; geo lookup) | `/src/main/network/session-proxy.ts` |
 | `session-src://` capability: binds one HTTP(S) URL to its session; board handles enforce network policy and pin DNS per redirect | `/src/main/network/session-src-protocol.ts` |
 | Persistent browser site decisions and memory-only private-session decisions | `/src/main/permissions/site-permission-store.ts` |
+| Permission rule table of web pages per session kind, and the headers that turn protected media off | `/src/main/permissions/web-permission-rules.ts` |
 | Tor service: tor.exe lifecycle and restart, per-partition SOCKS5 proxy armed before the daemon starts (fails closed), exit-IP lookup | `/src/main/network/tor-service.ts`, `/src/main/network/tor-torrc.ts` |
 | Tor routed-fetch policy: `tor-src://` needs a Tor-shaped host, a live partition and an `http(s)` target | `/src/main/network/tor-src-protocol.ts` |
 | Video streaming server: HTTP range sessions for local, HTTP and renderer-pipe sources; a session ends with its page or window | `/src/main/media/video-stream-server.ts` |

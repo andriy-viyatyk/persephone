@@ -32,11 +32,13 @@ export class OpenWindow {
     readonly readiness = new WindowReadiness();
     private readonly closing = new WindowClose({
         readiness: this.readiness,
-        ask: () => this.send("eBeforeQuit", undefined),
+        ask: () => this.send("eBeforeQuit", { mayHide: this.mayHideOnClose?.() ?? false }),
         destroy: () => this.close(),
     });
     onClose?: (window: OpenWindow) => void;
     onCloseStart?: () => void;
+    /** Whether this close may only hide the window (`eBeforeQuit`). */
+    mayHideOnClose?: () => boolean;
     private readonly voiceTypingController = new VoiceTypingController((eventName, data) => this.send(eventName, data));
     private readonly boardHostRootLookup?: BoardHostRootLookup;
     private readonly geometry: WindowGeometry;

@@ -81,7 +81,8 @@ renderer `script.execute` lifecycle described below.
 
 Renderer `script.execute` returns before the 30-second bridge deadline. It waits up to 25 seconds;
 a long-running script returns `{ pending: true, runId, pendingReason: "running" }`, while a script
-blocked by a renderer dialog returns `pendingReason: "dialog"` with attention instructions. Answer
+blocked by a renderer dialog returns `pendingReason: "dialog"` with attention instructions (without any
+text for a dialog of the user's private page, which only the user can answer). Answer
 the dialog through `dialogs[0]`, then call `script.result(runId, { timeoutMs })`. Polling waits at
 most 25 seconds and returns the same run id while the script continues. Every other `call` that runs
 too long or is blocked by a dialog also gives a `runId`; read it with `script.result` and never repeat

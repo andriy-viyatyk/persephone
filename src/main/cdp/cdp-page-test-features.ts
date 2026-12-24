@@ -1,4 +1,5 @@
 /** Init scripts, request routes, storage state and download capture for browser pages: attach hooks, restore and IPC handlers. */
+import { PAGE_CRASHED_MESSAGE } from "../../shared/browser-page-globals";
 import type { WebContents } from "electron";
 import type {
     BrowserDownloadWaitRequest,
@@ -74,6 +75,7 @@ function browserTarget(resolveTarget: TargetResolver, key: string, sender: WebCo
     if (target.kind !== "browser" || !webContents || webContents.isDestroyed()) {
         throw new Error("WebContents not found or destroyed");
     }
+    if (webContents.isCrashed()) throw new Error(PAGE_CRASHED_MESSAGE);
     return { target, webContents };
 }
 

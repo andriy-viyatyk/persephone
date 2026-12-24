@@ -1,4 +1,5 @@
 import type { BrowserEditor } from "./BrowserEditor";
+import { PAGE_CRASHED_MESSAGE } from "../../../shared/browser-page-globals";
 import { CdpSession } from "../../automation/CdpSession";
 import type { IAutomationCapabilities, IAutomationTarget, IMutableTabTarget, INavigableTarget, ISyntheticInputHost, ITargetTab } from "../../automation/types";
 import { createInputSession } from "../../automation/input-session";
@@ -25,6 +26,8 @@ export class BrowserTargetModel implements IAutomationTarget, ISyntheticInputHos
         const id = tabId || this.model.state.get().activeTabId;
         if (this.model.popups.has(id)) return;
         if (!this.model.state.get().tabs.some((tab) => tab.id === id)) throw new Error(`Unknown, closed, or foreign browser target "${id}".`);
+        // A page that crashed before `dom-ready` never becomes ready; main refuses its reads.
+        if (this.model.findTab(id)?.crashed) return;
         const ready = this.model.webview.waitForLoaded(id);
         this.model.tabs.materialize(id);
         await ready;
@@ -69,6 +72,7 @@ export class BrowserTargetModel implements IAutomationTarget, ISyntheticInputHos
             await this.model.popups.insertText(targetTab, text);
             return;
         }
+        if (this.model.findTab(targetTab)?.crashed) throw new Error(PAGE_CRASHED_MESSAGE);
         const webview = this.model.webview.get(targetTab);
         if (!webview) throw new Error("Browser tab webview is not ready.");
         if (webview) {

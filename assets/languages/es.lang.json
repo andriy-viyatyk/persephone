@@ -1649,7 +1649,7 @@
     "settings.defaultProfile": "Predeterminado",
     "settings.defaultThemeApplyFailed": "No se pudo aplicar el tema.",
     "settings.defaultThemeQuickAria": "Tema {slot}: {name}",
-    "settings.deleteProfileConfirmation": "¿Quieres eliminar el perfil «{name}»? Se borrarán permanentemente todos sus datos de navegación (cookies, almacenamiento y caché).",
+    "settings.deleteProfileConfirmation": "¿Quieres eliminar el perfil «{name}»? Sus páginas abiertas se detendrán y se perderá lo que hayas introducido en ellas sin guardar. Se borrarán permanentemente todos sus datos de navegación (cookies, almacenamiento y caché).",
     "settings.deleteProfileTitle": "Eliminar perfil",
     "settings.editorBehaviorDescription": "Ajuste de línea predeterminado para las páginas nuevas del editor de texto. Las páginas existentes conservan su propia configuración guardada.",
     "settings.editorBehaviorTitle": "Comportamiento del editor",
@@ -2489,7 +2489,25 @@
     "api.dataFileSaveFailed": "No se pudo guardar {file}: {error}",
     "api.settingsInvalidAtStart": "El archivo de configuración tiene un error en la línea {line}, columna {column}: {error}. Se está usando la configuración predeterminada. Tu archivo se conservó como {copy}.",
     "api.settingsInvalidRunning": "El archivo de configuración tiene un error en la línea {line}, columna {column}: {error}. La configuración actual seguirá en uso hasta que se corrija.",
-    "api.settingsKeptAside": "El archivo de configuración con el error se conservó como {copy} antes de guardar el nuevo ajuste."
+    "api.settingsKeptAside": "El archivo de configuración con el error se conservó como {copy} antes de guardar el nuevo ajuste.",
+    "browser.downloadsLoseQuestion": {
+      "one": "{count} descarga de esta página privada aún no se ha guardado y se perderá. ¿Quieres continuar?",
+      "many": "{count} descargas de esta página privada aún no se han guardado y se perderán. ¿Quieres continuar?",
+      "other": "{count} descargas de esta página privada aún no se han guardado y se perderán. ¿Quieres continuar?"
+    },
+    "browser.linkRouteUnavailable": "No se ha abierto: el enlace no se puede abrir por la ruta de la página de la que procede.",
+    "browser.pageCrashed": "Esta página se bloqueó.",
+    "browser.pageSourceFailed": "No se pudo leer el código fuente de la página: {error}",
+    "browser.permissionProtectedContent": "Contenido protegido (DRM)",
+    "browser.permissionProtectedContentRequest": "Este sitio quiere reproducir contenido protegido (DRM). Si lo permites, la página se volverá a cargar.",
+    "browser.profileMissing": "El perfil del navegador «{name}» no existe, por lo que no se ha cargado ninguna página.",
+    "browser.profileMissingHelp": "Vuelve a añadir el perfil en Configuración → Perfiles del navegador y vuelve a intentarlo.",
+    "browser.settingsNotRead": "Persephone no pudo leer su archivo de configuración, por lo que no se conoce la configuración del proxy y no se ha cargado ninguna página.",
+    "browser.settingsNotReadHelp": "Libera o restaura appSettings.json y vuelve a intentarlo. Si se ha apartado un archivo dañado, al reiniciar se usará la configuración predeterminada.",
+    "editors.notShownRouted": "No se muestra: este contenido procede de una página de Tor o abierta a través de un proxy, y mostrarlo podría usar tu conexión directa.",
+    "editors.sourceSessionEnded": "No se ha cargado: este origen se abrió a través de una sesión del navegador que ya ha finalizado. Vuelve a abrir el enlace desde su página.",
+    "main.downloadsQueueFull": "Ya hay descargas de esta página esperando un cuadro de diálogo de guardado. Respóndelos primero y después vuelve a descargar este archivo.",
+    "settings.deleteSharedProfileConfirmation": "¿Quieres eliminar el perfil «{name}»? Sus páginas abiertas se detendrán y se perderá lo que hayas introducido en ellas sin guardar. Sus datos de navegación se comparten con otro perfil y se conservarán."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3921,7 +3939,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4717,6 +4735,20 @@
     "api.dataFileSaveFailed": "126f3a44",
     "api.settingsInvalidAtStart": "5b037154",
     "api.settingsInvalidRunning": "b55222c0",
-    "api.settingsKeptAside": "d44a0220"
+    "api.settingsKeptAside": "d44a0220",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

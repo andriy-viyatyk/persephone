@@ -1,36 +1,14 @@
 // A browser page whose route is not ready loads nothing and draws nothing remote, and a site action result never
 // leaves a routed page's route (US-2480). Every server is a loopback fake; `route-test.invalid` exists only for the proxy.
-import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { test } from "../../../lib/context.mjs";
 import { closeOwnedPages } from "../../helpers/shell-helpers.mjs";
 import { duplicateTab } from "../../core/documents/helpers.mjs";
 import { activatePage, openBrowserPage } from "../helpers.mjs";
-import { installFakeTor, startFakeSocks, startRecordingServer } from "../tor/fake-tor.mjs";
-import { deleteProfile } from "./helpers.mjs";
+import { installFakeTor, startFakeSocks } from "../tor/fake-tor.mjs";
+import { deleteProfile, inApp, mainScript, settle, VISIBLE, visibleCount, withProfile, withServers } from "./helpers.mjs";
 
 const PROXIED = "http://route-test.invalid";
-
-async function mainScript(ctx, code) {
-    const result = await ctx.app.main.script.execute(code);
-    ctx.expect(result.isError ? result.text : "").toBe("");
-    return result.result;
-}
-
-/** Evaluate `js` in the app window. Used where `window.screen` is refused (a private page is visible). */
-function inApp(ctx, js) {
-    return mainScript(ctx, `let target = electron.BrowserWindow.getAllWindows()[0];
-        for (const window of electron.BrowserWindow.getAllWindows()) {
-            if (await window.webContents.executeJavaScript("!!document.querySelector('[data-name=page-tab]')")) target = window;
-        }
-        return await target.webContents.executeJavaScript(${JSON.stringify(js)});`);
-}
-
-const settle = (ctx) => inApp(ctx, "new Promise((resolve) => setTimeout(() => resolve(true), 2000))");
-
-// Inactive pages stay mounted, so every DOM check looks only at what is laid out.
-const VISIBLE = "const visible = (s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden');";
-const visibleCount = (ctx, selector) => inApp(ctx, `(() => { ${VISIBLE} return visible(${JSON.stringify(selector)}).length; })()`);
 
 async function typeAddress(ctx, url) {
     const typed = await inApp(ctx, `(() => { ${VISIBLE}
@@ -42,77 +20,6 @@ async function typeAddress(ctx, url) {
         input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
         return true; })()`);
     ctx.expect(typed).toBe(true);
-}
-
-/** An HTTP proxy that answers only `route-test.invalid` itself and records every absolute request URL. */
-async function startProxy(icon) {
-    const requests = [];
-    const server = createServer((request, response) => {
-        requests.push(request.url);
-        const url = new URL(request.url, "http://unknown.invalid");
-        if (url.hostname !== "route-test.invalid") {
-            response.writeHead(502);
-            response.end();
-            return;
-        }
-        response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-        const link = url.pathname === "/page" && icon.url ? `<link rel="icon" href="${icon.url}">` : "";
-        response.end(`<!doctype html><title>US-2480 ${url.pathname}</title>${link}<body>US-2480`);
-    });
-    server.on("connect", (_request, socket) => socket.destroy());
-    await new Promise((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(0, "127.0.0.1", resolve);
-    });
-    return {
-        port: server.address().port,
-        requests,
-        close: () => new Promise((resolve) => {
-            server.close(() => resolve());
-            server.closeAllConnections();
-        }),
-    };
-}
-
-/** Scripting on, a proxy, a direct target and `finally` cleanup of every page the test added. */
-async function withServers(ctx, body) {
-    const scriptsEnabled = await ctx.app.settings.get("main.scripting.enabled");
-    const icon = { url: "" };
-    const target = await startRecordingServer((request, response) => {
-        response.writeHead(200, { "content-type": request.url.startsWith("/icon") ? "image/png" : "text/plain", "cache-control": "no-store" });
-        response.end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
-    });
-    const proxy = await startProxy(icon);
-    let anchor;
-    let known = new Set();
-    try {
-        if (!scriptsEnabled) await ctx.app.settings.set("main.scripting.enabled", true);
-        known = new Set((await ctx.app.pages.all).map((page) => page.id));
-        anchor = (await ctx.app.pages.addEmptyPage()).id;
-        await body({ proxy, target, icon, anchor, targetUrl: `http://127.0.0.1:${target.port}` });
-    } finally {
-        const added = (await ctx.app.pages.all).map((page) => page.id).filter((id) => !known.has(id));
-        await closeOwnedPages(ctx, added);
-        if (!scriptsEnabled) await ctx.app.settings.set("main.scripting.enabled", scriptsEnabled);
-        await proxy.close();
-        await target.close();
-    }
-}
-
-/** A profile behind the fake proxy; `setPort(0)` breaks it. */
-async function withProfile(ctx, port, body) {
-    const profiles = await ctx.app.settings.get("browser-profiles");
-    const name = `US-2480 Route ${Date.now().toString(36)}`;
-    const setPort = (value) => ctx.app.settings.set("browser-profiles", [
-        ...profiles,
-        { name, color: "Dodger Blue", network: { kind: "proxy", protocol: "http", host: "127.0.0.1", port: value } },
-    ]);
-    try {
-        await setPort(port);
-        await body({ name, setPort });
-    } finally {
-        await ctx.app.settings.set("browser-profiles", profiles);
-    }
 }
 
 const pageIds = async (ctx) => (await ctx.app.pages.all).map((page) => page.id);
@@ -200,7 +107,14 @@ export default [
                 await restoreProxy();
                 await inApp(ctx, `(() => { ${VISIBLE} visible('[data-name="tor-overlay-retry"]')[0].click(); return true; })()`);
                 await ctx.waitFor(() => visibleCount(ctx, "webview"), (count) => count === 1, { timeout: 30000 });
-                await ctx.waitFor(() => socks.hits.includes("/typed"), Boolean, { timeout: 30000 });
+                // The webview can mount before Tor is ready and show the proxy error, so type an address after the
+                // connection (another one: typing the address of the failed load again does not load it).
+                await ctx.waitFor("main.tor.status",
+                    (status) => status.running && status.activePartitions.length === 1, { timeout: 30000 });
+                // The overlay goes once the start has returned, after every session got the port.
+                await ctx.waitFor(() => visibleCount(ctx, '[data-name="tor-overlay"]'), (count) => count === 0, { timeout: 30000 });
+                await typeAddress(ctx, `${targetUrl}/connected`);
+                await ctx.waitFor(() => socks.hits.includes("/connected"), Boolean, { timeout: 30000 });
                 ctx.expect(target.hits.join(" ")).toBe("");
             } finally {
                 try {
@@ -257,22 +171,38 @@ export default [
         });
     }),
 
-    test("route state: a deleted proxied profile's open page stays on its proxy", async (ctx) => {
+    test("route state: a deleted proxied profile's open page stops", async (ctx) => {
         await withServers(ctx, async ({ proxy }) => {
             await withProfile(ctx, proxy.port, async ({ name }) => {
                 const page = await openBrowserPage(ctx, `${PROXIED}/page`, { profile: name });
                 await ctx.waitFor(() => proxy.requests.includes(`${PROXIED}/page`), Boolean, { timeout: 15000 });
                 await deleteProfile(ctx, name);
+                await activatePage(ctx, page.id);
                 await settle(ctx);
 
-                // Sends nothing: the made-up name must not be navigated to while the session would go direct.
-                const resolved = await mainScript(ctx, `return await electron.session
-                    .fromPartition(${JSON.stringify(`persist:browser-${name}`)})
-                    .resolveProxy("${PROXIED}/after");`);
-                ctx.expect(resolved).toBe(`PROXY 127.0.0.1:${proxy.port}`);
+                const fetched = await mainScript(ctx, `try {
+                    await (await electron.session.fromPartition(${JSON.stringify(`persist:browser-${name}`)})
+                        .fetch("${PROXIED}/after")).text();
+                    return "answered";
+                } catch { return "rejected"; }`);
+                const panel = await visibleCount(ctx, '[data-name="profile-network-error"]');
+                const webviews = await visibleCount(ctx, "webview");
+                await ctx.app.ui.alerts.closeAll();
+                await typeAddress(ctx, `${PROXIED}/after`);
+                await settle(ctx);
+                const alerts = await ctx.app.ui.alerts.list();
+                ctx.expect({
+                    panel, webviews, fetched,
+                    told: alerts.some((alert) => alert.message.includes("does not exist")),
+                    requested: proxy.requests.includes(`${PROXIED}/after`),
+                }).toEqual({ panel: 1, webviews: 0, fetched: "rejected", told: true, requested: false });
 
-                await ctx.app.pages[page.id].editor.navigate(`${PROXIED}/after`);
-                await ctx.waitFor(() => proxy.requests.includes(`${PROXIED}/after`), Boolean, { timeout: 15000 });
+                // Duplicate groups the copy beside the original; close the original so only the copy is on screen.
+                await duplicateTab(ctx, page.id);
+                await ctx.app.pages.closePage(page.id);
+                await ctx.waitFor(() => visibleCount(ctx, '[data-name="profile-network-error"]'), (count) => count === 1);
+                await settle(ctx);
+                ctx.expect(await visibleCount(ctx, "webview")).toBe(0);
             });
         });
     }, { requires: ["launch"] }),

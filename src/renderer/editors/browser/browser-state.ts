@@ -42,13 +42,15 @@ export interface BrowserTabData {
     navHistory: string[];
     /** Tab group ID — tabs opened from the same parent share a group. */
     groupId: string;
+    /** The page's process is gone. Written only by `BrowserWebviewModel`; not restored. */
+    crashed?: boolean;
 }
 
 /** Whether the page's session has its route. "ready" = the proxy setting is applied, not "Tor is connected". */
 export type BrowserRoute =
     | { status: "arming" }
     | { status: "ready" }
-    | { status: "failed"; error: string };
+    | { status: "failed"; error: string; reason?: "missing-profile" | "unread-settings" };
 
 export interface BrowserEditorState extends IEditorState {
     /** All internal browser tabs. */

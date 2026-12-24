@@ -43,8 +43,8 @@ export class BrowserGuestChannel {
     getSitePermissions(registrationKey: string): Promise<BrowserSitePermissions> {
         return ipcRenderer.invoke(BrowserChannel.getSitePermissions, { registrationKey });
     }
-    setSitePermission(registrationKey: string, key: BrowserSitePermissionKey, decision: "allow" | "block"): Promise<boolean> {
-        return ipcRenderer.invoke(BrowserChannel.setSitePermission, { registrationKey, key, decision });
+    setSitePermission(registrationKey: string, origin: string, key: BrowserSitePermissionKey, decision: "allow" | "block"): Promise<boolean> {
+        return ipcRenderer.invoke(BrowserChannel.setSitePermission, { registrationKey, origin, key, decision });
     }
     resetSitePermissions(registrationKey: string): Promise<boolean> {
         return ipcRenderer.invoke(BrowserChannel.resetSitePermissions, { registrationKey });

@@ -139,8 +139,8 @@ export interface ILinkPipeline {
     folderPath?: string;
     /** Main-issued private-session capability for one claimed download; never persisted. */
     sessionHandle?: string;
-    /** Privacy of the page this open was taken out of; `false` says it is not derived from the focused page. Never stored. */
-    sessionOnly?: "user" | "agent" | false;
+    /** Privacy and route of the page this open was taken out of; `false` says it is not derived from the focused page. Never stored. */
+    sourceSession?: { privacy?: "user" | "agent"; route?: "tor" | "incognito" | `profile:${string}` | "unknown" } | false;
     /** The kind of agent caller that sent this link event. Set by Persephone; never stored. */
     scriptCaller?: "agent" | "board";
 }

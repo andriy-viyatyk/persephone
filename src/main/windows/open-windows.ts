@@ -97,6 +97,12 @@ class OpenWindows {
             else this.askedByQuit.delete(window);
             this.refreshTrayForClose(window);
         };
+        // Whether `setCanQuit` may hide this window instead of destroying it; the renderer adds the user's setting.
+        window.mayHideOnClose = () => {
+            const record = this.findWindowDataByOpenWindow(window);
+            return !!record && !record.boardRoot && this.isLastNormalWindow(record) && !appLifecycle.isQuitting
+                && !isTestInstance() && trayService.mayHideLastWindow();
+        };
     }
 
     /** Bring up the windows a quit is still waiting for. */

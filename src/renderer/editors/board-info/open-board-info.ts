@@ -70,6 +70,6 @@ export async function openBoardInfoPage(
         new TComponentState({ ...getDefaultBoardInfoEditorState(), ...opts }),
     );
     await model.restore();
-    const page = app.pages.lifecycle.addPage(model as unknown as EditorModel, undefined, undefined, { sessionOnly: false });
+    const page = app.pages.lifecycle.addPage(model as unknown as EditorModel, undefined, undefined, { sourceSession: false });
     return { pageId: page.id, onInstalled: (listener) => model.installed.subscribe(listener) };
 }

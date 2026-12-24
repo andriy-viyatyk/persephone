@@ -10,6 +10,7 @@ import { CONTENT_HOST_TRAIT } from "./editor-traits";
 import type { EditorModelInstance as EditorModel, EditorRestoreOptions } from "./EditorModel";
 import { editorRegistry } from "./editorRegistry";
 import type { TextHostEditorModel } from "./TextHostEditorModel";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 /**
  * Move the page's document from `oldEditor` to `next` and install `next`, as one step: on any failure
@@ -176,6 +177,7 @@ async function moveToTextEditor(
         await disposeFailed(text);
         return editor;
     }
+    const raiser = editorRaiser(editor);
     const report = () => ui.notify(
         t("editors.loadFailedOpenedAsText", {
             editor: editorLabel(editor.editorId),
@@ -183,6 +185,8 @@ async function moveToTextEditor(
             error: errMessage(loadError),
         }),
         "error",
+        undefined,
+        raiser,
     );
     try {
         // No `await` up to the adopt, so the page cannot close between the release and the adopt.

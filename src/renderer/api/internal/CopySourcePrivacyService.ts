@@ -1,6 +1,6 @@
 import { api } from "../../../ipc/renderer/api";
 import { pages } from "../pages";
-import { isSessionOnlyPage } from "../pages/page-session-privacy";
+import { isSessionOnlyPage } from "../pages/page-source-session";
 
 /**
  * Tells main whether the page that a copy would come from is private or session only. Main knows its browser guests,

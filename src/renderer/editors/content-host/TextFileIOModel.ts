@@ -14,7 +14,7 @@ import { FileProvider } from "../../content/providers/FileProvider";
 import { DisposableStore } from "../../../shared/disposable-store";
 import { rebaseSourceLink, renamedPipe, watchPipeSource } from "../../content/source-watch";
 import type { StoredLinkData } from "../../../shared/link-data";
-import { isSessionOnlyPage } from "../../api/pages/page-session-privacy";
+import { isSessionOnlyPage } from "../../api/pages/page-source-session";
 import { DecryptTransformer } from "../../content/transformers/DecryptTransformer";
 import { documentKind } from "./document-state";
 import { saveRefused } from "./save-errors";
@@ -150,7 +150,7 @@ export class TextFileIOModel {
             if (onProblem === "throw") throw saveRefused(this.model, { kind: "unreadable", reason: unread.message });
             const message = t("editors.notSavedUnread", { title });
             if (onProblem === "notify") this.model.source.notifyNotSaved(message);
-            else ui.notify(message, "warning");
+            else ui.notify(message, "warning", undefined, this.model.page);
             return false;
         }
         if (!saveAs && pipe?.writable && filePath && !deleted) {
@@ -206,15 +206,16 @@ export class TextFileIOModel {
             return true;
         }
 
+        const raiser = this.model.page;
         const newPath = fpJoin(fpDirname(filePath), newName);
         if (await appFs.exists(newPath)) {
-            ui.notify(t("editors.fileOrFolderAlreadyExists"), "warning");
+            ui.notify(t("editors.fileOrFolderAlreadyExists"), "warning", undefined, raiser);
             return false;
         }
         try {
             await appFs.rename(filePath, newPath);
         } catch (err) {
-            ui.notify(err.message || "Failed to rename file.", "warning");
+            ui.notify(err.message || "Failed to rename file.", "warning", undefined, raiser);
             return false;
         }
         // `!`: `filePath` is set here, so `ensurePipe` returns a pipe.
@@ -272,7 +273,8 @@ export class TextFileIOModel {
         if (pipe) await this.readSource(pipe, filePath, options);
         if (draftMissing && !options?.signal?.aborted) {
             const title = this.model.state.get().title;
-            void ui.notify(t(pipe ? "editors.draftMissing" : "editors.draftMissingUntitled", { title }), "warning");
+            void ui.notify(t(pipe ? "editors.draftMissing" : "editors.draftMissingUntitled", { title }), "warning",
+                undefined, this.model.page);
         }
     }
 

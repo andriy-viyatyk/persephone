@@ -3,6 +3,7 @@ import { TComponentState } from "../../core/state/state";
 import { TorChannel, type TorIpInfo } from "../../../ipc/tor-ipc";
 import { BrowserNetworkChannel } from "../../../ipc/browser-network-ipc";
 import { showDialog } from "./dialogs-state";
+import type { DialogRaiser } from "./agent-visibility";
 
 const { ipcRenderer } = require("electron");
 
@@ -83,8 +84,8 @@ export class TorInfoDialogModel extends TDialogModel<TorInfoDialogState, void> {
     };
 }
 
-export function showTorInfoDialog(partition: string) {
-    return openInfoDialog("tor", partition, "");
+export function showTorInfoDialog(partition: string, raiser?: DialogRaiser) {
+    return openInfoDialog("tor", partition, "", raiser);
 }
 
 /** Egress info for a proxied browser profile page. */
@@ -92,7 +93,12 @@ export function showBrowserNetworkInfoDialog(partition: string, proxyLabel: stri
     return openInfoDialog("proxy", partition, proxyLabel);
 }
 
-function openInfoDialog(mode: TorInfoDialogState["mode"], partition: string, proxyLabel: string): Promise<void> {
+function openInfoDialog(
+    mode: TorInfoDialogState["mode"],
+    partition: string,
+    proxyLabel: string,
+    raiser?: DialogRaiser,
+): Promise<void> {
     const model = new TorInfoDialogModel(
         new TComponentState<TorInfoDialogState>({
             mode,
@@ -107,6 +113,7 @@ function openInfoDialog(mode: TorInfoDialogState["mode"], partition: string, pro
     const result = showDialog({
         viewId: torInfoDialogId,
         model,
+        raiser,
     });
     model.postCreate?.();
     return result;

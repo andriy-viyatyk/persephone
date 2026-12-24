@@ -15,6 +15,7 @@ import type { StoredLinkData } from "../../../shared/link-data";
 import { DraftReadError } from "../../api/editor-draft-store";
 import { ContentHostSlot } from "../base/content-host-slot";
 import { joinPulls, type RemoteEditPull } from "../content-host/remote-edits";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 interface BoardContentListener {
     readonly handler: (content: string) => void;
@@ -118,7 +119,7 @@ export class BoardContentEditorModel extends BoardEditorModel {
             // An unreadable draft becomes the "restore failed" page with Retry.
             if (err instanceof DraftReadError) throw err;
             const message = errMessage(err, "Failed to restore board content.");
-            ui.notify(message, "error");
+            ui.notify(message, "error", undefined, editorRaiser(this));
             this.state.update((state) => { state.contentHostError = message; });
         }
         this.contentHostSlot.stash(undefined);

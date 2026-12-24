@@ -1,5 +1,7 @@
 import rendererEvents from "../../../ipc/renderer/renderer-events";
 import { pages } from "../pages";
+import { pageSourceSession, type SourceSession } from "../pages/page-source-session";
+import { mergeSourceSession } from "../../../shared/source-session";
 import { app } from "../app";
 import { createLinkData } from "../../../shared/link-data";
 import { appWindow, signalReadyToQuit } from "../window/window";
@@ -12,9 +14,33 @@ import type { EventPayload } from "../../../ipc/event-types";
 import type { PageDescriptor } from "../../../shared/types";
 import type { LaunchInput } from "../../../shared/launch-input";
 import { saveWindowStateForShutdown } from "./save-window-state";
+import { confirmSessionLoss } from "../pages/session-loss";
+import { settings } from "../settings/settings";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 import { pullEditorsEdits } from "../../editors/content-host/remote-edits";
+
+function routedSource(): { sourceSession?: SourceSession } {
+    const sourceSession = pageSourceSession(pages.query.focusedPage);
+    return sourceSession?.route ? { sourceSession } : {};
+}
+
+/**
+ * A download claimed out of a private or routed page carries that page's record. It is the agent's only when the
+ * browser page it came from is one the agent opened.
+ */
+function claimedDownloadSource(data: EventPayload<"eOpenClaimedBrowserDownload">): SourceSession | false {
+    const ownerId = data.ownerEditorId || data.privateOwnerId;
+    const ownerPage = ownerId ? pages.query.findPage(ownerId) : undefined;
+    const ownerEditor = ownerPage?.editors.find((editor) => editor.id === ownerId);
+    const privacy = data.privateOwnerId === undefined ? undefined
+        : (ownerEditor?.state.get() as { openedByAgent?: boolean } | undefined)?.openedByAgent ? "agent" : "user";
+    const own: SourceSession | undefined = privacy ? { privacy } : undefined;
+    if (ownerPage) return mergeSourceSession(pageSourceSession(ownerPage), own) ?? false;
+    // The page is gone. A session handle says the traffic may be routed, but not how.
+    if (data.sessionHandle) return { ...own, route: "unknown" };
+    return own ?? false;
+}
 
 /**
  * Renderer IPC events service.
@@ -146,6 +172,8 @@ export class RendererEventsService {
     private handleOpenUrl = async (event: EventPayload<"eOpenUrl">) => {
         await guard(t("api.failedToOpenUrl"), () =>
             app.events.openRawLink.sendAsync(createLinkData(event.url, {
+                // No activation check: `window.open` has used the activation.
+                ...routedSource(),
                 ...(event.boardRoot ? { boardRoot: event.boardRoot, sourceId: "board" } : {}),
                 ...(event.unattributedPopup ? { unattributedPopup: true } : {}),
             })),
@@ -153,19 +181,13 @@ export class RendererEventsService {
     };
 
     private handleClaimedBrowserDownload = async (data: EventPayload<"eOpenClaimedBrowserDownload">) => {
-        // A download claimed out of a private page opens a session-only page. It is the agent's only when the
-        // browser page it came from is one the agent opened.
-        const ownerEditor = data.privateOwnerId
-            ? pages.query.findPage(data.privateOwnerId)?.editors.find((editor) => editor.id === data.privateOwnerId)
-            : undefined;
-        const sessionOnly = data.privateOwnerId === undefined ? false
-            : (ownerEditor?.state.get() as { openedByAgent?: boolean } | undefined)?.openedByAgent ? "agent" : "user";
+        const sourceSession = claimedDownloadSource(data);
         await guard(t("api.failedToOpenUrl"), () =>
             app.events.openRawLink.sendAsync(
                 createLinkData(data.url, {
                     target: boardEditorId(data.boardRoot),
                     sessionHandle: data.sessionHandle,
-                    sessionOnly,
+                    sourceSession,
                 }),
             ),
         );
@@ -177,17 +199,17 @@ export class RendererEventsService {
     };
 
     /** Main asks again while the user is asked: repeat where we are, never save twice. */
-    private handleBeforeQuit = (): void => {
+    private handleBeforeQuit = (data: EventPayload<"eBeforeQuit">): void => {
         if (this.closing) {
             appWindow.resolveWindowClose(this.closeAnswer);
             return;
         }
         // Before anything that can take time: main takes a silent renderer for a hung one.
         this.reportClose("saving");
-        this.closing = this.runClose().finally(() => { this.closing = undefined; });
+        this.closing = this.runClose(data.mayHide).finally(() => { this.closing = undefined; });
     };
 
-    private runClose = async (): Promise<void> => {
+    private runClose = async (mayHide: boolean): Promise<void> => {
         const saveState = () => saveWindowStateForShutdown(() => this.reportClose("saving"));
         if (appWindow.isBoardMode) {
             const nonRightPages = pages.state.get().pages.filter((page) => page.pinSide !== "right");
@@ -209,6 +231,13 @@ export class RendererEventsService {
             appWindow.resolveWindowClose("close");
             return;
         }
+        // A window that only hides keeps its private sessions; a destroyed one ends them with their downloads.
+        const hides = mayHide && settings.get("window.close-to-tray");
+        if (!hides && !appWindow.isSessionMode
+            && !(await confirmSessionLoss(pages, pages.state.get().pages, () => this.reportClose("prompting")))) {
+            appWindow.resolveWindowClose("cancel");
+            return;
+        }
         try {
             await saveState();
         } catch (err) {
@@ -228,7 +257,8 @@ export class RendererEventsService {
     };
 
     private handleBoardNotify = (data: EventPayload<"eBoardNotify">) => {
-        void ui.notify(data.message, data.type ?? "info", { persistent: data.persistent === true });
+        void ui.notify(data.message, data.type ?? "info", { persistent: data.persistent === true },
+            data.ownerId ? pages.query.findPage(data.ownerId) : undefined);
     };
 
     private handleUpdateAvailable = async (result: EventPayload<"eUpdateAvailable">) => {

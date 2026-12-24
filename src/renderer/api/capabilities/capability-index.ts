@@ -20,6 +20,11 @@ export class CapabilityIndexMirror extends MainSnapshotMirror<CapabilityIndex | 
         return this.snapshot?.legacyRegistrations ?? [];
     }
 
+    /** The board folder behind a provider key, for a board provider of one open capability. */
+    boardRootOf(provider: string, id: string): string | undefined {
+        return this.snapshot?.registrations.find((entry) => entry.provider === provider && entry.id === id)?.boardRoot;
+    }
+
     /**
      * The exact provider key of the board at `boardRoot` for one open capability, or undefined when
      * the mapping is absent, stale or ambiguous. Matches by board root equality plus id and version;

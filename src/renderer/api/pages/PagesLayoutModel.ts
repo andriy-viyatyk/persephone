@@ -2,7 +2,7 @@ import type { PagesModel } from "./PagesModel";
 import type { PageModel } from "./PageModel";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import { canDrag, canGroupLocked, canPinTo, canUngroup } from "./page-tab-state";
-import { pageSessionPrivacy } from "./page-session-privacy";
+import { pageSourceSession } from "./page-source-session";
 
 export class PagesLayoutModel {
     constructor(private model: PagesModel) {}
@@ -25,23 +25,23 @@ export class PagesLayoutModel {
         if (this.model.query.isRightPinned(pageId)) {
             throw new Error("Right-pinned pages cannot be grouped with text pages.");
         }
-        // Output of a session-only page is session only too, decided before anything is written.
-        const sessionOnly = pageSessionPrivacy(this.model.query.findPage(pageId));
+        // Output of a session-only or routed page stays so, decided before anything is written.
+        const sourceSession = pageSourceSession(this.model.query.findPage(pageId));
         let groupedPage = this.model.query.getGroupedPage(pageId);
         if (groupedPage && (!this.model.query.getTextFileHost(groupedPage.id)
-            || (sessionOnly && !this.canTakePrivateOutput(groupedPage)))) {
+            || (sourceSession?.privacy && !this.canTakePrivateOutput(groupedPage)))) {
             this.ungroup(pageId);
             groupedPage = undefined;
         }
 
         if (!groupedPage) {
-            groupedPage = this.model.lifecycle.addEmptyPage({ sessionOnly });
+            groupedPage = this.model.lifecycle.addEmptyPage({ sourceSession });
             this.groupTabs(pageId, groupedPage.id, false);
             const host = this.model.query.getTextFileHost(groupedPage.id);
             host?.changeLanguage(suggestedLanguage);
         }
 
-        this.inheritGroupedPrivacy(pageId);
+        this.inheritGroupedSource(pageId);
 
         const host = this.model.query.getTextFileHost(groupedPage.id);
         const editor = groupedPage.mainEditor;
@@ -53,16 +53,19 @@ export class PagesLayoutModel {
 
     /**
      * An empty page grouped beside a session-only page becomes session only before output is written into it. A page
-     * that holds the user's own document is never marked: it would lose its draft and not come back after a restart.
+     * that holds the user's own document is never marked session only: it would lose its draft and not come back
+     * after a restart. A route costs no draft, so it marks any partner.
      */
-    inheritGroupedPrivacy = (pageId: string): void => {
-        const privacy = pageSessionPrivacy(this.model.query.findPage(pageId));
+    inheritGroupedSource = (pageId: string): void => {
+        const source = pageSourceSession(this.model.query.findPage(pageId));
         const groupedPage = this.model.query.getGroupedPage(pageId);
-        if (privacy && groupedPage && this.canTakePrivateOutput(groupedPage)) groupedPage.markSessionOnly(privacy);
+        if (!source || !groupedPage) return;
+        if (source.privacy && this.canTakePrivateOutput(groupedPage)) groupedPage.markSource(source);
+        else if (source.route) groupedPage.markSource({ route: source.route });
     };
 
     private canTakePrivateOutput(page: PageModel): boolean {
-        if (page.sessionPrivacy) return true;
+        if (page.sourceSession?.privacy) return true;
         const host = this.model.query.getTextFileHost(page.id);
         return host !== null && !host.filePath && !host.state.get().content;
     }

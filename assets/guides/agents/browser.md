@@ -193,7 +193,8 @@ CORS, limits, cleanup, and target coverage.
 automate while that page is a user-owned incognito or Tor page, also from `script.execute`. Use `pages` to switch pages.
 
 A page opened out of a private page is session only (see [Pages](./pages.md#privacy)): refused when it
-comes from the user's private page, readable when it comes from yours.
+comes from the user's private page, readable when it comes from yours. Dialogs, menus and notifications of the user's
+private page show you no content.
 
 ## Page models and WebMCP tools
 

@@ -113,8 +113,8 @@ While this transient popup is open, Cancel uses `downloads-cancel`, failed or ca
 has `downloads-save-again`; its `downloads-dismiss` deletes the unsaved file. The popup itself is also
 transient and is not a permanent shell element.
 
-The **×** on any other failed or cancelled row removes only that row. Closing an Incognito or Tor page,
-closing its window, or moving it to another window stops its running downloads.
+The **×** on any other failed or cancelled row removes only that row. Closing or moving an Incognito or
+Tor page asks before [its downloads are lost](network-and-agent.md#what-a-page-may-open-download-and-show).
 
 When the translation popover is open, its transient popover root is
 `[data-name="translation-source-popover"]` and its source-language selector is
@@ -236,6 +236,6 @@ View Source, View Actual DOM, Show Resources, an image, a link from such a page,
 claimed opens a **session-only** page, marked with the Incognito icon on its tab. It is not saved or
 listed in recent files, is gone when Persephone closes, and cannot be moved to another window or
 duplicated. **Save As** writes a file that stays, but the page remains session only. A link followed
-from it opens in Incognito unless you choose a profile. **Add to bookmarks** on a private page still
+from it opens in Incognito, or in Tor when it came from a Tor page, unless you choose another destination. **Add to bookmarks** on a private page still
 saves the bookmark.
 Text you copy in a session-only page is not kept in Persephone's clipboard history.

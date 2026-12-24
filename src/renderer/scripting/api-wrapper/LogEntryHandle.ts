@@ -120,7 +120,7 @@ function createHandleClass<TEntry extends object, TConfig extends LogEntryHandle
                 const title = pageTitle ?? (typeof titleValue === "string" ? titleValue : openConfig.defaultTitle);
                 const language = typeof openConfig.language === "function" ? openConfig.language(handle) : openConfig.language;
                 // A script-only method: what it opens never inherits "session only" from the focused page.
-                const options: InternalCapabilityInvokeOptions = { sessionOnly: false };
+                const options: InternalCapabilityInvokeOptions = { sourceSession: false };
                 void guard(openConfig.failureLabel, () => app.capabilities.invoke(openConfig.capability, {
                     ...(openConfig.representation ? { representation: openConfig.representation } : {}),
                     content: openConfig.content(handle),

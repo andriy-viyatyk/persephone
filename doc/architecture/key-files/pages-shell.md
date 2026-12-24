@@ -10,7 +10,8 @@ Pages, tabs, the window shell, sidebar, dialogs views and icons. Design: [pages]
 | Typed editor↔page host contract (editor membership, sidebar operations, optional main-editor navigation and history) | `/src/renderer/api/pages/IPageHost.ts` |
 | Page open request construction and shared open hints (source link, path, title, editor target, session context, fragment/line/text reveal and diff revisions) | `/src/renderer/api/pages/open-request.ts` |
 | Pipeline URL validation (`pages.openUrl` accepted-input gate; registered Persephone schemes must be listed here before the scripting/MCP caller can enter the content pipeline) | `/src/renderer/api/pages/open-url-validation.ts` |
-| Session-only pages (opened out of a private page): the flag's rules, `pageSessionPrivacy`, `resolveSessionPrivacy` | `/src/renderer/api/pages/page-session-privacy.ts` |
+| What a page inherits from its source page (privacy, Tor or proxy route): `pageSourceSession`, `mayLoadDirectly`; record: `shared/source-session.ts` | `/src/renderer/api/pages/page-source-session.ts` |
+| Asking before a move or window close ends private sessions with unsaved downloads (`confirmSessionLoss`) | `/src/renderer/api/pages/session-loss.ts` |
 | Shared page-tab projections and page-action predicates (active/grouped state, sound/menu availability, drag, pin, grouping, close, detach, and duplicate guards) | `/src/renderer/api/pages/page-tab-state.ts` |
 | Page navigation history (bounded per-page Back/Forward stacks, capture, persistence snapshots, replay and failure reporting) | `/src/renderer/api/pages/PageHistory.ts` |
 | Leaving a page's document: newest navigation wins, one "save changes?" question per document, its remembered answer (`leaveThen`, `hold`) | `/src/renderer/api/pages/PageLeave.ts` |

@@ -45,7 +45,8 @@ export function isSafeMarkdownUrl(value: string, kind: "href" | "src"): boolean 
 // Content-origin policy: rendered Markdown that did not come from a local file must not make the
 // app window load a `file:` or network-share resource, through any attribute or generated content.
 
-export type MarkdownOrigin = "local" | "untrusted";
+/** "routed": content that came over Tor or a proxy; as "untrusted", and nothing from the web is loaded. */
+export type MarkdownOrigin = "local" | "untrusted" | "routed";
 
 /** Document addresses that name local content. A plain path (no scheme, or a drive letter) is local too. */
 const LOCAL_DOCUMENT_SCHEMES = new Set(["file", "mneme", "persephone-guide"]);
@@ -58,7 +59,9 @@ export function markdownOriginForPath(filePath: string | undefined): MarkdownOri
 }
 
 export function isAllowedResourceUrl(value: string, origin: MarkdownOrigin): boolean {
-    return origin === "local" ? isSafeMarkdownUrl(value, "src") : isWebImageUrl(value);
+    if (origin === "local") return isSafeMarkdownUrl(value, "src");
+    if (origin === "routed") return /^data:image\//i.test(value);
+    return isWebImageUrl(value);
 }
 
 /** Diagram source can load resources in the app window, so only local documents render diagrams. */
@@ -66,11 +69,13 @@ export function canRenderDiagrams(origin: MarkdownOrigin): boolean {
     return origin === "local";
 }
 
-/** The absolute web URL an untrusted value may load, or undefined to remove it. */
-function resolveUntrustedResource(value: string, documentUrl: string | undefined): string | undefined {
+type RestrictedOrigin = Exclude<MarkdownOrigin, "local">;
+
+/** The absolute URL a value of restricted content may load, or undefined to remove it. */
+function resolveUntrustedResource(value: string, documentUrl: string | undefined, origin: RestrictedOrigin): string | undefined {
     try {
         const resolved = new URL(value, documentUrl).href;
-        return isAllowedResourceUrl(resolved, "untrusted") ? resolved : undefined;
+        return isAllowedResourceUrl(resolved, origin) ? resolved : undefined;
     } catch {
         return undefined;
     }
@@ -83,7 +88,11 @@ const SRCSET_WHITESPACE = /[\t\n\f\r ]/;
  * Keep the allowed candidates of a `srcset`. Split by the HTML rule, not on commas: a `data:` URL
  * contains commas.
  */
-export function filterSrcset(value: string, documentUrl: string | undefined): string | undefined {
+export function filterSrcset(
+    value: string,
+    documentUrl: string | undefined,
+    origin: RestrictedOrigin = "untrusted",
+): string | undefined {
     const kept: string[] = [];
     let index = 0;
     while (index < value.length) {
@@ -107,7 +116,7 @@ export function filterSrcset(value: string, documentUrl: string | undefined): st
             descriptor = value.slice(descriptorStart, index).trim();
         }
 
-        const resolved = resolveUntrustedResource(candidate, documentUrl);
+        const resolved = resolveUntrustedResource(candidate, documentUrl, origin);
         if (!resolved || resolved.startsWith(",") || resolved.endsWith(",")) continue;
         kept.push(descriptor ? `${resolved} ${descriptor}` : resolved);
     }
@@ -135,7 +144,11 @@ export function isSafeUntrustedStyle(style: string): boolean {
 }
 
 /** Apply to every element of an untrusted document's tree, after sanitizing. `href` is not touched. */
-export function applyUntrustedResourcePolicy(properties: Properties, documentUrl: string | undefined): void {
+export function applyUntrustedResourcePolicy(
+    properties: Properties,
+    documentUrl: string | undefined,
+    origin: RestrictedOrigin = "untrusted",
+): void {
     const style = properties.style;
     if (style !== undefined && !(typeof style === "string" && isSafeUntrustedStyle(style))) {
         delete properties.style;
@@ -147,8 +160,8 @@ export function applyUntrustedResourcePolicy(properties: Properties, documentUrl
         const allowed = typeof value !== "string"
             ? undefined
             : name === "srcSet"
-                ? filterSrcset(value, documentUrl)
-                : resolveUntrustedResource(value, documentUrl);
+                ? filterSrcset(value, documentUrl, origin)
+                : resolveUntrustedResource(value, documentUrl, origin);
         if (allowed === undefined) delete properties[name];
         else properties[name] = allowed;
     }

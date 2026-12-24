@@ -308,7 +308,8 @@ export type BrowserEventType =
     | "did-navigate-in-page"
     | "did-start-loading"
     | "did-stop-loading"
-    | "did-start-navigation"
+    | "did-fail-navigation"
+    | "guest-crashed"
     | "new-window"
     | "scheme-handoff"
     | "context-menu"
@@ -323,7 +324,7 @@ export type BrowserEventType =
 
 export type BrowserPermissionKey =
     | "camera" | "microphone" | "geolocation" | "notifications" | "midi" | "midiSysex"
-    | "clipboard-read" | "idle-detection" | "window-management" | "speaker-selection" | "openExternal";
+    | "clipboard-read" | "idle-detection" | "window-management" | "speaker-selection" | "mediaKeySystem" | "openExternal";
 
 export type BrowserSitePermissionKey = Exclude<BrowserPermissionKey, "openExternal"> | `openExternal:${string}`;
 export interface BrowserSitePermissionEntry {
@@ -338,6 +339,8 @@ export interface BrowserSitePermissionRegistrationRequest {
     registrationKey: string;
 }
 export interface SetBrowserSitePermissionRequest extends BrowserSitePermissionRegistrationRequest {
+    /** The origin that the Site permissions popover showed; main refuses the answer for another one. */
+    origin: string;
     key: BrowserSitePermissionKey;
     decision: "allow" | "block";
 }

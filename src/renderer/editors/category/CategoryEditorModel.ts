@@ -3,7 +3,7 @@ import { TComponentState, TOneState } from "../../core/state/state";
 import { app } from "../../api/app";
 import type { ITreeProvider, ITreeProviderItem, ILink } from "../../api/types/io.tree";
 import { folderViewModeService } from "./FolderViewModeService";
-import { isSessionOnlyPage } from "../../api/pages/page-session-privacy";
+import { isSessionOnlyPage } from "../../api/pages/page-source-session";
 import {
     EditorModel as EditorModelClass,
     type EditorModelInstance,

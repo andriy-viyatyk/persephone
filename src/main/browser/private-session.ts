@@ -29,6 +29,19 @@ const openSessions = new Map<string, OpenPrivateSession>();
 /** Partition ids are random per page and never reused, so an ended one stays refused for the run. */
 const endedPartitions = new Set<string>();
 
+const endListeners = new Set<(ses: Session) => void>();
+const endedSessions = new WeakSet<Session>();
+
+/** Calls `listener` once for each private session that ends, synchronously, before the session is emptied. */
+export function onPrivateSessionEnded(listener: (ses: Session) => void): () => void {
+    endListeners.add(listener);
+    return () => { endListeners.delete(listener); };
+}
+
+export function isEndedPrivateSession(ses: Session): boolean {
+    return endedSessions.has(ses);
+}
+
 /**
  * `host` is putting a page on `partition`'s route. False when the session may not be opened: it ended, the host is
  * destroyed, another window holds it, or the partition is not a private one (persistent, or the app's).
@@ -52,8 +65,14 @@ export async function endPrivateSession(partition: string, requester?: WebConten
     if (!current) return;
     openSessions.delete(partition);
     current.stopWatching();
+    const ses = session.fromPartition(partition);
+    endedSessions.add(ses);
+    for (const listener of endListeners) {
+        try { listener(ses); }
+        catch (error) { console.warn(`[private-session] Could not announce the end of ${partition}: ${errMessage(error)}`); }
+    }
     await endStep(partition, "keep the route", () => current.end.keepRoute());
-    for (const failure of await emptySession(session.fromPartition(partition))) {
+    for (const failure of await emptySession(ses)) {
         console.warn(`[private-session] Could not empty ${partition}: ${failure}`);
     }
     await endStep(partition, "release", async () => current.end.afterEmptied?.());

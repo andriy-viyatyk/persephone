@@ -103,6 +103,8 @@ export interface DownloadEntry {
     /** Set for a download from an incognito or Tor page: the id of that browser page. Such an entry is never
      *  written to disk, reaches only the window hosting the page, and is listed only in that page's popup. */
     privateOwnerId?: string;
+    /** The download came over Tor or a proxy: what is opened from the file must not load directly. */
+    routed?: boolean;
 }
 
 export interface BrowserUrlMaskClaim {

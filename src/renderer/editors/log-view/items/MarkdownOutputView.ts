@@ -8,7 +8,11 @@ import { MarkdownBlockView } from "../../markdown/MarkdownBlockView";
 import type { MarkdownOutputEntry } from "../logTypes";
 import { DialogHeaderView } from "./DialogHeader";
 
-export interface MarkdownOutputViewProps { entry: MarkdownOutputEntry; }
+export interface MarkdownOutputViewProps {
+    entry: MarkdownOutputEntry;
+    /** The page shows routed content: nothing remote is drawn. */
+    routed: boolean;
+}
 
 export class MarkdownOutputView extends VanillaView<MarkdownOutputViewProps> {
     private readonly header: DialogHeaderView;
@@ -21,7 +25,7 @@ export class MarkdownOutputView extends VanillaView<MarkdownOutputViewProps> {
         super(props, document.createElement("div"));
         this.root.style.display = "contents";
         this.header = new DialogHeaderView({ title: props.entry.title });
-        this.markdown = new MarkdownBlockView({ content: props.entry.text, compact: true, origin: "local" });
+        this.markdown = new MarkdownBlockView({ content: props.entry.text, compact: true, origin: props.routed ? "routed" : "local" });
         this.action = new IconButtonView({ name: "log-markdown-open-in-editor", hideUntilParentHover: true, size: "sm", icon: "open-link", title: t("logView.openInMarkdownEditor"), onClick: this.handleOpenInEditor });
         this.content.append(this.markdown.root);
         const actions = createPanelElement({ name: "log-markdown-hover-actions", position: "absolute", top: 4, right: 4, zIndex: 1 });
@@ -33,7 +37,7 @@ export class MarkdownOutputView extends VanillaView<MarkdownOutputViewProps> {
     }
 
     protected onMount(): void { this.header.mount(); this.markdown.mount(); this.action.mount(); this.root.append(this.panel); }
-    protected onUpdate(props: MarkdownOutputViewProps): void { this.header.update({ title: props.entry.title }); this.markdown.update({ content: props.entry.text, compact: true, origin: "local" }); }
+    protected onUpdate(props: MarkdownOutputViewProps): void { this.header.update({ title: props.entry.title }); this.markdown.update({ content: props.entry.text, compact: true, origin: props.routed ? "routed" : "local" }); }
 
     private readonly handleOpenInEditor = (): void => {
         const title = typeof this.props.entry.title === "string" ? this.props.entry.title : "Markdown";

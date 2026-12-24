@@ -19,20 +19,31 @@ const DEFAULT_FIND_STATE: BrowserFindState = {
 export class BrowserFindModel {
     readonly state = new TComponentState<BrowserFindState>(DEFAULT_FIND_STATE);
 
-    constructor(private readonly model: BrowserEditor) {}
+    constructor(private readonly model: BrowserEditor) {
+        model.documentLeft.subscribe((tabId) => {
+            if (tabId === model.state.get().activeTabId && this.state.get().findBarVisible) this.close();
+        });
+        // The bar belongs to the tab that was shown: stop the search there; the text is not carried over.
+        model.activeTabLeft.subscribe((tabId) => {
+            if (!this.state.get().findBarVisible) return;
+            this.stopSearch(tabId);
+            this.state.set(DEFAULT_FIND_STATE);
+        });
+    }
 
     open = (): void => {
         this.state.update((state) => { state.findBarVisible = true; });
     };
 
     close = (): void => {
-        this.model.webview.getActiveWebview()?.stopFindInPage("clearSelection");
+        this.stopSearch(this.model.state.get().activeTabId);
         this.state.set(DEFAULT_FIND_STATE);
     };
 
-    reset = (): void => {
-        this.state.set(DEFAULT_FIND_STATE);
-    };
+    private stopSearch(tabId: string): void {
+        // `stopFindInPage` throws before the first `dom-ready`.
+        if (this.model.webview.isReady(tabId)) this.model.webview.get(tabId)?.stopFindInPage("clearSelection");
+    }
 
     setText = (text: string): void => {
         this.state.update((state) => { state.findText = text; });

@@ -1,4 +1,5 @@
 import { showDialog } from "./dialogs-state";
+import type { DialogRaiser } from "./agent-visibility";
 import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
 
@@ -50,7 +51,10 @@ export class PasswordDialogModel extends TDialogModel<PasswordDialogState, strin
     };
 }
 
-export function showPasswordDialog(props?: Partial<PasswordDialogProps>): Promise<string | undefined> {
+export function showPasswordDialog(
+    props?: Partial<PasswordDialogProps>,
+    raiser?: DialogRaiser,
+): Promise<string | undefined> {
     const modelState = {
         ...defaultPasswordDialogProps,
         ...props,
@@ -60,5 +64,6 @@ export function showPasswordDialog(props?: Partial<PasswordDialogProps>): Promis
     return showDialog({
         viewId: passwordDialogId,
         model,
+        raiser,
     });
 }

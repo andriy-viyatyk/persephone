@@ -1,4 +1,5 @@
 import { BaseEvent } from "./BaseEvent";
+import type { SourceSession } from "../../../shared/source-session";
 
 /** Menu item definition shared by renderer primitives and application adapters. */
 export interface MenuItem {
@@ -44,6 +45,8 @@ export class ContextMenuEvent<T> extends BaseEvent {
     readonly targetKind: ContextMenuTargetKind;
     target: T;
     items: MenuItem[];
+    /** Set for a link of a list that opened out of a private or routed page: what an open from the menu carries. */
+    sourceSession?: SourceSession;
 
     constructor(targetKind: ContextMenuTargetKind, target: T, items: MenuItem[] = []) {
         super();

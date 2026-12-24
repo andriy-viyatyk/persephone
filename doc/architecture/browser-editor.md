@@ -24,6 +24,10 @@ normalization, keyboard shortcuts, and popup policy while composing focused subm
 - `BrowserEditor` owns the resolved Electron session partition and its stable incognito/Tor IDs,
   composes the focused feature models, and announces tab release on `tabReleased`; each owner subscribes in
   its own constructor (the ordering rules are documented in the `BrowserEditor` constructor).
+- `BrowserEditor` also announces that a tab's document is gone (`documentLeft`: a commit, an error page or a
+  crash; sent only by `BrowserWebviewModel`) and that another tab is shown (`activeTabLeft`). Per-document state
+  (prompts, find bar, site extensions, translation, page model) is cleared by these signals only, so a
+  navigation that never commits (download, 204, refused link, stop) keeps it.
 - `BrowserTorModel` owns proxy arming, Tor listeners and reconnect lifecycle.
 - `BrowserNavigationModel` (`editor.navigation`) owns address resolution, search engines, tab navigation,
   Home, and per-tab navigation history.
@@ -494,7 +498,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/editors/browser/BrowserPromptsModel.ts` | Renderer | Transient blocked-popup and permission-prompt state and actions |
 | `src/renderer/editors/browser/translation/BrowserTranslationController.ts` | Renderer | Translation toolbar workflow and per-tab page translation lifecycle |
 | `src/renderer/editors/browser/webview-context-menu.ts` | Renderer | Browser webview context-menu construction and bounded DOM/SVG/resource probes |
-| `src/renderer/editors/browser/BrowserPageLinkOpener.ts` | Renderer | Opens page-supplied URLs (context-menu link/image, `"new-window"`) under the page-open policy |
+| `src/renderer/editors/browser/BrowserPageLinkOpener.ts` | Renderer | The only way out of a browser page; page-supplied URLs follow the page-open policy |
 | `src/shared/browser-navigation-policy.ts` | Shared | Navigation scheme classification and the page-open rule, used by main and renderer |
 | `src/main/browser/navigation-scheme-guards.ts` | Main | Scheme guards attached to every webview guest at creation and to popups |
 | `src/renderer/content/page-scheme-handoff.ts` | Renderer | Board-claimed scheme check for page-requested URLs, the per-origin Allow/Block answers for the session, and the hand-off to the open pipeline |
@@ -755,8 +759,8 @@ and the challenge passes without it.
 Navigation history (`navHistory` on each `BrowserTabData`) is persisted as part of the tab state via `getRestoreData()`. Search history is stored separately per profile in the app data folder using `SearchHistoryStorage` (file-based, max 2000 entries).
 The file is the truth: each write reads it first, so a window with an old list cannot bring removed entries back. "Delete
 profile" and "clear data" remove it (`searchHistoryManager.delete`), and main empties the session with `emptySession`. A
-profile that is no longer listed keeps no history, and its open proxied page stays on its last route
-(`BrowserProfileNetworkModel`).
+profile that is no longer listed keeps no history, and its open pages load nothing (see
+[A missing profile](#a-missing-profile)).
 
 ### Private sessions stay off disk
 
@@ -790,10 +794,9 @@ nothing in the app data folder, matching Chrome:
   record where the file came from. Downloads captured for automation (`download-capture.ts`, and the
   test host's copy) name their files with `safeDownloadFilename` (`src/shared/safe-download-filename.ts`).
 
-Content taken out of a private page (a link, image, text, download or board action) opens as a
-session-only page; `BrowserPageLinkOpener.privacy` supplies the value, and such text bypasses the
-`text.open` capability. A link from a session-only page opens in Incognito unless a profile is named. See
-[Session-only pages](pages-architecture.md#session-only-pages).
+`BrowserPageLinkOpener` is the only way out of a browser page (text, source, resources, images, links, site-action
+results). What it opens carries `sourceSession`, so it keeps the page's privacy and route, and such text bypasses the
+`text.open` capability. See [Private and routed pages](pages-architecture.md#private-and-routed-pages).
 
 The main network log records, when a page's log is created, whether the page is private
 (`logPageOfId`; an unresolvable key counts as private). The logs are read through two views of `networkLogs`:
@@ -857,6 +860,33 @@ and never reads it back from the storage path. A saved profile's decisions are f
 Decisions for Incognito and Tor, and for a name with no usable key (it holds a `/`, or the key is
 over 720 characters), are held in memory for the lifetime of their Electron session and are never
 written to disk. A session main does not know gets no saved decision and no prompt grant.
+
+Web page sessions (profile, Incognito, Tor) follow one rule table, `webPermissionRule(kind, permission)` in
+`web-permission-rules.ts`, read by both the check and the request; `webSessionKind(ses)` (`session-partitions.ts`) says the
+kind, and an in-memory session main does not know counts as Tor.
+
+| Permission | Profile | Incognito | Tor |
+|---|---|---|---|
+| `fullscreen`, `pointerLock`, `clipboard-sanitized-write` | allowed | allowed | allowed |
+| `mediaKeySystem` | allowed | saved answer of the session | refused |
+| `notifications` | saved answer or bar | saved answer or bar | refused |
+| `media`, `openExternal`, other promptable keys | saved answer or bar | same | same |
+| `keyboardLock` | main frame | main frame | main frame |
+| `fileSystem` | path policy and bar (request only) | same | same |
+| anything else | refused | refused | refused |
+
+`offeredPermissionKeys(kind)` gives the rows of the Site permissions popover and the keys that can be asked for: Tor has no
+`notifications`, only Incognito has `mediaKeySystem`, and `mediaKeySystem` is never written to disk. Answers of a private
+session are dropped at its end (`onPrivateSessionEnded`).
+
+The permission handlers cannot refuse protected media, so `session-request-hooks.ts` adds `encrypted-media=()` headers
+(`withProtectedMediaOff`) to every response of a private session: Tor always, Incognito until the user allowed protected
+content for the site (`mayUseProtectedMedia`). In Incognito the guest preload reports the policy violation (once per
+document, `protected-media-reporter.ts`), the renderer shows the permission bar, and **Allow** reloads the tab. Accepted
+limits: an `about:blank` popup escapes the header, and so would a document that a service worker builds itself.
+
+A popover answer names the origin that the popover showed; main refuses it when the page is on another origin. An answer to
+a bar is applied to the origin and keys that main stored under its request id.
 
 Window recording has a narrow exception in the app renderer session: main arms a short-lived,
 one-shot grant for the requesting `webContents` when it issues that window's desktop source id.
@@ -922,10 +952,16 @@ send only the opaque request ID and decision back over `BrowserGuestChannel.reso
 the main process owns the pending callback, and `SitePermissionStore` stores the decision (none for a
 file-access prompt).
 
-A prompt lives as long as its document. A new main-frame document, a crashed renderer process or the
-end of the guest settles it as denied, and main sends `permission-settled` so the renderer removes that
+A prompt lives as long as its document. A committed main-frame document, an error page, a crashed
+renderer process or the end of the guest settles it as denied, and main sends `permission-settled` so the renderer removes that
 bar (`withdrawPermission`); a same-document navigation keeps it. A request that no tab bar can show
 (a popup or an unregistered page) is denied at once, so a bar on screen always has a waiting request.
+
+**Crashed pages.** On `render-process-gone` main leaves full screen, settles permission requests and sends
+`guest-crashed`; the tab gets `crashed`, shows a panel with Reload and loses its sound mark. Anything that
+asks the page's process goes through `whileAlive` (`main/ipc/page-crash.ts`) or checks `isCrashed()`, and
+fails with `PAGE_CRASHED_MESSAGE` instead of waiting for ever; a navigation wait armed on a crashed page follows
+the events of the contents. Reload, F5, the address bar and an agent's `navigate` / `reload` recover the page.
 
 The URL bar's site
 permissions popover reads, changes, and resets decisions through main-process IPC keyed by the
@@ -1009,6 +1045,13 @@ reloading. A page moved to another window is disposed in the source window (with
 and gets a new partition in the target.
 An ended partition is refused by a late arm, start or apply.
 
+The end is announced once, before the session is emptied (`onPrivateSessionEnded`). The download service cancels the
+session's running downloads and deletes its unsaved ones (one whose Save dialog is open finishes where the user says;
+saved files are never touched), `session-src` handles are dropped, and permission answers are forgotten. Closing a
+private page, moving it, or closing its window asks first while downloads are unsaved
+(`EditorModel.unsavedSessionData`, `api/pages/session-loss.ts`). The Save dialog of a private download adds nothing to
+the recent files of Windows.
+
 **An ended session is emptied, never set direct.** The in-memory `Session` outlives the page, so the
 end first keeps its route (Tor re-applies the SOCKS proxy; Incognito revokes its `profile-src` token
 and leaves the proxy), then closes connections and clears storage, caches and auth, then releases
@@ -1032,12 +1075,11 @@ daemon exists, not once it bootstraps:
    restore included, and always before the page is added to the window. That ordering is
    load-bearing: `addPage` mounts the first `<webview>` with its `src` already set, so the guest
    starts fetching immediately, whereas a cold daemon bootstrap takes seconds.
-2. `TorService.armPartition()` points the session at the SOCKS port while nothing is listening
-   on it yet. Anything that loads during the bootstrap window therefore fails with
-   `ERR_SOCKS_CONNECTION_FAILED` instead of reaching the network.
-3. `settleStart()` applies the proxy on **both** start outcomes. On success that is what puts
-   traffic on Tor; on failure it is what keeps the partition failing closed, so a daemon that
-   never bootstraps does not leave a page browsing normally.
+2. `TorService.armPartition()` points the session at a dead proxy (`DEAD_PROXY_RULES`) until Persephone's own Tor
+   daemon is ready, so another program on the SOCKS port gets no request. Anything that loads during the bootstrap
+   window fails instead of reaching the network.
+3. Every Tor session follows the daemon (`repoint`): the SOCKS port while it runs, the dead proxy when it stops or fails
+   to start.
 
 **One route state.** `state.route` is `arming`, `ready` or `failed` (with the error). It starts as
 `arming`, is written only by `BrowserTorModel` or `BrowserProfileNetworkModel`, and is never
@@ -1118,6 +1160,8 @@ The consequences handled explicitly:
   main validates permission and pins resolved addresses on every redirect hop.
 - **Resources list.** "Show Resources" opens a standalone Link page that outlives the browser page,
   so on a routed page it is opened without image thumbnails.
+- **Pages derived from this one.** They carry the route and follow it: see
+  [Private and routed pages](pages-architecture.md#private-and-routed-pages).
 - **WebRTC.** An `app.on("web-contents-created")` hook in `browser-network-service.ts` sets
   `disable_non_proxied_udp` on every webContents whose session is a Tor or proxied one — webview
   guests and the page's popup windows (a `BrowserWindow` on the same session) alike — before its
@@ -1235,11 +1279,19 @@ in-memory partition, released when the page closes.
 A proxied page shows a "Proxy" chip in the URL bar (`url-proxy-indicator`) that opens the
 connection dialog in proxy mode (`browser-network:check-ip`, through the page's session).
 
+#### A missing profile
+
+A profile name that is not in the settings list has no route (`resolveProfileNetwork` returns `undefined`): a new,
+restored, moved or linked page of it mounts no webview and says that the profile does not exist, and only Retry resumes
+it. When the settings file exists and cannot be read, no page has a route, the default profile and Incognito included.
+
 ### Clear Profile Data
 
 The renderer can clear all browsing data for a partition via `ipcRenderer.invoke(BrowserChannel.clearProfileData, partition)`. The main process handler calls `session.fromPartition(partition).clearStorageData()` + `clearCache()`. This is used in two places:
 - "Clear data" button on each profile row in Settings
-- Profile deletion (confirmation dialog, then clear + remove from settings)
+- Profile deletion (confirmation dialog). The data is emptied first, so a failure keeps the profile; then the entry is
+  removed, which stops the profile's open pages in every window, and main retires the partition and empties it again
+  once those pages are gone. Data shared with another profile's folder is kept
 
 ### Automatic Cache Cleanup on Page Close
 
@@ -1256,7 +1308,7 @@ The `clearCache` IPC handler runs four operations in parallel:
 
 Skipped for incognito and Tor pages since they use non-persistent partitions (no `persist:` prefix = memory-only).
 
-**Disposal lifecycle:** `page.dispose()` is called from the `onClose` callback in `PagesModel.ts`, which fires when the user closes a tab, and by `PageTransfer` for a page that moved to another window. For a moved page `BrowserEditor` has `movedOut` set, and keeps the profile caches and unsaved downloads, which the page in the target window uses.
+**Disposal lifecycle:** `page.dispose()` is called from the `onClose` callback in `PagesModel.ts`, which fires when the user closes a tab, and by `PageTransfer` for a page that moved to another window. For a moved page `BrowserEditor` has `movedOut` set and keeps the profile caches, which the page in the target window uses.
 
 ## Link Integration
 
@@ -1612,10 +1664,8 @@ the temp file over the target, and across volumes copies to a flushed sibling fi
 stays whole until the new one is in place. A save that fails leaves the entry `failed` with
 `canSaveAgain`, and the temp file is held for **Save again** (`downloads.saveAgain`). Only that row's
 Dismiss (`discardDownload`) deletes it; Clear skips it. The held file lasts while the app runs: it is
-not persisted, and the next start's temp cleanup removes it. A private download's held file is also
-deleted when its browser page is disposed (also when the page moves to another window), when its
-window is destroyed, and at quit. A move also ends the private session, so it stops the page's running
-downloads, as closing the page does.
+not persisted, and the next start's temp cleanup removes it. A private download ends with its private session (see
+"Main owns the life of a private session").
 
 ## Scripting Facade
 

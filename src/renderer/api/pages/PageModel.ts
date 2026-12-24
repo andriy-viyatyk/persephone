@@ -7,7 +7,7 @@ import {
     toggleNavigator as togglePageNavigator,
 } from "../../editors/explorer/page-explorer";
 import type { PageDescriptor } from "../../../shared/persistence";
-import type { SessionPrivacy } from "../../../shared/browser-agent-access";
+import { mergeSourceSession, type SourceSession } from "../../../shared/source-session";
 import {
     DEFAULT_WIDTH,
     MAX_WIDTH,
@@ -180,16 +180,20 @@ export class PageModel implements IPageHost {
     private readonly pendingCleanupPromises = new Set<Promise<void>>();
 
     // ── Session only ─────────────────────────────────────────────────
-    // Rules live in page-session-privacy.ts; the page only carries the fact.
+    // Rules live in page-source-session.ts; the page only carries the fact.
 
-    private _sessionPrivacy?: SessionPrivacy;
+    private _sourceSession?: SourceSession;
 
-    get sessionPrivacy(): SessionPrivacy | undefined { return this._sessionPrivacy; }
+    /** What the page inherited: the privacy and the route of the page it was opened out of. */
+    get sourceSession(): SourceSession | undefined { return this._sourceSession; }
 
-    /** Only ever tightens ("user" wins over "agent"); there is no way back. */
-    markSessionOnly(privacy: SessionPrivacy): void {
-        if (this._sessionPrivacy !== "user") this._sessionPrivacy = privacy;
-        for (const editor of this.editors) this.keepEditorOffDisk(editor);
+    /** Only ever tightens ("user" wins over "agent", a second route gives "unknown"); there is no way back. */
+    markSource(source: SourceSession | undefined): void {
+        if (!source) return;
+        this._sourceSession = mergeSourceSession(this._sourceSession, source);
+        if (this._sourceSession?.privacy) {
+            for (const editor of this.editors) this.keepEditorOffDisk(editor);
+        }
         this.state.update((s) => { s.version++; });
     }
 
@@ -340,7 +344,7 @@ export class PageModel implements IPageHost {
         if (this.editors.includes(editor)) return;
         this.editors.push(editor);
         // Second layer: creating functions keep the id in memory before the editor's first write.
-        if (this._sessionPrivacy) this.keepEditorOffDisk(editor);
+        if (this._sourceSession?.privacy) this.keepEditorOffDisk(editor);
         editor.setPage(this);
         const prior = this._editorSubs.get(editor.id);
         prior?.();
@@ -775,8 +779,7 @@ export class PageModel implements IPageHost {
     needsReleaseConfirmationFor(reason: EditorReleaseReason): boolean {
         if (this.recovery) return this.modified;
         if (this.pinSide === "right" || this.restore.isRestoring) return false;
-        return this.editors.some((editor) => editor.id !== this._mainEditorId && editor.modified && editor.needsReleaseConfirmation(reason))
-            || !!this.mainEditor?.modified && this.mainEditor.needsReleaseConfirmation(reason);
+        return this.editors.some((editor) => editor.needsReleaseConfirmation(reason));
     }
 
     confirmRelease(reason: EditorReleaseReason = "normal"): Promise<boolean> {
@@ -792,7 +795,7 @@ export class PageModel implements IPageHost {
 
     private async runConfirmRelease(reason: EditorReleaseReason): Promise<boolean> {
         if (this.recovery) {
-            return !this.modified || await ui.confirm(t("editors.restoreFailedDiscard")) === "Yes";
+            return !this.modified || await ui.confirm(t("editors.restoreFailedDiscard"), undefined, this) === "Yes";
         }
         if (this.pinSide === "right") return false;
         if (this.restore.isRestoring) return true;
@@ -805,13 +808,13 @@ export class PageModel implements IPageHost {
         // Panel-contributing editors first.
         for (const editor of this.editors) {
             if (editor.id === this._mainEditorId) continue;
-            if (!editor.modified) continue;
+            if (!editor.needsReleaseConfirmation(reason)) continue;
             const released = await this.leave.ask(editor, reason);
             if (!released) return false;
         }
         // Main editor last — closing it commits to closing the page tab.
         const main = this.mainEditor;
-        if (main && main.modified) {
+        if (main && main.needsReleaseConfirmation(reason)) {
             const released = await this.leave.ask(main, reason);
             if (!released) return false;
         }
@@ -834,7 +837,7 @@ export class PageModel implements IPageHost {
             pinSide: this.pinSide,
             popoverSize: this.popoverSize,
             modified: this.modified,
-            ...(this._sessionPrivacy ? { sessionOnly: this._sessionPrivacy } : {}),
+            ...(this._sourceSession ? { sourceSession: this._sourceSession } : {}),
             mainEditorId: this._mainEditorId,
             editors: this.editors.map((e) => e.getRestoreData()),
             sidebar: this.secondaryViewsModel

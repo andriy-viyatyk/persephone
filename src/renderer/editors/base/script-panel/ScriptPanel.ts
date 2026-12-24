@@ -12,6 +12,7 @@ import { settings } from "../../../api/settings/settings";
 import { ui } from "../../../api/ui";
 import { DialogButton, dialogButton } from "../../../api/dialogs/dialog-buttons";
 import { showInputDialog } from "../../../api/dialogs/InputDialog";
+import type { DialogRaiser } from "../../../api/dialogs/agent-visibility";
 
 export interface ScriptPanelState {
     content: string;
@@ -52,7 +53,8 @@ export class ScriptPanelModel extends TModel<ScriptPanelState> {
     private saving: Promise<void> | undefined;
     private disposed = false;
 
-    constructor() {
+    /** `raiser` names the page of the document this panel belongs to, for its questions. */
+    constructor(private readonly raiser: () => DialogRaiser = () => undefined) {
         super(new TComponentState(defaultScriptPanelState));
         this.own(this.state.subscribe(() => {
             if (this.restoring) return;
@@ -182,7 +184,7 @@ export class ScriptPanelModel extends TModel<ScriptPanelState> {
             selectedOption: options[0],
             buttons: [dialogButton(DialogButton.save), dialogButton(DialogButton.cancel)],
             selectAll: true,
-        });
+        }, this.raiser());
         if (!result || result.button !== DialogButton.save || !result.value.trim()) return;
 
         const scriptName = result.value.trim();
@@ -195,7 +197,7 @@ export class ScriptPanelModel extends TModel<ScriptPanelState> {
             const confirmResult = await showConfirmationDialog({
                 message: t("editors.scriptAlreadyExists", { scriptName, folder }),
                 buttons: [dialogButton(DialogButton.overwrite), dialogButton(DialogButton.cancel)],
-            });
+            }, this.raiser());
             if (confirmResult !== "Overwrite") return;
         }
 
@@ -225,7 +227,8 @@ export class ScriptPanelModel extends TModel<ScriptPanelState> {
             }
             const { askSourceChanged } = await import("../../content-host/save-questions");
             const choice = await askSourceChanged(fpBasename(target),
-                fileContent === null ? "editors.sourceDiffersMessage" : "editors.sourceChangedMessage");
+                fileContent === null ? "editors.sourceDiffersMessage" : "editors.sourceChangedMessage",
+                false, this.raiser());
             if (this.disposed || this.state.get().selectedScript !== target) return false;
             if (choice === "reload") {
                 this.takeFileText(disk);
@@ -258,7 +261,7 @@ export class ScriptPanelModel extends TModel<ScriptPanelState> {
     }
 
     private notifySaveFailure(error: unknown): void {
-        ui.notify(t("editors.failedToSaveScript", { error: errMessage(error) }), "error");
+        ui.notify(t("editors.failedToSaveScript", { error: errMessage(error) }), "error", undefined, this.raiser());
     }
 
     openInTab = async (openers: ScriptTabOpeners): Promise<void> => {

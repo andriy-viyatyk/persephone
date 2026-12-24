@@ -13,5 +13,6 @@ export const BROWSER_PERMISSION_LABELS = {
     "idle-detection": { setting: "browser.permissionIdleDetection", prompt: "browser.permissionIdleDetectionRequest" },
     "window-management": { setting: "browser.permissionWindowManagement", prompt: "browser.permissionWindowInformation" },
     "speaker-selection": { setting: "browser.permissionSpeakerSelection", prompt: "browser.permissionAudioOutput" },
+    mediaKeySystem: { setting: "browser.permissionProtectedContent", prompt: "browser.permissionProtectedContent" },
     openExternal: { setting: "browser.permissionOpenSchemeLinks", prompt: "browser.permissionOpenSchemeLinks" },
 } satisfies Record<BrowserPermissionKey, { setting: MessageKey; prompt: MessageKey }>;

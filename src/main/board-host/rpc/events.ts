@@ -39,7 +39,9 @@ function runNotify(entry: BoardBridgeConnection, notification: BoardToMainEvents
     if (!notification.message) return;
     const win = ownerWindow(entry.hostWebContents);
     const { message, type, persistent } = notification;
-    if (win) sendRendererEvent(win.webContents, "eBoardNotify", { message, type, persistent } satisfies BoardNotifyMsg);
+    if (win) sendRendererEvent(win.webContents, "eBoardNotify", {
+        message, type, persistent, ownerId: entry.ownerId,
+    } satisfies BoardNotifyMsg & { ownerId?: string });
     if (type === "error" || type === "warning") {
         void boardLog.append(entry.root, type, message).catch(() => {});
     }

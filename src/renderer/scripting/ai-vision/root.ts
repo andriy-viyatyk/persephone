@@ -4,6 +4,7 @@ import "./namespaces";
 import { DialogsNode } from "./dialogs";
 import { MenusNode } from "./menus";
 import { eventLog } from "./event-log";
+import { isAgentCaller } from "../script-origin";
 import { EventsNode } from "./namespaces/events";
 import { toolsNode } from "./namespaces/tools";
 import { ClipboardHistoryNode } from "./namespaces/clipboard";
@@ -174,10 +175,14 @@ export class AiRoot implements IAiVisible {
     ) {
         this.clipboardNode = new ClipboardHistoryNode(this.app);
         this.scriptNode = new ScriptNode(this.options.callContext);
+        // A user's own script reads private dialogs and menus; agents and boards do not.
+        const hidePrivate = isAgentCaller(this.options.callContext?.origin ?? "agent");
+        this.dialogsNode = new DialogsNode(hidePrivate);
+        this.menusNode = new MenusNode(hidePrivate);
     }
 
-    private readonly dialogsNode = new DialogsNode();
-    private readonly menusNode = new MenusNode();
+    private readonly dialogsNode: DialogsNode;
+    private readonly menusNode: MenusNode;
     private readonly eventsNode = new EventsNode(
         eventLog,
         () => this.options.callContext?.eventCursor ?? 0,

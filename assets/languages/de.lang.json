@@ -1595,7 +1595,7 @@
     "settings.defaultProfile": "Standard",
     "settings.defaultThemeApplyFailed": "Das Design konnte nicht angewendet werden.",
     "settings.defaultThemeQuickAria": "Design {slot}: {name}",
-    "settings.deleteProfileConfirmation": "Profil „{name}“ löschen? Alle Browserdaten (Cookies, Speicher, Cache) für dieses Profil werden dauerhaft entfernt.",
+    "settings.deleteProfileConfirmation": "Profil „{name}“ löschen? Die geöffneten Seiten des Profils werden angehalten, und nicht gespeicherte Eingaben darin gehen verloren. Alle Browserdaten (Cookies, Speicher, Cache) für dieses Profil werden dauerhaft entfernt.",
     "settings.deleteProfileTitle": "Profil löschen",
     "settings.editorBehaviorDescription": "Standardmäßiger Zeilenumbruch für neu angezeigte Text-Editor-Seiten. Vorhandene Seiten behalten ihre gespeicherte Einstellung.",
     "settings.editorBehaviorTitle": "Editorverhalten",
@@ -2424,7 +2424,24 @@
     "api.dataFileSaveFailed": "{file} konnte nicht gespeichert werden: {error}",
     "api.settingsInvalidAtStart": "Die Einstellungsdatei enthält einen Fehler in Zeile {line}, Spalte {column}: {error}. Die Standardeinstellungen werden verwendet. Ihre Datei wurde unter {copy} aufbewahrt.",
     "api.settingsInvalidRunning": "Die Einstellungsdatei enthält einen Fehler in Zeile {line}, Spalte {column}: {error}. Die aktuellen Einstellungen bleiben in Gebrauch, bis er behoben ist.",
-    "api.settingsKeptAside": "Die fehlerhafte Einstellungsdatei wurde vor dem Speichern der neuen Einstellung unter {copy} aufbewahrt."
+    "api.settingsKeptAside": "Die fehlerhafte Einstellungsdatei wurde vor dem Speichern der neuen Einstellung unter {copy} aufbewahrt.",
+    "browser.downloadsLoseQuestion": {
+      "one": "{count} Download dieser privaten Seite ist noch nicht gespeichert und geht verloren. Möchten Sie fortfahren?",
+      "other": "{count} Downloads dieser privaten Seite sind noch nicht gespeichert und gehen verloren. Möchten Sie fortfahren?"
+    },
+    "browser.linkRouteUnavailable": "Nicht geöffnet: Der Link kann nicht über die Route der Seite geöffnet werden, von der er stammt.",
+    "browser.pageCrashed": "Diese Seite ist abgestürzt.",
+    "browser.pageSourceFailed": "Der Seitenquelltext konnte nicht gelesen werden: {error}",
+    "browser.permissionProtectedContent": "Geschützte Inhalte (DRM)",
+    "browser.permissionProtectedContentRequest": "Diese Website möchte geschützte Inhalte (DRM) wiedergeben. Beim Zulassen wird die Seite neu geladen.",
+    "browser.profileMissing": "Das Browserprofil „{name}“ ist nicht vorhanden. Daher wird keine Seite geladen.",
+    "browser.profileMissingHelp": "Fügen Sie das Profil unter „Einstellungen“ → „Browserprofile“ erneut hinzu und versuchen Sie es dann erneut.",
+    "browser.settingsNotRead": "Persephone konnte seine Einstellungsdatei nicht lesen. Daher sind die Proxyeinstellungen nicht bekannt und es wird keine Seite geladen.",
+    "browser.settingsNotReadHelp": "Geben Sie appSettings.json frei oder stellen Sie die Datei wieder her und versuchen Sie es dann erneut. Falls eine beschädigte Datei beiseitegelegt wurde, werden nach einem Neustart die Standardeinstellungen verwendet.",
+    "editors.notShownRouted": "Nicht angezeigt: Dieser Inhalt stammt von einer Tor- oder Proxy-Seite, und die Anzeige könnte Ihre direkte Verbindung nutzen.",
+    "editors.sourceSessionEnded": "Nicht geladen: Diese Quelle wurde über eine Browsersitzung geöffnet, die beendet ist. Öffnen Sie den Link erneut von der zugehörigen Seite aus.",
+    "main.downloadsQueueFull": "Downloads dieser Seite warten bereits auf einen Speicherdialog. Beantworten Sie zuerst diese Dialoge und laden Sie diese Datei dann erneut herunter.",
+    "settings.deleteSharedProfileConfirmation": "Profil „{name}“ löschen? Die geöffneten Seiten des Profils werden angehalten, und nicht gespeicherte Eingaben darin gehen verloren. Die Browserdaten werden mit einem anderen Profil gemeinsam genutzt und bleiben erhalten."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3856,7 +3873,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4652,6 +4669,20 @@
     "api.dataFileSaveFailed": "126f3a44",
     "api.settingsInvalidAtStart": "5b037154",
     "api.settingsInvalidRunning": "b55222c0",
-    "api.settingsKeptAside": "d44a0220"
+    "api.settingsKeptAside": "d44a0220",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

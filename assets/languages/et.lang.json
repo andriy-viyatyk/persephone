@@ -1613,7 +1613,7 @@
     "settings.defaultProfile": "Vaikimisi",
     "settings.defaultThemeApplyFailed": "Kujunduse rakendamine nurjus.",
     "settings.defaultThemeQuickAria": "Kujundus {slot}: {name}",
-    "settings.deleteProfileConfirmation": "Kas kustutada profiil „{name}”? Kõik selle profiili sirvimisandmed (küpsised, salvestusruum ja vahemälu) eemaldatakse jäädavalt.",
+    "settings.deleteProfileConfirmation": "Kas kustutada profiil „{name}”? Selle avatud lehed peatatakse ja neis olev salvestamata sisend läheb kaotsi. Kõik selle profiili sirvimisandmed (küpsised, salvestusruum ja vahemälu) eemaldatakse jäädavalt.",
     "settings.deleteProfileTitle": "Kustuta profiil",
     "settings.editorBehaviorDescription": "Vaikimisi sõnamurdmine uutel tekstiredaktori lehtedel. Olemasolevatel lehtedel säilib nende salvestatud valik.",
     "settings.editorBehaviorTitle": "Redaktori käitumine",
@@ -2424,7 +2424,24 @@
     "editors.notSavedChanged": "Faili „{title}” ei salvestatud: fail on kettal muutunud. Klõpsake, et valida, mida alles jätta.",
     "editors.notSavedEncoding": "Faili „{title}” ei salvestatud: selle kodeering ei suuda mõnda märki mahutada. Salvestamiseks klõpsake.",
     "editors.notSavedNeedsSaveAs": "Faili „{title}” ei salvestatud: vaja on käsku „Salvesta nimega”. Salvestamiseks klõpsake.",
-    "editors.onDiskTitle": "{title} (kettal)"
+    "editors.onDiskTitle": "{title} (kettal)",
+    "browser.downloadsLoseQuestion": {
+      "one": "{count} selle privaatse lehe allalaadimine pole veel salvestatud ja läheb kaotsi. Kas jätkata?",
+      "other": "{count} selle privaatse lehe allalaadimist pole veel salvestatud ja need lähevad kaotsi. Kas jätkata?"
+    },
+    "browser.linkRouteUnavailable": "Ei avatud: linki ei saa avada selle lehe marsruudil, millelt see pärineb.",
+    "browser.pageCrashed": "See leht jooksis kokku.",
+    "browser.pageSourceFailed": "Lehe lähtekoodi ei saanud lugeda: {error}",
+    "browser.permissionProtectedContent": "Kaitstud sisu (DRM)",
+    "browser.permissionProtectedContentRequest": "See sait soovib esitada kaitstud sisu (DRM). Lubamisel laaditakse leht uuesti.",
+    "browser.profileMissing": "Brauseri profiili „{name}” pole olemas, seega ei laaditud ühtegi lehte.",
+    "browser.profileMissingHelp": "Lisage profiil uuesti jaotises Sätted → Brauseri profiilid ning proovige siis uuesti.",
+    "browser.settingsNotRead": "Persephone ei saanud oma sätete faili lugeda, seega pole puhverserveri sätted teada ja ühtegi lehte ei laaditud.",
+    "browser.settingsNotReadHelp": "Vabastage või taastage appSettings.json ja proovige siis uuesti. Kui kahjustatud fail pandi kõrvale, kasutatakse pärast taaskäivitamist vaikesätteid.",
+    "editors.notShownRouted": "Ei kuvata: see sisu pärineb Tori või puhverserveri kaudu avatud lehelt ja selle kuvamine võiks kasutada teie otseühendust.",
+    "editors.sourceSessionEnded": "Ei laaditud: see allikas avati brauseriseansi kaudu, mis on lõppenud. Avage link uuesti selle lehelt.",
+    "main.downloadsQueueFull": "Selle lehe allalaadimised ootavad juba salvestamise dialoogi. Vastake esmalt neile ja laadige siis see fail uuesti alla.",
+    "settings.deleteSharedProfileConfirmation": "Kas kustutada profiil „{name}”? Selle avatud lehed peatatakse ja neis olev salvestamata sisend läheb kaotsi. Selle sirvimisandmed on jagatud teise profiiliga ja jäävad alles."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3874,7 +3891,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4652,6 +4669,20 @@
     "editors.notSavedChanged": "f3de26ab",
     "editors.notSavedEncoding": "56b466f3",
     "editors.notSavedNeedsSaveAs": "096d9aa7",
-    "editors.onDiskTitle": "573892c2"
+    "editors.onDiskTitle": "573892c2",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

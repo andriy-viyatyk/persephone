@@ -8,6 +8,7 @@ import { closeAppPopupMenu, showAppPopupMenu } from "../../../api/dialogs/showPo
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import type { BrowserEditor } from "../BrowserEditor";
 import type { BrowserEditorState } from "../browser-state";
+import { editorRaiser } from "../../../api/dialogs/agent-visibility";
 
 interface BrowserSiteActionsProps {
     model: BrowserEditor;
@@ -86,6 +87,7 @@ export class BrowserSiteActionsView extends VanillaView<BrowserSiteActionsProps>
         void showAppPopupMenu(rect.left, rect.bottom, menu(tree), {
             skipInspect: true,
             skipDefaults: true,
+            raiser: editorRaiser(this.props.model),
             isCurrent: () => this.actionMenuOpen
                 && this.actionMenuGeneration === generation
                 && this.actionMenuKey === menuKey,
@@ -98,7 +100,7 @@ export class BrowserSiteActionsView extends VanillaView<BrowserSiteActionsProps>
         if (this.props.model.state.get().activeTabId !== tabId || this.actionMenuKey !== menuKey) return;
         const outcome = await this.props.model.siteExtensions.runAction(id);
         if (outcome.status === "busy") {
-            ui.notify(t("browser.siteActionBusy"), "warning");
+            ui.notify(t("browser.siteActionBusy"), "warning", undefined, editorRaiser(this.props.model));
             return;
         }
         if (outcome.status !== "choice-required"
@@ -116,6 +118,7 @@ export class BrowserSiteActionsView extends VanillaView<BrowserSiteActionsProps>
         ], {
             skipInspect: true,
             skipDefaults: true,
+            raiser: editorRaiser(this.props.model),
             isCurrent: () => this.actionMenuOpen
                 && this.actionMenuGeneration === generation
                 && this.actionMenuKey === menuKey,

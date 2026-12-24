@@ -359,7 +359,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
         this.encryptionIcon.textContent = encrypted ? "🔒" : "🔓";
         this.encryptionIcon.title = encrypted ? t("shell.decryptFile") : t("shell.encryptFile");
         this.encryptionIcon.hidden = !hasEncryption;
-        this.syncSessionOnlyIcon(Boolean(page.sessionPrivacy));
+        this.syncSessionOnlyIcon(Boolean(page.sourceSession?.privacy));
         this.titleTooltip?.update({
             content: this.props.mode === "right"
                 ? this.projection.filePath || title

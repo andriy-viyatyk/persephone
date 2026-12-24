@@ -1,5 +1,5 @@
 import { pages } from "../../api/pages";
-import { pageSessionPrivacy } from "../../api/pages/page-session-privacy";
+import { pageSourceSession } from "../../api/pages/page-source-session";
 import { ui } from "../../api/ui";
 import { toFileUrl } from "../../content/link-utils";
 import { fpDirname } from "../../core/utils/file-path";
@@ -46,11 +46,11 @@ export class HtmlResourcesButtonView extends VanillaView<{ host: TextFileModel }
         const baseUrl = filePath ? toFileUrl(`${fpDirname(filePath)}/`) : undefined;
         const links = extractHtmlResources(content, { baseUrl });
         if (links.length === 0) {
-            ui.notify(t("editors.noResourcesFoundInHtml"), "info");
+            ui.notify(t("editors.noResourcesFoundInHtml"), "info", undefined, pages.query.findPage(this.host.id));
             return;
         }
         // The links come from this document, so they are kept the way its page is.
-        const sessionOnly = pageSessionPrivacy(pages.query.findPage(this.host.id)) ?? false;
-        pages.lifecycle.openLinks(links, (title || "HTML") + " — Resources", { sessionOnly });
+        const sourceSession = pageSourceSession(pages.query.findPage(this.host.id)) ?? false;
+        pages.lifecycle.openLinks(links, (title || "HTML") + " — Resources", { sourceSession });
     }
 }

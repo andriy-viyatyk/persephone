@@ -10,6 +10,9 @@ import { profileFolder } from "../../helpers/profile-scan.mjs";
 // The app runs `<exe> -f <userData>/tor/torrc`, and `bash -f <file>` runs that file as a script.
 const FAKE_TORRC = 'echo "Bootstrapped 100%"\nwhile :; do /usr/bin/sleep 1; done\n';
 
+/** A torrc for `installFakeTor` whose first start fails; a later one starts. The mark is `<torrc>.failed`. */
+export const FAIL_ONCE_TORRC = 'if [ ! -f "$0.failed" ]; then : > "$0.failed"; echo "[err] US-2586 injected"; exit 1; fi\n' + FAKE_TORRC;
+
 function fakeTorExecutable() {
     // Git's usr/bin/bash.exe, not bin/bash.exe: that launcher leaves the real bash running when it is killed.
     const executable = process.platform === "win32"

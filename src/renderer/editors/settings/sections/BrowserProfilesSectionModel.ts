@@ -48,7 +48,7 @@ export class BrowserProfilesSectionModel extends TComponentModel<BrowserProfiles
 
     handleRemoveProfile = async (name: string) => {
         const result = await ui.confirm(
-            t("settings.deleteProfileConfirmation", { name }),
+            t(browserProfiles.sharesData(name) ? "settings.deleteSharedProfileConfirmation" : "settings.deleteProfileConfirmation", { name }),
                 { title: t("settings.deleteProfileTitle"), buttons: [DialogButton.delete, DialogButton.cancel] },
         );
         if (result !== DialogButton.delete) return;

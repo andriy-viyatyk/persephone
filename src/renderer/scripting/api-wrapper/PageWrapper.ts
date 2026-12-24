@@ -23,6 +23,7 @@ import { treeActionPolicy } from "../../content/tree-providers/tree-provider-cap
 import type { ExplorerEditor } from "../../editors/explorer/ExplorerEditorModel";
 import { editorlessPageTitle } from "../../editors/explorer/page-explorer";
 import { pageLoadState } from "../../api/pages/page-load-state";
+import { mayLoadDirectly } from "../../api/pages/page-source-session";
 
 const PAGE_MEMBERS: readonly IAiMember[] = [
     { name: "id", kind: "property", summary: "Stable page id (pages[\"<id>\"])." },
@@ -62,6 +63,7 @@ A page can have NO editor: a tab stays open when its editor is closed under it (
 board is deleted) and shows as "Empty". It is listed and can be activated, pinned, moved and closed;
 its editor id is empty, it has no .editor child, content and language read empty, and
 pages.navigatePageTo(pageId, filePath) opens a file into it.
+routed: true marks a page of, or out of, a Tor or proxied browser page: it loads no remote content by itself.
 `;
 
 interface IBrowserPrivacyState {
@@ -95,7 +97,7 @@ export class PageWrapper implements IAiVisible {
     private get rawPage(): PageModel | undefined { return pages.query.findPage(this.pageId); }
 
     /** The page was opened out of a private page by the user. */
-    get sessionRefused(): boolean { return this.rawPage?.sessionPrivacy === "user"; }
+    get sessionRefused(): boolean { return this.rawPage?.sourceSession?.privacy === "user"; }
 
     private get refusedForCaller(): boolean {
         return this.sessionRefused && isAgentCaller(this.callContext?.origin);
@@ -250,8 +252,8 @@ export class PageWrapper implements IAiVisible {
         const pageId = this.id;
         if (this.refusedForCaller) throw codedError("private-page", SESSION_ONLY_REFUSAL);
         if (!pages.query.getGroupedPage(pageId)?.mainEditor) pages.layout.requireGroupedText(pageId);
-        // An existing partner of a session-only page is marked before the script writes into it.
-        else pages.layout.inheritGroupedPrivacy(pageId);
+        // An existing partner of a session-only or routed page is marked before the script writes into it.
+        else pages.layout.inheritGroupedSource(pageId);
         const grouped = pages.query.getGroupedPage(pageId);
         if (!grouped) throw new Error("requireGroupedText: failed to materialize text host");
         return new GroupedPageWrapper(grouped.id, this.releaseList, this.outputFlags, this.callContext);
@@ -304,7 +306,7 @@ export class PageWrapper implements IAiVisible {
         const pageId = this.id;
         if (pages.query.isGrouped(pageId)) {
             const grouped = pages.query.getGroupedPage(pageId);
-            if (grouped) children.push({ segment: ".grouped", kind: "Page", summary: `grouped beside this page: "${grouped.sessionPrivacy === "user" ? "Private page" : grouped.title}"` });
+            if (grouped) children.push({ segment: ".grouped", kind: "Page", summary: `grouped beside this page: "${grouped.sourceSession?.privacy === "user" ? "Private page" : grouped.title}"` });
         }
         return children;
     }
@@ -323,6 +325,7 @@ export class PageWrapper implements IAiVisible {
             language: this.language, filePath: this.filePath, modified: this.modified,
             pinSide: this.pinSide, pinned: this.pinned, active: pages.query.activePage?.id === this.id,
         };
+        if (this.rawPage && !mayLoadDirectly(this.rawPage)) summary.routed = true;
         if (workspaceFolder) summary.workspaceFolder = workspaceFolder;
         const loadError = this.loadError;
         if (loadError) summary.loadError = loadError;

@@ -1613,7 +1613,7 @@
     "settings.defaultProfile": "Alapértelmezett",
     "settings.defaultThemeApplyFailed": "Nem sikerült alkalmazni a témát.",
     "settings.defaultThemeQuickAria": "{slot} téma: {name}",
-    "settings.deleteProfileConfirmation": "Törlöd a(z) „{name}” profilt? A profil összes böngészési adata (cookie-k, tárhely, gyorsítótár) véglegesen törlődik.",
+    "settings.deleteProfileConfirmation": "Törlöd a(z) „{name}” profilt? A profil megnyitott oldalai leállnak, és a bennük lévő nem mentett bevitel elvész. A profil összes böngészési adata (cookie-k, tárhely, gyorsítótár) véglegesen törlődik.",
     "settings.deleteProfileTitle": "Profil törlése",
     "settings.editorBehaviorDescription": "A szövegszerkesztő új lapjainak alapértelmezett sortörése. A meglévő lapok megtartják a saját beállításukat.",
     "settings.editorBehaviorTitle": "Szerkesztő működése",
@@ -2424,7 +2424,24 @@
     "editors.notSavedChanged": "A(z) „{title}” nincs mentve: a fájl megváltozott a lemezen. Kattintson, és válassza ki, mit tart meg.",
     "editors.notSavedEncoding": "A(z) „{title}” nincs mentve: a kódolás nem tudja tárolni egyes karaktereit. Kattintson a mentéshez.",
     "editors.notSavedNeedsSaveAs": "A(z) „{title}” nincs mentve: a Mentés másként szükséges. Kattintson a mentéshez.",
-    "editors.onDiskTitle": "{title} (lemezen)"
+    "editors.onDiskTitle": "{title} (lemezen)",
+    "browser.downloadsLoseQuestion": {
+      "one": "Ennek a privát oldalnak {count} letöltése még nincs mentve, és el fog veszni. Folytatja?",
+      "other": "Ennek a privát oldalnak {count} letöltése még nincs mentve, és el fog veszni. Folytatja?"
+    },
+    "browser.linkRouteUnavailable": "Nincs megnyitva: a hivatkozás nem nyitható meg azon az útvonalon, amelyet az oldal használ, ahonnan származik.",
+    "browser.pageCrashed": "Ez az oldal összeomlott.",
+    "browser.pageSourceFailed": "Nem sikerült beolvasni az oldal forráskódját: {error}",
+    "browser.permissionProtectedContent": "Védett tartalom (DRM)",
+    "browser.permissionProtectedContentRequest": "A webhely védett tartalmat (DRM) szeretne lejátszani. Az engedélyezés újratölti az oldalt.",
+    "browser.profileMissing": "A(z) „{name}” böngészőprofil nem létezik, ezért egyetlen oldal sem töltődik be.",
+    "browser.profileMissingHelp": "Adja hozzá újra a profilt a Beállítások → Böngészőprofilok lapon, majd próbálja újra.",
+    "browser.settingsNotRead": "A Persephone nem tudta beolvasni a beállításfájlját, ezért a proxybeállítások nem ismertek, és egyetlen oldal sem töltődik be.",
+    "browser.settingsNotReadHelp": "Szabadítsa fel vagy állítsa helyre az appSettings.json fájlt, majd próbálja újra. Ha egy sérült fájl félre lett téve, újraindítás után az alapértelmezett beállítások lépnek érvénybe.",
+    "editors.notShownRouted": "Nem jelenik meg: ez a tartalom Tor- vagy proxyn keresztül megnyitott oldalról származik, és a megjelenítése a közvetlen kapcsolatát használhatná.",
+    "editors.sourceSessionEnded": "Nincs betöltve: ez a forrás egy azóta véget ért böngésző-munkameneten keresztül lett megnyitva. Nyissa meg újra a hivatkozást az oldaláról.",
+    "main.downloadsQueueFull": "Ennek az oldalnak a letöltései már mentési párbeszédpanelre várnak. Először válaszoljon azokra, majd töltse le újra ezt a fájlt.",
+    "settings.deleteSharedProfileConfirmation": "Törlöd a(z) „{name}” profilt? A profil megnyitott oldalai leállnak, és a bennük lévő nem mentett bevitel elvész. A böngészési adatait egy másik profil is használja, ezért megmaradnak."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3874,7 +3891,7 @@
     "settings.defaultProfile": "19dc307e",
     "settings.defaultThemeApplyFailed": "d2a40751",
     "settings.defaultThemeQuickAria": "87399e83",
-    "settings.deleteProfileConfirmation": "9d8a22b4",
+    "settings.deleteProfileConfirmation": "6db86e6a",
     "settings.deleteProfileTitle": "e2c44c63",
     "settings.editorBehaviorDescription": "d3d958f1",
     "settings.editorBehaviorTitle": "4f126da2",
@@ -4652,6 +4669,20 @@
     "editors.notSavedChanged": "f3de26ab",
     "editors.notSavedEncoding": "56b466f3",
     "editors.notSavedNeedsSaveAs": "096d9aa7",
-    "editors.onDiskTitle": "573892c2"
+    "editors.onDiskTitle": "573892c2",
+    "browser.downloadsLoseQuestion": "9c63ff06",
+    "browser.linkRouteUnavailable": "3f53d092",
+    "browser.pageCrashed": "bca8d3dc",
+    "browser.pageSourceFailed": "b55d4ef8",
+    "browser.permissionProtectedContent": "7208d1bc",
+    "browser.permissionProtectedContentRequest": "d981a736",
+    "browser.profileMissing": "29e88344",
+    "browser.profileMissingHelp": "97474977",
+    "browser.settingsNotRead": "d74f3f4d",
+    "browser.settingsNotReadHelp": "7716cd04",
+    "editors.notShownRouted": "0e017278",
+    "editors.sourceSessionEnded": "0110fc77",
+    "main.downloadsQueueFull": "8e472a22",
+    "settings.deleteSharedProfileConfirmation": "288c9b2e"
   }
 }

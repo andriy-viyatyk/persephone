@@ -2,7 +2,7 @@ import { EditorId } from "../../shared/editor-ids";
 import { getLanguageByExtension } from "../core/utils/language-mapping";
 import { fpExtname } from "../core/utils/file-path";
 import { editorCatalog } from "../editors/base/editor-catalog";
-import type { SessionPrivacy } from "../api/pages/page-session-privacy";
+import type { SourceSession } from "../api/pages/page-source-session";
 
 /**
  * Whether Persephone has its own editor or board for this local file: a dedicated built-in editor
@@ -21,8 +21,8 @@ export function canOpenInPersephone(filePath: string): boolean {
 }
 
 /** Open a local file in a Persephone tab with its default editor or board, or show the tab that
- *  already has it open. `sessionOnly` marks the new page for a download of a private page. */
-export async function openInPersephone(filePath: string, sessionOnly?: SessionPrivacy): Promise<void> {
+ *  already has it open. `sourceSession` marks the new page for a download of a private or routed page. */
+export async function openInPersephone(filePath: string, sourceSession?: SourceSession): Promise<void> {
     const { pages } = await import("../api/pages");
     const page = pages.query.findPageByFilePath(filePath);
     if (page) {
@@ -30,5 +30,5 @@ export async function openInPersephone(filePath: string, sessionOnly?: SessionPr
         return;
     }
     const { app } = await import("../api/app");
-    await app.openRawLink(filePath, { sessionOnly });
+    await app.openRawLink(filePath, { sourceSession });
 }

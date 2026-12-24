@@ -42,6 +42,8 @@ export class BrowserGuestMessageRouter {
                 return;
             case BrowserGuestMessageChannel.notificationClick:
                 this.notificationFocus.show(tabId, source); return;
+            case BrowserGuestMessageChannel.protectedMediaRefused:
+                void model.prompts.askProtectedMedia(tabId); return;
             default: {
                 const exhaustive: never = msg;
                 return exhaustive;

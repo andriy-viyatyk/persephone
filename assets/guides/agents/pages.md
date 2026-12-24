@@ -156,6 +156,7 @@ returns the default:
 Browser pages expose profile identity in `pages`; target the exact page with its returned id:
 
 - **`profileName`** — is an opening option for `pages.openUrlInBrowserTab` (`""` = default profile).
+  Must be `""` or a name from `settings.browserProfiles`; another name opens nothing.
 - **`pageId`** — targets an exact browser page from `pages`; use it to disambiguate when
   several pages share a profile.
 
@@ -196,6 +197,13 @@ Scripts run through `script.execute`, `runScript()` or a board's `persephone.cal
 Pages opened out of a private page (source, DOM, resources, images, links, claimed downloads) are
 **session only** and never saved to disk. You are refused the ones that come from the user's private
 pages (listed as `Private page`); you can read the ones that come from your own.
+
+### Dialogs, menus and notifications of the user's private page
+
+You learn that they exist, not what they say: no dialog title, message, buttons or fields, no menu
+items, no toast text. `dialogs[i].cancel()`, `menus[0].close()` and `ui.alerts.close(key)` dismiss
+them; only the user can answer a dialog, so tell them and wait with `events.wait()`. A dismissal can
+throw away what they are typing, so ask first. `window.screen` is refused while one is on screen.
 
 ## The `page` Object
 

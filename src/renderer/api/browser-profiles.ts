@@ -1,8 +1,8 @@
 import { BrowserChannel, type BrowserPermissionDecisionEntry } from "../../ipc/browser-ipc";
 import type { BrowserNetwork } from "../../ipc/browser-network-ipc";
-import { getPartitionString } from "../../shared/browser-partition";
+import { getPartitionString, sameProfileStorage } from "../../shared/browser-partition";
 import type { BrowserProfile } from "./settings/settings-schema";
-import { settings } from "./settings/settings";
+import { flushSettingsSave, settings } from "./settings/settings";
 
 const { ipcRenderer } = require("electron");
 
@@ -14,6 +14,10 @@ async function deleteSearchHistory(name: string): Promise<void> {
 
 interface IBrowserProfiles {
     list(): BrowserProfile[];
+    /** "" is the built-in default profile, which always exists. */
+    exists(name: string): boolean;
+    /** True when the profile's data folder is also another profile's, so deleting it must keep the data. */
+    sharesData(name: string): boolean;
     canAdd(name: string): boolean;
     add(name: string, color: string): void;
     remove(name: string): Promise<void>;
@@ -32,9 +36,20 @@ export const browserProfiles: IBrowserProfiles = {
         return settings.get("browser-profiles");
     },
 
+    exists(name: string): boolean {
+        return !name || settings.get("browser-profiles").some((profile) => profile.name === name);
+    },
+
+    sharesData(name: string): boolean {
+        return ["", ...settings.get("browser-profiles").map((profile) => profile.name)]
+            .some((other) => other !== name && sameProfileStorage(name, other));
+    },
+
     canAdd(name: string): boolean {
-        const normalizedName = name.trim().toLowerCase();
-        return normalizedName.length > 0 && !settings.get("browser-profiles").some((profile) => profile.name.toLowerCase() === normalizedName);
+        const trimmed = name.trim();
+        // A name with a slash is not one folder, and "default" is the built-in profile's folder.
+        return trimmed.length > 0 && !/[/\\]/.test(trimmed) && !sameProfileStorage(trimmed, "")
+            && !settings.get("browser-profiles").some((profile) => profile.name.toLowerCase() === trimmed.toLowerCase());
     },
 
     add(name: string, color: string): void {
@@ -43,13 +58,22 @@ export const browserProfiles: IBrowserProfiles = {
     },
 
     async remove(name: string): Promise<void> {
-        await ipcRenderer.invoke(BrowserChannel.clearProfileData, getPartitionString(name, false));
-        await ipcRenderer.invoke(BrowserChannel.clearPermissionDecisions, name);
-        await deleteSearchHistory(name);
+        const partition = getPartitionString(name, false);
+        const shared = browserProfiles.sharesData(name);
+        // First, while the entry is there: a failure leaves the profile as it was.
+        if (!shared) await ipcRenderer.invoke(BrowserChannel.clearProfileData, partition);
+        // The open pages of the profile stop on this change, in every window.
         settings.set("browser-profiles", settings.get("browser-profiles").filter((profile) => profile.name !== name));
         if (settings.get("browser-default-profile") === name) settings.set("browser-default-profile", "");
-        // A page of the profile may have written between the delete above and the removal of the entry.
-        await deleteSearchHistory(name);
+        if (shared) return;
+        try {
+            await flushSettingsSave();
+            // Main waits for the stopped pages to go, then empties what they wrote meanwhile.
+            await ipcRenderer.invoke(BrowserChannel.clearProfileData, partition, true);
+        } finally {
+            await ipcRenderer.invoke(BrowserChannel.clearPermissionDecisions, name);
+            await deleteSearchHistory(name);
+        }
     },
 
     setDefault(name: string): void {

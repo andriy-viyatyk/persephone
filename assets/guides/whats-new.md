@@ -14,6 +14,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### New Features
 
+- **Private pages ask less and allow less.** Tor pages get no notifications and no protected (DRM) content, and an Incognito page asks before it plays protected content.
 - **Deleted files go to the Recycle Bin.** Deleting local files and folders in Explorer, folder pages, library folders and the Mneme tree now moves them to the Recycle Bin (Trash on Linux). If an item can't go there, a separate question comes before it is deleted permanently. Boards' `trashFile` now fails in that case instead of deleting.
 - **Annotate images in Image Viewer.** Hold Ctrl (Cmd on macOS) to draw with a pencil, lines, arrows, rectangles, or a highlighter; choose colors and widths, pin the tools, undo or clear, then copy or save the marked image. Marks survive restart, and drawing past an edge adds white space.
 - **Terminal is built in.** The Terminal board now ships with Persephone: local shells in a Persephone tab with nothing to install (SSH sessions still need the SSH board). **Open Terminal here** on a folder opens it in that folder; switch back to your external terminal in **Settings → Terminal**. A Terminal board installed earlier from the catalog stays on disk but is no longer used, and Board Info offers to remove it.
@@ -21,6 +22,11 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### Bug Fixes
 
+- **Tor and proxy stay with what you take out of a page.** Source, DOM, resources and links of a Tor or proxied page no longer load over your direct connection.
+- **A private page ends completely.** Closing or moving an Incognito or Tor page asks before a download is lost, its unsaved downloads are deleted, and its Save dialog adds nothing to Windows' recent files.
+- **Agents no longer read your private dialogs.** Dialogs, menus and notifications of your Incognito and Tor pages show an agent no content.
+- **Browser fixes.** A download link no longer removes the site's actions or denies an open permission request, a crashed page says so and offers Reload, the find bar no longer shows another tab's matches, and pressing Escape no longer lets a page open tabs or pop-ups.
+- **No route, no requests.** A page of a browser profile that does not exist, or opened while the settings file cannot be read, loads nothing; deleting a profile stops its open pages; and a Tor page sends nothing until Tor is connected.
 - **Mneme keeps documents safe.** Parallel edits, other encodings and interrupted writes no longer damage documents, a tool can't delete a whole root, and one bad root no longer stops the others: its row shows why.
 - **Mneme indexes in the background.** A long Reindex no longer stops after a minute, writes are reported as done while indexing runs, a downloaded model works without a restart, one unreadable folder or file no longer breaks its root, failures of indexing or the model show their reason, a save asks before it overwrites an agent's change, and a removed document is marked deleted.
 - **Board trust follows the board.** A rename no longer accepts a pending permission change or forgets remembered files, and a different board put into a trusted folder is asked about. A change of a board's `name` or `author` asks again too.

@@ -35,7 +35,7 @@ const MENUS_MEMBERS: IAiVisionDescriptor["members"] = [
 const MENUS_DESCRIPTOR: IAiVisionDescriptor = {
     kind: "Menus",
     summary: "The open application popup menu as menus[0]; UIKit dropdowns are not here — reach them through window.screen.",
-    help: "Read menus[0].items, then menus[0].click(idOrLabel): a unique exact id first, else a unique displayed or qualified (\"Parent > Child\") label; menus[0].close() dismisses the menu.",
+    help: "Read menus[0].items, then menus[0].click(idOrLabel): a unique exact id first, else a unique displayed or qualified (\"Parent > Child\") label; menus[0].close() dismisses the menu. A menu of the user's private page shows no items; close() works.",
     members: MENUS_MEMBERS,
 };
 
@@ -118,16 +118,26 @@ function effectiveEnabled(items: readonly MenuItem[], indexPath: readonly number
     return enabled;
 }
 
+const PRIVATE_MENU_TEXT = "This menu belongs to a private page of the user; its items are hidden from agents. menus[0].close() dismisses it.";
+
 /** A live, read-only adapter for the current application popup menu. */
 export class PopupMenuAdapter implements IAiVisible {
+    constructor(private readonly hidePrivate = true) {}
+
+    /** The open menu is one of a private page of the user. */
+    get isHidden(): boolean {
+        return this.hidePrivate && getVisibleAppPopupMenu()?.hiddenFromAgents === true;
+    }
+
     get items(): readonly MenuItemInfo[] {
-        const items = popupItems();
+        const items = this.isHidden ? undefined : popupItems();
         return items ? snapshotVisibleItems(items) : [];
     }
 
     async click(label: string): Promise<undefined> {
         const popup = getVisibleAppPopupMenu();
         if (!popup) throw new Error("No application popup menu is open.");
+        if (this.isHidden) throw new Error(PRIVATE_MENU_TEXT);
 
         const items = popup.model.state.get().items as MenuItem[];
         const match = resolveItem(items, label);
@@ -151,7 +161,11 @@ export class PopupMenuAdapter implements IAiVisible {
 
 /** A live indexed root for the renderer-owned application popup menu. */
 export class MenusNode implements IAiVisible {
-    private readonly popupMenu = new PopupMenuAdapter();
+    private readonly popupMenu: PopupMenuAdapter;
+
+    constructor(hidePrivate = true) {
+        this.popupMenu = new PopupMenuAdapter(hidePrivate);
+    }
 
     get count(): number {
         return getVisibleAppPopupMenu() ? 1 : 0;

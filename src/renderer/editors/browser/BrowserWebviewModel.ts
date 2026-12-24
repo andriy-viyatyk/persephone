@@ -19,6 +19,8 @@ export class BrowserWebviewModel {
     private readonly readiness = new BrowserWebviewReadiness();
     private readonly detachGuest = new Map<string, () => void>();
     private readonly registeredGuests = new Set<string>();
+    /** Tabs whose shown document is an error page: `getURL()` there names an address that did not load. */
+    private readonly errorPages = new Set<string>();
     private readonly pendingLoads = new Map<string, string>();
     private readonly initialNavigationHeld = new Set<string>();
     /** Fired after a guest is removed from a tab (tab closed, view unmounted, editor disposed). Not "tab released": the tab may live on. */
@@ -46,7 +48,7 @@ export class BrowserWebviewModel {
             const pendingUrl = this.pendingLoads.get(tabId);
             if (pendingUrl !== undefined && !this.initialNavigationHeld.has(tabId)) {
                 this.pendingLoads.delete(tabId);
-                this.loadReady(webview, pendingUrl);
+                this.loadReady(tabId, webview, pendingUrl);
             }
             const tab = this.model.findTab(tabId);
             if (tab?.muted || this.model.state.get().pageMuted) this.model.guest.setMuted(tabId, true);
@@ -66,7 +68,7 @@ export class BrowserWebviewModel {
         this.pendingLoads.delete(tabId);
         // A held webview was created without `src`, and a guest with no `src` never fires
         // `dom-ready`, so the first navigation is the `src` assignment itself.
-        if (this.isReady(tabId)) this.loadReady(webview, url);
+        if (this.isReady(tabId)) this.loadReady(tabId, webview, url);
         else {
             const identity = formatGuestIdentity({ editorId: this.model.id, internalTabId: tabId, pageId: this.model.page?.id });
             if (identity) webview.setAttribute("webpreferences", identity); // main reads it when `src` attaches the guest
@@ -77,6 +79,7 @@ export class BrowserWebviewModel {
     detach(tabId: string, webview: Electron.WebviewTag): boolean {
         if (this.get(tabId) !== webview) return false;
         this.webviewRefs.delete(tabId);
+        this.errorPages.delete(tabId);
         this.pendingLoads.delete(tabId);
         this.initialNavigationHeld.delete(tabId);
         this.detachGuest.get(tabId)?.();
@@ -84,6 +87,8 @@ export class BrowserWebviewModel {
         if (this.registeredGuests.delete(tabId)) this.model.guest.unregister(tabId);
         this.guestDetached.send(tabId);
         this.readiness.release(tabId);
+        // The next webview of this tab loads the page anew.
+        if (this.model.findTab(tabId)?.crashed) this.model.updateTab(tabId, { crashed: false });
         return true;
     }
     get(tabId: string): Electron.WebviewTag | undefined {
@@ -97,11 +102,14 @@ export class BrowserWebviewModel {
         if (!webview) return;
         this.model.guest.noteNavigation(tabId, { kind: "load", url });
         if (this.initialNavigationHeld.has(tabId)) { this.pendingLoads.set(tabId, url); return; }
+        // Assigning `src` loads also when the address is the same, and before the first `dom-ready`.
+        if (this.model.findTab(tabId)?.crashed) { webview.src = url; return; }
         if (!this.isReady(tabId)) { this.pendingLoads.set(tabId, url); return; }
-        this.loadReady(webview, url);
+        this.loadReady(tabId, webview, url);
     }
-    private loadReady(webview: Electron.WebviewTag, url: string): void {
-        if (webview.getURL() !== url) void webview.loadURL(url).catch((): void => undefined);
+    /** The address the tab shows is not loaded again, unless it is shown by an error page. */
+    private loadReady(tabId: string, webview: Electron.WebviewTag, url: string): void {
+        if (this.errorPages.has(tabId) || webview.getURL() !== url) void webview.loadURL(url).catch((): void => undefined);
     }
     isRegistered = (tabId: string): boolean => this.registeredGuests.has(tabId);
     isVisible(tabId: string): boolean {
@@ -153,12 +161,8 @@ export class BrowserWebviewModel {
         const wv = this.getActiveWebview();
         if (!wv) return;
         if (this.isInitialNavigationHeld(this.model.state.get().activeTabId)) return;
-        if (this.model.activeTab?.loading) {
-            this.resetTranslationForReload();
-            wv.stop();
-        } else {
-            this.reload();
-        }
+        if (this.model.activeTab?.loading) wv.stop();
+        else this.reload();
     };
 
     /** Hard reload (ignore cache) the active tab, bypassing any beforeunload
@@ -168,8 +172,6 @@ export class BrowserWebviewModel {
         const { activeTabId } = this.model.state.get();
         if (this.isInitialNavigationHeld(activeTabId)) return;
         if (!this.get(activeTabId)) return;
-        this.resetTranslationForReload(activeTabId);
-        this.model.siteExtensions.onNavigationStarted(activeTabId, true, false);
         this.model.guest.hardReload(activeTabId);
     };
 
@@ -193,15 +195,20 @@ export class BrowserWebviewModel {
     /** Reload the active tab, even while it is still loading (unlike `reloadOrStop`). */
     reload = () => {
         const wv = this.getActiveWebview();
-        if (!wv || this.isInitialNavigationHeld(this.model.state.get().activeTabId)) return;
-        this.resetTranslationForReload();
-        this.model.siteExtensions.onNavigationStarted(this.model.state.get().activeTabId, true, false);
-        this.model.guest.noteNavigation(this.model.state.get().activeTabId, { kind: "reload" });
+        const { activeTabId } = this.model.state.get();
+        if (!wv || this.isInitialNavigationHeld(activeTabId)) return;
+        this.model.guest.noteNavigation(activeTabId, { kind: "reload" });
+        // `reload()` throws before the first `dom-ready`, which a page that crashed early never reached.
+        const tab = this.model.activeTab;
+        if (tab?.crashed && !this.isReady(activeTabId)) { wv.src = tab.url; return; }
         wv.reload();
     };
 
-    private resetTranslationForReload(internalTabId = this.model.state.get().activeTabId): void {
-        this.model.translation.onReloadStart(internalTabId);
+    /** The tab's document is gone; every per-document collaborator hears it from `documentLeft`. */
+    private leaveDocument(tabId: string, crashed: boolean): void {
+        if (!this.model.findTab(tabId)) return;
+        this.model.updateTab(tabId, crashed ? { crashed, loading: false, audible: false } : { crashed });
+        this.model.documentLeft.send(tabId);
     }
 
     private applyNavigation = (
@@ -211,9 +218,6 @@ export class BrowserWebviewModel {
     ) => {
         const previousUrl = this.model.findTab(internalTabId)?.url;
         const url = data.url || "";
-        if (internalTabId === this.model.state.get().activeTabId) {
-            if (!inPage && this.model.find.state.get().findBarVisible) this.model.find.close();
-        }
         this.model.navigation.commitNavigation(internalTabId, url, {
             canGoBack: data.canGoBack,
             canGoForward: data.canGoForward,
@@ -284,14 +288,19 @@ export class BrowserWebviewModel {
                 this.setTabZoom(internalTabId, value);
                 break;
             }
-            case "did-navigate": {
-                this.model.translation.onNavigation(internalTabId);
-                const touched = this.model.pageRemote.onNavigation(internalTabId);
-                this.model.siteExtensions.onNavigation(internalTabId);
+            case "did-navigate":
+                this.errorPages.delete(internalTabId);
+                this.leaveDocument(internalTabId, false);
                 this.applyNavigation(internalTabId, data, false);
-                this.model.pageRemote.onNavigationApplied(touched, data.url);
+                this.model.pageRemote.onNavigationApplied(this.model.pageRemote.hasRegisteredTab(internalTabId), data.url);
                 break;
-            }
+            case "did-fail-navigation": // an error page replaced the document
+                if (this.model.findTab(internalTabId)) this.errorPages.add(internalTabId);
+                this.leaveDocument(internalTabId, false);
+                break;
+            case "guest-crashed":
+                this.leaveDocument(internalTabId, true);
+                break;
             case "did-navigate-in-page": {
                 this.applyNavigation(internalTabId, data, true);
                 this.model.pageRemote.onInPageNavigation(internalTabId, data.url);
@@ -301,7 +310,7 @@ export class BrowserWebviewModel {
                 this.model.pageRemote.onLoadStart(internalTabId);
                 // The injected-extension marker is not cleared here: did-start-loading also fires
                 // for frame and same-document loads, where the injected script keeps running. A new
-                // document arrives through did-navigate, which advances the site document id.
+                // document arrives through did-navigate, which sends documentLeft.
                 this.model.updateTab(internalTabId, { loading: true });
                 break;
             case "did-stop-loading":
@@ -311,11 +320,6 @@ export class BrowserWebviewModel {
             case "audio-state-changed":
                 this.model.updateTab(internalTabId, { audible: !!data.audible });
                 break;
-            case "did-start-navigation": {
-                this.model.siteExtensions.onNavigationStarted(internalTabId, data.isMainFrame, data.isSameDocument);
-                this.model.prompts.clearTab(internalTabId, data.isSameDocument);
-                break;
-            }
             case "new-window":
             case "scheme-handoff": // a non-Chromium URL the page asked for; openLink sends it to the board-scheme hand-off
                 if (data.url) this.model.pageLinks.openLink(data.url, internalTabId, "page");

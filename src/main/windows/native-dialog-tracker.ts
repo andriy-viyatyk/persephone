@@ -10,6 +10,8 @@ export type NativeDialogKind = "file" | "folder" | "messageBox";
 interface NativeDialogState {
     activeKinds: Map<NativeDialogKind, number>;
     messageBoxControllers: Set<AbortController>;
+    /** Open boxes whose title no agent may read (it names a private page's origin). */
+    hiddenTitles: number;
 }
 
 interface NativeDialogCommandResult {
@@ -20,23 +22,25 @@ interface NativeDialogCommandResult {
 
 const activeDialogs = new WeakMap<BrowserWindow, NativeDialogState>();
 
-function beginNativeDialog(browserWindow: BrowserWindow | undefined, kind: NativeDialogKind): () => void {
+function beginNativeDialog(browserWindow: BrowserWindow | undefined, kind: NativeDialogKind, hideTitle = false): () => void {
     if (!browserWindow) return () => undefined;
     let state = activeDialogs.get(browserWindow);
     if (!state) {
-        state = { activeKinds: new Map(), messageBoxControllers: new Set() };
+        state = { activeKinds: new Map(), messageBoxControllers: new Set(), hiddenTitles: 0 };
         activeDialogs.set(browserWindow, state);
         browserWindow.once("closed", () => {
             activeDialogs.delete(browserWindow);
         });
     }
     state.activeKinds.set(kind, (state.activeKinds.get(kind) ?? 0) + 1);
+    if (hideTitle) state.hiddenTitles += 1;
     let ended = false;
     return () => {
         if (ended) return;
         ended = true;
         const currentState = activeDialogs.get(browserWindow);
         if (!currentState) return;
+        if (hideTitle) currentState.hiddenTitles -= 1;
         const count = currentState.activeKinds.get(kind) ?? 0;
         if (count <= 1) currentState.activeKinds.delete(kind);
         else currentState.activeKinds.set(kind, count - 1);
@@ -50,8 +54,9 @@ export async function withNativeDialog<T>(
     browserWindow: BrowserWindow | undefined,
     kind: NativeDialogKind,
     operation: () => Promise<T>,
+    options?: { hideTitle?: boolean },
 ): Promise<T> {
-    const end = beginNativeDialog(browserWindow, kind);
+    const end = beginNativeDialog(browserWindow, kind, options?.hideTitle);
     try {
         return await operation();
     } finally {
@@ -139,7 +144,7 @@ export async function getNativeDialogState(browserWindow: BrowserWindow | undefi
     return {
         open: true,
         kind: activeKind,
-        ...(result?.titles[0] ? { title: result.titles[0] } : {}),
+        ...(result?.titles[0] && !state?.hiddenTitles ? { title: result.titles[0] } : {}),
     };
 }
 
@@ -151,7 +156,8 @@ export async function cancelNativeDialogs(browserWindow: BrowserWindow): Promise
         return { cancelled: 0, titles: [], reason: "Native dialog cancellation is not available on this platform." };
     }
     const result = await runDialogCommand(["dialog-cancel", ownerHwnd(browserWindow)]);
-    return result ?? { cancelled: 0, titles: [] };
+    if (!result) return { cancelled: 0, titles: [] };
+    return state?.hiddenTitles ? { ...result, titles: [] } : result;
 }
 
 export async function getNativeDialogAttention(

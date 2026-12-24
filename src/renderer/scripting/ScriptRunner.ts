@@ -2,6 +2,8 @@ import type { AgentTipCollector } from "./ai-vision/agent-tip-collector";
 import type { ScriptOrigin } from "./script-origin";
 import type { EditorModelInstance as EditorModel } from "../editors/base";
 import { pages } from "../api/pages";
+import { pageSourceSession } from "../api/pages/page-source-session";
+import { EditorId } from "../../shared/editor-ids";
 import type { ConsoleLogEntry, ScriptOutputFlags } from "./ScriptContext";
 import { settings } from "../api/settings/settings";
 import { convertToText, toScriptError } from "./script-utils";
@@ -9,6 +11,7 @@ import { scriptEngine } from "./script-engine";
 import { scriptLibrary } from "./ScriptLibrary";
 import { t } from "../../shared/i18n/t";
 import { ui } from "../api/ui";
+import { editorRaiser } from "../api/dialogs/agent-visibility";
 
 const SCRIPT_REJECTION_GRACE_MS = 1000;
 
@@ -70,6 +73,9 @@ class ScriptRunner {
         page = currentPage;
         // The page's id survives a navigation; the editor and its id do not.
         const pageId = page.page?.id ?? page.id;
+        // Read before the run: the script may close its page.
+        const atStart = pageSourceSession(page.page);
+        const raiser = editorRaiser(page);
         const { result, outputFlags } = await this.executeWithContextAndFlags(script, origin, page, undefined, language);
         const isError = result instanceof Error;
         const outputSuppressed = outputFlags.outputPrevented || outputFlags.groupedContentWritten;
@@ -79,7 +85,11 @@ class ScriptRunner {
             void ui.textDialog({
                 title: t("api.scriptErrorTitle"),
                 text: textAndLang.text,
-            });
+            }, raiser);
+        } else if (!outputSuppressed && atStart && !pages.query.findPage(pageId)) {
+            // Grouping with a closed page would give a loose page that carries nothing.
+            pages.lifecycle.addEditorPage(EditorId.monaco, textAndLang.language || "plaintext", "Result",
+                textAndLang.text, undefined, { sourceSession: atStart });
         } else if (!outputSuppressed && pageId) {
             const groupedModel = pages.layout.requireGroupedText(pageId, textAndLang.language);
             groupedModel.contentHost?.changeContent(textAndLang.text);

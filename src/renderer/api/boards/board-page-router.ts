@@ -27,8 +27,7 @@ import type {
     PageOpenInterceptor,
 } from "../pages/PagesLifecycleModel";
 import type { PagesModel } from "../pages/PagesModel";
-import { resolveSessionPrivacy, type SessionPrivacyRequest } from "../pages/page-session-privacy";
-import { editorCache } from "../editor-cache";
+import { resolveSourceSession, type SourceSessionRequest } from "../pages/page-source-session";
 
 interface BoardOpenOptions extends OpenFileOptions {
     normalizedManifest?: NormalizedBoardManifest | null;
@@ -158,7 +157,7 @@ export class BoardPageRouter implements PageOpenInterceptor {
 
     addBundledBoardPage = async (
         boardRoot: string,
-        options?: { title?: string; onPageCreated?: (page: PageModel) => void; sessionOnly?: SessionPrivacyRequest },
+        options?: { title?: string; onPageCreated?: (page: PageModel) => void; sourceSession?: SourceSessionRequest },
     ): Promise<PageModel> => {
         const editorId = boardEditorId(boardRoot);
         const normalizedManifest = await readBoardManifest(boardRoot);
@@ -172,11 +171,11 @@ export class BoardPageRouter implements PageOpenInterceptor {
         });
         if (existingPage) return existingPage;
 
-        const privacy = resolveSessionPrivacy(options?.sessionOnly, false, this.model.query.focusedPage);
+        const source = resolveSourceSession(options?.sourceSession, false, this.model.query.focusedPage);
         const fileName = untitledFileNameForMasks(normalizedManifest?.fileMasks);
         const language = getLanguageByExtension(fpExtname(fileName))?.id ?? "plaintext";
         const title = options?.title ?? fileName;
-        const editor = await buildEditorById(editorId);
+        const editor = await buildEditorById(editorId, undefined, undefined, { sessionOnly: !!source?.privacy });
         const host = (editor as EditorModel).contentHost;
         if (!host) throw new Error(`Bundled board did not create a content host: ${boardRoot}`);
         host.state.update((state) => {
@@ -186,13 +185,9 @@ export class BoardPageRouter implements PageOpenInterceptor {
         (editor as EditorModel).state.update((state) => {
             state.title = title;
         });
-        if (privacy) {
-            editorCache.keepInMemory((editor as EditorModel).id);
-            editorCache.keepInMemory(host.id);
-        }
         await editor.restore();
         return this.model.lifecycle.addPage(editor as EditorModel, undefined, options?.onPageCreated, {
-            sessionOnly: privacy ?? false,
+            sourceSession: source ?? false,
         });
     };
 
@@ -201,12 +196,12 @@ export class BoardPageRouter implements PageOpenInterceptor {
         boardRoot: string,
         title: string,
         onPageCreated: (page: PageModel) => void,
-        sessionOnly?: SessionPrivacyRequest,
+        sourceSession?: SourceSessionRequest,
     ): Promise<PageModel> => {
         const entry = customEditorRegistry.findByRoot(boardRoot);
         const bundledContentHost = entry?.origin === "bundled" && entry.editorKind === "content-host";
         if (bundledContentHost) {
-            return this.addBundledBoardPage(boardRoot, { title, onPageCreated, sessionOnly });
+            return this.addBundledBoardPage(boardRoot, { title, onPageCreated, sourceSession });
         }
 
         const url = encodePersephoneBoardLink(boardRoot);
@@ -223,7 +218,7 @@ export class BoardPageRouter implements PageOpenInterceptor {
             target: EditorId.boardView,
             title,
             onPageCreated,
-            sessionOnly,
+            sourceSession,
         });
         if (!page) {
             throw new Error(`The capability handler board did not open: ${boardRoot}`);

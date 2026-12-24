@@ -11,7 +11,7 @@ import { settings } from "../settings/settings";
 export function sessionBrowserOptions(profile: BrowserSessionProfile, url: string): BrowserNewOptions {
     if (profile.kind === "private") return { incognito: true, url };
     if (profile.kind === "tor") return { tor: true, url };
-    if (profile.name !== undefined && !browserProfiles.list().some((entry) => entry.name === profile.name)) {
+    if (profile.name !== undefined && !browserProfiles.exists(profile.name)) {
         throw codedError("profile-unknown", `Unknown browser profile "${profile.name}".`);
     }
     const name = profile.name ?? (settings.get("browser-default-profile") || undefined);

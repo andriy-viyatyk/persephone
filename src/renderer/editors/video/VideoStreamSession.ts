@@ -12,6 +12,7 @@ import { settings } from "../../api/settings/settings";
 import { ui } from "../../api/ui";
 import type { IContentPipe } from "../../api/types/io.pipe";
 import type { PlayerState, VideoFormat } from "./video-types";
+import type { DialogRaiser } from "../../api/dialogs/agent-visibility";
 
 type VideoSourceKind = "hls" | "http" | "local-file" | "pipe";
 
@@ -28,6 +29,8 @@ export interface VideoStreamSessionHost {
     getPipe(): IContentPipe | null;
     setPipe(pipe: IContentPipe | null): void;
     getPageId(): string | undefined;
+    /** The page of the video, for the toast that shows its address. */
+    getRaiser(): DialogRaiser;
     getSourceLink(): StoredLinkData | undefined;
     setLoading(streamUrl: string): void;
     setStreamUrl(streamUrl: string): void;
@@ -141,6 +144,8 @@ export class VideoStreamSession {
                         `This page was opened from a "${error.scheme}:" link, and the board that `
                         + "provides it is missing or untrusted. Reinstall or trust that board to restore it.",
                         "error",
+                        undefined,
+                        this.host.getRaiser(),
                     );
                 }
                 this.host.setPlayerState("error");

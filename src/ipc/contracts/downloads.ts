@@ -21,6 +21,8 @@ export interface DownloadsEvents {
             url: string;
             boardRoot: string;
             sessionHandle?: string;
+            /** The browser page the download came from, if known. */
+            ownerEditorId?: string;
             /** Set when the download came from a private page: that page's editor id. */
             privateOwnerId?: string;
         }>;

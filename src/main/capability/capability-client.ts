@@ -2,6 +2,7 @@ import type { WebContents } from "electron";
 import { isCapabilityErrorCode } from "../../shared/capability-constants";
 import { CAPABILITY_MAX_TIMEOUT_MS } from "../../shared/capability-limits";
 import { codedError, isCoded } from "../../shared/coded-error";
+import { parseSourceSession } from "../../shared/source-session";
 import { errMessage } from "../../shared/utils";
 import type {
     CapabilityClientInvoke,
@@ -110,10 +111,15 @@ export class CapabilityClient {
             if (invokeContext?.linkHandler !== undefined && typeof invokeContext.linkHandler !== "boolean") {
                 throw codedError("rejected", "Invalid capability invocation context.");
             }
-            const requestedSessionOnly = invokeContext?.sessionOnly;
-            if (requestedSessionOnly !== undefined && requestedSessionOnly !== false
-                && requestedSessionOnly !== "user" && requestedSessionOnly !== "agent") {
-                throw codedError("rejected", "Invalid capability invocation context.");
+            const requestedSource: unknown = invokeContext?.sourceSession;
+            const parsedSource = parseSourceSession(requestedSource);
+            // A record that does not survive the parser unchanged is malformed.
+            if (requestedSource !== undefined && requestedSource !== false) {
+                const given = typeof requestedSource === "object" && requestedSource !== null
+                    ? requestedSource as Record<string, unknown> : undefined;
+                if (!given || given.privacy !== parsedSource?.privacy || given.route !== parsedSource?.route) {
+                    throw codedError("rejected", "Invalid capability invocation context.");
+                }
             }
             const parent = route.methods !== "value" ? route.parent : undefined;
             if (parent?.isActive && !parent.isActive()) throw codedError("cancelled");
@@ -131,7 +137,8 @@ export class CapabilityClient {
             // platform. Board pages, services and agents never reach here with a value-route context or are dropped.
             const linkHandler = invokeContext?.linkHandler === true && !!owner && bound.caller.kind === "platform";
             // Like the window hint: only the renderer may say how the created page is kept.
-            const sessionOnly = bound.caller.kind === "platform" ? requestedSessionOnly : undefined;
+            const sourceSession = bound.caller.kind === "platform" && requestedSource !== undefined
+                ? parsedSource ?? false : undefined;
             let channelOpen = false;
             try {
                 const invocationParentRequestId = parent?.requestId ?? parentRequestId;
@@ -145,7 +152,7 @@ export class CapabilityClient {
                         ...(owner ? { target: owner } : {}),
                         ...(deadlineMs !== undefined ? { deadlineMs } : {}),
                         ...(linkHandler ? { linkHandler } : {}),
-                        ...(sessionOnly !== undefined ? { sessionOnly } : {}),
+                        ...(sourceSession !== undefined ? { sourceSession } : {}),
                         ...(isChannel && route.methods !== "value" ? { channelDelivery: route.delivery(request.requestId) } : {}) });
                     if (!isChannel) return value as CapabilityJson;
                     const channelId = (value as { channelId?: unknown } | null)?.channelId;

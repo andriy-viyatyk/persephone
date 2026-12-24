@@ -3,6 +3,7 @@ import type { IScriptCallContext } from "../ai-vision/root";
 import { isAgentCaller } from "../script-origin";
 import type { ScriptOrigin } from "../script-origin";
 import { agentWindowView } from "./AgentWindowView";
+import { scriptUiView } from "./ScriptUiView";
 import { app } from "../../api/app";
 import { appServiceDescriptors, type AppServiceKey, type AppServiceSurface } from "../../api/app-service-registry";
 import { PageCollectionWrapper } from "./PageCollectionWrapper";
@@ -14,7 +15,7 @@ import { UNBOUNDED_CALL_MAX_LENGTH } from "../../../shared/ai-vision-call-limits
 import { AiRoot } from "../ai-vision/root";
 import { isPositiveIntegerTimeout } from "../../../shared/ai-vision-timeout";
 import { codedError } from "../../../shared/coded-error";
-import type { SessionPrivacyRequest } from "../../api/pages/page-session-privacy";
+import type { SourceSessionRequest } from "../../api/pages/page-source-session";
 
 /**
  * Wrap an EventChannel to auto-track subscriptions in the releaseList.
@@ -24,7 +25,7 @@ function wrapEventChannel<TEvent extends { handled?: boolean }>(
     channel: EventChannel<TEvent>,
     releaseList: Array<() => void>,
     waitForPageReady = false,
-    sessionRequest?: () => SessionPrivacyRequest,
+    sourceRequest?: () => SourceSessionRequest,
     scriptCaller?: "agent" | "board",
 ) {
     /** Always assigned, so a value that the script put there is replaced. */
@@ -48,10 +49,10 @@ function wrapEventChannel<TEvent extends { handled?: boolean }>(
             if (waitForPageReady && event && typeof event === "object") {
                 (event as TEvent & { waitForPageReady?: boolean }).waitForPageReady = true;
             }
-            const sessionOnly = sessionRequest?.();
-            if (sessionOnly !== undefined && event && typeof event === "object") {
-                const linkData = event as TEvent & { sessionOnly?: SessionPrivacyRequest };
-                if (linkData.sessionOnly === undefined) linkData.sessionOnly = sessionOnly;
+            const sourceSession = sourceRequest?.();
+            if (sourceSession !== undefined && event && typeof event === "object") {
+                const linkData = event as TEvent & { sourceSession?: SourceSessionRequest };
+                if (linkData.sourceSession === undefined) linkData.sourceSession = sourceSession;
             }
             return channel.sendAsync(event);
         },
@@ -67,7 +68,7 @@ function createEventsProxy<T extends object>(
     target: T,
     releaseList: Array<() => void>,
     /** Given for the two link pipeline channels, so an agent's opens carry its request. */
-    sessionRequest: () => SessionPrivacyRequest,
+    sourceRequest: () => SourceSessionRequest,
     scriptCaller: "agent" | "board" | undefined,
 ): T {
     return new Proxy(target, {
@@ -80,12 +81,12 @@ function createEventsProxy<T extends object>(
                         value as EventChannel<{ handled?: boolean }>,
                         releaseList,
                         prop === "openRawLink",
-                        prop === "openRawLink" || prop === "openLink" ? sessionRequest : undefined,
+                        prop === "openRawLink" || prop === "openLink" ? sourceRequest : undefined,
                         prop === "openRawLink" || prop === "openLink" ? scriptCaller : undefined,
                     );
                 }
                 // Namespace object — recurse
-                return createEventsProxy(value as object, releaseList, sessionRequest, scriptCaller);
+                return createEventsProxy(value as object, releaseList, sourceRequest, scriptCaller);
             }
             return value;
         },
@@ -95,7 +96,7 @@ function createEventsProxy<T extends object>(
 /** `app.capabilities` for an agent: every `invoke` carries the caller's "session only" request. */
 function agentCapabilitiesView(
     capabilities: typeof app.capabilities,
-    sessionRequest: () => SessionPrivacyRequest,
+    sourceRequest: () => SourceSessionRequest,
 ): typeof app.capabilities {
     return new Proxy({} as typeof app.capabilities, {
         get: (_target, property) => {
@@ -105,7 +106,7 @@ function agentCapabilitiesView(
             if (typeof value !== "function") return value;
             if (property !== "invoke") return value.bind(capabilities);
             return (id: string, payload: unknown, opts?: object) =>
-                value.call(capabilities, id, payload, { ...opts, sessionOnly: sessionRequest() });
+                value.call(capabilities, id, payload, { ...opts, sourceSession: sourceRequest() });
         },
     });
 }
@@ -138,16 +139,20 @@ class AppWrapperImplementation {
         this._pages = new PageCollectionWrapper(app.pages, releaseList, callContext, contextPage?.id);
         const agentCaller = isAgentCaller(callContext.origin);
         for (const { key } of appServiceDescriptors) {
-            if (key === "fs" || key === "window" || key === "capabilities") continue;
+            if (key === "fs" || key === "window" || key === "capabilities" || key === "ui") continue;
             Object.defineProperty(this, key, {
                 get: () => app[key],
             });
         }
         Object.defineProperty(this, "fs", { get: () => this.getFsFacade() });
+        let scriptUi: typeof app.ui | undefined;
+        Object.defineProperty(this, "ui", {
+            get: () => scriptUi ??= scriptUiView(callContext.origin, contextPage?.id),
+        });
         let agentCapabilities: typeof app.capabilities | undefined;
         Object.defineProperty(this, "capabilities", {
             get: () => agentCaller
-                ? agentCapabilities ??= agentCapabilitiesView(app.capabilities, () => this._pages.sessionRequest)
+                ? agentCapabilities ??= agentCapabilitiesView(app.capabilities, () => this._pages.sourceRequest)
                 : app.capabilities,
         });
         // An agent caller gets the window view whose `screen` refuses while a visible page is private.
@@ -188,7 +193,7 @@ class AppWrapperImplementation {
             const scriptCaller = isAgentCaller(this.callerOrigin)
                 ? this.callerOrigin as "agent" | "board"
                 : undefined;
-            this._events = createEventsProxy(app.events, this.releaseList, () => this._pages.sessionRequest, scriptCaller);
+            this._events = createEventsProxy(app.events, this.releaseList, () => this._pages.sourceRequest, scriptCaller);
         }
         return this._events;
     }
@@ -227,7 +232,7 @@ class AppWrapperImplementation {
     fetch = app.fetch;
 
     openRawLink = (href: string, options?: { editor?: string }): Promise<void> =>
-        app.openRawLink(href, { editor: options?.editor, sessionOnly: this._pages.sessionRequest });
+        app.openRawLink(href, { editor: options?.editor, sourceSession: this._pages.sourceRequest });
 
     runAsync = async <TData, TProxy, TResult>(
         fn: (data: TData, proxy: TProxy) => Promise<TResult>,

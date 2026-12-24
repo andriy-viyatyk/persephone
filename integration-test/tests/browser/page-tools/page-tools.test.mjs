@@ -239,6 +239,38 @@ export default [
         }
     }),
 
+    // US-2587: no page can recognise Persephone by a Cinema mode attribute.
+    test("a page cannot see that Cinema mode runs", async (ctx) => {
+        const page = await openBrowserPage(ctx, fixturePage(ctx, "page-tools", "cinema.html"));
+        try {
+            await page.editor.waitFor({ selector: "video[data-cinema-attached]", timeout: 10000 });
+            const names = await page.editor.evaluate(`() => Array.from(document.documentElement.attributes, (item) => item.name)`);
+            ctx.expect(names.filter((name) => name.includes("persephone"))).toEqual([]);
+        } finally {
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    // US-2587: the parent still sees that a same-origin child runs Cinema mode itself, so there is one button.
+    test("a video in a same-origin frame gets one cinema button", async (ctx) => {
+        const url = fixturePage(ctx, "page-tools", "cinema-frames.html?child=cinema-video-frame.html").replace("127.0.0.1", "localhost");
+        const page = await openBrowserPage(ctx, url);
+        try {
+            await page.editor.waitFor({ selector: "#child" });
+            const buttons = await ctx.waitFor((active) => active.app.pages[page.id].editor.evaluate(`() => {
+                const child = document.querySelector("#child").contentDocument;
+                const video = child?.querySelector("video");
+                if (!video || !child.defaultView) return 0;
+                const rect = video.getBoundingClientRect();
+                video.dispatchEvent(new child.defaultView.MouseEvent("mousemove", { bubbles: true, clientX: rect.left + 20, clientY: rect.top + 20 }));
+                return document.querySelectorAll('div[title="Cinema Mode"]').length + child.querySelectorAll('div[title="Cinema Mode"]').length;
+            }`), (count) => count > 0, { message: "a cinema button appears", timeout: 10000 });
+            ctx.expect(buttons).toBe(1);
+        } finally {
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
     test("a frame cannot start cinema mode by a window message", async (ctx) => {
         const page = await openBrowserPage(ctx, fixturePage(ctx, "page-tools", "cinema-frames.html?child=cinema-forge-frame.html"));
         try {

@@ -6,6 +6,7 @@
   <button id="request-then-replace" type="button">Request, then replace the address</button>
   <button id="request" type="button">Request</button>
   <a id="leave" href="notifications.html">leave</a>
+  <a id="download" href="/download?name=keep.txt">download</a>
   <script>
     const request = () => {
       Notification.requestPermission().then((result) => { document.querySelector("#permission-result").textContent = result; });

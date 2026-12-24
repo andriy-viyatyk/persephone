@@ -13,6 +13,7 @@ import { resolveBoardFileIcons } from "../board-file-icons";
 import { BoardFrameSession, type BoardFrameStamp } from "./BoardFrameSession";
 import { BoardFrameEndpoint } from "./BoardFrameEndpoint";
 import { BoardEditsFlush } from "./board-edits-flush";
+import { editorRaiser } from "../../../api/dialogs/agent-visibility";
 
 export class ContentHostBridge {
     private unsubscribe: (() => void) | undefined;
@@ -45,7 +46,7 @@ export class ContentHostBridge {
                 || token !== this.session.hostedPathToken) return NO_REPLY;
             return path;
         } catch (error: unknown) {
-            if (isProviderResolutionError(error)) ui.notify(errMessage(error), "error");
+            if (isProviderResolutionError(error)) ui.notify(errMessage(error), "error", undefined, editorRaiser(this.model));
             throw error;
         }
     }

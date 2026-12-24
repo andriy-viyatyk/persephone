@@ -503,6 +503,7 @@ registerProvider("http", (config) => new HttpProvider(
         headers: config.headers as Record<string, string> | undefined,
         body: config.body as string | undefined,
         sessionHandle: config.sessionHandle as string | undefined,
+        viaSession: config.viaSession === true,
         boardNetworkPolicy: config.boardNetworkPolicy as import("../../shared/board/board-grant").BoardNetworkPolicy | undefined,
     },
 ), { origin: "platform" });

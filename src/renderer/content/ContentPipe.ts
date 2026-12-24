@@ -4,6 +4,7 @@ import type { ITransformer } from "../api/types/io.transformer";
 import { createProviderFromDescriptor, createTransformerFromDescriptor } from "./registry";
 import { decodeBuffer, encodeString, rememberedEncoding, type DecodedText } from "../core/utils/text-encoding";
 import { FileProvider } from "./providers/FileProvider";
+import { HttpProvider } from "./providers/HttpProvider";
 import { ArchiveTransformer } from "./transformers/ArchiveTransformer";
 import { buildArchivePath } from "../core/utils/file-path";
 import { ArchiveEntryProvider } from "./providers/ArchiveEntryProvider";
@@ -272,7 +273,8 @@ export class ContentPipe implements IContentPipe {
     }
 
     clone(options?: { encoding?: string; remembered?: boolean }): IContentPipe {
-        const provider = createProviderFromDescriptor(this.provider.toDescriptor());
+        const provider = this.provider instanceof HttpProvider
+            ? this.provider.clone() : createProviderFromDescriptor(this.provider.toDescriptor());
         const transformers = this._transformers.map((t) => t.clone());
         const copy = new ContentPipe(provider, transformers, options?.encoding ?? this._encoding);
         copy.encodingAsked = options?.encoding === undefined ? this.encodingAsked : !options.remembered;

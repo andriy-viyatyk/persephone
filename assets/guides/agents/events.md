@@ -53,7 +53,7 @@ also records `notify(text)` from a trusted board or a participating page. Remote
 board-written or page-written and shown with an attribution suffix. Text written by Persephone has
 no remote attribution. Error and warning toast notifications are also added to the feed, so an
 agent can notice failures without first asking for the alert list; informational and success toasts
-are not added.
+are not added. A notification of the user's private page is recorded without its text.
 
 Desktop session transitions are recorded once in each renderer window's event history when the
 desktop session delivers lock events. A lock

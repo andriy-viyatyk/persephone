@@ -10,6 +10,7 @@ import { shell } from "../../api/shell";
 import { ui } from "../../api/ui";
 import { t } from "../../../shared/i18n/t";
 import { DisposableStore } from "../../../shared/disposable-store";
+import type { DialogRaiser } from "../../api/dialogs/agent-visibility";
 
 export class BrowserBookmarks {
     readonly textFileHost: TextFileModel;
@@ -48,19 +49,21 @@ export class BrowserBookmarks {
      * Initialize bookmarks: restore host, handle encryption, adopt host into LinkEditor.
      * @param options.silent When true, skip password dialog for encrypted files (return false instead).
      */
-    async init(options?: { silent?: boolean }): Promise<boolean> {
+    async init(options?: { silent?: boolean; raiser?: DialogRaiser }): Promise<boolean> {
         await this.textFileHost.restore();
         // An unread file is not an empty collection: none is made, so nothing can be saved over it.
         const unread = this.textFileHost.loadError;
         if (unread) {
-            if (!options?.silent) ui.notify(t("editors.bookmarksUnreadable", { error: unread.message }), "warning");
+            if (!options?.silent) {
+                ui.notify(t("editors.bookmarksUnreadable", { error: unread.message }), "warning", undefined, options?.raiser);
+            }
             return false;
         }
 
         // If the bookmarks file is encrypted, prompt for password (unless silent)
         if (shell.encryption.isEncrypted(this.textFileHost.state.get().content || "")) {
             if (options?.silent) return false; // silent mode — don't prompt
-            const password = await ui.password({ mode: "decrypt" });
+            const password = await ui.password({ mode: "decrypt" }, options?.raiser);
             if (!password) return false; // user cancelled
             const ok = await this.textFileHost.decrypt(password);
             if (!ok) return false; // wrong password

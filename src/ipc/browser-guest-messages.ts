@@ -13,6 +13,8 @@ export const BrowserGuestMessageChannel = {
     pointerLock: "pointer-lock",
     /** A trusted native notification click occurred in this guest document. */
     notificationClick: "notification-click",
+    /** The document asked for protected media that its permissions policy refused. */
+    protectedMediaRefused: "protected-media-refused",
 } as const;
 
 /** Longest page title the host keeps (tab label, restore data, agent tools); longer titles are cut. */
@@ -43,7 +45,8 @@ export type GuestMessage =
     | { channel: typeof BrowserGuestMessageChannel.translationUnits; payload: TranslationUnitsMessage }
     | { channel: typeof BrowserGuestMessageChannel.translationReady; payload: { scope: TranslationFrameScope } }
     | { channel: typeof BrowserGuestMessageChannel.pointerLock; payload: { locked: boolean } }
-    | { channel: typeof BrowserGuestMessageChannel.notificationClick };
+    | { channel: typeof BrowserGuestMessageChannel.notificationClick }
+    | { channel: typeof BrowserGuestMessageChannel.protectedMediaRefused };
 
 export interface GuestMessageTransport {
     sendToHost(channel: string, ...args: unknown[]): void;
@@ -53,7 +56,8 @@ export function sendToHost(transport: GuestMessageTransport, msg: GuestMessage):
     if (msg.channel === BrowserGuestMessageChannel.pointerDown
         || msg.channel === BrowserGuestMessageChannel.showFindBar
         || msg.channel === BrowserGuestMessageChannel.hideFindBar
-        || msg.channel === BrowserGuestMessageChannel.notificationClick) {
+        || msg.channel === BrowserGuestMessageChannel.notificationClick
+        || msg.channel === BrowserGuestMessageChannel.protectedMediaRefused) {
         transport.sendToHost(msg.channel);
     } else {
         transport.sendToHost(msg.channel, msg.payload);
@@ -77,6 +81,8 @@ export function parseGuestMessage(channel: string, args: unknown[]): GuestMessag
         case BrowserGuestMessageChannel.hideFindBar:
             return { channel };
         case BrowserGuestMessageChannel.notificationClick:
+            return { channel };
+        case BrowserGuestMessageChannel.protectedMediaRefused:
             return { channel };
         case BrowserGuestMessageChannel.clickedImages:
             return Array.isArray(payload) && payload.length ? { channel, payload: payload as string[] } : undefined;

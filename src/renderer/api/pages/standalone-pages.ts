@@ -3,9 +3,8 @@ import { t } from "../../../shared/i18n/t";
 import type { EditorView } from "../../../shared/types";
 import { editorRegistry } from "../../editors/base/editorRegistry";
 import { ensureClipboardPanel, openClipboardPanel } from "../../editors/explorer/page-explorer";
-import { newTextFileModel } from "../../editors/content-host/TextFileModel";
 import { guard } from "../../core/utils/guard";
-import { createEditorFromContentHost } from "../../editors/editor-factory";
+import { newTextPageEditor } from "../../editors/editor-factory";
 import type { PagesModel } from "./PagesModel";
 import type { PageModel } from "./PageModel";
 import { ABOUT_PAGE_ID } from "../../editors/about/about-page-id";
@@ -83,7 +82,7 @@ export class StandalonePages {
                     await clipboard.restore();
                     page.ensureSecondaryViewsModel();
                     page.expandPanel("clipboard");
-                    return model.lifecycle.addPage(null, page, undefined, { sessionOnly: false });
+                    return model.lifecycle.addPage(null, page, undefined, { sourceSession: false });
                 },
             },
             afterShow: (page) => {
@@ -122,20 +121,18 @@ export class StandalonePages {
             return existing;
         }
 
-        const editorModel = newTextFileModel("");
-        editorModel.state.update((state) => {
-            state.id = id;
-            state.title = build.title;
-            state.language = build.language;
-            state.editor = editorRegistry.validateForLanguage(
-                build.editorId,
-                build.language,
-            ) as EditorView;
+        const { editor } = newTextPageEditor({
+            state: (state) => {
+                state.id = id;
+                state.title = build.title;
+                state.language = build.language;
+                state.editor = editorRegistry.validateForLanguage(
+                    build.editorId,
+                    build.language,
+                ) as EditorView;
+            },
         });
-        editorModel.restore();
-        return this.model.lifecycle.addPage(
-            createEditorFromContentHost(editorModel), this.createPage(id), undefined, { sessionOnly: false },
-        );
+        return this.model.lifecycle.addPage(editor, this.createPage(id), undefined, { sourceSession: false });
     }
 
     async show(
@@ -158,7 +155,7 @@ export class StandalonePages {
                     if (entry.build.kind === "custom") return entry.build.build(this.model);
                     const editor = await editorRegistry.createEditor(entry.build.editorId);
                     return this.model.lifecycle.addPage(
-                        editor, this.createPage(isVideoPlayer ? undefined : entry.id), undefined, { sessionOnly: false },
+                        editor, this.createPage(isVideoPlayer ? undefined : entry.id), undefined, { sourceSession: false },
                     );
                 },
             );

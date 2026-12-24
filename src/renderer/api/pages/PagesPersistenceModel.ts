@@ -21,19 +21,24 @@ import { editorCache } from "../editor-cache";
 import { PageModel } from "./PageModel";
 import { RecoveryPlaceholder } from "./RecoveryPlaceholder";
 import { normalizePageDescriptor, normalizePinSide } from "./descriptor-migrations";
+import { parseSourceSession, type SourceSession } from "../../../shared/source-session";
 
 type PageRestoreOptions = { seedSecondaryViewsWidth?: boolean };
 
 type RestoreAttempt = { kind: "restored"; page: PageModel } | { kind: "invalid" } | { kind: "failed"; error: unknown };
 
-/** A page opened out of a private page (`sessionOnly`), or one holding a session-only editor (an incognito or Tor
+/** A page opened out of a private page (`sourceSession.privacy`), or one holding a session-only editor (an incognito or Tor
  *  browser), never reaches the window-state file and is dropped from one written by an older build, so private
  *  pages do not survive a restart. Private browser pages can still be dragged to another window or duplicated
  *  through the in-memory descriptor; a page with the flag cannot. */
 const isPersistedPage = (descriptor: PageDescriptor): boolean =>
     // Tolerant of a malformed file entry: the per-page restore reports those.
-    !descriptor?.sessionOnly
+    !(parseSourceSession(descriptor?.sourceSession)?.privacy || descriptor?.sessionOnly)
     && !(Array.isArray(descriptor?.editors) && descriptor.editors.some((editor) => !!editor && editorRegistry.isSessionOnly(editor)));
+
+/** What a stored or moved page inherited; `sessionOnly` is the field of an older build. */
+const descriptorSource = (descriptor: PageDescriptor): SourceSession | undefined => parseSourceSession(
+    descriptor.sourceSession ?? (descriptor.sessionOnly ? { privacy: descriptor.sessionOnly } : undefined));
 
 /** A locked session file is worth a longer wait at start than other data: without it the window opens empty. */
 const SESSION_READ_RETRIES = 4;
@@ -169,6 +174,8 @@ export class PagesPersistenceModel {
     ): PageModel => {
         const page = new PageModel(descriptor.id);
         page.pinSide = normalizePinSide(descriptor);
+        // The placeholder keeps the descriptor, but must not look unmarked.
+        page.markSource(descriptorSource(descriptor));
         const main = descriptor.editors.find((editor) => editor.id === descriptor.mainEditorId);
         const candidate = main?.host?.state.title ?? main?.state.title;
         const title = typeof candidate === "string" && candidate ? candidate : t("editors.restoreFailedTitle");
@@ -229,7 +236,7 @@ export class PagesPersistenceModel {
             seedSecondaryViewsWidth: options.seedSecondaryViewsWidth ?? false,
         });
         page.pinSide = normalizePinSide(desc);
-        if (desc.sessionOnly) page.markSessionOnly(desc.sessionOnly);
+        page.markSource(descriptorSource(desc));
         // Pixel sizes only; a value of 1 or less is a fraction saved by an earlier build and is dropped.
         const popoverSize = desc.popoverSize;
         page.popoverSize = popoverSize

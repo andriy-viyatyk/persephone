@@ -372,6 +372,8 @@ deadline on provider reads.
 | `GuideProvider` | `guide` | No | No | Read-only access to application-shipped Markdown guides through `persephone-guide://`; strips front matter and returns UTF-8 body bytes. |
 | `ProxyProvider` | board-declared type | Depends on service | Service-defined | Renderer-side delegate to a trusted board's module service over that window's optional `MessagePort` lease. Whole-resource fallback reads and writes are bounded by the buffered payload limit; providers may also expose ranged reads. Provider-operation deadlines and control-request classification are defined by the renderer policy. |
 
+A source that was opened through a session (a `session-src` handle) is never fetched without one.
+
 All providers implement `toDescriptor()` for serialization and `sourceUrl` for display/identity. `FileProvider.stat()` answers `exists: false` only when the file is really not there; a locked or denied file, or a drive or share that is away, throws. `HttpProvider` builds request headers at call time so its default `CONTENT_USER_AGENT` is not written into the descriptor; an explicitly supplied User-Agent, including one with different casing, wins. `nodeFetch` remains header-neutral because REST requests must send exactly the headers the user supplied. `GuideProvider` is the intentional encoding exception: its packaged corpus has a known UTF-8 encoding, so it decodes the source to remove front matter before returning body bytes.
 
 ## Board stream-host delivery

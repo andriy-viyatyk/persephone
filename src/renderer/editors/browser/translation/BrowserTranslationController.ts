@@ -7,6 +7,7 @@ import { TOneState } from "../../../core/state/state";
 import { getTextTranslationProvider, type TranslationDetection, type TranslationOperation } from "../../../api/translation/TextTranslationProvider";
 import { downloadTranslationRoute, findTranslationRoute, languageDisplayName, resolveAppLocaleTarget, resolveModelLanguage } from "../../../api/translation/TranslationWorkflow";
 import { BrowserPageTranslationController, type BrowserPageTranslationState } from "./BrowserPageTranslationController";
+import { editorRaiser } from "../../../api/dialogs/agent-visibility";
 
 // Browser detection bounds: the provider caps a detection sample at 4,096 code points.
 // Detection runs on whatever rendered text the page has, up to the provider limit; short samples report low confidence.
@@ -48,6 +49,7 @@ export class BrowserTranslationController {
         this.editor = editor;
         editor.webview.guestDetached.subscribe((tabId) => this.releaseGuest(tabId));
         editor.tabReleased.subscribe((tabId) => this.onTabReleased(tabId));
+        editor.documentLeft.subscribe((tabId) => this.onNavigation(tabId));
         void this.refreshAvailability();
     }
 
@@ -112,21 +114,12 @@ export class BrowserTranslationController {
         await this.activate(tabId, from);
     };
 
-    /** A cross-document navigation invalidates operations and leaves the new document untranslated. */
-    public onPageNavigation = (tabId: string): void => {
+    /** The document is gone: cancel its operations; the new document is left untranslated. */
+    private onNavigation(tabId: string): void {
+        void this.pageControllers.get(tabId)?.stop(true);
         this.invalidate(tabId);
         this.updateTab(tabId, { ...INITIAL_TAB_STATE, available: !!this.providerId });
-    };
-
-    public onNavigation = (tabId: string): void => {
-        void this.pageControllers.get(tabId)?.stop(true);
-        this.onPageNavigation(tabId);
-    };
-
-    public onReloadStart = (tabId: string): void => {
-        void this.pageControllers.get(tabId)?.stop();
-        this.onPageNavigation(tabId);
-    };
+    }
 
     /** The tab is gone for good: cancel its work and drop every per-tab record. */
     private onTabReleased(tabId: string): void {
@@ -159,19 +152,21 @@ export class BrowserTranslationController {
     }
 
     private async activate(tabId: string, correctedFrom?: string): Promise<void> {
+        if (this.editor.findTab(tabId)?.crashed) return;
         this.invalidate(tabId);
         const generation = (this.generations.get(tabId) ?? 0) + 1;
         this.generations.set(tabId, generation);
         const scope = `browser-translate-ui:${tabId}:${generation}`;
         this.scopes.set(tabId, scope);
         this.updateTab(tabId, { active: false, error: undefined });
+        const raiser = editorRaiser(this.editor);
         try {
             const providers = await this.provider.list();
             if (!this.isCurrent(tabId, generation)) return;
             const providerId = providers[0]?.provider;
             this.providerId = providerId;
             this.updateTab(tabId, { available: !!providerId });
-            if (!providerId) { void ui.notify(t("translation.noProvider"), "warning"); return; }
+            if (!providerId) { void ui.notify(t("translation.noProvider"), "warning", undefined, raiser); return; }
 
             const descriptionOperation = this.provider.describe(providerId, scope);
             this.operations.set(tabId, descriptionOperation as TranslationOperation<unknown>);
@@ -202,13 +197,13 @@ export class BrowserTranslationController {
             const to = targetSetting === "app" ? resolveAppLocaleTarget(getActiveLocale(), description) : targetSetting;
             if (from === to) {
                 this.updateTab(tabId, { from, to, candidates, active: false });
-                void ui.notify(t("translation.alreadyInLanguage", { language: languageDisplayName(to) }), "info");
+                void ui.notify(t("translation.alreadyInLanguage", { language: languageDisplayName(to) }), "info", undefined, raiser);
                 return;
             }
             const route = findTranslationRoute(description.pairs, from, to);
             if (!route) {
                 this.updateTab(tabId, { from, to, candidates, active: false });
-                void ui.notify(t("translation.noRoute"), "warning");
+                void ui.notify(t("translation.noRoute"), "warning", undefined, raiser);
                 return;
             }
             if (!route.installed) {
@@ -217,6 +212,7 @@ export class BrowserTranslationController {
                     (progress) => this.updateTab(tabId, { progress: progress.text }),
                     (operation) => this.operations.set(tabId, operation),
                     () => !this.isCurrent(tabId, generation),
+                    raiser,
                 );
                 if (!downloaded || !this.isCurrent(tabId, generation)) {
                     if (this.isCurrent(tabId, generation)) this.updateTab(tabId, { progress: undefined });
@@ -231,7 +227,7 @@ export class BrowserTranslationController {
             if (!this.isCurrent(tabId, generation)) return;
             const message = errMessage(error);
             this.updateTab(tabId, { active: false, error: message, progress: undefined });
-            void ui.notify(t("translation.operationFailed", { message }), "error");
+            void ui.notify(t("translation.operationFailed", { message }), "error", undefined, raiser);
             await this.pageController(tabId).stop();
             await this.refreshAvailability();
         } finally {

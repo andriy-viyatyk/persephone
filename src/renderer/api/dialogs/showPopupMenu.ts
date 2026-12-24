@@ -4,6 +4,7 @@ import type { MenuItem } from "../../uikit/Menu";
 import { CopyIcon, CursorIcon, EmptyIcon } from "../../theme/icons";
 import { TComponentState } from "../../core/state/state";
 import { toClipboard } from "../clipboard";
+import type { DialogRaiser } from "./agent-visibility";
 import { api } from "../../../ipc/renderer/api";
 import { t } from "../../../shared/i18n/t";
 
@@ -135,6 +136,8 @@ export interface ShowAppPopupMenuOptions {
     skipDefaults?: boolean;
     /** Recheck a caller's document after asynchronous menu preparation. */
     isCurrent?: () => boolean;
+    /** The page whose content the items show; default: the page in front. */
+    raiser?: DialogRaiser;
 }
 
 /** Close any currently open app popup menu. */
@@ -203,5 +206,6 @@ export const showAppPopupMenu = async (
     await showPopper<void>({
         viewId: showAppPopupMenuId,
         model,
+        raiser: options?.raiser,
     });
 };

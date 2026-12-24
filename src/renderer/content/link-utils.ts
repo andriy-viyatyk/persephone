@@ -58,6 +58,11 @@ export function isRemoteFileUrl(raw: string): boolean {
     }
 }
 
+/** A share, or a `file:` URL with a host: reading it leaves the machine over the direct connection. */
+export function isRemoteSource(raw: string): boolean {
+    return isRemoteFileUrl(raw) || /^[\\/]{2}/.test(raw);
+}
+
 /**
  * Convert a local file path to a `file://` URL, leaving values that already
  * carry a scheme (`http://`, `file://`, `data:`, …) untouched. A browser

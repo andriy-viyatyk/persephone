@@ -22,7 +22,7 @@ export function registerTreeContextMenuHandlers(): void {
         if (!item.href.startsWith("http://") && !item.href.startsWith("https://")) return;
 
         const { appendLinkOpenMenuItems } = await import("../../editors/shared/link-open-menu");
-        appendLinkOpenMenuItems(event.items, item.href, { startGroup: true });
+        appendLinkOpenMenuItems(event.items, item.href, { startGroup: true, sourceSession: event.sourceSession });
     });
 
     // "Open in RestClient" — for HTTP URLs and cURL links
@@ -41,7 +41,7 @@ export function registerTreeContextMenuHandlers(): void {
             label: t("menus.openInRestClient"),
             onClick: () =>
                 app.events.openRawLink.sendAsync(
-                    createLinkData(href, { target: "http.request.open" }),
+                    createLinkData(href, { target: "http.request.open", sourceSession: event.sourceSession }),
                 ),
         });
     });

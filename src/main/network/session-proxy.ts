@@ -19,6 +19,9 @@ const GEO_URLS = [
     "https://freeipapi.com/api/json",
 ];
 
+/** Nothing can listen on port 0: every request fails, none goes direct. */
+export const DEAD_PROXY_RULES = "socks5://127.0.0.1:0";
+
 /**
  * Removes Chromium's implicit rule that sends loopback and link-local destinations direct, so a page cannot reach the
  * own machine around the proxy. Tor passes it. Proxied profiles and Incognito pass "" and keep the exception, which

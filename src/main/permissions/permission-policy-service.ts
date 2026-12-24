@@ -16,12 +16,13 @@ import {
 } from "../media/media-grants";
 import {
     EXTERNAL_SCHEMES,
-    PROMPTABLE,
     normalizeOrigin,
     sitePermissionStore,
     type BrowserPermissionKey,
     type PermissionDecision,
 } from "./site-permission-store";
+import { offeredPermissionKeys, webPermissionRule } from "./web-permission-rules";
+import { webSessionKind } from "../browser/session-partitions";
 
 export interface PermissionPromptData {
     requestId: string;
@@ -33,8 +34,10 @@ export interface PermissionPromptData {
 }
 /** Shows the bar; returns how to take it down when main settles the request itself, or undefined if it cannot show. */
 export type PermissionPromptHandler = (webContents: WebContents, data: PermissionPromptData) => (() => void) | undefined;
-type PermissionRequest = Parameters<Session["setPermissionRequestHandler"]>[0] extends (wc: WebContents, permission: infer P, cb: (allowed: boolean) => void, details: infer D) => void ? { webContents: WebContents; permission: P; details: D; callback: (allowed: boolean) => void } : never;
-type PermissionCheck = Parameters<Session["setPermissionCheckHandler"]>[0] extends (wc: WebContents | null, permission: infer P, origin: string, details: infer D) => boolean ? { webContents: WebContents | null; permission: P; details: D; origin: string } : never;
+type RequestHandler = NonNullable<Parameters<Session["setPermissionRequestHandler"]>[0]>;
+type CheckHandler = NonNullable<Parameters<Session["setPermissionCheckHandler"]>[0]>;
+interface PermissionRequest { webContents: WebContents; permission: Parameters<RequestHandler>[1]; details: Parameters<RequestHandler>[3]; callback: (allowed: boolean) => void }
+interface PermissionCheck { webContents: WebContents | null; permission: Parameters<CheckHandler>[1]; origin: string; details: Parameters<CheckHandler>[3] }
 
 const APP_ALLOW = new Set(["clipboard-read", "clipboard-sanitized-write", "fullscreen", "pointerLock"]);
 const installedSessions = new WeakSet<Session>();
@@ -63,7 +66,11 @@ function requesterIsTopOrigin(details: Electron.PermissionRequest, top: string):
     return details.isMainFrame === true || normalizeOrigin(details.requestingUrl) === top;
 }
 
-function requestKeys(permission: string, details: Electron.PermissionRequest): BrowserPermissionKey[] | undefined {
+function requestKeys(
+    permission: string,
+    details: Electron.PermissionRequest,
+    offered: ReadonlySet<BrowserPermissionKey>,
+): BrowserPermissionKey[] | undefined {
     if (permission === "media") {
         const media = details as Electron.MediaAccessPermissionRequest;
         const keys: BrowserPermissionKey[] = [];
@@ -78,7 +85,7 @@ function requestKeys(permission: string, details: Electron.PermissionRequest): B
             return EXTERNAL_SCHEMES.has(scheme) ? [`openExternal:${scheme}`] : undefined;
         } catch { return undefined; }
     }
-    return PROMPTABLE.has(permission as BrowserPermissionKey) ? [permission as BrowserPermissionKey] : undefined;
+    return offered.has(permission as BrowserPermissionKey) ? [permission as BrowserPermissionKey] : undefined;
 }
 
 function requesterOrigin(value: string | undefined): string | undefined {
@@ -161,8 +168,9 @@ function handleCheck(ses: Session, request: PermissionCheck): boolean {
         top = normalizeOrigin(details.embeddingOrigin) ?? normalizeOrigin(origin);
     }
     if (!top) return false;
-    if (permission === "fileSystem" || permission === "storage-access" || permission === "top-level-storage-access" || permission === "hid" || permission === "serial" || permission === "usb" || permission === "deprecated-sync-clipboard-read") return false;
-    if (permission === "mediaKeySystem" || permission === "fullscreen" || permission === "pointerLock" || permission === "clipboard-sanitized-write") return true;
+    const rule = webPermissionRule(webSessionKind(ses), permission);
+    if (rule === "grant") return true;
+    if (rule !== "saved") return false;
     if (permission === "media") {
         const key = details.mediaType === "video" ? "camera" : details.mediaType === "audio" ? "microphone" : undefined;
         if (!key) return false;
@@ -170,7 +178,6 @@ function handleCheck(ses: Session, request: PermissionCheck): boolean {
     }
     if (permission === "openExternal") return false;
     const key = permission as BrowserPermissionKey;
-    if (!PROMPTABLE.has(key)) return false;
     // A frame uses its own origin's notification grant, never the top-level site's (as in Chrome).
     const owner = isFrameScoped(key) ? normalizeOrigin(origin) : top;
     return !!owner && sitePermissionStore.get(ses, owner, key) === "allow";
@@ -215,11 +222,13 @@ function handleRequest(ses: Session, request: PermissionRequest): void {
         return;
     }
     if (ses === fileAccessSession) { callback(false); return; }
-    if (permission === "fileSystem") { requestFileSystemAccess(ses, request); return; }
-    if (permission === "mediaKeySystem" || permission === "fullscreen" || permission === "pointerLock" || permission === "clipboard-sanitized-write") { callback(true); return; }
-    if (permission === "keyboardLock") { callback(details.isMainFrame); return; }
-    if (permission === "storage-access" || permission === "top-level-storage-access" || permission === "display-capture") { callback(false); return; }
-    const keys = requestKeys(permission as string, details as Electron.PermissionRequest);
+    const kind = webSessionKind(ses);
+    const rule = webPermissionRule(kind, permission);
+    if (rule === "grant") { callback(true); return; }
+    if (rule === "deny") { callback(false); return; }
+    if (rule === "main-frame") { callback(details.isMainFrame); return; }
+    if (rule === "file-access") { requestFileSystemAccess(ses, request); return; }
+    const keys = requestKeys(permission, details as Electron.PermissionRequest, offeredPermissionKeys(kind));
     const origin = topOriginFromRequest(webContents);
     if (!keys || !origin) { callback(false); return; }
     // A cross-origin iframe can neither prompt for nor reuse the top site's frame-scoped grant.
@@ -275,7 +284,8 @@ function installAppDisplayMedia(ses: Session): void {
             callback({});
             return;
         }
-        callback({ video: audioGrant ? audioWindowLoopbackVideo(request.frame) : request.frame, audio: "loopback" });
+        // A grant is consumed only for a live frame, so there is one here.
+        callback({ video: (audioGrant ? audioWindowLoopbackVideo(request.frame) : request.frame)!, audio: "loopback" });
     });
 }
 

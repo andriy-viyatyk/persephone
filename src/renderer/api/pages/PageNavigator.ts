@@ -7,19 +7,18 @@ import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import type { ILinkData } from "../../../shared/link-data";
 import type { IContentPipe } from "../types/io.pipe";
 import type { PageHistoryEntry } from "../../../shared/persistence";
-import { newTextFileModel } from "../../editors/content-host/TextFileModel";
 import { restoreOpenedEditor } from "../../editors/base/host-transfer";
 import { isFocusInSidebar } from "../../core/utils/focus-utils";
 import { fileIdentity, fpBasename } from "../../core/utils/file-path";
 import { isSourceMissing } from "../../content/source-presence";
-import { editorCache } from "../editor-cache";
 import { ui } from "../ui";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 import { applyOpenHints, prepareOpenedEditor, registerOpenSession } from "./open-request";
 import type { PageOpenRequest } from "./open-request";
+import { pageSourceSession } from "./page-source-session";
 import {
-    createEditorFromContentHost,
+    newTextPageEditor,
     constructEditorFromFile,
     createEditorFromFolder,
 } from "../../editors/editor-factory";
@@ -101,41 +100,33 @@ function reusableEditor(
 /** Build the new editor, falling back to an empty text page on a missing
  *  file or a build failure (with a toast either way). */
 async function buildEditor(
+    page: PageModel,
     newFilePath: string,
     options: NavigatePageToOptions | undefined,
     sessionOnly: boolean,
     signal: AbortSignal,
 ): Promise<EditorModel> {
-    /** Before the first write of a restore. */
-    const keep = (editor: { readonly id: string }): void => { if (sessionOnly) editorCache.keepInMemory(editor.id); };
     // A path that cannot be read is not missing: its editor shows the reason.
     const found = !(await isSourceMissing(newFilePath, options?.pipe));
     // A dropped navigation reports nothing: `navigatePageTo` turns this into `false`.
     signal.throwIfAborted();
     if (!found) {
         if (options?.historyMove) throw new Error("History source no longer exists.");
-        ui.notify(t("api.fileNotFound", { name: fpBasename(newFilePath) }), "error");
-        const host = newTextFileModel("");
-        host.state.update((s) => {
-            s.title = fpBasename(newFilePath);
+        ui.notify(t("api.fileNotFound", { name: fpBasename(newFilePath) }), "error", undefined, page);
+        const { editor, restored } = newTextPageEditor({
+            sessionOnly,
+            state: (s) => { s.title = fpBasename(newFilePath); },
         });
-        const editor = createEditorFromContentHost(host);
-        keep(editor);
-        await host.restore();
+        await restored;
         return editor;
     }
     if (options?.folderPath !== undefined) {
         if (!options.target) throw new Error("Folder editor link has no target editor.");
         try {
-            const editor = await createEditorFromFolder(
-                options.target,
-                options.folderPath,
-            );
-            keep(editor);
-            return editor;
+            return await createEditorFromFolder(options.target, options.folderPath, { sessionOnly });
         } catch (err) {
             signal.throwIfAborted();
-            if (!options.historyMove) ui.notify(t("api.failedToOpenFolder", { error: errMessage(err) }), "error");
+            if (!options.historyMove) ui.notify(t("api.failedToOpenFolder", { error: errMessage(err) }), "error", undefined, page);
             throw err;
         }
     }
@@ -148,9 +139,9 @@ async function buildEditor(
             {
                 forceText: !!(options?.forceTextEditor || options?.revealLine || options?.highlightText),
                 selectPreview: true,
+                sessionOnly,
             },
         );
-        keep(editor);
         // Not restored: the caller drops it.
         if (signal.aborted) return editor;
         return await restoreOpenedEditor(editor, { signal });
@@ -160,11 +151,11 @@ async function buildEditor(
         ui.notify(
             t("api.failedToOpenNamedFileWithError", { name: fpBasename(newFilePath), error: errMessage(err) }),
             "error",
+            undefined,
+            page,
         );
-        const host = newTextFileModel("");
-        const editor = createEditorFromContentHost(host);
-        keep(editor);
-        await host.restore();
+        const { editor, restored } = newTextPageEditor({ sessionOnly });
+        await restored;
         return editor;
     }
 }
@@ -238,7 +229,9 @@ async function runNavigation(
 
     /** Right before `setMainEditor`: what the page shows now is what history keeps. */
     const leave = (): PageHistoryEntry | undefined => {
-        if (options?.sessionOnly) page.markSessionOnly(options.sessionOnly);
+        // What the page held stays true of the page, whatever it shows next.
+        page.markSource(pageSourceSession(page));
+        if (options?.sourceSession) page.markSource(options.sourceSession);
         return page.history.capture(page.mainEditor);
     };
 
@@ -260,8 +253,9 @@ async function runNavigation(
     if (!(await leaveThen(page, wanted, options?.sourceLink, reuse))) return false;
     if (reused) return true;
 
-    const sessionOnly = !!(page.sessionPrivacy || options?.sessionOnly);
-    const editor = await buildEditor(newFilePath, options, sessionOnly, signal);
+    const sessionOnly = !!(pageSourceSession(page)?.privacy
+        || (options?.sourceSession && options.sourceSession.privacy));
+    const editor = await buildEditor(page, newFilePath, options, sessionOnly, signal);
     let leavingEntry: PageHistoryEntry | undefined;
     const attach = async (): Promise<void> => {
         leavingEntry = leave();
