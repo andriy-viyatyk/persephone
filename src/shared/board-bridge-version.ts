@@ -34,4 +34,8 @@
 // 1.89.0 keeps what a board says while it loads (status text, tab mute button, working state); a value that cannot be copied fails its
 // own call only; openRawLink() takes any data:image/ URL with editor "image-view"; password fields offer no Cut or Copy in the built-in
 // menu; window.persephone is unchanged.
-export const BOARD_BRIDGE_VERSION = "1.89.0";
+// 1.90.0 makes an audio@1 capture that cannot open say why (no-handler for a missing device, handler-closed for another failure,
+// permission-denied only for a refusal) and closes a raw capture whose microphone is lost; a content provider's watch is subscribed again
+// after its service restarts and the open document is read again; a board whose manifest becomes unreadable loses its watches and browser
+// sessions; a board behind a junction uses only the files and folders remembered on its own record; window.persephone is unchanged.
+export const BOARD_BRIDGE_VERSION = "1.90.0";

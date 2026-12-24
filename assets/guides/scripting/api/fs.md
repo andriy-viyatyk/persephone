@@ -74,10 +74,10 @@ const stop = app.fs.watch("C:/data", batch => {
 
 Each batch has a `changes` array. Entries have `path` and `type` (`created`, `changed`, `deleted`,
 or `moved`); a move also has `to`. A `rescan: true` batch means to re-read the watched path because
-the changes may be incomplete. An `ended` value of `error` or `revoked` is terminal. For an
-existing folder, `removed` is temporary: the watch retries the original path and sends a rescan
-after the folder returns. For a file, `removed` is terminal. Setup failures and archive or ASAR
-paths report an asynchronous `error` batch.
+the changes may be incomplete. When the watched file or folder is deleted, you get a `deleted` change
+and the watch waits: it sends a `rescan` when the path is back. A drive or network share that is away
+sends nothing until it is back. `ended` (`error` or `revoked`) is final; `error` means that the watch
+could not start (also for archive and ASAR paths).
 
 Watches are released when their script context ends. A normal script releases its watches on
 completion; an autoload script keeps them until its context is reloaded or disposed. MCP calls

@@ -102,8 +102,9 @@ export interface IFsWatchBatch {
 }
 
 export interface IFileSystem {
-    /** Watch a local path. Folder removal is temporary; error and revoked are terminal.
-     * The watch is released when its script context ends. Archive paths are unsupported. */
+    /** Watch a local path. A deleted path gives a `deleted` change and the watch waits, sending `rescan` when it
+     * is back; `ended` (`error` or `revoked`) is final. Released when its script context ends. Archive paths are
+     * unsupported. */
     watch(path: string, callback: (batch: IFsWatchBatch) => void, options?: { recursive?: boolean; debounceMs?: number }): () => void;
     // ── File I/O — simple (for scripts) ──────────────────────────────
 

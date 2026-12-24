@@ -4,7 +4,7 @@ import { FileStats } from "../../shared/types";
 import type { PathWatchBatch } from "../../ipc/api-types";
 import { subscribe } from "./path-watch";
 import { fs } from "./fs";
-import { fpRelative, isArchivePath, isAsarPath } from "../core/utils/file-path";
+import { isArchivePath, isAsarPath } from "../core/utils/file-path";
 
 function getFileStats(filePath: string): FileStats {
     try {
@@ -76,15 +76,12 @@ export class FileWatcher {
     }
 
     private onFileChange = (batch: PathWatchBatch) => {
-        if (batch.ended && !this.hasReceivedBatch) return;
-        if (!batch.ended) this.hasReceivedBatch = true;
-        if (!batch.ended && batch.changes.length === 0 && !batch.rescan) return;
+        if (batch.ended) return;
+        if (batch.changes.length === 0 && !batch.rescan) return;
         const newStat = getFileStats(this.path);
         this.stat = newStat;
         this.onChange();
     }
-
-    private hasReceivedBatch = false;
 }
 
 /**
@@ -92,19 +89,14 @@ export class FileWatcher {
  * path-watch service. Used by the Git Tree editor to auto-refresh when the repo
  * changes on disk.
  *
- * `onChange` receives the changed path relative to `dirPath` (when the platform
- * reports it; `undefined` otherwise). Callers that don't care which file changed
- * can ignore the argument. Note: the callback is debounced, so when several files
- * change inside one window the path is the LAST event's — fine for "something
- * changed, re-scan" consumers; consumers that key off the path should tolerate a
- * coalesced report.
+ * `onChange` is debounced: it says that something changed, so consumers re-scan.
  */
 export class DirectoryWatcher {
     private unWatch: () => void;
 
     constructor(
         dirPath: string,
-        onChange: (filename?: string) => void,
+        onChange: () => void,
         debounceMs = 500,
         label = "directory watcher",
     ) {
@@ -113,25 +105,8 @@ export class DirectoryWatcher {
             return;
         }
 
-        let hasReceivedBatch = false;
-        let isEnded = false;
-        let canonicalDirPath = dirPath;
-        try {
-            canonicalDirPath = nodefs.realpathSync.native(dirPath);
-        } catch {
-            // Keep the requested path; the service will report an unsupported target.
-        }
         this.unWatch = subscribe(dirPath, (batch) => {
-            if (isEnded) return;
-            if (batch.ended) {
-                isEnded = true;
-                if (hasReceivedBatch) onChange();
-                return;
-            }
-            hasReceivedBatch = true;
-            if (!batch.changes.length && !batch.rescan) return;
-            const lastPath = batch.changes.at(-1)?.path;
-            onChange(lastPath ? fpRelative(canonicalDirPath, lastPath) : undefined);
+            if (!batch.ended) onChange();
         }, { recursive: true, debounceMs, label });
     }
 

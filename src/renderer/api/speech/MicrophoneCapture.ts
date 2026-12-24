@@ -24,7 +24,8 @@ export interface MicrophoneCaptureOptions {
     onChunk: (data: ArrayBuffer, captureTimeMs: number) => void;
     onLevel: (level: number, durationMs: number) => void;
     onStatus?: (mode: AudioProcessingMode, reason: string) => void;
-    onFailed: (reason: string) => void;
+    /** `lost`: the captured track ended. */
+    onFailed: (reason: string, lost: boolean) => void;
 }
 
 export interface OpenedMicrophoneCapture {
@@ -89,7 +90,8 @@ export class MicrophoneCapture {
             const status = (mode: AudioProcessingMode, reason: string): void => {
                 reportMicrophoneStatus(mode, reason);
                 options.onStatus?.(mode, reason);
-                if (mode === "failed") options.onFailed(reason);
+                // The stream is still set here: the capture stops only after this status.
+                if (mode === "failed") options.onFailed(reason, capture?.mediaStream?.getAudioTracks()[0]?.readyState === "ended");
             };
             await capture.start({
                 stream,

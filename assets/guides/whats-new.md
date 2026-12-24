@@ -173,6 +173,16 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Board text settings no longer lose characters** while you type, and a failed save keeps your text and shows a message.
 - **Failed Browser Profiles actions and path fields in Settings show a message.**
 - **`persephone.var.show()` shows the variables editor** also when the file is already open as text.
+- **Terminals survive heavy output.** A flood of output, also while its page is away or reconnecting, no longer ends the terminals, and an agent can run commands in a reconnected one.
+- **The terminal leaves your shell alone.** Your prompt, `$?` and exit codes, the Enter key and history behave as usual, and PowerShell works under Windows' default execution policy.
+- **Terminal links and endings.** Links with their own text open and show the real address on hover, the exit message comes after the last output, and **Restart** keeps the terminal's place and folder.
+- **Watched files and folders come back.** Open files, Explorer, the script library and Git views follow a folder that was deleted and made again, or a network share that went away and returned.
+- **A damaged or locked window-size file no longer stops the start.** Persephone uses the defaults and tells you.
+- **A crashed window loads again when it is shown,** instead of staying blank.
+- **A lost microphone is reported.** Voice typing and Transcript say so, and dictation still transcribes what you said.
+- **Making Persephone the browser takes effect at once** and no longer leaves a `$null` file behind.
+- **Boards hold up less and recover more.** A slow board service stop no longer delays other boards, an open file of a board's provider notices changes again after its service restarts, and a board behind a junction uses its own remembered files and folders.
+- **For board and script authors:** bridge `1.90.0` says why an audio capture can't open and closes one that loses its microphone. `app.fs.watch` no longer ends when the path is deleted: it reports `deleted`, waits, and sends `rescan` when the path is back.
 
 ---
 

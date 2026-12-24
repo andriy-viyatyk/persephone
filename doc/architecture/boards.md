@@ -99,15 +99,18 @@ installed resources.
 
 - Remembered files and folders live on the record and end with trust. Accepting a permission change keeps the
   stored paths the dialog showed.
+- They are looked up by the `BoardRoot` key of the root that the board was opened by. Real paths only compare files.
 
 **Entry checks**
 
 - `recheckBoardAt` compares a root with the last rebuild before board code is loaded or started: a `board://`
   file request, a service start, a program or script start from a board page (every runner event), a terminal
   launch and a browser-session script. A replaced folder ends trust there; a manifest that broke or came back
-  triggers a rebuild.
+  triggers a rebuild. A root whose manifest can no longer be read also has its watches and browser sessions closed.
 - The check first waits for a running trust change, because the records change before the consumers get the new
-  snapshot. So it must not be called inside the trust queue.
+  snapshot. So it must not be called inside the trust queue. It waits until every consumer holds the new snapshot,
+  not until the processes that the old one allowed have stopped: a snapshot listener applies it before it returns,
+  and the stops finish outside the queue. A service start waits for a stop of the same board.
 - `board://` serves no file of a root that has no grant.
 
 **Owners**

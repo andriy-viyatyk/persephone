@@ -17,8 +17,8 @@
  *    `board-bridge.ts` (the board iframe has no `WebContents` of its own).
  *
  * Boards are sandboxed (no Node), so the spawn must live here in main; every
- * front-end reaches this single owner, which keeps the process registry — and
- * The shared tree-kill helper centralizes process termination.
+ * front-end reaches this single owner, which keeps the process registry and ends
+ * every process tree through one shared kill helper.
  */
 import { ChildProcessWithoutNullStreams, spawn } from "child_process";
 import path from "node:path";
@@ -438,7 +438,7 @@ export function kill(msg: RunnerKillMsg): void {
     killJob(msg.jobId, msg.signal);
 }
 
-/** Kill every in-flight child. Wired into `app.on("will-quit", …)`. */
+/** Kill every in-flight child. Run by the quit disposers (main-services.ts). */
 export function killAllCommands(): void {
     for (const job of activeJobs.values()) {
         if (job.flushTimer) clearTimeout(job.flushTimer);

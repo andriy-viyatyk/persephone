@@ -355,7 +355,7 @@ export class FileTreeProvider implements ITreeProvider {
 
     /** Turn a raw path-watch batch into the tree's relist targets, or a full rebuild. */
     private classifyWatchBatch(batch: PathWatchBatch): ClassifiedTreeWatchBatch {
-        if (batch.rescan || batch.ended || batch.changes.length > 100) return { rebuild: true };
+        if (batch.rescan || batch.changes.length > 100) return { rebuild: true };
 
         const normalize = fpNormalizeForCompare;
         const root = normalize(this.rootPath);
@@ -399,20 +399,10 @@ export class FileTreeProvider implements ITreeProvider {
     watch(callback: (batch?: ClassifiedTreeWatchBatch) => void): () => void {
         if (isArchivePath(this.sourceUrl) || isAsarPath(this.sourceUrl)) return () => {};
 
-        let hasReceivedBatch = false;
-        let isEnded = false;
         return subscribe(this.sourceUrl, (batch: PathWatchBatch) => {
-            if (isEnded) return;
-            if (batch.ended && batch.ended !== "removed") {
-                isEnded = true;
-                if (hasReceivedBatch) callback(this.classifyWatchBatch(batch));
-                return;
-            }
-            hasReceivedBatch = true;
-            if (batch.changes.length || batch.rescan || batch.ended) callback(this.classifyWatchBatch(batch));
+            if (!batch.ended) callback(this.classifyWatchBatch(batch));
         }, {
             recursive: true,
-            recoverRemoved: true,
             debounceMs: 500,
             // eslint-disable-next-line vanilla-view/no-hardcoded-ui-strings -- Diagnostic label, not user-facing text.
             label: "Explorer",

@@ -10,6 +10,22 @@ Persephone includes the Terminal board. Open it from the **+** new-page menu or 
 It opens a local shell in an editor tab, where commands and output remain visible alongside your
 other pages. You can create more tabs and choose a saved provider target from Terminal.
 
+## Tabs, links and keys
+
+**Restart** on an ended terminal opens the same shell in the same place of the list and in the folder the tab
+was opened in. A right click pastes at once, also a text of several lines. A click opens a web link. A link
+whose text differs from its address shows the real target when you point at it.
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+Shift+C | Copy the selection |
+| Ctrl+Shift+V | Paste |
+| Ctrl+Shift+T | New terminal |
+| Ctrl+Shift+PageUp / PageDown | Previous or next terminal |
+| Ctrl+Shift+F | Find |
+| Ctrl+Up / Ctrl+Down on a focused tab row | Move the tab |
+| Delete on a focused tab row | Close the terminal |
+
 ## Open Terminal here
 
 Folder menus include **Open Terminal here**. In **Settings → General → Terminal**, choose its

@@ -9,7 +9,6 @@ export type NativeDialogKind = "file" | "folder" | "messageBox";
 
 interface NativeDialogState {
     activeKinds: Map<NativeDialogKind, number>;
-    messageBoxControllers: Set<AbortController>;
     /** Open boxes whose title no agent may read (it names a private page's origin). */
     hiddenTitles: number;
 }
@@ -26,7 +25,7 @@ function beginNativeDialog(browserWindow: BrowserWindow | undefined, kind: Nativ
     if (!browserWindow) return () => undefined;
     let state = activeDialogs.get(browserWindow);
     if (!state) {
-        state = { activeKinds: new Map(), messageBoxControllers: new Set(), hiddenTitles: 0 };
+        state = { activeKinds: new Map(), hiddenTitles: 0 };
         activeDialogs.set(browserWindow, state);
         browserWindow.once("closed", () => {
             activeDialogs.delete(browserWindow);
@@ -44,7 +43,7 @@ function beginNativeDialog(browserWindow: BrowserWindow | undefined, kind: Nativ
         const count = currentState.activeKinds.get(kind) ?? 0;
         if (count <= 1) currentState.activeKinds.delete(kind);
         else currentState.activeKinds.set(kind, count - 1);
-        if (currentState.activeKinds.size === 0 && currentState.messageBoxControllers.size === 0) {
+        if (currentState.activeKinds.size === 0) {
             activeDialogs.delete(browserWindow);
         }
     };
@@ -59,19 +58,6 @@ export async function withNativeDialog<T>(
     const end = beginNativeDialog(browserWindow, kind, options?.hideTitle);
     try {
         return await operation();
-    } finally {
-        end();
-    }
-}
-
-export function withNativeDialogSync<T>(
-    browserWindow: BrowserWindow | undefined,
-    kind: NativeDialogKind,
-    operation: () => T,
-): T {
-    const end = beginNativeDialog(browserWindow, kind);
-    try {
-        return operation();
     } finally {
         end();
     }
@@ -150,7 +136,6 @@ export async function getNativeDialogState(browserWindow: BrowserWindow | undefi
 
 export async function cancelNativeDialogs(browserWindow: BrowserWindow): Promise<NativeDialogCommandResult> {
     const state = activeDialogs.get(browserWindow);
-    for (const controller of state?.messageBoxControllers ?? []) controller.abort();
     if (browserWindow.isDestroyed()) return { cancelled: 0, titles: [] };
     if (!isWindows) {
         return { cancelled: 0, titles: [], reason: "Native dialog cancellation is not available on this platform." };

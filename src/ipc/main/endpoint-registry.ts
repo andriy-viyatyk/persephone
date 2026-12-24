@@ -29,7 +29,10 @@ export type BindEndpoint = <K extends keyof Api>(command: K, handler: MainApi[K]
  * instead of each owning their own `ipcMain.on` wrapper. */
 export const bindEndpoint: BindEndpoint = (command, handler, options) => {
     ipcMain.on(command, async (event, arg, commandId) => {
-        const reply = (payload: EndpointReply) => event.reply(ENDPOINT_REPLY_CHANNEL, payload);
+        const reply = (payload: EndpointReply) => {
+            // The window can close while the handler runs; `reply` would throw, also from the `catch`.
+            if (!event.sender.isDestroyed()) event.reply(ENDPOINT_REPLY_CHANNEL, payload);
+        };
         if (!guardIpcSender(event, command)) {
             reply({ id: commandId, ok: false, error: wireError(IPC_AUTHORIZATION_ERROR) });
             return;

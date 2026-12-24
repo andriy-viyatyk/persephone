@@ -22,11 +22,15 @@ export type RememberPlan = { kind: "covered" } | { kind: "declined" } | { kind: 
 /** What a path outside the file methods is used for: a link to open, or a folder to start from. */
 export type ContactUse = "link" | "location";
 
+/**
+ * Grants belong to the root the caller passed (as the user registered or opened it, compared with `BoardRoot` keys).
+ * Real paths are only used to compare files, so a board behind a junction never reads another record's grants.
+ */
 export class BoardFileAccessService {
     private readonly picks = new Map<string, PickedPath[]>();
     private readonly sourceReads = new Map<string, Set<string>>();
     private readonly deliveredSources = new Map<string, Set<string>>();
-    private trustedKeys = new Map<string, string>();
+    private trustedKeys = new Set<string>();
 
     /** Resolve and authorize a path a board asked for. Looks up the board's grant; no grant denies. */
     async authorize(boardRoot: string, requestedPath: string, intent: FileIntent): Promise<string> {
@@ -100,7 +104,7 @@ export class BoardFileAccessService {
         // The user opened something from this share, so no new computer is contacted.
         const share = shareKey(target);
         if (!share) return false;
-        const opened = [...(this.deliveredSources.get(BoardRoot.from(root).key) ?? [])];
+        const opened = [...(this.deliveredSources.get(BoardRoot.from(boardRoot).key) ?? [])];
         if (hostedPath) opened.push(comparePathKey(hostedPath));
         return opened.some((key) => shareKey(key) === share);
     }
@@ -165,42 +169,37 @@ export class BoardFileAccessService {
     async recordPickedPaths(boardRoot: string, values: string | string[] | undefined, folder: boolean): Promise<void> {
         await this.requireDialogPermission(boardRoot);
         if (values === undefined) return;
+        // Taken before the first await: parallel calls add to one list, and a list removed meanwhile is read by nobody.
+        const target = entryOf(this.picks, BoardRoot.from(boardRoot).key, (): PickedPath[] => []);
         const root = await realpathNative(boardRoot);
-        const key = BoardRoot.from(root).key;
-        const recorded = this.picks.get(key) ?? [];
+        const found: PickedPath[] = [];
         for (const value of Array.isArray(values) ? values : [values]) {
-            const resolved = await this.resolveUserPicked(root, value, folder ? "folder" : "write");
-            recorded.push({ path: resolved, folder });
+            const resolved = await this.resolveUserPicked(boardRoot, value, folder ? "folder" : "write");
+            found.push({ path: resolved, folder });
             // A share can be named in two ways (the picked one and the canonical one); the board may use both.
             const spelled = lexicalTarget(root, value);
-            if (namesAnotherComputer(spelled) && !sameSpelling(spelled, resolved)) recorded.push({ path: spelled, folder });
+            if (namesAnotherComputer(spelled) && !sameSpelling(spelled, resolved)) found.push({ path: spelled, folder });
         }
-        this.picks.set(key, recorded);
+        target.push(...found);
     }
 
-    async onTrustSnapshot(trustedRoots: readonly string[]): Promise<void> {
-        const next = new Map(trustedRoots.map((root) => [BoardRoot.from(root).key, root]));
-        const removed = [...this.trustedKeys.entries()].filter(([key]) => !next.has(key));
+    onTrustSnapshot(trustedRoots: readonly string[]): void {
+        const next = new Set(trustedRoots.map((root) => BoardRoot.from(root).key));
+        const removed = [...this.trustedKeys].filter((key) => !next.has(key));
         this.trustedKeys = next;
-        for (const [key] of removed) this.forgetKey(key);
-        await Promise.all(removed.map(async ([, root]) => {
-            const realRoot = await realpathNative(root).catch((): undefined => undefined);
-            if (realRoot) this.forgetKey(BoardRoot.from(realRoot).key);
-        }));
+        for (const key of removed) this.forgetKey(key);
     }
 
     private async isDeliveredSourceFile(boardRoot: string, requestedPath: string): Promise<string | undefined> {
-        const root = await realpathNative(boardRoot);
         const candidate = await realpathNative(requestedPath);
-        const key = BoardRoot.from(root).key;
+        const key = BoardRoot.from(boardRoot).key;
         if (!this.deliveredSources.get(key)?.has(comparePathKey(candidate))) return undefined;
         if (!(await fs.promises.stat(candidate)).isFile()) return undefined;
         return candidate;
     }
     private async isDialogPickedPath(boardRoot: string, requestedPath: string, folder: boolean): Promise<string | undefined> {
-        const root = await realpathNative(boardRoot);
         const candidate = await resolveExistingOrNewTarget(requestedPath, folder ? "folder" : "write");
-        const picks = this.picks.get(BoardRoot.from(root).key) ?? [];
+        const picks = this.picks.get(BoardRoot.from(boardRoot).key) ?? [];
         return picks.some((pick) => pick.folder === folder && comparePathKey(pick.path) === comparePathKey(candidate)) ? candidate : undefined;
     }
     private async resolve(boardRoot: string, requestedPath: string, intent: FileIntent, grant: BoardGrant): Promise<string> {
@@ -209,9 +208,9 @@ export class BoardFileAccessService {
         const target = lexicalTarget(root, requestedPath);
         await this.assertSpelling(boardRoot, root, requestedPath, target, grant, intent);
         const candidate = await resolveExistingOrNewTarget(target, intent);
-        const grants = await boardTrustService.getFileAccessGrants(root);
+        const grants = await boardTrustService.getFileAccessGrants(boardRoot);
         await this.verifyFileGrantIdentity(candidate, intent, grants.fileGrants);
-        if (!this.allowedByScope(root, candidate, grant, intent, grants)) throw BoardGrant.deny("fileSystem");
+        if (!this.allowedByScope(boardRoot, root, candidate, grant, intent, grants)) throw BoardGrant.deny("fileSystem");
         return candidate;
     }
 
@@ -219,11 +218,8 @@ export class BoardFileAccessService {
     private async spellingInScope(boardRoot: string, root: string, target: string, grant: BoardGrant,
         intent: FileIntent): Promise<boolean> {
         if (isPathInside(boardRoot, target) || isPathInside(root, target)) return true;
-        for (const grantRoot of [boardRoot, root]) {
-            const grants = await boardTrustService.getFileAccessGrants(grantRoot);
-            if (this.allowedByScope(root, target, grant, intent, grants)) return true;
-        }
-        return false;
+        const grants = await boardTrustService.getFileAccessGrants(boardRoot);
+        return this.allowedByScope(boardRoot, root, target, grant, intent, grants);
     }
 
     /** Refuse a path on another computer by its spelling, before any file system call. */
@@ -253,12 +249,13 @@ export class BoardFileAccessService {
         validateRequestedPath(requestedPath);
         const root = await realpathNative(boardRoot);
         const candidate = await resolveExistingOrNewTarget(path.isAbsolute(requestedPath) ? requestedPath : path.resolve(root, requestedPath), intent);
-        const grants = await boardTrustService.getFileAccessGrants(root);
+        const grants = await boardTrustService.getFileAccessGrants(boardRoot);
         await this.verifyFileGrantIdentity(candidate, intent, grants.fileGrants);
         return candidate;
     }
 
-    private allowedByScope(boardRoot: string, candidate: string, grant: BoardGrant, intent: FileIntent,
+    /** `boardRoot` selects the grants; `realRoot` only tells whether a file is inside the board folder. */
+    private allowedByScope(boardRoot: string, realRoot: string, candidate: string, grant: BoardGrant, intent: FileIntent,
         grants: { folderGrants: string[]; fileGrants: string[] }): boolean {
         const mode = grant.fileSystemMode();
         if (mode === "full") return true;
@@ -268,7 +265,7 @@ export class BoardFileAccessService {
             if (this.sourceReads.get(key)?.has(candidateKey) || this.deliveredSources.get(key)?.has(candidateKey)) return true;
         }
         if (mode !== "board") return false;
-        if (isPathInside(boardRoot, candidate)) return true;
+        if (isPathInside(realRoot, candidate)) return true;
         const picks = this.picks.get(BoardRoot.from(boardRoot).key) ?? [];
         if (picks.some((pick) => pick.folder ? isPathInside(pick.path, candidate) : comparePathKey(pick.path) === comparePathKey(candidate))) return true;
         if ((intent === "read" || intent === "list" || intent === "folder") && this.coversFolder(grants.folderGrants, candidate)) return true;
@@ -295,10 +292,11 @@ export class BoardFileAccessService {
         if (!Array.isArray(sourceValues) || !Array.isArray(contextValues) || sourceValues.length + contextValues.length > 5000) {
             throw new TypeError("At most 5,000 source paths may be delivered at once.");
         }
+        // Taken before the first await: parallel calls add to one set, and a set removed meanwhile is read by nobody.
+        const key = BoardRoot.from(boardRoot).key;
+        const delivered = entryOf(this.deliveredSources, key, () => new Set<string>());
+        const context = entryOf(this.sourceReads, key, () => new Set<string>());
         const root = await realpathNative(boardRoot);
-        const key = BoardRoot.from(root).key;
-        const delivered = this.deliveredSources.get(key) ?? new Set<string>();
-        const context = this.sourceReads.get(key) ?? new Set<string>();
         for (const [values, granted] of [[sourceValues, delivered], [contextValues, context]] as const) {
             for (const value of values) {
                 if (typeof value !== "string" || !path.isAbsolute(value) || /^(https?|archive):/i.test(value)) continue;
@@ -319,8 +317,6 @@ export class BoardFileAccessService {
                 } catch { /* delivered URLs, archive paths, missing files, and special files are not grants */ }
             }
         }
-        if (delivered.size) this.deliveredSources.set(key, delivered);
-        if (context.size) this.sourceReads.set(key, context);
     }
 
     private forgetKey(key: string): void {
@@ -328,6 +324,15 @@ export class BoardFileAccessService {
         this.sourceReads.delete(key);
         this.deliveredSources.delete(key);
     }
+}
+
+function entryOf<V>(map: Map<string, V>, key: string, create: () => V): V {
+    let value = map.get(key);
+    if (value === undefined) {
+        value = create();
+        map.set(key, value);
+    }
+    return value;
 }
 
 function normalizeWindowsComponents(value: string): string {

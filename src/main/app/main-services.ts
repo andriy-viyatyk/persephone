@@ -57,7 +57,7 @@ import { getAudioCaptureCount, subscribeAudioCaptureCount } from "../media/audio
 import { startPipeServer, stopPipeServer } from "./pipe-server";
 import { stopVideoStreamServer } from "../media/video-stream-server";
 import { torService } from "../network/tor-service";
-import { versionService } from "./version-service";
+import * as versionService from "./version-service";
 import { publishedBoardsService } from "../board/published-boards-service";
 import { errMessage } from "../../shared/utils";
 import { removeStaleDataTemporaries } from "../storage/data-temporaries";

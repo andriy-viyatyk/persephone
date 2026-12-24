@@ -2,6 +2,7 @@ import { el, registerAction, report, run, state, t, visibleTab } from "./board-c
 import { closeTab, fitTerminal, openDefaultTab, openShellChoice, restartTab } from "./terminal-tab.js";
 import { rememberPanelWidth, setPanelWidth } from "./page-state.js";
 import { showRestart } from "./toolbar.js";
+import { hideLinkHover } from "./link-hover.js";
 
 // Persephone's close (24-unit box) and chevron-down (16-unit box) icons.
 const CLOSE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7L7 17M7 7L17 17" fill="none" '
@@ -189,6 +190,8 @@ export function renderTabs() {
 }
 
 export function renderApp() {
+  // A tab switch gives no `leave` for a hovered link.
+  hideLinkHover();
   run("renderBinding");
   renderTabs();
   for (const tab of state.tabs) {

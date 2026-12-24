@@ -22,7 +22,16 @@ board-frame ports remain with their owning board views. The wire target is `Serv
 }`, while host-service `info.page.boardId` labels remain unchanged for providers. When the captured default input
 disappears or Windows promotes a different default microphone, `MicrophoneCapture` reopens the current default
 stream; `PcmAudioCapture` replaces the live stream without ending the Voice Typing or Transcript session. The same
-restart path refreshes Transcript's loopback reference when the default speakers change. Main's per-window
+restart path refreshes Transcript's loopback reference when the default speakers change.
+
+When no other microphone opens, `MicrophoneCapture` calls `onFailed(reason, lost)`, where `lost` means the captured
+track ended. All recorded audio has reached `onChunk` by then. Voice Typing shows one "microphone was
+disconnected" message and transcribes what was recorded as after a stop; with nothing recorded it ends. A stop by the
+user while the reopen is still running keeps the recording. Transcript shows the same message and stops, which keeps
+the last utterance. In the audio window, `CaptureSourcePool` watches the end of every source's track: a lost
+microphone closes its consumers and drops the source, computer audio reopens.
+
+Main's per-window
 `VoiceTypingController` keeps transcription and translation shortcuts and activity state so it can consume matching
 keydowns before the focused editor or embedded browser handles them. The default shortcuts are `Alt+V` and
 `Alt+Shift+V`; a configured right Ctrl tap or Shift+right Ctrl tap is recognized on key release only when no other

@@ -1,35 +1,33 @@
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
-import type { FSWatcher, Stats } from "node:fs";
+import type { FSWatcher } from "node:fs";
 import { errMessage } from "../../shared/utils";
 import { isPathInside } from "../core/utils";
 import type { PathWatchBatch, PathWatchChange, PathWatchOwner } from "../../ipc/api-types";
-import { isWindows, pathsAreCaseInsensitive } from "../../shared/platform";
-
-// Disk facts come from the real disk: Electron's patched `fs` shows an `.asar` file as a folder, keeps it open
-// after a `stat`, and throws on one that is not a valid archive.
-const originalFs = createRequire(__filename)("original-fs") as typeof fs;
+import { isWindows } from "../../shared/platform";
+import { PathWatchRecovery, type RecoveryOutcome } from "./path-watch-recovery";
+import {
+    assertLocalPath, assertWatchTarget, canonicalPath, isMissingPathError, isSymbolicLink, pathKey, probePath,
+    statFileIdentity, statOrThrow, statPath, type FileIdentity, type PathProbe,
+} from "./path-watch-paths";
+import {
+    classify, findIdentityMove, intentMatchesPath, mapMovePath, pruneRecentRenamePaths, recordRecentRenamePath,
+    type MoveIntent, type RecentRenamePaths, type WatchEventType,
+} from "./path-watch-changes";
+import {
+    getRecent, getRecentMoves, getTotals, recordBatch, recordConfirmedMove, recordRawEvent,
+} from "./path-watch-diagnostics";
 
 const DEFAULT_DEBOUNCE_MS = 300;
 const MIN_DEBOUNCE_MS = 50;
 const MAX_PENDING_PATHS = 1000;
-const MAX_DIAGNOSTIC_ENTRIES = 500;
-const MAX_DIAGNOSTIC_CHANGES = 20;
 const MAX_MOVE_INTENTS = 256;
-const MAX_RECENT_MOVES = 100;
-const MAX_RECENT_RENAME_PATHS = 256;
-const RECENT_RENAME_PATH_TTL_MS = 5_000;
 const BEGUN_MOVE_TTL_MS = 60_000;
 const COMPLETED_MOVE_TTL_MS = 5_000;
+/** A watcher that lasted this long starts the recovery delays again. */
+const RECOVERY_STABLE_MS = 10_000;
 
-type WatchEventType = "rename" | "change";
-type ChangeType = Extract<PathWatchChange, { type: "created" | "changed" | "deleted" }>["type"];
 type SubscriptionKind = "file" | "folder";
-interface FileIdentity { dev: bigint; ino: bigint }
-type RawEventRecord = { at: string; kind: "raw"; watcherRoot: string; eventType: WatchEventType; filename: string | null };
-type BatchRecord = { at: string; kind: "batch"; subscriptionId: string; changes: PathWatchChange[]; changeCount: number; rescan?: true; ended?: PathWatchBatch["ended"] };
-type DiagnosticEntry = RawEventRecord | BatchRecord;
 
 interface WatcherRecord {
     id: string;
@@ -43,26 +41,8 @@ interface WatcherRecord {
     lastEventAt: string | null;
     lastError: string | null;
     suspensionOwners: Set<string>;
-    successfulMoveIds: Set<string>;
-    recentRenamePaths: Map<string, { path: string; observedAt: number }>;
+    recentRenamePaths: RecentRenamePaths;
 }
-
-interface MoveIntent {
-    moveId: string;
-    from: string;
-    fromKey: string;
-    to: string;
-    toKey: string;
-    phase: "begun" | "completed";
-    createdAt: string;
-    expiresAt: number;
-    matchedSubscriptionIds: Set<string>;
-    suspendedWatcherIds: Set<string>;
-    confirmedPaths: Set<string>;
-    succeeded?: boolean;
-}
-
-interface RecentMove { from: string; to: string; source: "intent" | "identity"; time: string; identity?: string }
 
 interface PathWatchSubscribeOptions {
     owner: PathWatchOwner;
@@ -70,6 +50,8 @@ interface PathWatchSubscribeOptions {
     debounceMs?: number;
     label: string;
     pathFilter?: (candidatePath: string) => boolean;
+    /** A lost target ends the subscription with `ended` (the board `watch` contract) instead of waiting. */
+    endOnLoss?: boolean;
 }
 
 interface SubscriptionRecord {
@@ -77,10 +59,22 @@ interface SubscriptionRecord {
     path: string;
     key: string;
     recursive: boolean;
-    kind: SubscriptionKind;
+    /** Unknown only when the volume was away at subscribe and the watch is not recursive. */
+    kind: SubscriptionKind | undefined;
     owner: PathWatchOwner;
     label: string;
+    /** "" while the subscription waits for its target to come back. */
     watcherKey: string;
+    endOnLoss: boolean;
+    /** The target is reported or known to be missing. */
+    gone: boolean;
+    /** Raised by every loss, so a flush that was running gives up. */
+    epoch: number;
+    losses: number;
+    attachedAt: number;
+    /** Every batch of the subscription goes through this, in order. */
+    chain: Promise<void>;
+    lastError?: string;
     debounceMs: number;
     pathFilter?: (candidatePath: string) => boolean;
     onBatch: (batch: PathWatchBatch) => void;
@@ -100,21 +94,13 @@ export interface PathWatchSubscribeResult {
 let idCounter = 0;
 const watchers = new Map<string, WatcherRecord>();
 const subscriptions = new Map<string, SubscriptionRecord>();
-const diagnosticEntries: DiagnosticEntry[] = [];
 const moveIntents = new Map<string, MoveIntent>();
-const recentMoves: RecentMove[] = [];
-let totalEvents = 0;
-let totalBatches = 0;
-let totalRescans = 0;
+/** Folders that Persephone is removing, by token: nothing under them is watched again until it is over. */
+const releaseHolds = new Map<string, string>();
+const recovery = new PathWatchRecovery(recoverSubscription);
 
 function now(): string {
     return new Date().toISOString();
-}
-
-function isMissingPathError(error: unknown): boolean {
-    if (typeof error !== "object" || error === null || !("code" in error)) return false;
-    const code = (error as { code?: unknown }).code;
-    return code === "ENOENT" || code === "ENOTDIR";
 }
 
 function makeId(): string {
@@ -126,86 +112,9 @@ function moveId(): string {
     return `path-move-${Date.now()}-${++idCounter}`;
 }
 
-/** Refuses what is not a path on a local disk (URL schemes, device prefixes). */
-function assertLocalPath(input: string): void {
-    // URL schemes have two or more letters; a single letter is a Windows drive. Archive inner
-    // paths ("x.zip!inner") need no check: they do not exist on disk, so subscribe rejects them.
-    const hasWindowsDevicePrefix = isWindows && typeof input === "string" && input.startsWith("\\\\?\\");
-    if (typeof input !== "string" || input.length === 0 || hasWindowsDevicePrefix || /^(?:[a-z]{2,}:)/i.test(input)) {
-        throw new Error("Path watch supports local filesystem paths only.");
-    }
-}
-
-/** A subscription target: a local path that is not an `.asar` file or inside one. */
-function assertWatchTarget(input: string): void {
-    assertLocalPath(input);
-    const hasArchiveBoundary = isWindows
-        ? /(?:^|[\\/])[^\\/]*\.asar(?:[\\/]|$)/i.test(input)
-        : /(?:^|\/)[^/]*\.asar(?:\/|$)/i.test(input);
-    if (hasArchiveBoundary) throw new Error("Path watch supports local filesystem paths only.");
-}
-
-/** Resolved path and comparison key. Never throws for a path. */
-function pathKey(input: string): { path: string; key: string } {
-    const resolved = path.resolve(input);
-    const parsed = path.parse(resolved);
-    const withoutTrailingSeparator = isWindows
-        ? resolved.replace(/[\\/]+$/, "")
-        : resolved.replace(/\/+$/, "");
-    const normalized = resolved.length > parsed.root.length ? withoutTrailingSeparator : resolved;
-    return { path: normalized, key: pathsAreCaseInsensitive ? normalized.toLowerCase() : normalized };
-}
-
 /** Work started by an event has no caller: a rejection is logged, not lost. */
 function report(work: Promise<void>): void {
     void work.catch((error: unknown) => console.warn(`Path-watch event handling failed: ${errMessage(error)}`));
-}
-
-async function statPath(target: string): Promise<Stats | undefined> {
-    try {
-        return await originalFs.promises.stat(target);
-    } catch (error: unknown) {
-        if (!isMissingPathError(error)) {
-            console.warn(`Path-watch stat failed: ${errMessage(error)}`);
-        }
-        return undefined;
-    }
-}
-
-async function statFileIdentity(filePath: string): Promise<FileIdentity | undefined> {
-    try {
-        const stats = await originalFs.promises.stat(filePath, { bigint: true });
-        return stats.isFile() ? { dev: stats.dev, ino: stats.ino } : undefined;
-    } catch (error: unknown) {
-        if (!isMissingPathError(error)) {
-            console.warn(`Path-watch identity stat failed: ${errMessage(error)}`);
-        }
-        return undefined;
-    }
-}
-
-function pruneRecentRenamePaths(watcher: WatcherRecord, at = Date.now()): void {
-    for (const [key, candidate] of watcher.recentRenamePaths) {
-        if (at - candidate.observedAt >= RECENT_RENAME_PATH_TTL_MS) watcher.recentRenamePaths.delete(key);
-    }
-}
-
-function recordRecentRenamePath(watcher: WatcherRecord, candidatePath: string): void {
-    const candidate = pathKey(candidatePath);
-    const at = Date.now();
-    pruneRecentRenamePaths(watcher, at);
-    watcher.recentRenamePaths.delete(candidate.key);
-    watcher.recentRenamePaths.set(candidate.key, { path: candidate.path, observedAt: at });
-    while (watcher.recentRenamePaths.size > MAX_RECENT_RENAME_PATHS) {
-        const oldestKey = watcher.recentRenamePaths.keys().next().value;
-        if (oldestKey === undefined) break;
-        watcher.recentRenamePaths.delete(oldestKey);
-    }
-}
-
-function appendDiagnostic(entry: DiagnosticEntry): void {
-    diagnosticEntries.push(entry);
-    if (diagnosticEntries.length > MAX_DIAGNOSTIC_ENTRIES) diagnosticEntries.shift();
 }
 
 function watcherId(key: string, recursive: boolean): string {
@@ -248,16 +157,20 @@ function openWatcher(rootPath: string, recursive: boolean): WatcherRecord {
         lastEventAt: null,
         lastError: null,
         suspensionOwners: new Set(),
-        successfulMoveIds: new Set(),
         recentRenamePaths: new Map(),
     };
     watchers.set(record.id, record);
-    openWatcherHandle(record);
+    try {
+        openWatcherHandle(record);
+    } catch (error: unknown) {
+        watchers.delete(record.id);
+        throw error;
+    }
     return record;
 }
 
 function openWatcherHandle(record: WatcherRecord): void {
-    if (record.watcher || record.suspensionOwners.size > 0 || !watchers.has(record.id)) return;
+    if (record.watcher || record.suspensionOwners.size > 0 || watchers.get(record.id) !== record) return;
     const watcher = fs.watch(record.root, record.recursive ? { recursive: true } : {}, (eventType, filename) => {
         if (watchers.get(record.id) === record && record.watcher === watcher) {
             report(handleRawEvent(record, eventType, filename === null ? null : filename.toString()));
@@ -265,7 +178,7 @@ function openWatcherHandle(record: WatcherRecord): void {
     });
     record.watcher = watcher;
     watcher.on("error", error => {
-        report(handleWatcherError(record, errMessage(error, "Filesystem watcher failed.")));
+        if (record.watcher === watcher) report(handleWatcherError(record, errMessage(error, "Filesystem watcher failed.")));
     });
 }
 
@@ -273,52 +186,6 @@ function scopeAccepts(subscription: SubscriptionRecord, candidate: string): bool
     if (subscription.kind === "file") return pathKey(candidate).key === subscription.key;
     if (subscription.recursive) return isPathInside(subscription.path, candidate);
     return pathKey(path.dirname(candidate)).key === subscription.key || pathKey(candidate).key === subscription.key;
-}
-
-/**
- * W3 classification of one path's raw events in a batch. A `rename` toggles existence, so the
- * rename count's parity plus the path's state at flush gives the net effect: odd + present =
- * created, odd + missing = deleted, even + present = changed (deleted then recreated, as an
- * atomic save does), even + missing = created then deleted (dropped). Without renames the path
- * existed throughout unless it is gone now.
- */
-function classify(events: WatchEventType[], existsNow: boolean): ChangeType | undefined {
-    const renames = events.filter(eventType => eventType === "rename").length;
-    if (renames % 2 === 1) return existsNow ? "created" : "deleted";
-    if (renames > 0) return existsNow ? "changed" : undefined;
-    return existsNow ? "changed" : "deleted";
-}
-
-/**
- * Canonical long-form path for a subscription target. `fs.watch` on Windows misreports
- * filenames when its root is given in 8.3 short form (`C:\Users\ANDRII~1\...`): libuv slices
- * the relative name at the long path's length. Missing files resolve through their parent.
- */
-function realpathNative(value: string): Promise<string> {
-    return new Promise((resolve, reject) => {
-        originalFs.realpath.native(value, (error, resolved) => (error ? reject(error) : resolve(resolved)));
-    });
-}
-
-async function canonicalPath(input: string): Promise<string> {
-    assertLocalPath(input);
-    const resolved = pathKey(input).path;
-    try {
-        return await realpathNative(resolved);
-    } catch (error: unknown) {
-        if (!isMissingPathError(error)) throw error;
-        try {
-            return path.join(await realpathNative(path.dirname(resolved)), path.basename(resolved));
-        } catch (parentError: unknown) {
-            if (isMissingPathError(parentError)) return resolved;
-            throw parentError;
-        }
-    }
-}
-
-function intentMatchesPath(intent: MoveIntent, candidatePath: string): boolean {
-    const candidate = pathKey(candidatePath);
-    return candidate.key === intent.fromKey || isPathInside(intent.from, candidate.path);
 }
 
 function scheduleIntentExpiry(intent: MoveIntent): void {
@@ -337,14 +204,8 @@ function expireMoveIntent(intent: MoveIntent): void {
         const watcher = watchers.get(watcherId);
         if (!watcher) continue;
         watcher.suspensionOwners.delete(intent.moveId);
-        if (intent.phase === "completed" && intent.succeeded) continue;
-        if (watcher.suspensionOwners.size === 0 && watcher.successfulMoveIds.size === 0) {
-            try {
-                if (originalFs.statSync(watcher.root).isDirectory()) openWatcherHandle(watcher);
-            } catch (error: unknown) {
-                watcher.lastError = errMessage(error, "Failed to restore filesystem watcher.");
-            }
-        }
+        // After a success the matched subscriptions are gone; one that was not matched learns here that its path is.
+        if (watcher.suspensionOwners.size === 0) report(restoreWatcher(watcher));
     }
     for (const subscription of subscriptions.values()) {
         if ([...subscription.pending.values()].some(candidate => intentMatchesPath(intent, candidate.path))) scheduleFlush(subscription);
@@ -395,28 +256,15 @@ function completeMove(id: string, succeeded: boolean): void {
         return;
     }
     intent.phase = "completed";
-    intent.succeeded = true;
     intent.expiresAt = Date.now() + COMPLETED_MOVE_TTL_MS;
-    for (const watcherId of intent.suspendedWatcherIds) {
-        watchers.get(watcherId)?.successfulMoveIds.add(id);
-    }
     scheduleIntentExpiry(intent);
     for (const subscription of subscriptions.values()) {
-        if (intent.matchedSubscriptionIds.has(subscription.id) || !isPathInside(intent.from, subscription.path)) continue;
+        if (!subscription.watcherKey || intent.matchedSubscriptionIds.has(subscription.id)
+            || !isPathInside(intent.from, subscription.path)) continue;
         const ownPathKey = subscription.key;
         if (!subscription.pending.has(ownPathKey)) enqueue(subscription, subscription.path, "rename");
         else scheduleFlush(subscription);
     }
-}
-
-function mapMovePath(intent: MoveIntent, candidatePath: string): string {
-    const relative = path.relative(intent.from, candidatePath);
-    return relative ? path.resolve(intent.to, relative) : intent.to;
-}
-
-function recordConfirmedMove(from: string, to: string, source: "intent" | "identity"): void {
-    recentMoves.push({ from, to, source, time: now() });
-    if (recentMoves.length > MAX_RECENT_MOVES) recentMoves.shift();
 }
 
 function enqueue(subscription: SubscriptionRecord, candidate: string, eventType: WatchEventType): void {
@@ -431,25 +279,26 @@ function scheduleFlush(subscription: SubscriptionRecord): void {
     if (subscription.timer) clearTimeout(subscription.timer);
     subscription.timer = setTimeout(() => {
         subscription.timer = undefined;
-        report(flushSubscription(subscription));
+        flush(subscription);
     }, subscription.debounceMs);
+}
+
+function flush(subscription: SubscriptionRecord, ended?: PathWatchBatch["ended"]): void {
+    const watcher = watchers.get(subscription.watcherKey); // taken before the watcher is closed
+    subscription.chain = subscription.chain.then(() => runFlush(subscription, watcher, ended))
+        .catch((error: unknown) => console.warn(`Path-watch event handling failed: ${errMessage(error)}`));
+}
+
+function post(subscription: SubscriptionRecord, batch: PathWatchBatch): void {
+    subscription.chain = subscription.chain.then(() => sendBatch(subscription, batch))
+        .catch((error: unknown) => console.warn(`Path-watch event handling failed: ${errMessage(error)}`));
 }
 
 function sendBatch(subscription: SubscriptionRecord, batch: PathWatchBatch): void {
     if (!subscriptions.has(subscription.id)) return;
     subscription.batchesSent += 1;
     subscription.lastBatchAt = now();
-    totalBatches += 1;
-    if (batch.rescan) totalRescans += 1;
-    appendDiagnostic({
-        at: subscription.lastBatchAt,
-        kind: "batch",
-        subscriptionId: subscription.id,
-        changes: batch.changes.slice(0, MAX_DIAGNOSTIC_CHANGES).map(change => ({ ...change })),
-        changeCount: batch.changes.length,
-        ...(batch.rescan ? { rescan: true as const } : {}),
-        ...(batch.ended ? { ended: batch.ended } : {}),
-    });
+    recordBatch(subscription.lastBatchAt, subscription.id, batch);
     try {
         subscription.onBatch(batch);
     } catch (error: unknown) {
@@ -457,8 +306,14 @@ function sendBatch(subscription: SubscriptionRecord, batch: PathWatchBatch): voi
     }
 }
 
-async function flushSubscription(subscription: SubscriptionRecord, ended?: PathWatchBatch["ended"]): Promise<void> {
-    if (!subscriptions.has(subscription.id)) return;
+async function runFlush(
+    subscription: SubscriptionRecord,
+    watcher: WatcherRecord | undefined,
+    ended?: PathWatchBatch["ended"],
+): Promise<void> {
+    if (!subscriptions.has(subscription.id) || (!subscription.watcherKey && !ended)) return;
+    const epoch = subscription.epoch;
+    const stale = () => !subscriptions.has(subscription.id) || subscription.epoch !== epoch;
     const allEntries = [...subscription.pending.entries()];
     const blockedKeys = new Set(allEntries
         .filter(([, candidate]) => [...moveIntents.values()].some(intent => intent.phase === "begun" && intent.expiresAt > Date.now() && intentMatchesPath(intent, candidate.path)))
@@ -470,8 +325,7 @@ async function flushSubscription(subscription: SubscriptionRecord, ended?: PathW
     let rescan = subscription.pendingRescan;
     subscription.pendingRescan = false;
     const matchedIntents = new Set<MoveIntent>();
-    const watcher = watchers.get(subscription.watcherKey);
-    if (watcher) pruneRecentRenamePaths(watcher);
+    if (watcher) pruneRecentRenamePaths(watcher.recentRenamePaths);
 
     if (pendingEntries.length > MAX_PENDING_PATHS) {
         rescan = true;
@@ -483,10 +337,28 @@ async function flushSubscription(subscription: SubscriptionRecord, ended?: PathW
             const moveEligible = subscription.key === candidate.key && [...moveIntents.values()].some(intent =>
                 intent.phase === "completed" && intent.expiresAt > Date.now()
                 && !intent.matchedSubscriptionIds.has(subscription.id) && intentMatchesPath(intent, candidate.path));
-            if (candidate.key === rootKey && hasChildEvent && !moveEligible) continue;
             const displayPath = candidate.path;
-            const sourceExists = Boolean(await statPath(displayPath));
-            const result = classify(candidate.events, sourceExists);
+            const isOwnPath = candidate.key === rootKey;
+            let existsNow: boolean;
+            if (isOwnPath) {
+                const probe = await probePath(displayPath);
+                if (stale()) return;
+                if (probe.state === "away" && !subscription.endOnLoss) { lose(subscription); return; }
+                existsNow = probe.state === "present" || (probe.state === "unreadable" && !subscription.endOnLoss);
+            } else {
+                existsNow = Boolean(await statPath(displayPath));
+                if (stale()) return;
+            }
+            if (isOwnPath && hasChildEvent && !moveEligible && existsNow && !subscription.gone) continue;
+            if (isOwnPath && existsNow && subscription.gone) {
+                subscription.gone = false;
+                // A folder may hold anything now; for a file its own change says enough.
+                if (subscription.kind === "folder") rescan = true;
+            }
+            // The events of the folder and of the file are mixed for the own path: the rename parity cannot say "missing".
+            const result = !isOwnPath ? classify(candidate.events, existsNow)
+                : existsNow ? classify(candidate.events, true) ?? "changed"
+                    : subscription.gone ? undefined : "deleted";
             changes = changes.filter(change => pathKey(change.path).key !== candidate.key);
             if (result === "deleted" || candidate.key === subscription.key) {
                 const intent = [...moveIntents.values()].find(value => value.phase === "completed"
@@ -495,7 +367,9 @@ async function flushSubscription(subscription: SubscriptionRecord, ended?: PathW
                     && intentMatchesPath(value, displayPath));
                 if (intent) {
                     const destination = mapMovePath(intent, displayPath);
-                    if (!(await statPath(displayPath)) && await statPath(destination)) {
+                    const moved = !(await statPath(displayPath)) && Boolean(await statPath(destination));
+                    if (stale()) return;
+                    if (moved) {
                         changes.push({ path: displayPath, type: "moved", to: destination });
                         intent.matchedSubscriptionIds.add(subscription.id);
                         matchedIntents.add(intent);
@@ -504,77 +378,62 @@ async function flushSubscription(subscription: SubscriptionRecord, ended?: PathW
                             intent.confirmedPaths.add(confirmedKey);
                             recordConfirmedMove(displayPath, destination, "intent");
                         }
+                        if (isOwnPath) subscription.gone = true;
                         if (subscription.kind === "file" && candidate.key === subscription.key) subscription.fileIdentity = undefined;
                         continue;
                     }
                 }
             }
             if (result === "deleted" && subscription.kind === "file" && candidate.key === subscription.key && subscription.fileIdentity && watcher) {
-                const savedIdentity = subscription.fileIdentity;
-                let identityMoveFound = false;
-                for (const [destinationKey, renameCandidate] of watcher.recentRenamePaths) {
-                    if (Date.now() - renameCandidate.observedAt >= RECENT_RENAME_PATH_TTL_MS) continue;
-                    if (destinationKey === candidate.key) continue;
-                    const destinationIdentity = await statFileIdentity(renameCandidate.path);
-                    if (!destinationIdentity || destinationIdentity.dev !== savedIdentity.dev || destinationIdentity.ino !== savedIdentity.ino) continue;
-
-                    let oldPathMissing = false;
-                    try {
-                        await originalFs.promises.stat(displayPath);
-                    } catch (error: unknown) {
-                        if (isMissingPathError(error)) oldPathMissing = true;
-                        else console.warn(`Path-watch move validation failed: ${errMessage(error)}`);
-                    }
-                    if (!oldPathMissing) continue;
-
-                    const confirmedDestinationIdentity = await statFileIdentity(renameCandidate.path);
-                    if (!confirmedDestinationIdentity
-                        || confirmedDestinationIdentity.dev !== savedIdentity.dev
-                        || confirmedDestinationIdentity.ino !== savedIdentity.ino
-                        || Date.now() - renameCandidate.observedAt >= RECENT_RENAME_PATH_TTL_MS) continue;
-
-                    changes.push({ path: subscription.path, type: "moved", to: renameCandidate.path });
-                    recordConfirmedMove(subscription.path, renameCandidate.path, "identity");
+                const destination = await findIdentityMove(watcher.recentRenamePaths, displayPath, subscription.fileIdentity, stale);
+                if (stale()) return;
+                if (destination) {
+                    changes.push({ path: subscription.path, type: "moved", to: destination });
+                    recordConfirmedMove(subscription.path, destination, "identity");
                     subscription.fileIdentity = undefined;
-                    identityMoveFound = true;
-                    break;
+                    subscription.gone = true;
+                    continue;
                 }
-                if (identityMoveFound) continue;
             }
             if (subscription.kind === "file" && candidate.key === subscription.key) {
                 if (result === "created" || result === "changed") {
                     subscription.fileIdentity = await statFileIdentity(subscription.path);
+                    if (stale()) return;
                 } else if (result === "deleted") {
                     subscription.fileIdentity = undefined;
                 }
             }
             if (result) changes.push({ path: displayPath, type: result });
+            if (isOwnPath && result === "deleted") subscription.gone = true;
         }
     }
 
     const ownFolderDeleted = subscription.kind === "folder"
         && changes.some(change => pathKey(change.path).key === subscription.key && change.type === "deleted");
     const movedWatcherEnd = [...matchedIntents].some(intent => intent.suspendedWatcherIds.has(subscription.watcherKey));
-    const terminal = ended ?? (ownFolderDeleted ? "removed" : undefined);
-    sendBatch(subscription, {
-        changes,
-        ...(rescan ? { rescan: true as const } : {}),
-        ...(!movedWatcherEnd && terminal ? { ended: terminal } : {}),
-    });
+    const terminal = ended ?? (subscription.endOnLoss && ownFolderDeleted ? "removed" : undefined);
+    const last = movedWatcherEnd ? undefined : terminal;
+    if (changes.length || rescan || last) {
+        sendBatch(subscription, { changes, ...(rescan ? { rescan: true as const } : {}), ...(last ? { ended: last } : {}) });
+    }
     if (movedWatcherEnd) {
-        sendBatch(subscription, { changes: [], ended: "removed" });
-        removeSubscription(subscription.id);
+        if (subscription.endOnLoss) {
+            sendBatch(subscription, { changes: [], ended: "removed" });
+            removeSubscription(subscription.id);
+        } else {
+            subscription.gone = true;
+            lose(subscription); // waits for the old path
+        }
     } else if (terminal) removeSubscription(subscription.id);
 }
 
 async function handleRawEvent(record: WatcherRecord, eventType: string, filename: string | null): Promise<void> {
-    if (!watchers.has(record.id) || !record.watcher) return;
+    if (watchers.get(record.id) !== record || !record.watcher) return;
     const normalizedType: WatchEventType = eventType === "rename" ? "rename" : "change";
     const at = now();
     record.eventCount += 1;
     record.lastEventAt = at;
-    totalEvents += 1;
-    appendDiagnostic({ at, kind: "raw", watcherRoot: record.root, eventType: normalizedType, filename: filename?.slice(0, 512) ?? null });
+    recordRawEvent(at, record.root, normalizedType, filename);
 
     // When the watched folder itself is deleted or moved, libuv reports the root as an absolute
     // `\\?\C:\...` filename, repeatedly until the watcher closes. Strip the prefix so it resolves
@@ -584,20 +443,26 @@ async function handleRawEvent(record: WatcherRecord, eventType: string, filename
     const candidate = plainFilename === null || plainFilename === undefined ? undefined : path.resolve(record.root, plainFilename);
     const isRootEvent = candidate !== undefined && pathKey(candidate).key === record.key;
     if (isRootEvent && normalizedType === "rename") {
-        endWatcher(record, "removed");
+        loseWatcher(record, "removed");
         return;
     }
+    // inotify reports a self event of the watched folder with its base name.
+    if (normalizedType === "rename" && filename === path.basename(record.root) && !(await statPath(record.root))) {
+        if (watchers.get(record.id) === record && record.watcher) loseWatcher(record, "removed");
+        return;
+    }
+    if (watchers.get(record.id) !== record || !record.watcher) return;
     if (candidate && normalizedType === "rename" && !isRootEvent && isPathInside(record.root, candidate)) {
-        recordRecentRenamePath(record, candidate);
+        recordRecentRenamePath(record.recentRenamePaths, candidate);
     }
     if (filename === null || isRootEvent) {
         try {
-            await originalFs.promises.stat(record.root);
-            if (!watchers.has(record.id) || !record.watcher) return;
+            await statOrThrow(record.root);
+            if (watchers.get(record.id) !== record || !record.watcher) return;
         } catch (error: unknown) {
-            if (!watchers.has(record.id) || !record.watcher) return;
+            if (watchers.get(record.id) !== record || !record.watcher) return;
             if (isMissingPathError(error) || (error as NodeJS.ErrnoException).code === "EPERM") {
-                endWatcher(record, "removed");
+                loseWatcher(record, "removed");
                 return;
             }
             record.lastError = errMessage(error, "Failed to inspect filesystem watcher root.");
@@ -612,7 +477,12 @@ async function handleRawEvent(record: WatcherRecord, eventType: string, filename
             scheduleFlush(subscription);
             continue;
         }
-        if (!candidate || !scopeAccepts(subscription, candidate)) continue;
+        if (!candidate) continue;
+        if (!scopeAccepts(subscription, candidate)) {
+            // A folder above the target came or went: no event names the target itself.
+            if (normalizedType === "rename" && isPathInside(candidate, subscription.path)) enqueue(subscription, subscription.path, "rename");
+            continue;
+        }
         if (subscription.pathFilter) {
             try {
                 if (!subscription.pathFilter(candidate)) continue;
@@ -626,30 +496,153 @@ async function handleRawEvent(record: WatcherRecord, eventType: string, filename
 }
 
 async function handleWatcherError(record: WatcherRecord, message: string): Promise<void> {
-    if (!watchers.has(record.id)) return;
+    if (watchers.get(record.id) !== record) return;
     record.lastError = message;
-    try {
-        await originalFs.promises.stat(record.root);
-        endWatcher(record, "error");
-    } catch (error: unknown) {
-        if (!isMissingPathError(error)) record.lastError = errMessage(error, message);
-        endWatcher(record, isMissingPathError(error) ? "removed" : "error");
+    // Only a subscription that ends needs the reason; the others wait, so an unreachable volume is not asked.
+    if (![...record.subscriptionIds].some(id => subscriptions.get(id)?.endOnLoss)) {
+        loseWatcher(record, "error");
+        return;
     }
+    let reason: "removed" | "error" = "error";
+    try {
+        await statOrThrow(record.root);
+    } catch (error: unknown) {
+        if (isMissingPathError(error)) reason = "removed";
+        else record.lastError = errMessage(error, message);
+    }
+    if (watchers.get(record.id) === record) loseWatcher(record, reason);
 }
 
-function endWatcher(record: WatcherRecord, ended: "removed" | "error"): void {
+/** The watcher is over: its subscriptions wait, except those that end with it. */
+function loseWatcher(record: WatcherRecord, reason: "removed" | "error"): void {
     for (const id of [...record.subscriptionIds]) {
         const subscription = subscriptions.get(id);
         if (!subscription) continue;
+        if (!subscription.endOnLoss) {
+            lose(subscription);
+            continue;
+        }
         if (subscription.timer) clearTimeout(subscription.timer);
         subscription.timer = undefined;
-        report(flushSubscription(subscription, ended));
+        flush(subscription, reason);
     }
     closeWatcher(record);
 }
 
+/** Synchronous: nothing may await between finding a watcher and registering. */
+function attach(subscription: SubscriptionRecord): void {
+    const kind = subscription.kind ?? "file";
+    const root = kind === "file" ? path.dirname(subscription.path) : subscription.path;
+    const watcher = findWatcher(subscription.key, subscription.recursive, kind, subscription.path)
+        ?? openWatcher(root, kind === "folder" && subscription.recursive);
+    subscription.watcherKey = watcher.id;
+    watcher.subscriptionIds.add(subscription.id);
+    subscription.attachedAt = Date.now();
+}
+
+function detach(subscription: SubscriptionRecord): void {
+    const watcher = watchers.get(subscription.watcherKey);
+    subscription.watcherKey = "";
+    if (watcher?.subscriptionIds.delete(subscription.id) && watcher.subscriptionIds.size === 0) closeWatcher(watcher);
+}
+
+function lose(subscription: SubscriptionRecord): void {
+    detach(subscription);
+    if (subscription.timer) clearTimeout(subscription.timer);
+    subscription.timer = undefined;
+    subscription.pending.clear(); // recovery reports the truth: deleted, or rescan
+    subscription.pendingRescan = false;
+    subscription.epoch += 1;
+    if (Date.now() - subscription.attachedAt >= RECOVERY_STABLE_MS) subscription.losses = 0;
+    recovery.wait(subscription.id, subscription.path, subscription.losses++);
+}
+
+function reportGone(subscription: SubscriptionRecord): void {
+    if (subscription.gone) return;
+    subscription.gone = true;
+    subscription.fileIdentity = undefined;
+    post(subscription, { changes: [{ path: subscription.path, type: "deleted" }] });
+}
+
+/** Persephone is moving or removing a folder above the path. */
+function isHeld(target: string): boolean {
+    const begun = [...moveIntents.values()].filter(intent => intent.phase === "begun").map(intent => intent.from);
+    return [...releaseHolds.values(), ...begun].some(folder => isPathInside(folder, target));
+}
+
+/** One check of a waiting subscription. */
+async function recoverSubscription(id: string, isCurrent: () => boolean): Promise<RecoveryOutcome> {
+    const subscription = subscriptions.get(id);
+    if (!subscription || subscription.watcherKey) return "done";
+    let probe: PathProbe = await probePath(subscription.path);
+    if (!isCurrent()) return "done";
+    if (probe.state === "away") return "away";
+    if (probe.state === "unreadable") return "failed";
+    if (probe.state === "present") {
+        subscription.kind ??= probe.stats.isDirectory() ? "folder" : "file";
+        if (subscription.kind === "folder" && !probe.stats.isDirectory()) probe = { state: "missing" };
+    }
+    if (probe.state === "missing") {
+        reportGone(subscription);
+        if (subscription.kind !== "file") return "missing";
+        const parent = await probePath(path.dirname(subscription.path));
+        if (!isCurrent()) return "done";
+        if (parent.state === "away") return "away";
+        if (parent.state !== "present" || !parent.stats.isDirectory()) return "missing";
+    }
+    if (isHeld(subscription.path)) return "missing";
+    const epoch = subscription.epoch;
+    try {
+        attach(subscription);
+    } catch (error: unknown) {
+        const message = errMessage(error);
+        if (message !== subscription.lastError) console.warn(`Path-watch recovery failed for ${subscription.label}: ${message}`);
+        subscription.lastError = message;
+        return isMissingPathError(error) ? "missing" : "failed";
+    }
+    // The watcher is open: look again, so nothing between the check and the watcher is lost.
+    if (subscription.kind === "file") {
+        const current = await probePath(subscription.path);
+        const identity = current.state === "present" ? await statFileIdentity(subscription.path) : undefined;
+        if (subscriptions.get(id) !== subscription || subscription.epoch !== epoch) return "done";
+        if (current.state === "away") {
+            lose(subscription);
+            return "away";
+        }
+        if (current.state === "missing") {
+            reportGone(subscription);
+            return "done";
+        }
+        subscription.fileIdentity = identity;
+    }
+    subscription.gone = false;
+    subscription.pendingRescan = true;
+    flush(subscription);
+    return "done";
+}
+
+/** Opens a suspended watcher again, or lets its subscriptions wait. */
+async function restoreWatcher(record: WatcherRecord): Promise<void> {
+    const probe = await probePath(record.root);
+    if (watchers.get(record.id) !== record || record.watcher || record.suspensionOwners.size > 0) return;
+    if (probe.state !== "present" || !probe.stats.isDirectory()) return loseWatcher(record, "removed");
+    try {
+        openWatcherHandle(record);
+    } catch (error: unknown) {
+        record.lastError = errMessage(error, "Failed to restore filesystem watcher.");
+        return loseWatcher(record, "removed");
+    }
+    // Events were lost while it was closed.
+    for (const id of record.subscriptionIds) {
+        const subscription = subscriptions.get(id);
+        if (!subscription) continue;
+        subscription.pendingRescan = true;
+        scheduleFlush(subscription);
+    }
+}
+
 function closeWatcher(record: WatcherRecord): void {
-    if (!watchers.has(record.id)) return;
+    if (watchers.get(record.id) !== record) return;
     watchers.delete(record.id);
     try {
         record.watcher?.close();
@@ -661,18 +654,24 @@ function closeWatcher(record: WatcherRecord): void {
 function removeSubscription(id: string): void {
     const subscription = subscriptions.get(id);
     if (!subscription) return;
+    recovery.forget(id);
     subscriptions.delete(id);
     if (subscription.timer) clearTimeout(subscription.timer);
-    const watcher = watchers.get(subscription.watcherKey);
-    if (!watcher) return;
-    watcher.subscriptionIds.delete(id);
-    if (watcher.subscriptionIds.size === 0) closeWatcher(watcher);
+    detach(subscription);
 }
 
 async function createSubscription(targetPath: string, options: PathWatchSubscribeOptions, onBatch: (batch: PathWatchBatch) => void): Promise<PathWatchSubscribeResult> {
     const requestedFolder = isWindows ? /[\\/]$/.test(targetPath) : /\/$/.test(targetPath);
+    const endOnLoss = options.endOnLoss ?? false;
     assertWatchTarget(targetPath);
-    const canonical = await canonicalPath(targetPath);
+    let canonical: string;
+    try {
+        canonical = await canonicalPath(targetPath);
+    } catch (error: unknown) {
+        const resolved = pathKey(targetPath).path;
+        if (endOnLoss || (await probePath(resolved)).state !== "away") throw error;
+        canonical = resolved;
+    }
     assertWatchTarget(canonical); // a link may lead into an archive
     const target = pathKey(canonical);
     const recursive = options.recursive ?? false;
@@ -680,24 +679,23 @@ async function createSubscription(targetPath: string, options: PathWatchSubscrib
     const owner: PathWatchOwner = options.owner.kind === "board"
         ? { ...options.owner, boardName: options.owner.boardName.slice(0, 120) }
         : { ...options.owner };
-    const stats = await statPath(target.path);
+    const probe = await probePath(target.path);
+    const stats = probe.state === "present" ? probe.stats : undefined;
+    // A target on a volume that does not answer is accepted and waits (not for boards).
+    const away = probe.state === "away" && !endOnLoss;
     const parentPath = path.dirname(target.path);
-    const parentStats = stats ? undefined : await statPath(parentPath);
-    const kind: SubscriptionKind = stats?.isDirectory() ? "folder" : "file";
-    if (!stats && (!parentStats?.isDirectory() || recursive || requestedFolder)) {
+    const parentStats = stats || away ? undefined : await statPath(parentPath);
+    const kind: SubscriptionKind | undefined = stats ? (stats.isDirectory() ? "folder" : "file")
+        : away ? (recursive || requestedFolder ? "folder" : undefined) : "file";
+    if (!stats && !away && (!parentStats?.isDirectory() || recursive || requestedFolder)) {
         throw new Error("A missing path can only be watched as a file when its parent folder exists.");
     }
     if (stats && !stats.isDirectory() && recursive) {
         throw new Error("Recursive path watches require a folder.");
     }
 
-    const requestedRoot = kind === "file" ? parentPath : target.path;
-    const requestedRecursive = kind === "folder" && recursive;
-    // Read the identity before choosing a watcher: nothing may await between findWatcher() and
-    // registering the subscription, or a concurrent removal can close the watcher in between.
-    const fileIdentity = kind === "file" ? await statFileIdentity(target.path) : undefined;
-    let watcher = findWatcher(target.key, recursive, kind, target.path);
-    if (!watcher) watcher = openWatcher(requestedRoot, requestedRecursive);
+    // Read the identity before choosing a watcher: nothing may await between attach() finding and registering.
+    const fileIdentity = kind === "file" && !away ? await statFileIdentity(target.path) : undefined;
 
     const id = makeId();
     const requestedDebounce = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
@@ -712,7 +710,13 @@ async function createSubscription(targetPath: string, options: PathWatchSubscrib
         kind,
         owner,
         label,
-        watcherKey: watcher.id,
+        watcherKey: "",
+        endOnLoss,
+        gone: !stats && !away,
+        epoch: 0,
+        losses: 0,
+        attachedAt: 0,
+        chain: Promise.resolve(),
         debounceMs,
         pathFilter: options.pathFilter,
         onBatch,
@@ -723,7 +727,15 @@ async function createSubscription(targetPath: string, options: PathWatchSubscrib
         lastBatchAt: null,
     };
     subscriptions.set(id, subscription);
-    watcher.subscriptionIds.add(id);
+    if (away) recovery.wait(id, target.path, 0);
+    else {
+        try {
+            attach(subscription);
+        } catch (error: unknown) {
+            subscriptions.delete(id);
+            throw error;
+        }
+    }
     return { id, dispose: () => removeSubscription(id) };
 }
 
@@ -736,12 +748,13 @@ async function releaseWatchersInside(targetInput: string): Promise<(removed: boo
     assertLocalPath(targetInput);
     const resolved = pathKey(targetInput).path;
     // A link is removed by itself; watches of its target stay. So only the parent of a link is canonicalized.
-    const isLink = await originalFs.promises.lstat(resolved).then(stats => stats.isSymbolicLink(), () => false);
+    const isLink = await isSymbolicLink(resolved);
     const target = isLink
         ? path.join(await canonicalPath(path.dirname(resolved)), path.basename(resolved))
         : await canonicalPath(resolved);
     const token = moveId();
     const released: WatcherRecord[] = [];
+    releaseHolds.set(token, target);
     for (const watcher of watchers.values()) {
         if (!isPathInside(target, watcher.root)) continue;
         released.push(watcher);
@@ -752,26 +765,19 @@ async function releaseWatchersInside(targetInput: string): Promise<(removed: boo
         catch (error: unknown) { watcher.lastError = errMessage(error, "Failed to suspend filesystem watcher."); }
     }
     return (removed: boolean) => {
+        releaseHolds.delete(token);
         for (const watcher of released) {
             if (watchers.get(watcher.id) !== watcher) continue;
+            watcher.suspensionOwners.delete(token);
             if (removed) {
                 for (const id of [...watcher.subscriptionIds]) {
                     const subscription = subscriptions.get(id);
                     if (!subscription) continue;
                     subscription.pending.clear();
-                    // A subscriber may ignore a bare `ended` before its first batch, so report the deletion first.
-                    sendBatch(subscription, { changes: [{ path: subscription.path, type: "deleted" }] });
+                    reportGone(subscription);
                 }
-                endWatcher(watcher, "removed");
-                continue;
-            }
-            watcher.suspensionOwners.delete(token);
-            try {
-                if (watcher.suspensionOwners.size === 0 && watcher.successfulMoveIds.size === 0
-                    && originalFs.statSync(watcher.root).isDirectory()) openWatcherHandle(watcher);
-            } catch (error: unknown) {
-                watcher.lastError = errMessage(error, "Failed to restore filesystem watcher.");
-            }
+                loseWatcher(watcher, "removed");
+            } else if (watcher.suspensionOwners.size === 0) report(restoreWatcher(watcher));
         }
     };
 }
@@ -791,15 +797,14 @@ export const pathWatchService = {
         if (!subscription) return;
         if (subscription.timer) clearTimeout(subscription.timer);
         subscription.timer = undefined;
-        report(flushSubscription(subscription, ended));
+        flush(subscription, ended);
     },
     getSummary() {
         return {
             watcherCount: watchers.size,
             subscriptionCount: subscriptions.size,
-            events: totalEvents,
-            batches: totalBatches,
-            rescans: totalRescans,
+            waitingCount: recovery.size,
+            ...getTotals(),
         };
     },
     getWatchers() {
@@ -820,16 +825,15 @@ export const pathWatchService = {
             recursive: subscription.recursive,
             owner: { ...subscription.owner },
             label: subscription.label,
-            servedBy: watchers.get(subscription.watcherKey)?.root ?? subscription.watcherKey,
+            servedBy: subscription.watcherKey ? watchers.get(subscription.watcherKey)?.root ?? subscription.watcherKey : null,
+            waiting: !subscription.watcherKey,
             debounceMs: subscription.debounceMs,
             batchesSent: subscription.batchesSent,
             lastBatchAt: subscription.lastBatchAt,
             pendingChanges: subscription.pending.size,
         }));
     },
-    getRecentMoves() {
-        return recentMoves.map(move => ({ ...move }));
-    },
+    getRecentMoves,
     getPendingMoves() {
         return [...moveIntents.values()].filter(intent => intent.expiresAt > Date.now()).slice(0, MAX_MOVE_INTENTS).map(intent => ({
             from: intent.from,
@@ -840,16 +844,11 @@ export const pathWatchService = {
             matchedSubscriptionCount: intent.matchedSubscriptionIds.size,
         }));
     },
-    getRecent(limit = 50): DiagnosticEntry[] {
-        const boundedLimit = Number.isFinite(limit) ? Math.max(0, Math.min(MAX_DIAGNOSTIC_ENTRIES, Math.floor(limit))) : 50;
-        if (boundedLimit === 0) return [];
-        return diagnosticEntries.slice(-boundedLimit).map(entry => entry.kind === "batch"
-            ? { ...entry, changes: entry.changes.map(change => ({ ...change })) }
-            : { ...entry });
-    },
+    getRecent,
 };
 
 export function shutdownPathWatchService(): void {
+    recovery.dispose();
     for (const subscription of [...subscriptions.values()]) removeSubscription(subscription.id);
     for (const watcher of [...watchers.values()]) closeWatcher(watcher);
 }

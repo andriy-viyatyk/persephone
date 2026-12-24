@@ -1,5 +1,5 @@
 import { globalMuteService } from "../media/global-mute-service";
-import { browserGuests, reapplyBrowserGuestZoom } from "../browser/BrowserGuestRegistry";
+import { browserGuests } from "../browser/BrowserGuestRegistry";
 import { HostFullscreenController } from "./host-fullscreen-controller";
 import { BrowserWindow, nativeImage, type WebContents } from "electron";
 import path from "node:path";
@@ -17,6 +17,7 @@ import { WindowGeometry } from "./window-geometry";
 import { appRendererWebPreferences, loadRendererDocument } from "./renderer-window";
 import { WindowReadiness } from "./window-readiness";
 import { WindowClose } from "./window-close";
+import { resetZoom, zoom } from "./window-zoom-service";
 
 export type BoardHostRootLookup = (host: string) => string | undefined;
 
@@ -28,7 +29,6 @@ export class OpenWindow {
     index = 0;
     window: BrowserWindow;
     hostFullscreen: HostFullscreenController;
-    customSession = null as Electron.Session | null;
     readonly readiness = new WindowReadiness();
     private readonly closing = new WindowClose({
         readiness: this.readiness,
@@ -124,6 +124,9 @@ export class OpenWindow {
             this.closing.request();
         });
 
+        // Taskbar, Alt+Tab and a click show a window without any call of ours. A crash gives no focus event, so this cannot loop.
+        this.window.on("focus", () => this.reloadIfGone());
+
         this.window.on("maximize", () => {
             this.send("eWindowMaximized", true);
         });
@@ -148,21 +151,13 @@ export class OpenWindow {
             if (input.control || input.meta) {
                 if (input.key === "+" || input.key === "=") {
                     event.preventDefault();
-                    const currentZoom = this.window.webContents.getZoomLevel();
-                    this.window.webContents.setZoomLevel(currentZoom + 0.5);
-                    reapplyBrowserGuestZoom(this.window.webContents);
-                    this.send("eZoomChanged", currentZoom + 0.5);
+                    zoom(this.window.webContents, 0.5);
                 } else if (input.key === "-") {
                     event.preventDefault();
-                    const currentZoom = this.window.webContents.getZoomLevel();
-                    this.window.webContents.setZoomLevel(currentZoom - 0.5);
-                    reapplyBrowserGuestZoom(this.window.webContents);
-                    this.send("eZoomChanged", currentZoom - 0.5);
+                    zoom(this.window.webContents, -0.5);
                 } else if (input.key === "0") {
                     event.preventDefault();
-                    this.window.webContents.setZoomLevel(0);
-                    reapplyBrowserGuestZoom(this.window.webContents);
-                    this.send("eZoomChanged", 0);
+                    resetZoom(this.window.webContents);
                 }
             }
         });
@@ -182,8 +177,6 @@ export class OpenWindow {
         });
 
         this.window.webContents.on("will-navigate", (event, url) => {
-            console.log("Navigating to:", url);
-
             if (url.startsWith("http://localhost") || url.startsWith("http://127.0.0.1")) {
                 // Allow only the Vite dev server's own initial load (dev mode).
                 // Any other http://localhost:<port> link is an external app —
@@ -285,9 +278,16 @@ export class OpenWindow {
         sendRendererEvent(this.window.webContents, eventName, data);
     }
 
-    /** The one reveal of an app window: show, restore, re-fit to the display, raise, focus. */
+    /** Show the window. Like `focus`, a reveal: a window whose renderer is gone is loaded again. */
+    show = (): void => {
+        this.reloadIfGone();
+        this.window?.show();
+    };
+
+    /** The one reveal of an app window: load again if the renderer is gone, show, restore, re-fit, raise, focus. */
     focus = () => {
         if (this.window) {
+            this.reloadIfGone();
             if (!this.window.isVisible()) {
                 this.window.show();
             }
@@ -308,6 +308,7 @@ export class OpenWindow {
     /** Load the app again in a window whose renderer is gone. */
     reloadIfGone(): void {
         if (!this.window || !this.readiness.isGone) return;
+        console.log(`Window ${this.index}: loading the app again, its renderer is gone.`);
         this.readiness.documentReplaced();
         loadRendererDocument(this.window);
     }

@@ -17,7 +17,7 @@ import { isPositiveIntegerTimeout, resolveBoardCallTimeout } from "../../../shar
 import { boardThemeMethodOf } from "../../../shared/board/board-call-route";
 import { comparePathKey } from "../../core/utils";
 import { BoardRpcError, fileAccessError } from "./errors";
-import { ownerWindow, hostRequest } from "./context";
+import { ownerWindow, requireOwnerWindow, hostRequest } from "./context";
 import { toBytes } from "./file-bytes";
 import type { BoardBridgeConnection } from "../BoardBridgeConnection";
 import type { BoardJobRetention } from "../BoardJobRetention";
@@ -191,19 +191,19 @@ openBoard: { handle: async (entry, folder) => {
     } },
 openFileDialog: { permission: "dialog", handle: async (entry, params) => {
         await assertDialogStart(entry, params);
-        const result = await showOpenFileDialog(ownerWindow(entry.hostWebContents), (params as OpenFileDialogParams) ?? {});
+        const result = await showOpenFileDialog(requireOwnerWindow(entry.hostWebContents), (params as OpenFileDialogParams) ?? {});
         await boardFileAccess.recordPickedPaths(entry.root, result, false);
         return result;
     } },
 saveFileDialog: { permission: "dialog", handle: async (entry, params) => {
         await assertDialogStart(entry, params);
-        const result = await showSaveFileDialog(ownerWindow(entry.hostWebContents), (params as SaveFileDialogParams) ?? {});
+        const result = await showSaveFileDialog(requireOwnerWindow(entry.hostWebContents), (params as SaveFileDialogParams) ?? {});
         await boardFileAccess.recordPickedPaths(entry.root, result, false);
         return result;
     } },
 openFolderDialog: { permission: "dialog", handle: async (entry, params) => {
         await assertDialogStart(entry, params);
-        const result = await showOpenFolderDialog(ownerWindow(entry.hostWebContents), (params as OpenFolderDialogParams) ?? {});
+        const result = await showOpenFolderDialog(requireOwnerWindow(entry.hostWebContents), (params as OpenFolderDialogParams) ?? {});
         await boardFileAccess.recordPickedPaths(entry.root, result, true);
         return result;
     } },

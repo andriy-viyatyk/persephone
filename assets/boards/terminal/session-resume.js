@@ -1,5 +1,5 @@
 import { bindingSupportsResume, report, run, state, t, visibleTab } from "./board-context.js";
-import { attachTab, capability, fitTerminal } from "./terminal-tab.js";
+import { attachTab, capability, fitTerminal, queueText } from "./terminal-tab.js";
 
 /** Same size for every tab: the fitted visible tab (all hosts share one area), clamped as openChannel does. */
 function attachSize() {
@@ -11,12 +11,12 @@ function attachSize() {
 
 /** Provider cannot attach now (or the list failed): the tab shows the ended text and keeps its session id. */
 function showRestored(tab) {
-  tab.term?.write(`${t("state.restoredEnded")}\r\n`);
+  void queueText(tab, `${t("state.restoredEnded")}\r\n`);
 }
 
 /** The provider no longer has the session: say so and forget the id. */
 function showGone(tab) {
-  tab.term?.write(`${t("state.sessionGone")}\r\n`);
+  void queueText(tab, `${t("state.sessionGone")}\r\n`);
   tab.sessionId = "";
   void run("savePageState");
 }

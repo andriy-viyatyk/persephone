@@ -85,17 +85,9 @@ export class FileProvider implements IProvider {
     watch(callback: (event: string, details?: { newPath: string }) => void, label = "content pipe"): () => void {
         if (isArchivePath(this.filePath) || isAsarPath(this.filePath)) return () => {};
 
-        let hasReceivedBatch = false;
         let hasDeliveredMove = false;
-        let isEnded = false;
         return subscribe(this.filePath, (batch: PathWatchBatch) => {
-            if (isEnded || hasDeliveredMove) return;
-            if (batch.ended) {
-                isEnded = true;
-                if (hasReceivedBatch) callback("change");
-                return;
-            }
-            hasReceivedBatch = true;
+            if (hasDeliveredMove || batch.ended) return;
             // One callback per batch, as the old debounced fs.watch delivered one per window.
             if (!batch.rescan && batch.changes.length === 0) return;
             // A file subscription only receives changes for its own path, and main reports the

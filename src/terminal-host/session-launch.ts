@@ -49,6 +49,13 @@ function validateOpen(value: TerminalOpenOptions): void {
     if (value.shellIntegration !== undefined && typeof value.shellIntegration !== "boolean") throw new Error("shellIntegration must be a boolean.");
 }
 
+/** PowerShell gets the script as readable text, so no script file is loaded and the execution policy does not apply.
+ *  Not `-EncodedCommand`: security tools warn about it. The text is about 3500 characters; a command line holds 32767. */
+async function powershellIntegrationArgs(directory: string): Promise<string[]> {
+    const script = await fs.readFile(path.join(directory, "powershell.ps1"), "utf8");
+    return ["-NoExit", "-Command", script.replace(/^\uFEFF/, "")];
+}
+
 function failure(code: TerminalErrorCode, message: string): LaunchResult {
     return { ok: false, code, message };
 }
@@ -80,11 +87,15 @@ export async function resolveLaunch(options: TerminalOpenOptions, integrationDir
         catch (error) { return failure("invalid-open", errMessage(error, "The working directory is unavailable.")); }
         if (!cwdStat.isDirectory()) return failure("invalid-open", "The working directory must be an existing directory.");
     }
-    const integration = options.shellIntegration !== false && !pathShell && options.args === undefined
+    let integration = options.shellIntegration !== false && !pathShell && options.args === undefined
         && (entry.id === "bash" || entry.id.endsWith("/bash") || entry.id === "pwsh" || entry.id === "powershell");
     let args = [...entry.args, ...(pathShell ? options.args ?? [] : [])];
     if (integration && entry.id.endsWith("bash")) args = ["--rcfile", path.join(integrationDirectory, "bash.sh")];
-    if (integration && (entry.id === "pwsh" || entry.id === "powershell")) args = ["-NoLogo", "-NoProfile", "-NoExit", "-File", path.join(integrationDirectory, "powershell.ps1")];
+    if (integration && (entry.id === "pwsh" || entry.id === "powershell")) {
+        // entry.args is ["-NoLogo"]; the shell loads the user's profiles itself.
+        try { args = [...entry.args, ...await powershellIntegrationArgs(integrationDirectory)]; }
+        catch { integration = false; } // A missing script leaves a plain shell, not a failed open.
+    }
     return {
         ok: true,
         launch: {

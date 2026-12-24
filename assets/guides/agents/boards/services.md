@@ -162,10 +162,10 @@ watch(config, path, onChange) {
 ```
 
 Each Explorer watches its root and effectively expanded folders beneath visible ancestors. The
-host ignores the callback payload and re-lists the folder. Return a synchronous disposer;
-Persephone disposes it on collapse, removal, page close, or owner loss, and replays desired watches
-after restart. Trees without `watch` remain browsable. The board owns change detection, polling,
-and cleanup; Persephone does not poll.
+host ignores the callback payload and re-lists it. Return a synchronous disposer;
+Persephone disposes it on collapse, removal, page close, or owner loss, and replays watches
+after restart. Trees without `watch` stay browsable. The board finds the changes;
+Persephone does not poll. Content watches are replayed too, and the open document is read again.
 Declare `minBridgeVersion: "1.68.0"` when using tree watches.
 
 From a board frame, `persephone.openTree({ type, config, rootPath, title? })` opens its Explorer.

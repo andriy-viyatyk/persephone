@@ -120,4 +120,23 @@ export default [
             }).toEqual({ private: true, normal: false });
         });
     }),
+
+    test("Clipboard watcher: a write to a dead watcher does not raise an error in main", async (ctx) => {
+        const text = `made-up text after the error ${Date.now()}`;
+        await withStandIns(ctx, async () => {
+            await enableHistory(ctx);
+            const listeners = await inMain(ctx,
+                "return globalThis.__clipboardWatch.child.stdin.listenerCount('error');");
+            // Stop here without a listener: the emit below would open a native error box.
+            ctx.expect(listeners > 0).toBe(true);
+            await inMain(ctx, `globalThis.__clipboardWatch.child.stdin.emit('error',
+                Object.assign(new Error('write EPIPE'), { code: 'EPIPE' })); return true;`);
+            await sendCopy(ctx, text);
+            await ctx.waitFor(
+                (c) => c.app.clipboard.items,
+                (items) => items.some((item) => item.preview === text),
+                { timeout: 15000 },
+            );
+        });
+    }, { requires: ["windows"] }),
 ];

@@ -29,7 +29,6 @@ export interface WindowApi {
     minimizeWindow: () => Promise<void>;
     restoreWindow: () => Promise<void>;
     closeWindow: () => Promise<void>;
-    setCanQuit: (canQuit: boolean) => Promise<void>;
     resolveWindowClose: (result: WindowCloseResolution) => Promise<void>;
     zoom: (delta: number) => Promise<void>;
     windowReady: () => Promise<void>;

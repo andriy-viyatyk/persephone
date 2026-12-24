@@ -3,6 +3,7 @@ import path from "node:path";
 import { STARTUP_DATA_DIR_ARG } from "../../shared/application-profile";
 import { applicationProfileName } from "../app/application-profile";
 import { appPartition } from "../core/constants";
+import { errMessage } from "../../shared/utils";
 import { getAssetPath, getDataFolder } from "../core/utils";
 
 /** Web preferences of every window that runs the app renderer bundle; `extraArguments` selects its mode. */
@@ -33,9 +34,9 @@ export function appRendererWebPreferences(extraArguments: string[]): WebPreferen
 }
 
 export function loadRendererDocument(window: BrowserWindow): void {
-    if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-        window.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
-    } else {
-        window.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
-    }
+    const loading = MAIN_WINDOW_VITE_DEV_SERVER_URL
+        ? window.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL)
+        : window.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
+    // `did-fail-load` handles the window; this only keeps the rejection from being unhandled.
+    loading.catch((error: unknown) => console.warn("The window did not load: " + errMessage(error)));
 }

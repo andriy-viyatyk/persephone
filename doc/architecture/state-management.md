@@ -560,7 +560,7 @@ never loads the settings file, so a value it depends on has to travel over IPC â
 eagerly is only worth it when main must *act* the moment the value changes, as the MCP server and
 Mneme do. When main instead needs the value at a specific decision point, the cheaper shape is to
 let the renderer resolve it and send the answer along with whatever message it was already
-sending. `window.close-to-tray` works this way: the renderer folds it into its `setCanQuit` reply
+sending. `window.close-to-tray` works this way: the renderer folds it into its `resolveWindowClose` answer
 when a window is closing, so there is no mirrored copy in main to keep in sync, no per-window
 divergence, and no startup window in which a stale default would be consulted. Prefer this
 whenever the decision point is already a rendererâ†’main message.

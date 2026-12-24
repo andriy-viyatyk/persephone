@@ -951,11 +951,12 @@ The `releaseList` is shared across all wrappers: `AppWrapper → PageCollectionW
 `AppWrapper.events` returns a recursive proxy that wraps `app.events`. When a script calls `subscribe()` on any EventChannel, the proxy intercepts the call, subscribes on the real channel, and pushes the returned `() => void` disposer to the `releaseList`. This means scripts never need to manually release subscriptions — cleanup happens automatically when `ScriptContext.dispose()` is called. The proxy also exposes `send()` and `sendAsync()` methods, allowing scripts to trigger events through the pipeline (e.g., `app.events.openRawLink.sendAsync(event)`).
 
 `AppWrapper.fs` lazily proxies the current filesystem singleton, binding ordinary methods to it and
-tracking the idempotent disposer returned by `watch`. Folder watches recover after removal and emit
-a rescan when re-established; errors and revocations are terminal. Archive and asar paths report
-an asynchronous error. It also forwards the filesystem's AiVision descriptor so call-tree paths such
+tracking the idempotent disposer returned by `watch`. A watch survives the removal of its path (a
+`deleted` change, then `rescan` when it is back); errors and revocations are terminal. Archive and asar
+paths report an asynchronous error. It also forwards the filesystem's AiVision descriptor so call-tree paths such
 as `fs.read` resolve as methods rather than plain values. The callback-based API is intended for
-scripts rather than direct MCP calls.
+scripts rather than direct MCP calls. A script watch follows its path like every renderer watch: main recovers it (see
+[content-pipeline.md](content-pipeline.md#following-moved-file-sources)).
 
 ## Wrapper Architecture
 

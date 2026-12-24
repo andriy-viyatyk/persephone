@@ -107,8 +107,8 @@ function safeJson(value: unknown): string {
 
 /** Build the `window.__persephoneBoot` `<script>` — the board context read
  *  synchronously by the shim before the first author script (replaces the old
- *  `getContext` IPC provides the initial theme/tokens and host renderer origin for
- * the handshake check. */
+ *  `getContext` IPC). Provides the initial theme and tokens and the host renderer
+ *  origin for the handshake check. */
 function buildBootScript(design: BoardDesign | undefined): string {
     const boot = {
         theme: design?.theme ?? { id: "", isDark: true, vars: {} },
@@ -194,8 +194,7 @@ function boardContentType(mime: string): string {
     return UTF8_MIME_TYPES.has(mime) ? `${mime}; charset=utf-8` : mime;
 }
 
-/** Log a missing board **document** to the board's `ui.log`,
- *  mode A). A `board://` handler that returns a 404 `Response` is a *completed* load to
+/** Log a missing board **document** to the board's `ui.log`. A `board://` handler that returns a 404 `Response` is a *completed* load to
  *  Electron, so `did-fail-load` never fires for a renamed/missing `index.html` — log it
  *  here so the failure is reported immediately and precisely (the on-board log indicator
  *  lights; the mode-D watchdog still toasts). Never throws into the handler. */

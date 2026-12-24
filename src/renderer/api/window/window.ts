@@ -13,8 +13,8 @@ import { keepScreenAwakeModel } from "./keep-screen-awake";
  * Tell the main process this window has finished persisting its state and may
  * now be disposed of — the reply to the `eBeforeQuit` round-trip.
  *
- * The boolean carries the close-behavior policy with it, which is why this is a
- * function rather than a bare `api.setCanQuit(true)`. The main process cannot
+ * The answer carries the close-behavior policy with it, which is why this is a
+ * function rather than a bare reply (the setting goes into `resolveWindowClose`). The main process cannot
  * read settings (it never loads `appSettings.json`), so rather than mirroring
  * the value over a second IPC channel and keeping it in sync per window, the
  * renderer answers with the decision already applied. There is no startup race

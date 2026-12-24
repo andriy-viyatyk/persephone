@@ -7,6 +7,20 @@ function cssColor(name, fallback) {
   return value || fallback;
 }
 
+let probe = null;
+
+/** `color` with the two-digit hex `alpha`, for any CSS color form; `fallback` when the canvas cannot read it. */
+function withAlpha(color, alpha, fallback) {
+  probe ||= document.createElement("canvas").getContext("2d");
+  probe.fillStyle = fallback;
+  probe.fillStyle = color; // an invalid value leaves the fallback
+  const value = String(probe.fillStyle);
+  if (/^#[0-9a-f]{6}$/i.test(value)) return `${value}${alpha}`;
+  const rgb = value.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  if (!rgb) return `${fallback}${alpha}`;
+  return `#${rgb.slice(1).map((part) => Number(part).toString(16).padStart(2, "0")).join("")}${alpha}`;
+}
+
 export function terminalPalette(theme = P.getTheme?.()) {
   // The darker chrome background, so the terminal matches the tab panel beside it.
   const background = cssColor("--p-bg-dark", "#191919");
@@ -26,7 +40,7 @@ export function terminalPalette(theme = P.getTheme?.()) {
     // The text color, as in Windows Terminal and VS Code: light on dark themes, dark on light ones.
     cursor: foreground,
     cursorAccent: background,
-    selectionBackground: `${accent}66`,
+    selectionBackground: withAlpha(accent, "66", "#4daafc"),
     black: normal[0],
     red: normal[1],
     green: normal[2],
@@ -43,9 +57,9 @@ export function terminalPalette(theme = P.getTheme?.()) {
     brightMagenta: bright[5],
     brightCyan: bright[6],
     brightWhite: bright[7],
-    scrollbarSliderBackground: `${foreground}33`,
-    scrollbarSliderHoverBackground: `${foreground}55`,
-    scrollbarSliderActiveBackground: `${accent}88`,
+    scrollbarSliderBackground: withAlpha(foreground, "33", "#d4d4d4"),
+    scrollbarSliderHoverBackground: withAlpha(foreground, "55", "#d4d4d4"),
+    scrollbarSliderActiveBackground: withAlpha(accent, "88", "#4daafc"),
   };
 }
 

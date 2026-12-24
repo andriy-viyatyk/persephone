@@ -1,34 +1,69 @@
-$global:__persephonePreviousPrompt = $function:prompt
-foreach ($profilePath in @($PROFILE.AllUsersAllHosts, $PROFILE.AllUsersCurrentHost, $PROFILE.CurrentUserAllHosts, $PROFILE.CurrentUserCurrentHost)) {
-    if ($profilePath -and (Test-Path -LiteralPath $profilePath)) { . $profilePath }
-}
-$global:__persephonePreviousPrompt = $function:prompt
-# Windows PowerShell 5.1 has no `e escape; build ESC and BEL from char codes so both editions emit real markers.
-$global:__persephoneOsc = [string][char]27 + "]133;"
-$global:__persephoneBel = [string][char]7
-$global:__persephoneFirstPrompt = $true
-function global:prompt {
-    $success = $?
-    $nativeExitCode = $global:LASTEXITCODE
-    $status = if ($null -ne $nativeExitCode) { $nativeExitCode } elseif ($success) { 0 } else { 1 }
-    $global:LASTEXITCODE = $null
-    $osc = $global:__persephoneOsc
-    $bel = $global:__persephoneBel
-    # The initial prompt emits only A; every later prompt reports the finished command with D first.
-    if ($global:__persephoneFirstPrompt) { $global:__persephoneFirstPrompt = $false }
-    else { [Console]::Write("${osc}D;$status$bel") }
-    [Console]::Write("${osc}A$bel")
-    $text = if ($global:__persephonePreviousPrompt) { & $global:__persephonePreviousPrompt }
-    else { "PS $($executionContext.SessionState.Path.CurrentLocation)> " }
-    # B goes at the end of the returned prompt text, so it follows the rendered prompt.
-    "$text${osc}B$bel"
-}
-if (Get-Module -ListAvailable PSReadLine) {
-    Import-Module PSReadLine -ErrorAction SilentlyContinue
-    if (Get-Module PSReadLine) {
-        Set-PSReadLineKeyHandler -Key Enter -ScriptBlock {
-            [Console]::Write($global:__persephoneOsc + "C" + $global:__persephoneBel)
-            [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
+# Persephone shell integration. The shell has already loaded the user's profiles; this text then runs through
+# -NoExit -Command, so no script file is loaded and the execution policy does not matter. It must stay
+# invisible: prompt text, $?, $LASTEXITCODE, $Error, history and key bindings are the user's.
+# Constrained language mode does not allow the calls below; the shell then stays plain.
+if ($ExecutionContext.SessionState.LanguageMode -eq 'FullLanguage') {
+    $global:__persephone = @{
+        Prompt = $function:prompt
+        ReadLine = $null
+        BaseReadLine = $null
+        Reading = $false
+        Wrapper = $null
+        # The boxed $LASTEXITCODE seen at the last prompt. A native command stores a new object, also for the same number.
+        ExitCode = $ExecutionContext.SessionState.PSVariable.GetValue('global:LASTEXITCODE')
+        First = $true
+        # Windows PowerShell 5.1 has no `e escape.
+        Osc = [string][char]27 + ']133;'
+        Bel = [string][char]7
+    }
+    function global:prompt {
+        $success = $?
+        $state = $global:__persephone
+        $exitCode = $ExecutionContext.SessionState.PSVariable.GetValue('global:LASTEXITCODE')
+        $status = if ($success) { 0 }
+            elseif ($exitCode -and -not [object]::ReferenceEquals($exitCode, $state.ExitCode)) { $exitCode }
+            else { 1 }
+        # The first prompt emits only A; every later prompt reports the finished command with D first.
+        if ($state.First) {
+            $state.First = $false
+            # The host put this text into the session history; the user never typed it.
+            $entry = Get-History -Count 1
+            if ($entry -and $entry.CommandLine.Contains('__persephone')) { Clear-History -Id $entry.Id }
         }
+        else { [Console]::Write("$($state.Osc)D;$status$($state.Bel)") }
+        [Console]::Write("$($state.Osc)A$($state.Bel)")
+        # C is written when the line editor returns, so no key binding of the user is replaced.
+        if (Test-Path -LiteralPath function:PSConsoleHostReadLine) {
+            if (-not [object]::ReferenceEquals($function:PSConsoleHostReadLine, $state.Wrapper)) {
+                $state.ReadLine = $function:PSConsoleHostReadLine
+                if ($null -eq $state.BaseReadLine) { $state.BaseReadLine = $state.ReadLine }
+                function global:PSConsoleHostReadLine {
+                    $success = $?
+                    # A later wrapper of the user's may call this one. The inner call then reads with the first line
+                    # editor, or the two would call each other for ever.
+                    $nested = $global:__persephone.Reading
+                    $global:__persephone.Reading = $true
+                    try {
+                        $read = if ($nested) { $global:__persephone.BaseReadLine } else { $global:__persephone.ReadLine }
+                        # PSReadLine reads $? when it starts.
+                        if (-not $success) { Write-Error 'status' -ErrorAction Ignore }
+                        $line = & $read
+                        if (-not $nested) { [Console]::Write("$($global:__persephone.Osc)C$($global:__persephone.Bel)") }
+                        $line
+                    }
+                    finally { $global:__persephone.Reading = $nested }
+                }
+                $state.Wrapper = $function:PSConsoleHostReadLine
+            }
+        }
+        # The user's prompt must see $? of the command. Ignore keeps this out of $Error.
+        if (-not $success) { Write-Error 'status' -ErrorAction Ignore }
+        $output = @(& $state.Prompt)
+        $state.ExitCode = $ExecutionContext.SessionState.PSVariable.GetValue('global:LASTEXITCODE')
+        # The host shows only the first object of a prompt, and "PS>" for an empty one.
+        $text = if ($output.Count) { "$($output[0])" }
+        if (-not $text) { $text = 'PS>' }
+        # B follows the rendered prompt.
+        "$text$($state.Osc)B$($state.Bel)"
     }
 }

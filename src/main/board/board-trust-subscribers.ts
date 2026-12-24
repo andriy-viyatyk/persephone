@@ -9,6 +9,7 @@ import type { BoardTrustSnapshot } from "./board-trust-snapshot-builder";
 /** The single place that says who consumes a board trust snapshot and in what order. */
 export function subscribeBoardTrustConsumers(): void {
     // Order matters: file access forgets grants before the registry, supervisor, claims, and broadcaster reconcile.
+    // Each consumer applies the snapshot before it returns; a returned promise only ends what the old one allowed.
     const onServiceChange = (consume: (snapshot: BoardTrustSnapshot) => void | Promise<void>): void => {
         boardTrustService.onSnapshot((snapshot) => (snapshot.change === "file-access" ? undefined : consume(snapshot)));
     };

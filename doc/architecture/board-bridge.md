@@ -69,6 +69,8 @@ guide](../../assets/guides/agents/boards/bridge.md).
   navigation ask `mayContact`, which also lets a board with `service` or `execute` through (its programs reach any
   computer) and, for a folder to start from, a share that the user already opened something from. The canonical check of
   the resolved path follows.
+- Remembered paths, picked paths and delivered sources belong to the root the board was opened by (`BoardRoot` key).
+  Real paths only compare files, so a board behind a junction gets nothing from the record of its real folder.
 - The hosted document's path and address have one owner, `BoardContentFile` (`editors/board/model/`). After Save As or a
   rename, `ContentHostBridge` registers the new path in main and then sends the private `document.moved` event, so
   `getFilePath()` and `getSourceUrl()` answer the new file. Main ends the watches of the hosted document's old path.
@@ -145,7 +147,7 @@ shared editor status bar and stable `board-status-bar-item-<id>` selectors.
 
 `BOARD_BRIDGE_VERSION` in `src/shared/board-bridge-version.ts` is the source of truth. A change to
 `window.persephone` bumps it and adds a history line. The [bridge version
-guide](../../assets/guides/agents/boards/bridge-versions.md) lists versions; these are not in it:
+guide](../../assets/guides/agents/boards/bridge-versions.md) lists versions; the table below adds to it:
 
 | Version | Added |
 |---|---|
@@ -155,3 +157,4 @@ guide](../../assets/guides/agents/boards/bridge-versions.md) lists versions; the
 | 1.17.0 | `persephone.source.onOpen(callback)` for sources routed to a single-instance page (`url`, `sourceUrl`); the first source stays available through `getSourceUrl()` |
 | 1.53.0 | `processing: "raw"` for `audio@1` microphone capture |
 | 1.56.0 | Board service channels use the shared protocol: `payload-too-large`, `rejected` and `channel-closed` errors, and delivery of messages that arrive before the consumer subscribes |
+| 1.90.0 | An `audio@1` capture that cannot open says why (`no-handler`, `handler-closed`; `permission-denied` only for a refusal) and a raw capture that loses its microphone closes. A content provider's watch is subscribed again after its service restarts and the open document is read again; a board whose manifest becomes unreadable loses its watches and browser sessions; a board behind a junction uses only the files and folders remembered on its own record. `window.persephone` is unchanged |

@@ -905,6 +905,10 @@ has the current value by definition.
 A window whose renderer is gone or whose document failed to load is destroyed, in any phase but idle
 and on a close request. A new document in the window (reload) is asked again.
 
+Every reveal loads such a window again: `OpenWindow.show()` / `focus()` and the `focus` event of the window call
+`reloadIfGone()`. Only a request for the window reloads it, so a renderer that crashes at each load does not loop.
+The new renderer restores from the state file and the drafts.
+
 **An unresponsive renderer force-closes.** A limit calls `OpenWindow.close()` directly, skipping all
 three guards — so a hung last window is destroyed and the app quits regardless of the setting. This is
 deliberate: hiding a renderer that never answered would leave a frozen window behind

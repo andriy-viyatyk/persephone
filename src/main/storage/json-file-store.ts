@@ -29,6 +29,7 @@ const pendingSaves = new Set<Promise<void>>();
  * sync stores must never call save(), and async stores must never call saveSync().
  * Validation runs only after an existing file has been read successfully.
  * A file that was not read is never overwritten: it is kept aside before the write, or the save fails.
+ * An asynchronous store may use loadSync() as long as it has not asked for a save yet.
  */
 export class JsonFileStore<T> {
     private readonly queue = new SerialQueue();
@@ -43,8 +44,9 @@ export class JsonFileStore<T> {
         return this.queue.run(() => this.read());
     }
 
-    loadSync(): JsonLoadResult<T> {
-        return this.readSync(true);
+    /** `retry: false`: one attempt, for a caller that already waited for this locked file once. */
+    loadSync(options?: { retry?: boolean }): JsonLoadResult<T> {
+        return this.readSync(options?.retry ?? true);
     }
 
     /** Resolves when no asynchronous save of any store is pending. */

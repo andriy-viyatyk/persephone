@@ -74,6 +74,8 @@ class ModuleServiceSupervisor {
         postMessage: (process, message, ports) => process.postMessage(message, ports),
     };
     private disposing = false;
+    /** Stops in progress by board key, also after the record was replaced or deleted. */
+    private readonly ending = new Map<string, Promise<void>>();
     /** Every process that has not exited, also while it stops and after its record is gone. */
     private readonly live = new Set<ModuleServiceProcess>();
     readonly boardSettings = new ServiceBoardSettingsAdapter({
@@ -94,6 +96,7 @@ class ModuleServiceSupervisor {
         callerFor: (record) => ({ kind: "board-service", provider: boardRootDigest(BoardRoot.from(record.boardRoot)) }),
     });
 
+    /** Applies the snapshot before it returns (no `await` before the last line); the promise is the stops. */
     async applyBoardServiceTrustSnapshot(snapshot: BoardServiceTrustSnapshot): Promise<void> {
         if (this.disposing) return;
         const previouslyUntrusted = new Set(
@@ -117,7 +120,7 @@ class ModuleServiceSupervisor {
                 const previous = trustChanges.previousEntries.get(key);
                 if (previous && BoardGrant.from(previous.permissions).allows("appScripting")
                     && !BoardGrant.from(entry.permissions).allows("appScripting")) {
-                    await revokePrivateMcpEndpointsForBoard(existing.boardRoot);
+                    stopPromises.push(revokePrivateMcpEndpointsForBoard(existing.boardRoot));
                 }
                 const serviceEntryChanged = existing.serviceEntry !== entry.service;
                 existing.boardRoot = entry.boardRoot;
@@ -230,18 +233,21 @@ class ModuleServiceSupervisor {
         await this.awaitTrustReady();
         // A service is code from the folder: end trust first when another board is there now.
         await boardTrustService.recheckBoardAt(boardRoot);
-        const record = this.requireRecord(boardRoot);
-        if (record.state === "running" && record.current) {
-            return {
-                boardRoot: record.boardRoot,
-                pid: record.pid,
-                startedAt: record.startedAt ?? Date.now(),
-            };
-        }
-        if (record.startPromise) return record.startPromise;
-        if (record.stopPromise) {
-            await record.stopPromise;
+        let record = this.requireRecord(boardRoot);
+        for (;;) {
+            if (record.state === "running" && record.current) {
+                return {
+                    boardRoot: record.boardRoot,
+                    pid: record.pid,
+                    startedAt: record.startedAt ?? Date.now(),
+                };
+            }
             if (record.startPromise) return record.startPromise;
+            // Never two processes of one board: wait for a stop, also of a record that was replaced.
+            const ending = record.stopPromise ?? this.ending.get(record.key);
+            if (!ending) break;
+            await ending;
+            record = this.requireRecord(boardRoot); // the snapshot may have replaced or removed it
         }
 
         this.assertStartable(record);
@@ -454,10 +460,12 @@ class ModuleServiceSupervisor {
     async disposeAll(): Promise<void> {
         if (this.disposing) {
             await Promise.all([...this.records.values()].map((record) => record.stopPromise).filter(Boolean));
+            await Promise.all(this.ending.values());
             return;
         }
         this.disposing = true;
-        await Promise.all([...this.records.values()].map((record) => this.stopRecord(record, "quit")));
+        const stops = [...this.records.values()].map((record) => this.stopRecord(record, "quit"));
+        await Promise.all([...stops, ...this.ending.values()]);
     }
 
     /** Synchronously stops any process left during app quit. */
@@ -692,10 +700,13 @@ class ModuleServiceSupervisor {
             this.transition(record, "stopped", reason);
         })();
         record.stopPromise = stopPromise;
+        // A stop without a process or a start leaves nothing a new start would have to wait for.
+        if (process || record.startPromise) this.ending.set(record.key, stopPromise);
         try {
             await stopPromise;
         } finally {
             if (record.stopPromise === stopPromise) record.stopPromise = undefined;
+            if (this.ending.get(record.key) === stopPromise) this.ending.delete(record.key);
         }
     }
 
@@ -750,6 +761,9 @@ class ModuleServiceSupervisor {
     }
 
     private emit(record: ServiceRecord): void {
+        // A late status of a replaced record must not overwrite the new one's.
+        const current = this.records.get(record.key);
+        if (current && current !== record) return;
         openWindows.send("eModuleServiceStatusChanged", this.statusOf(record));
     }
 }

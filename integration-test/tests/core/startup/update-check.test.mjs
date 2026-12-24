@@ -9,7 +9,7 @@ const requestCount = async () => (await (await fetch(`${releaseUrl}/stats`)).jso
 
 export default [
     test("a failed update check is repeated at the next start", async (ctx) => {
-        const configPath = path.join((await ctx.app.main.runtime.paths).userData, "config.json");
+        const configPath = path.join((await ctx.app.main.runtime.paths).userData, "data", "appState.json");
         const readConfig = () => JSON.parse(readFileSync(configPath, "utf8"));
         try {
             await setMode("fail");

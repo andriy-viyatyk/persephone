@@ -141,6 +141,8 @@ export class WindowNode implements IAiVisible {
         if (!data) throw new Error(`Window ${this.index} does not exist`);
         if (data.window) {
             data.window.focus();
+            // `focus` loads a gone renderer again; this returns at once for a ready one.
+            await openWindows.waitUntilReady(this.index, { timeoutMs: WINDOW_READY_TIMEOUT_MS });
             return { windowIndex: this.index, status: "open" };
         }
         if (data.boardRoot) openWindows.openBoardWindow(data.boardRoot);

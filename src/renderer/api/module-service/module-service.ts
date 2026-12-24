@@ -39,6 +39,8 @@ interface ProviderWatchIntent {
     callback: (event: string) => void;
     onAcknowledged?: () => void;
     acknowledged: boolean;
+    /** A lease was lost while the watch was live, so changes may have been missed. */
+    missedChanges: boolean;
 }
 
 interface ProviderStatusIntent {
@@ -118,6 +120,7 @@ function getClient(boardRoot: string): ServiceLeaseClient {
         createdClient.unsubscribeStatus = moduleServiceStatus.subscribe(boardRoot, (status) => {
             const code = statusFailureCode(status);
             if (code) loseLease(createdClient, code);
+            else if (status.state === "running") resumeLease(createdClient);
         });
         clients.set(key, createdClient);
         client = createdClient;
@@ -280,7 +283,10 @@ function loseLease(client: ServiceLeaseClient, code: string): void {
     client.chunkCapabilities.clear();
     client.treeCapabilities.clear();
     client.activeContentReads = 0;
-    for (const intent of client.watchIntents.values()) intent.acknowledged = false;
+    for (const intent of client.watchIntents.values()) {
+        if (intent.acknowledged) intent.missedChanges = true;
+        intent.acknowledged = false;
+    }
     for (const intent of client.statusIntents.values()) {
         intent.acknowledged = false;
         try {
@@ -305,6 +311,13 @@ function loseLease(client: ServiceLeaseClient, code: string): void {
         acquisition.reject(codedError(code || "service-error"));
     }
     rejectPending(client, code);
+}
+
+/** The service runs again: watches and status intents get a lease without waiting for a request. */
+function resumeLease(client: ServiceLeaseClient): void {
+    if (client.disposed || client.state === "attached" || client.acquisition) return;
+    if (client.watchIntents.size === 0 && client.statusIntents.size === 0) return;
+    void acquire(client.boardRoot).catch((): void => undefined);
 }
 
 function acquire(boardRoot: string): Promise<void> {
@@ -417,7 +430,16 @@ function sendWatchIntent(client: ServiceLeaseClient, subscriptionId: string, int
                 return;
             }
             current.acknowledged = isAcknowledged(intent.request, result);
-            if (current.acknowledged) current.onAcknowledged?.();
+            if (!current.acknowledged) return;
+            const missed = current.missedChanges;
+            current.missedChanges = false;
+            // A tree watch lists again on every acknowledgement; a content watch is told once that it may have missed a change.
+            try {
+                if (current.onAcknowledged) current.onAcknowledged();
+                else if (missed) current.callback("change");
+            } catch (error: unknown) {
+                console.error(`Provider watch callback failed: ${errMessage(error)}`);
+            }
         },
         () => {
             // Keep the caller-owned intent for a later lease. This attempt has settled.
@@ -469,6 +491,7 @@ function subscribeProvider(
         callback,
         onAcknowledged,
         acknowledged: false,
+        missedChanges: false,
     };
     client.watchIntents.set(key, intent);
     if (isAttached(client)) sendWatchIntent(client, key, intent);

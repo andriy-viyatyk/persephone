@@ -72,3 +72,6 @@ button:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
 .shell-menu-item:hover, .shell-menu-item:focus-visible { background: var(--p-hover, #3a3d41); }
 .shell-menu-check { display: flex; width: 16px; height: 16px; flex: 0 0 16px; }
 .shell-menu-check svg { width: 16px; height: 16px; }
+/* The target of an OSC 8 link (link-hover.js). */
+#link-hover { position: fixed; z-index: 20; max-width: min(640px, calc(100vw - 16px)); padding: 4px 8px; border: 1px solid var(--p-border-light, #444); border-radius: 4px; color: var(--p-text, #ddd); background: var(--p-panel, #252526); box-shadow: 0 4px 16px #0006; font-size: 12px; line-height: 16px; overflow-wrap: anywhere; pointer-events: none; }
+#link-hover[hidden] { display: none; }

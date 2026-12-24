@@ -43,12 +43,17 @@ downloads are `JsonFileStore` files. The Git board catalog source registry and e
 are also validated JSON files under `data/board-sources/`; the catalog service keeps its partial `catalog.git` clone
 beside the refresh result.
 
-**electron-store** (`src/main/storage/e-store.ts`, one shared `config.json` in `userData`) holds only machine-local,
+**`AppStateStore`** (`src/main/storage/app-state-store.ts`, `data/appState.json`) holds only machine-local,
 loss-tolerant scalars and caches that nothing validates, migrates or reasons about for security: window geometry
 (owned by `window-geometry.ts`, keys `windowState` and `boardWindowState.<key>`), update-check timestamps
 (`version-service.ts`), the published-boards catalog cache and its timestamp (`published-boards-service.ts`), and
-the last-used folder per dialog kind (`dialog-folder-memory.ts`, `dialog.lastDir.<kind>`). The wrapper creates its
-store on first access so Electron has already applied the active profile's `userData` path. Anything with a
-versioned shape, a security meaning (grants, trust, decisions) or a migration goes in a `JsonFileStore` file;
-user-meaningful configuration goes in `appSettings.json`, geometry and MRU lists in `uiPreferences` . A new
-electron-store key needs a reason from that list.
+the last-used folder per dialog kind (`dialog-folder-memory.ts`, `dialog.lastDir.<kind>`). Keys are dot paths, so
+they are nested in the file. It is a `JsonFileStore` whose values are kept in memory and saved asynchronously
+(`onSaveError: "warn"`), and nothing is read before the first use, so the active profile's `userData` is applied.
+The old `userData/config.json` of earlier versions is imported once, with every value, when `appState.json` is
+missing; it is never changed, moved or deleted. A damaged `appState.json` is kept aside as above; a damaged
+`config.json` stays where it is and the run starts with defaults. The user is told in both cases. A file that is locked (old or new) is never written: the run uses
+defaults and the changes wait, are applied to its content, and win, when a later change can read it. Anything with a
+versioned shape, a security meaning (grants, trust, decisions) or a migration goes in a `JsonFileStore` file of its
+own; user-meaningful configuration goes in `appSettings.json`, geometry and MRU lists in `uiPreferences`. A new
+`AppStateStore` key needs a reason from that list.

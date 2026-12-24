@@ -35,10 +35,6 @@ export class ServiceTrustDirectory {
         return this.entriesByRoot.get(BoardRoot.from(root).key);
     }
 
-    entryByKey(key: string): TrustedBoardSnapshotEntry | undefined {
-        return this.entriesByRoot.get(key);
-    }
-
     apply(snapshot: BoardServiceTrustSnapshot): TrustSnapshotChanges {
         const previousEntries = this.entriesByRoot;
         const currentEntries = new Map<string, TrustedBoardSnapshotEntry>();
@@ -86,10 +82,6 @@ export class ServiceTrustDirectory {
 
     private isEligibleProvider(entry: TrustedBoardSnapshotEntry): boolean {
         return !!entry.service && entry.canStartService && BoardGrant.from(entry.permissions).allows("service");
-    }
-
-    providerKeyForRoot(root: string): string | undefined {
-        return this.providerKeys.get(BoardRoot.from(root).key);
     }
 
     entryForProvider(selector: ServiceProviderSelector): TrustedBoardSnapshotEntry | undefined {

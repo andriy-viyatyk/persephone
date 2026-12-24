@@ -74,6 +74,11 @@ function closeCapture(id) {
   state?.channel.close();
 }
 
+function captureState(id) {
+  const error = captures.get(id)?.error;
+  return error ? { code: error.code, message: error.message } : null;
+}
+
 async function invalidCapture(options) {
   try {
     const id = await openCapture(options);
@@ -159,6 +164,7 @@ const model = {
       { name: "openCapture", kind: "method", summary: "Open and retain an audio capture channel." },
       { name: "readCapture", kind: "method", summary: "Read a bounded chunk summary without returning PCM." },
       { name: "closeCapture", kind: "method", summary: "Close one retained capture channel." },
+      { name: "captureState", kind: "method", summary: "Return the code and message a capture channel closed with, or null." },
       { name: "invalidCapture", kind: "method", summary: "Return the code from rejected capture options." },
       { name: "play", kind: "method", summary: "Play a generated buffer and return its ended status." },
       { name: "invalidPlayback", kind: "method", summary: "Return the code from invalid playback input." },
@@ -171,6 +177,7 @@ const model = {
   openCapture,
   readCapture,
   closeCapture,
+  captureState,
   invalidCapture,
   play,
   invalidPlayback,

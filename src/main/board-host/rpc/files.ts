@@ -13,7 +13,7 @@ import { trashPath, trashRefusalText } from "../../os/file-trash";
 import { t } from "../../../shared/i18n/t";
 import { BoardRpcError, asBoardRpcError, fileAccessError } from "./errors";
 import { writeIfUnchanged } from "./conditional-write";
-import { ownerWindow, boardName } from "./context";
+import { requireOwnerWindow, boardName } from "./context";
 import { toBytes } from "./file-bytes";
 import type { BoardBridgeConnection, BoardFolderCursor } from "../BoardBridgeConnection";
 import type { BoardRpcSlice } from "./types";
@@ -195,7 +195,7 @@ rememberFolder: { handle: async (entry, requestedPath) => {
         catch (error: unknown) { throw asBoardRpcError(error); }
         if (plan.kind === "covered") return true;
         if (plan.kind === "declined") return false;
-        const response = await dialog.showMessageBox(ownerWindow(entry.hostWebContents), {
+        const response = await dialog.showMessageBox(requireOwnerWindow(entry.hostWebContents), {
             type: "question", title: t("board.rememberFolderTitle"),
             message: t("board.rememberFolderPrompt", { name: await boardName(entry) }),
             detail: t("board.rememberFolderDetail", { path: plan.path, root: entry.root }),
@@ -213,7 +213,7 @@ rememberFile: { handle: async (entry, requestedPath) => {
         catch (error: unknown) { throw asBoardRpcError(error); }
         if (plan.kind === "covered") return true;
         if (plan.kind === "declined") return false;
-        const response = await dialog.showMessageBox(ownerWindow(entry.hostWebContents), {
+        const response = await dialog.showMessageBox(requireOwnerWindow(entry.hostWebContents), {
             type: "question", title: t("board.rememberFileTitle"),
             message: t("board.rememberFilePrompt", { name: await boardName(entry) }),
             detail: t("board.rememberFileDetail", { path: plan.path, root: entry.root }),

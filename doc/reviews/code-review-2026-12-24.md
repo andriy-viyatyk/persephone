@@ -4,7 +4,7 @@
 > [EPIC-270](../epics/EPIC-270.md), 0.2 in [EPIC-271](../epics/EPIC-271.md), 0.3 in [EPIC-272](../epics/EPIC-272.md) and 0.4 in
 > [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md), 1.2 in
 > [EPIC-275](../epics/EPIC-275.md), 1.3 in [EPIC-276](../epics/EPIC-276.md), 1.4 in [EPIC-277](../epics/EPIC-277.md), 1.5 in
-> [EPIC-278](../epics/EPIC-278.md) and 1.6 in [EPIC-279](../epics/EPIC-279.md).
+> [EPIC-278](../epics/EPIC-278.md), 1.6 in [EPIC-279](../epics/EPIC-279.md) and 1.7 in [EPIC-280](../epics/EPIC-280.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -130,7 +130,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
 - **1.6 Board editor: done** in [EPIC-279](../epics/EPIC-279.md): BED-2, BED-3 and PLAT2-2, with BED-B2 to B5, B8 to B13 and PLAT2-B3. Also BRD-B21 (the
   other side of BED-B5), the path half of EDC-8, the three findings of EPIC-271 (a UNC path, the board's own content provider, the proxy that a board names), an
   installed board on a page with a route, and the small items of the area. BED-B7 could not be reproduced.
-- **1.7 Terminal, capture, file watching:** PLAT2-1, MAIN2-1, MAIN2-2, with the open PLAT2 and MAIN2 bugs and BRD-B16 to B20.
+- **1.7 Terminal, capture, file watching: done** in [EPIC-280](../epics/EPIC-280.md): PLAT2-1, MAIN2-1, MAIN2-2, with PLAT2-B1, B2 and B4 to B9, MAIN2-B1, B2
+  and B7 to B10, and BRD-B16 to B20. Also small items of the three reports. PLAT2-3 and MAIN2-3 are in the backlog.
 - **1.8 REST Client and Excalidraw:** the rest of BRD-2, BRD-3, BRD-4, with BRD-B6 to B8 and B10 to B15. Also what EPIC-272 left: the import of a `cmd`
   command loses backslashes in the body (part of B11, both parsers); the bash format does not refuse a URL or header name that curl reads as an
   option or a local file (`-x`, `@file`), and drops an empty header.
@@ -212,15 +213,15 @@ in the order of section 5.
 | [BRD-B2](code-review-2026-12-24/13-bundled-boards.md) | High | Fixed (EPIC-272) | older | A collection with a missing optional field cannot be saved |
 | [BRD-B3](code-review-2026-12-24/13-bundled-boards.md) | High | Fixed (EPIC-272) | older | Excalidraw overwrites the shared library file from memory |
 | [BED-B1](code-review-2026-12-24/14-board-editor.md) | High | Fixed (EPIC-271) | older | `persephone.content.open()` ignores the "internet only" permission and the private session of a link |
-| [MAIN2-B1](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | An open file is no longer watched after its folder was deleted and made again |
-| [MAIN2-B2](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | A damaged or locked `config.json` stops Persephone from starting |
+| [MAIN2-B1](code-review-2026-12-24/01-main-services.md) | Medium | Fixed (EPIC-280) | older | An open file is no longer watched after its folder was deleted and made again |
+| [MAIN2-B2](code-review-2026-12-24/01-main-services.md) | Medium | Fixed (EPIC-280) | older | A damaged or locked `config.json` stops Persephone from starting |
 | [MAIN2-B3](code-review-2026-12-24/01-main-services.md) | Medium | Fixed (EPIC-277) | older | Excluding a folder in file search also skips folders whose name ends the same way |
 | [MAIN2-B4](code-review-2026-12-24/01-main-services.md) | Medium | Fixed (EPIC-277) | older | The Git history is broken when the user has `log.showSignature` on |
 | [MAIN2-B5](code-review-2026-12-24/01-main-services.md) | Medium | Fixed (EPIC-277) | older | Git loses the user's SSH and credential program |
 | [MAIN2-B6](code-review-2026-12-24/01-main-services.md) | Medium | Fixed (EPIC-270) | older | A window recording is deleted when its last step fails |
-| [MAIN2-B7](code-review-2026-12-24/01-main-services.md) | Medium | PLAUSIBLE | older | A network folder that goes away is not watched again, or slows the window |
-| [PLAT2-B1](code-review-2026-12-24/02-board-platform.md) | Medium | CONFIRMED | older | Heavy output while a terminal re-attaches ends the shell |
-| [PLAT2-B2](code-review-2026-12-24/02-board-platform.md) | Medium | PLAUSIBLE | older | A flooding detached terminal can crash the terminal host, and with it every terminal |
+| [MAIN2-B7](code-review-2026-12-24/01-main-services.md) | Medium | Fixed (EPIC-280) | older | A network folder that goes away is not watched again, or slows the window |
+| [PLAT2-B1](code-review-2026-12-24/02-board-platform.md) | Medium | Fixed (EPIC-280) | older | Heavy output while a terminal re-attaches ends the shell |
+| [PLAT2-B2](code-review-2026-12-24/02-board-platform.md) | Medium | Fixed (EPIC-280) | older | A flooding detached terminal can crash the terminal host, and with it every terminal |
 | [PLAT2-B3](code-review-2026-12-24/02-board-platform.md) | Medium | Fixed (EPIC-279) | older | Links of a board go to a tab that no longer shows the board |
 | [CAT2-B1](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | One failed refresh blocks Push and Release of every board of that repository, with a wrong message |
 | [CAT2-B2](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | The Release review of a toolset or extension offers tracked files, but unticking one has no effect |
@@ -304,23 +305,23 @@ in the order of section 5.
 | [BRD-B13](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | A change of canvas background or grid is not saved |
 | [BRD-B14](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | A damaged `.excalidraw` file gives a blank page |
 | [BRD-B15](code-review-2026-12-24/13-bundled-boards.md) | Medium | PLAUSIBLE | older | Scenes from outside skip Excalidraw's repair step |
-| [BRD-B16](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | Shell integration takes the exit code away from the user |
-| [BRD-B17](code-review-2026-12-24/13-bundled-boards.md) | Medium | PLAUSIBLE | older | Windows PowerShell with the default policy cannot load the integration script |
+| [BRD-B16](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-280) | older | Shell integration takes the exit code away from the user |
+| [BRD-B17](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-280) | older | Windows PowerShell with the default policy cannot load the integration script |
 | [BED-B2](code-review-2026-12-24/14-board-editor.md) | Medium | Fixed (EPIC-279) | older | Updating one toolbar control resets what the user typed or chose in all others |
 | [BED-B3](code-review-2026-12-24/14-board-editor.md) | Medium | Fixed (EPIC-279) | older | Status text, tab mute button and working state are lost when a board sets them while it loads |
 | [BED-B4](code-review-2026-12-24/14-board-editor.md) | Medium | Fixed (EPIC-279) | older | A content board keeps the old file path after Save As or a rename |
 | [BED-B5](code-review-2026-12-24/14-board-editor.md) | Medium | Fixed (EPIC-279) | older | "Open Image in New Tab" fails for JPEG, WebP, GIF and SVG images in a board |
 | [BED-B6](code-review-2026-12-24/14-board-editor.md) | Medium | Fixed (EPIC-271) | older | A board without any permission can read the user's Mneme documents |
 | [BED-B7](code-review-2026-12-24/14-board-editor.md) | Medium | Not reproduced (EPIC-279) | older | A catalog event at startup can make boards restore as the wrong editor |
-| [MAIN2-B8](code-review-2026-12-24/01-main-services.md) | Low | CONFIRMED | older | A window whose renderer crashed stays blank after "Show" or a plain start |
-| [MAIN2-B9](code-review-2026-12-24/01-main-services.md) | Low | CONFIRMED | older | Setting the default browser never tells Windows and leaves a file named `$null` |
-| [MAIN2-B10](code-review-2026-12-24/01-main-services.md) | Low | PLAUSIBLE | older | A write to a clipboard watcher that just died can raise an error box in main |
-| [PLAT2-B4](code-review-2026-12-24/02-board-platform.md) | Low | CONFIRMED | older | Two pages of one board that start together can lose each other's source grants |
-| [PLAT2-B5](code-review-2026-12-24/02-board-platform.md) | Low | CONFIRMED | older | Remembered files and folders do not work for a board behind a junction or a mapped drive |
-| [PLAT2-B6](code-review-2026-12-24/02-board-platform.md) | Low | CONFIRMED | older | After a board service restarts, an open document from it no longer notices changes |
-| [PLAT2-B7](code-review-2026-12-24/02-board-platform.md) | Low | CONFIRMED | older | A raw microphone capture never ends when the device is unplugged |
-| [PLAT2-B8](code-review-2026-12-24/02-board-platform.md) | Low | CONFIRMED | older | Dictation stops without a word when the microphone is lost |
-| [PLAT2-B9](code-review-2026-12-24/02-board-platform.md) | Low | CONFIRMED | new | One slow service stop holds up every other board |
+| [MAIN2-B8](code-review-2026-12-24/01-main-services.md) | Low | Fixed (EPIC-280) | older | A window whose renderer crashed stays blank after "Show" or a plain start |
+| [MAIN2-B9](code-review-2026-12-24/01-main-services.md) | Low | Fixed (EPIC-280) | older | Setting the default browser never tells Windows and leaves a file named `$null` |
+| [MAIN2-B10](code-review-2026-12-24/01-main-services.md) | Low | Fixed (EPIC-280) | older | A write to a clipboard watcher that just died can raise an error box in main |
+| [PLAT2-B4](code-review-2026-12-24/02-board-platform.md) | Low | Fixed (EPIC-280) | older | Two pages of one board that start together can lose each other's source grants |
+| [PLAT2-B5](code-review-2026-12-24/02-board-platform.md) | Low | Fixed (EPIC-280) | older | Remembered files and folders do not work for a board behind a junction or a mapped drive |
+| [PLAT2-B6](code-review-2026-12-24/02-board-platform.md) | Low | Fixed (EPIC-280) | older | After a board service restarts, an open document from it no longer notices changes |
+| [PLAT2-B7](code-review-2026-12-24/02-board-platform.md) | Low | Fixed (EPIC-280) | older | A raw microphone capture never ends when the device is unplugged |
+| [PLAT2-B8](code-review-2026-12-24/02-board-platform.md) | Low | Fixed (EPIC-280) | older | Dictation stops without a word when the microphone is lost |
+| [PLAT2-B9](code-review-2026-12-24/02-board-platform.md) | Low | Fixed (EPIC-280) | new | One slow service stop holds up every other board |
 | [CAT2-B11](code-review-2026-12-24/03-catalogs-tools.md) | Low | CONFIRMED | older | A failure after main installed or switched a Git board leaves a state that the app does not repair |
 | [CAT2-B12](code-review-2026-12-24/03-catalogs-tools.md) | Low | CONFIRMED | older | One bad entry in the repository list resets the list and deletes the other clones |
 | [CAT2-B13](code-review-2026-12-24/03-catalogs-tools.md) | Low | CONFIRMED | older | A toolset or extension whose folder moved inside its repository never gets an update again |
@@ -367,9 +368,9 @@ in the order of section 5.
 | [NAT-B29](code-review-2026-12-24/12-native-crates.md) | Low | CONFIRMED | older | A second save within the same second with the same size is not indexed |
 | [NAT-B30](code-review-2026-12-24/12-native-crates.md) | Low | CONFIRMED | older | The documented access token does nothing |
 | [NAT-B31](code-review-2026-12-24/12-native-crates.md) | Low | CONFIRMED | older | The launcher does not understand `file:` addresses, although main does |
-| [BRD-B18](code-review-2026-12-24/13-bundled-boards.md) | Low | CONFIRMED | older | OSC 8 links in the terminal ask, then do not open |
-| [BRD-B19](code-review-2026-12-24/13-bundled-boards.md) | Low | CONFIRMED | older | The exit message can appear before the last output |
-| [BRD-B20](code-review-2026-12-24/13-bundled-boards.md) | Low | CONFIRMED | older | An agent cannot `run` in a resumed terminal |
+| [BRD-B18](code-review-2026-12-24/13-bundled-boards.md) | Low | Fixed (EPIC-280) | older | OSC 8 links in the terminal ask, then do not open |
+| [BRD-B19](code-review-2026-12-24/13-bundled-boards.md) | Low | Fixed (EPIC-280) | older | The exit message can appear before the last output |
+| [BRD-B20](code-review-2026-12-24/13-bundled-boards.md) | Low | Fixed (EPIC-280) | older | An agent cannot `run` in a resumed terminal |
 | [BRD-B21](code-review-2026-12-24/13-bundled-boards.md) | Low | Fixed (EPIC-279) | older | "Open in Image Viewer" works only for PNG |
 | [BRD-B22](code-review-2026-12-24/13-bundled-boards.md) | Low | Fixed (EPIC-272) | older | The Requests panel can delete the saved responses |
 | [BED-B8](code-review-2026-12-24/14-board-editor.md) | Low | Fixed (EPIC-279) | older | A board page that cannot show its board has no way out, and a disabled bundled board shows a dead "Trust board" button |
@@ -383,7 +384,7 @@ in the order of section 5.
 
 | ID | Priority | Effort | Refactoring |
 |---|---|---|---|
-| [PLAT2-1](code-review-2026-12-24/02-board-platform.md) | P1 | S | One place that decides whether the pty may run |
+| [PLAT2-1](code-review-2026-12-24/02-board-platform.md) | P1 | S | One place that decides whether the pty may run - **done (EPIC-280)** |
 | [PLAT2-2](code-review-2026-12-24/02-board-platform.md) | P1 | S | The page of a link handler is looked up, not remembered - **done (EPIC-279)** |
 | [CAT2-2](code-review-2026-12-24/03-catalogs-tools.md) | P1 | M | The list of registered toolsets moves to main |
 | [CAT2-4](code-review-2026-12-24/03-catalogs-tools.md) | P1 | S | A catalog checkout step that prepares, then applies |
@@ -398,8 +399,8 @@ in the order of section 5.
 | [NAT-3](code-review-2026-12-24/12-native-crates.md) | P1 | M | One indexing worker per root; everything else only requests a pass - **done (EPIC-274)** |
 | [BRD-1](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | A flush request for content boards - **done (EPIC-272)** |
 | [BRD-2](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | REST Client: one owner of the document, views that update - **document half done (EPIC-272)**; the views are in 1.8 |
-| [MAIN2-1](code-review-2026-12-24/01-main-services.md) | P2 | S | Retire electron-store |
-| [MAIN2-2](code-review-2026-12-24/01-main-services.md) | P2 | M | Let the path-watch service own recovery |
+| [MAIN2-1](code-review-2026-12-24/01-main-services.md) | P2 | S | Retire electron-store - **done (EPIC-280)** |
+| [MAIN2-2](code-review-2026-12-24/01-main-services.md) | P2 | M | Let the path-watch service own recovery - **done (EPIC-280)** |
 | [PLAT2-3](code-review-2026-12-24/02-board-platform.md) | P2 | S | Put the board host's composition into `board-host/` (replaces PLAT-5) |
 | [CAT2-1](code-review-2026-12-24/03-catalogs-tools.md) | P2 | L | Main owns the board install record and its Git transaction |
 | [CAT2-3](code-review-2026-12-24/03-catalogs-tools.md) | P2 | L | One publish and release flow without policies (CAT-3 and CAT-4 of the first round, still open) |

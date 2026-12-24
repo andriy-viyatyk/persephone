@@ -4,7 +4,7 @@
   "description": "Local and provider-backed terminal sessions, with one persistent binding per page.",
   "author": "Persephone",
   "repository": "https://github.com/andriy-viyatyk/persephone-boards",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "minAppVersion": "5.0.25",
   "minBridgeVersion": "1.72.0",
   "languages": {

@@ -31,7 +31,6 @@ const packages = [
     ["@xterm/addon-search", "LICENSE"],
     ["@xterm/addon-web-links", "LICENSE"],
     ["@xterm/addon-unicode11", "LICENSE"],
-    ["@xterm/addon-serialize", "LICENSE"],
 ];
 const versionLines = ["Terminal browser runtime build", "", "Pinned direct packages:"];
 for (const [name, license] of packages) {
@@ -48,10 +47,11 @@ for (const [name, license] of packages) {
     await cp(sourceLicense, path.join(lib, `LICENSE-${stem}`));
     versionLines.push(`- ${name}@${packageJson.version} (${packageJson.license})`);
 }
-// Only the bundled xterm packages: the root lock also lists every Persephone dependency.
+// Only the bundled packages: the root lock also lists every Persephone dependency.
 versionLines.push("", "Locked versions (package-lock.json):");
+const bundled = new Set(packages.map(([name]) => `node_modules/${name}`));
 for (const [key, meta] of Object.entries(lock.packages)) {
-    if (key.startsWith("node_modules/@xterm/") && meta.version) versionLines.push(`- ${key.slice("node_modules/".length)}@${meta.version}`);
+    if (bundled.has(key) && meta.version) versionLines.push(`- ${key.slice("node_modules/".length)}@${meta.version}`);
 }
 await writeFile(path.join(lib, "VERSION.txt"), `${versionLines.join("\n")}\n`, "utf8");
 console.log(`Built Terminal xterm runtime and attribution files in ${path.relative(root, lib)}`);

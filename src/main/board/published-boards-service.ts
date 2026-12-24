@@ -1,5 +1,5 @@
 import { net } from "electron";
-import { electronStore } from "../storage/e-store";
+import { appStateStore } from "../storage/app-state-store";
 import { openWindows } from "../windows/open-windows";
 import { getPublishedBoardsCatalogBase } from "../test-mode/published-boards-catalog";
 import { isBoardEditorKind } from "../../shared/board/board-manifest-schema";
@@ -15,7 +15,7 @@ import {
 
 /**
  * Published Boards catalog service. Mirrors `version-service.ts`:
- * `net.fetch` the raw `boards-manifest.json`, gate on a 24h `electronStore` timestamp
+ * `net.fetch` the raw `boards-manifest.json`, gate on a 24h `appStateStore` timestamp
  * (`force` bypasses), cache the last-good catalog so the UI works offline, and broadcast
  * `ePublishedBoardsUpdated` when the content changes. No download / install here — the
  * install engine is +.
@@ -210,7 +210,7 @@ function validateCatalog(data: unknown): PublishedBoardsCatalog | null {
 }
 
 function getCachedCatalog(): PublishedBoardsCatalog | null {
-    return electronStore.get<PublishedBoardsCatalog>(STORE_KEYS.catalog) ?? null;
+    return appStateStore.get<PublishedBoardsCatalog>(STORE_KEYS.catalog) ?? null;
 }
 
 /** Structural equality via JSON — the payload is tiny (a handful of boards). */
@@ -238,7 +238,7 @@ async function fetchCatalog(): Promise<PublishedBoardsCatalog | null> {
 
 export async function getPublishedBoards(force = false): Promise<PublishedBoardsResult> {
     const cached = getCachedCatalog();
-    const lastCheckTime = electronStore.get<number>(STORE_KEYS.lastCheckTime, 0) ?? 0;
+    const lastCheckTime = appStateStore.get<number>(STORE_KEYS.lastCheckTime, 0) ?? 0;
 
     if (!force) {
         const now = Date.now();
@@ -263,12 +263,12 @@ export async function getPublishedBoards(force = false): Promise<PublishedBoards
     }
 
     const now = Date.now();
-    electronStore.set(STORE_KEYS.lastCheckTime, now);
+    appStateStore.set(STORE_KEYS.lastCheckTime, now);
 
     // Compare and store the RAW catalog (no derived URL), so a branch switch does not read
     // as a content change and the cache never pins a stale base URL.
     if (!catalogsEqual(cached, fetched)) {
-        electronStore.set(STORE_KEYS.catalog, fetched);
+        appStateStore.set(STORE_KEYS.catalog, fetched);
         openWindows.send("ePublishedBoardsUpdated", withScreenshotUrls(fetched));
     }
 

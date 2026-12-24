@@ -188,9 +188,19 @@ their own work queues. Audio channel data uses the standard 256-unacknowledged-m
 message limits as well.
 
 Capture ends when its channel closes, the caller disappears, authorization is revoked, the audio
-window fails, or Persephone shuts down. Device and operating-system failures close the channel with
-an error message. Closing the final capture channel destroys the hidden audio window. A capture
+window fails, or Persephone shuts down. Every capture mode closes with `handler-closed` when its
+microphone is lost; computer audio reopens. Closing the final capture channel destroys the hidden audio window. A capture
 indicator reflects active capture channels; gated silence still counts as capture.
+
+A source that cannot be opened does not fail `capture()`: the call resolves, then `onClose` gets the
+code (bridge 1.90.0 and later; declare `minBridgeVersion: "1.90.0"` and `minAppVersion: "5.0.26"` if the
+board relies on it):
+
+| Failure | Code |
+|---|---|
+| Access refused | `permission-denied` |
+| No microphone or computer audio source, or an unknown `deviceId` | `no-handler` |
+| Any other device or capture failure | `handler-closed` |
 
 ## Permissions
 

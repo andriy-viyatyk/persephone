@@ -1,6 +1,7 @@
 // Stands in for another computer in the running app (US-2596). Every `fs` and `original-fs` call in main and in the windows whose path holds
 // the reserved address is recorded and never passed on, so nothing is contacted, also not by code that has no check.
 // The native file and message dialogs of main are replaced too: they are recorded and answered without opening.
+// Programs started on the address (`child_process`) are recorded and refused.
 // The `fs` stand-in stays for the life of the test app: it touches only the reserved address, and a page or a queued call
 // that outlives its test must not reach the real network stack. The dialogs are restored after each test.
 import { inMain } from "./main-script.mjs";
@@ -8,18 +9,22 @@ import { inMain } from "./main-script.mjs";
 export const HOST = "192.0.2.1";
 
 // Runs in main and in each window. `mapped` = { "\\\\192.0.2.1\\share": folder, ... }: paths under a name read from a local
-// folder, and `realpath` answers with the first name, as it does for two names of one share.
+// folder, `watch` watches that folder and `realpath` answers with the first name, as it does for two names of one share.
+// `setAway(true)` makes every mapped name unreachable (error `UNKNOWN`, as Windows gives for a share that is gone) and
+// ends the watchers that were opened on it with an error.
 // Electron's `fs` without the asar patch; main's path watch resolves its targets with it.
 const ORIGINAL_FS = (moduleExpression) => `${moduleExpression}.createRequire(process.execPath)("original-fs")`;
 const MAIN_FS = 'process.getBuiltinModule("node:fs")';
 const MAIN_ORIGINAL_FS = ORIGINAL_FS('process.getBuiltinModule("node:module")');
+const MAIN_CHILD = 'process.getBuiltinModule("node:child_process")';
+const WINDOW_CHILD = 'require("child_process")';
 const WINDOW_FS = 'require("fs")';
 const WINDOW_ORIGINAL_FS = ORIGINAL_FS('require("module")');
 
-const INSTALL = (fsExpression, originalExpression) => `if (!globalThis.__us2596) {
+const INSTALL = (fsExpression, originalExpression, childExpression) => `if (!globalThis.__us2596) {
     const HOST = ${JSON.stringify(HOST)};
     const nodeFs = ${fsExpression};
-    const state = { calls: [], mapped: {}, restore: [], dialogResult: null };
+    const state = { calls: [], mapped: {}, restore: [], dialogResult: null, away: false, watchers: new Set() };
     const textOf = (value) => typeof value === "string" ? value
         : value && typeof value.href === "string" ? value.href
         : value && value.constructor && value.constructor.name === "Buffer" ? value.toString() : "";
@@ -30,6 +35,17 @@ const INSTALL = (fsExpression, originalExpression) => `if (!globalThis.__us2596)
     };
     const missing = (name, value) => Object.assign(new Error("ENOENT: us2596 stand-in, " + name + " '" + value + "'"),
         { code: "ENOENT", errno: -4058, syscall: name, path: value });
+    const unreachable = (name, value) => Object.assign(new Error("UNKNOWN: us2596 stand-in, " + name + " '" + value + "'"),
+        { code: "UNKNOWN", errno: -4094, syscall: name, path: value });
+    state.setAway = (away) => {
+        state.away = away;
+        if (!away) return;
+        for (const watcher of state.watchers) {
+            watcher.emit("error", unreachable("watch", "mapped"));
+            watcher.close();
+        }
+        state.watchers.clear();
+    };
     const locate = (value) => {
         const native = value.replace(/\\//g, "\\\\");
         for (const [name, folder] of Object.entries(state.mapped)) {
@@ -40,7 +56,7 @@ const INSTALL = (fsExpression, originalExpression) => `if (!globalThis.__us2596)
         }
         return null;
     };
-    const READS = new Set(["stat", "lstat", "readdir", "readFile"]);
+    const READS = new Set(["stat", "lstat", "readdir", "readFile", "access"]);
     const wrap = (target, name, style) => {
         const original = target[name];
         if (typeof original !== "function" || original.us2596 || /^[A-Z_]/.test(name)) return;
@@ -48,16 +64,27 @@ const INSTALL = (fsExpression, originalExpression) => `if (!globalThis.__us2596)
             const value = hit(name, args);
             if (value === null) return original.apply(this, args);
             state.calls.push({ name: style + "." + name, path: value });
-            const found = locate(value);
+            const located = locate(value);
+            const found = state.away ? null : located;
             const callback = typeof args[args.length - 1] === "function" ? args[args.length - 1] : null;
             const base = name.replace(/Sync$/, "");
             if (found && READS.has(base)) return original.call(this, found.local, ...args.slice(1));
             if (found && style === "promises" && name === "realpath") {
                 return original.call(this, found.local).then(() => found.canonical);
             }
-            if (name === "existsSync") return false;
+            if (found && name === "watch") {
+                // libuv ends the process on a watched folder with a trailing separator.
+                const watcher = original.call(this, found.local.replace(/[\\\\/]+$/, ""), ...args.slice(1));
+                state.watchers.add(watcher);
+                return watcher;
+            }
+            // realpath and realpath.native with a callback.
+            if (found && callback && (name === "realpath" || name === "native")) {
+                return original.call(this, found.local, (error) => callback(error, error ? undefined : found.canonical));
+            }
+            if (name === "existsSync") return found ? original.call(this, found.local) : false;
             if (name === "watchFile" || name === "unwatchFile") return undefined;
-            const error = missing(name, value);
+            const error = state.away && located ? unreachable(name, value) : missing(name, value);
             if (style === "promises") return Promise.reject(error);
             if (callback) { setTimeout(callback, 0, name === "exists" ? false : error); return undefined; }
             throw error;
@@ -75,6 +102,25 @@ const INSTALL = (fsExpression, originalExpression) => `if (!globalThis.__us2596)
     for (const module of [nodeFs, ${originalExpression}]) {
         for (const name of Object.keys(module)) if (name !== "promises") wrap(module, name, "fs");
         for (const name of Object.keys(module.promises)) wrap(module.promises, name, "promises");
+    }
+    // A program started with a working folder or an argument on the address would contact it (Git does, and the thread waits).
+    const childProcess = ${childExpression};
+    for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "execSync"]) {
+        const original = childProcess[name];
+        const guard = (run) => function (...args) {
+            const texts = args.flatMap((arg) => Array.isArray(arg) ? arg : [arg && typeof arg === "object" ? arg.cwd : arg]);
+            const value = texts.map(textOf).find((text) => text.includes(HOST));
+            if (value === undefined) return run.apply(this, args);
+            state.calls.push({ name: "child_process." + name, path: value });
+            throw missing(name, value);
+        };
+        const standIn = guard(original);
+        // \`promisify(execFile)\` and \`promisify(exec)\` use their own function: it gets the same check.
+        for (const key of Object.getOwnPropertySymbols(original)) {
+            const own = original[key];
+            Object.defineProperty(standIn, key, { value: typeof own === "function" ? guard(own) : own, configurable: true });
+        }
+        childProcess[name] = standIn;
     }
     globalThis.__us2596 = state;
 }`;
@@ -98,10 +144,17 @@ const DIALOGS = `{
     }
 }`;
 
+// The mapped names and what was opened on them: the same reset in main and in each window.
+const RESET_MAPPED = `if (globalThis.__us2596) {
+    for (const watcher of globalThis.__us2596.watchers) watcher.close();
+    globalThis.__us2596.watchers.clear();
+    globalThis.__us2596.away = false;
+    globalThis.__us2596.mapped = {};
+}`;
+
 const RESTORE_DIALOGS = `if (globalThis.__us2596) {
     for (const undo of globalThis.__us2596.restore.splice(0).reverse()) undo();
     globalThis.__us2596.dialogResult = null;
-    globalThis.__us2596.mapped = {};
 }`;
 
 const inWindows = (ctx, code) => inMain(ctx, `const values = [];
@@ -148,9 +201,10 @@ export async function withShareStandIn(ctx, body, { mapped = {}, cleanUp } = {})
         await inWindows(ctx, "globalThis.__us2596.calls.length = 0; true");
     };
     try {
-        await inMain(ctx, `${INSTALL(MAIN_FS, MAIN_ORIGINAL_FS)}
+        await inMain(ctx, `${INSTALL(MAIN_FS, MAIN_ORIGINAL_FS, MAIN_CHILD)}
             globalThis.__us2596.mapped = ${JSON.stringify(mapped)};\n${DIALOGS}\nreturn true;`);
-        await inWindows(ctx, `${INSTALL(WINDOW_FS, WINDOW_ORIGINAL_FS)}\ntrue`);
+        await inWindows(ctx, `${INSTALL(WINDOW_FS, WINDOW_ORIGINAL_FS, WINDOW_CHILD)}
+            globalThis.__us2596.mapped = ${JSON.stringify(mapped)};\ntrue`);
         await selfCheck(ctx);
         await forget();
         await body({
@@ -164,12 +218,18 @@ export async function withShareStandIn(ctx, body, { mapped = {}, cleanUp } = {})
                 ];
             },
             forget,
+            /** Every mapped name stops answering (`true`) or answers again (`false`). */
+            async setAway(value) {
+                await inMain(ctx, `globalThis.__us2596.setAway(${JSON.stringify(value)}); return true;`);
+                await inWindows(ctx, `globalThis.__us2596.setAway(${JSON.stringify(value)}); true`);
+            },
             /** The folder or file that the next file dialogs answer with. */
             answerDialog: (value) => inMain(ctx, `globalThis.__us2596.dialogResult = ${JSON.stringify(value)}; return true;`),
         });
     } finally {
         await cleanUp?.();
-        await inMain(ctx, `${RESTORE_DIALOGS}\nreturn true;`);
+        await inWindows(ctx, `${RESET_MAPPED}\ntrue`);
+        await inMain(ctx, `${RESET_MAPPED}\n${RESTORE_DIALOGS}\nreturn true;`);
         if (!scripting) await ctx.app.settings.set("main.scripting.enabled", scripting);
     }
 }

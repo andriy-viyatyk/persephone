@@ -3,6 +3,7 @@ import type { AudioProcessingMode } from "../../ipc/audio-channels";
 import { SerialQueue } from "../../shared/serial-queue";
 import type { ServiceChannel } from "../../shared/service-channel";
 import { errMessage } from "../../shared/utils";
+import type { CapabilityErrorCode } from "../../shared/capability-constants";
 import { ComputerAudioGate } from "./dsp/ComputerAudioGate";
 import { PcmAudioCapture } from "./dsp/PcmAudioCapture";
 import { StereoCaptureClock, StereoPcmCapture } from "./dsp/StereoPcmCapture";
@@ -43,6 +44,7 @@ interface SharedSource {
     cleaning?: MicrophoneCleaningOptions;
     stream?: MediaStream;
     restartPending?: boolean;
+    unwatchTrack?: () => void;
 }
 interface CaptureSourcePoolOptions {
     invoke(channel: string, ...args: unknown[]): Promise<unknown>;
@@ -55,6 +57,19 @@ interface CaptureSourcePoolOptions {
 const DEVICE_CHANGE_DEBOUNCE_MS = 300;
 const CAPTURE_QUEUE_LIMIT = 32;
 const CAPTURE_SAMPLE_RATE = 16_000;
+
+/** What a failure to open a source means for the consumer (capability error codes). */
+function openFailure(error: unknown, source: CaptureOptions["source"]): { code: CapabilityErrorCode; message: string } {
+    const { name, code } = (error ?? {}) as { name?: unknown; code?: unknown };
+    if (name === "NotAllowedError" || name === "SecurityError" || code === "permission-denied" || errMessage(error, "").includes("permission-denied")) {
+        return { code: "permission-denied", message: errMessage(error, "Audio access was denied.") };
+    }
+    if (name === "OverconstrainedError") return { code: "no-handler", message: "The selected microphone is not available." };
+    if (name === "NotFoundError") {
+        return { code: "no-handler", message: source === "microphone" ? "No microphone was found." : "No computer audio source was found." };
+    }
+    return { code: "handler-closed", message: errMessage(error, "Audio capture failed.") };
+}
 
 /** Owns shared microphone and computer audio captures for this audio window. */
 export class CaptureSourcePool {
@@ -105,20 +120,20 @@ export class CaptureSourcePool {
         let source: SharedSource;
         try {
             source = await this.acquireSource(captureOptions, lease);
-            await source.restarting;
+            while (source.restarting) await source.restarting;
         }
         catch (error) {
             if (!consumer.isClosed()) {
-                const message = errMessage(error, "Audio capture failed.");
-                try { consumer.channel.send({ type: "error", epoch: this.options.epoch, code: "permission-denied", message }); }
+                const { code, message } = openFailure(error, captureOptions.source);
+                try { consumer.channel.send({ type: "error", epoch: this.options.epoch, code, message }); }
                 catch { /* Caller may have closed while capture permission was pending. */ }
-                consumer.channel.close({ code: "permission-denied", message });
+                consumer.channel.close({ code, message });
             }
             return;
         }
         source.referenceLeases.delete(lease);
         const disconnected = !source.active
-            || (source.options.quality === "full" && source.source === "microphone" && source.stream?.getAudioTracks()[0]?.readyState !== "live");
+            || (source.source === "microphone" && source.stream?.getAudioTracks()[0]?.readyState !== "live");
         if (disconnected && !consumer.isClosed()) {
             consumer.channel.close({ code: "handler-closed", message: source.source === "microphone" ? "Microphone disconnected." : "Computer audio capture stopped." });
         }
@@ -139,7 +154,10 @@ export class CaptureSourcePool {
         clearTimeout(this.deviceChangeTimer);
         const sources = [...this.sources.values()];
         this.sources.clear();
-        for (const source of sources) void source.capture.stop();
+        for (const source of sources) {
+            source.unwatchTrack?.();
+            void source.capture.stop();
+        }
         void this.closeFullClockIfUnused();
         this.options.publishCaptureCount(0);
     }
@@ -265,8 +283,11 @@ export class CaptureSourcePool {
             source.cleaning = options.quality !== "full" && options.source === "microphone" && options.processing !== "raw" ? this.cleaningOptions(stream) : undefined;
             try {
                 await this.startCapture(source, stream);
-                source.active = true;
-                this.publishCaptureCount();
+                // Not when the microphone was lost while the capture started (dropLostSource).
+                if (this.sources.get(key) === source) {
+                    source.active = true;
+                    this.publishCaptureCount();
+                }
             } catch (error) {
                 await source.capture.stop();
                 stream.getTracks().forEach((track) => track.stop());
@@ -309,17 +330,32 @@ export class CaptureSourcePool {
         });
         await source.restarting;
     }
-    private watchComputerTrack(source: SharedSource, stream: MediaStream): void {
-        if (source.source !== "computer") return;
-        stream.getAudioTracks()[0]?.addEventListener("ended", () => {
-            if (this.sources.get(source.key) === source && source.stream === stream) void this.restartSource(source);
-        }, { once: true });
-    }
-    private watchFullMicrophoneTrack(source: SharedSource, stream: MediaStream): void {
-        stream.getAudioTracks()[0]?.addEventListener("ended", () => {
+    /** The one watch of a source's track. A replaced stream drops its listener; our own track.stop() fires no `ended`. */
+    private watchTrackEnd(source: SharedSource, stream: MediaStream): void {
+        source.unwatchTrack?.();
+        const track = stream.getAudioTracks()[0];
+        if (!track) return;
+        const ended = (): void => {
             if (this.sources.get(source.key) !== source || source.stream !== stream) return;
-            for (const consumer of [...source.subscribers]) consumer.channel.close({ code: "handler-closed", message: "Microphone disconnected." });
-        }, { once: true });
+            // Computer audio reopens (Windows ends it when the default speakers change); a microphone source ends.
+            if (source.source === "computer") void this.restartSource(source);
+            else this.dropLostSource(source);
+        };
+        track.addEventListener("ended", ended, { once: true });
+        source.unwatchTrack = () => track.removeEventListener("ended", ended);
+        // Ended while the capture was starting: no event follows.
+        if (source.source === "microphone" && track.readyState === "ended") ended();
+    }
+    /** A source whose microphone ended: its consumers are closed and a later consumer opens a new stream. */
+    private dropLostSource(source: SharedSource): void {
+        source.unwatchTrack?.();
+        source.active = false;
+        // Out of the map first: detach() of the closing consumers does not see this source.
+        this.sources.delete(source.key);
+        this.publishCaptureCount();
+        for (const consumer of [...source.subscribers]) consumer.channel.close({ code: "handler-closed", message: "Microphone disconnected." });
+        source.subscribers.clear();
+        void source.capture.stop().then(() => source.options.quality === "full" ? this.closeFullClockIfUnused() : undefined);
     }
     private createCapture(options: CaptureOptions): PcmAudioCapture | StereoPcmCapture {
         if (options.quality !== "full") return new PcmAudioCapture();
@@ -330,14 +366,13 @@ export class CaptureSourcePool {
         const onChunk = (data: ArrayBuffer, timeMs: number): void => this.onCaptureChunk(source, data, timeMs);
         if (source.capture instanceof StereoPcmCapture) {
             await source.capture.start(stream, onChunk);
-            if (source.source === "microphone") this.watchFullMicrophoneTrack(source, stream);
         } else {
             await source.capture.start({ stream, onChunk, onLevel: () => undefined,
                 sharedContext: this.options.sharedContext, cleaning: source.cleaning,
                 onStatus: (mode, reason) => this.reportSourceStatus(source, mode, reason),
                 referenceAcquire: source.options.cancelComputerAudio ? () => this.acquireReference() : undefined, ownsStream: true });
         }
-        this.watchComputerTrack(source, stream);
+        this.watchTrackEnd(source, stream);
     }
     private async closeFullClockIfUnused(): Promise<void> {
         if ([...this.sources.values()].some((entry) => entry.options.quality === "full")) return;
@@ -349,6 +384,7 @@ export class CaptureSourcePool {
         if (source.subscribers.size || source.referenceLeases.size) return;
         if (this.sources.get(source.key) === source) this.sources.delete(source.key);
         await source.starting.catch(() => {});
+        source.unwatchTrack?.();
         await source.capture.stop();
         source.active = false;
         this.publishCaptureCount();

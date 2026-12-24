@@ -165,8 +165,10 @@ dictation and the Speech to Text board requirement.
 10, 15, or 30 seconds with no new draft or committed text from the provider. This timer starts when
 recording begins and ignores microphone level, so it can stop a session when the room is noisy or
 you never speak. It applies only to providers that return live transcription; slower computers or
-CPU transcription may need a longer interval. This setting applies to Voice Typing; the silence
-setting above is the one shared with compatible dictation boards.
+CPU transcription may need a longer interval. Voice Typing only.
+
+A lost microphone stops voice typing with a message;
+speech so far is transcribed.
 
 ## Microphone Audio
 

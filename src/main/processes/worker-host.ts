@@ -139,103 +139,103 @@ parentPort.on("message", async (msg) => {
 const activeWorkers = new Map<string, Worker>();
 
 export function start(event: IpcMainEvent, msg: {
-        id: string;
-        fnString: string;
-        data: unknown;
-        hasProxy: boolean;
+    id: string;
+    fnString: string;
+    data: unknown;
+    hasProxy: boolean;
 }): void {
-        const worker = new Worker(WORKER_CODE, { eval: true });
-        activeWorkers.set(msg.id, worker);
+    const worker = new Worker(WORKER_CODE, { eval: true });
+    activeWorkers.set(msg.id, worker);
 
-        let settled = false;
-        let stopWatching = (): void => {};
-        const cleanup = () => {
-            settled = true;
-            stopWatching();
-            activeWorkers.delete(msg.id);
-            void worker.terminate();
-        };
-        // The window that asked is gone or reloaded: nobody can receive a result.
-        stopWatching = onWebContentsGone(event.sender, cleanup);
-        const fail = (message: string, stack?: string) => {
-            cleanup();
-            try {
-                event.sender.send(WorkerChannel.error, { id: msg.id, message, stack });
-            } catch {
-                // Sender may have been destroyed
-            }
-        };
+    let settled = false;
+    let stopWatching = (): void => {};
+    const cleanup = () => {
+        settled = true;
+        stopWatching();
+        activeWorkers.delete(msg.id);
+        void worker.terminate();
+    };
+    // The window that asked is gone or reloaded: nobody can receive a result.
+    stopWatching = onWebContentsGone(event.sender, cleanup);
+    const fail = (message: string, stack?: string) => {
+        cleanup();
+        try {
+            event.sender.send(WorkerChannel.error, { id: msg.id, message, stack });
+        } catch {
+            // Sender may have been destroyed
+        }
+    };
 
-        worker.on("message", (workerMsg: WorkerHostMessage) => {
-            if (settled) return;
-            try {
-                if (workerMsg.type === "result") {
-                    cleanup();
-                    event.sender.send(WorkerChannel.result, {
-                        id: msg.id,
-                        value: workerMsg.value,
-                    });
-                } else if (workerMsg.type === "error") {
-                    cleanup();
-                    event.sender.send(WorkerChannel.error, {
-                        id: msg.id,
-                        message: workerMsg.message,
-                        stack: workerMsg.stack,
-                    });
-                } else if (workerMsg.type === "proxy-call") {
-                    // Forward proxy call from worker to renderer
-                    event.sender.send(WorkerChannel.proxyCall, {
-                        id: msg.id,
-                        callId: workerMsg.id,
-                        path: workerMsg.path,
-                        args: workerMsg.args,
-                    });
-                } else if (workerMsg.type === "proxy-set") {
-                    // Forward proxy set from worker to renderer
-                    event.sender.send(WorkerChannel.proxySet, {
-                        id: msg.id,
-                        path: workerMsg.path,
-                        value: workerMsg.value,
-                    });
-                }
-            } catch {
-                // Sender may have been destroyed (window closed)
+    worker.on("message", (workerMsg: WorkerHostMessage) => {
+        if (settled) return;
+        try {
+            if (workerMsg.type === "result") {
                 cleanup();
+                event.sender.send(WorkerChannel.result, {
+                    id: msg.id,
+                    value: workerMsg.value,
+                });
+            } else if (workerMsg.type === "error") {
+                cleanup();
+                event.sender.send(WorkerChannel.error, {
+                    id: msg.id,
+                    message: workerMsg.message,
+                    stack: workerMsg.stack,
+                });
+            } else if (workerMsg.type === "proxy-call") {
+                // Forward proxy call from worker to renderer
+                event.sender.send(WorkerChannel.proxyCall, {
+                    id: msg.id,
+                    callId: workerMsg.id,
+                    path: workerMsg.path,
+                    args: workerMsg.args,
+                });
+            } else if (workerMsg.type === "proxy-set") {
+                // Forward proxy set from worker to renderer
+                event.sender.send(WorkerChannel.proxySet, {
+                    id: msg.id,
+                    path: workerMsg.path,
+                    value: workerMsg.value,
+                });
             }
-        });
+        } catch {
+            // Sender may have been destroyed (window closed)
+            cleanup();
+        }
+    });
 
-        worker.on("error", (err: Error) => {
-            if (!settled) fail(err.message, err.stack);
-        });
+    worker.on("error", (err: Error) => {
+        if (!settled) fail(err.message, err.stack);
+    });
 
-        // process.exit() in the worker sends neither a result nor an error. Node delivers the messages
-        // posted before the exit first, so a normal result has settled by now.
-        worker.on("exit", (code: number) => {
-            if (!settled) fail(`The worker exited (code ${code}) before it returned a result.`);
-        });
+    // process.exit() in the worker sends neither a result nor an error. Node delivers the messages
+    // posted before the exit first, so a normal result has settled by now.
+    worker.on("exit", (code: number) => {
+        if (!settled) fail(`The worker exited (code ${code}) before it returned a result.`);
+    });
 
-        // Start execution
-        worker.postMessage({
-            type: "execute",
-            fnString: msg.fnString,
-            data: msg.data,
-            hasProxy: msg.hasProxy,
-        });
+    // Start execution
+    worker.postMessage({
+        type: "execute",
+        fnString: msg.fnString,
+        data: msg.data,
+        hasProxy: msg.hasProxy,
+    });
 }
 
 export function acceptProxyResult(msg: {
-        id: string;
-        callId: number;
-        value?: unknown;
-        error?: string;
-    }): void {
-        const worker = activeWorkers.get(msg.id);
-        if (worker) {
-            worker.postMessage({
-                type: "proxy-result",
-                id: msg.callId,
-                value: msg.value,
-                error: msg.error,
-            });
-        }
+    id: string;
+    callId: number;
+    value?: unknown;
+    error?: string;
+}): void {
+    const worker = activeWorkers.get(msg.id);
+    if (worker) {
+        worker.postMessage({
+            type: "proxy-result",
+            id: msg.callId,
+            value: msg.value,
+            error: msg.error,
+        });
+    }
 }

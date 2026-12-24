@@ -95,7 +95,6 @@
     "cheerio": "^1.2.0",
     "csv-parse": "^7.0.3",
     "csv-stringify": "^6.9.0",
-    "electron-store": "^12.0.0",
     "hls.js": "^1.7.4",
     "iconv-lite": "^0.7.3",
     "immer": "^11.2.10",

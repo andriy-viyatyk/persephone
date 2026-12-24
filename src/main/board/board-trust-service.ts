@@ -70,6 +70,7 @@ class BoardTrustService {
         return () => this.boardAccessChangedListeners.delete(listener);
     }
 
+    /** A listener applies the snapshot before it returns; the promise it returns is only for stops of what the old one allowed. */
     onSnapshot(listener: BoardTrustSnapshotListener): () => void {
         this.snapshotListeners.add(listener);
         return () => this.snapshotListeners.delete(listener);
@@ -100,7 +101,15 @@ class BoardTrustService {
 
     async refresh(): Promise<void> {
         await this.ready();
-        await this.queue.run(async () => { await this.publish(await this.rebuild()); });
+        await (await this.apply()).settled;
+    }
+
+    /** Rebuild and hand the snapshot to every consumer. The queue is free again once they hold it; `settled` is the stops. */
+    private apply(before?: () => void): Promise<{ settled: Promise<void> }> {
+        return this.queue.run(async () => {
+            before?.();
+            return { settled: this.publish(await this.rebuild()) };
+        });
     }
 
     async getGrant(boardRoot: string): Promise<BoardGrant | undefined> {
@@ -166,7 +175,7 @@ class BoardTrustService {
     }
 
     async setTrust(boardRoot: string, trusted: boolean, expectedPermissions?: NormalizedBoardPermissions, expectedUses?: BoardServiceUseDeclaration[], acceptedFileAccess?: BoardFileAccessGrants): Promise<string[]> {
-        return this.change(async () => {
+        const { paths, settled } = await this.change(async () => {
             if (typeof boardRoot !== "string" || !path.isAbsolute(boardRoot)) {
                 throw new Error("Board trust requires an absolute root path.");
             }
@@ -210,14 +219,15 @@ class BoardTrustService {
             const applied = this.publish(await this.rebuild());
             applied.catch((): undefined => undefined);
             await this.notifyBoardAccessChanged([boardRoot]);
-            await applied;
-            return [...this.paths];
+            return { paths: [...this.paths], settled: applied };
         });
+        await settled; // outside the queue: a slow stop does not hold up other boards
+        return paths;
     }
 
     /** Carry a renamed board's record to its new root. Reads no manifest and grants nothing. */
     async moveTrust(fromRoot: string, toRoot: string): Promise<string[]> {
-        return this.change(async () => {
+        const { paths, settled } = await this.change(async () => {
             if (![fromRoot, toRoot].every((root) => typeof root === "string" && path.isAbsolute(root))) {
                 throw new Error("Moving board trust requires absolute root paths.");
             }
@@ -225,7 +235,7 @@ class BoardTrustService {
             const to = BoardRoot.from(toRoot);
             const record = this.grants.find(({ root }) => BoardRoot.from(root).equals(from));
             const others = this.grants.filter(({ root }) => !BoardRoot.from(root).equals(from) && !BoardRoot.from(root).equals(to));
-            if (!record && others.length === this.grants.length) return [...this.paths];
+            if (!record && others.length === this.grants.length) return { paths: [...this.paths], settled: Promise.resolve() };
             // A record already stored for the target path belongs to a folder that is gone: replaced, never merged.
             const next = record ? [...others, { ...record, root: to.path }] : others;
             await this.saveGrants(next);
@@ -235,9 +245,10 @@ class BoardTrustService {
             const applied = this.publish(await this.rebuild());
             applied.catch((): undefined => undefined);
             await this.notifyBoardAccessChanged([from.path, to.path]);
-            await applied;
-            return [...this.paths];
+            return { paths: [...this.paths], settled: applied };
         });
+        await settled;
+        return paths;
     }
 
     /**
@@ -250,6 +261,7 @@ class BoardTrustService {
         return this.rechecks.run(root.key, async () => {
             await this.ready();
             // A rebuild that is running has changed the records already, but its consumers still hold the old snapshot.
+            // The drain waits until they hold the new one, not for process stops.
             await this.queue.drain();
             const record = this.grants.find((entry) => BoardRoot.from(entry.root).equals(root));
             if (!record) return; // bundled or not trusted
@@ -257,16 +269,16 @@ class BoardTrustService {
             const readable = manifest !== null;
             if (readable !== this.unreadableRoots.has(root.key)
                 && (!manifest || sameBoardTrustIdentity(record.identity, boardTrustIdentity(manifest)))) return;
-            await this.refresh();
+            const { settled } = await this.apply();
+            settled.catch((error: unknown) => console.error("[BoardTrustService] Failed to stop what the old trust allowed", error));
         });
     }
 
     async setDisabledBundledBoards(ids: string[]): Promise<void> {
         await this.ready();
-        await this.queue.run(async () => {
+        await (await this.apply(() => {
             this.disabledBundledBoards = new Set(ids.filter((id): id is string => typeof id === "string"));
-            await this.publish(await this.rebuild());
-        });
+        })).settled;
     }
 
     /** The one way into a change of the grants: in the queue, and only on a list that was read. */
@@ -339,12 +351,15 @@ class BoardTrustService {
         }
         // Publish the current snapshot before access notifications; `recheckBoardWatches` and `BoardBrowserSessions.recheck` read it synchronously.
         this.snapshot = build.snapshot;
-        this.unreadableRoots = new Set(trustedSources.filter(({ manifest }) => !manifest)
-            .map(({ root }) => BoardRoot.from(root).key));
-        if (build.reductions.length > 0 || build.ended.length > 0) {
-            // Watches and browser sessions of an ended root close only when it is named here.
-            await this.notifyBoardAccessChanged([...build.ended, ...this.grants.map(({ root }) => root)]);
-        }
+        const unreadable = trustedSources.filter(({ manifest }) => !manifest)
+            .map(({ root }) => ({ root, key: BoardRoot.from(root).key }));
+        const newlyUnreadable = unreadable.filter(({ key }) => !this.unreadableRoots.has(key)).map(({ root }) => root);
+        this.unreadableRoots = new Set(unreadable.map(({ key }) => key));
+        // Watches and browser sessions of an ended or unreadable root close only when it is named here.
+        const changed = build.reductions.length > 0 || build.ended.length > 0
+            ? [...build.ended, ...this.grants.map(({ root }) => root)]
+            : newlyUnreadable;
+        if (changed.length) await this.notifyBoardAccessChanged(changed);
         return build.snapshot;
     }
 

@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -161,14 +162,11 @@ export default [
         const before = await bounds();
         ctx.expect(before.width > 0 && before.height > 0).toBe(true);
         const paths = await ctx.app.main.runtime.paths;
-        const configPath = path.join(paths.userData, "config.json");
-        const readSavedBounds = async (activeContext) => {
-            const text = await activeContext.callText("fs.read", [configPath], { maxLength: 1024 });
-            const match = text.match(/"windowState"\s*:\s*({[^}]+})/);
-            if (!match) throw new Error("The profile config did not expose saved window bounds.");
-            return JSON.parse(match[1]);
-        };
-        const savedBefore = await readSavedBounds(ctx);
+        const statePath = path.join(paths.userData, "data", "appState.json");
+        const readSavedBounds = () => (fs.existsSync(statePath)
+            ? JSON.parse(fs.readFileSync(statePath, "utf8")).windowState
+            : undefined);
+        const savedBefore = await ctx.waitFor(readSavedBounds, (saved) => saved !== undefined);
 
         await ctx.app.window.screen.evaluate("() => window.resizeTo(900, 600)");
         await ctx.app.window.moveToDisplay("primary", { maximize: false, fullscreen: false });
@@ -183,8 +181,8 @@ export default [
         if (restoresPosition) ctx.expect(changed.x !== before.x || changed.y !== before.y).toBe(true);
         await ctx.waitFor(
             readSavedBounds,
-            (saved) => saved.width !== savedBefore.width || saved.height !== savedBefore.height
-                || saved.x !== savedBefore.x || saved.y !== savedBefore.y,
+            (saved) => saved !== undefined && (saved.width !== savedBefore.width || saved.height !== savedBefore.height
+                || saved.x !== savedBefore.x || saved.y !== savedBefore.y),
         );
 
         await ctx.restartApp();

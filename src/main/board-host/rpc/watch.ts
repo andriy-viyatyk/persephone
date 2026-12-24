@@ -152,6 +152,7 @@ async function startBoardWatch(connections: BoardBridgeConnections, entry: Board
             owner,
             recursive: options.recursive,
             debounceMs: options.debounceMs,
+            endOnLoss: true,
             // eslint-disable-next-line vanilla-view/no-hardcoded-ui-strings -- diagnostics label, not UI text.
             label: "board watch",
             pathFilter: (candidatePath) => watchPathInScope(scope.path, candidatePath, target.kind),

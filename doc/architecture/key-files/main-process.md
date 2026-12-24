@@ -27,8 +27,8 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | Messages about unreadable data files, and cleanup of temporary files at start | `/src/main/storage/data-file-notices.ts`, `/src/main/storage/data-temporaries.ts` |
 | Platform session-lock state and live per-window desktop visibility | `/src/main/windows/desktop-awareness.ts`, `/src/main/windows/desktop-awareness-linux.ts` |
 | Native dialog folder memory per dialog kind (`resolveDefaultPath` owns the precedence of caller path, remembered folder and `location`) | `/src/main/windows/dialog-folder-memory.ts` |
-| Main-process electron-store wrapper (lazily creates the per-profile `config.json` store after the active `userData` path is applied) | `/src/main/storage/e-store.ts` |
-| Default-browser registration owner and backends (Windows registry; Linux XDG registration/check/removal) | `/src/main/os/browser-registration.ts`, `/src/main/os/browser-registration-windows.ts`, `/src/main/os/browser-registration-linux.ts` |
+| Main's small machine state (window sizes, dialog folders, check times, catalog cache) in `appState.json`, and the one-time import of `config.json` | `/src/main/storage/app-state-store.ts` |
+| Default-browser registration owner and backends (Windows registry; Linux XDG registration/check/removal; the Windows shell is told through `koffi`) | `/src/main/os/browser-registration.ts`, `/src/main/os/browser-registration-windows.ts`, `/src/main/os/browser-registration-linux.ts` |
 | External executable lookup (Tor, VLC, terminal: configured path validation, default install locations and PATH search, `desktop.executableLookup` backend; detached launch) | `/src/main/os/external-executable.ts`, `/src/main/os/external-executable-windows.ts`, `/src/main/os/external-executable-linux.ts`, `/src/main/network/tor-executable.ts`, `/src/shared/windows-executable-lookup.ts` |
 | Windows pre-checks before the OS trash (no bin, bin off, file over capacity, name ending in a dot or space), also for where an item behind a linked folder really is | `/src/main/os/file-trash-windows.ts` |
 | Recycle Bin / Trash (`trashPath`): releases the app's watches first and bounds the wait; serves `moveToTrash` and board `trashFile` | `/src/main/os/file-trash.ts` |
@@ -51,16 +51,20 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | Mneme knowledge-base sidecar in main (`mneme.exe` on the shared `SidecarProcess` lifecycle) | `/src/main/processes/mneme-service.ts` |
 | Per-window native dialog tracking, attention snapshots, and cancellation through the native dialog helper | `/src/main/windows/native-dialog-tracker.ts` |
 | Native open, save and folder dialogs shared by IPC and board RPC handlers | `/src/main/windows/native-dialogs.ts` |
-| Window creation and persisted bounds (main; BrowserWindow setup and collaboration with per-window controllers; `window-geometry.ts` owns geometry) | `/src/main/windows/open-window.ts`, `/src/main/windows/window-geometry.ts` |
+| Window creation and persisted bounds (main; BrowserWindow setup and per-window controllers; `window-geometry.ts` owns geometry; `show` / `focus` reload a gone renderer) | `/src/main/windows/open-window.ts`, `/src/main/windows/window-geometry.ts` |
 | Window close, hide, quit and test-window lifecycle (`eBeforeQuit`, close-to-tray, persistent window names) | `/src/main/windows/open-windows.ts`, `/src/main/windows/window-names.ts`, `/src/main/mcp/ai-vision/test-window-operations.ts` |
 | Native file drag-out in main: Linux `startDrag` and Windows CF_HDROP with shell icons | `/src/main/os/os-drag-service.ts`, `/src/main/os/os-drag-service-linux.ts` |
 | Cross-window page move in main (order of the steps, outcome when a window is lost; calls `BoardOwnerLifetime.beginTransfer` for board owners) | `/src/main/windows/page-move.ts`, `/src/main/windows/drag-model.ts`, `/src/renderer/api/pages/page-tab-transfer.ts` |
 | Shared path-watch service (main-process `fs.watch` ownership, classified move events, file-identity matching, and bounded diagnostics) | `/src/main/os/path-watch-service.ts` |
+| Path-watch disk facts: path identity, canonical path, `probePath` (deleted or unreachable) | `/src/main/os/path-watch-paths.ts` |
+| Path-watch recovery schedule for waiting subscriptions (`PathWatchRecovery`) | `/src/main/os/path-watch-recovery.ts` |
+| Path-watch batch facts: change classification, identity and announced moves | `/src/main/os/path-watch-changes.ts` |
+| Path-watch diagnostics: bounded event history, totals, recent moves | `/src/main/os/path-watch-diagnostics.ts` |
 | Window recording files (main): owner-checked sessions, serial chunk writes, media grant; failed recordings are kept (only Cancel or empty deletes); 7-day cleanup | `/src/main/media/recording-service.ts` |
 | Resource scopes in main (`ResourceScope`, `BoardScope`, `BoardConnectionScope`, `BoardOwnerScope`; `add`, `addOnce`) | `/src/main/core/resource-scope.ts`, `/src/main/board-host/BoardScope.ts`, `/src/main/board-host/BoardConnectionScope.ts`, `/src/main/board-host/BoardOwnerScope.ts` |
 | File-search host: one worker per window, relays progress to the renderer; cancel terminates the worker | `/src/main/processes/search-service.ts` |
 | File-search walk in a worker thread: directory walk, include and exclude matchers, line matching, batches, matched-line cap | `/src/main/processes/search-worker.ts` |
-| Sidecar process lifecycle for Tor, Mneme and the clipboard watcher: deduped start, readiness timeout, stale-child guard, stop before respawn | `/src/main/processes/sidecar-process.ts` |
+| Sidecar process lifecycle for Tor, Mneme and the clipboard watcher: deduped start, readiness timeout, stale-child guard, stop before respawn; `stdin` errors are logged | `/src/main/processes/sidecar-process.ts` |
 | Screen snip service (main; spawns the platform-named helper, returns PNG data URL; optionally hides windows for the capture) | `/src/main/processes/snip-service.ts` |
 | Main-process stdout/stderr broken-pipe guard for closed parent consoles | `/src/main/app/stdio-guard.ts` |
 | Platform terminal capability backend adapter and channel/session owner | `/src/main/terminal/terminal-backend.ts`, `/src/main/terminal/terminal-service.ts` |

@@ -274,6 +274,8 @@ function createGit(
 }
 
 export async function workingCopyGit(dir: string, options?: Partial<SimpleGitOptions>): Promise<SimpleGit> {
+    // simple-git and the start of a process look at the folder synchronously, so an unreachable share would block main.
+    await fs.promises.stat(dir);
     const git = createGit(dir, await selectedWorkingCopyBinary(), options);
     git.env("GIT_TERMINAL_PROMPT", "0");
     return git;

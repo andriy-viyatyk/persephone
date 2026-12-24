@@ -24,15 +24,6 @@ export interface ModuleServicePortPayload {
     leaseNonce: string;
 }
 
-export interface ModuleServicePortTransferMetadata {
-    eModuleServicePort: {
-        payload: ModuleServicePortPayload;
-        transport: "webContents.postMessage";
-        transferredPorts: [MessagePort];
-    };
-}
-
-
 export const moduleServiceTimeoutExemptions = {
     requestModuleServicePort: "Trust readiness and port lease transfer are not request-bounded.",
     stopModuleService: "Process shutdown handshake has no request-level bound.",

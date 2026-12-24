@@ -31,7 +31,8 @@ summary: "Native file dialogs, listFolder, watch, folder grants, trashFile, Type
   permission and include only the canonical folder and descendants; file watches use `read`
   permission and include only that exact file.
   `fileSystem: false` permits only the exact hosted document. The returned disposer is idempotent;
-  subscriptions end on board-port teardown or permission revocation, and each board may have 64 live
+  subscriptions end on board-port teardown or permission revocation (an unreadable `board-manifest.json`
+  ends them with `ended: "revoked"`), and each board may have 64 live
   watches. Stable errors are `invalid-argument`, `permission-denied`, `not-found`, and
   `too-many-watches`. A missing exact-file target returns `not-found` in v1; watch its containing
   folder to wait for the file to appear.

@@ -17,6 +17,13 @@ const isFileOpen = (ctx, filePath) => async () =>
 
 const readText = (file) => fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
 
+/** Main-process statements: hide the normal windows, then crash the renderer of the main one. */
+const hideAndCrash = `openWindows.hideWindows();
+    const contents = openWindows.mainWindow.window.webContents;
+    const gone = new Promise((resolve) => contents.once("render-process-gone", resolve));
+    contents.forcefullyCrashRenderer();
+    await gone;`;
+
 export default [
     test("waiting and closing: a window hidden while its tabs restore finishes restoring", async (ctx) => {
         const body = "Content served after the window was hidden.";
@@ -129,6 +136,31 @@ export default [
                 await gone;
                 return true;`);
             ctx.expect(await ctx.launchSecondInstance([filePath])).toBe(0);
+            await ctx.waitFor(isFileOpen(ctx, filePath), Boolean, { retryErrors: true });
+        } finally {
+            await ctx.restartApp();
+        }
+    }, { requires: ["launch"] }),
+
+    test("waiting and closing: a window that crashed while hidden works again when it is shown", async (ctx) => {
+        try {
+            const filePath = await fixtureFile(ctx, "kept-over-crash.txt", "Made-up text.\n");
+            ctx.expect(await ctx.launchSecondInstance([filePath])).toBe(0);
+            await ctx.waitFor(isFileOpen(ctx, filePath), Boolean, { retryErrors: true });
+            const stateFile = await ctx.app.fs.resolveDataPath("openFiles0.json");
+            await ctx.waitFor(() => readText(stateFile), (text) => text.includes("kept-over-crash.txt"));
+
+            // A second launch without inputs.
+            await inMain(ctx, `${hideAndCrash} return true;`);
+            ctx.expect(await ctx.launchSecondInstance()).toBe(0);
+            await ctx.waitFor(isFileOpen(ctx, filePath), Boolean, { retryErrors: true });
+
+            // The tray "Show", in one script: no call of the renderer runs between the crash and the reveal.
+            const visible = await inMain(ctx, `${hideAndCrash}
+                openWindows.showWindows();
+                await openWindows.waitUntilReady(openWindows.mainWindow.index, { timeoutMs: 20000 });
+                return openWindows.mainWindow.window.isVisible();`);
+            ctx.expect(visible).toBe(true);
             await ctx.waitFor(isFileOpen(ctx, filePath), Boolean, { retryErrors: true });
         } finally {
             await ctx.restartApp();

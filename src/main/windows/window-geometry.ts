@@ -1,10 +1,10 @@
 import { screen, type BrowserWindow } from "electron";
-import { electronStore } from "../storage/e-store";
+import { appStateStore } from "../storage/app-state-store";
 import { BoardRoot } from "../../shared/board/board-root";
 import { boardWindowStateKey } from "../board/board-root-hashes";
 import { windowPlatformPolicy } from "./window-platform-policy";
 
-/** The persisted window bounds; the shape is stored in electron-store and must not change. */
+/** The persisted window bounds; the shape is stored in `appState.json` (older versions: `config.json`) and must not change. */
 export interface WindowBounds {
     width: number;
     height: number;
@@ -15,6 +15,14 @@ export interface WindowBounds {
 const DEFAULT_SIZE = { width: 1024, height: 680 };
 /** Where a dropped tab's window starts relative to the cursor: centered horizontally, 16 px below. */
 const DROP_OFFSET_Y = 16;
+
+function isWindowBounds(value: unknown): value is WindowBounds {
+    if (value === null || typeof value !== "object") return false;
+    const { width, height, x, y } = value as Record<string, unknown>;
+    const isSize = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n > 0;
+    const isPosition = (n: unknown) => n === undefined || Number.isFinite(n);
+    return isSize(width) && isSize(height) && isPosition(x) && isPosition(y);
+}
 
 /** Moves and shrinks bounds so the window stays reachable on the current display layout. */
 export function fitToDisplay(bounds: WindowBounds): WindowBounds {
@@ -155,15 +163,17 @@ export class WindowGeometry {
         if (!window || window.isDestroyed() || window.isMaximized() || window.isFullScreen()) return;
         const bounds = window.getBounds();
         if (windowPlatformPolicy.saveWindowPosition) {
-            electronStore.set(this.storeKey, { width: bounds.width, height: bounds.height, x: bounds.x, y: bounds.y });
+            appStateStore.set(this.storeKey, { width: bounds.width, height: bounds.height, x: bounds.x, y: bounds.y });
         } else {
             // Linux applies size only: keep any earlier x/y in the store, never write a new position.
             const previous = this.read();
-            electronStore.set(this.storeKey, { ...previous, width: bounds.width, height: bounds.height });
+            appStateStore.set(this.storeKey, { ...previous, width: bounds.width, height: bounds.height });
         }
     }
 
+    /** A stored value with a wrong shape must not reach `BrowserWindow`, which throws on it. */
     private read(): WindowBounds {
-        return electronStore.get<WindowBounds>(this.storeKey, { ...DEFAULT_SIZE });
+        const stored = appStateStore.get<unknown>(this.storeKey);
+        return isWindowBounds(stored) ? stored : { ...DEFAULT_SIZE };
     }
 }

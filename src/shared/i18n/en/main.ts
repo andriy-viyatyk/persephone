@@ -19,6 +19,8 @@ export const mainCatalog = {
     dataResetSiteExtensionTrust: { message: "The list of trusted site extensions could not be read and was reset. The old file was kept as {copy}" },
     dataResetSitePermissions: { message: "Saved site permissions could not be read and were reset. The old file was kept as {copy}" },
     dataResetUiPreferences: { message: "Saved layout preferences could not be read and were reset. The old file was kept as {copy}" },
+    dataResetAppState: { message: "The saved window sizes, dialog folders and check times could not be read and were reset. The old file was kept as {copy}" },
+    dataOldAppStateUnreadable: { message: "The window sizes and dialog folders saved by an earlier version could not be read, so the defaults are used. The file was not changed: {copy}" },
     dataResetRecentDownloads: { message: "The list of recent downloads could not be read and was reset. The old file was kept as {copy}" },
     dataResetCatalogSources: { message: "The list of board catalog sources could not be read and was reset to the default. The old file was kept as {copy}" },
     dataResetCatalogInstalls: { message: "The list of installed catalog items could not be read and was reset. The old file was kept as {copy}" },

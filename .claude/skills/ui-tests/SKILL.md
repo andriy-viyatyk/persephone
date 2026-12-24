@@ -26,7 +26,8 @@ models, and enrollments inside the test profile. `--open` and `--attach` instanc
 instances and retain the user's real `%LOCALAPPDATA%`; board tests that open a service must declare
 `requires: ["launch"]`.
 
-In owned test instances, board services and board-started `execute`/`executeNode` processes also use
+In owned test instances, the terminal host with its shells, board services and board-started
+`execute`/`executeNode` processes also use
 test-only `USERPROFILE`, `HOMEDRIVE`/`HOMEPATH`, `APPDATA`, `CLAUDE_CONFIG_DIR`, and `CODEX_HOME`
 folders under `<userData>/test-home`. Their `LOCALAPPDATA` matches the global redirect above. Their
 `PATH` contains only `<userData>/test-bin`, `%SystemRoot%`, `%SystemRoot%\System32`,

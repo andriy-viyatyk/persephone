@@ -37,9 +37,9 @@ const MAIN_MEMBERS: readonly IAiMember[] = [
 ];
 
 const WATCHERS_MEMBERS: readonly IAiMember[] = [
-    { name: "summary", kind: "property", summary: "Watcher and subscription counts; aggregate events, batches, rescans." },
+    { name: "summary", kind: "property", summary: "Watcher, subscription and waiting counts; aggregate events, batches, rescans." },
     { name: "watchers", kind: "property", summary: "OS watchers (at most 100)." },
-    { name: "subscriptions", kind: "property", summary: "Subscriptions with owner and served root (at most 100)." },
+    { name: "subscriptions", kind: "property", summary: "Subscriptions with owner and served root (at most 100); waiting while the target is gone or unreachable." },
     { name: "recentMoves", kind: "property", summary: "Latest confirmed intent moves (at most 100)." },
     { name: "pendingMoves", kind: "property", summary: "Live move intents with phase and expiry (at most 256)." },
     { name: "recent", kind: "method", signature: "recent(limit = 50)", summary: "Recent raw events and batches (500-entry ring buffer)." },

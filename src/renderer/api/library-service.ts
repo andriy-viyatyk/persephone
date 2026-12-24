@@ -100,7 +100,8 @@ class LibraryService extends TModel<LibraryServiceState> {
 
         void this.loads.run(() => this.readLibrary(libraryPath), (library) => {
             this.applyLibrary(library);
-            if (library.exists) this.startWatching(libraryPath);
+            // Also when it is missing: a library on a share that is away waits for it (a local one is just refused).
+            this.startWatching(libraryPath);
         });
     }
 
@@ -204,21 +205,11 @@ class LibraryService extends TModel<LibraryServiceState> {
 
     private startWatching(libraryPath: string): void {
         if (isArchivePath(libraryPath) || isAsarPath(libraryPath)) return;
-        let hasReceivedBatch = false;
-        let isEnded = false;
         this.watcher = subscribe(libraryPath, (batch: PathWatchBatch) => {
-            if (isEnded) return;
-            if (batch.ended && batch.ended !== "removed") {
-                isEnded = true;
-                if (hasReceivedBatch) void this.refreshAfterChange(libraryPath);
-                this.watcher = undefined;
-                return;
-            }
-            hasReceivedBatch = true;
-            if (batch.changes.length || batch.rescan || batch.ended) void this.refreshAfterChange(libraryPath);
+            if (batch.ended) return;
+            void this.refreshAfterChange(libraryPath);
         }, {
             recursive: true,
-            recoverRemoved: true,
             debounceMs: 300,
             // eslint-disable-next-line vanilla-view/no-hardcoded-ui-strings -- Diagnostic label, not user-facing text.
             label: "library",

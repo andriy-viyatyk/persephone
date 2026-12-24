@@ -36,8 +36,9 @@ repeats the call.
 - Board tests are under `tests/boards/<module>/`; shared setup and trust helpers are in `tests/helpers/boards.mjs`.
 - Capability tests are under `tests/capabilities/<module>/`.
 - Other shared helpers in `tests/helpers/`: `published-boards.mjs`, `catalog-items.mjs` (toolset and site-extension
-  steps), `deny-access.mjs` (makes a write fail on Windows) and `native-box.mjs` (Win32 input to native windows of
-  the test instance).
+  steps), `deny-access.mjs` (makes a write fail on Windows), `native-box.mjs` (Win32 input to native windows of
+  the test instance), `terminal-board.mjs` (opens a terminal session from a fixture board) and `share-stand-in.mjs` (a network share
+  that can go away and come back).
 - Board fixtures go under `fixtures/boards/<module>/`, each board in its own folder. Offline provider boards go
   there too.
 - `tests/core/data-files/` covers unreadable, locked and atomically written data files of both processes. It damages
@@ -145,7 +146,8 @@ The suite never uses the user's app or data.
 - Each module id, nested ones too, gets a new profile: `seed/` is copied over `.profile`, then `fixtures/` over
   `.profile/work`. `seed/data/appSettings.json` turns MCP on, turns Mneme off and sets `link-open-behavior` to
   `internal-browser`, so URL actions stay in the test app. `seed/config.json` marks the published-boards catalog as
-  checked far in the future, so the app never fetches it from GitHub and starts with an empty catalog.
+  checked far in the future, so the app never fetches it from GitHub and starts with an empty catalog. The app imports
+  it into `data/appState.json` at its first start.
 - The wrapper refuses occupied ports, an existing `uitest` pipe or socket, a profile path that is a link, and a
   second run (`integration-test/.runner.lock`; remove a stale lock by hand). It never stops the user's app.
 - Owned test instances start with fake media (`use-fake-device-for-media-stream`, `mute-audio`), so a test reaches no
@@ -158,7 +160,7 @@ The suite never uses the user's app or data.
   `app.commandLine.appendSwitch` is too late.
 - Their main process gets `%LOCALAPPDATA%` = `<userData>/test-local-app-data` before child processes start, so board
   runtimes, models and enrollment data stay in the test profile.
-- Board services and board `execute` / `executeNode` processes also get `USERPROFILE`, `HOMEDRIVE` / `HOMEPATH`,
+- The terminal host with its shells, board services and board `execute` / `executeNode` processes also get `USERPROFILE`, `HOMEDRIVE` / `HOMEPATH`,
   `APPDATA`, `CLAUDE_CONFIG_DIR` and `CODEX_HOME` under `<userData>/test-home`. Their `PATH` is `<userData>/test-bin`
   (only a `node.cmd` that forwards to the host's `node.exe`) plus `%SystemRoot%`, `System32`, `System32\Wbem` and
   `System32\WindowsPowerShell\v1.0`, so user-installed CLIs are unavailable. `CLAUDECODE` and `CLAUDE_CODE_*` are

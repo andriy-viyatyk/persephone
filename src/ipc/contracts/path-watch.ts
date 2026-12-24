@@ -50,5 +50,6 @@ export interface PathWatchEvent {
 
 
 export const pathWatchTimeoutExemptions = {
+    subscribePathWatch: "Canonicalization and stats can wait on a slow volume.",
     beginPathMove: "Canonicalization and stats can wait on a slow volume.",
 } satisfies TimeoutExemptions<PathWatchApi>;

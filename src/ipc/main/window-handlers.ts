@@ -42,8 +42,6 @@ export function initWindowHandlers(): void {
             openWindows.windowAction(BrowserWindow.fromWebContents(event.sender), "restore"),
         closeWindow: async (event: IpcMainEvent) =>
             openWindows.windowAction(BrowserWindow.fromWebContents(event.sender), "close"),
-        setCanQuit: async (event: IpcMainEvent, canQuit: boolean) =>
-            openWindows.setCanQuit(BrowserWindow.fromWebContents(event.sender), canQuit),
         resolveWindowClose: async (event: IpcMainEvent, result: WindowCloseResolution) =>
             openWindows.resolveWindowClose(BrowserWindow.fromWebContents(event.sender), result),
         zoom: async (event: IpcMainEvent, delta: number) => zoom(event.sender, delta),

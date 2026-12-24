@@ -292,7 +292,6 @@ const nodefs = require("fs");
 - `fs.ts` itself — the one module that wraps `require("fs")`
 - `archive-service.ts` — low-level archive I/O provider that `fs.ts` routes to (using `fs.ts` would create circular dependency)
 - `src/renderer/api/file-watcher.ts` — synchronous `statSync` snapshot used to keep `FileWatcher.stat` current
-- `path-watch.ts` — synchronous folder recovery probe; importing `app.fs` would create a cycle
 - `content/providers/FileProvider.ts` — low-level binary I/O provider that intentionally bypasses `app.fs` archive transparency
 - `content/providers/file-write-session.ts` — staged chunked-write file handle (open "wx", positional write, rename) next to the target; app.fs has no handle API and must not route this through archive transparency
 - `api/editor-cache.ts` — cache files of a page (read, copy, delete)
@@ -306,7 +305,7 @@ const nodefs = require("fs");
 - `core/startup-environment.ts` — reads `appSettings.json` synchronously once before `app.fs` is initialized
 - `theme/custom-theme-catalog.ts` — `loadSync()` reads custom theme files before first paint and before `app.fs` is initialized
 - `i18n/startup.ts` — reads built-in and user language-pack directories synchronously before UI startup; settings are read only by `startup-environment.ts`
-- `src/main/os/path-watch-service.ts` — the sole owner of `fs.watch()`; renderer consumers subscribe through `src/renderer/api/path-watch.ts`
+- `src/main/os/path-watch-service.ts` — the sole owner of `fs.watch()`, with its disk facts in `path-watch-paths.ts`; renderer consumers subscribe through `src/renderer/api/path-watch.ts`
 - Other files that use `require("fs")` for low-level operations not covered by `app.fs` (e.g., `fs.createReadStream`)
 
 When in doubt: if `app.fs` or `file-path` can do the job, use them.

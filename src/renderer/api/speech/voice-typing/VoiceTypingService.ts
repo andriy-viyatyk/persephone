@@ -145,6 +145,10 @@ export class VoiceTypingService {
             ui.notify(t("voiceTyping.sessionConflict"), "warning");
             return;
         }
+        if (code === "microphone-lost") {
+            ui.notify(t("voiceTyping.microphoneLost"), "warning");
+            return;
+        }
         const key = code === "missing-provider" ? "voiceTyping.missingProvider"
             : code === "not-ready" ? "voiceTyping.notReady"
                 : code === "connection-refused" ? "voiceTyping.providerRefused"

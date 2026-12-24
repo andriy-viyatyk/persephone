@@ -70,7 +70,9 @@ these declarations should set `minBridgeVersion: "1.72.0"`. `open` and `attach()
 the calling page's kept sessions. An `open` on a board page returns a `sessionId` in `opened`; after a reload or
 page move, call `sessions()` and `attach({ sessionId, cols, rows })` to reconnect the same page to its session.
 Attach sends the serialized screen and scrollback before live output and marks the `opened` message with
-`resumed: true`. `attached` identifies whether a channel is currently connected; `exited` carries the final exit
+`resumed: true`. The replayed screen should end with the last OSC 133 marker that the provider saw, so the
+consumer knows whether the shell is at a prompt. Without it, the bundled Terminal board's `run` refuses until the
+shell prints its next prompt. `attached` identifies whether a channel is currently connected; `exited` carries the final exit
 code and signal when the process ended while the page was away. The same page can attach again to a detached or
 already-attached session. Another page cannot list or attach it. Agents cannot invoke these methods through the
 terminal capability; the Terminal board exposes its own agent-facing model.
@@ -149,6 +151,9 @@ When `opened.shellIntegration` is true, the stream includes OSC 133 markers: `ES
 code> BEL` for command completion. The initial prompt emits A; each completed command emits D before the next A.
 A and D with the exit code are required; B and C are best-effort. Markers add no newline, are cooperative, and may
 be imitated by literal terminal output. Unsupported shells or failed hooks report `shellIntegration: false`.
+The local PowerShell loads its profiles as usual and gets the integration as text, so it also works under a restricted
+execution policy. The user's prompt, key bindings, `$?`, `$LASTEXITCODE`, `$Error` and history stay as without it. In a
+constrained language mode the shell is plain and `shellIntegration` is false.
 The local bash integration normally sources `~/.bashrc`. A remote provider may set `PERSEPHONE_SHELL_LOGIN=1` to
 source readable `/etc/profile` followed by the first existing `~/.bash_profile`, `~/.bash_login`, or `~/.profile`;
 the integration unsets the variable after loading the login files.

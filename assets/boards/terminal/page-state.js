@@ -25,7 +25,8 @@ function validState(value) {
     && typeof tab.id === "string"
     && typeof tab.shellId === "string"
     && typeof tab.title === "string"
-    && (tab.sessionId === undefined || typeof tab.sessionId === "string"));
+    && (tab.sessionId === undefined || typeof tab.sessionId === "string")
+    && (tab.cwd === undefined || typeof tab.cwd === "string"));
 }
 
 function snapshot() {
@@ -38,6 +39,7 @@ function snapshot() {
       title: tab.title || tab.fallbackLabel || "",
       fallbackLabel: tab.fallbackLabel || "",
       sessionId: tab.sessionId || "",
+      cwd: tab.cwd || "",
     })),
     selected: state.selected,
     width: state.width,

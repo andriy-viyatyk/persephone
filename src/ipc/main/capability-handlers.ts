@@ -10,6 +10,10 @@ import { capabilityClientForWindow, capabilityResult } from "../../main/capabili
 import { requireAppWindow } from "../../main/ipc/ipc-sender-policies";
 import type { CapabilitiesApi } from "../contracts/capabilities";
 import { bindDomain } from "./endpoint-registry";
+import { codedError } from "../../shared/coded-error";
+
+const denied = () => codedError("permission-denied", "Permission denied.");
+
 export function initCapabilityHandlers(): void {
     bindDomain<CapabilitiesApi>({
         capabilityList: async (event: IpcMainEvent, asAgent?: boolean) =>
@@ -44,31 +48,23 @@ export function initCapabilityHandlers(): void {
     }, {
         capabilityList: {
             policy: requireAppWindow,
-            deny: () => capabilityResult(() => {
-                throw Object.assign(new Error("Permission denied."), { code: "permission-denied" });
-            }),
+            deny: () => capabilityResult(() => { throw denied(); }),
         },
         capabilityProviders: {
             policy: requireAppWindow,
-            deny: () => capabilityResult(() => {
-                throw Object.assign(new Error("Permission denied."), { code: "permission-denied" });
-            }),
+            deny: () => capabilityResult(() => { throw denied(); }),
         },
         capabilityGet: {
             policy: requireAppWindow,
-            deny: () => capabilityResult(() => {
-                throw Object.assign(new Error("Permission denied."), { code: "permission-denied" });
-            }),
+            deny: () => capabilityResult(() => { throw denied(); }),
         },
         capabilityInvoke: {
             policy: requireAppWindow,
-            deny: () => capabilityResult(() => {
-                throw Object.assign(new Error("Permission denied."), { code: "permission-denied" });
-            }),
+            deny: () => capabilityResult(() => { throw denied(); }),
         },
         capabilityCancel: {
             policy: requireAppWindow,
-            deny: () => Object.assign(new Error("Permission denied."), { code: "permission-denied" }),
+            deny: () => denied(),
         },
         getCapabilityIndex: { policy: requireAppWindow, deny: () => new Error("permission-denied") },
         setCapabilityPreferences: { policy: requireAppWindow, deny: () => new Error("permission-denied") },

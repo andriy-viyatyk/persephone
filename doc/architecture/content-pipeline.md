@@ -328,12 +328,15 @@ an intent before the filesystem operation. External file renames can be followed
 watcher reports the destination and its file identity (`dev` and `ino`) matches the subscribed
 file. The board bridge translates this internal event to its existing deleted/created contract.
 
-Renderer subscriptions can opt folder watches into recovery after removal. The client probes the
-original path with bounded exponential backoff, subscribes again when it is a directory, and emits
-a rescan after acknowledgment to cover the gap. Disposal cancels recovery; errors and revocations
-remain terminal. Explorer, the script library, and script folder watches opt in; file-source and
-board watches remain terminal on removal. Recovering and terminal subscriptions use separate
-local leases.
+A lost watch is recovered by main, for every renderer consumer. A subscription whose watcher ends (folder
+deleted, or a drive or share away) keeps its record and waits; `PathWatchRecovery`
+(`/src/main/os/path-watch-recovery.ts`) checks it again, serially per volume, with growing delays and no timer
+when nothing waits. A deleted target gives a `deleted` change, a target that cannot be reached gives nothing,
+and a target that is there again gives `rescan`. `probePath` (`/src/main/os/path-watch-paths.ts`) is the one rule
+for deleted versus unreachable. A subscription made while its volume is away is accepted and waits. Board `watch`
+is the exception: it sets `endOnLoss` and still ends with `removed` or `error`. `ended` for renderer subscriptions
+means only "no more" (`error` when the subscription could not start, `revoked`). The path-watch diagnostics summary
+shows how many subscriptions wait (`waitingCount`).
 
 `FileProvider.watch()` forwards a confirmed move as `("moved", { newPath })`. Pipe owners use
 `watchSourceMove()` to handle it separately from ordinary change/recovery notifications. They

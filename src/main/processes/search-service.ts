@@ -81,96 +81,96 @@ function send(sender: WebContents, channel: string, payload: unknown): void {
  * Start a sender-owned search worker.
  */
 export function start(event: IpcMainEvent, request: SearchRequest): void {
-        const sender = event.sender;
-        const senderId = sender.id;
-        const { searchId } = request;
+    const sender = event.sender;
+    const senderId = sender.id;
+    const { searchId } = request;
 
-        // Only one search per window — replace whatever was running.
-        terminateSearch(senderId);
+    // Only one search per window — replace whatever was running.
+    terminateSearch(senderId);
 
-        // A window that is closed or reloaded mid-search must not leave its worker walking.
-        if (!watchedSenders.has(sender)) {
-            watchedSenders.add(sender);
-            onWebContentsGone(sender, () => terminateSearch(senderId), { repeat: true });
-        }
+    // A window that is closed or reloaded mid-search must not leave its worker walking.
+    if (!watchedSenders.has(sender)) {
+        watchedSenders.add(sender);
+        onWebContentsGone(sender, () => terminateSearch(senderId), { repeat: true });
+    }
 
-        const source = getWorkerSource();
-        if (!source) {
-            const error: SearchError = { searchId, message: "Search worker unavailable" };
-            send(sender, SearchChannel.error, error);
-            return;
-        }
+    const source = getWorkerSource();
+    if (!source) {
+        const error: SearchError = { searchId, message: "Search worker unavailable" };
+        send(sender, SearchChannel.error, error);
+        return;
+    }
 
-        const worker = new Worker(source, { eval: true });
-        activeSearches.set(senderId, { worker, searchId });
+    const worker = new Worker(source, { eval: true });
+    activeSearches.set(senderId, { worker, searchId });
 
-        // Ignore anything from a worker that has already been replaced or cancelled.
-        const isCurrent = () => activeSearches.get(senderId)?.worker === worker;
+    // Ignore anything from a worker that has already been replaced or cancelled.
+    const isCurrent = () => activeSearches.get(senderId)?.worker === worker;
 
-        const finish = () => {
-            if (isCurrent()) activeSearches.delete(senderId);
-            worker.terminate();
-        };
+    const finish = () => {
+        if (isCurrent()) activeSearches.delete(senderId);
+        worker.terminate();
+    };
 
-        worker.on("message", (msg: SearchWorkerMessage) => {
-            if (!isCurrent()) return;
+    worker.on("message", (msg: SearchWorkerMessage) => {
+        if (!isCurrent()) return;
 
-            switch (msg.type) {
-                case "batch": {
-                    const batch: SearchResultBatch = {
-                        searchId,
-                        files: msg.files,
-                        filesSearched: msg.filesSearched,
-                    };
-                    send(sender, SearchChannel.result, batch);
-                    break;
-                }
-                case "progress": {
-                    const progress: SearchProgress = { searchId, filesSearched: msg.filesSearched };
-                    send(sender, SearchChannel.progress, progress);
-                    break;
-                }
-                case "complete": {
-                    const complete: SearchComplete = {
-                        searchId,
-                        totalMatches: msg.totalMatches,
-                        totalFiles: msg.totalFiles,
-                        filesSearched: msg.filesSearched,
-                        truncated: msg.truncated,
-                        unreadableCount: msg.unreadableCount,
-                    };
-                    finish();
-                    send(sender, SearchChannel.complete, complete);
-                    break;
-                }
-                case "error": {
-                    const error: SearchError = { searchId, message: msg.message };
-                    finish();
-                    send(sender, SearchChannel.error, error);
-                    break;
-                }
+        switch (msg.type) {
+            case "batch": {
+                const batch: SearchResultBatch = {
+                    searchId,
+                    files: msg.files,
+                    filesSearched: msg.filesSearched,
+                };
+                send(sender, SearchChannel.result, batch);
+                break;
             }
-        });
+            case "progress": {
+                const progress: SearchProgress = { searchId, filesSearched: msg.filesSearched };
+                send(sender, SearchChannel.progress, progress);
+                break;
+            }
+            case "complete": {
+                const complete: SearchComplete = {
+                    searchId,
+                    totalMatches: msg.totalMatches,
+                    totalFiles: msg.totalFiles,
+                    filesSearched: msg.filesSearched,
+                    truncated: msg.truncated,
+                    unreadableCount: msg.unreadableCount,
+                };
+                finish();
+                send(sender, SearchChannel.complete, complete);
+                break;
+            }
+            case "error": {
+                const error: SearchError = { searchId, message: msg.message };
+                finish();
+                send(sender, SearchChannel.error, error);
+                break;
+            }
+        }
+    });
 
-        worker.on("error", (err: Error) => {
-            if (!isCurrent()) return;
-            finish();
-            send(sender, SearchChannel.error, {
-                searchId,
-                message: err.message || "Search failed",
-            } satisfies SearchError);
-        });
+    worker.on("error", (err: Error) => {
+        if (!isCurrent()) return;
+        finish();
+        send(sender, SearchChannel.error, {
+            searchId,
+            message: err.message || "Search failed",
+        } satisfies SearchError);
+    });
 
-        worker.postMessage({ type: "search", request });
+    worker.postMessage({ type: "search", request });
 }
 
-    // Scoped by search id, not by sender: a window runs one search at a time, but a view that
-    // was disposed after its search was replaced would otherwise terminate the *replacement*.
-    // A stale or unknown id is a silent no-op — it only means that search already ended.
-    // Optional-chained because a malformed message must not throw in the main process.
+// Scoped by search id, not by sender: a window runs one search at a time, but a view that
+// was disposed after its search was replaced would otherwise terminate the *replacement*.
+// A stale or unknown id is a silent no-op — it only means that search already ended.
+// Optional-chained because a malformed message must not throw in the main process.
 export function cancel(event: IpcMainEvent, cancel: SearchCancel | undefined): void {
-        const active = activeSearches.get(event.sender.id);
-        if (cancel?.searchId && active?.searchId === cancel.searchId) {
-            terminateSearch(event.sender.id);
-        }
+    const active = activeSearches.get(event.sender.id);
+    if (cancel?.searchId && active?.searchId === cancel.searchId) {
+        terminateSearch(event.sender.id);
+    }
 }

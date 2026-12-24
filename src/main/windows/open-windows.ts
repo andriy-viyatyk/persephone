@@ -460,7 +460,7 @@ class OpenWindows {
 
     showWindows = (): void => {
         this.windows.filter((w) => !w.boardRoot).forEach((w) => {
-            w.window?.window.show();
+            w.window?.show();
         });
     }
 
@@ -477,7 +477,7 @@ class OpenWindows {
         if (!this.anyVisible()) {
             const mainWin = this.mainWindow;
             if (mainWin) {
-                mainWin.window.show();
+                mainWin.show();
             }
         }
     }

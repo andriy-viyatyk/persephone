@@ -10,6 +10,5 @@ The browser runtime is built from these pinned packages. The exact direct and tr
 | `@xterm/addon-search` | 0.16.0 | `lib/LICENSE-addon-search` |
 | `@xterm/addon-web-links` | 0.12.0 | `lib/LICENSE-addon-web-links` |
 | `@xterm/addon-unicode11` | 0.9.0 | `lib/LICENSE-addon-unicode11` |
-| `@xterm/addon-serialize` | 0.14.0 | `lib/LICENSE-addon-serialize` |
 
-The browser build uses esbuild 0.28.2 as a development tool; esbuild is not shipped in the board runtime. Rebuild with `node scripts/build-xterm.mjs` from `boards/terminal`.
+The browser build uses esbuild 0.28.2 as a development tool; esbuild is not shipped in the board runtime. Rebuild with `node scripts/build-terminal-lib.mjs` from the Persephone repository root.

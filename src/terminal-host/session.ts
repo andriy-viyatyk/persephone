@@ -9,6 +9,7 @@ import { isTerminalSize, type TerminalErrorCode, type TerminalOpenOptions, type 
 import { killPty } from "./session-kill";
 import type { IPty } from "./session-types";
 import { OutputPump } from "./session-output";
+import { PtyFlow } from "./pty-flow";
 import { ScreenMirror } from "./screen-mirror";
 import { resolveLaunch, spawnPty, type ShellDialect } from "./session-launch";
 import type { HostSession, SessionRegistry } from "./session-registry";
@@ -86,14 +87,15 @@ class TerminalSession implements HostSession {
     private openTimer: ReturnType<typeof setTimeout> | undefined;
     private startupOutput = "";
     private readonly pump: OutputPump;
+    private readonly flow = new PtyFlow();
 
     constructor(private readonly start: TerminalSessionStart) {
         this.ownerKey = start.ownerKey;
         this.cols = start.options.cols;
         this.rows = start.options.rows;
-        if (this.ownerKey !== undefined) this.mirror = new ScreenMirror(start.options.cols, start.options.rows);
+        if (this.ownerKey !== undefined) this.mirror = new ScreenMirror(start.options.cols, start.options.rows, this.flow);
         this.pump = new OutputPump({
-            pty: () => this.pty,
+            flow: this.flow,
             isClosed: () => this.state === "closed",
             onFatal: (reason) => this.end(reason),
         });
@@ -145,6 +147,7 @@ class TerminalSession implements HostSession {
             const launch = launched.launch;
             const pty = spawnPty(launch, this.start.packageDirectory);
             this.pty = pty;
+            this.flow.start(pty);
             this.identity.shellId = launch.shellId;
             this.identity.label = launch.label;
             this.identity.dialect = launch.dialect;
@@ -159,19 +162,26 @@ class TerminalSession implements HostSession {
 
     private onPtyData(data: string): void {
         if (this.state === "closed") return;
-        this.mirror?.write(data);
-        if (this.state === "starting") {
-            this.startupOutput += data;
-            if (this.startupOutput.includes(STARTUP_PROMPT_MARKER)) this.sendOpened(true);
-            else if (Buffer.byteLength(this.startupOutput, "utf8") > STARTUP_BUFFER_LIMIT_BYTES) this.sendOpened(false);
-            return;
+        try {
+            this.mirror?.write(data);
+            if (this.state === "starting") {
+                this.startupOutput += data;
+                if (this.startupOutput.includes(STARTUP_PROMPT_MARKER)) this.sendOpened(true);
+                else if (Buffer.byteLength(this.startupOutput, "utf8") > STARTUP_BUFFER_LIMIT_BYTES) this.sendOpened(false);
+                return;
+            }
+            this.pump.push(data);
+        } catch (error) {
+            // An exception that leaves node-pty's data event would end the host and every terminal in it.
+            console.error("Terminal session output failed.", error);
+            this.end({ code: "handler-closed", message: errMessage(error, "Terminal output failed.") });
         }
-        this.pump.push(data);
     }
 
     private onPtyExit(event: { exitCode: number; signal?: number }): void {
         if (this.state === "closed" || this.exitInfo) return;
         this.exitInfo = { exitCode: Number.isFinite(event.exitCode) ? event.exitCode : null, signal: event.signal ?? null };
+        this.flow.end();
         // Detached: keep the session with its final screen until a page attaches or the owner is released.
         if (!this.binding) { this.clearTimers(); return; }
         void this.reportExit();
@@ -212,7 +222,8 @@ class TerminalSession implements HostSession {
         this.cols = cols;
         this.rows = rows;
         this.mirror?.resize(cols, rows);
-        if (!this.exitInfo) this.pty?.resize(cols, rows);
+        // The process ended but its exit event has not arrived yet; node-pty refuses the resize.
+        if (!this.exitInfo) try { this.pty?.resize(cols, rows); } catch { /* The exit event follows. */ }
     }
 
     /** Binds one consumer channel and attaches its message and close handlers; events of a channel that is no longer current are ignored. */
@@ -229,8 +240,8 @@ class TerminalSession implements HostSession {
             if (!this.exitInfo) this.pty?.write(message.data);
         }
         else if (message?.type === "resize" && isTerminalSize(message.cols) && isTerminalSize(message.rows)) this.resizeTo(message.cols, message.rows);
-        else if (message?.type === "pause") { this.pump.setConsumerPaused(true); this.pump.pause(); }
-        else if (message?.type === "resume") { this.pump.setConsumerPaused(false); this.pump.resumeIfWritable(); }
+        else if (message?.type === "pause") this.pump.setConsumerPaused(true);
+        else if (message?.type === "resume") this.pump.setConsumerPaused(false);
         else this.sendError("invalid-message", "Invalid terminal input or resize message.");
     }
 
@@ -266,6 +277,7 @@ class TerminalSession implements HostSession {
         this.binding = undefined;
         this.clearTimers();
         binding?.channel.close(reason);
+        this.flow.end(); // a paused socket is resumed before the kill
         if (this.pty && !this.exitInfo) void killPty(this.pty);
         this.mirror?.dispose();
         this.mirror = undefined;
@@ -275,7 +287,6 @@ class TerminalSession implements HostSession {
 
     private clearTimers(): void {
         this.pump.clearTimer();
-        this.pump.stopExitWatch();
         if (this.openTimer) clearTimeout(this.openTimer);
         this.openTimer = undefined;
     }

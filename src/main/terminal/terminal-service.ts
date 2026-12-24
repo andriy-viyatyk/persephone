@@ -16,6 +16,7 @@ import { deliverConsumerPort } from "../ipc/channel-delivery";
 import { MainChannelTable } from "../ipc/main-channel-table";
 import { getAppRootPath, getAssetPath, getNodeHostEntryPath } from "../core/utils";
 import { killWhenSpawned } from "../processes/utility-process-kill";
+import { applyBoardProcessSandbox } from "../test-mode/board-process-sandbox";
 import { isResumableOpen, registerOwnerRelease, shouldDetach } from "../capability-resume/resumable-open";
 
 /** Notifier id under which the platform terminal registers its owner release (one per page). */
@@ -156,10 +157,13 @@ class TerminalService {
 
     private async ensureHost(signal: AbortSignal): Promise<{ process: UtilityProcess; generation: number }> {
         if (signal.aborted) throw signal.reason ?? codedError("cancelled");
+        if (this.disposed) throw codedError("cancelled");
         // A host is in use from the fork until its exit, which clears the field.
         if (!this.process) {
             const generation = ++this.generation;
-            const child = utilityProcess.fork(getNodeHostEntryPath("terminal-host.mjs", "terminal-host"), [], { stdio: "pipe", serviceName: "Persephone terminal host" });
+            const env = { ...process.env };
+            applyBoardProcessSandbox(env); // Test instances only: their shells must not use the user's profile and command history.
+            const child = utilityProcess.fork(getNodeHostEntryPath("terminal-host.mjs", "terminal-host"), [], { env, stdio: "pipe", serviceName: "Persephone terminal host" });
             this.process = child;
             this.ready = new Promise<void>((resolve, reject) => {
                 const timer = setTimeout(() => {

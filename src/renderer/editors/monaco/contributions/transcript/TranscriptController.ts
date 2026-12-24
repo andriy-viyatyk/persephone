@@ -184,7 +184,12 @@ export class TranscriptController {
                 borrowedLoopbackStream: () => this.sources.find((item) => item.kind === "computer")?.stream,
                 onChunk: (data) => this.queueAudio(source, data),
                 onLevel: (level) => this.updateLevel(source, level),
-                onFailed: () => { void this.cancel(); },
+                // stop(), not cancel(): it keeps the last utterance.
+                onFailed: (reason, lost) => {
+                    if (this.cancelled || (this.finishing && !lost)) return;
+                    ui.notify(lost ? t("voiceTyping.microphoneLost") : reason || t("transcript.failed"), "warning");
+                    void this.stop();
+                },
             });
             if (!opened) return;
             source.capture = opened.capture;

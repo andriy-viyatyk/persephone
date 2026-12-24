@@ -34,7 +34,7 @@ pipeline, but `ILinkData.target` does not name a capability.
 | [`src/ipc/capability-bus-channels.ts`](../../src/ipc/capability-bus-channels.ts) | Shared capability request, outcome and intent types used at IPC and board-frame boundaries. |
 | [`src/main/media/audio-service.ts`](../../src/main/media/audio-service.ts) and [`src/renderer/audio/audio-window.ts`](../../src/renderer/audio/audio-window.ts) | Main-owned `audio@1` channel lifecycle and the isolated hidden renderer that owns shared capture/playback resources. |
 | [`src/main/board-host/BoardOwnerLifetime.ts`](../../src/main/board-host/BoardOwnerLifetime.ts), [`src/main/capability-resume/PageChannelOwners.ts`](../../src/main/capability-resume/PageChannelOwners.ts) and [`src/main/capability-resume/resumable-open.ts`](../../src/main/capability-resume/resumable-open.ts) | Page owner lifetime across frame disposal and page moves; opaque per-provider resume keys and owner-release notifications, and the one resumable-open / detach / owner-release rule. |
-| [`src/main/terminal/terminal-service.ts`](../../src/main/terminal/terminal-service.ts) and [`src/terminal-host/session-registry.ts`](../../src/terminal-host/session-registry.ts) | Platform terminal channel/session lifecycle, page-owned session lookup, attach and owner release. |
+| [`src/main/terminal/terminal-service.ts`](../../src/main/terminal/terminal-service.ts) and [`src/terminal-host/session-registry.ts`](../../src/terminal-host/session-registry.ts) | Platform terminal channel/session lifecycle, page-owned session lookup, attach and owner release. The terminal host pauses a pty through [`PtyFlow`](../../src/terminal-host/pty-flow.ts) only (reasons `consumer`, `channel`, `attach`, `mirror`), never after the process ended. Output never ends a session. |
 | [`src/main/ipc/main-channel-table.ts`](../../src/main/ipc/main-channel-table.ts) | The live channel records of one main-owned backend (audio, terminal): per-caller and per-service quota reservations, one finish with close listeners, the owner-gone watch, and the re-authorization loop on registry changes. A table without a quota (audio `muteApp` channels) is a second instance. The "caller declared this use" check is `assertCallerUses` in `capability-router.ts`. |
 | [`src/main/media/media-grants.ts`](../../src/main/media/media-grants.ts) and [`src/main/media/one-shot-frame-grant.ts`](../../src/main/media/one-shot-frame-grant.ts) | Per-kind one-shot grants for recording, Voice Typing, Transcript, and hidden audio-window capture, with optional frame and target binding. |
 
@@ -329,7 +329,9 @@ the same page can attach again. Explicit channel close still ends the session; p
 owned by that page. `connections()` is an optional call only for connection-based
 providers; its stable opaque IDs and credential-free labels identify saved connections. The local provider does not
 declare it and rejects `connection` in `open`. Page-owned `opened` responses include `sessionId`; attach responses
-also set `resumed: true` and send a serialized terminal screen before live output. `opened.dialect` is optional and reports `posix`, `powershell`, or
+also set `resumed: true` and send a serialized terminal screen before live output. The
+replayed screen should end with the last OSC 133 marker that the provider saw, so the consumer knows whether the shell is
+at a prompt. `opened.dialect` is optional and reports `posix`, `powershell`, or
 `cmd` when known. Consumers can pause and resume PTY reads; providers combine that state with channel writability
 before resuming. Unknown messages terminate with `invalid-message`. A remote bash provider can set
 `PERSEPHONE_SHELL_LOGIN=1` to use login profiles; local Linux sessions retain `.bashrc` behavior. Agents cannot

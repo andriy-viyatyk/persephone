@@ -281,7 +281,8 @@ const vanillaViewPlugin = {
 // the file branches on the platform. Lower `max` as uses go away; a budget larger than the real count fails lint.
 const platformChecks = {
     // Path separators, case and name semantics (Windows paths are different strings, not a different feature).
-    "src/main/os/path-watch-service.ts": { max: 4, reason: "Separator class in the archive-boundary regex, trailing-separator trimming, device-prefix refusal and the trailing-separator folder test differ between Windows (both slashes) and POSIX (forward slash only)." },
+    "src/main/os/path-watch-paths.ts": { max: 3, reason: "Separator class in the archive-boundary regex, trailing-separator trimming and device-prefix refusal differ between Windows (both slashes) and POSIX (forward slash only)." },
+    "src/main/os/path-watch-service.ts": { max: 1, reason: "The trailing-separator folder test differs between Windows (both slashes) and POSIX (forward slash only)." },
     "src/renderer/core/utils/file-path.ts": { max: 2, reason: "Archive inner paths: Windows uses path.basename / path.extname (both separators), POSIX uses path.posix (a backslash is a name character)." },
     "src/renderer/content/tree-providers/local-entry-name.ts": { max: 1, reason: "Windows reserved device names, forbidden characters and trailing dot or space in new file names." },
     "src/renderer/content/link-utils.ts": { max: 2, reason: "file:///C:/... strips 8 characters on Windows and 7 on POSIX (leading slash kept); a leading slash is a plausible local path only off Windows." },

@@ -1,16 +1,12 @@
 import type { ServiceChannel } from "../shared/service-channel";
 import type { WireError } from "../shared/wire-error";
-import type { IPty } from "./session-types";
-import { isProcessAlive } from "./session-kill";
+import type { PtyFlow } from "./pty-flow";
 
-const MAX_PENDING_BYTES = 1024 * 1024;
 const OUTPUT_CHUNK_BYTES = 4096;
 /** One attach-screen message; far below the 1 MiB channel message cap. */
 export const ATTACH_SCREEN_CHUNK_BYTES = 32 * 1024;
 /** Latency of the output coalescing timer. */
 const FLUSH_DELAY_MS = 8;
-/** A paused pty of an ended process is resumed within this; node-pty drops its held output after 200 ms (Linux) / 1 s (Windows). */
-const EXIT_WATCH_MS = 50;
 
 export function outputChunkEnd(data: string, maxBytes: number): number {
     let bytes = 0;
@@ -28,9 +24,9 @@ export function outputChunkEnd(data: string, maxBytes: number): number {
 }
 
 export interface OutputPumpOptions {
-    pty(): IPty | undefined;
+    flow: PtyFlow;
     isClosed(): boolean;
-    /** The pump cannot continue on its bound channel (backpressure overflow or a broken channel); the session closes. */
+    /** The pump cannot continue on its bound channel (a broken channel); the session closes. */
     onFatal(reason: WireError): void;
 }
 
@@ -41,9 +37,6 @@ export class OutputPump {
     private timer: ReturnType<typeof setTimeout> | undefined;
     private running: { channel: ServiceChannel; done: Promise<void> } | undefined;
     private sentChunks = 0;
-    private processGone = false;
-    private exitWatch: ReturnType<typeof setInterval> | undefined;
-    private consumerPaused = false;
     private waitingForWritable = false;
     /** While true output accumulates in `pending` and is not sent (an attach is sending the screen first). */
     private holding = false;
@@ -55,42 +48,22 @@ export class OutputPump {
     /** True while an attach is sending the screen. */
     get holdingOutput(): boolean { return this.holding; }
 
-    /** Pauses the pty; the only place that does, so that a paused pty of an ended process is always noticed. */
-    pause(): void {
-        const pty = this.options.pty();
-        if (!pty || this.processGone || this.options.isClosed()) return;
-        pty.pause();
-        this.exitWatch ??= setInterval(() => {
-            if (isProcessAlive(pty.pid)) return;
-            this.processGone = true;
-            this.resume();
-        }, EXIT_WATCH_MS);
-    }
-
-    private resume(): void {
-        this.stopExitWatch();
-        this.options.pty()?.resume();
-    }
-
-    stopExitWatch(): void {
-        if (this.exitWatch) clearInterval(this.exitWatch);
-        this.exitWatch = undefined;
-    }
-
     bind(channel: ServiceChannel, hold = false): void {
         this.channel = channel;
         this.holding = hold;
+        if (hold) this.options.flow.hold("attach");
     }
 
-    /** The pty keeps flowing while unbound. */
+    /** Without a channel the pump holds nothing back; only the mirror can still pause the pty. */
     unbind(): void {
         this.channel = undefined;
         this.pending = "";
         this.holding = false;
-        this.consumerPaused = false;
         this.waitingForWritable = false;
         this.clearTimer();
-        this.resume();
+        this.options.flow.release("consumer");
+        this.options.flow.release("channel");
+        this.options.flow.release("attach");
     }
 
     clearTimer(): void {
@@ -98,17 +71,19 @@ export class OutputPump {
         this.timer = undefined;
     }
 
-    setConsumerPaused(paused: boolean): void { this.consumerPaused = paused; }
+    /** The consumer's own `pause` / `resume` messages. */
+    setConsumerPaused(paused: boolean): void {
+        if (paused) { this.options.flow.hold("consumer"); return; }
+        this.options.flow.release("consumer");
+        this.resumeIfWritable();
+    }
 
     push(data: string): void {
         if (!this.channel || !data) return;
         this.pending += data;
-        const bytes = Buffer.byteLength(this.pending, "utf8");
-        // What an ended process left is bounded by the OS and node buffers, and must not close the session.
-        if (bytes > MAX_PENDING_BYTES && !this.processGone) { this.overflow(); return; }
         if (this.holding) return;
-        if (!this.channel.writable) this.pause();
-        if (bytes >= OUTPUT_CHUNK_BYTES) void this.flush();
+        if (!this.channel.writable) this.options.flow.hold("channel");
+        if (Buffer.byteLength(this.pending, "utf8") >= OUTPUT_CHUNK_BYTES) void this.flush();
         else if (!this.timer) this.timer = setTimeout(() => {
             this.timer = undefined; // a flush that already runs does not clear it
             void this.flush();
@@ -117,9 +92,9 @@ export class OutputPump {
 
     resumeIfWritable(): void {
         const channel = this.channel;
-        if (!channel || this.consumerPaused || this.options.isClosed()) return;
+        if (!channel || this.options.isClosed()) return;
         if (!channel.writable) {
-            this.pause();
+            this.options.flow.hold("channel");
             if (!this.waitingForWritable) {
                 this.waitingForWritable = true;
                 void channel.whenWritable().then(() => {
@@ -132,7 +107,7 @@ export class OutputPump {
                     this.options.onFatal({ code: "handler-closed", message: "Terminal output channel closed." });
                 });
             }
-        } else if (!this.pending) this.resume();
+        } else if (!this.pending) this.options.flow.release("channel");
     }
 
     /** Resolves when the pending output was sent, or cannot be; joins the flush that already runs for this channel. */
@@ -170,8 +145,7 @@ export class OutputPump {
         try {
             while (this.pending && this.channel === channel && !this.options.isClosed()) {
                 if (!channel.writable) {
-                    this.pause();
-                    if (!this.processGone && Buffer.byteLength(this.pending, "utf8") > MAX_PENDING_BYTES) throw new Error("channel-backpressure");
+                    this.options.flow.hold("channel");
                     await channel.whenWritable();
                     continue;
                 }
@@ -181,16 +155,13 @@ export class OutputPump {
                 this.sentChunks++;
                 this.pending = this.pending.slice(end);
                 if (!channel.writable) {
-                    this.pause();
+                    this.options.flow.hold("channel");
                     await channel.whenWritable();
                 }
             }
             this.resumeIfWritable();
-        } catch (error) {
-            if (this.channel === channel && !this.options.isClosed()) {
-                if (error instanceof Error && error.message.includes("channel-backpressure")) this.overflow();
-                else this.options.onFatal({ code: "handler-closed", message: "Terminal output channel closed." });
-            }
+        } catch {
+            if (this.channel === channel && !this.options.isClosed()) this.options.onFatal({ code: "handler-closed", message: "Terminal output channel closed." });
         } finally { if (this.running === running) this.running = undefined; }
     }
 
@@ -211,10 +182,7 @@ export class OutputPump {
         } catch { return; /* The channel ended; its close listener decides the session's fate. */ }
         if (this.channel !== channel) return;
         this.holding = false;
+        this.options.flow.release("attach");
         void this.flush();
-    }
-
-    private overflow(): void {
-        this.options.onFatal({ code: "channel-backpressure", message: "Terminal output exceeded the channel buffer." });
     }
 }

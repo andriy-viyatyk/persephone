@@ -1,5 +1,5 @@
 import { app, net } from "electron";
-import { electronStore } from "../storage/e-store";
+import { appStateStore } from "../storage/app-state-store";
 import { openWindows } from "../windows/open-windows";
 import { ReleaseInfo, RuntimeVersions, UpdateCheckResult } from "../../ipc/api-param-types";
 import { compareVersions } from "../../shared/version-utils";
@@ -8,11 +8,6 @@ import { selectUpdateAssetUrl } from "../../shared/update-asset-policy";
 import { errMessage } from "../../shared/utils";
 import { applicationProfileName } from "./application-profile";
 import { getUpdateCheckSource } from "../test-mode/update-check";
-
-// `parseVersion` / `compareVersions` now live in the shared module so the renderer
-// (published-boards catalog) can use the same compare without pulling this module's
-// electron / e-store / open-windows imports into the renderer bundle.
-export { compareVersions } from "../../shared/version-utils";
 
 const GITHUB_API_URL = "https://api.github.com/repos/andriy-viyatyk/persephone/releases/latest";
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -85,7 +80,7 @@ export async function checkForUpdates(force = false): Promise<UpdateCheckResult>
     };
 
     if (!force) {
-        const lastCheckTime = electronStore.get<number>(STORE_KEYS.lastCheckTime, 0);
+        const lastCheckTime = appStateStore.get<number>(STORE_KEYS.lastCheckTime, 0);
         const elapsed = Date.now() - lastCheckTime;
 
         // A negative value means the clock was set back; that must not stop the checks.
@@ -99,7 +94,7 @@ export async function checkForUpdates(force = false): Promise<UpdateCheckResult>
     if (!latest.answered) {
         return result;
     }
-    electronStore.set(STORE_KEYS.lastCheckTime, Date.now());
+    appStateStore.set(STORE_KEYS.lastCheckTime, Date.now());
 
     const releaseInfo = latest.release;
     if (!releaseInfo) {
@@ -113,10 +108,10 @@ export async function checkForUpdates(force = false): Promise<UpdateCheckResult>
     result.updateAvailable = comparison > 0;
 
     if (result.updateAvailable) {
-        const lastNotifiedVersion = electronStore.get<string>(STORE_KEYS.lastNotifiedVersion);
+        const lastNotifiedVersion = appStateStore.get<string>(STORE_KEYS.lastNotifiedVersion);
 
         if (lastNotifiedVersion !== releaseInfo.version) {
-            electronStore.set(STORE_KEYS.lastNotifiedVersion, releaseInfo.version);
+            appStateStore.set(STORE_KEYS.lastNotifiedVersion, releaseInfo.version);
             broadcastUpdateAvailable(result);
         }
     }
@@ -165,12 +160,3 @@ export function getRuntimeVersions(): RuntimeVersions {
         chrome: process.versions.chrome,
     };
 }
-
-export const versionService = {
-    checkForUpdates,
-    startUpdateChecks,
-    stopUpdateChecks,
-    getAppVersion,
-    getRuntimeVersions,
-    compareVersions,
-};

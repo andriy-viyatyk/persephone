@@ -1,5 +1,6 @@
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { inMain } from "../../helpers/main-script.mjs";
 
 const BOARD = "audio/audio-board";
 const CAPTURE_INDICATOR = '[data-name="audio-capture-indicator"]';
@@ -31,7 +32,97 @@ function captureTest(name, run, options = {}) {
     return test(name, run, { ...options, requires: ["launch", ...(options.requires ?? [])] });
 }
 
+// Runs a script in the audio window, which exists only while a channel is open (null when there is none).
+function inAudioWindow(ctx, code) {
+    return inMain(ctx, `
+        const contents = electron.webContents.getAllWebContents().find((entry) => entry.getURL().includes("epoch="));
+        return contents ? contents.executeJavaScript(${JSON.stringify(code)}) : null;
+    `);
+}
+
+// Records the tracks the audio window opens from now on, and fails getUserMedia with `failWith` while it is set.
+function wrapAudioWindowMedia(ctx) {
+    return inAudioWindow(ctx, `(() => {
+        const media = navigator.mediaDevices;
+        const original = media.getUserMedia;
+        window.__testMedia = { tracks: [], failWith: null };
+        media.getUserMedia = async (constraints) => {
+            const failWith = window.__testMedia.failWith;
+            if (failWith) throw new DOMException("Made-up " + failWith, failWith);
+            const stream = await original.call(media, constraints);
+            window.__testMedia.tracks.push(...stream.getAudioTracks());
+            return stream;
+        };
+        return true;
+    })()`);
+}
+
+function restoreAudioWindowMedia(ctx) {
+    return inAudioWindow(ctx, "delete navigator.mediaDevices.getUserMedia");
+}
+
+async function captureClosed(ctx, app, id) {
+    return ctx.waitFor(() => app.captureState(id), (state) => state !== null);
+}
+
 export default [
+    captureTest("a raw capture closes when its microphone is unplugged", async (ctx) => {
+        let handle;
+        try {
+            handle = await openFixture(ctx);
+            // Keeps the audio window open while getUserMedia is wrapped.
+            const keeper = await handle.app.openCapture({ source: "microphone", quality: "full" });
+            await handle.app.readCapture(keeper, 1);
+            ctx.expect(await wrapAudioWindowMedia(ctx)).toBe(true);
+            const raw = await handle.app.openCapture({ source: "microphone", processing: "raw" });
+            await handle.app.readCapture(raw, 1);
+            await handle.app.closeCapture(keeper);
+            // An unplug: the track ends and fires `ended`.
+            const unplugged = await inAudioWindow(ctx, `(() => {
+                for (const track of window.__testMedia.tracks) { track.stop(); track.dispatchEvent(new Event("ended")); }
+                return window.__testMedia.tracks.length;
+            })()`);
+            ctx.expect(unplugged).toBe(1);
+            ctx.expect(await captureClosed(ctx, handle.app, raw)).toEqual({ code: "handler-closed", message: "Microphone disconnected." });
+            await ctx.waitFor(() => visible(ctx, CAPTURE_INDICATOR), (value) => value === false);
+            const again = await handle.app.openCapture({ source: "microphone", processing: "raw" });
+            ctx.expect((await handle.app.readCapture(again, 1)).count).toBe(1);
+        } finally {
+            await restoreAudioWindowMedia(ctx);
+            await cleanupFixture(ctx, handle);
+        }
+    }),
+
+    captureTest("a capture that cannot open says what failed", async (ctx) => {
+        let handle;
+        try {
+            handle = await openFixture(ctx);
+            const keeper = await handle.app.openCapture({ source: "microphone", quality: "full" });
+            await handle.app.readCapture(keeper, 1);
+            const outcome = async (options) => {
+                const id = await handle.app.openCapture(options);
+                const { code } = await captureClosed(ctx, handle.app, id);
+                await handle.app.closeCapture(id);
+                return code;
+            };
+            const codes = { unknownDevice: await outcome({ source: "microphone", processing: "raw", deviceId: "us2607-missing" }) };
+            ctx.expect(await wrapAudioWindowMedia(ctx)).toBe(true);
+            for (const failWith of ["NotFoundError", "NotAllowedError", "NotReadableError"]) {
+                await inAudioWindow(ctx, `window.__testMedia.failWith = ${JSON.stringify(failWith)}`);
+                codes[failWith] = await outcome({ source: "microphone", processing: "raw" });
+            }
+            ctx.expect(codes).toEqual({
+                unknownDevice: "no-handler",
+                NotFoundError: "no-handler",
+                NotAllowedError: "permission-denied",
+                NotReadableError: "handler-closed",
+            });
+        } finally {
+            await restoreAudioWindowMedia(ctx);
+            await cleanupFixture(ctx, handle);
+        }
+    }),
+
     captureTest("audio devices list the fake inputs after capture is authorized", async (ctx) => {
         let handle;
         try {

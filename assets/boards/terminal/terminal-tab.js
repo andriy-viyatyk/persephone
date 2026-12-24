@@ -12,6 +12,7 @@ import {
 } from "./board-context.js";
 import { terminalPalette } from "./theme.js";
 import { closeShellMenu, showShellMenu } from "./shell-menu.js";
+import { hideLinkHover, showLinkHover } from "./link-hover.js";
 
 const {
   Terminal,
@@ -20,7 +21,6 @@ const {
   Unicode11Addon,
   WebLinksAddon,
   WebglAddon,
-  SerializeAddon,
 } = window;
 const OUTPUT_HIGH_WATER = 1024 * 1024;
 const OUTPUT_LOW_WATER = 256 * 1024;
@@ -60,6 +60,8 @@ function makeTab(shellId, label) {
     markers: [],
     pendingWaits: 0,
     runPending: false,
+    // The folder the tab was opened in; persisted, so Restart starts there.
+    cwd: "",
     openedPromise: null,
     closedPromise: null,
     closeResolve: null,
@@ -86,6 +88,7 @@ export function restoredTab(saved) {
     generation: 0,
     exitReceived: true,
     sessionId: typeof saved.sessionId === "string" ? saved.sessionId : "",
+    cwd: typeof saved.cwd === "string" ? saved.cwd : "",
   });
 }
 
@@ -108,6 +111,12 @@ function createTerminal(tab) {
         || "Cascadia Mono, Consolas, monospace"),
       fontSize: state.fontSize,
       theme: terminalPalette(),
+      // OSC 8 links. allowNonHttpProtocols stays off: other schemes stay plain text.
+      linkHandler: {
+        activate: (_event, url) => { hideLinkHover(); activateLink(url); },
+        hover: (event, url) => showLinkHover(event, url),
+        leave: () => hideLinkHover(),
+      },
     });
     tab.term.open(host);
   } catch (error) {
@@ -171,10 +180,6 @@ function loadAddons(tab) {
     report(t("state.webglFallback"));
   }
 
-  const serialize = new SerializeAddon();
-  tab.term.loadAddon(serialize);
-  tab.serialize = serialize;
-  tab.addons.push(serialize);
   const markerHandler = tab.term.parser.registerOscHandler(133, (data) => {
     const [marker, code] = String(data).split(";");
     if (!["A", "B", "C", "D"].includes(marker)) return false;
@@ -301,8 +306,19 @@ export function fitTerminal(tab) {
   }
 }
 
-function writeTerminal(tab, text, callback) {
-  tab.term.write(text, callback);
+/** Runs `apply(done)` after everything queued before it. A closed or torn-down tab (generation -1) is skipped;
+ *  a restored tab (generation 0) is written. It never rejects, so one failure cannot stop the queue. */
+function enqueueScreen(tab, apply) {
+  tab.outputQueue = tab.outputQueue.then(() => new Promise((resolve) => {
+    if (tab.generation < 0 || !tab.term) { resolve(); return; }
+    try { apply(resolve); } catch { resolve(); }
+  }));
+  return tab.outputQueue;
+}
+
+/** The only way the board puts text on a terminal, so nothing overtakes output. */
+export function queueText(tab, text) {
+  return enqueueScreen(tab, (done) => tab.term.write(text, done));
 }
 
 function writeOutput(tab, data) {
@@ -311,22 +327,16 @@ function writeOutput(tab, data) {
     tab.flowPaused = true;
     void enqueueOutgoing(tab, { type: "pause" });
   }
-  tab.outputQueue = tab.outputQueue.then(() => new Promise((resolve) => {
-    tab.term.write(data, () => {
-      if (isCurrent(tab)) {
-        tab.outstanding = Math.max(0, tab.outstanding - data.length);
-        if (tab.flowPaused && tab.outstanding < OUTPUT_LOW_WATER) {
-          tab.flowPaused = false;
-          void enqueueOutgoing(tab, { type: "resume" });
-        }
+  void enqueueScreen(tab, (done) => tab.term.write(data, () => {
+    if (isCurrent(tab)) {
+      tab.outstanding = Math.max(0, tab.outstanding - data.length);
+      if (tab.flowPaused && tab.outstanding < OUTPUT_LOW_WATER) {
+        tab.flowPaused = false;
+        void enqueueOutgoing(tab, { type: "resume" });
       }
-      resolve();
-    });
+    }
+    done();
   }));
-}
-
-function writeAfterOutput(tab, text, callback) {
-  writeTerminal(tab, text, callback);
 }
 
 function onMessage(tab, message) {
@@ -335,8 +345,11 @@ function onMessage(tab, message) {
     tab.opened = message;
     if (message.resumed === true) {
       // The screen chunks that follow are the whole state; markers refer to the old screen.
-      tab.term.reset();
-      tab.markers.length = 0;
+      void enqueueScreen(tab, (done) => {
+        tab.term.reset();
+        for (const item of tab.markers.splice(0)) item.anchor?.dispose();
+        done();
+      });
     }
     if (typeof message.sessionId === "string" && message.sessionId && bindingSupportsResume()) {
       tab.sessionId = message.sessionId;
@@ -371,7 +384,7 @@ function onExit(tab, message) {
   clearAgentState(tab);
   tab.exitReceived = true;
   tab.sessionId = ""; // the session is over for every provider
-  writeAfterOutput(tab, `\r\n${exitMessage(message)}\r\n`, () => {
+  void queueText(tab, `\r\n${exitMessage(message)}\r\n`).then(() => {
     if (!isCurrent(tab)) return;
     tab.status = "ended";
     tab.live = false;
@@ -390,7 +403,7 @@ function onTerminalError(tab, message) {
     tab.sessionId = "";
     line = t("state.sessionGone");
   }
-  writeAfterOutput(tab, `\r\n${line}\r\n`, () => {
+  void queueText(tab, `\r\n${line}\r\n`).then(() => {
     if (!isCurrent(tab)) return;
     tab.status = "ended";
     tab.live = false;
@@ -414,7 +427,7 @@ function onChannelClose(tab, reason) {
     // Another view of this page took the session over: not an error. Keep the session id and do not save page
     // state (the new owner of the session writes it; saving from this stale frame could overwrite its ids).
     tab.exitReceived = true;
-    tab.term?.write(`\r\n${t("state.takenOver")}\r\n`);
+    void queueText(tab, `\r\n${t("state.takenOver")}\r\n`);
     tab.status = "ended";
     tab.live = false;
     tab.channel = null;
@@ -423,7 +436,7 @@ function onChannelClose(tab, reason) {
   }
   if (tab.status !== "ended" && !tab.exitReceived) {
     const detail = reason?.message || reason?.code || t("state.closedUnexpectedly");
-    writeAfterOutput(tab, `\r\n${t("state.closed", { reason: detail })}\r\n`);
+    void queueText(tab, `\r\n${t("state.closed", { reason: detail })}\r\n`);
   }
   tab.status = "ended";
   tab.live = false;
@@ -544,7 +557,7 @@ function bindChannel(tab, channel) {
 }
 
 function endTab(tab, text) {
-  tab.term?.write(`\r\n${text}\r\n`);
+  void queueText(tab, `\r\n${text}\r\n`);
   tab.status = "ended";
   tab.live = false;
   tab.channel = null;
@@ -582,20 +595,21 @@ export async function attachTab(tab, size) {
   return true;
 }
 
-export async function openTab(shellId = "", label = "", cwd = "", discardFailed = false) {
+export async function openTab(shellId = "", label = "", cwd = "", discardFailed = false, at = state.tabs.length) {
   await state.resumeGate;
   if (state.tabs.filter((tab) => tab.live).length >= 16) {
     report(t("error.channelLimit"), "error");
     return null;
   }
   const tab = makeTab(shellId, label);
+  tab.cwd = cwd;
   tab.openedPromise = new Promise((resolve, reject) => {
     tab.openedResolve = resolve;
     tab.openedReject = reject;
     tab.openTimer = setTimeout(() => reject(new Error(t("error.openTimeout"))), 30000);
   });
   void tab.openedPromise.catch(() => {});
-  state.tabs.push(tab);
+  state.tabs.splice(at, 0, tab);
   state.selected = tab.id;
   state.agentModelChanged?.();
   run("render");
@@ -618,7 +632,7 @@ export async function openTab(shellId = "", label = "", cwd = "", discardFailed 
     if (!isCurrent(tab)) return null;
     tab.status = "ended";
     tab.live = false;
-    tab.term.write(`\r\n${t("error.open", { detail: error.message })}\r\n`);
+    void queueText(tab, `\r\n${t("error.open", { detail: error.message })}\r\n`);
     report(t("error.open", { detail: error.message }), "error");
     run("renderTabs");
     await run("savePageState");
@@ -632,7 +646,7 @@ export function createRestoredTerminal(tab) {
   try {
     createTerminal(tab);
     // A tab with a session id gets its text from session-resume.js once it is known whether the session exists.
-    if (!tab.sessionId) tab.term.write(`${t("state.restoredEnded")}\r\n`);
+    if (!tab.sessionId) void queueText(tab, `${t("state.restoredEnded")}\r\n`);
   } catch (error) {
     report(error.message, "error");
   }
@@ -698,8 +712,10 @@ export async function restartTab(tab) {
   if (!tab || tab.status !== "ended") return null;
   const shellId = tab.shellId;
   const label = tab.fallbackLabel || tab.title;
+  const index = state.tabs.indexOf(tab);
+  const cwd = tab.cwd;
   await closeTab(tab.id);
-  return openTab(shellId, label);
+  return openTab(shellId, label, cwd, false, index);
 }
 
 export async function closeTab(id) {
@@ -708,7 +724,8 @@ export async function closeTab(id) {
   const tab = state.tabs[index];
   tab.closeResolve?.();
   clearTimeout(tab.openTimer);
-  tab.openedReject?.(new Error(t("error.tabClosed")));
+  hideLinkHover();
+  tab.openedReject?.(new Error("Tab closed."));
   tab.generation = -1;
   clearTimeout(tab.resizeTimer);
   try {
@@ -783,6 +800,7 @@ export function scrollbackLines(tab, limit) {
 export function teardownAll() {
   if (tornDown) return;
   tornDown = true;
+  hideLinkHover();
   for (const tab of state.tabs) {
     tab.closeResolve?.();
     tab.generation = -1;

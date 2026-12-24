@@ -267,6 +267,9 @@ export class SidecarProcess {
             }
 
             this.proc = proc;
+            // A child that died may still be written to before its exit is seen: the error arrives here, not in the `try` of
+            // `writeLine`. The message of the error never holds what was written.
+            proc.stdin.on("error", (err) => log(`Failed to write to ${name} process: ${errMessage(err)}`));
             let settled = false;
             let ready = false;
 

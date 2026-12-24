@@ -29,11 +29,9 @@ class FileSystem implements IFileSystem {
                 callback({ changes: [], ended: "error" });
                 return;
             }
-            let recoverRemoved = false;
-            try { recoverRemoved = nodefs.statSync(filePath).isDirectory(); } catch { /* subscribe reports the error */ }
             unsubscribe = subscribe(filePath, batch => { if (!disposed) callback(batch); }, {
                 // eslint-disable-next-line vanilla-view/no-hardcoded-ui-strings -- Diagnostic label.
-                ...options, recoverRemoved, label: "script",
+                ...options, label: "script",
             });
         });
         return () => { disposed = true; unsubscribe?.(); };

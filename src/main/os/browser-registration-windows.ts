@@ -1,6 +1,7 @@
 import { execFileSync, execSync } from "node:child_process";
 import { getLauncherPath } from "../app/launcher-path";
-import { windowsPowerShellExecutable, windowsSystemExecutable } from "../../shared/windows-executable-lookup";
+import { windowsSystemExecutable } from "../../shared/windows-executable-lookup";
+import { errMessage } from "../../shared/utils";
 import type { BrowserRegistrationBackend } from "./browser-registration";
 
 const REG = windowsSystemExecutable("reg.exe");
@@ -56,16 +57,19 @@ function regQuery(keyPath: string, valueName?: string): string | null {
     }
 }
 
+/** SHCNE_ASSOCCHANGED with SHCNF_IDLIST: the file and protocol associations changed. */
+const SHCNE_ASSOCCHANGED = 0x08000000;
+const SHCNF_IDLIST = 0;
+
 function shellNotify(): void {
-    // SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL)
-    // Use PowerShell to call the Shell32 API
     try {
-        execSync(
-            `"${windowsPowerShellExecutable()}" -NoProfile -Command "[System.Runtime.InteropServices.Marshal]::ReleaseComObject([System.Runtime.InteropServices.Marshal]::GetObjectForIUnknown([System.IntPtr]::Zero)) | Out-Null" 2>$null; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class SHChange { [DllImport(\"shell32.dll\")] public static extern void SHChangeNotify(int wEventId, int uFlags, IntPtr dwItem1, IntPtr dwItem2); }'; [SHChange]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)`,
-            { windowsHide: true, stdio: "ignore" },
-        );
-    } catch {
-        // Non-critical — Explorer will pick up changes eventually
+        const koffi = require("koffi") as typeof import("koffi");
+        const notify = koffi.load("shell32.dll")
+            .func("void __stdcall SHChangeNotify(int32_t wEventId, uint32_t uFlags, void *dwItem1, void *dwItem2)");
+        notify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, null, null);
+    } catch (error: unknown) {
+        // Explorer picks the change up later.
+        console.warn("Could not tell Windows about the browser registration: " + errMessage(error));
     }
 }
 

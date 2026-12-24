@@ -30,9 +30,7 @@ export interface TrustedBoardGrant {
     permissions: NormalizedBoardPermissions;
     folderGrants?: string[];
     fileGrants?: string[];
-    manifestChanged?: boolean;
     uses?: BoardServiceUseDeclaration[];
-    manifestUses?: BoardServiceUseDeclaration[];
     /** The board this record belongs to. Absent: an older record, the board there is adopted. `null`: matches none. */
     identity?: BoardTrustIdentity | null;
 }

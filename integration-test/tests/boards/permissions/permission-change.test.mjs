@@ -219,4 +219,57 @@ export default [
             await cleanup(ctx, root, state);
         }
     }, LAUNCH),
+
+    test("permission change: an unreadable manifest ends the board's watch", async (ctx) => {
+        const { root } = await trustedBoard(ctx, BOARD_FILES, false);
+        const state = {};
+        try {
+            state.page = await openBoardPage(ctx, root);
+            // The rebuild reloads the frame, so the frame keeps the end of the watch in its session storage.
+            await state.page.editor.evaluate(`async () => {
+                sessionStorage.removeItem("us2608-ended");
+                await window.persephone.watch(".", (batch) => {
+                    if (batch.ended) sessionStorage.setItem("us2608-ended", batch.ended);
+                });
+            }`);
+            await resetBoardFile(ctx, root, "board-manifest.json", "{ broken");
+            // Running a program rechecks the board, which rebuilds the trust snapshot. The program itself is denied.
+            await state.page.editor.evaluate(`async () => {
+                try { await window.persephone.execute('node -v').getText(); } catch { /* denied */ }
+            }`);
+            const ended = await ctx.waitFor(
+                () => state.page.editor.evaluate("() => sessionStorage.getItem('us2608-ended')"),
+                (value) => value !== null,
+                { timeout: 10000 },
+            );
+            ctx.expect(ended).toBe("revoked");
+        } finally {
+            await bestEffort(() => setManifest(ctx, root, BOARD_FILES));
+            await cleanup(ctx, root, state);
+        }
+    }, LAUNCH),
+
+    // The app's own watches wait for a lost folder; a board's watch ends, as its contract says (US-2605).
+    test("permission change: a board's watch ends when its folder is deleted", async (ctx) => {
+        const { root } = await trustedBoard(ctx, BOARD_FILES, false);
+        const state = {};
+        const watched = path.join(root, "us2605-watched");
+        try {
+            await ctx.app.fs.mkdir(watched);
+            state.page = await openBoardPage(ctx, root);
+            await state.page.editor.evaluate(`async () => {
+                window.ended = [];
+                await window.persephone.watch("us2605-watched", (batch) => { if (batch.ended) window.ended.push(batch.ended); });
+            }`);
+            await ctx.app.fs.removeDir(watched, true);
+            const ended = await ctx.waitFor(
+                () => state.page.editor.evaluate("() => window.ended"),
+                (value) => value.length > 0,
+                { timeout: 10000 },
+            );
+            ctx.expect(ended).toEqual(["removed"]);
+        } finally {
+            await cleanup(ctx, root, state);
+        }
+    }, LAUNCH),
 ];

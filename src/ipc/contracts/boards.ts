@@ -133,20 +133,6 @@ export interface BoardsEvents {
 
 export type BoardLogLevel = "info" | "warn" | "warning" | "error" | "stdout" | "stderr";
 
-export interface BoardPortTransferMetadata {
-    eBoardPort: {
-        payload: { frameSessionId: BoardFrameSessionId };
-        transport: "webContents.postMessage";
-        transferredPorts: [MessagePort];
-    };
-    eBoardServiceChannel: {
-        payload: import("../../shared/service-channel-target").ServiceChannelDelivery;
-        transport: "webContents.postMessage";
-        transferredPorts: [MessagePort];
-    };
-}
-
-
 export const boardTimeoutExemptions = {
     authorizeBoardFilePath: "Canonicalization, stats, and path checks are not request-bounded.",
     boardMayContact: "Resolving the board's own folder is not request-bounded.",

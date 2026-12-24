@@ -1,3 +1,22 @@
+## EPIC-280 — Terminal, capture, file watching (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.7 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): PLAT2-1 with PLAT2-B1, B2 and B4 to B9, MAIN2-1 and MAIN2-2 with MAIN2-B1, B2 and
+B7 to B10, and BRD-B16 to B20. One class decides whether a pty runs (`PtyFlow`), and output never ends a shell. Shell integration leaves prompt, `$?`, exit codes, Enter key, history and execution
+policy alone. The Terminal board writes through one queue, and a resumed screen ends with the last prompt marker. Window sizes and check times live in `AppStateStore` (`appState.json`, imported
+once from the untouched `config.json`); `electron-store` is gone. The path-watch service brings lost watches back by itself (`PathWatchRecovery`, `probePath`: deleted is not unreachable), without a
+check on a window's or main's thread. A crashed window loads again when it is shown, a lost microphone is reported and the recording kept, grants belong to the root a board was opened by, and a
+slow service stop holds up nobody else. Three new messages in every pack; bridge 1.90.0. Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and
+rewritten UI tests run one by one, all passed; the full suite has not run on this code. [Epic doc](EPIC-280.md).
+
+- [x] US-2601: one place that decides whether the pty may run.
+- [x] US-2602: shell integration leaves the user's shell alone.
+- [x] US-2603: Terminal board: links, order of the exit message, `run` after a resume.
+- [x] US-2604: window sizes and check times move to the durable store.
+- [x] US-2605: the path-watch service owns recovery.
+- [x] US-2606: crashed windows, browser registration, sidecar input; small items of main.
+- [x] US-2607: a lost microphone is reported.
+- [x] US-2608: board access and service leases; small items of the board platform.
+
 ## EPIC-279 — Board editor (code review round two)
 
 Completed 2026-12-24. Roadmap item 1.6 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): BED-2, BED-3 and PLAT2-2 with BED-B2 to B5, B8 to B13, PLAT2-B3 and

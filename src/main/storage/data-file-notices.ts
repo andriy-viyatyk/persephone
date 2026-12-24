@@ -13,9 +13,14 @@ export type DataFileNoticeKey =
     | "main.dataResetRecentDownloads"
     | "main.dataResetCatalogSources"
     | "main.dataResetCatalogInstalls"
-    | "main.dataResetBoardStorage";
+    | "main.dataResetBoardStorage"
+    | "main.dataResetAppState"
+    | "main.dataOldAppStateUnreadable";
 
-/** `copy` is the full path of the kept file; `board` names the board of `main.dataResetBoardStorage`. */
+/**
+ * `copy` is the full path of the kept file (for `main.dataOldAppStateUnreadable` the old file, which stays where it is);
+ * `board` names the board of `main.dataResetBoardStorage`.
+ */
 export interface DataFileNoticeParams { copy: string; board?: string }
 
 interface DataFileNotice { key: DataFileNoticeKey; params: DataFileNoticeParams }

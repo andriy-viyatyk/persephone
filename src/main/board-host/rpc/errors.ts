@@ -16,8 +16,6 @@ export function asBoardRpcError(error: unknown): unknown {
 export function fileAccessError(error: unknown): BoardRpcError {
     const existingCode = (error as { code?: unknown } | null)?.code;
     if (typeof existingCode === "string") return new BoardRpcError(existingCode, errMessage(error));
-    const code = errMessage(error).startsWith("permission-denied:")
-        ? "permission-denied"
-        : existingCode === "ENOENT" ? "not-found" : "io-error";
+    const code = errMessage(error).startsWith("permission-denied:") ? "permission-denied" : "io-error";
     return new BoardRpcError(code, errMessage(error));
 }

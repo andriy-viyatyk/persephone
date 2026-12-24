@@ -2,7 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { app } from "electron";
 import { CommonFolder } from "../../ipc/api-param-types";
-import { electronStore } from "../storage/e-store";
+import { appStateStore } from "../storage/app-state-store";
 
 /**
  * Last-used directory per native dialog kind, remembered globally for the app.
@@ -27,7 +27,7 @@ const storeKey = (kind: DialogKind) => `dialog.lastDir.${kind}`;
  * memory is worse than none.
  */
 export function getRememberedDir(kind: DialogKind): string | undefined {
-    const dir = electronStore.get<string>(storeKey(kind));
+    const dir = appStateStore.get<string>(storeKey(kind));
     if (!dir) return undefined;
     try {
         if (!fs.statSync(dir).isDirectory()) return undefined;
@@ -47,7 +47,7 @@ export function rememberDirFromPick(kind: DialogKind, pickedPath: string): void 
     if (!pickedPath) return;
     const dir = kind === "folder" ? pickedPath : path.dirname(pickedPath);
     if (!dir || dir === ".") return;
-    electronStore.set(storeKey(kind), dir);
+    appStateStore.set(storeKey(kind), dir);
 }
 
 /** Does this path name a directory to start in, or only a file name to suggest? */

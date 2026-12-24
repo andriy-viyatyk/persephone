@@ -29,7 +29,9 @@ and settings, MCP endpoint, and capability requests to their adapters under `src
 keeps the public supervisor API. `board-trust-service.ts` loads the trust file before windows are restored,
 serializes trust mutations, and derives the service eligibility snapshot from trusted roots and bundled manifests.
 Service starts and port requests wait for this initial load, and each start runs the
-[entry check](boards.md#trust). `board-trust-subscribers.ts` publishes the complete board snapshot through
+[entry check](boards.md#trust). A board never has two service processes: a start waits for a running stop of the same
+board, also when the record that stops was replaced. The trust queue is free as soon as the consumers hold the new
+snapshot; the stops that the old snapshot allowed finish outside it. `board-trust-subscribers.ts` publishes the complete board snapshot through
 `board-snapshot-broadcaster.ts`; the renderer's `BoardRegistry` applies that snapshot without per-board grant pulls.
 
 ## Service channels
@@ -89,7 +91,9 @@ service is not required to implement that port at all. Each host `WebContents` h
 service host. The supervisor releases only that window's lease when its renderer navigates, crashes, closes, or
 reacquires; the host scopes pending provider requests and watch subscriptions to that lease. Process and service
 status remain service-scoped and continue to reach every open window. A request API must not assume that a lease is
-attached. When a board declares a content provider, `ProxyProvider` uses its window's renderer lease for provider
+attached. A renderer lease that was lost is taken again when its service runs again, while it has a watch or a status
+subscription (`module-service.ts`); no request is needed. A content watch is then told once that it may have missed a
+change, and a tree watch lists again. When a board declares a content provider, `ProxyProvider` uses its window's renderer lease for provider
 operations, including optional ranged reads. One table, `src/shared/provider-operation-policy.ts`, gives each
 operation its deadline and request class. Content reads (`readBinary`, `readRange`, `treeList`, `treeStat`) have no
 deadline and are exempt from the shared control-request cap. All others are control requests; they use the service

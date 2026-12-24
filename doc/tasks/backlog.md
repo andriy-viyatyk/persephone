@@ -229,6 +229,41 @@ written; the doc carries the research notes.
 
 ## Architecture Improvements
 
+### Follow-ups from EPIC-280 (terminal, capture, file watching)
+
+Refactorings of the reviews of the [board platform](../reviews/code-review-2026-12-24/02-board-platform.md) and the [main process](../reviews/code-review-2026-12-24/01-main-services.md)
+that no open task takes, and what the epic found. The PLAT numbers 3 to 10 are described in the [first round](../reviews/code-review-2026-12-21/02-board-platform.md).
+
+- [ ] **PLAT2-3: the board host's composition moves into `board-host/`** (replaces PLAT-5): the wiring and `createBoardPort` go into
+  `BoardHostService`, and `board-bridge.ts` is deleted. Effort S.
+- [ ] **PLAT-3: `TerminalBackend`, `AudioBackend` and the capability backend registry only forward;** the service capability adapter still has two
+  directions in one class. Effort M.
+- [ ] **PLAT-4: a capture source needs a class and a profile** (`CaptureSourcePool.ts`): the `quality` and `raw` conditions are spread over the pool.
+  US-2607 fixes PLAT2-B7 without it. Effort M.
+- [ ] **PLAT-6: the renderer's provider lease should be a class with a fitting name** (`api/module-service/module-service.ts`), with one owner of
+  watch and status intents. The B6 fix adds one more function to it. Effort M.
+- [ ] **PLAT-7: the audio capture options are typed three times.** Do it with PLAT-4. Effort S.
+- [ ] **PLAT-8: `applyBoardServiceTrustSnapshot` is one long method;** `ServiceTrustDirectory` could return the changes and the supervisor react to
+  each. Effort M.
+- [ ] **PLAT-9: capability files and types with misleading names** ("bus", three files called "capability client"). Effort S.
+- [ ] **PLAT-10: one helper to open a host service channel in the renderer** (written four times). Effort S.
+- [ ] **Five hand-written `spawn` calls of `persephone-snip` (MAIN-4).** The clipboard-files and native-dialog ones have no time limit. One helper with a limit.
+- [ ] **The disposal phases of main describe the old quit gate (MAIN2-3).** Make module services and board storage rows of the table and use one `disposeFirst`
+  flag; keep the order.
+- [ ] **Renderer event sets are still chosen per call in main (MAIN-5).**
+- [ ] **`open-windows.ts` is still one large file (MAIN-8).**
+- [ ] **`src/main/core/utils.ts` is half paths, half launch parsing, and `core/` imports from `app/` (MAIN-10).**
+- [ ] **`start()` right after `stop()` can join the start that is ending, and `restartMneme` goes around `restart()` (MAIN-11).**
+- [ ] **All `.exe` and `.lnk` files show the icon of the first one.** `fileIconCache.ts` in main and `SystemIconModel` in `language-icon-resolver.ts` both
+  key by extension. Both need the full path as key for these types, and callers that pass only a file name must be checked.
+- [ ] **`persephone-boards`: the SSH and Kudu boards carry copies of `bash.sh`** (`scripts/terminal-integration/`). Copy the version of US-2602 (it keeps `$?`, `set -e`
+  and `set -u` of the remote shell), then publish both boards. Separate repository.
+- [ ] **A renamed watched folder gives no event on Windows,** also when a folder above an open file is renamed and nothing watches further up. A slow check of the
+  watched roots would find it. (US-2605; the row "Renaming an open Explorer root from outside is not noticed" is the same limit)
+- [ ] **A click that only wants to focus the terminal opens the link under it.** Ctrl+click for links, as Windows Terminal and VS Code do. (BRD-B18, US-2603)
+- [ ] **Links of the shell (OSC 8) are plain text after a terminal was attached again:** the serialize addon does not keep them. (US-2603)
+- [ ] **`PIPESTATUS` in a bash `PROMPT_COMMAND` that is a string** shows one value under the shell integration. (US-2602)
+
 ### Follow-ups from EPIC-253 (file loss and dialogs)
 
 - [ ] **An open Edit Columns popover stays after its page closes** and covers the next page. (US-2448)
@@ -258,8 +293,6 @@ written; the doc carries the research notes.
 - [ ] **Web text that becomes an untitled page counts as local Markdown:** Translate of a web document, a site
   extension's text result, and a board's `openContent`. Give the page a content origin. A `.mmd` file opened from a URL
   has the same gap: Mermaid's image shape loads any address in the app window. (US-2441)
-- [ ] **`shellNotify` writes a file named `$null` into the current folder:** `cmd` reads its `2>$null` as a redirect
-  (`src/main/os/browser-registration-windows.ts`). (US-2442)
 
 ### Follow-ups from US-2482 (popups and small browser bugs)
 
@@ -866,6 +899,7 @@ read and reply through embedded WhatsApp Web, and what would a sidecar client co
 | Keyboard Shortcuts Panel | Add a panel to view and customize shortcuts (rest done: `assets/guides/shortcuts.md` documents them). | Medium |
 | Welcome Page | Add a first-run onboarding page (rest done: `assets/guides/getting-started.md` provides a guide). | Low |
 | Command Palette | VS Code-like Ctrl+Shift+P | Medium |
+| Terminal: question before a multi-line paste | A right click pastes at once; without bracketed paste a text with several lines runs directly. Ask first for multi-line text, as Windows Terminal and VS Code do (Terminal board, `terminal-tab.js` `pasteClipboard`; review 2026-12-24, `13-bundled-boards.md`, small items). | Low |
 
 ---
 

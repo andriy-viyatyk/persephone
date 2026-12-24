@@ -2,7 +2,7 @@ import { BrowserWindow, nativeTheme, type IpcMainEvent } from "electron";
 import { getAssetPath, getAppRootPath, getDataFolder } from "../../main/core/utils";
 import { getUiPreferences, setUiPreference } from "../../main/storage/ui-preferences";
 import { openWindows } from "../../main/windows/open-windows";
-import { versionService } from "../../main/app/version-service";
+import * as versionService from "../../main/app/version-service";
 import * as browserRegistration from "../../main/os/browser-registration";
 import { setMainLocale } from "../../main/app/i18n-locale";
 import { getSiteExtensionRuntime } from "../../main/site-extensions/site-extension-runtime";
