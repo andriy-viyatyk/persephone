@@ -15,20 +15,12 @@ You are reviewing recent code changes against the project's architecture and cod
 
 Read the following documentation as your source of truth:
 
-### Architecture docs (`doc/architecture/`)
-- `overview.md` — Application layers, process boundaries, key patterns
-- `folder-structure.md` — Where files belong (renderer/api, renderer/ui, renderer/editors, etc.)
-- `state-management.md` — State primitives, Object Model APIs, reactive patterns
-- `scripting.md` — Script execution, wrappers, facades, auto-release lifecycle
-- `editors.md` — Editor registry, content-view pattern, ContentViewModel
-- `pages-architecture.md` — Page model, tab lifecycle, grouped pages
-- `browser-editor.md` — Browser-specific architecture
+### Which pages
 
-### Standards docs (`doc/standards/`)
-- `coding-style.md` — TypeScript, naming, imports, platform branches, styling, color tokens
-- `editor-guide.md` — How to add/modify editors
-- `component-guide.md` — UI component patterns
-- `model-view-pattern.md` — Model-View separation, TComponentModel
+Find the pages of what the diff touches in
+[overview.md, Related Documentation](../../../doc/architecture/overview.md#related-documentation) and in the
+Documentation Map of `doc/agents-common.md`, and read them. A large subsystem page is a router: read it, then the page
+in its folder that it names. Always read `overview.md`, `folder-structure.md` and `doc/standards/coding-style.md`.
 
 ### Key rules to validate
 1. **Folder placement** — New files are in the correct layer (`api/`, `ui/`, `editors/`, `scripting/`, `components/`, `core/`)
@@ -36,7 +28,7 @@ Read the following documentation as your source of truth:
 3. **No hardcoded colors** — All colors come from `color.ts` theme tokens
 4. **Direct imports** — No barrel imports (avoid circular dependencies)
 5. **Object Model usage** — Code uses `app.settings`, `app.fs`, `app.pages`, etc. instead of accessing stores directly
-6. **Framework-free views** — New renderer views are `VanillaView` classes with an explicit model/view lifecycle (`model-view-pattern.md`); the shipped renderer has no React runtime
+6. **Framework-free views** — New renderer views are `VanillaView` classes with an explicit model/view lifecycle (`model-view-pattern.md`, `vanilla-views.md`); the shipped renderer has no React runtime
 7. **Styling** — Static/co-located CSS for native views and scoped local CSS for editor-generated content, per `coding-style.md`; no new Emotion styling
 8. **Script API** — Any new scripting API has `.d.ts` types in `api/types/`
 9. **No direct `require("path")`** — Use `file-path` utility (`/src/renderer/core/utils/file-path.ts`) for all path operations. Only `file-path.ts` itself may import `path` directly.

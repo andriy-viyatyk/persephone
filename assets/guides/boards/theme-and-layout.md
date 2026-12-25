@@ -98,7 +98,7 @@ My Board/                  ← board root folder (display name = folder name)
   style.css                ← your styles
   board-base.css           ← theme defaults (copy from the template)
   scripts/
-    hello.js               ← a backend script
+    hello.mjs              ← a backend script
 ```
 
 - `board-manifest.json` is the identity file that tells Persephone this folder is a board. Never delete it.

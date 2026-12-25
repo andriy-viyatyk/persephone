@@ -1,7 +1,7 @@
 # Board and add-on catalogs
 
 Where boards, toolsets and site extensions come from, and how they are installed, updated and published. The board
-model and trust are in [boards.md](boards.md); the Tools & Editors surfaces are in [editors.md](editors.md).
+model and trust are in [boards.md](boards.md); the Tools & Editors surfaces are in [editors/board-info-and-hub.md](editors/board-info-and-hub.md).
 
 ## Published boards
 
@@ -14,10 +14,7 @@ cached for offline use, and `isSafeBoardId`-guarded so a traversal/separator `id
 the code lands on disk inert for review), in-place folder-swap updates and rollbacks that never destroy a working
 board, and silent update detection. Installation and properties both flow through the **Board Info editor**
 (`editors/board-info/`); registration is always the separate `showTrustBoardDialog` consent step, so an installed
-catalog board is indistinguishable from a locally-authored trusted board once registered. A catalog entry may
-declare a **screenshot** — a bare file name, guarded like the `id` because it is interpolated into a raw URL, and
-resolved to a URL as the catalog leaves the service rather than stored with it. It is shown on the catalog surfaces,
-loaded directly from the repo, and excluded from the release ZIP. The optional `retiredInAppVersion` manifest field
+catalog board is indistinguishable from a locally-authored trusted board once registered. The optional `retiredInAppVersion` manifest field
 hides an entry from discovery at and after that app version; it does not make an installed board incompatible or
 remove its catalog record from Board Info and version management. Older cached records have no retirement cutoff
 until a refresh supplies it.
@@ -29,8 +26,9 @@ was cut off between its two renames leaves no folder at the board's root. `recov
 (`board-swap-recovery.ts`) renames the old folder back when the install registry finds such a record: exactly one
 `.old-` folder with a manifest and its staging folder must exist.
 
-The full catalog contract, the screenshot rule and the Board Info screen are in
-[editors.md](editors.md#editor-catalog).
+A catalog entry may also declare a **screenshot** — a bare file name (`"screenshot": "screenshot.png"`) that the board carries in its folder in the catalog repo. `validateBoard` accepts it only through `isSafeAssetName`, the same bare-name charset rule that guards board ids: the value is interpolated into a raw URL, so a path separator, `..`, a leading dot or a scheme must never survive, or a hostile catalog entry could escape the board's folder or aim the app at another host. The resolved `screenshotUrl` is **derived as the catalog leaves the service** (`withScreenshotUrls`, applied to both `getPublishedBoards` returns and the `ePublishedBoardsUpdated` broadcast) rather than stored — so the cached copy holds only what the manifest said, a `PERSEPHONE_BOARDS_BRANCH` switch takes effect without a refetch, and a changed base URL is not mistaken for changed content by the cache comparison. `BoardScreenshotView.ts` renders it on the Search boards cards and both Board Info modes. The image loads straight from the repo over `https`: the app renderer sets no `img-src`/`default-src` CSP, so a remote `<img>` needs no policy change and Chromium's HTTP cache covers repeat views. It is deliberately **not** fetched through main or cached to disk — a screenshot is decoration, and the visible consequence is that screenshots do not appear offline even though the catalog itself is cached offline by design. No URL, a 404 and no network therefore all collapse to the same placeholder at an identical footprint, which is what keeps card heights from jumping. The screenshot is also **excluded from the published board ZIP** (it is catalog decoration the board never reads), so an installed board has none on disk — which is why properties mode resolves the URL by catalog id, and why a locally registered board that was never in the catalog shows the placeholder.
+
+The Board Info screen is in [Board Info](editors/board-info-and-hub.md#board-info).
 
 ## Sources
 
@@ -40,7 +38,9 @@ can be disabled. Disabled sources are not refreshed and do not contribute publis
 enabled Git source has its own clone and refresh result. The renderer projects the built-in ZIP catalog and each
 other source's newest stable release manifests into one list, preserving source order and showing source labels when
 multiple sources are enabled. A board id can be installed only once across all sources, because its data directory
-remains keyed by id; installs and updates resolve through that installed board's own source. The source is
+remains keyed by id; installs and updates resolve through that installed board's own source. Board Info's install list
+labels each source's copy, and a conflicting copy tells the user to uninstall the current one first. Publish has the
+first source in order selected at the start; Push and Release use the installed board's own source. The source is
 identified in the Trust board dialog and Board Info, while Publish targets an enabled source chosen by the user.
 Editor claims use manifest priority first, then prefer local boards, then the configured source order.
 

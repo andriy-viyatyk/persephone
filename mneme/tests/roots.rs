@@ -97,7 +97,6 @@ fn search(query: &str, subtree: Option<&str>) -> SearchParams {
         exclude_tags: Vec::new(),
         date_range: None,
         top_k: None,
-        ext: None,
     }
 }
 

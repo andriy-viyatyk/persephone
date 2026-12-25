@@ -192,7 +192,7 @@ String locators use one shared grammar. CSS remains available, alongside these e
 
 Names and attribute values generally match a case-insensitive substring; quoted values with `s`
 (for example, `role=button[name="Save"s]`) match case-sensitive exact text, and `/pattern/flags`
-uses a regular expression. Role names and states come from Chromium's accessibility tree, the same
+in a role name or `label=` is a regular expression (the other prefixes read it as plain text). Role names and states come from Chromium's accessibility tree, the same
 source used for ordinary snapshot role/name lines. Names are whitespace-normalized. `text=` keeps
 its existing quoted-exact behavior; add `i` for substring matching or `s` for exact case-sensitive
 matching. Role state filters include `checked`, `disabled`, `expanded`,

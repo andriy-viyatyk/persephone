@@ -91,3 +91,4 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | Window readiness (loading, ready, gone): the one wait for a window | `/src/main/windows/window-readiness.ts` |
 | Windows environment backfill (`reconstructWindowsEnv`): restores missing system variables at startup | `/src/main/app/windows-env.ts` |
 | Async worker (main) | `/src/main/processes/worker-host.ts` |
+| Window displays and full screen: list displays, get and set full screen, move a window to a display | `/src/main/windows/window-display-service.ts` |

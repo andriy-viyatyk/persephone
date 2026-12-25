@@ -19,12 +19,12 @@
 
   | Folder | What it does | Why it can't live in `uikit/` |
   |--------|--------------|-------------------------------|
-  | `icons/` | `FileIcon`, `LanguageIcon`, and board icon cache/glyph | Uses Persephone's icon registration system + asset paths |
+  | `icons/` | File, language and editor icons (`createFileIconElement`, `resolveFileIcon`), board icon and favicon caches | Uses Persephone's icon registration system + asset paths |
   | `page-manager/` | Native page / tab host | Couples to `PageModel` and the page lifecycle |
   | `file-search/` | Standalone file content search with virtualized results | Uses `app.fs` + search service IPC |
   | `tree-provider/` | `TreeProviderView` + `CategoryView` — generic tree and folder page over `ITreeProvider`, with their shared plural / drop actions | Coupled to provider-tree contracts defined in `api/`, and the actions reach `app.fs` and OS clipboard / drag IPC |
-  | `file-list/` | Single-column click-to-open file list (`ListBox` + `FileIcon`: search, selected path, item menus) | Couples to the `FileIcon` registration system |
-  | `file-grid/` | `DataGrid`-based file list (range select, sorting, range-copy) | Couples to `FileIcon`; a multi-column grid kept beside `file-list/` on purpose (EPIC-173) |
+  | `file-list/` | Single-column click-to-open file list (`ListBox` + file icons: search, selected path, item menus) | Couples to the file icons registration system |
+  | `file-grid/` | `DataGrid`-based file list (range select, sorting, range-copy) | Couples to file icons; a multi-column grid kept beside `file-list/` on purpose (EPIC-173) |
   | `git-tree/` | Git history view + git data submodels (`GitTreeModel`, `GitChangesModel`) | Couples to `api/git` + the page model |
 
 ## What goes where, in practice

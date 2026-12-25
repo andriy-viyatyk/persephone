@@ -185,7 +185,7 @@ The suite never uses the user's app or data.
   real visibility. Hidden `visibilitychange` events are suppressed, and turning the mode off restores the real state
   with one event. A new document can see a stale value in its first script. Each attached run reads the
   value, turns it on for setup, tests and cleanup, and restores it. A hard kill of the host skips that restore.
-  Guest visibility is described in [Unseen mode and guest visibility](../architecture/browser-editor.md#unseen-mode-and-guest-visibility).
+  Guest visibility is described in [Unseen mode and guest visibility](../architecture/browser/webviews-and-processes.md#unseen-mode-and-guest-visibility).
   `tests/core/unseen-mode/minimized-page-visibility.test.mjs` covers the top page and a same-origin iframe;
   cross-origin and out-of-process iframe first-script behavior is a manual live check.
 

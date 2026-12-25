@@ -80,17 +80,6 @@ pub(super) fn hash_file(path: &Path) -> io::Result<String> {
 
 /// Download one file to `dest_path`, continuing a `.part` that is there. `estimated_bytes` only
 /// bounds what is accepted (twice that); the hash alone decides whether the file is right.
-pub fn download_file(
-    url: &str,
-    dest_path: &Path,
-    expected_sha256: &str,
-    estimated_bytes: u64,
-) -> Result<()> {
-    let limits = DownloadLimits::default();
-    download_file_limited(url, dest_path, expected_sha256, estimated_bytes, &limits)
-}
-
-/// [`download_file`] with other limits (tests).
 pub fn download_file_limited(
     url: &str,
     dest_path: &Path,

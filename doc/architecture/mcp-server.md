@@ -1,7 +1,7 @@
 # MCP server
 
 How external agents reach Persephone. How `call` paths resolve against the object model is in
-[scripting.md](scripting.md#aivision-path-calls).
+[scripting.md](scripting/agent-call.md#aivision-path-calls).
 
 ## Server and protocol
 

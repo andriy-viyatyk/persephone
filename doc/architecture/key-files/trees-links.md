@@ -53,3 +53,5 @@ Tree providers, Explorer, file lists, link editor, archive and folder pages. Des
 | Link editor side panels: categories, tags and hostnames | `/src/renderer/editors/link-editor/panels/` |
 | Archive-entry image resolver (`resolvePipeImageSrc`): reads through the pipe into a capped blob-URL cache | `/src/renderer/editors/link-editor/pipe-image-src.ts` |
 | Routed image source resolver (`ImageRoute`, `resolveRoutedSrc`): rewrites remote `src` for a Tor or proxied page | `/src/renderer/editors/link-editor/routed-src.ts` |
+| File content search state and IPC (`FileSearchModel`): query, patterns, flat result rows | `/src/renderer/components/file-search/FileSearchModel.ts` |
+| Explorer side panel view: header buttons, tree, context menu items and double-click | `/src/renderer/editors/explorer/ExplorerSecondaryView.ts` |

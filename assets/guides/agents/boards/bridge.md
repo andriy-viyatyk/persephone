@@ -43,7 +43,8 @@ await persephone.setPageTitle(null); // restore the default title
 ## The `persephone.execute()` channel
 
 Every `execute()` and `executeNode()` call requires `execute: true`; the blank starter keeps it
-false until the author chooses to run a process.
+false until the author chooses to run a process. For a JavaScript backend script, choose
+`executeNode()` (below); use `execute()` for other commands.
 
 ```js
 const handle = persephone.execute(commandLine, { cwd, env, shell }); // cwd defaults to the board folder
@@ -66,7 +67,7 @@ with `getJson()`. When a script shells out to other tools that also print, send 
 
 ```js
 console.log("@@RESULT@@" + JSON.stringify(result));               // backend (node)
-const result = await persephone.execute(cmd).getJson(/@@RESULT@@(.*)/); // page extracts last match
+const result = await persephone.executeNode("scripts/query.mjs").getJson(/@@RESULT@@(.*)/); // page extracts last match
 ```
 
 ## `persephone.executeNode()` — guaranteed Node runtime

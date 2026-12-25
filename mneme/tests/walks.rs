@@ -140,7 +140,6 @@ async fn found_text(state: &Arc<ServerState>, query: &str) -> usize {
         exclude_tags: Vec::new(),
         date_range: None,
         top_k: None,
-        ext: None,
     };
     state.search(params).await.unwrap().results.len()
 }

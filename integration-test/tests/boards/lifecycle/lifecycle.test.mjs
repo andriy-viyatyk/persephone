@@ -55,11 +55,13 @@ export default [
             ctx.expect(typeof root).toBe("string");
             ctx.expect(sameRoot(root, path.join(dir, "Blank"))).toBe(true);
             const expectedFiles = [
-                "board-manifest.json", "index.html", "app.js", "board-base.css", "lang/en.json", "scripts/hello.js",
+                "board-manifest.json", "index.html", "style.css", "app.js", "board-base.css", "lang/en.json",
+                "scripts/hello.mjs",
             ];
             for (const relative of expectedFiles) ctx.expect(await ctx.app.fs.exists(`${root}/${relative}`)).toBe(true);
             const manifest = JSON.parse(await ctx.callText("fs.read", [`${root}/board-manifest.json`]));
             ctx.expect(Object.values(manifest.permissions).every((allowed) => allowed === false)).toBe(true);
+            ctx.expect(manifest.permissions.computerAudio).toBe(false);
             const listing = (await ctx.app.boards.list()).find((board) => sameRoot(board.root, root));
             ctx.expect(listing.trusted).toBe(true);
             page = await openBoardPage(ctx, root);
@@ -155,31 +157,32 @@ export default [
         }
     }),
 
-    test("edit and reload a blank board to run its starter backend", async (ctx) => {
+    test("a blank board runs its commented executeNode example once execute is granted", async (ctx) => {
         const dir = await prepareWork(ctx, "starter-backend");
         let root;
         let page;
+        // The text in #out next to the message the starter should show there; null while the frame is not up.
+        const output = async (key) => {
+            try {
+                return await page.editor.evaluate(`() => ({ shown: document.querySelector('#out')?.innerText, expected: window.persephone.i18n.t('${key}') })`);
+            } catch { return null; }
+        };
+        const waitForOutput = (key) => ctx.waitFor(
+            () => output(key),
+            (value) => value !== null && value.shown === value.expected,
+            { timeout: 15000 },
+        );
         try {
             root = await ctx.app.boards.createBoard("Blank", dir);
             page = await openBoardPage(ctx, root);
+            const size = await page.editor.evaluate("() => ({ height: getComputedStyle(document.querySelector('#run')).height, small: getComputedStyle(document.documentElement).getPropertyValue('--p-size-control-sm').trim() })");
+            ctx.expect(size.height).toBe(size.small);
             await page.editor.click("#run");
-            const localOutput = await page.editor.evaluate("() => ({ shown: document.querySelector('#out')?.innerText, expected: window.persephone.i18n.t('starter.result') })");
-            ctx.expect(localOutput.shown).toBe(localOutput.expected);
+            await waitForOutput("starter.result");
 
-            const wiredApp = `document.body.dataset.lifecycleBackendWired = "yes";
-const t = (key, params) => persephone.i18n.t(key, params);
-const out = document.getElementById("out");
-document.title = t("starter.title");
-document.querySelector("h1").textContent = t("starter.title");
-document.querySelector("body > p").textContent = t("starter.description");
-document.getElementById("run").textContent = t("starter.run");
-out.textContent = t("starter.output");
-document.getElementById("run").addEventListener("click", async () => {
-    const result = await persephone.execute("node scripts/hello.js").getJson(/@@RESULT@@(.*)/);
-    out.textContent = JSON.stringify(result);
-});
-`;
-            await resetBoardFile(ctx, root, "app.js", wiredApp);
+            const app = await ctx.callText("fs.read", [`${root}/app.js`]);
+            ctx.expect(app).toContain("// result = await persephone.executeNode(");
+            await resetBoardFile(ctx, root, "app.js", app.replace("// result = await persephone.executeNode(", "result = await persephone.executeNode("));
             const manifest = JSON.parse(await ctx.callText("fs.read", [`${root}/board-manifest.json`]));
             manifest.permissions.execute = true;
             await resetBoardFile(ctx, root, "board-manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
@@ -188,22 +191,15 @@ document.getElementById("run").addEventListener("click", async () => {
             await ctx.call("dialogs[0].click", ["Accept"], { dialog: true });
             const reloaded = await page.editor.reload();
             ctx.expect(reloaded.frameReady).toBe(true);
-            const wired = await ctx.waitFor(
-                () => page.editor.evaluate("() => document.body.dataset.lifecycleBackendWired"),
-                (value) => value === "yes",
-                { timeout: 15000 },
-            );
-            ctx.expect(wired).toBe("yes");
+            await waitForOutput("starter.output");
             await page.editor.click("#run");
-            // The backend runs asynchronously; wait until the output holds its JSON result.
-            const result = await ctx.waitFor(
-                async () => { try { return await page.editor.evaluate("() => { try { return JSON.parse(document.querySelector('#out').innerText); } catch { return null; } }"); } catch { return null; } },
-                (value) => value !== null && typeof value === "object",
+            // The backend runs asynchronously; wait until the output holds the script's message.
+            const shown = await ctx.waitFor(
+                async () => (await output("starter.output"))?.shown ?? "",
+                (value) => /ran on Node \d+\./.test(value),
                 { timeout: 15000 },
             );
-            ctx.expect(result.ok).toBe(true);
-            ctx.expect(result.messageKey).toBe("starter.result");
-            ctx.expect(new Date(result.ts).toISOString()).toBe(result.ts);
+            ctx.expect(/ran on Node \d+\./.test(shown)).toBe(true);
         } finally {
             await closeBoardPage(ctx, page?.id);
             await untrustBoard(ctx, root);

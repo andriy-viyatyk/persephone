@@ -2,7 +2,7 @@
 //!
 //! `sqlite-vec` stores and matches embeddings as a packed little-endian `f32` BLOB; [`to_blob`]
 //! produces that wire form. [`rrf_merge`] fuses the FTS and vector rankings into a single
-//! best-first order (the ~30-line app-level RRF that D4/D7 call for).
+//! best-first order (an app-level RRF).
 
 use std::collections::HashMap;
 

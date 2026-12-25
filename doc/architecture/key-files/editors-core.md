@@ -32,7 +32,7 @@ Editor base classes, registry, shared editor views, settings, about and storyboo
 | Native text-host chrome (toolbar, focus/key handling, script panel, footer, overlay, and DOM slot projection) | `/src/renderer/editors/base/TextChromeView.ts` |
 | Text-editor page shell (retained body and contribution slots composed into host-aware chrome) | `/src/renderer/editors/base/TextEditorPageView.ts`, `/src/renderer/editors/base/text-chrome-contributions.ts` |
 | Text-host editor adapter: host lifecycle through `ContentHostSlot`; hooks `adoptHost`, `onHostAttached`, `onHostExtracted`, `untitledName` | `/src/renderer/editors/base/TextHostEditorModel.ts` |
-| Text editor keymap (F5 script execution) | `/src/renderer/editors/base/TextPageKeymap.ts` |
+| Text page keys: `Ctrl+S` save and Save As, `F5` script run, `Ctrl+Shift+F` search, `Ctrl+S` in the script panel | `/src/renderer/editors/base/TextPageKeymap.ts` |
 | Tree-provider host trait, provider/navigation/reveal state owner, and mounted-tree reveal scheduler | `/src/renderer/editors/base/tree-provider-host.ts` |
 | Typed mounted-view registration for model access to view-owned handles | `/src/renderer/editors/base/view-port.ts` |
 | Editor construction (text-host attachment, editor-by-id/file/folder creation, Monaco synchronous floor and board editor routing) | `/src/renderer/editors/editor-factory.ts` |
@@ -59,3 +59,4 @@ Editor base classes, registry, shared editor views, settings, about and storyboo
 | Storybook editor and story contract (native gallery shell, browser, property editor, live preview, and heterogeneous typed story registry) | `/src/renderer/editors/storybook/StorybookEditorView.ts`, `/src/renderer/editors/storybook/storyTypes.ts`, `/src/renderer/editors/storybook/storyRegistry.ts` |
 | Editor-specific localized page-tab title formatters | `/src/renderer/editors/tab-title-registry.ts`, `/src/renderer/editors/*/*-tab-title.ts` |
 | Shared typed editor IDs and dynamic board-editor ID shape | `/src/shared/editor-ids.ts` |
+| "Open in ..." menu items of a URL: OS browser, internal browser, each profile, incognito (`appendLinkOpenMenuItems`) | `/src/renderer/editors/shared/link-open-menu.ts` |

@@ -41,3 +41,5 @@ Main-process browser: guests, sessions, permissions, downloads, Tor, profile net
 | Browser partition strings, parsing and profile storage keys; the partition main remembers for each browser session | `/src/shared/browser-partition.ts`, `/src/main/browser/session-partitions.ts` |
 | Browser URL glob matcher (case-insensitive whole-URL compiler anchored at both ends) | `/src/shared/browser-url-masks.ts` |
 | Redirect rule shared by Node HTTP followers (`redirectHop`: web targets only, credential headers dropped on an origin change) | `/src/shared/http-redirect.ts` |
+| Tor IPC channels and `TorStatus` / `TorIpInfo` types (arm, start, stop, log, IP check) | `/src/ipc/tor-ipc.ts` |
+| Time-window rate limit of page-opened popups and tabs, app-wide per key (`globalPopupRateLimiter`) | `/src/ipc/popup-rate-limiter.ts` |

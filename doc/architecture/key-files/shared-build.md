@@ -55,4 +55,4 @@ Shared code with no other area, preload, scripts, configuration, sidecar crates 
 | Departed-page rule for reading window-state files (`movingTo`) | `/src/shared/window-state.ts` |
 | Renderer Vite configuration (preserves Node `process.env` in renderer builds and sets the dev-server port/watch exclusions) | `/vite.renderer.config.ts` |
 | Lint check: no runtime import cycle in `src/` | `/scripts/import-cycles-check.mjs` |
-| Document check: key-files rows, page sizes, links, heading anchors and paths in the architecture and standards pages | `/scripts/docs-check.mjs` |
+| Document check: key-files rows, page sizes, links, anchors, and paths and names in the architecture and standards pages | `/scripts/docs-check.mjs` |

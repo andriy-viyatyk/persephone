@@ -4,9 +4,6 @@ Script execution, script wrappers and facades, `call` nodes and the script type 
 
 | Purpose | Files |
 |---|---|
-| Renderer IPC and window event services: dropped paths, pasted images, zoom and maximize state | `/src/renderer/api/internal.ts`, `/src/renderer/api/internal/GlobalEventService.ts`, `/src/renderer/api/internal/RendererEventsService.ts`, `/src/renderer/api/internal/WindowStateService.ts`, `/src/renderer/api/internal/clipboard-image.ts` |
-| Platform-aware application shortcut handling | `/src/renderer/api/internal/KeyboardService.ts` |
-| User-initiated page history controls (active-page eligibility, Browser exclusion and handled toolbar/gesture actions) | `/src/renderer/api/internal/PageHistoryControls.ts` |
 | Script API types | `/src/renderer/api/types/*.d.ts` |
 | Board vars script types (`IBoardVars`) | `/src/renderer/api/types/board-vars.d.ts` |
 | Board lifecycle script types (`IBoards`) | `/src/renderer/api/types/boards.d.ts` |
@@ -77,3 +74,11 @@ Script execution, script wrappers and facades, `call` nodes and the script type 
 | Script execution orchestration and unhandled-rejection window | `/src/renderer/scripting/ScriptRunner.ts` |
 | TypeScript transpilation | `/src/renderer/scripting/transpile.ts` |
 | Async worker (renderer) | `/src/renderer/scripting/worker/WorkerRunner.ts` |
+| Script facade of the grid editor (`page.editor`): rows as a copy, cell, row and column edits, search, CSV options | `/src/renderer/scripting/api-wrapper/GridEditorFacade.ts` |
+| Script facade of the text editor: cursor, selection, find, encryption, save, rename and the script panel | `/src/renderer/scripting/api-wrapper/TextEditorFacade.ts` |
+| Read-mostly facades of rendered views: HTML, SVG, Markdown and Mermaid (source or rendered output, curated elements) | `/src/renderer/scripting/api-wrapper/HtmlEditorFacade.ts`, `/src/renderer/scripting/api-wrapper/SvgEditorFacade.ts`, `/src/renderer/scripting/api-wrapper/MarkdownEditorFacade.ts`, `/src/renderer/scripting/api-wrapper/MermaidEditorFacade.ts` |
+| Link editor facade (read-only link snapshots, categories, tags; delete without a dialog) | `/src/renderer/scripting/api-wrapper/LinkEditorFacade.ts` |
+| About and MCP Inspector editor facades | `/src/renderer/scripting/api-wrapper/AboutEditorFacade.ts`, `/src/renderer/scripting/api-wrapper/McpInspectorFacade.ts` |
+| Script `ui` facade over a Log View page: logging, dialogs, rich output, console forwarding | `/src/renderer/scripting/api-wrapper/UiFacade.ts` |
+| `StyledTextBuilder`: fluent builder of styled text (`styledText`) | `/src/renderer/scripting/api-wrapper/StyledTextBuilder.ts` |
+| Script errors and results as text: script-only stack frames, `toScriptError`, `convertToText` | `/src/renderer/scripting/script-utils.ts` |

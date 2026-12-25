@@ -9,7 +9,7 @@ Pages, tabs, the window shell, sidebar, dialogs views and icons. Design: [pages]
 | Page/editor descriptor migrations (dated migrations for legacy editor IDs, board paths/links, pin state, legacy Explorer panel ownership and Markdown-only page history) | `/src/renderer/api/pages/descriptor-migrations.ts` |
 | Typed editor↔page host contract (editor membership, sidebar operations, optional main-editor navigation and history) | `/src/renderer/api/pages/IPageHost.ts` |
 | Page open request construction and shared open hints (source link, path, title, editor target, session context, fragment/line/text reveal and diff revisions) | `/src/renderer/api/pages/open-request.ts` |
-| Pipeline URL validation (`pages.openUrl` accepted-input gate; registered Persephone schemes must be listed here before the scripting/MCP caller can enter the content pipeline) | `/src/renderer/api/pages/open-url-validation.ts` |
+| Input check of `pages.openUrl` (file path, http, file or data URL, or a registered scheme) and of the browser-tab opener | `/src/renderer/api/pages/open-url-validation.ts` |
 | What a page inherits from its source page (privacy, Tor or proxy route): `pageSourceSession`, `mayLoadDirectly`; record: `shared/source-session.ts` | `/src/renderer/api/pages/page-source-session.ts` |
 | Asking before a move or window close ends private sessions with unsaved downloads (`confirmSessionLoss`) | `/src/renderer/api/pages/session-loss.ts` |
 | Shared page-tab projections and page-action predicates (active/grouped state, sound/menu availability, drag, pin, grouping, close, detach, and duplicate guards) | `/src/renderer/api/pages/page-tab-state.ts` |

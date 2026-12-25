@@ -3,15 +3,15 @@
 //! On each debounced batch of filesystem events (after a coarse ignore filter), it requests an
 //! indexing pass of the root — the authoritative sync. The watcher only
 //! needs to (a) avoid self-trigger, (b) wake a reconcile, and (c) hand changed
-//! `mneme://{root}/{path}` URIs to the MCP subscription fan-out (US-670, via an optional
-//! [`WatchNotifier`]); it does **not** decide per-file indexability (the reconcile's `walk_root`
-//! is authoritative — US-654 Concern 3).
+//! `mneme://{root}/{path}` URIs to the MCP subscription fan-out (via an optional
+//! [`WatchNotifier`]); it does **not** decide per-file indexability (the reconcile's `walk_index`
+//! is authoritative).
 //!
 //! The debouncer keeps no file ids ([`NoCache`]): reading them needs a walk of the whole tree.
 //! So on Windows the two halves of a rename arrive apart, and [`classify_batch`] reads a batch
 //! as a whole.
 //!
-//! **Self-trigger guard (Concern 2):** the per-root index lives at `<root>/.mneme/…` and, in
+//! **Self-trigger guard:** the per-root index lives at `<root>/.mneme/…` and, in
 //! WAL mode, SQLite continuously writes `*.db-wal`/`*.db-shm` *inside the watched tree*.
 //! [`is_watch_ignored`] drops any event whose root-relative path contains a [`DEFAULT_IGNORES`]
 //! component (`.mneme` first), so the index's own writes can't drive an infinite reconcile loop.
@@ -30,7 +30,7 @@ use crate::roots::Root;
 use crate::store::replace::{is_temp_name, ReplacedPaths};
 use crate::store::DEFAULT_IGNORES;
 
-/// Debounce window — coalesces a burst (e.g. a `git pull`) into a single reconcile (US-651).
+/// Debounce window — coalesces a burst (e.g. a `git pull`) into a single reconcile.
 const DEBOUNCE: Duration = Duration::from_millis(500);
 
 /// An always-on recursive watcher over one root. Dropping it stops watching.
@@ -82,7 +82,7 @@ impl RootWatcher {
                 Err(errors) => {
                     // A watch error (incl. buffer overflow / rescan) is recoverable — reconcile
                     // to resync rather than trusting incremental events, and keep watching. The
-                    // document set may have shifted, so nudge subscribers to re-list (US-670).
+                    // document set may have shifted, so nudge subscribers to re-list.
                     for e in &errors {
                         tracing::warn!(root = %name, "watch error: {e}");
                     }

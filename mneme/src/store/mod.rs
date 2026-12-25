@@ -2,14 +2,14 @@
 //!
 //! Source of truth for everything downstream. Reads/writes markdown, applies
 //! string-replace edits, matches by name pattern (`glob`) and by literal/regex content
-//! (`grep` — a streaming scan, distinct from the future semantic Search Engine), resolves
+//! (`grep` — a streaming scan, not the index search), resolves
 //! `{root}/{path}` addresses (never outside a root, see [`resolve`]), and serves binary
 //! attachment bytes. It is the only code that changes documents: one change per root at a time
 //! (the root's edit lock), each complete or not made (see [`replace`]). Indexing is the caller's,
-//! after the lock is released. The file tools (`list`/`glob`/`grep`/`read`) present the **whole root** like
+//! after the lock is released. The file tools (`list`/`glob`/`grep`/reads) present the **whole root** like
 //! a real filesystem — every file except `.mneme/`. Their walks start at the asked scope, which
 //! only [`resolve`] can name, and leave out what cannot be read. The narrower include-allowlist +
-//! ignore-rules walk ([`walk::walk_root`]) defines the **index set** the indexer/search operate
+//! ignore-rules walk (`walk::walk_index`) defines the **index set** the indexer/search operate
 //! over; `include`/`ignore` are indexing-only and do not affect file visibility here.
 
 pub mod address;
@@ -22,8 +22,8 @@ mod edit;
 mod glob;
 pub mod walk;
 
-// The indexer drives `walk_root` (the index set). `is_indexable` lets the write path skip
-// indexing non-index files.
+// The indexer uses `walk_index`; `walk_root` is that walk without the unreadable entries.
+// `is_indexable` lets the write path skip indexing non-index files.
 pub use walk::{is_indexable, walk_root, WalkedFile, DEFAULT_IGNORES};
 
 use std::collections::BTreeSet;
@@ -158,11 +158,6 @@ impl DocumentStore {
         let file = resolve(&folder, &address.rel, Leaf::Follow)?;
         let bytes = std::fs::read(&file.abs)?;
         Ok((file, bytes))
-    }
-
-    /// Read a document as UTF-8 (lossy). `offset` (1-based line) / `limit` mirror Read.
-    pub fn read(&self, address: &DocAddress, offset: Option<usize>, limit: Option<usize>) -> Result<String> {
-        Ok(pick_lines(&String::from_utf8_lossy(&self.read_bytes(address)?), offset, limit))
     }
 
     /// Raw bytes, also of files outside the include-allowlist.
@@ -319,8 +314,8 @@ impl DocumentStore {
         Ok(Matches { found, skipped: named(scan.skipped) })
     }
 
-    /// Literal/regex content scan over the indexable set (≈ Grep). Streaming scan, not
-    /// FTS5. `tags`/`dateRange` filters are reserved for US-653 (need frontmatter/index).
+    /// Regex scan over the root's text files (the whole root); `tags`/`dateRange` are applied by
+    /// the caller from the index.
     pub fn grep(&self, pattern: &str, path: Option<&str>, opts: &GrepOptions) -> Result<Matches<GrepResult>> {
         let re = grep::compile(pattern, opts.ignore_case)?;
         let Scan { files, mut skipped, file_scope, .. } = self.scan(path, None)?;

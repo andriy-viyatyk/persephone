@@ -24,7 +24,7 @@ The UI test runner: test host, test mode, runner protocol and the suite wrapper.
 | Bounded file-hook contexts, setup extensions, failure capture, and pseudo-results | `/src/test-host/file-hook-run.ts` |
 | Test-file hook export validation and per-attempt hook phases, step attribution, and hook logging | `/src/test-host/file-hooks.ts` |
 | Product test-host reporters (`json-lines-reporter.ts` owns the stdout event stream, including stream-only fallback events; `human-reporter.ts` owns the console summary) | `/src/test-host/json-lines-reporter.ts`, `/src/test-host/human-reporter.ts` |
-| Linux test-app spawn environment (removes Electron's inherited `CHROME_DESKTOP`) | `/src/test-host/launcher.ts` |
+| `TestLauncher`: start, attach, stop, restart and second instance of the test app; its Chromium switches and environment | `/src/test-host/launcher.ts` |
 | Test-runner whole-value read limit (unbounded default, with explicit caller caps preserved) | `/src/test-host/model-call-options.ts` |
 | Product test-host async polling matcher adapter and `Expect` / `PollMatchers` types | `/src/test-host/poll-expect.ts` |
 | Product test-host shared polling loop (deadline, samples, quiet logging and final wait diagnostics) | `/src/test-host/poll.ts` |

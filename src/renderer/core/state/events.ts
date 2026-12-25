@@ -33,7 +33,7 @@ export class Subscription<D = undefined> {
     }
 }
 
-/** Global keyboard event broadcast. Sent from MainPage's window keydown listener. */
+/** Global keyboard event broadcast. Sent by KeyboardService (api/internal) from the window keydown listener, unless a modal dialog is open. */
 export const globalKeyDown = new Subscription<KeyboardEvent>();
 
 export interface BrowserUrlEvent {

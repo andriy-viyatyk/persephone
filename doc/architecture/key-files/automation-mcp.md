@@ -62,3 +62,4 @@ Browser-like automation, CDP, the MCP server and shared `call` rules. Design: [M
 | Locator grammar validation tokens shared by the host object-locator compiler and the page parser | `/src/shared/locator-grammar.ts` |
 | Shared local MCP endpoint URL format (IPv4 loopback and `/mcp` path) | `/src/shared/mcp-endpoint.ts` |
 | Structured `call` result `_meta`: key names, wire types and the validated reader `readCallMeta` | `/src/shared/mcp-result-type.ts` |
+| Automation target interfaces: `IAutomationTarget`, its capabilities, synthetic input and tab info | `/src/renderer/automation/types.ts` |

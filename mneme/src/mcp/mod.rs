@@ -1,8 +1,8 @@
-//! MCP server — the sole interface (EPIC-032 D9/D10). Exposes the MCP tool surface and
+//! MCP server — the sole interface. Exposes the MCP tool surface and
 //! `mneme://` resources over **Streamable HTTP**, bound to loopback. `search` serves text /
-//! vector / hybrid modes (US-657/658); `reindex` is a cancellable, progress-emitting job
+//! vector / hybrid modes; `reindex` is a cancellable, progress-emitting job
 //! run by the root's indexing worker, asked through [`Roots`] — query embeds go first on the
-//! embedding thread, reads use each root's connection pool. Resource subscriptions (US-670) are
+//! embedding thread, reads use each root's connection pool. Resource subscriptions are
 //! advertised and emitted: the watcher derives changed `mneme://{root}/{path}` URIs and an async
 //! fan-out task pushes `resources/updated` / `resources/list_changed` to subscribed sessions (see
 //! [`subscriptions`]).
@@ -76,7 +76,7 @@ pub struct ServerState {
     model_job: ModelJob,
     /// What `status` read last from each ready root.
     inventory: Arc<LastKnown<u64, root_tools::Inventory>>,
-    /// Resource-subscription registry (US-670). Shared across all per-session handlers and the
+    /// Resource-subscription registry. Shared across all per-session handlers and the
     /// watcher fan-out task; maps a session id → its peer + subscribed URIs.
     subscriptions: Arc<SubscriptionRegistry>,
     /// Monotonic session-id source — each `MnemeServer` (one per MCP session) claims one in `new`.
@@ -142,7 +142,7 @@ impl ServerState {
     ) -> Result<Arc<Self>> {
         let roots = std::mem::take(&mut cfg.roots);
         let model = cfg.model.clone();
-        // Wire the watcher's resource-change fan-out (US-670): the watcher sends changed URIs on
+        // Wire the watcher's resource-change fan-out: the watcher sends changed URIs on
         // this channel; `spawn_fanout` drains it into the subscription registry at serve start.
         let (notifier, watch_rx) = WatchNotifier::new();
         let roots = Roots::open(RootsOptions {
@@ -190,12 +190,12 @@ impl ServerState {
         self.next_session.fetch_add(1, Ordering::Relaxed)
     }
 
-    /// The shared resource-subscription registry (US-670).
+    /// The shared resource-subscription registry.
     pub fn subscriptions(&self) -> Arc<SubscriptionRegistry> {
         Arc::clone(&self.subscriptions)
     }
 
-    /// Spawn the watcher→subscriber fan-out task (US-670). Idempotent: the receiver is taken once;
+    /// Spawn the watcher→subscriber fan-out task. Idempotent: the receiver is taken once;
     /// subsequent calls are no-ops. Must run inside the tokio runtime (called from `serve`).
     pub fn spawn_fanout(self: &Arc<Self>) {
         let Some(mut rx) = self.watch_rx.lock().unwrap().take() else {
@@ -321,8 +321,8 @@ impl ServerState {
         .await
     }
 
-    /// Write a binary file from base64 bytes (`upload`). Stored + listable; binary is not part of
-    /// the index set.
+    /// Write a binary file from base64 bytes (`upload`). Stored + listable; the call makes no index
+    /// rows, a later pass indexes the file when it matches `include`.
     pub async fn upload(self: &Arc<Self>, p: UploadParams) -> Result<()> {
         let st = Arc::clone(self);
         blocking(move || {
@@ -380,9 +380,8 @@ impl ServerState {
             };
 
             // Optional metadata pre-filter: when tags/dateRange are given, restrict the scan to
-            // documents the index says match. These come from `.md` frontmatter, so non-`.md`
-            // indexed files (a future `ext` capability) are excluded — same limitation as
-            // `search`. Without these filters there is no index round-trip.
+            // documents the index says match, so only indexed files (any `include` glob) remain,
+            // as in `search`. Without these filters there is no index round-trip.
             let allowed = if !p.tags.is_empty() || p.date_range.is_some() {
                 let (roots, subtree_prefix, named) = scope(&st, p.path.as_deref())?;
                 let filter = SearchFilter {

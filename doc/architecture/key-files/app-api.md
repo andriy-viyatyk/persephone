@@ -80,7 +80,7 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | Shared listener registration core (active unsubscribe, snapshot traversal, sync/async dispatch, and disposal) | `/src/renderer/core/state/listener-list.ts` |
 | Main-owned snapshot mirror base (broadcast-before-pull initialization and revision/stamp stale-snapshot guard) | `/src/renderer/core/state/MainSnapshotMirror.ts` |
 | Component and dialog model lifecycle (initial prop pump, explicit `mount`/`update`/`dispose`, model-owned cleanup, derive-on-write fields, `TDialogModel.runBusy`) | `/src/renderer/core/state/model.ts` |
-| Drag-and-drop utilities (trait payloads honoured only for drags this document started — per-drag nonce, US-2145) | `/src/renderer/core/traits/dnd.ts` |
+| Drag-and-drop utilities (trait payloads honoured only for drags this document started — per-drag nonce) | `/src/renderer/core/traits/dnd.ts` |
 | ILink trait definition | `/src/renderer/core/traits/linkTraits.ts` |
 | `underWindowLock`: one task at a time across windows (Web Lock) | `/src/renderer/core/utils/window-lock.ts` |
 | Trait registry + TraitTypeId | `/src/renderer/core/traits/TraitRegistry.ts` |
@@ -100,3 +100,11 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | Owner-bound scheduling helpers (`OwnerScheduler`, first/settled layout waits, paint-boundary callbacks, and focus-after-paint cancellation) | `/src/renderer/core/utils/scheduling.ts` |
 | Shared text codec (`decodeBuffer` / `encodeString`; platform and locale fallback) | `/src/renderer/core/utils/text-encoding.ts` |
 | Element-wise identity comparison for freshly allocated model arrays (`sameItems`) | `/src/renderer/core/utils/utils.ts` |
+| `contextMenuEvent` and `contextMenuPromise` on the native `MouseEvent` (type augmentation) | `/src/renderer/types/events.d.ts` |
+| Public exports of the trait system | `/src/renderer/core/traits/index.ts` |
+| Node's `fs` without Electron's asar patch (`originalFs`): an `.asar` is a file, not a folder | `/src/renderer/core/utils/original-fs.ts` |
+| Language table (`monacoLanguages`): ids, extensions and aliases; tab language menu, extension mapping, code blocks | `/src/renderer/core/utils/monaco-languages.ts` |
+| `wrapSubscription`: adapts a `Subscription` to the script-facing `IEvent` | `/src/renderer/api/internal.ts` |
+| Renderer IPC and window event services: dropped paths, pasted images, zoom and maximize state | `/src/renderer/api/internal/GlobalEventService.ts`, `/src/renderer/api/internal/RendererEventsService.ts`, `/src/renderer/api/internal/WindowStateService.ts`, `/src/renderer/api/internal/clipboard-image.ts` |
+| Application keyboard shortcuts: the window key handler for `keymap` commands and `F1` help | `/src/renderer/api/internal/KeyboardService.ts` |
+| User-initiated page history controls (active-page eligibility, Browser exclusion and handled toolbar/gesture actions) | `/src/renderer/api/internal/PageHistoryControls.ts` |

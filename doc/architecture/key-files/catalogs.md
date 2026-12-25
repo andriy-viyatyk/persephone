@@ -8,7 +8,7 @@ Git and ZIP catalogs of boards, tools and site extensions: listing, install, upd
 | Main-process private board index store (index location and pin resolution, catalog/board Git targets, omission marking, index refresh and install with backup/restore and pin move) | `/src/main/board-catalog/board-index-store.ts` |
 | Main-process board location (validated catalog board location from a request) | `/src/main/board-catalog/board-location.ts` |
 | Main-process mapped board publish flow (file review and the publish IPC methods; construction and push live in the tree builder and remote update) | `/src/main/board-catalog/board-publish.ts`, `/src/main/board-catalog/board-publish-review.ts` |
-| Git board Push and Release engine in main (atomic branch and tag push, tag-only release) and the GitHub pull-request adapter | `/src/main/board-catalog/board-release.ts` |
+| Git board Push and Release engine in main (atomic branch and tag push, tag-only release) | `/src/main/board-catalog/board-release.ts` |
 | Main-process board remote update (push with retry marker, remote tag/branch checks, refresh-and-link with per-flow link errors) | `/src/main/board-catalog/board-remote-update.ts` |
 | Main-process board tree builder (folder tree, replacement commit, snapshot, catalog reads at a tip) | `/src/main/board-catalog/board-tree-builder.ts` |
 | Main-process scheduler of the board catalog refresh | `/src/main/board-catalog/catalog-scheduler.ts` |

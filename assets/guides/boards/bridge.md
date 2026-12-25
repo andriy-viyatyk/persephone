@@ -53,8 +53,10 @@ Runs a command on your machine and returns a process handle:
 
 ```js
 // Options: cwd (default = board folder), env, shell, name
-const handle = persephone.execute("node scripts/load.js");
+const handle = persephone.execute("python scripts/load.py");
 ```
+
+For a JavaScript script, use [`executeNode`](#persephoneexecutenodescript-args-options--a-guaranteed-node-backend) instead: it needs no Node install.
 
 This starts an ordinary OS process with your user privileges. `execute` and `executeNode` processes
 can use Node filesystem and network APIs directly; the board frame's `fileSystem` and `network`

@@ -101,7 +101,7 @@ request deadline, except `stat`, which has none. The host owns no provider-opera
 cancel message. Unavailable leases surface as typed provider-unavailable errors.
 
 Content providers and tree providers are described in
-[content-pipeline.md](content-pipeline.md#board-provider-and-scheme-registrations).
+[board-content-delivery.md](board-content-delivery.md#board-provider-and-scheme-registrations).
 
 ## Storage
 
@@ -161,4 +161,4 @@ navigation outside those hosts and sends an attention event; when shown, the win
 allows sign-in and provider pop-ups. Site-script methods return their structured-clone results directly to the
 board. This path is separate from agent browser automation and its bounded `.app` projection.
 
-The script-facing API is in [scripting.md](scripting.md#board-browser-sessions).
+The script-facing API is in [scripting.md](scripting/board-requests.md#board-browser-sessions).

@@ -1,12 +1,12 @@
 //! Per-root SQLite index — schema owner + document upsert/delete + the reads of the indexer.
 //!
-//! One [`IndexDb`] is bound to one wiki root (the `.mneme/` folder lives inside the root, D12);
+//! One [`IndexDb`] is bound to one wiki root (the `.mneme/` folder lives inside the root);
 //! `documents.path` holds the forward-slash `rel` path within that root, and full
 //! `{root}/{rel}` addresses are built from the `root_name` the DB was opened with. The index is
 //! a derived, rebuildable artifact — the files on disk stay the source of truth.
 //!
 //! Holds every SQL statement: the document and vector writes, the reads of the indexer and the
-//! `search` lanes. `search_fts` is a minimal FTS query.
+//! `search` lanes.
 
 mod open;
 pub mod path;
@@ -14,7 +14,7 @@ pub mod pool;
 pub mod schema;
 pub mod vector;
 
-pub use pool::{ReadPool, RootIndex};
+pub use pool::RootIndex;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -50,7 +50,7 @@ pub struct Meta {
     pub schema_version: u32,
 }
 
-/// Stored per-document state for reconcile dedup (US-654).
+/// Stored per-document state for reconcile dedup.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DocState {
     pub content_hash: String,
@@ -58,16 +58,7 @@ pub struct DocState {
     pub size: i64,
 }
 
-/// A minimal FTS hit — `address` is the full `{root}/{rel}`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FtsHit {
-    pub address: String,
-    pub heading: Option<String>,
-    pub snippet: String,
-}
-
-/// Metadata filters for [`IndexDb::search_text`] / `tag_counts` / `docs_with_tag` (US-655).
-/// All FTS-compatible (plain SQL predicates) — the vector lane + RRF graft on in US-658.
+/// Metadata filters of all search lanes and tag queries.
 #[derive(Debug, Clone, Default)]
 pub struct SearchFilter {
     /// Rel-path prefix within the root (`""`/`None` = whole root).
@@ -103,8 +94,7 @@ pub struct DocMeta {
     pub tags: Vec<String>,
 }
 
-/// SHA-256 of bytes as a lowercase hex string (documents.content_hash). US-654 calls this for
-/// reconcile dedup decisions; US-653 uses it to store complete rows.
+/// SHA-256 of bytes as a lowercase hex string (documents.content_hash).
 pub fn content_hash(bytes: &[u8]) -> String {
     let digest: [u8; 32] = Sha256::digest(bytes).into();
     hex::encode(digest)
@@ -123,7 +113,7 @@ impl IndexDb {
         })
     }
 
-    /// Open an **existing** index DB read-only (a member of the [`pool::ReadPool`], US-659). No
+    /// Open an **existing** index DB read-only (a member of the read pool in [`pool`]). No
     /// schema creation — the writer's `open_or_create` owns that. `query_only` + the read-only
     /// open flags guarantee this connection never writes, so it reads committed WAL snapshots
     /// concurrently with the writer. `sqlite-vec`'s auto-extension applies to every connection,
@@ -143,11 +133,7 @@ impl IndexDb {
         })
     }
 
-    pub fn root_name(&self) -> &str {
-        &self.root_name
-    }
-
-    /// The on-disk path of this versioned index DB (`status` inventory). US-655.
+    /// The on-disk path of this versioned index DB (`status` inventory).
     pub fn db_path(&self) -> &Path {
         &self.db_path
     }
@@ -321,7 +307,7 @@ impl IndexDb {
 
     /// Refresh just the filesystem stat for an unchanged document — the content hash matched
     /// but `mtime`/`size` moved (e.g. `touch`, `git checkout`). Avoids a redundant re-parse +
-    /// re-upsert on the next reconcile (the mtime+size fast-path then hits). US-654.
+    /// re-upsert on the next reconcile (the mtime+size fast-path then hits).
     pub fn update_doc_stat(&self, rel_path: &str, mtime: i64, size: i64) -> Result<()> {
         self.conn.execute(
             "UPDATE documents SET mtime=?2, size=?3 WHERE path=?1",
@@ -330,41 +316,12 @@ impl IndexDb {
         Ok(())
     }
 
-    /// Count of indexed documents (the `status` index-vs-disk report). US-654.
+    /// Count of indexed documents (the `status` index-vs-disk report).
     pub fn doc_count(&self) -> Result<usize> {
         let n: i64 = self
             .conn
             .query_row("SELECT count(*) FROM documents", [], |r| r.get(0))?;
         Ok(n as usize)
-    }
-
-    /// Minimal FTS query (proves the index + seeds early text search). Returns hits as full
-    /// `{root}/{rel}` addresses with a snippet. The ranked, filtered, hybrid `search` with
-    /// RRF + vectors is US-655/658.
-    pub fn search_fts(&self, query: &str, limit: usize) -> Result<Vec<FtsHit>> {
-        let match_expr = to_fts_match(query);
-        if match_expr.is_empty() {
-            return Ok(Vec::new());
-        }
-        let mut stmt = self.conn.prepare(
-            "SELECT d.path, c.heading, snippet(chunks_fts, 0, '[', ']', '…', 12)
-             FROM chunks_fts
-             JOIN chunks c    ON c.id = chunks_fts.rowid
-             JOIN documents d ON d.id = c.doc_id
-             WHERE chunks_fts MATCH ?1
-             ORDER BY rank
-             LIMIT ?2",
-        )?;
-        let root = self.root_name.clone();
-        let rows = stmt.query_map(params![match_expr, limit as i64], move |r| {
-            let path: String = r.get(0)?;
-            Ok(FtsHit {
-                address: format!("{root}/{path}"),
-                heading: r.get(1)?,
-                snippet: r.get(2)?,
-            })
-        })?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
     /// Ranked, filtered FTS text search (`search` text mode). One row per document — the
@@ -377,7 +334,7 @@ impl IndexDb {
 
     /// Vector KNN lane (`search` vector mode). Pre-filters candidate chunk-ids by the
     /// metadata filter, runs a constrained KNN over `chunks_vec`, collapses to one row per
-    /// document (the nearest chunk wins the snippet), best-first by distance. `score` = cosine
+    /// document (the nearest chunk wins the snippet), best-first by distance. `score` = L2
     /// distance (lower is better). `query_vec` must be the normalized query embedding.
     pub fn search_vector(&self, query_vec: &[f32], filter: &SearchFilter, limit: usize) -> Result<Vec<TextHit>> {
         let limit = limit.min(MAX_SEARCH_RESULTS);

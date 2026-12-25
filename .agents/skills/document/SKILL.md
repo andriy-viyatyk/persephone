@@ -17,17 +17,10 @@ This command covers **developer docs** (the `/doc/` folder) **and the Board docu
 
 ### 1. Architecture docs (`doc/architecture/`)
 
-Read each file and compare against the current code:
-
-| File | Covers |
-|------|--------|
-| `overview.md` | Application layers, process boundaries, key patterns |
-| `folder-structure.md` | What each folder holds and what goes where (no single files) |
-| `state-management.md` | State primitives, Object Model APIs |
-| `scripting.md` | Script execution, wrappers, facades |
-| `editors.md` | Editor registry, content-view pattern |
-| `pages-architecture.md` | Page model, tab lifecycle |
-| `browser-editor.md` | Browser-specific architecture |
+Find the pages of what changed in [overview.md, Related Documentation](../../../doc/architecture/overview.md#related-documentation)
+and in the Documentation Map of `doc/agents-common.md`. A large subsystem page is a router: read it, then the page in
+its folder that it names. Compare those pages with the current code. Each page stays under 40,000 bytes and names in
+backticks only what the source has (`node scripts/docs-check.mjs`).
 
 For each doc:
 - Check if new files/folders need to be mentioned
@@ -37,12 +30,8 @@ For each doc:
 
 ### 2. Standards docs (`doc/standards/`)
 
-| File | Covers |
-|------|--------|
-| `coding-style.md` | TypeScript, naming, imports, styling conventions |
-| `editor-guide.md` | How to add/modify editors |
-| `component-guide.md` | UI component patterns |
-| `model-view-pattern.md` | Model-View separation |
+The standards pages are in the Documentation Map (coding style, editor guide, components, model and view, recipes in
+`how-to-add.md`).
 
 Check if new patterns were established that should be standardized.
 
@@ -67,15 +56,9 @@ shared document:
 
 ### 4. Screen guides (`assets/guides/screens/*`, `assets/guides/editors/*`)
 
-EPIC-094 replaced the two standalone agent guides this section used to describe. `agents/ui.md` and
-`agents/ui-editors.md` are **deleted**; their content lives in `assets/guides/screens/` (the chrome,
-one page per screen) and `assets/guides/editors/` (one page per editor, each declaring its
-`editorId`). The `persephone://guides/ui` and `ui-editors` URIs still work and alias
-`screens/index.md` and `editors/index.md`.
-
-These pages serve **both** audiences — the user reads them in the About guide browser, the agent
-reads the same text through `guides.<path>` — so there is no longer a condensation to keep in sync
-with a user doc. There is one page, and it is authoritative.
+The user (About guide browser) and the agent (`guides.<path>`) read the same pages: `assets/guides/screens/` (one per
+screen) and `assets/guides/editors/` (one per editor, each with a unique `editorId`). The URIs
+`persephone://guides/ui` and `ui-editors` alias their indexes.
 
 They describe a moving target and nothing fails when they rot: an agent simply tells the user
 something untrue. Check them whenever a change touched:
@@ -93,19 +76,9 @@ something untrue. Check them whenever a change touched:
 - **A feature moving out of the app into a board** — `editors/index.md` carries the *"Things that
   are no longer built in"* note so an agent never promises a removed feature.
 
-**Layout is now documented deliberately, and this is a reversal of the old rule here.** This
-section used to say "keep both thin on layout, thick on purpose" and to prefer "opens the Menu Bar"
-over "third button from the left". That advice was right when position was undocumented and would
-only rot. It is now wrong: EPIC-094 exists because an agent asked *"where is the control that
-filters rows?"* answered with a CSS class, which is what "thick on purpose, thin on layout"
-produces. Every screen and editor page carries a `## Layout` schema and every `elements` entry a
-`where` phrase, on purpose, and they must be kept correct rather than removed.
-
-Purpose still comes first — a `purpose` says what a control is *for* and survives a refactor. But
-position is now part of the contract, so when a screen changes, re-check its schema and phrases
-rather than deleting them. `/userdoc` owns that step and describes the method
-(`.agents/skills/userdoc/SKILL.md`); this skill's job is only to notice that a shell or registry
-change makes it necessary.
+**Layout is part of the contract.** Every screen and editor page has a `## Layout` schema and every `elements` entry a
+`where` phrase: when a screen changes, correct them, do not remove them. `/userdoc` owns the method
+(`.agents/skills/userdoc/SKILL.md`); this skill only notices that a shell or registry change makes it necessary.
 
 The fastest verification is live, not by reading source. `call` is the only MCP tool, so:
 `window.screen.snapshot()` for the shell, `pages[i].editor.elements` for a page's curated controls

@@ -297,7 +297,6 @@ fn search_params(query: &str, mode: SearchMode) -> SearchParams {
         exclude_tags: Vec::new(),
         date_range: None,
         top_k: Some(20),
-        ext: None,
     }
 }
 

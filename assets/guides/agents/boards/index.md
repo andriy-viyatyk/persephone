@@ -97,9 +97,10 @@ The `boards` namespace also exposes shortcut and window operations:
 `boards.createBoard` scaffolds a **working starter** — build on it, don't blindly overwrite it. A
 blank board contains:
 
-- `index.html` — the page shell (a starter button + output area), linked to `board-base.css`.
-- `app.js` — frontend logic; the starter button shows a local result (wire it to `persephone.execute()`).
-- `scripts/hello.js` — an example backend script demonstrating the `@@RESULT@@` convention.
+- `index.html` — the page shell (`.p-toolbar` button, output area), linked to `board-base.css` and `style.css`.
+- `style.css` — the board's own styles.
+- `app.js` — frontend logic; a commented line calls the backend script.
+- `scripts/hello.mjs` — an `executeNode()` script example (`@@RESULT@@`); needs `execute: true`.
 - `board-base.css` — shared theme defaults (page bg/text, monospace font, themed scrollbars,
   themed focus ring, Persephone-style native checkboxes) plus the opt-in `.p-*` chrome
   layer (`.p-toolbar`, `.p-btn`, `.p-input`, …).

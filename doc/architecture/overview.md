@@ -100,7 +100,7 @@ The following rules are enforced at error level by `import-x/no-restricted-paths
 5. **Components (`componentsZone`, `componentsScriptingZone`):** non-story `components/` does not import `scripting/`; its only permitted editor module is the generic `editors/base/editor-catalog.ts`.
 6. **UIKit (`uikitZone`, Rule 6):** non-story `uikit/` imports only `core/`, `theme/` and itself among renderer layers, plus the two dependency-free files `shared/disposable-store.ts` and `shared/shortcut-keys.ts` (exceptions stated in `uikitZone`); it does not import other `shared/` modules, IPC, main, renderer composition roots, host or preload modules. Stories retain the UI boundary.
 7. **Theme (`themeZones`):** `theme/` does not import UIKit or application layers. It may import only the pure `shared/platform.ts` helper for platform-owned theme values; that helper has no renderer dependency. Its only permitted IPC module is `ipc/renderer/api`, used for native theme synchronization.
-8. **API (`apiBoardZone`, `capabilitiesBoardZone`):** its board-editor imports are limited by the documented US-1824 exceptions, and capabilities cannot import board-editor implementation.
+8. **API (`apiBoardZone`, `capabilitiesBoardZone`):** its board-editor imports are limited by the documented exceptions, and capabilities cannot import board-editor implementation.
 9. **Editor base (the `editors/base` zones):** editor base does not import board or catalog implementation or domain modules, except the pure `shared/board/board-editor-id.ts` helper.
 10. **Audio (`audioZone`):** `audio/` does not import other renderer layers; IPC and shared contracts remain available.
 11. **Automation (`automationZone`):** `automation/` imports only `api/`, `core/`, IPC and shared contracts among the listed layers.
@@ -177,7 +177,7 @@ Each window boots through `src/renderer.ts`, after main (`src/main.ts`, `setupMa
 4. Deferred work (Mneme, autoload scripts, MCP and clipboard settings effects) starts 1.5 seconds later.
 
 A new service goes into the service table or a startup row, not into `App`. Phases, restore and shutdown:
-[pages-architecture.md](pages-architecture.md#startup-details).
+[startup-and-shutdown.md](pages/startup-and-shutdown.md#startup-details).
 
 ## Key Subsystems
 
@@ -215,7 +215,7 @@ External agents control Persephone through a Streamable HTTP MCP server on loopb
 
 `content/` separates editors from data sources: a pipe is a provider (bytes) with transformers (effects). Opening a
 link passes one `ILinkData` object through parsers, resolvers and the open handler. Pipe state is persisted in the
-page state. See [content-pipeline.md](content-pipeline.md).
+page state. See [content-pipeline.md](content-pipeline.md) and [text-documents.md](text-documents.md).
 
 ### Capabilities
 
@@ -307,10 +307,13 @@ editors/<name>/
 - [Editors](editors.md), [Pages](pages-architecture.md), [Secondary views](secondary-views.md),
   [Browser](browser-editor.md)
 - [State](state-management.md), [Scripting](scripting.md), [Object model](object-model.md)
+- [Content pipeline](content-pipeline.md), [Text documents](text-documents.md), [Board content delivery](board-content-delivery.md)
 - [Context Menu](context-menu.md), [Trait System](trait-system.md), [UI element contract](ui-element-contract.md)
 - [Boards](boards.md), [Board bridge](board-bridge.md), [Board services](board-services.md),
-  [Board catalogs](board-catalogs.md), [Capabilities](capabilities.md)
+  [Board catalogs](board-catalogs.md), [Capabilities](capabilities.md), [Platform capabilities](platform-capabilities.md)
 - [Platform](platform.md), [Data files](data-files.md), [Main-process security](main-process-security.md),
   [MCP server](mcp-server.md), [UI test runner](ui-test-runner.md)
 - [Theming](theming.md), [Mneme](mneme.md), [Clipboard history](clipboard-history.md),
   [Voice Typing](voice-typing.md)
+
+Browser, scripting, editors, pages and secondary views are routers: their pages are in the folder of that name.

@@ -99,12 +99,12 @@ another window. Replacing a simple file-association board deletes its cache; a d
 starts with fresh state. Closing the page removes its page-state cache files through normal editor
 cleanup.
 
-Pair the dialog methods with `execute()`: the dialog returns a path, your script does the work:
+Pair the dialog methods with `executeNode()`: the dialog returns a path, your script does the work:
 
 ```js
 const path = await persephone.openFileDialog({ title: "Open CSV" });
 if (path) {
-    const data = await persephone.execute(`node scripts/load.js "${path}"`).getJson();
+    const data = await persephone.executeNode("scripts/load.mjs", [path]).getJson();
     renderTable(data);
 }
 ```

@@ -29,7 +29,7 @@ Three questions decide the shape of your editor:
      subscription registry is needed.
 
 3. **Should the editor have its own sidebar panel(s)?** (e.g. Link Editor's Categories panel)
-   - **Yes** → set `this.secondaryView = ["my-panel"]` in `setPage()` or `restore()`. See [Secondary Editors](../architecture/secondary-views.md).
+   - **Yes** → set `this.secondaryView = ["my-panel"]` in `setPage()` or `restore()`. See [Secondary Editors](../architecture/secondary-views/adding-a-panel.md).
    - **No** → skip.
 
 ## Step 1: Folder Structure
@@ -392,7 +392,7 @@ Host-switch ranking may use the `host`, `file`, `language`, and `content` axes. 
 does not affect file-open resolution. The `EditorCatalog` compares built-in and extension-source
 resolution tiers, with built-ins winning equal-priority ties.
 
-A trusted or bundled board declaring `editorPriority` in its `board-manifest.json` competes on this same ladder and must **strictly** exceed the best built-in claimant to become the default. The bundled Excalidraw board uses `50`; it wins `.excalidraw` because Monaco is the remaining built-in fallback at `0`, while a trusted replacement at the same board priority wins by board-origin tie rules. See [Custom-Editor Boards](../architecture/editors.md#custom-editor-boards).
+A trusted or bundled board declaring `editorPriority` in its `board-manifest.json` competes on this same ladder and must **strictly** exceed the best built-in claimant to become the default. The bundled Excalidraw board uses `50`; it wins `.excalidraw` because Monaco is the remaining built-in fallback at `0`, while a trusted replacement at the same board priority wins by board-origin tie rules. See [Custom-Editor Boards](../architecture/editors/custom-editor-boards.md#custom-editor-boards).
 
 Folder resolution uses a separate query over folder tiers: `0` is the `category-view` floor for every directory;
 specialized folder editors such as Git Tree and Mneme use `20` only for their enabled, verified
@@ -418,7 +418,7 @@ If users should script your editor through `page.editor`:
 
 ## Step 8: Optional — Add Sidebar Panels
 
-If your editor needs sidebar panel(s), see [Secondary Editors](../architecture/secondary-views.md) for the full lifecycle. Quick version:
+If your editor needs sidebar panel(s), see [Secondary Editors](../architecture/secondary-views/adding-a-panel.md) for the full lifecycle. Quick version:
 
 ```typescript
 class MyEditor extends EditorModel<MyEditorState> {

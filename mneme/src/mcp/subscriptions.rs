@@ -1,4 +1,4 @@
-//! Resource-subscription registry + watcher→notification bridge (US-670).
+//! Resource-subscription registry + watcher→notification bridge.
 //!
 //! The server advertises `resources.subscribe`; clients call `resources/subscribe { uri }` for the
 //! documents they have open. When the always-on watcher detects a file change it derives the
@@ -103,11 +103,6 @@ impl SubscriptionRegistry {
         if let Some(s) = map.get_mut(&session) {
             s.uris.remove(uri);
         }
-    }
-
-    /// Drop a session entirely (best-effort cleanup).
-    pub fn drop_session(&self, session: u64) {
-        self.inner.lock().unwrap().remove(&session);
     }
 
     /// Notify every session subscribed to `uri` or below it (a folder was moved or deleted),

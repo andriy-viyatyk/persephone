@@ -229,6 +229,31 @@ written; the doc carries the research notes.
 
 ## Architecture Improvements
 
+### Follow-ups from EPIC-286 (documents for agents)
+
+Details of the NAV2 items: [11-navigability.md](../reviews/code-review-2026-12-24/11-navigability.md).
+
+- [ ] **NAV2-2: one record per URL scheme** in `src/shared/url-schemes.ts`, with one field for each question (reserved, looks like a host name, allowed in a link, local content,
+  readable by a board). Today a new scheme is spelled by hand in each list, and nothing fails when one is forgotten; the recipe "A content provider or URL scheme" in
+  [how-to-add.md](../standards/how-to-add.md) names the places. The sanitizer lists are a security boundary: compare the sets before and after. Effort M.
+- [ ] **NAV2-6: repair the comments that lost their task id,** and the codes that no document explains (`HS1`, `GR8`, `MO5`, `BR-IMPL2`, `Concern E`). By hand. Effort S.
+- [ ] **NAV2-7: give the board half of the catalog its own names:** `src/shared/board/catalog-*.ts` has the file names and two exports of `src/shared/catalog/`. Effort S.
+- [ ] **NAV2-8: tab titles as rows, not files:** the small `*-tab-title.ts` files become rows of `editors/tab-title-registry.ts`; `board` and `board-info` stay functions. Effort S.
+- [ ] **The meter of the transcript toolbar is not reset when its controller changes:** `TranscriptToolbarContributionView.onUpdate` compares the new props with `this.props`,
+  which `VanillaView.update` has already replaced. Keep the last controller in a field. (US-2645)
+- [ ] **A board with `editorSources: "any"` is missing in the editor switch list of a document that is not a local file:** `BoardEditorSource.switchCandidates` does not ask for the flag;
+  Open and Open With do. (US-2643)
+- [ ] **The bookmarks drawer of the browser stays open after a click on a link;** only Escape and the backdrop close it, although the architecture page said that a click does. Decide
+  which is right. (US-2641)
+- [ ] **`events.wait` of a board: the cursor is shared by all frames of one board editor** (`boardEventCursor` in `renderer/api/boards/board-host-rpc.ts`), although its comment says "per frame". A wait in
+  the main view can take the event that a secondary view waits for. (US-2642)
+- [ ] **The help of `image.read()` says to raise `maxLength` for a big image,** but ai-vision seems to return a top-level image whole. Check and correct the text (`ImageEditorFacade`). (US-2642)
+- [ ] **Mneme: `add_root` and `remove_root` send no `resources/list_changed`.** (US-2646)
+- [ ] **`pages` has no compile check against `IPageCollection`** (the rest of NAV2-5): a member added only to `pages.d.ts` fails no check. Effort S. (US-2640)
+- [ ] **About 77 links in the documents of EPIC-252 to 269 point to deleted task folders.** Replace a link by the plain id when its folder is deleted. (review 11, small items)
+- [ ] **Small items of review 11:** untranslated texts ("Save File As" and "Save File" in `TextFileIOModel`, the badge word "Archive" in `EditorStatusBarView`), the image extension list in six places,
+  `PagesPersistenceModel` with an unindented `try`, three tables for each settings section (NAV-7).
+
 ### Follow-ups from EPIC-285
 
 - [ ] **A file that is opened from Explorer while Persephone waits for the answer to a "save changes?" question is lost when the quit then goes through** (the held launch is
@@ -546,20 +571,12 @@ The larger ones are in the [review's roadmap](../reviews/code-review-2026-12-24.
 - [ ] **A library script that is not UTF-8 is read and saved as UTF-8** by the script panel, so its other characters are lost. (US-2545)
 - [ ] **Edit Columns, type "boolean":** any text but `false`, `no` and `0` becomes `true` without a question. (US-2542)
 
-### Follow-ups from EPIC-268 (folder moves)
-
-- [ ] **A guide names code that is gone:** `assets/guides/agents/capabilities/index.md` explains the provider key with `boardRootKey(root)` in
-  `src/main/board-root-key.ts`; neither exists any more. Describe the key by what it is, without a source path. `guides:check` does not check paths.
-
 ### Follow-ups from EPIC-267 (documents and board trust)
 
 - [ ] **Data of a board belongs to its folder path only:** the board storage folder and the `board://` origin data (localStorage, IndexedDB)
   survive Unregister, and another board that is trusted later at the same path can read them. Use the identity of the trust record. (US-2509)
 - [ ] **A folder that is replaced while the "Trust this board?" dialog is open** is trusted under its new name when it asks for the same
   permissions. Send the shown identity with the answer. (US-2509)
-- [ ] **Names in architecture pages that the code does not have any more** (not React): for example `AutoloadReloadButton` (`scripting.md`),
-  `LinkItemList`, `MarkdownBody` (`context-menu.md`), `_openArchive`, `pendingSecondaryDescriptors` (`secondary-views.md`), `ensurePipeOwner`,
-  `IPageInfo` (`pages-architecture.md`), `attachEditorToPage` (`editors.md`). `docs-check` can check symbols there once they are fixed. (US-2522)
 
 ### Test runner follow-ups from US-2327
 

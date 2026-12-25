@@ -7,7 +7,7 @@
 > [EPIC-278](../epics/EPIC-278.md), 1.6 in [EPIC-279](../epics/EPIC-279.md), 1.7 in [EPIC-280](../epics/EPIC-280.md), 1.8 in
 > [EPIC-281](../epics/EPIC-281.md), 1.9 in [EPIC-282](../epics/EPIC-282.md), 1.10 in
 > [EPIC-283](../epics/EPIC-283.md), 1.11 in [EPIC-284](../epics/EPIC-284.md) and 1.12 in
-> [EPIC-285](../epics/EPIC-285.md): Phase 1 is complete.
+> [EPIC-285](../epics/EPIC-285.md): Phase 1 is complete. From Phase 2: 2.1 in [EPIC-286](../epics/EPIC-286.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -148,7 +148,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
 
 ### 5.3 Phase 2: cheaper work later
 
-- **2.1 Documents for agents:** NAV2-1, NAV2-3, NAV2-4, NAT-7, BRD-5.
+- **2.1 Documents for agents: done** in [EPIC-286](../epics/EPIC-286.md): NAV2-1, NAV2-3, NAV2-4, NAT-7, BRD-5, with the key-files rows that report 11 names. NAV2-2, NAV2-6 to NAV2-8, the rest of NAV2-5
+  and the other small items of that report are in the backlog.
 - **2.2 A shorter UI test run:** AUT2-1 to AUT2-3. Worth doing before the next full run.
 - **2.3 File encryption with its own salt:** UI2-B5, a new version `ENC-v002` that still reads `v001`.
 
@@ -398,7 +399,7 @@ in the order of section 5.
 | [AUT2-1](code-review-2026-12-24/06-automation-testing.md) | P1 | M | Make the suite shorter |
 | [SCR2-1](code-review-2026-12-24/07-scripting-agent-surface.md) | P1 | M | Give scripts the same members as the `call` tree, and let the compiler check it - **done (EPIC-284)** |
 | [EDT2-1](code-review-2026-12-24/09-editors-tools.md) | P1 | M | One owner for local copy and move - **done (EPIC-270)** |
-| [NAV2-1](code-review-2026-12-24/11-navigability.md) | P1 | S | Five more recipes in `how-to-add.md` |
+| [NAV2-1](code-review-2026-12-24/11-navigability.md) | P1 | S | Five more recipes in `how-to-add.md` - **done (EPIC-286)** |
 | [NAT-1](code-review-2026-12-24/12-native-crates.md) | P1 | M | `DocumentStore` becomes the one safe owner of file changes - **done (EPIC-273)** |
 | [NAT-2](code-review-2026-12-24/12-native-crates.md) | P1 | M | One root registry with a state per root - **done (EPIC-273)** |
 | [NAT-3](code-review-2026-12-24/12-native-crates.md) | P1 | M | One indexing worker per root; everything else only requests a pass - **done (EPIC-274)** |
@@ -429,16 +430,16 @@ in the order of section 5.
 | [UI2-1](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | Popovers and the Menu Bar join the overlay focus owner, and a popover knows its own anchor - **done (EPIC-283)** |
 | [UI2-2](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | One dropdown field for `Select` and `MultiSelect`; delete `Autocomplete` - **done (EPIC-283)** |
 | [UI2-3](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | Split `PageTabView` (UI-8, still valid) |
-| [NAV2-2](code-review-2026-12-24/11-navigability.md) | P2 | M | One record per URL scheme |
-| [NAV2-3](code-review-2026-12-24/11-navigability.md) | P2 | M | Split the five big architecture pages the way `boards.md` was split |
-| [NAV2-4](code-review-2026-12-24/11-navigability.md) | P2 | S | Remove the second "Key Files" tables |
+| [NAV2-2](code-review-2026-12-24/11-navigability.md) | P2 | M | One record per URL scheme - in the backlog |
+| [NAV2-3](code-review-2026-12-24/11-navigability.md) | P2 | M | Split the five big architecture pages the way `boards.md` was split - **done (EPIC-286)** |
+| [NAV2-4](code-review-2026-12-24/11-navigability.md) | P2 | S | Remove the second "Key Files" tables - **done (EPIC-286)** |
 | [NAV2-5](code-review-2026-12-24/11-navigability.md) | P2 | S | Let the compiler check the wrappers of `pages` and `page` - **mostly done (EPIC-284)**: `page` by the compiler, `pages` by lint |
 | [NAT-4](code-review-2026-12-24/12-native-crates.md) | P2 | S | The launcher sends the arguments and the folder; main resolves them - **done (EPIC-285)** |
 | [NAT-5](code-review-2026-12-24/12-native-crates.md) | P2 | S | One runner for the one-shot commands of the native helper - **done (EPIC-285)** |
-| [NAT-7](code-review-2026-12-24/12-native-crates.md) | P2 | S | Give Mneme's documentation one current story |
+| [NAT-7](code-review-2026-12-24/12-native-crates.md) | P2 | S | Give Mneme's documentation one current story - **done (EPIC-286)** |
 | [BRD-3](code-review-2026-12-24/13-bundled-boards.md) | P2 | M | Move the Excalidraw board out of `index.html` - **done (EPIC-281)** |
 | [BRD-4](code-review-2026-12-24/13-bundled-boards.md) | P2 | S-M | One cURL and fetch parser - **done (EPIC-281)** |
-| [BRD-5](code-review-2026-12-24/13-bundled-boards.md) | P2 | S | Make the blank template follow its own guide |
+| [BRD-5](code-review-2026-12-24/13-bundled-boards.md) | P2 | S | Make the blank template follow its own guide - **done (EPIC-286)** |
 | [BED-1](code-review-2026-12-24/14-board-editor.md) | P2 | M | Frame features register their own handlers |
 | [BED-2](code-review-2026-12-24/14-board-editor.md) | P2 | S | One source of truth for a board page's document path - **done (EPIC-279)** |
 | [BED-3](code-review-2026-12-24/14-board-editor.md) | P2 | S | The toolbar's current values live in `BoardFrameChrome` - **done (EPIC-279)** |
@@ -450,9 +451,9 @@ in the order of section 5.
 | [EDC2-3](code-review-2026-12-24/08-editors-content.md) | P3 | M | Give the Image Viewer one owner for "where the picture comes from" |
 | [UI2-4](code-review-2026-12-24/10-uikit-shell.md) | P3 | S | Shared icon and row slots (UI-6, smaller now) |
 | [UI2-5](code-review-2026-12-24/10-uikit-shell.md) | P3 | M | Say which props of a UIKit view can change |
-| [NAV2-6](code-review-2026-12-24/11-navigability.md) | P3 | S | Repair the comments that lost their task id (NAV-9 of the first round) |
-| [NAV2-7](code-review-2026-12-24/11-navigability.md) | P3 | S | Give the board half of the catalog its own names |
-| [NAV2-8](code-review-2026-12-24/11-navigability.md) | P3 | S | Tab titles as rows, not files |
+| [NAV2-6](code-review-2026-12-24/11-navigability.md) | P3 | S | Repair the comments that lost their task id (NAV-9 of the first round) - in the backlog |
+| [NAV2-7](code-review-2026-12-24/11-navigability.md) | P3 | S | Give the board half of the catalog its own names - in the backlog |
+| [NAV2-8](code-review-2026-12-24/11-navigability.md) | P3 | S | Tab titles as rows, not files - in the backlog |
 | [NAT-6](code-review-2026-12-24/12-native-crates.md) | P3 | S | The snip tool's name hides most of what it does |
 | [BRD-6](code-review-2026-12-24/13-bundled-boards.md) | P3 | S | Check the copied board styles - **done (EPIC-281)** |
 | [BED-4](code-review-2026-12-24/14-board-editor.md) | P3 | M | Board Info as sections - in the backlog |

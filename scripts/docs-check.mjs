@@ -3,7 +3,9 @@
  *  - key-files pages: cells, row and page size, paths, one row per file, backticked names;
  *  - relative links and heading anchors of the live documents, and history links into the
  *    architecture, standards and guide pages;
- *  - repository paths written in backticks in the architecture and standards pages.
+ *  - repository paths written in backticks in the architecture and standards pages;
+ *  - the size of every architecture and standards page;
+ *  - names written in backticks in those pages: each one must be in a source file.
  *
  * The file list comes from git, so path compares are case-sensitive on every platform and
  * generated folders are never read.
@@ -14,6 +16,8 @@ import { posix } from "node:path";
 
 const PURPOSE_LIMIT = 180;
 const PAGE_LIMIT = 20_000;
+const DOC_PAGE_LIMIT = 40_000;
+const DOC_PAGES = /^doc\/(architecture|standards)\/.*\.md$/;
 const SIZE_LIMITS = { "doc/architecture/key-files.md": 6_000, "doc/architecture/folder-structure.md": 25_000 };
 const ROUTER = "doc/architecture/key-files.md";
 const PAGE_DIR = "doc/architecture/key-files/";
@@ -105,11 +109,10 @@ function checkKeyFiles() {
 }
 
 function checkSizes() {
-    const pages = files.filter((file) => file.startsWith(PAGE_DIR));
-    for (const file of [...pages, ...Object.keys(SIZE_LIMITS)]) {
-        const limit = SIZE_LIMITS[file] ?? PAGE_LIMIT;
+    for (const file of files.filter((file) => DOC_PAGES.test(file))) {
+        const limit = SIZE_LIMITS[file] ?? (file.startsWith(PAGE_DIR) ? PAGE_LIMIT : DOC_PAGE_LIMIT);
         const size = Buffer.byteLength(read(file));
-        if (size > limit) fail(file, 1, `${size} bytes, over the ${limit} limit (split it)`);
+        if (size > limit) fail(file, 1, `${size} bytes, over the ${limit} limit (split it by the question a reader comes with)`);
     }
 }
 
@@ -194,10 +197,65 @@ function checkProsePaths() {
     }
 }
 
+// ---- names in prose --------------------------------------------------------------------------
+
+/** Where a name can be defined: every tracked text file of the app, its build and its tests. */
+const NAME_SOURCES = /^(src|scripts|assets|boards-assets|integration-test|mneme|launcher|snip-tool|build|patches|\.github)\/|^[^/]+$/;
+/** Documents, binaries, third-party bundles and lock files. This script too: its list below would answer itself. */
+const NOT_SOURCES = /\.(md|png|jpe?g|gif|ico|icns|bmp|mp4|webm|wasm|woff2?|ttf|exe|dll|node|zip|gz|db)$|^assets\/(vendor|excalidraw|libarchive)\/|\.min\.js$|(^|\/)(package-lock\.json|Cargo\.lock)$|^scripts\/docs-check\.mjs$/;
+
+/** Names that the pages use and no source file contains. Each states why it is right all the same. */
+const EXTERNAL_NAMES = new Map([
+    ["IUnknown", "Windows COM interface"],
+    ["sendBeacon", "web API, navigator.sendBeacon"],
+    ["userAgentData", "web API, navigator.userAgentData"],
+    ["ERR_PROXY_CONNECTION_FAILED", "Chromium network error"],
+]);
+
+/** A name made up for a recipe: `XxxEvents`, `MyEditor`, `IMyTarget`, `showXDialog`, `eName`. */
+const PLACEHOLDER = /xxx|Xxx|XXX|^(show)?X[A-Z]|^I?My[A-Z]|^my[A-Z]|^eName$/;
+
+/**
+ * Only words that can be nothing but a code name: camelCase or PascalCase with two parts, UPPER_SNAKE_CASE, or a
+ * word written as a call. Plain words, CSS, commands and values are never checked.
+ */
+const isCodeName = (word, next) => word.length > 3 && !word.endsWith("_")
+    && (next === "(" || /[a-z0-9][A-Z]|[A-Z]{2}[a-z]|^_*[A-Z][A-Z0-9]*_[A-Z0-9_]+$/.test(word));
+
+function sourceWords() {
+    const words = new Set();
+    for (const file of files) {
+        if (!NAME_SOURCES.test(file) || NOT_SOURCES.test(file)) continue;
+        for (const [word] of readFileSync(file, "utf8").matchAll(/[A-Za-z_$][\w$]*/g)) words.add(word);
+        for (const part of file.split(/[/.]/)) words.add(part);
+    }
+    return words;
+}
+
+function checkProseNames() {
+    const words = sourceWords();
+    for (const file of files) {
+        if (!DOC_PAGES.test(file) || file.startsWith(PAGE_DIR)) continue;
+        eachLine(file, (line, number) => {
+            for (const [, span] of line.matchAll(/`([^`]+)`/g)) {
+                // `<name>Editor` and `renderer/<ComponentName>View.ts` are patterns, not names.
+                const text = span.replace(/[\w$]*<(?:[a-z][\w -]*|[A-Za-z]*Name)>[\w$]*|…[\w$]*/g, " ");
+                for (const match of text.matchAll(/[A-Za-z_$][\w$]*/g)) {
+                    const word = match[0];
+                    if (!isCodeName(word, text[match.index + word.length]) || words.has(word)) continue;
+                    if (PLACEHOLDER.test(word) || EXTERNAL_NAMES.has(word)) continue;
+                    fail(file, number, `no source file has the name \`${word}\` (correct it, or add it to EXTERNAL_NAMES with a reason)`);
+                }
+            }
+        });
+    }
+}
+
 checkKeyFiles();
 checkSizes();
 checkLinks();
 checkProsePaths();
+checkProseNames();
 
 if (failures.length > 0) {
     console.error(`docs-check found ${failures.length} problem(s):`);

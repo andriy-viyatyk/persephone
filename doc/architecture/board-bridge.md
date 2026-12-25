@@ -17,7 +17,9 @@ guide](../../assets/guides/agents/boards/bridge.md).
   live remote republishes a changed shape. `BoardAiVisionChannel` increments `token` for every shape publication so
   the facade rebuilds its proxy, but increments `incarnation` only for a new remote. The token is the
   proxy-cache/shape-generation key; the incarnation is the in-flight-request validity key, so refresh replaces the
-  cached shape without cancelling requests already using the same live handlers.
+  cached shape without cancelling requests already using the same live handlers. After a reload or a replacement the
+  caller reads `.app` again. A refresh that changes the shape also records a renderer event for the agent. A trusted board can call
+  `remote.notify(text)` to record a short, rate-limited board-authored event; `persephone.notify` shows a toast instead.
 - An `<iframe>` cannot run an Electron preload/`contextBridge`, so the bridge is delivered over a `MessagePort` RPC
   instead. Main mints a `MessageChannelMain` port pair **per board**; the renderer brokers a one-time handshake — it
   requests a port on mount and, on the iframe's `load`, transfers `port1` into the frame with explicit
@@ -53,9 +55,10 @@ guide](../../assets/guides/agents/boards/bridge.md).
   these collaborators and the RPC domains. Native open/save/folder dialog implementations live in
   `src/main/windows/native-dialogs.ts`, below the IPC and board-host layers that call them.
 - The board↔host-renderer frame channel is a separate private protocol: `req`/`res`/`evt` envelopes with
-  per-direction method maps. The shim-side `HostFrameChannel` and renderer-side `BoardFrameEndpoint` reuse
-  `PendingRequests` and the shared wire error. `BoardFrameSession` owns frame liveness and retirement;
-  `BoardHostRouter` applies trust and permission gates before delegating to feature bridges. `BoardWebview` remains
+  per-direction method maps (`src/ipc/board-bridge/frame-protocol.ts`). The shim-side `HostFrameChannel` and renderer-side `BoardFrameEndpoint` reuse
+  `PendingRequests` and the shared wire error. `BoardFrameSession` owns one iframe's generation, host registration, handshake, current-frame check and
+  retirement;
+  `BoardHostRouter` applies trust and permission gates before delegating to the feature bridges under `editors/board/frame/`. `BoardWebview` remains
   the native iframe view, while frame and model collaborators own protocol handlers and per-frame state. This
   private protocol ships with the shim and renderer and does not alter `window.persephone`.
 - `writeFile` with the `expected` option is a conditional write for a file that several frames or windows change:
@@ -88,7 +91,10 @@ guide](../../assets/guides/agents/boards/bridge.md).
   [integration tier guide](../../assets/guides/agents/boards/integration-tier.md) and the [files and app access
   guide](../../assets/guides/agents/boards/files-and-app-access.md). Host-side facts: project registration loads
   files lazily when a matching Monaco page opens, registers declarations as extra libraries, and is released when
-  the board port closes or the project is unregistered. The per-page TypeScript error toggle asks for syntactic and
+  the board port closes or the project is unregistered. `persephone.registerTypeScriptProject(root)` takes an
+  authorized folder that contains `tsconfig.json`; the renderer records the root and the selected project files. Those
+  Monaco models use file URIs, watched file changes refresh IntelliSense, and the loaded files are also released when the
+  project's last Monaco page closes. Compiler options are not applied to Monaco (`resolveJsonModule` and `outDir` only choose which files load), so the markers are not a full `tsc` run. The per-page TypeScript error toggle asks for syntactic and
   semantic diagnostics without enabling Monaco's global diagnostics. Watches end on port disposal or when access is
   revoked. The host revokes `persephone.mcp.issueSessionEndpoint()` handles when the service shuts down.
 - Board page navigation : `persephone.openRawLink(href, options)` returns a promise that settles after navigation.

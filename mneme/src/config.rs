@@ -1,14 +1,12 @@
 //! Service configuration.
 //!
-//! The full config the service will eventually use is defined here; US-652 only acts on
-//! `roots` (+ their `include`/`ignore` globs). Later tasks read the fields they own:
-//! `model` (US-656/657), `transport` (US-655).
+//! Sources, in increasing precedence: built-in defaults → TOML file → the environment variables
+//! `MNEME_ROOTS`, `MNEME_MODEL` and `MNEME_TRANSPORT` → the `--port` flag (applied by the caller).
+//! `MNEME_ROOTS` replaces the list of roots; the other two override the keys that they name.
 //!
-//! Sources, in increasing precedence: built-in defaults → TOML file → `MNEME_`-prefixed
-//! env vars → CLI flags (applied by the caller). Config-path precedence is resolved in
-//! `main.rs`: `--config` flag → `$MNEME_CONFIG` → `dirs::config_dir()/persephone-mneme/mneme.toml`.
-//! The `persephone-mneme` app-data base is intentionally specific (avoids clashing with any
-//! third-party `mneme`); US-656's model-cache dir should use the same base.
+//! The config file is `--config`, else `$MNEME_CONFIG` (both resolved in `main.rs`), else
+//! `<os-config-dir>/persephone-mneme/mneme.toml`. Models are cached under
+//! `<os-config-dir>/persephone/data/mneme/models` (`model::cache_base`).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -48,7 +46,7 @@ pub fn default_include() -> Vec<String> {
     vec!["*.md".to_string()]
 }
 
-/// Embedding-model config — read by US-656/657, inert in US-652.
+/// Embedding model: name, precision, cache folder.
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct ModelConfig {
     pub name: Option<String>,

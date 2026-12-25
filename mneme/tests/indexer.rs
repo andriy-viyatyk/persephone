@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use persephone_mneme::config::{ModelConfig, RootConfig};
 use persephone_mneme::embed::{EmbedWorker, Embedder};
 use persephone_mneme::index::schema::EMBED_DIM;
-use persephone_mneme::index::{IndexDb, RootIndex};
+use persephone_mneme::index::{IndexDb, RootIndex, SearchFilter};
 use persephone_mneme::indexer::{index_one, IndexOutcome, ReconcileStats};
 use persephone_mneme::roots::{Roots, RootsMode, RootsOptions, Timing};
 use persephone_mneme::watcher::is_watch_ignored;
@@ -91,7 +91,7 @@ fn reconcile_indexes_new_files_and_is_idempotent() {
     let mut paths = db.all_doc_paths().unwrap();
     paths.sort();
     assert_eq!(paths, vec!["a.md".to_string(), "sub/b.md".to_string()]);
-    assert_eq!(db.search_fts("alphabody", 10).unwrap().len(), 1);
+    assert_eq!(db.search_text("alphabody", &SearchFilter::default(), 10).unwrap().len(), 1);
 
     // Second pass: nothing changed → everything fast-path skipped.
     let s2 = reconcile(&cfg, None);
@@ -108,13 +108,13 @@ fn reconcile_reindexes_changed_content() {
     let cfg = root_config("wiki", &root);
     let db = open_db("wiki", &root);
     reconcile(&cfg, None);
-    assert_eq!(db.search_fts("oldterm", 10).unwrap().len(), 1);
+    assert_eq!(db.search_text("oldterm", &SearchFilter::default(), 10).unwrap().len(), 1);
 
     write_file(&root, "a.md", "# A\nnewterm here and more text");
     let s = reconcile(&cfg, None);
     assert_eq!(s.indexed, 1);
-    assert_eq!(db.search_fts("oldterm", 10).unwrap().len(), 0);
-    assert_eq!(db.search_fts("newterm", 10).unwrap().len(), 1);
+    assert_eq!(db.search_text("oldterm", &SearchFilter::default(), 10).unwrap().len(), 0);
+    assert_eq!(db.search_text("newterm", &SearchFilter::default(), 10).unwrap().len(), 1);
     // No duplicate document row for the same path.
     assert_eq!(db.all_doc_paths().unwrap().len(), 1);
 }
@@ -133,7 +133,7 @@ fn reconcile_drops_deleted_files() {
     let s = reconcile(&cfg, None);
     assert_eq!(s.deleted, 1);
     assert_eq!(db.all_doc_paths().unwrap(), vec!["a.md".to_string()]);
-    assert_eq!(db.search_fts("dropme", 10).unwrap().len(), 0);
+    assert_eq!(db.search_text("dropme", &SearchFilter::default(), 10).unwrap().len(), 0);
 }
 
 #[test]
@@ -296,7 +296,7 @@ fn watcher_reconciles_on_add_edit_delete() {
     // The startup pass indexes the seed file; the watcher starts before it.
     assert!(
         poll_until(&db, Duration::from_secs(8), |d| d
-            .search_fts("seedterm", 10)
+            .search_text("seedterm", &SearchFilter::default(), 10)
             .map(|h| !h.is_empty())
             .unwrap_or(false)),
         "the startup pass did not index the seed file"
@@ -308,7 +308,7 @@ fn watcher_reconciles_on_add_edit_delete() {
     write_file(&root, "added.md", "# Added\naddedterm");
     assert!(
         poll_until(&db, timeout, |d| d
-            .search_fts("addedterm", 10)
+            .search_text("addedterm", &SearchFilter::default(), 10)
             .map(|h| !h.is_empty())
             .unwrap_or(false)),
         "watcher did not index the added file in time"
@@ -318,10 +318,10 @@ fn watcher_reconciles_on_add_edit_delete() {
     write_file(&root, "added.md", "# Added\neditedterm");
     assert!(
         poll_until(&db, timeout, |d| d
-            .search_fts("editedterm", 10)
+            .search_text("editedterm", &SearchFilter::default(), 10)
             .map(|h| !h.is_empty())
             .unwrap_or(false)
-            && d.search_fts("addedterm", 10).map(|h| h.is_empty()).unwrap_or(false)),
+            && d.search_text("addedterm", &SearchFilter::default(), 10).map(|h| h.is_empty()).unwrap_or(false)),
         "watcher did not pick up the edit in time"
     );
 

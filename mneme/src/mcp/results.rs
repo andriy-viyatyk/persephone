@@ -1,6 +1,5 @@
 //! MCP tool result types — `Serialize`d into `CallToolResult::structured` so both AI agents
-//! and Persephone get machine-readable output. Field names use the camelCase the draft MCP
-//! surface documents.
+//! and Persephone get machine-readable output. Field names are camelCase.
 
 use serde::Serialize;
 
@@ -41,11 +40,12 @@ pub struct StatResult {
 
 #[derive(Debug, Serialize)]
 pub struct SearchHit {
+    /// The address `{root}/{path}`, without `mneme://`.
     pub uri: String,
     pub title: String,
     pub tags: Vec<String>,
     pub snippet: String,
-    /// Mode-dependent ranking scalar: bm25 (lower-better) for `text`, cosine distance
+    /// Mode-dependent ranking scalar: bm25 (lower-better) for `text`, L2 distance
     /// (lower-better) for `vector`, RRF (higher-better) for `hybrid`. **Results are returned
     /// best-first — rely on array order, not on interpreting this value across modes.**
     pub score: f64,
@@ -133,7 +133,7 @@ pub struct ReindexRoot {
     pub indexed: usize,
     pub refreshed: usize,
     pub skipped: usize,
-    /// Unchanged docs whose vectors were backfilled this pass (US-658).
+    /// Documents that got vectors in this pass.
     pub vectorized: usize,
     pub deleted: usize,
     pub errors: usize,
@@ -147,7 +147,7 @@ pub struct ReindexResult {
     pub roots: Vec<ReindexRoot>,
 }
 
-/// Live reindex progress for a root (US-659). `phase` is `idle`/`scanning`/`embedding`/`done`/
+/// Live reindex progress for a root. `phase` is `idle`/`scanning`/`embedding`/`done`/
 /// `cancelled`/`error`; `processed`/`total` count files while scanning, documents while embedding.
 #[derive(Debug, Serialize)]
 pub struct ReindexProgressDto {

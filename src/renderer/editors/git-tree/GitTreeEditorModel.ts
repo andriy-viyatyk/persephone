@@ -164,7 +164,7 @@ export class GitTreeEditorModel extends EditorModel<GitTreeEditorState> {
     }
 
     /** Register the "Changes" sidebar panel when attached to a page (Pattern B —
-     *  the main editor is also its own secondary view; secondary-views.md §2). */
+     *  the main editor is also its own secondary view; secondary-views/mechanism.md). */
     setPage(page: IPageHost | null): void {
         super.setPage(page);
         // Single merged "Git" panel: Changes / Branches / Tags live in one

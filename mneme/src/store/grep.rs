@@ -1,9 +1,5 @@
-//! `grep` — a streaming regex scan over the indexable file set (≈ Grep).
-//!
-//! Distinct from the future semantic Search Engine (US-658). Mirrors Grep's output modes.
-//! Implemented with the `regex` crate (Concern 6: the documented fallback to the ripgrep
-//! `grep-*` libs — same call surface, simpler compile; adequate for author-controlled
-//! markdown). `tags`/`dateRange` filters are deferred to US-653 (need frontmatter/index).
+//! `grep` — a streaming regex scan over text files, with Grep's output modes, on the `regex`
+//! crate.
 
 use regex::{Regex, RegexBuilder};
 

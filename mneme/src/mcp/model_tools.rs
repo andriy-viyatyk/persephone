@@ -29,7 +29,7 @@ impl ServerState {
     /// status of that moment.
     ///
     /// If `requested_model` is Some but differs from the configured name, returns an error:
-    /// switching models requires a config change.
+    /// using another model takes a config change and a restart.
     pub async fn model_update(
         self: &Arc<Self>,
         force: bool,
@@ -39,7 +39,7 @@ impl ServerState {
             let configured = self.model.name.as_deref().unwrap_or(model::DEFAULT_MODEL_NAME);
             if requested != configured {
                 return Err(MnemeError::Config(
-                    "switching models is deferred; configure model in mneme.toml and re-run model-update"
+                    "only the configured model is accepted; to use another, set [model] in mneme.toml and restart Mneme"
                         .to_string(),
                 ));
             }

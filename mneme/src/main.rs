@@ -34,7 +34,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Run the MCP server (Streamable HTTP, loopback) — text-search mode.
+    /// Run the MCP server (Streamable HTTP, loopback).
     Serve {
         /// Override the configured port.
         #[arg(long)]
@@ -50,7 +50,7 @@ enum Command {
     },
     /// Watch every root and reconcile on change; runs until interrupted (Ctrl-C).
     Watch,
-    /// Load config and report roots + indexable file counts.
+    /// Load config and report roots, file counts and the model.
     Status,
     /// Download and verify the configured embedding model into the cache (FTS works without it).
     ModelUpdate {
@@ -290,7 +290,7 @@ fn run(cli: Cli) -> persephone_mneme::error::Result<()> {
                 let detail = match r.folder() {
                     Ok(_) => {
                         let count = store.list(Some(r.name())).map(|v| v.len()).unwrap_or(0);
-                        format!("{count} indexable file(s)")
+                        format!("{count} file(s)")
                     }
                     Err(_) => r.state().1.unwrap_or_default(),
                 };

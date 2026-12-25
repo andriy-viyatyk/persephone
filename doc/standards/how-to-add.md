@@ -13,7 +13,7 @@ Example: `browser-windows-sso`
 1. `renderer/api/settings/settings-schema.ts`: entry in `SETTINGS_SCHEMA` (`default`, `comment`, optional `normalize`). **SILENT: any key is accepted without it.**
 2. `renderer/editors/settings/settings-catalog.ts`: row `{ key, label, purpose }` in `SETTINGS_CATALOG`. **SILENT: agents do not see the setting.**
 3. The section view in `renderer/editors/settings/sections/` (small sections share `SettingsSections.ts`): `CheckboxField` with `appSettingsStore`. **SILENT: no checkbox.**
-4. New section only: `SETTINGS_SECTION_HEADER_METADATA` and `SECTION_VIEW_FACTORIES` (`SettingsView.ts`), or opening Settings throws.
+4. New section only: `SETTINGS_SECTION_HEADER_METADATA` (`settings-catalog.ts`) and `SECTION_VIEW_FACTORIES` (`SettingsView.ts`), or opening Settings throws.
 5. `shared/i18n/en/settings.ts`: label and help text ([A language message](#a-language-message)). Literal text: lint.
 6. Main or a service must react: row in `renderer/api/settings/settings-effects.ts` (`watch`, `applyImmediately`). **SILENT: applied late or never.**
 7. The effect runs in every window, so main must accept repeated calls. **SILENT.**
@@ -44,6 +44,19 @@ Example: `app.window.keepScreenAwake`
 4. A destructive member gets a `caution` on its row. **SILENT.**
 5. A member that waits or carries secrets: see the call-policy step of [A script facade member](#a-script-facade-member).
 6. Commit the `assets/editor-types/` copy and add the line in `assets/guides/scripting/api/`. **SILENT.**
+
+## A member of `pages` or `page`
+
+Example: `pages.openFolder`, `page.save()`. There is no namespace file.
+
+1. The behavior lives in `renderer/api/pages/` or the editor model; the wrapper forwards.
+2. `renderer/api/types/pages.d.ts` (`IPageCollection`) or `page.d.ts` (`IPage`): the member.
+3. `renderer/scripting/api-wrapper/PageCollectionWrapper.ts` or `PageWrapper.ts`: a method or getter. `page`: compile (not for an optional `?` member). `pages` has no `implements`: **SILENT** if the row is missing too, and signatures are not compared.
+4. Same file: row in `PAGES_MEMBERS` or `PAGE_MEMBERS`. A missing row, a row without a member or without its `.d.ts` line: lint.
+5. `page`: read through `this.page` (`guardedPage()` to keep agents off every private page), not `rawPage`. A member that acts on many pages leaves out those that `pageAgentRefusal` refuses. **SILENT: an agent reads a private page.**
+6. `pages`: a member that opens something passes `sourceSession: this.sourceRequest`. **SILENT: the opened page may keep the wrong privacy and route.**
+7. A destructive member gets a `caution` on its row. **SILENT.**
+8. Commit the `assets/editor-types/` copy. `assets/guides/scripting/api/pages.md` or `page.md`. **SILENT.**
 
 ## An IPC method (renderer to main)
 
@@ -80,8 +93,35 @@ Example: `open-terminal-here`
 4. Gate with `treeActionPolicy`, not with the path. **SILENT.**
 5. Page tab of one editor: `onGetMenuItems` of its model (helpers in `editors/shared/editor-menu-items.ts`).
 6. Page tab of every page: `handleContextMenu` (`ui/tabs/PageTabView.ts`); visibility rules in `tabMenuAvailability`. **SILENT.**
-7. Editor body: `ContextMenuEvent.fromNativeEvent`; Monaco: `addAction`. See [context menus](../architecture/context-menu.md).
-8. Give the item an `id` ([UI element contract](../architecture/ui-element-contract.md)). **SILENT.** A literal label: lint.
+7. An entry for the whole window ("Save all"): the same tab menu, as `page-tab-close-other` (a new action gets its own module in `renderer/api/pages/`). Do not hide it by the rules of the clicked tab. The locked launch board tab returns early and shows none of it. **SILENT.**
+8. Editor body: `ContextMenuEvent.fromNativeEvent`; Monaco: `addAction`. See [context menus](../architecture/context-menu.md).
+9. Give the item an `id` ([UI element contract](../architecture/ui-element-contract.md)). **SILENT.** A literal label: lint.
+
+## A keyboard shortcut
+
+Example: `Ctrl+O` (`keymap.openFile`). A key of one editor belongs to that editor's key handler, not here.
+
+1. `shared/keymap.ts`: `shortcut(code, label, ...modifiers)` in `keymap`. `Ctrl+Alt` is AltGr on Windows, which types letters: avoid it. **SILENT.**
+2. `renderer/api/internal/KeyboardService.ts`: `case` in `handleKeyDown` with `matchesShortcut`, `preventDefault()`, then `if (modal) break;`. **SILENT without it: it acts behind a dialog.**
+3. `matchesShortcut` ignores extra modifiers: a chord on a key that already has a `case` already does something, and is handled inside that `case` (`newPage`, `newWindow`). **SILENT: a second `case` never runs.**
+4. `shared/voice-typing-shortcut.ts`: add it to `RESERVED_CHORDS`. **SILENT: Voice Typing can be set to the same chord.**
+5. Keys pressed in a web page do not get there: `main/app-shortcuts.ts` `guestShortcut` and a `case` in `main/browser/BrowserGuest.ts` `handleInput` (an app command: `sendEvent` with a new `BrowserEventType` of `ipc/browser-ipc.ts`, handled in `handleBrowserEvent` of `BrowserWebviewModel.ts`). **SILENT: the key is swallowed.**
+6. Keys pressed in a board frame neither: listener in `board-shim/frame-behaviours.ts`, event in `BoardToHostEvents` (`ipc/board-bridge/frame-protocol.ts`), handler and route in `board-host-events.ts` and `board-host-router.ts` (`renderer/editors/board/frame/`; a board can send the event without a key, so think of a gate). Missing listener: **SILENT**; missing route: compile. Handlers of 5 and 6 ask `isModalOpen()` themselves. **SILENT.**
+7. Labels take `formatShortcut(keymap.x)` as a `{shortcut}` parameter. **SILENT: a typed `Ctrl` is wrong on macOS.**
+8. `assets/guides/`: `shortcuts.md`, `tabs-and-navigation/index.md`, `screens/menu-bar.md` for a menu bar command. **SILENT.**
+
+## A status bar or text toolbar item
+
+Example: `text-show-resources` (toolbar), the records count of the grid (status bar).
+
+1. Toolbar of the text editors: a `VanillaView<{ host }>` that binds `host.state` to show itself (`renderer/editors/html/HtmlResourcesButtonView.ts`).
+2. `renderer/editors/register-text-chrome-contributions.ts`: `registerTextChromeContribution` with `id`, `slot: "right-leading"`, `createView`. **SILENT: no button.**
+3. Give it a `name`, and an element row in the facades of the editors that show it (`HTML_ELEMENTS` in `renderer/scripting/api-wrapper/HtmlEditorFacade.ts`). **SILENT: agents do not find it.**
+4. The registry has no status bar slot. One text editor: the `footer` part it gives `TextEditorPageView` (`renderer/editors/grid/GridEditorView.ts`). **SILENT.**
+5. An editor without a text host owns an `EditorStatusBarView`: `startContributions` or `endContributions` (the hint in `renderer/editors/image/ImageView.ts`).
+6. Every status bar: `renderer/editors/base/EditorStatusBarView.ts` `onMount`; `if (host)` limits it to text hosts, as the encoding label.
+7. A new slot in `renderer/editors/base/text-chrome-contributions.ts` also needs its loop in `TextChromeView.ts` beside it. **SILENT: the item is skipped.**
+8. Text through `t()`: a literal is lint. The editor's page in `assets/guides/editors/`. **SILENT.**
 
 ## A `window.persephone` bridge method
 
@@ -96,6 +136,21 @@ Example: `persephone.openTerminal`
 7. `shared/board-bridge-version.ts`: bump `BOARD_BRIDGE_VERSION` and add a history line. **SILENT.**
 8. `assets/guides/agents/boards/`: `bridge.md`, `bridge-versions.md`, `permissions.md`. **SILENT.**
 9. A bundled board that uses it raises `minBridgeVersion` in its manifest. **SILENT.**
+
+## An event from main to boards
+
+Example: `browserSessionEvent`. A state that the host window or page knows does not pass main: follow `pageVisible` (`onVisibilityChange`), a field of
+`BoardPortInitMsg` and an event of `HostToBoardEvents` (`ipc/board-bridge/frame-protocol.ts`), set in `BoardFrameSession.ts` again after its waits, sent on a
+change from `board-frame-composition.ts` (`renderer/editors/board/frame/`), received in `board-shim/`. Steps 5, 7 and 8 stay.
+
+1. `ipc/board-bridge/port-protocol.ts`: name and payload in `MainToBoardEvents`.
+2. Send `frameEvent(name, payload)` on `entry.port` inside `try` (`onSessionEvent` in `main/board-host/BoardBrowserSessions.ts`). Unknown name: compile.
+3. Choose the connections: one frame (`connections.get(frameSessionId)`), one window (`entry.hostWebContents.id`), one board (`entry.root`). From outside, export a function in `main/board/board-bridge.ts`. `pushThemeToBoards` reaches every window. **SILENT.**
+4. Data of a permission: check the board's grant for each connection (`boardTrustService.allows`). **SILENT.**
+5. `board-shim/<area>-api.ts`: `mainPort.on(name, …)` (once per name) and a public `onX` with `Listeners`. New area: `composeApi` in `board-shim.ts`. **SILENT.**
+6. Events before the frame had its port are lost: give the board the current state (boot context or a bridge method) with the subscription. **SILENT.**
+7. `shared/board-bridge-version.ts`: bump and history line. **SILENT.**
+8. `assets/guides/agents/boards/`: `bridge.md`, `bridge-versions.md`. A bundled board that relies on it raises `minBridgeVersion`. **SILENT.**
 
 ## A board permission flag
 
@@ -117,6 +172,20 @@ Example: `sessions` of `terminal@1`. A new provider: [Add a main-owned provider]
 3. The service (`main/terminal/terminal-service.ts`): dispatch in `call` or `openChannel`, after `authorize`. **SILENT until called.**
 4. `board-shim/capability-api.ts`: the board convenience method, if any. **SILENT.**
 5. `shared/board-bridge-version.ts`: bump and history line. **SILENT.**
+
+## A content provider or a URL scheme
+
+Example: `mneme://`. A board declares its own in the manifest (`contentProviders`, [board content delivery](../architecture/board-content-delivery.md#board-provider-and-scheme-registrations)).
+
+1. `renderer/content/providers/<Name>Provider.ts`: implements `IProvider` (compile). `writeBinary`, `stat`, `watch` are optional (**SILENT**). `toDescriptor()` is saved to disk: no secrets. **SILENT.**
+2. `renderer/content/registry.ts`: `registerProvider`. **SILENT: a restored page cannot load.**
+3. `renderer/content/builtin-schemes.ts`: parse and resolve hooks, `registerScheme`; resolve sets `data.pipeDescriptor` and `data.pipe`; links are `scheme://…`. **SILENT: the link is refused as a bad file path.**
+4. `renderer/content/scheme-registry.ts` `HARD_RESERVED_SCHEMES` (boards may not claim it) and `renderer/editors/browser/BrowserNavigationModel.ts` `SCHEME_NAMES` (else `name:2222` typed in the address bar is a host). **SILENT.**
+5. `renderer/core/utils/path-utils.ts` `resolveRelatedLink`: list it as absolute; relative links inside its documents need a branch (`resolveMnemeLink`). **SILENT: broken links.**
+6. `renderer/editors/markdown/`: `allowedHrefSchemes`, `allowedSrcSchemes`, `LOCAL_DOCUMENT_SCHEMES` (`markdown-sanitize.ts`), `PATH_SCHEMES` (`rehypeMarkdownOverrides.ts`), the git root skip in `MarkdownBlockView.ts`. Security lists: not listed means no. **SILENT.**
+7. Boards: `BoardContentResources.ts` (else `persephone.content.open` wants `service`, then refuses) and `BOARD_OPENABLE_SCHEMES` in `renderer/api/boards/board-host-rpc.ts` (else `openRawLink` refuses). Add only on purpose. **SILENT.**
+8. `renderer/editors/base/EditorStatusBarView.ts` `PROVIDER_META` (badge) and `renderer/components/icons/favicon-cache.ts` `getHostname` (else the link gets a hostname and a favicon request). **SILENT.**
+9. The provider and scheme lists of [content pipeline](../architecture/content-pipeline.md), and the feature's guide. **SILENT.**
 
 ## A dialog
 

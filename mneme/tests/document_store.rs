@@ -29,7 +29,7 @@ fn write(store: &DocumentStore, address: &str, content: &str) {
 }
 
 fn read(store: &DocumentStore, address: &str) -> String {
-    store.read(&doc(address), None, None).unwrap()
+    String::from_utf8_lossy(&store.read_bytes(&doc(address)).unwrap()).into_owned()
 }
 
 /// A Windows junction; its target is inside the test's own folder.
@@ -249,7 +249,7 @@ fn read_write_delete_roundtrip() {
     let (gone, result) = store.delete(&doc("personal/new.md")).unwrap();
     result.unwrap();
     assert!(!gone.was_dir);
-    assert!(store.read(&doc("personal/new.md"), None, None).is_err());
+    assert!(store.read_bytes(&doc("personal/new.md")).is_err());
 }
 
 #[test]
@@ -368,7 +368,7 @@ fn resolved_path_uses_disk_spelling() {
     // The short name of `.mneme`, where the volume makes short names.
     if base.join("work/MNEME~1").exists() {
         assert!(store.write(&doc("work/MNEME~1/x.md"), b"x").is_err());
-        assert!(store.read(&doc("work/MNEME~1/index.db"), None, None).is_err());
+        assert!(store.read_bytes(&doc("work/MNEME~1/index.db")).is_err());
         assert!(!base.join("work/.mneme/x.md").exists());
     } else {
         eprintln!("no short names on this volume: MNEME~1 not checked");
@@ -398,7 +398,7 @@ fn links_stay_inside_the_root() {
 
     for bad in ["personal/out/secret.md", "personal/out/new.md", "personal/broken/new.md", "personal/broken"] {
         assert!(store.write(&doc(bad), b"x").is_err(), "write {bad}");
-        assert!(store.read(&doc(bad), None, None).is_err(), "read {bad}");
+        assert!(store.read_bytes(&doc(bad)).is_err(), "read {bad}");
         assert!(store.edit(&doc(bad), "secret", "x", false).is_err(), "edit {bad}");
     }
     assert!(store.mkdir(&doc("personal/out/dir")).is_err());
@@ -564,7 +564,7 @@ fn temporary_files_are_hidden() {
 fn unknown_root_is_an_error() {
     let (store, _b) = setup("unknown");
     assert!(matches!(
-        store.read(&doc("nope/x.md"), None, None),
+        store.read_bytes(&doc("nope/x.md")),
         Err(MnemeError::UnknownRoot(_))
     ));
 }

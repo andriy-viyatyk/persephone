@@ -3,7 +3,7 @@
 //!
 //! The index walk applies the include allowlist and the ignore rules:
 //!
-//! A file is a document iff it matches include AND not ignore (D18). The two filters are
+//! A file is a document iff it matches include AND not ignore. The two filters are
 //! applied in the correct precedence — **ignore wins**:
 //! - **Ignore** prunes during the walk: the root's native `.gitignore`/`.ignore`, plus the
 //!   built-in defaults and per-root `ignore` patterns added as `!`-globs in an Override.
@@ -70,7 +70,7 @@ pub fn keeps_row(unreadable: &[Unreadable], rel: &str) -> bool {
 }
 
 /// Directory names pruned from every walk. Reused by the watcher's coarse event filter
-/// (US-654) so the index's own `.mneme/` WAL/SHM writes never retrigger a reconcile.
+/// so the index's own `.mneme/` WAL/SHM writes never retrigger a reconcile.
 pub const DEFAULT_IGNORES: &[&str] = &[".git", ".mneme", "node_modules", "target", "dist", "build"];
 
 /// Validate include/ignore globs by building the same matchers [`walk_root`] uses, without
@@ -111,7 +111,7 @@ pub fn include_matcher(root: &RootConfig) -> Result<Gitignore> {
 
 /// True when `rel` (forward-slash path within the root) is part of the **index set** — i.e. the
 /// indexer would chunk/embed it. Used to keep `write`/`edit` from indexing a file the
-/// next reconcile (which uses [`walk_root`]) would just drop.
+/// next reconcile (`walk_index`) would just drop.
 pub fn is_indexable(root: &RootConfig, rel: &str) -> Result<bool> {
     Ok(include_matcher(root)?
         .matched(Path::new(rel), false)

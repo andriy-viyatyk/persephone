@@ -34,15 +34,20 @@ pub struct UploadParams {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct EditParams {
+    /// `{root}/{path}` address.
     pub path: String,
+    /// Exact text to replace; must occur once unless `replace_all`.
     pub old_string: String,
+    /// The text that takes its place.
     pub new_string: String,
+    /// Replace every occurrence.
     #[serde(default)]
     pub replace_all: bool,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct DeleteParams {
+    /// `{root}/{path}` address.
     pub path: String,
 }
 
@@ -80,7 +85,8 @@ pub enum GrepOutputMode {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct GrepParams {
-    /// Literal/regex pattern (streaming scan over the root's text files; binary skipped — not FTS).
+    /// Regular expression (Rust syntax), scanned over the text files; binary and UTF-16 skipped.
+    /// Not FTS.
     pub pattern: String,
     /// The `{root}` or `{root}/sub` to scan (e.g. `personal` or `personal/contacts`).
     pub path: Option<String>,
@@ -93,12 +99,13 @@ pub struct GrepParams {
     /// Lines of context before/after each match (Content mode).
     #[serde(default)]
     pub context: usize,
+    /// `files_with_matches` (default), `content` or `count`.
     #[serde(default)]
     pub output_mode: GrepOutputMode,
-    /// Document must carry every one of these tags (`.md` frontmatter only).
+    /// Document must carry every one of these tags (indexed documents only).
     #[serde(default)]
     pub tags: Vec<String>,
-    /// Restrict to documents whose `created` date is in range (`.md` frontmatter only).
+    /// Restrict to documents whose `created` date is in range (indexed documents only).
     #[serde(rename = "dateRange")]
     pub date_range: Option<DateRange>,
 }
@@ -124,8 +131,8 @@ pub struct DateRange {
 pub struct SearchParams {
     pub query: String,
     /// `text` (FTS only), `vector` (semantic KNN), or `hybrid` (FTS + KNN fused with RRF).
-    /// Default `hybrid`. `vector`/`hybrid` degrade to text (with a `note`) when no embedding
-    /// model is provisioned.
+    /// Default `hybrid`. `vector`/`hybrid` answer by text (with a `note`) when no model is usable
+    /// or the embedder is busy or fails.
     #[serde(default)]
     pub mode: SearchMode,
     /// Scope to a `{root}` or `{root}/sub` (e.g. `personal` or `personal/contacts`).
@@ -141,8 +148,6 @@ pub struct SearchParams {
     /// larger value is lowered to it.
     #[serde(rename = "topK")]
     pub top_k: Option<usize>,
-    /// Reserved — only `.md` is indexed today (multi-type is backlog); ignored.
-    pub ext: Option<Vec<String>>,
 }
 
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
@@ -169,6 +174,7 @@ pub struct TimelineParams {
     pub tags: Vec<String>,
     /// Inclusive date lower bound (ISO `YYYY-MM-DD`, parsed from the filename).
     pub from: Option<String>,
+    /// Inclusive date upper bound (ISO `YYYY-MM-DD`).
     pub to: Option<String>,
     /// Scope to a `{root}` or `{root}/sub` (e.g. `personal`).
     pub subtree: Option<String>,
@@ -184,7 +190,8 @@ pub struct TagsParams {
 pub struct AddRootParams {
     /// Absolute OS path of the folder to register (must exist).
     pub folder: String,
-    /// Root id used in `mneme://{name}/…` URIs (default: the folder basename).
+    /// Root id used in `mneme://{name}/…` URIs (default: the folder basename); unique, no spaces
+    /// or slashes.
     pub name: Option<String>,
 }
 
@@ -226,7 +233,7 @@ pub struct IndexDeleteParams {
 
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 pub struct ModelUpdateParams {
-    /// Reserved — model switching is deferred (US-657+). Supplying a different model name
-    /// than the configured one returns an error; omit or match the configured name.
+    /// Only the configured model name is accepted; omit it. To use another model, set `[model]` in
+    /// mneme.toml and restart Mneme.
     pub model: Option<String>,
 }

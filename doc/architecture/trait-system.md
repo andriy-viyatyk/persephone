@@ -140,12 +140,13 @@ Defined in `/src/renderer/core/traits/dnd.ts`.
 /**
  * Serialize a typed payload into the native dataTransfer.
  * Sets MIME type "application/persephone-trait".
- * Also sets effectAllowed = "move".
+ * Sets effectAllowed (default "move").
  */
 function setTraitDragData(
     dataTransfer: DataTransfer,
     typeId: TraitTypeId,
     data: unknown,
+    effectAllowed: DataTransfer["effectAllowed"] = "move",
 ): void;
 ```
 
@@ -175,7 +176,7 @@ interface TraitDragPayload {
 }
 ```
 
-### Only drags this document started (US-2145)
+### Only drags this document started
 
 Any drag can carry the `application/persephone-trait` MIME type: a web page in a browser tab can set
 it in its own `dragstart`, and Chromium hands that drag to the app window when it leaves the page.
@@ -406,7 +407,7 @@ A drag source can choose its **trait-type id** instead of defaulting to `ILink`.
 One gesture serves both directions because a native OS drag dropped **back inside** a Persephone window re-enters as an ordinary OS file drop: `GlobalEventService.captureDrop` tags it (capture phase) with an `OsFile` (`FILE_LINK`) descriptor, so trait-aware drop targets receive it identically to a drop from Windows Explorer. The drag payload is therefore always `FILE_LINK` (never `LINK`/`sourceId`), which is why a drop into another Explorer folder is treated as an import rather than a same-source move — the move-vs-copy choice is instead offered at drop time (see the `FILE_LINK` import branch below). Non-file providers (Mneme, archive, link collections) don't start an OS drag; they keep the in-process HTML5 trait drag.
 
 The folder-content view drags out the same way, through the same override prop on `LinksList` /
-`LinksTiles` (see [secondary-views.md](secondary-views.md) §12). It has no second, in-process path:
+`LinksTiles` (see [category view](secondary-views/category-view.md)). It has no second, in-process path:
 because the override is gated to the local-file provider and returns `true` for every draggable
 row there, the trait payload is only ever reached when nothing is draggable — so its list
 components keep their single-item trait payload rather than carrying an unused plural one. The tree
@@ -435,20 +436,30 @@ A drop target dispatches **by trait + source + its own capability** — it never
 
 The source id of a tree is `treeDragSourceId(provider)`: the provider's `dragSourceId` when it declares one, else its `sourceUrl`. A link collection declares its file path, or the editor id while it has none, so it is asked for at drag and drop time.
 
-1. `LINK` present **and** `getSourceId(data) === treeDragSourceId(provider)` → **move** within the provider (file rename, or category reassign for a collection) — same store, even across windows.
-2. else `LINK` present **and** the target implements `importLinks` → **catalog add/move** by href (store link metadata; a duplicate href is *moved* into the target category, not duplicated).
-3. else file content present (`FILE_LINK.getFiles(data).length > 0`) **and** the target implements `importFiles` → **import/copy** the bytes (`getBytes()` → store). For a provider whose `treeActionPolicy` allows moving real files (the local-file provider), the drop executor routes this to `dropOsFilesInto`, which offers a **Move / Copy / Cancel** choice (Move only when the items are real files with a `filePath`) and applies it via `transferLocalFiles` (`local-file-actions.ts`; `planCopy` / `runCopy` in `api/copy-files.ts`); other byte-backed targets (Mneme uploads) use the plain `importFiles` copy.
-4. else **ignore** — there is no rename fallback, so a file-backed target never feeds a foreign href to `rename`.
+`resolveTraitDrop` answers with one action for each drop mode (move and copy):
+
+1. **Same source** (`LINK` and `getSourceId(data) === treeDragSourceId(provider)`): a move in the provider (`move`:
+   file rename, or category change in a collection), or `move-tree` when the source provider has the same
+   `backingStoreKey` and the files are not local. Copy mode copies local files (`copy-local`).
+2. **Transfer**: the source provider is in this window, both providers have a `transfer` capability
+   (`treeTransferCapability`) and the target is writable (another source, or copy mode). A board-scheme link whose
+   source provider is not reachable gives `transfer-source-unavailable`.
+3. **Links**: the target implements `importLinks` and links are allowed: store them by href (`import-links`; a
+   duplicate href moves to the target category).
+4. **File content** (`FILE_LINK.getFiles`): a writable target with `transfer` that is not the local file system takes
+   `transfer-files`; else `importFiles` takes `import-files`. For the local-file provider `dropOsFilesInto` offers
+   **Move / Copy / Cancel** (Move only for real files with a `filePath`), applied by `transferLocalFiles`.
+5. Else nothing. There is no rename fallback.
 
 A drop has one target path, `DropTarget.path`: the provider's list path, which moves, copies and both imports get.
 A file row means its own folder. `MnemeTreeProvider.importFiles` also accepts an `mneme://` href, for scripts.
 
-Two target capabilities decide branches 2 and 3:
+Two target capabilities decide steps 3 and 4:
 
 - **`importLinks`** (catalog targets — a link collection) — stores link metadata by href.
 - **`importFiles`** (byte-backed targets — Mneme uploads, File tree writes) — copies file content.
 
-**Links are checked before file content (branch 2 before 3)** so that any node exposing a usable link href — a Mneme document, an http link, a local-file path — becomes a proper link when dropped on a target that catalogs by reference, rather than being copied as bytes. Only catalog providers implement `importLinks`; file-backed targets (File, Mneme, Archive) have no `importLinks` and fall through to the byte-copy branch, so dropping a node *into* a Mneme root still copies the document. Every link href is a usable, openable URL (a Mneme node's href is the canonical `mneme://{root}/{path}` — see [`mneme-link.ts`](../../src/shared/mneme-link.ts)), so there is no "broken href" case to guard against.
+**Links are checked before file content (step 3 before 4)** so that any node exposing a usable link href — a Mneme document, an http link, a local-file path — becomes a proper link when dropped on a target that catalogs by reference, rather than being copied as bytes. Only catalog providers implement `importLinks`; file-backed targets (File, Mneme, Archive) have no `importLinks` and fall through to the byte-copy branch, so dropping a node *into* a Mneme root still copies the document. Every link href is a usable, openable URL (a Mneme node's href is the canonical `mneme://{root}/{path}` — see [`mneme-link.ts`](../../src/shared/mneme-link.ts)), so there is no "broken href" case to guard against.
 
 Because dispatch keys on traits + capability, a producer becomes droppable with **zero target changes**:
 
@@ -471,19 +482,9 @@ The `LINK`/`FILE_LINK` split keeps each trait single-purpose: identity lives in 
 | `GridColumn` | none (declared only) | none | No |
 | `MenuFolder` | `folder-item-record.ts` (Menu Bar folder rows) | `folder-item-record.ts` (Menu Bar folder rows, reorder) | No |
 | `PinnedEditor` | `EditorsTreeView`, `EditorCategoryColumnListView`, `BoardsTreeView` | `EditorCategoryColumnListView` (assign), `EditorsTreeView` (remove from category) | No |
-| `OsFile` | OS desktop file drag (synthesized in the capture-phase drop handler) | `TreeProviderView` (Mneme tree, link collection import) | Yes — `FILE_LINK` trait |
+| `OsFile` | OS desktop file drag (synthesized in the capture-phase drop handler) | `TreeProviderView` (Mneme tree, link collection import, File tree through `FileTreeProvider.importFiles`) | Yes — `FILE_LINK` trait |
 | `MnemeLink` | `TreeProviderView` (Mneme tree) | `TreeProviderView` (Mneme tree) | Yes — `LINK` + `FILE_LINK` traits |
 
 ---
 
-## Key Files
-
-| Purpose | File |
-|---------|------|
-| Core primitives (TraitKey, TraitSet, Traited) | `/src/renderer/core/traits/traits.ts` |
-| TraitRegistry + TraitTypeId enum | `/src/renderer/core/traits/TraitRegistry.ts` |
-| Drag-and-drop utilities | `/src/renderer/core/traits/dnd.ts` |
-| Public exports | `/src/renderer/core/traits/index.ts` |
-| ILink trait definition | `/src/renderer/core/traits/linkTraits.ts` |
-| App-backed `OsFile` and `ILink` registrations | `/src/renderer/api/core-bootstrap.ts` |
-| Tree trait props | `/src/renderer/uikit/Tree/TreeModel.ts` |
+Files: [app-api](key-files/app-api.md) (traits) and [ui-theme](key-files/ui-theme.md) (Tree).

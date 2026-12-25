@@ -358,7 +358,8 @@ ListBox skin) without touching the logic.
 ## Rule 9 — Vanilla view authoring
 
 Every UIKit component exposes a framework-free `VanillaView`. The detailed model contract is in
-[`/doc/standards/model-view-pattern.md`](../../../doc/standards/model-view-pattern.md); this
+[`/doc/standards/model-view-pattern.md`](../../../doc/standards/model-view-pattern.md) (DOM side:
+[`vanilla-views.md`](../../../doc/standards/vanilla-views.md)); this
 section is the mandatory checklist for a class extending `VanillaView`.
 
 Import `VanillaView`, `KeyedList`, and `SubtreeSwap` directly from their files under
@@ -433,7 +434,7 @@ Selectors must return direct state references, primitives, or plain objects of t
 fresh array. Use `KeyedList` for dynamic collections and `SubtreeSwap` for one conditional child.
 The full convention, including `compareSelection` semantics, the small-model whole-state exception,
 and the rejected `VanillaView.update()` equality gate, is in
-[`/doc/standards/model-view-pattern.md`](../../../doc/standards/model-view-pattern.md#the-props-pump-convention).
+[`/doc/standards/vanilla-views.md`](../../../doc/standards/vanilla-views.md#the-props-pump-convention).
 
 #### State ownership of the virtualization engine
 

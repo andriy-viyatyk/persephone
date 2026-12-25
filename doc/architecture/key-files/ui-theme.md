@@ -74,3 +74,4 @@ UIKit primitives, theme, translations and guide mounts. Design: [theming](../the
 | Mounted guide source (composes the packaged corpus with isolated, dynamically resolved trusted-board guide roots) | `/src/shared/guides/mounted-source.ts` |
 | Shared localization runtime (`t()`, English `englishMessage()`, deliberate-English `untranslated()`, pack validation/layering, pseudo-locale, and active locale) | `/src/shared/i18n/` |
 | English source-message catalog areas (common, settings, dialogs, shell, editors, menus, API, browser, board, Explorer, links, Git, Mneme, About, tools, UIKit, and Log View) | `/src/shared/i18n/en/` |
+| Renderer guide index (`getGuideIndex`) and the guide source rooted at one folder (app guides, or a board's own) | `/src/renderer/guides/index.ts`, `/src/renderer/guides/guide-source.ts` |

@@ -59,7 +59,7 @@ politely as lowercase **ви** in sentences and instructions.
 | Save | Зберегти | |
 | Save As | Зберегти як | |
 | Close | Закрити | |
-| Delete | Видалити | Permanently deletes a file or item. |
+| Delete | Видалити | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Вилучити | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | Перейменувати | |
 | Copy | Копіювати | |
@@ -123,7 +123,7 @@ Use the concise Windows Polish register, addressing the user informally in the s
 | Save | Zapisz | |
 | Save As | Zapisz jako | |
 | Close | Zamknij | |
-| Delete | Usuń | Permanently deletes a file or item. |
+| Delete | Usuń | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Usuń | Same word as Delete in Windows Polish; write «Usuń z listy» only when the item leaves a list. |
 | Rename | Zmień nazwę | |
 | Copy | Kopiuj | |
@@ -187,7 +187,7 @@ Use the clear, friendly Windows Lithuanian register and address the user with po
 | Save | Įrašyti | |
 | Save As | Įrašyti kaip | |
 | Close | Uždaryti | |
-| Delete | Naikinti | Permanently deletes a file or item. |
+| Delete | Naikinti | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Pašalinti | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | Pervadinti | |
 | Copy | Kopijuoti | |
@@ -251,7 +251,7 @@ Use the clear, concise Windows Latvian register and address the user politely wi
 | Save | Saglabāt | |
 | Save As | Saglabāt kā | |
 | Close | Aizvērt | |
-| Delete | Dzēst | Permanently deletes a file or item. |
+| Delete | Dzēst | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Noņemt | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | Pārdēvēt | |
 | Copy | Kopēt | |
@@ -315,7 +315,7 @@ Use the concise Windows Estonian register and address the user politely in the s
 | Save | Salvesta | |
 | Save As | Salvesta nimega | |
 | Close | Sule | |
-| Delete | Kustuta | Permanently deletes a file or item. |
+| Delete | Kustuta | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Eemalda | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | Nimeta ümber | |
 | Copy | Kopeeri | |
@@ -379,7 +379,7 @@ Use the formal **вы** when addressing the user in sentences. Follow Windows Be
 | Save | Захавайце | |
 | Save As | Захавайце як | |
 | Close | Закрыйце | |
-| Delete | Выдаліце | Permanently deletes a file or item. |
+| Delete | Выдаліце | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Прыбярыце | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | Перайменуйце | |
 | Copy | Скапіруйце | |
@@ -443,7 +443,7 @@ Use the respectful plural **dumneavoastră** in sentences. Button and menu label
 | Save | Salvare | |
 | Save As | Salvare ca | |
 | Close | Închidere | |
-| Delete | Ștergere | Permanently deletes a file or item. |
+| Delete | Ștergere | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Eliminare | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | Redenumire | |
 | Copy | Copiere | |
@@ -507,7 +507,7 @@ Use formal **vy** when addressing the user in sentences. Use infinitives for con
 | Save | Uložiť | |
 | Save As | Uložiť ako | |
 | Close | Zavrieť | |
-| Delete | Odstrániť | Permanently deletes a file or item. |
+| Delete | Odstrániť | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Odobrať | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | Premenovať | |
 | Copy | Kopírovať | |
@@ -571,7 +571,7 @@ Use informal **te** when addressing the user in sentences. Button and menu label
 | Save | Mentés | |
 | Save As | Mentés másként | |
 | Close | Bezárás | |
-| Delete | Törlés | Permanently deletes a file or item. |
+| Delete | Törlés | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Eltávolítás | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | Átnevezés | |
 | Copy | Másolás | |
@@ -635,7 +635,7 @@ Use formal **Sie** when addressing the user in sentences. Use infinitives for co
 | Save | Speichern | |
 | Save As | Speichern unter | |
 | Close | Schließen | |
-| Delete | Löschen | Permanently deletes a file or item. |
+| Delete | Löschen | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Entfernen | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | Umbenennen | |
 | Copy | Kopieren | |
@@ -699,7 +699,7 @@ Use **vous** when addressing the user in sentences. Use infinitives for concise 
 | Save | Enregistrer | |
 | Save As | Enregistrer sous | |
 | Close | Fermer | |
-| Delete | Supprimer | Permanently deletes a file or item. |
+| Delete | Supprimer | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Retirer | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | Renommer | |
 | Copy | Copier | |
@@ -763,7 +763,7 @@ Use **tú** when addressing the user in sentences. Use infinitives for concise b
 | Save | Guardar | |
 | Save As | Guardar como | |
 | Close | Cerrar | |
-| Delete | Eliminar | Permanently deletes a file or item. |
+| Delete | Eliminar | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Quitar | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | Cambiar nombre | |
 | Copy | Copiar | |
@@ -827,7 +827,7 @@ Use **você** when addressing the user in sentences. Use infinitives for concise
 | Save | Salvar | |
 | Save As | Salvar como | |
 | Close | Fechar | |
-| Delete | Excluir | Permanently deletes a file or item. |
+| Delete | Excluir | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Remover | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | Renomear | |
 | Copy | Copiar | |
@@ -891,7 +891,7 @@ Use **tu** when addressing the user in sentences. Button and menu labels use the
 | Save | Salva | |
 | Save As | Salva con nome | |
 | Close | Chiudi | |
-| Delete | Elimina | Permanently deletes a file or item. |
+| Delete | Elimina | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | Rimuovi | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | Rinomina | |
 | Copy | Copia | |
@@ -955,7 +955,7 @@ Use concise, neutral Simplified Chinese UI wording. Chinese does not mark formal
 | Save | 保存 | |
 | Save As | 另存为 | |
 | Close | 关闭 | |
-| Delete | 删除 | Permanently deletes a file or item. |
+| Delete | 删除 | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | 移除 | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | 重命名 | |
 | Copy | 复制 | |
@@ -1019,7 +1019,7 @@ Use concise, neutral Japanese UI wording without explicit personal address. Use 
 | Save | 保存 | |
 | Save As | 名前を付けて保存 | |
 | Close | 閉じる | |
-| Delete | 削除 | Permanently deletes a file or item. |
+| Delete | 削除 | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | 取り除く | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | 名前の変更 | |
 | Copy | コピー | |
@@ -1083,7 +1083,7 @@ Use polite, formal **하십시오체** in complete sentences. Keep UI labels con
 | Save | 저장 | |
 | Save As | 다른 이름으로 저장 | |
 | Close | 닫기 | |
-| Delete | 삭제 | Permanently deletes a file or item. |
+| Delete | 삭제 | Deletes a file or item; the text beside it says whether it goes to the Recycle Bin. |
 | Remove | 제거 | Removes an item from a list or collection without necessarily deleting its file. |
 | Rename | 이름 바꾸기 | |
 | Copy | 복사 | |

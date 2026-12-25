@@ -58,9 +58,6 @@ pub enum MnemeError {
     #[error("sqlite error: {0}")]
     Sqlite(#[from] rusqlite::Error),
 
-    #[error("frontmatter yaml error: {0}")]
-    Yaml(String),
-
     #[error("index schema error: {0}")]
     Schema(String),
 

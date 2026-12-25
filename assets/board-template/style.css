@@ -1,0 +1,26 @@
+/* This board's own styles. board-base.css (linked first) styles the page and the .p-* classes.
+   Do not style the bare `button` element: it also restyles the controls of libraries you add. */
+
+.p-toolbar-title {
+    margin: 0;
+    font-weight: 600;
+}
+
+main {
+    padding: var(--p-space-xl, 16px);
+}
+
+#description {
+    margin: 0 0 var(--p-space-lg, 12px);
+    color: var(--p-text-muted, #9aa0a6);
+}
+
+#out {
+    min-height: 48px;
+    padding: var(--p-space-lg, 12px);
+    background: var(--p-panel, #252526);
+    border: 1px solid var(--p-border, #3c3c3c);
+    border-radius: var(--p-radius-md, 4px);
+    white-space: pre-wrap;
+    word-break: break-word;
+}

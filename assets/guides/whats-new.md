@@ -24,6 +24,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 - **A script's `console` output appears in the Log View.** `console.log`, `info`, `warn` and `error` are shown there once the script used `ui` (not for scripts on private pages). `ui.preventConsoleLog()`, `preventConsoleWarn()` and `preventConsoleError()`, which had no effect before, turn it off.
 - **REST Client reads more commands.** Paste cURL for bash, cmd or PowerShell, or a fetch call, into the URL field; a notice names the parts that were not applied.
+- **A new blank board starts from better files.** It uses the app's toolbar and button styles and has an example backend script that needs no Node install.
 
 ### Bug Fixes
 

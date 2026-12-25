@@ -43,5 +43,5 @@ a copy in DevTools of a private page counts as normal; a copy made elsewhere in 
 is not recorded; other clipboard managers can read a Chromium copy.
 
 The Clipboard panel owns no Explorer state. The panel behavior is in
-[secondary-views.md](secondary-views.md#clipboard-panel). The Clipboard panel view renders the
+[secondary-views.md](secondary-views/panels.md#clipboard-panel). The Clipboard panel view renders the
 `ClipboardHistoryModel` state from `api/clipboard-history.ts`.

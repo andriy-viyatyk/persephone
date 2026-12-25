@@ -1,8 +1,8 @@
-//! Embedding engine (US-657).
+//! Embedding engine.
 //!
 //! Turns text into a normalized 768-dim embedding vector using the ONNX model + tokenizer
-//! that the provisioner (US-656) places on disk, via ONNX Runtime (`ort`) on the CPU execution
-//! provider. (GPU/DirectML was benchmarked and removed — US-694: for this small int8 model with
+//! that the provisioner places on disk, via ONNX Runtime (`ort`) on the CPU execution
+//! provider. (GPU/DirectML was benchmarked and removed: for this small int8 model with
 //! dynamically-shaped per-document batches, DirectML's per-shape kernel recompilation made it
 //! slower than CPU, which int8 inference already runs fast.)
 //!
@@ -12,7 +12,7 @@
 //! `gte-multilingual-base` is a GTE encoder: sentence embeddings are the **CLS** token of the
 //! last hidden state, L2-normalized, with **no** instruction prefix (unlike the E5/Qwen
 //! families). The prefix constants below are the single place to change if a future asymmetric
-//! model is adopted (D5 upgrade path) — the [`Embedder`] surface does not change.
+//! model is adopted — the [`Embedder`] surface does not change.
 
 pub mod worker;
 
@@ -40,13 +40,13 @@ pub enum EmbedKind {
     Passage,
 }
 
-/// gte-multilingual-base uses no instruction prefix. Centralized so a future prefixed model
-/// (e.g. the Qwen3 upgrade in D5) is a one-line change with no API churn.
+/// gte-multilingual-base uses no instruction prefix. Centralized so a model with a prefix is a
+/// one-line change with no API churn.
 const QUERY_PREFIX: &str = "";
 const PASSAGE_PREFIX: &str = "";
 
 /// Produces normalized embedding vectors. `Send + Sync` so it can live in an `Arc` and be
-/// called from `spawn_blocking` (US-658/659).
+/// called from `spawn_blocking`.
 pub trait Embedder: Send + Sync {
     /// Embed one query string → normalized `Vec<f32>` of length [`Embedder::dims`].
     fn embed_query(&self, text: &str) -> Result<Vec<f32>>;
@@ -85,9 +85,9 @@ impl OnnxEmbedder {
         load_entry(store.dir(), store.entry())
     }
 
-    /// Build an embedder from explicit file paths (used by `load` and by tests). The session runs
-    /// on the CPU execution provider (US-694 removed the DirectML/GPU path — see the module docs).
-    pub fn load_from_files(onnx_path: &Path, tok_path: &Path, dims: usize) -> Result<Self> {
+    /// Build an embedder from explicit file paths. The session runs on the CPU execution provider
+    /// (see the module docs).
+    fn load_from_files(onnx_path: &Path, tok_path: &Path, dims: usize) -> Result<Self> {
         let mut tokenizer =
             Tokenizer::from_file(tok_path).map_err(|e| MnemeError::Embed(e.to_string()))?;
         // Pad to the longest sequence in each batch so tensor rows align; truncate to the

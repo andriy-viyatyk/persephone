@@ -37,7 +37,7 @@ Keep [active-work.md](active-work.md) current at every stage:
   under **Active** (starting now), **Planned** (queued), or **Scheduled** (not before a date,
   `**YYYY-MM-DD**` prefix). All three sections may hold documented tasks.
 - **Work starts on a Planned task:** move it to Active.
-- **Task completed:** mark `[x]` and follow completion rules (standalone → completed.md; epic task → stays until epic completes).
+- **Task completed:** follow [task-completion.md](standards/task-completion.md); `[x]` means reviewed (an epic task stays `[ ]` until then).
 
 ### Creating a new task ("Let's create a task for ...")
 
@@ -120,7 +120,7 @@ New or changed English messages in `src/shared/i18n/en/` reach **every** built-i
 | Understand architecture       | [architecture/overview.md](architecture/overview.md) |
 | Find the file that owns a behavior | [architecture/key-files.md](architecture/key-files.md) — one page per area |
 | Learn folder structure        | [architecture/folder-structure.md](architecture/folder-structure.md) |
-| Add a setting, `app.*` member, IPC method, menu item, bridge method, dialog, message | [standards/how-to-add.md](standards/how-to-add.md) |
+| Add a setting, `app.*` / `page` member, shortcut, IPC method, menu or toolbar item, board event, URL scheme, … | [standards/how-to-add.md](standards/how-to-add.md) |
 | Add a new editor              | [standards/editor-guide.md](standards/editor-guide.md) |
 | Work with boards              | [architecture/boards.md](architecture/boards.md) |
 | Work with another subsystem (data files, platform, MCP server, security, theming, …) | the page that [architecture/overview.md](architecture/overview.md#related-documentation) links |
@@ -149,6 +149,8 @@ New or changed English messages in `src/shared/i18n/en/` reach **every** built-i
 | Test MCP documentation        | [qa/README.md](../qa/README.md) (including [surface QA](../qa/surfaces/README.md)) |
 | User documentation            | [assets/guides/index.md](../assets/guides/index.md) |
 
+The browser, scripting, editors, pages and secondary-views pages are routers: read one, then the page it names.
+
 ## Project Overview
 
 Persephone (formerly js-notepad) is a Windows Notepad replacement for developers: Electron + Monaco
@@ -176,7 +178,7 @@ preview, and the bundled REST Client board for `.rest.json` collections.
 npm start           # Development mode (Vite dev server + HMR)
 npm run dist        # Build NSIS installer + ZIP
 npm run dist:publish # Build and publish to GitHub Releases (draft)
-npm run lint        # ESLint, describe tables, import cycles, document links, key-files pages and bundled-board copies
+npm run lint        # ESLint, describe tables, import cycles, document links, page sizes and names, key-files pages and bundled-board copies
 npm run typecheck   # TypeScript checks plus the strictNullChecks gate in scripts/typecheck-strict.mjs
 ```
 
@@ -284,7 +286,7 @@ import { ArchiveEditorView } from "../archive/ArchiveEditorView";
 ### 2. Script Context (`page`, `app`, `io`)
 Scripts read and write `page.content` and `page.grouped`, reach an editor through its typed facade (`page.editor`, after
 `page.editorSwitches.switchTo("grid-json")` for example), and build pipes with `io.createPipe(...)`. Examples:
-[scripting.md](architecture/scripting.md) and [assets/guides/scripting](../assets/guides/scripting/index.md).
+[globals.md](architecture/scripting/globals.md) and [assets/guides/scripting](../assets/guides/scripting/index.md).
 
 ### 3. Grouped Pages
 Two tabs can be grouped side-by-side; accessing `page.grouped` auto-creates the grouped page;
@@ -298,7 +300,7 @@ see [state-management.md](architecture/state-management.md).
 Every open goes through three layers that enrich one `ILinkData`: parsers (`openRawLink`) → resolvers (`openLink`) →
 the open-actions dispatcher or the open handler. Content comes from a pipe: `createPipe(provider, ...transformers)`.
 `SourceSync` saves and reloads a text host, `EditorDraftStore` keeps unsaved drafts. Read
-[content-pipeline.md](architecture/content-pipeline.md) before you change how something opens, loads or saves.
+[content-pipeline.md](architecture/content-pipeline.md) (open) and [text-documents.md](architecture/text-documents.md) (load, save) before you change it.
 
 ### 6. Event Channels
 `EventChannel.send()` is synchronous, freezes the event, and calls subscribers FIFO. Its

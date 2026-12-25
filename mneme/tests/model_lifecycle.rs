@@ -283,7 +283,6 @@ async fn search(state: &Arc<ServerState>, mode: SearchMode) -> SearchResult {
         exclude_tags: Vec::new(),
         date_range: None,
         top_k: None,
-        ext: None,
     };
     state.search(params).await.unwrap()
 }

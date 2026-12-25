@@ -88,7 +88,7 @@ export async function navigateToSourceItem(
     });
 }
 
-/** Enumerate siblings using the same source selection rules shared by boards and Video Player. */
+/** Enumerate siblings with the source selection rules of board source navigation, for `captureBoardSourceContext`. */
 export async function getSiblingItems(
     options: GetSiblingItemsOptions,
 ): Promise<{ items: ILink[]; currentIndex: number } | null> {

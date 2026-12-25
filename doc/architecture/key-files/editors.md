@@ -56,3 +56,5 @@ All other editors: text, grid, Markdown, image, video, log view and more. Design
 | Video stream session lifecycle (request ids, range-resource registration, source recovery, and IPC) | `/src/renderer/editors/video/VideoStreamSession.ts` |
 | Video/audio player editor view | `/src/renderer/editors/video/VideoView.ts` |
 | Video playback view (native media controls; hls.js for HLS; stable media nodes) | `/src/renderer/editors/video/VPlayer.ts` |
+| Image editor model: image from a source pipe or blob URL, disk cache for restart, annotation, PNG export | `/src/renderer/editors/image/ImageEditor.ts` |
+| Mermaid editor model: debounced rendering, light mode and look options, PNG export, to Excalidraw | `/src/renderer/editors/mermaid/MermaidEditor.ts` |

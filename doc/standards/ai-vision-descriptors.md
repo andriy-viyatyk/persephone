@@ -32,7 +32,7 @@ A member line is the signature plus one sentence, about 100 characters after the
 is for, not how it works.
 
 - **Signatures keep parameter and option names and drop obvious types.** Drop `Promise<void>`, `: void` and
-  primitive types (`: string`, `: number`, `: boolean`). Keep a type when its name says something (`IPageSummary`),
+  primitive types (`: string`, `: number`, `: boolean`). Keep a type when its name says something (`ILinkData`),
   and keep literal unions an agent must choose from (`'primary' | 'largest'`).
 - **Detail goes to the member's own help.** Anything longer — option semantics, edge cases, return shapes, examples —
   goes in `IAiMember.help` (ai-vision 1.6), which `<path>.<member>.$help` returns and member lists never print.

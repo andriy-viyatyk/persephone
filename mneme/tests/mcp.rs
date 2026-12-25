@@ -95,7 +95,6 @@ fn search_params(query: &str) -> SearchParams {
         exclude_tags: Vec::new(),
         date_range: None,
         top_k: None,
-        ext: None,
     }
 }
 
@@ -534,7 +533,7 @@ async fn model_update_rejects_unknown_model_name() {
     );
     let err_msg = result.unwrap_err().to_string();
     assert!(
-        err_msg.contains("switching models is deferred"),
+        err_msg.contains("only the configured model"),
         "unexpected error: {err_msg}"
     );
 }

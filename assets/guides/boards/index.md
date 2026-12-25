@@ -94,7 +94,7 @@ The three parts:
 |------|-----------|
 | **Frontend** | `index.html` + your CSS/JS. Owns all UI and state. |
 | **Backend** | Scripts in `scripts/` (any language — `.js`, `.py`, `.ps1`, `.sh`, …). They run as real OS processes with your privileges. |
-| **Channel** | `persephone.execute(commandLine)` — or `persephone.executeNode(script, args?)` to guarantee a Node backend with nothing installed on your machine (see below). The page calls a script, the script prints JSON to stdout, the page parses it and renders. |
+| **Channel** | `persephone.executeNode(script, args?)` for a JavaScript script (no Node install needed), or `persephone.execute(commandLine)` for any other command. The page calls a script, the script prints JSON to stdout, the page parses it and renders. |
 
 ## Where do boards live?
 

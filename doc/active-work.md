@@ -47,22 +47,10 @@ The **Scheduled** section holds tasks with a not-before date, written as `**YYYY
 start of the entry and sorted by date. Agents reading the dashboard should mention any entry whose
 date has passed. When it is due, move it to Active or Planned.
 
-### Starting work
+### Starting and completing work
 
-1. Move an epic or task from **Planned** to **Active**
-2. Mark the task `[ ]` → `[x]` when done
-
-### Completing a standalone task (no epic)
-
-1. Mark task `[x]` in Active section
-2. Move it to [`/doc/tasks/completed.md`](tasks/completed.md)
-3. Remove from this dashboard
-
-### Completing an epic
-
-1. All tasks under the epic should be `[x]`
-2. Move the entire epic block (with tasks) to [`/doc/epics/completed.md`](epics/completed.md)
-3. Remove from this dashboard
+Move an epic or task from **Planned** to **Active** when it starts. `[ ]` means not reviewed, `[x]` means reviewed.
+The completion steps are in [standards/task-completion.md](standards/task-completion.md).
 
 ### Creating new work
 

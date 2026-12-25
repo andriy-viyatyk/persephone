@@ -54,3 +54,7 @@ The browser editor, its renderer APIs and the guest preload. Design: [browser ed
 | Temporary site-extension source validation, file-list/folder loading, concatenation, and source-location mapping | `/src/renderer/editors/browser/site-extensions/temporary-extension-sources.ts` |
 | Browser URL-bar presentation: userinfo stripped, host emphasised over the field via `InputView`'s `display` slot, "Not secure" for non-loopback `http:` | `/src/renderer/editors/browser/url-display.ts`, `/src/renderer/editors/browser/views/BrowserUrlDisplayView.ts` |
 | Browser webview context-menu builder (bounded DOM/SVG/resource probes and menu actions) | `/src/renderer/editors/browser/webview-context-menu.ts` |
+| Bookmarks of a browser page: the bookmarks file as a text host with a `LinkEditor`, encryption prompt, auto-save | `/src/renderer/editors/browser/BrowserBookmarks.ts` |
+| `IPageHost` of the bookmarks panels in the blank page and the bookmarks drawer (a host that is not a page; no Explorer) | `/src/renderer/editors/browser/BrowserPanelHost.ts` |
+| Search history per profile, stored in a file (`searchHistoryManager`); a private page has none | `/src/renderer/editors/browser/browser-search-history.ts` |
+| Network log to links with cURL text for Show Resources (`networkLogToLinks`) | `/src/renderer/editors/browser/network-log-links.ts` |

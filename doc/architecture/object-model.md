@@ -40,4 +40,4 @@ stored on the described object. The renderer uses that seam for curated `element
 message?)`: declarations are indexed for discovery, visibility is measured live from the DOM, and highlighting calls
 the existing overlay after resolving the declared selector.
 
-Path calls, `$help` and `$describe` are described in [scripting.md](scripting.md#aivision-path-calls).
+Path calls, `$help` and `$describe` are described in [scripting.md](scripting/agent-call.md#aivision-path-calls).

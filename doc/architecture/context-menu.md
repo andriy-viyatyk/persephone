@@ -4,7 +4,7 @@
 
 persephone uses a custom context menu system that replaces the native browser context menu. Right-click anywhere in the application shows a styled popup menu with context-specific items. The system uses **DOM event bubbling** — child components attach menu items to the native `contextmenu` event, and a global listener collects and displays them.
 
-> **Boards are the exception.** A board runs in a cross-origin `board://` iframe and cannot reach the renderer's UI tree or `showAppPopupMenu`, so it can't participate in the bubbling system described here. Instead, the injected board shim (`src/board-shim.ts`) renders its **own** minimal, vanilla-DOM context menu inside the frame — Open/Copy Link, Open Image in New Tab / Copy Image / Save Image As…, Cut/Copy/Paste, and Copy — themed from the injected `--p-*` variables. A board opts out by calling `preventDefault()` on the `contextmenu` event (bubble phase), the same convention it uses for Ctrl+S and link-click routing.
+> **Boards are the exception.** A board runs in a cross-origin `board://` iframe and cannot reach the renderer's UI tree or `showAppPopupMenu`, so it can't participate in the bubbling system described here. Instead, the injected board shim (`src/board-shim/board-context-menu.ts`, `installBoardContextMenu`) renders its **own** minimal, vanilla-DOM context menu inside the frame — Open/Copy Link, Open Image in New Tab / Copy Image / Save Image As…, Cut/Copy/Paste, and Copy — themed from the injected `--p-*` variables. A board opts out by calling `preventDefault()` on the `contextmenu` event (bubble phase), the same convention it uses for Ctrl+S and link-click routing.
 
 ## Event Flow
 
@@ -73,6 +73,7 @@ class ContextMenuEvent<T> extends BaseEvent {
     target: T;                                    // Typed target data
     items: MenuItem[];                            // Mutable menu items
     handled: boolean;                             // Short-circuit flag (from BaseEvent)
+    sourceSession?: SourceSession; // of a link that opened out of a private or routed page
 }
 ```
 
@@ -85,21 +86,20 @@ class ContextMenuEvent<T> extends BaseEvent {
 
 | Kind | Source | Target type |
 |------|--------|-------------|
+| `"tree-provider-item"` | Row of a tree or folder page | `ITreeProviderItem` |
+| `"tree-provider-background"` | Empty space of a tree or folder page | — |
+| `"link-item"` | Link editor item | `ILink` |
+| `"link-pinned"` | Pinned link | `LinkItem` |
+| `"file-explorer-item"` | Only the re-fire on `fileExplorer.itemContextMenu` | `IFileTarget` |
 | `"page-tab"` | Tab bar | — |
-| `"file-explorer-item"` | File/folder in explorer | `IFileTarget` |
-| `"file-explorer-background"` | Empty space in explorer | — |
-| `"sidebar-folder"` | Sidebar folder item | — |
-| `"sidebar-background"` | Sidebar empty space | — |
-| `"markdown-link"` | Link in markdown preview | — |
-| `"browser-webview"` | Browser page content | — |
+| `"sidebar-background"` | Menu Bar left panel, empty space | — |
+| `"markdown-link"` | Link in the Markdown preview | — |
 | `"browser-url-bar"` | URL bar | — |
-| `"browser-tab"` | Browser tab | — |
-| `"grid-cell"` | Grid cell | — |
-| `"link-item"` | Link editor item | — |
-| `"link-pinned"` | Pinned link item | — |
-| `"generic"` | Generic list/component | — |
+| `"browser-tab"` | Browser internal tab | — |
+| `"generic"` | List, tree and other components | — |
 
-Target types marked with "—" are not yet wired to EventChannels. As new EventChannels are added, each will define its own typed target interface.
+The union also holds `file-explorer-background`, `sidebar-folder`, `browser-webview`, `grid-cell`, `graph-node` and
+`graph-area`; no code of the app creates them. `linkContextMenu` carries `tree-provider-item` and `link-item`.
 
 ## Two Handler Patterns
 
@@ -118,7 +118,8 @@ onContextMenu = (e: MouseEvent) => {
 };
 ```
 
-**Used by:** PageTab, TreeProviderView, CategoryView, FolderItem, MenuBar, MarkdownBlock, BrowserTabs, BrowserUrlBar, LinkEditor, List component.
+**Used by:** `PageTabView`, `ProviderItemController` (tree and folder page), `MenuBarView`, `MarkdownBlockView`, `BrowserTabsPanel`,
+`BrowserUrlBarModel`, `link-item-actions.ts`, `ListBoxModel`, `TreeModel`, `ThemeSection`, `RepositoryRowView`.
 
 ### Pattern 2: Non-bubbling handlers (direct display)
 
@@ -130,11 +131,13 @@ const items: MenuItem[] = [ ... ];
 showAppPopupMenu(clientX, clientY, items);
 ```
 
-**Used by:** BrowserWebviewModel (IPC from webview) and the DataGrid host (imperative grid events). These handlers call `e.stopPropagation()` to prevent `GlobalEventService` from showing a duplicate menu.
+**Used by:** `editors/browser/webview-context-menu.ts`, `views/BrowserSiteActionsView.ts` and `api/dialogs/grid-context-menu.ts`.
+Only the grid handler has a DOM event to stop: it calls `e.stopPropagation()` to prevent `GlobalEventService` from showing
+a duplicate menu.
 
 ## EventChannel Integration (Script Extension)
 
-The EventChannel system allows scripts to subscribe to context menu events and modify items. Currently wired for file explorer items.
+The EventChannel system allows scripts to subscribe to context menu events and modify items. `linkContextMenu` serves tree rows, folder pages and link-editor items; file rows of a tree are re-fired on `fileExplorer.itemContextMenu`.
 
 ### How it works
 
@@ -179,8 +182,8 @@ the Explorer) fires the **same** `linkContextMenu` channel for its file/folder i
 the href-based items ("Open in New Tab", "Open in New Window", "Open with",
 "Show in File Explorer", "Open in Browser", …) are defined once in
 `ui/link-menus/tree-context-menus.ts`
-and appear identically in the Explorer tree and the folder page. The Categories list/tiles (`LinkItemList` /
-`LinkItemTiles`) fire it too. A right-click on empty space in `CategoryView` adds "New
+and appear identically in the Explorer tree and the folder page. The link editor's list and tiles (`LinksListView` /
+`LinksTilesView`) fire it too. A right-click on empty space in `CategoryView` adds "New
 File" / "New Folder" scoped to the open category (gated on a writable provider), mirroring
 the tree's `onBackgroundContextMenu`.
 
@@ -191,8 +194,8 @@ right-clicked row; they do not receive the selection as part of `ContextMenuEven
 hover action buttons remain singular and always confirm.
 
 "Open with" is offered on **files only**. It contains the resolved default editor first,
-other compatible built-in editors, eligible file-mask board matches, and a final **Default App**
-leaf (`shell.openPath` via `Endpoint.openPath`). The file target is revalidated when a leaf is
+other compatible built-in editors, eligible file-mask board matches, and, only for a path on disk
+(`isOnDiskPath`), a final **Default App** leaf (`shell.openPath` via `Endpoint.openPath`). The file target is revalidated when a leaf is
 chosen; a fresh open passes the chosen editor as the explicit content target, while an already-open
 file page is activated and switched in place. Recent Files builds the same submenu through its
 separate `RecentFileListView` context-menu callback. A folder's "Show in File Explorer" is already
@@ -213,7 +216,7 @@ expand/collapse.
 
 ### Markdown links
 
-`MarkdownBlock`'s `onContextMenu` builds its own items rather than firing `linkContextMenu` —
+`MarkdownBlockView`'s `onContextMenu` builds its own items rather than firing `linkContextMenu` —
 its target is an anchor in rendered HTML, not an `ILink` tree item. It offers "Open in New Tab"
 first, then "Copy Link", then the browser items for `http(s)` links.
 
@@ -224,8 +227,8 @@ the main process routes into a new tab. Both are offered because a link can be f
 one hand on the mouse. It is shown for every href except `http(s)` — already served by the
 "Open in …Browser" items — and `#` anchors, which scroll in place and have no document to open.
 
-The item omits `ILinkData.target`, unlike the in-place navigation in `MarkdownBody`, which
-forces `"md-view"`. An existing page keeps its current editor unless told otherwise, so
+The item omits `ILinkData.target`, unlike the in-place navigation of `MarkdownEditor.followLink`, which
+passes `EditorId.mdView`. An existing page keeps its current editor unless told otherwise, so
 navigating in place must name the editor; a new page has none to keep and picks from the file
 name via `EDITOR_MATCHERS`. Passing `"md-view"` here would render a linked `.ts` file as
 markdown. Omitting `pageId` is what makes the open handler call `openFile` (new tab) instead
@@ -246,13 +249,13 @@ app.events.fileExplorer.itemContextMenu.subscribe((event) => {
 
 ## Default Menu Items
 
-`showAppPopupMenu()` calls `AppPopupMenuModel.addDefaultMenus()` which appends:
+`showAppPopupMenu()` calls `AppPopupMenuModel.addDefaultMenus()`, which adds:
 
-1. **Paste** — if clipboard has text and a text input/editable element is focused
-2. **Copy** — if text is selected (via `window.getSelection()`)
+1. **Copy** — if text is selected (via `window.getSelection()`)
+2. **Paste** — if clipboard has text and a text input/editable element is focused
 3. **Inspect** — opens DevTools at click position (unless `skipInspect: true`)
 
-These are added **after** all handler items, so custom items always appear first.
+**Copy** and then **Paste** go to the top of the list, above the handler items; **Inspect** goes to the bottom.
 
 A second `showAppPopupMenu()` call supersedes one that is still reading the clipboard. A button passes itself as the
 `anchor` option: a second press on it closes the menu.
@@ -302,7 +305,7 @@ interface MenuItem {
    const ctxEvent = ContextMenuEvent.fromNativeEvent(e, "your-target-kind");
    ctxEvent.items.push(...yourItems);
    ```
-3. Add your target kind to `ContextMenuTargetKind` union in `api/events/events.ts` and `api/types/events.d.ts`
+3. Add your target kind to `ContextMenuTargetKind` union in `core/events/context-menu.ts` and `api/types/events.d.ts`
 4. Do NOT call `stopPropagation` — let the event bubble to `GlobalEventService`
 
 ### For a non-bubbling handler (canvas, IPC, etc.)
@@ -320,16 +323,4 @@ interface MenuItem {
 5. Add the interface to `IAppEvents` in `api/types/events.d.ts`
 6. Update `IApp` or event types for IntelliSense
 
-## Key Files
-
-| Purpose | File |
-|---------|------|
-| ContextMenuEvent class | `/src/renderer/api/events/events.ts` |
-| EventChannel class | `/src/renderer/api/events/EventChannel.ts` |
-| AppEvents namespace | `/src/renderer/api/events/AppEvents.ts` |
-| Event type definitions | `/src/renderer/api/types/events.d.ts` |
-| Native event augmentation | `/src/renderer/types/events.d.ts` |
-| Global event handler | `/src/renderer/api/internal/GlobalEventService.ts` |
-| Menu view | `/src/renderer/uikit/Menu/MenuView.ts` |
-| showAppPopupMenu | `/src/renderer/api/dialogs/showPopupMenu.ts` |
-| MenuItem type | `/src/renderer/api/types/events.d.ts` |
+Files: [app-api](key-files/app-api.md) (events, popup menu) and [ui-theme](key-files/ui-theme.md) (Menu).

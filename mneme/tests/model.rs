@@ -18,7 +18,7 @@ use tiny_http::{Header, Response, Server};
 use persephone_mneme::config::ModelConfig;
 use persephone_mneme::error::MnemeError;
 use persephone_mneme::model::{
-    download_file, download_file_limited, manifest, model_dir, provision_entry, DownloadLimits,
+    download_file_limited, manifest, model_dir, provision_entry, DownloadLimits,
     ModelEntry, ModelFile,
 };
 
@@ -148,13 +148,14 @@ fn test_fresh_download() {
     let dest = dir.join("model.bin");
     let sha = sha256_hex(&blob);
 
-    download_file(
+    download_file_limited(
         &format!("http://127.0.0.1:{}/model.bin", fixture.port),
         &dest,
         &sha,
         blob.len() as u64,
+        &DownloadLimits::default(),
     )
-    .expect("download_file should succeed");
+    .expect("download should succeed");
 
     assert!(dest.exists(), "dest file must exist");
     let got = std::fs::read(&dest).unwrap();
@@ -172,11 +173,12 @@ fn test_sha256_mismatch() {
     let dest = dir.join("model.bin");
     let wrong_sha = "0".repeat(64);
 
-    let result = download_file(
+    let result = download_file_limited(
         &format!("http://127.0.0.1:{}/model.bin", fixture.port),
         &dest,
         &wrong_sha,
         blob.len() as u64,
+        &DownloadLimits::default(),
     );
     assert!(
         matches!(result, Err(MnemeError::Checksum { .. })),
@@ -201,11 +203,12 @@ fn test_resume_206() {
     let part_path = dir.join("model.bin.part");
     std::fs::write(&part_path, &blob[..split]).unwrap();
 
-    download_file(
+    download_file_limited(
         &format!("http://127.0.0.1:{}/model.bin", fixture.port),
         &dest,
         &sha,
         blob.len() as u64,
+        &DownloadLimits::default(),
     )
     .expect("resume download should succeed");
 
@@ -228,11 +231,12 @@ fn test_server_ignores_range_200() {
     let part_path = dir.join("model.bin.part");
     std::fs::write(&part_path, b"stale junk").unwrap();
 
-    download_file(
+    download_file_limited(
         &format!("http://127.0.0.1:{}/model.bin", fixture.port),
         &dest,
         &sha,
         blob.len() as u64,
+        &DownloadLimits::default(),
     )
     .expect("should succeed even when server ignores Range");
 
@@ -478,7 +482,7 @@ fn limited<T: Send + 'static>(call: impl FnOnce() -> T + Send + 'static) -> T {
 
 fn fetch(url: &str, dest: &Path, blob: &[u8], estimate: u64) -> Result<(), MnemeError> {
     let (url, dest, sha) = (url.to_string(), dest.to_path_buf(), sha256_hex(blob));
-    limited(move || download_file(&url, &dest, &sha, estimate))
+    limited(move || download_file_limited(&url, &dest, &sha, estimate, &DownloadLimits::default()))
 }
 
 /// An empty folder for one test and the paths of its file and `.part`.

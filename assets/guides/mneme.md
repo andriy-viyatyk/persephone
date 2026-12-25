@@ -19,7 +19,7 @@ Mneme is **off by default** and runs as a separate local service that Persephone
 
 ```
 +---------------------------------------------------------------------+
-| [connection status] [Restart]                    [MCP] [Log]        |  Mneme status bar: state at left, service actions at right
+| [connected status]                               [MCP] [Log]        |  Mneme status bar: state at left, service actions at right; Restart appears when disconnected
 +---------------------------------------------------------------------+
 | [Embedding model]                                [Update/Load model]|  embedding model section header
 | [Roots] [Add root]                                [Reindex all]     |  roots section header above its body
@@ -75,7 +75,7 @@ Mneme is **off by default** and runs as a separate local service that Persephone
 
 ```
 +---------------------------------------------------------------------+
-| [connected status] [Restart]                 [Open MCP] [Open Log]  |  running or disconnected status bar
+| [connected status]                           [Open MCP] [Open Log]  |  running or disconnected status bar; Restart appears when disconnected
 +---------------------------------------------------------------------+
 | [Embedding model]                                [Update model]     |  embedding model section header
 | [Roots] [Add root]                                [Reindex all]     |  roots section header
@@ -142,7 +142,7 @@ When the page says Mneme is stopped, **Start Mneme** enables Mneme if it is off,
 
 Toolbar buttons:
 
-- **Restart Mneme** — restart the background service.
+- **Restart Mneme** (shown when disconnected) — restart the background service.
 - **Open in MCP Inspector** — open the running service in the [MCP Inspector](screens/mcp-inspector.md#mcp-inspector) to explore its tools and resources.
 - **Open Mneme log** — open the service log file in a text editor for troubleshooting.
 
@@ -186,8 +186,8 @@ Documents and attachments are linked as `mneme://{root}/{path}`. In a link, a sp
 
 Mneme exposes a single **MCP** interface, so AI agents can read, search, and maintain your knowledge base with the same operations you use:
 
-- **File-like tools** — `read`, `write`, `edit`, `delete`, `glob`, `grep`, `mkdir`, `rename`, `upload` — addressing documents as `{root}/{path}`.
+- **File-like tools** — `read`, `write`, `edit`, `delete`, `glob`, `grep`, `mkdir`, `rename`, `upload`, `stat` — addressing documents as `{root}/{path}`.
 - **`search`** — text, vector, or hybrid.
 - **Views & management** — `tree`, `timeline`, `tags`, `add_root`, `reindex`, `status`, `model_update`, and more.
 
-The same running service serves Persephone *and* external agents at the same time. Point any MCP client (Claude Desktop, Claude Code, or the built-in [MCP Inspector](screens/mcp-inspector.md#mcp-inspector)) at the Mneme URL shown in Settings (e.g. `http://127.0.0.1:7700/mcp`) — the Settings page also shows a ready-to-paste server entry for agent configuration. See [MCP Server Setup](mcp-setup/available-tools.md) for how to connect agents.
+The same running service serves Persephone *and* external agents at the same time. Point any MCP client (Claude Desktop, Claude Code, or the built-in [MCP Inspector](screens/mcp-inspector.md#mcp-inspector)) at the Mneme URL shown in Settings (e.g. `http://127.0.0.1:7700/mcp`) — the Settings page also shows a ready-to-paste server entry for agent configuration. Agents read the full tool reference in the `mneme://guide` resource.

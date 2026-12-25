@@ -172,7 +172,7 @@ untitled or otherwise unmatched page without changing which editor wins file-ope
 declares a safe `guides` folder contributes an isolated guide mount under `installed-boards/<board-id>/`, shared by
 the About browser, `F1`, MCP guide tree, and guide search.
 
-See [Custom-Editor Boards](editors.md#custom-editor-boards) for the editor kinds and resolution.
+See [Custom-Editor Boards](editors/custom-editor-boards.md#custom-editor-boards) for the editor kinds and resolution.
 
 ## Bundled boards
 

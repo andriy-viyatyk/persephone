@@ -1,3 +1,22 @@
+## EPIC-286 — Documents for agents (code review round two)
+
+Completed 2026-12-25. Roadmap item 2.1 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): NAV2-1, NAV2-3, NAV2-4, NAT-7 and BRD-5. The five big architecture pages are routers now, with 40 pages
+behind them; `content-pipeline.md`, `capabilities.md` and `model-view-pattern.md` gave their second subject to a page of its own. A script accounts for every old line, and about 250 wrong statements were corrected from
+the source. Lint limits each architecture and standards page to 40,000 bytes and fails for a name that the source does not have; a file is described only in the key-files pages. Five new recipes (shortcut, status bar
+or toolbar item, event to boards, member of `pages` or `page`, URL scheme) were tried by fresh agents. Mneme's README, agent guide and tool texts describe how it works now, and its unused code is gone. A new blank board
+uses the `.p-*` styles, its own `style.css` and an `executeNode` example. Bridge unchanged, no new messages. Epic, plan review and checks by Opus 5.6; plans, text, code and review by Sonnet 5.6. New and rewritten UI
+tests run by name; the full suite has not run on this code. [Epic doc](EPIC-286.md).
+
+- [x] US-2639: page limit, name check, one place for key files.
+- [x] US-2640: five more recipes.
+- [x] US-2641: split `browser-editor.md`.
+- [x] US-2642: split `scripting.md`.
+- [x] US-2643: split `editors.md`.
+- [x] US-2644: split `pages-architecture.md` and `secondary-views.md`.
+- [x] US-2645: split `content-pipeline.md`, `capabilities.md`, `model-view-pattern.md`.
+- [x] US-2646: Mneme, one current story.
+- [x] US-2647: the blank board template follows the guide.
+
 ## EPIC-285 — Snip tool and launcher (code review round two)
 
 Completed 2026-12-25. Roadmap item 1.12 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): NAT-4 and NAT-5 with NAT-B21 to B24, B26 and B28 to B31. The launcher sends the arguments as typed

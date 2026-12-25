@@ -64,3 +64,6 @@ The content pipeline, content host, saving, drafts, watching and file services. 
 | Inclusive byte-range parsing and response-header helpers for board pipes | `/src/shared/range-utils.ts` |
 | Safe file name for captured downloads (automation capture, test host) | `/src/shared/safe-download-filename.ts` |
 | What the window's pages do for a text document (`IDocumentPages`): show it, write the session, Compare with the disk version | `/src/renderer/api/pages/document-pages.ts` |
+| Source pipe of a text document: create, install, watch, retry after a failed load, save, Save As, restore | `/src/renderer/editors/content-host/TextFileIOModel.ts` |
+| Encryption as document state: encrypt, lock, unlock and remove, each in the document queue; writes no file | `/src/renderer/editors/content-host/TextFileEncryptionModel.ts` |
+| `data:` URL provider (read-only; the URL holds the content) | `/src/renderer/content/providers/DataUrlProvider.ts` |

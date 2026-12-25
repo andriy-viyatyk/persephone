@@ -360,7 +360,7 @@ Editors compose one via `this.contentHost` and read content through it. Switchin
 
 ### Host-centric git detection
 
-`TextFileModel` carries an optional `gitRepo: { root: string; branch: string; commonDir: string } | null | undefined` in its state (`undefined` = not yet checked, `null` = checked and not a repo). With Git integration enabled (the default), detection runs **once** as `filePath` resolves — `git rev-parse --show-toplevel` through the renderer git API (`api/git.ts`, directory-keyed cache) over the main-process `main/git/working-copy-status.ts`. The main-process `git-binary.ts` selects a recent-enough system Git for working-copy operations when available, otherwise it uses the bundled Git. Because the host is transferred on every editor switch (not re-created), detection never re-runs as the user switches Monaco → Preview → Diff. Editors read this fact off the shared host rather than detecting per-editor — see the host-state-driven switch offer for `file-diff` in [editors.md](editors.md#editor-switching). When `git.enabled` is off, the subsystem is inert: no `rev-parse` and no Git spawns.
+`TextFileModel` carries an optional `gitRepo: { root: string; branch: string; commonDir: string } | null | undefined` in its state (`undefined` = not yet checked, `null` = checked and not a repo). With Git integration enabled (the default), detection runs **once** as `filePath` resolves — `git rev-parse --show-toplevel` through the renderer git API (`api/git.ts`, directory-keyed cache) over the main-process `main/git/working-copy-status.ts`. The main-process `git-binary.ts` selects a recent-enough system Git for working-copy operations when available, otherwise it uses the bundled Git. Because the host is transferred on every editor switch (not re-created), detection never re-runs as the user switches Monaco → Preview → Diff. Editors read this fact off the shared host rather than detecting per-editor — see the host-state-driven switch offer for `file-diff` in [editor switching](editors/switching.md#editor-switching). When `git.enabled` is off, the subsystem is inert: no `rev-parse` and no Git spawns.
 
 ### Content Pipe State (IPipeDescriptor)
 
@@ -375,9 +375,9 @@ interface IPipeDescriptor {
 ```
 
 **Never read:** `TextFileModel.loadError` (observable on `source`) says that the text is unknown, not empty. See
-[source state](./content-pipeline.md#source-state-and-save).
+[source state](./text-documents.md#source-state-and-save).
 
-**Unsaved text:** the pipe's descriptor is stored in `IEditorState.pipe` for restore. Unsaved text is not in the state file: it is in the host's draft (`EditorDraftStore`). See [content-pipeline.md](./content-pipeline.md#text-document-pipe-drafts-save-and-encryption).
+**Unsaved text:** the pipe's descriptor is stored in `IEditorState.pipe` for restore. Unsaved text is not in the state file: it is in the host's draft (`EditorDraftStore`). See [text-documents.md](./text-documents.md#text-document-pipe-drafts-save-and-encryption).
 
 **Non-persistent transformers:** `DecryptTransformer` is marked `persistent: false` — it is excluded from serialized descriptors. After restart, encrypted files show as encrypted (user must re-enter password).
 

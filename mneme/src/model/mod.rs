@@ -17,9 +17,7 @@
 mod download;
 mod store;
 
-pub use download::{
-    download_file, download_file_limited, DownloadLimits, CONNECT_LIMIT, SILENCE_LIMIT,
-};
+pub use download::{download_file_limited, DownloadLimits, CONNECT_LIMIT, SILENCE_LIMIT};
 pub use store::{ModelStore, VerifyError};
 pub(crate) use store::Stamp;
 
@@ -94,7 +92,7 @@ pub struct ModelDownloadStatus {
     pub error: Option<String>,
 }
 
-/// Overall model status returned by `status()` and `provision()`.
+/// Overall model status returned by `ModelStore::status` and `provision()`.
 #[derive(Debug, Clone, Serialize)]
 pub struct ModelStatus {
     pub name: String,
@@ -105,7 +103,7 @@ pub struct ModelStatus {
     pub complete: bool,
     pub files: Vec<ModelFileStatus>,
     /// Live download progress when a background `model_update` is in flight (or errored).
-    /// `None` from the pure `status()` / `provision()` helpers — the MCP server fills it in.
+    /// `None` from `ModelStore` and `provision()` — the MCP server fills it in.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub download: Option<ModelDownloadStatus>,
     /// State of the embedding engine; filled in by the MCP server.
@@ -171,10 +169,4 @@ pub fn provision_entry(entry: &ModelEntry, base_dir: &Path, force: bool) -> Resu
 /// Download and verify the configured model's files into the cache.
 pub fn provision(cfg: &ModelConfig, force: bool) -> Result<ModelStatus> {
     ModelStore::for_config(cfg)?.provision(force)
-}
-
-/// The on-disk status of the configured model, without reading content (see
-/// [`ModelFileStatus::verified`]).
-pub fn status(cfg: &ModelConfig) -> Result<ModelStatus> {
-    Ok(ModelStore::for_config(cfg)?.status())
 }

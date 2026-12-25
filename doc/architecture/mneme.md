@@ -5,7 +5,7 @@ indexes a tree of markdown documents for full-text and semantic search and expos
 files on disk are the source of truth; the SQLite index is a derived, rebuildable artifact.
 
 - **Separate process, not in the Electron bundle.** Built in CI via `cargo build --release` and shipped beside
-  `persephone.exe`; not wired into `npm start` / `npm run dist`. Persephone manages it as a Tor-style sidecar — an
+  the application executable; not wired into `npm start` / `npm run dist`. Persephone manages it as a Tor-style sidecar — an
   optional feature (off by default) that the renderer auto-launches and stops based on a settings toggle. Both it
   and the Tor daemon share one lifecycle implementation, `src/main/processes/sidecar-process.ts` (spawn → stdout-readiness
   sentinel → stop, with start dedupe and a stale-child guard); their services keep only domain concerns.
@@ -32,7 +32,7 @@ files on disk are the source of truth; the SQLite index is a derived, rebuildabl
   drag-drop import), and a provider indicator in the editor chrome. A delete in that tree moves the item to the
   Recycle Bin (the renderer resolves the local path; the MCP `delete` tool is permanent). Relative `mneme://` image
   links open in the Image viewer.
-- **Crate detail lives in the crate.** This section is only an architectural pointer; the crate's own
+- **Crate detail lives in the crate.** This page is only an architectural pointer; the crate's own
   [`mneme/README.md`](../../mneme/README.md) (module layout, MCP surface, build/test, invariants) is the primary
   reference. Mneme is kept self-contained / extraction-ready, so it follows its own Rust conventions, not the
   renderer coding standards.

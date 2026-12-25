@@ -106,7 +106,7 @@ content.
 
 Renderer components and editor chrome use native `VanillaView` classes and DOM events. Keep
 framework-specific rendering out of the renderer; use the model/view lifecycle and native slots
-described in [model-view-pattern.md](model-view-pattern.md).
+described in [model-view-pattern.md](model-view-pattern.md) and [vanilla-views.md](vanilla-views.md).
 
 ### Native root props
 
@@ -130,7 +130,7 @@ in `uikit/shared/` and should be imported directly by path.
 ### Callbacks on an update path
 
 A callback that crosses a props or update boundary is a bound field, created once. See
-[Stable callbacks are fields](model-view-pattern.md#stable-callbacks-are-fields).
+[Stable callbacks are fields](vanilla-views.md#stable-callbacks-are-fields).
 
 ## Styling with static CSS
 
@@ -380,7 +380,7 @@ import type { MyType } from './types';
 |------|------------|---------|
 | Component | PascalCase | `Spinner`, `PageTab` |
 | Function | camelCase | `formatDate`, `handleClick` |
-| Constant | UPPER_SNAKE_CASE | `MAX_TABS`, `DEFAULT_ENCODING` |
+| Constant | UPPER_SNAKE_CASE | `MAX_PAGE_HISTORY_ENTRIES`, `DEFAULT_WIDTH` |
 | Interface/Type | PascalCase | `EditorModel`, `EditorDescriptor` |
 | File (native view) | PascalCaseView.ts | `SpinnerView.ts` |
 | File (utility) | kebab-case.ts | `csv-utils.ts` |
