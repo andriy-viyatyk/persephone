@@ -12,7 +12,8 @@ the file browser, tab switcher, and Settings entry point in one panel: categorie
 left, and the selected category's contents appear on the right.
 
 The backdrop is always in the DOM and is hidden when the Menu Bar is closed. Press `Esc` to close
-it. `Ctrl+F` searches inside the selected folder category.
+it (a menu or popup open over it closes first); the keyboard goes back to where you were typing.
+`Ctrl+F` searches inside the selected folder category.
 
 ## Layout
 

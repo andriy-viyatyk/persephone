@@ -62,6 +62,7 @@ export class AddRepositoryDialogView extends VanillaView<DialogViewProps> {
             direction: "row",
             gap: "sm",
         });
+        buttons.dataset.part = "dialog-actions";
         buttons.append(submit.root, cancel.root);
         form.append(status, buttons);
         const frame = new DialogFrameView({

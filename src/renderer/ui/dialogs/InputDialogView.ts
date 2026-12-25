@@ -131,11 +131,14 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
             this.errorElement = undefined;
             return;
         }
+        const created = !this.errorElement;
         if (!this.errorElement) {
             this.errorElement = createTextElement(error, { color: "error", size: "sm" });
             this.errorElement.dataset.name = "input-dialog-error";
             this.inputPanel.append(this.errorElement);
         }
         this.errorElement.textContent = error;
+        // In a small window the body scrolls and the new line can be below the visible part.
+        if (created) this.errorElement.scrollIntoView({ block: "nearest" });
     }
 }

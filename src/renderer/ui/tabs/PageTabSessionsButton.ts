@@ -94,7 +94,6 @@ export class PageTabSessionsButton extends VanillaView<PageTabSessionsButtonProp
             name: "tab-sessions-popover",
             open: true,
             elementRef: this.button.root,
-            outsideClickIgnoreSelector: `[data-id="${this.button.root.dataset.id}"]`,
             placement: "bottom-start",
             maxHeight: "calc(100vh - 16px)",
             onClose: () => { if (this.popover === popover) this.closePopover(); },

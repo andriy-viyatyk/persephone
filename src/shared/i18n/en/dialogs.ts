@@ -180,6 +180,7 @@ export const dialogsCatalog = {
     torGeoSource: { message: "Location reported by {source}, queried through {route}." },
     torRoute: { message: "Tor" },
     proxyRoute: { message: "the proxy" },
+    failedToShow: { message: "A dialog could not be shown: {error}" },
     popupPaste: { message: "Paste" },
     popupCopy: { message: "Copy", note: "Context-menu command that copies the selected text or item." },
     popupInspect: { message: "Inspect" },

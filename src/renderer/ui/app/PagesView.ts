@@ -4,6 +4,7 @@ import type { OpenFilesState } from "../../api/pages/PagesModel";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { PageContentView } from "./PageContentView";
 import "./Pages.css";
+import { hasClosableSurface } from "../../uikit/shared/focus-restore";
 
 type PagesProjection = Pick<OpenFilesState, "pages" | "ordered" | "leftRight" | "rightLeft" | "compareGroups" | "popoverPageId">;
 
@@ -21,7 +22,7 @@ export class PagesView extends VanillaView<object> {
     };
     private readonly onPopoverWindowBlur = (): void => this.scheduleActiveElementCheck();
     private readonly onPopoverKeyDown = (event: KeyboardEvent): void => {
-        if (event.key === "Escape" && !event.defaultPrevented) pages.closePopover();
+        if (event.key === "Escape" && !event.defaultPrevented && !hasClosableSurface()) pages.closePopover();
     };
 
     public constructor(props: object) {

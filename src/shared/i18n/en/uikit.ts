@@ -4,6 +4,7 @@ export const uikitCatalog = {
     collapse: { message: "Collapse", note: "Shared control that collapses the associated panel, group, or content region." },
     expand: { message: "Expand", note: "Shared control that expands the associated panel, group, or content region." },
     resetZoom: { message: "Reset Zoom" },
+    waitingNotifications: { message: "Waiting notifications: {count}", note: "Small line under the toast stack: how many older notifications are not drawn." },
     noRows: { message: "no rows" },
     noResults: { message: "no results" },
     noItems: { message: "no items" },

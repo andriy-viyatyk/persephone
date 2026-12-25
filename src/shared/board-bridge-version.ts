@@ -38,4 +38,5 @@
 // permission-denied only for a refusal) and closes a raw capture whose microphone is lost; a content provider's watch is subscribed again
 // after its service restarts and the open document is read again; a board whose manifest becomes unreadable loses its watches and browser
 // sessions; a board behind a junction uses only the files and folders remembered on its own record; window.persephone is unchanged.
-export const BOARD_BRIDGE_VERSION = "1.90.0";
+// 1.91.0 accepts disabled on a window.persephone.toolbar select option: the option is shown and cannot be chosen.
+export const BOARD_BRIDGE_VERSION = "1.91.0";

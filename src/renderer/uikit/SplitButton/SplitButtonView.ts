@@ -2,7 +2,7 @@ import { ButtonView } from "../Button/ButtonView";
 import type { ButtonProps } from "../Button/ButtonView";
 import { IconButtonView } from "../IconButton/IconButtonView";
 import type { IconButtonProps } from "../IconButton/IconButtonView";
-import { openMenu, type MenuHandle } from "../Menu/attach-menu";
+import { MenuToggle } from "../Menu/MenuToggle";
 import type { MenuItem } from "../Menu/types";
 import type { IconRef } from "../shared/slots";
 import type { SlotContent } from "../shared/fill-slot";
@@ -72,7 +72,7 @@ export class SplitButtonView extends VanillaView<SplitButtonProps> {
     private primaryView: PrimaryView | undefined;
     private primaryIsButton = false;
     private caretView: IconButtonView | undefined;
-    private menuHandle: MenuHandle | undefined;
+    private readonly menu = new MenuToggle();
 
     public constructor(props: SplitButtonProps) {
         super(props, document.createElement("div"));
@@ -114,12 +114,11 @@ export class SplitButtonView extends VanillaView<SplitButtonProps> {
         }
 
         this.caretView?.update(this.caretProps(props));
-        if (this.menuHandle) this.menuHandle.update(this.menuOptions(props));
+        this.menu.update(() => this.menuOptions(props));
     }
 
     protected onDispose(): void {
-        this.menuHandle?.dispose();
-        this.menuHandle = undefined;
+        this.menu.dispose();
         clearRestListeners(this.root, this.restPropsState);
     }
 
@@ -173,14 +172,12 @@ export class SplitButtonView extends VanillaView<SplitButtonProps> {
         placement: "bottom-end";
         offset: [number, number];
         name?: string;
-        onClose: () => void;
     } {
         return {
             items: props.items,
             placement: "bottom-end",
             offset: [-4, 4],
             name: props.name ? `${props.name}-menu` : undefined,
-            onClose: this.onMenuClose,
         };
     }
 
@@ -189,17 +186,8 @@ export class SplitButtonView extends VanillaView<SplitButtonProps> {
             this.props.onOpenMenu(this.caretView.root);
             return;
         }
-        if (this.menuHandle) {
-            this.menuHandle.update(this.menuOptions(this.props));
-            return;
-        }
-
         if (!this.caretView) return;
-        this.menuHandle = openMenu(this.caretView.root, this.menuOptions(this.props));
-    };
-
-    private readonly onMenuClose = (): void => {
-        this.menuHandle = undefined;
+        this.menu.toggle(this.caretView.root, this.menuOptions(this.props));
     };
 
     private applyRootProps(props: SplitButtonProps): void {

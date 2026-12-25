@@ -94,6 +94,8 @@ In a board window the same indicator sits immediately before Minimize:
 +---------------------------------------------------------------------+
 ```
 
+Turn the mouse wheel over the strip, or swipe sideways on a touchpad, to scroll the tabs.
+
 ### When the editor menu is open
 
 ```

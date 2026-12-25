@@ -39,10 +39,6 @@ export interface PooledRowHostOptions {
 }
 
 /**
- * Per-wrapper state survives ordinary pool release. The current row and column are refreshed on
- * every render so listeners installed once can resolve the coordinates of a recycled cell.
- */
-/**
  * Per-wrapper state for a pooled cell.
  *
  * The pool deliberately does **not** reset a released element — its children, classes, attributes
@@ -86,8 +82,7 @@ interface CellRecord<K extends string, V extends PooledRowView> {
  * #### Native slots inside a virtualized row
  *
  * `ListBox` and `ListItem` use native `SlotContent` values: text, numbers, DOM nodes, or arrays of
- * those values. **`icon` is also native** — an icon is a registry name or a DOM node and never a
- * `IconName | Node`, so an icon is a registry name or a DOM node and never a framework element. The
+ * those values. **`icon` is also native**: a registry name or a DOM node. The
  * av-grid's `RenderGrid` cell contract is `HTMLElement` and receives only DOM. Four guard rails keep
  * slot ownership safe:
  *
@@ -108,8 +103,7 @@ interface CellRecord<K extends string, V extends PooledRowView> {
  * - Roots are retained **per pooled element**, never per row. Pass `keepCellsAttached: true` when a
  *   cell owns state such as a nested scroller, iframe, or editor; ordinary eviction then hides the
  *   pooled element in place and preserves its subtree. The option is off by default because it
- *   trades DOM nodes for state. `ListBoxView` and `TreeView` set it explicitly, and `Autocomplete`
- *   inherits the ListBox setting; other consumers with retained child views must make the same
+ *   trades DOM nodes for state. `ListBoxView` and `TreeView` set it explicitly; other consumers with retained child views must make the same
  *   opt-in. A settled scroll must create zero roots.
  * - `onCellAttached` means that a cell entered the active set. `onCellReleased` means that it left
  *   the active set and entered the pool, **not** that it was detached from the DOM: with
@@ -135,11 +129,7 @@ export class PooledRowHost<K extends string, V extends PooledRowView> {
     /**
      * **`renderCell` is a bound field, not a closure.** `RenderGridModel.inputChanged()` compares it
      * by identity, so a per-update closure would make the engine repaint every visible cell on every
-     * update. Keeping the callback stable lets the engine detect real input changes.
-     *
-     * `renderCell` is a bound field, not a closure. `RenderGridModel.inputChanged()` compares it
-     * by identity, so a per-update closure would make the engine repaint every visible cell on every
-     * update — which would repaint every visible cell on every update, and what the repaint gate exists to stop.
+     * update, which is what the repaint gate exists to stop.
      */
     private readonly renderCell: RenderCellFunc = (params) => this.render(params);
     // A thunk, so a pure row-count change is detected by the engine's own `inputChanged()`

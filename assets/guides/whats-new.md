@@ -66,6 +66,12 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Dialogs work from the keyboard.** A dialog takes focus when it opens, confirmations start on **Cancel** or **No** (unsaved changes on **Save**), Enter on **Cancel** cancels, app shortcuts wait until the dialog closes, and dialogs that had empty titles now show them. Scripts can choose the focused button with `defaultButton` in `app.ui.confirm`, and retry or drop a failed download with `app.downloads.saveAgain` and `discardDownload`.
 - **Focus returns after menus and dialogs,** to where you were typing, and Escape keeps working in a dialog after an action in it fails.
 - **A tab drops onto another window where the windows overlap,** and board and browser-session windows with many tabs show both scroll buttons.
+- **Menus and lists give the keyboard back.** Closing a menu, popup, dropdown or the Menu Bar returns the caret to where you were typing, a second click on the button closes what it opened, and one `Escape` closes one thing, innermost first.
+- **Dropdown, tag and category lists open when you ask:** by click, typing or the arrow keys (dropdowns also by `Enter` or `Space`), no longer by `Tab`.
+- **More works from the keyboard.** `Space` toggles checkboxes, buttons show where the keyboard is, and `Arrow Right` / `Arrow Left` open and close submenus.
+- **Long dialogs scroll** and keep their title and buttons, and **Cancel** works while a rename or new file is running.
+- **A new error is always shown;** older ones wait and are counted under the stack.
+- **Fitted images fit again** when the window or panel changes size, and a sideways touchpad swipe scrolls the tabs.
 - **Dropdowns and popups close when expected.** Tab closes a dropdown list, and a second click on the tab's sessions button, the pipe status or the File Diff revision picker closes its popup.
 - **A typed tag or category is saved with the link,** also when you press **Save** or `Ctrl+Enter` right after typing it.
 - **Explorer shows what is on disk.** A folder that was collapsed while many files changed at once no longer lists deleted items when you open it again.

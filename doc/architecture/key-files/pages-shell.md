@@ -48,9 +48,9 @@ Pages, tabs, the window shell, sidebar, dialogs views and icons. Design: [pages]
 | Native page/editor views (page host, editor dispatch, async editor island, and page-content lifecycle) | `/src/renderer/ui/app/PagesView.ts`, `/src/renderer/ui/app/RenderEditorView.ts`, `/src/renderer/ui/app/AsyncEditorView.ts`, `/src/renderer/ui/app/PageContentView.ts` |
 | Board browser-session page renderer | `/src/renderer/ui/app/SessionWindowView.ts`, `/src/renderer/editors/browser/session/` |
 | Native dialog/popper hosts and shell-time registration | `/src/renderer/ui/dialogs/DialogsView.ts`, `/src/renderer/ui/dialogs/poppers/PoppersView.ts`, `/src/renderer/ui/dialogs/register-dialog-views.ts` |
-| Shared keyed dialog/popper slot lifecycle | `/src/renderer/ui/dialogs/ModelViewSlotHost.ts` |
+| Shared keyed dialog/popper slot lifecycle; a view that throws is removed, reported and its model closed | `/src/renderer/ui/dialogs/ModelViewSlotHost.ts` |
 | Native application popup-menu view | `/src/renderer/ui/dialogs/poppers/AppPopupMenuView.ts` |
-| Native sidebar/menu views (Menu Bar, panels, lists, pinned rail, and folder rows) | `/src/renderer/ui/sidebar/*View.ts` |
+| Native sidebar/menu views (Menu Bar, panels, lists, pinned rail); folder rows with their drag and drop | `/src/renderer/ui/sidebar/*View.ts`, `/src/renderer/ui/sidebar/folder-item-record.ts` |
 | Menu Bar folder presentation table and right-view adapters | `/src/renderer/ui/sidebar/menu-bar-folder-ui.ts`, `/src/renderer/ui/sidebar/MenuBarView.ts` |
 | Tools & Editors sidebar panel: Editors tree and Tools tabs, open-in-tab button | `/src/renderer/ui/sidebar/ToolsEditorsPanelView.ts` |
 | New-tab categorized editor popover | `/src/renderer/ui/tabs/EditorCategoriesPopoverView.ts` |

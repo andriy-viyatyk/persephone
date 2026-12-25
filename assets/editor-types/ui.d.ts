@@ -181,7 +181,7 @@ export interface IAlert {
     readonly message: string;
     /** Time when the alert was created, as milliseconds since Unix epoch. */
     readonly createdAt: number;
-    /** Whether this alert is drawn: the first three, plus a newest non-error toast behind them. */
+    /** Whether this alert is drawn: every transient one and the newest three that stay (errors and persistent ones). */
     readonly visible: boolean;
     /** Set for agents when the text is hidden (the toast of a private page of the user). */
     readonly hidden?: boolean;

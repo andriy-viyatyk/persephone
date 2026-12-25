@@ -229,6 +229,24 @@ written; the doc carries the research notes.
 
 ## Architecture Improvements
 
+### Follow-ups from EPIC-283 (keyboard, dropdowns, popovers)
+
+Details of the UI2 items: [10-uikit-shell.md](../reviews/code-review-2026-12-24/10-uikit-shell.md).
+
+- [ ] **UI2-3: split `PageTabView`** into tab menu, language button and drag; the view skips an equal projection, so typing no longer rebuilds the icons of the tab. Effort M.
+- [ ] **UI2-4: shared icon and row slots.** `iconContent(icon)` in `uikit/shared/slots.ts` for nine call sites and one `NodeSlot` for the pooled rows; then `uikit/` can join the strict
+  null checks (31 of 37 errors go). Effort S.
+- [ ] **UI2-5: say which props of a UIKit view can change.** One helper applies changed attributes on every update; the hand lists and the 24 empty `*_LEGACY_KEYS` arrays go. Effort M.
+- [ ] **Mouse only:** the segments of `Breadcrumb`, clickable `Tag`s, the rows of `CategoryList`, the MCP and Mneme indicators. They need a role, a tab stop and a key.
+- [ ] **Windows high contrast** (`forced-colors`) has no rule: a selected row is marked by its background only and probably looks like the others.
+- [ ] **"Hide status chrome while recording" is written twice** and puts the MCP indicator back to its old state even when the server started or stopped meanwhile
+  (`HeaderStatusIndicatorsView`).
+- [ ] **The focus color is weak in two themes:** `border.active` has a contrast below 3:1 in `solarized-light` (about 2 to 2.6) and in `default-dark` on light panels (2.9). A change of
+  the palette also changes the border of every focused field. (US-2624)
+- [ ] **Switching the tab with a key while the Menu Bar is open** moves the keyboard into the editor behind the bar, and Escape no longer closes the bar. (US-2626)
+- [ ] **A page focuses its editor 200 ms after it is shown,** which can take the focus from a menu or list that was opened in that time. (US-2621; see also "The three
+  focus-after-page-focus races")
+
 ### Follow-ups from EPIC-282 (catalogs)
 
 - [ ] **`runWorkingCopy` leaves Git processes on Windows when its limit ends it:** simple-git kills only the launcher. Use `processTree`, as

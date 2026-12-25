@@ -1,3 +1,20 @@
+## EPIC-283 — Keyboard, dropdowns, popovers (code review round two)
+
+Completed 2026-12-25. Roadmap item 1.10 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): UI2-1 and UI2-2 with UI2-B1 to B4 and B6 to B19. One stack knows every open
+dialog, menu, popover and the Menu Bar (`focus-restore.ts`): closing gives the caret back to where the user was typing, one Escape closes the innermost surface, and a held key stops with what it
+closed. `MenuToggle` makes a second click close a menu. `Select` and `MultiSelect` share `DropdownFieldView`: a list opens by click, typing or keys and not by focus, and the highlight is always a
+row that can be chosen; `Autocomplete` is deleted. Long dialogs scroll between a fixed title and fixed buttons, a dialog whose view fails is reported and removed, Cancel works during a rename.
+Checkboxes work with the keyboard, buttons show a focus ring, pasted text can be undone. The newest error is always drawn, fitted images and the Markdown minimap follow their page, Open Tabs marks the
+active page at once. Bridge 1.91.0 (disabled select options). Two messages in every pack. Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New
+and rewritten UI tests run by name; the full suite has not run on this code. [Epic doc](EPIC-283.md).
+
+- [x] US-2621: popovers, menus and the Menu Bar share one owner of open surfaces.
+- [x] US-2622: one dropdown field; `Autocomplete` is deleted.
+- [x] US-2623: dialogs stay usable: size, focus, failure, Cancel.
+- [x] US-2624: checkbox, buttons and text fields with the keyboard.
+- [x] US-2625: toasts, images and the Markdown minimap.
+- [x] US-2626: the lists of the Menu Bar stay current.
+
 ## EPIC-282 — Catalogs (code review round two)
 
 Completed 2026-12-25. Roadmap item 1.9 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): CAT2-2 and CAT2-4 with CAT2-B1 to B5, B7 to B9, B11 to B16 and the board

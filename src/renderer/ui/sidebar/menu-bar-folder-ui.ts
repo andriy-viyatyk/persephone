@@ -37,6 +37,7 @@ export interface MenuBarFolderUiContext {
     openFolderInTab: (folder: MenuFolder) => void;
     openFolderPathInTab: (folderPath: string | undefined) => void;
     clearRecentFiles: () => Promise<void>;
+    takeKeyboard: () => void;
 }
 
 export interface MenuBarRightViewHandle {
@@ -151,6 +152,7 @@ const libraryProps = (context: MenuBarFolderUiContext) => ({
     onClose: context.onClose,
     expandState: context.expandStateMap.get(scriptLibraryId),
     onExpandStateChange: (state: TreeProviderViewSavedState) => context.expandStateMap.set(scriptLibraryId, state),
+    onFolderLinked: context.takeKeyboard,
 });
 
 export const BUILTIN_FOLDER_UI: Record<BuiltinFolderId, FolderUiEntry> = {
@@ -212,12 +214,13 @@ export const BUILTIN_FOLDER_UI: Record<BuiltinFolderId, FolderUiEntry> = {
         },
         props: (context) => libraryProps(context),
         create: (props) => new ScriptLibraryPanelView(props as ReturnType<typeof libraryProps>) as VanillaView<unknown>,
+        // The panel builds, replaces and removes its tree while it lives: read the model on each call.
         capture: (view) => {
-            const model = (view as ScriptLibraryPanelView).model;
-            return model ? {
-                buildTree: () => { void model.buildTree(); },
-                showSearch: () => model.showSearch(),
-            } : {};
+            const library = view as ScriptLibraryPanelView;
+            return {
+                buildTree: () => { void library.model?.buildTree(); },
+                showSearch: () => library.model?.showSearch(),
+            };
         },
     },
 };

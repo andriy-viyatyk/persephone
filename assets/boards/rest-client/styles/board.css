@@ -2,9 +2,8 @@
  * Layout metrics: 24px controls, 2px gaps, dark header bands, 22px tree rows. */
 
 :root {
-    /* Theme-independent HTTP colors, copied from the app's universal colors
-       (src/renderer/theme/universal-colors.ts). They keep a method's or status's identity in
-       every theme, so they are not part of the --p-* theme contract. */
+    /* Theme-independent HTTP colors: a method's or status's identity stays the same in every theme, so these
+       are not part of the --p-* theme contract. */
     --method-get: dodgerblue;
     --method-post: mediumseagreen;
     --method-put: orange;

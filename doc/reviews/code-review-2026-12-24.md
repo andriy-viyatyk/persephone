@@ -5,7 +5,8 @@
 > [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md), 1.2 in
 > [EPIC-275](../epics/EPIC-275.md), 1.3 in [EPIC-276](../epics/EPIC-276.md), 1.4 in [EPIC-277](../epics/EPIC-277.md), 1.5 in
 > [EPIC-278](../epics/EPIC-278.md), 1.6 in [EPIC-279](../epics/EPIC-279.md), 1.7 in [EPIC-280](../epics/EPIC-280.md), 1.8 in
-> [EPIC-281](../epics/EPIC-281.md) and 1.9 in [EPIC-282](../epics/EPIC-282.md).
+> [EPIC-281](../epics/EPIC-281.md), 1.9 in [EPIC-282](../epics/EPIC-282.md) and 1.10 in
+> [EPIC-283](../epics/EPIC-283.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -137,7 +138,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
   B15, what EPIC-272 left, and the small items about the two boards. The small items about samples and `boards-assets` are in the backlog.
 - **1.9 Catalogs: done** in [EPIC-282](../epics/EPIC-282.md): CAT2-2 and CAT2-4, with CAT2-B1 to B5, B7 to B9 and B11 to B16, and the board side of
   CAT2-B10. Also two backlog rows about catalogs and the small items of the report that touch the same code; the others are in the backlog.
-- **1.10 Keyboard, dropdowns, popovers:** UI2-1 and UI2-2, with all UI2 bugs except B5.
+- **1.10 Keyboard, dropdowns, popovers: done** in [EPIC-283](../epics/EPIC-283.md): UI2-1 and UI2-2, with UI2-B1 to B4 and B6 to B19. Also the small items
+  of the report about submenus, `Select`, `Textarea`, the tab strip and dead code. UI2-3 to UI2-5 and the other small items are in the backlog.
 - **1.11 Scripts and automation:** SCR2-1, SCR2-3, AUT2-4, with the open SCR2 and AUT2 bugs (of SCR2-B7 the privacy part is done).
 - **1.12 Snip tool and launcher:** NAT-4 and NAT-5, with NAT-B21 to B24, B26 and B28 to B31.
 
@@ -264,10 +266,10 @@ in the order of section 5.
 | [EDT2-B5](code-review-2026-12-24/09-editors-tools.md) | Medium | Fixed (EPIC-277) | new | Dropping files on a folder in a Mneme tree fails with "could not list" |
 | [EDT2-B6](code-review-2026-12-24/09-editors-tools.md) | Medium | Fixed (EPIC-277) | older | Git Diff keeps showing the old "Staged" and "HEAD" text after stage or commit |
 | [EDT2-B7](code-review-2026-12-24/09-editors-tools.md) | Medium | Fixed (EPIC-277) | older | Picking a parent category in the link dialog creates a folder without a name |
-| [UI2-B1](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | A dialog taller than the window loses its title and its buttons |
-| [UI2-B2](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | Typing in a Select keeps the old highlight, so Enter picks another row or nothing |
-| [UI2-B3](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | Checkbox cannot be used with the keyboard and has no role |
-| [UI2-B4](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | With three errors on screen, the next error is not shown |
+| [UI2-B1](code-review-2026-12-24/10-uikit-shell.md) | Medium | Fixed (EPIC-283) | older | A dialog taller than the window loses its title and its buttons |
+| [UI2-B2](code-review-2026-12-24/10-uikit-shell.md) | Medium | Fixed (EPIC-283) | older | Typing in a Select keeps the old highlight, so Enter picks another row or nothing |
+| [UI2-B3](code-review-2026-12-24/10-uikit-shell.md) | Medium | Fixed (EPIC-283) | older | Checkbox cannot be used with the keyboard and has no role |
+| [UI2-B4](code-review-2026-12-24/10-uikit-shell.md) | Medium | Fixed (EPIC-283) | older | With three errors on screen, the next error is not shown |
 | [UI2-B5](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | Every encrypted file uses the same salt |
 | [NAV2-B2](code-review-2026-12-24/11-navigability.md) | Medium | Fixed (EPIC-270) | older | A locked or unreadable board variables file counts as an empty one |
 | [NAV2-B3](code-review-2026-12-24/11-navigability.md) | Medium | Fixed (EPIC-275) | older | A `!` in a folder or file name is taken for an archive entry in three places |
@@ -349,20 +351,20 @@ in the order of section 5.
 | [EDT2-B10](code-review-2026-12-24/09-editors-tools.md) | Low | Fixed (EPIC-277) | older | In a collection that was never saved, links cannot be dragged to a category |
 | [EDT2-B11](code-review-2026-12-24/09-editors-tools.md) | Low | Fixed (EPIC-277) | older | Two windows overwrite each other's folder view modes |
 | [EDT2-B12](code-review-2026-12-24/09-editors-tools.md) | Low | Fixed (EPIC-277) | older | Delete in a filtered tree also deletes selected rows that the filter hides |
-| [UI2-B6](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | The suggestion list of tag and category fields does not follow the highlight |
-| [UI2-B7](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | Shift+Tab leaves a dialog when the dialog itself has the focus |
-| [UI2-B8](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | Popovers and the Menu Bar do not give the keyboard back |
-| [UI2-B9](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | Most buttons show no keyboard focus |
-| [UI2-B10](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | A second click on a menu button opens the menu again |
-| [UI2-B11](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | The row tooltip opens over the context menu |
-| [UI2-B12](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | Dropdowns open again when the focus comes back by itself |
-| [UI2-B13](code-review-2026-12-24/10-uikit-shell.md) | Low | PLAUSIBLE | older | One dialog view that throws blocks all dialogs of the window |
-| [UI2-B14](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | An image does not fit again when its page changes size |
-| [UI2-B15](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | The Markdown minimap is a second copy of the document for the keyboard and screen readers |
-| [UI2-B16](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | Open Tabs in the Menu Bar keeps the old selection |
-| [UI2-B17](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | Ctrl+F does nothing in the Script Library right after a folder is linked |
-| [UI2-B18](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | new | Cancel does nothing while a rename or a new file is running |
-| [UI2-B19](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | Pasted text in a Textarea cannot be undone |
+| [UI2-B6](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | The suggestion list of tag and category fields does not follow the highlight |
+| [UI2-B7](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | Shift+Tab leaves a dialog when the dialog itself has the focus |
+| [UI2-B8](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | Popovers and the Menu Bar do not give the keyboard back |
+| [UI2-B9](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | Most buttons show no keyboard focus |
+| [UI2-B10](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | A second click on a menu button opens the menu again |
+| [UI2-B11](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | The row tooltip opens over the context menu |
+| [UI2-B12](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | Dropdowns open again when the focus comes back by itself |
+| [UI2-B13](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | One dialog view that throws blocks all dialogs of the window |
+| [UI2-B14](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | An image does not fit again when its page changes size |
+| [UI2-B15](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | The Markdown minimap is a second copy of the document for the keyboard and screen readers |
+| [UI2-B16](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | Open Tabs in the Menu Bar keeps the old selection |
+| [UI2-B17](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | Ctrl+F does nothing in the Script Library right after a folder is linked |
+| [UI2-B18](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | new | Cancel does nothing while a rename or a new file is running |
+| [UI2-B19](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | Pasted text in a Textarea cannot be undone |
 | [NAT-B27](code-review-2026-12-24/12-native-crates.md) | Low | Fixed (EPIC-273) | older | A root that disappears while Mneme runs is not watched again |
 | [NAT-B28](code-review-2026-12-24/12-native-crates.md) | Low | CONFIRMED | older | Search limits: many results or a filter over a very large root return an error |
 | [NAT-B29](code-review-2026-12-24/12-native-crates.md) | Low | CONFIRMED | older | A second save within the same second with the same size is not indexed |
@@ -421,8 +423,8 @@ in the order of section 5.
 | [EDT2-2](code-review-2026-12-24/09-editors-tools.md) | P2 | S | One kind of target path for a drop - **done (EPIC-277)** |
 | [EDT2-3](code-review-2026-12-24/09-editors-tools.md) | P2 | S | In a link tree, only a category is a directory - **done (EPIC-277)** |
 | [EDT2-4](code-review-2026-12-24/09-editors-tools.md) | P2 | S | Finish EDT-5: one projection in `TreeProviderViewModel` - **done (EPIC-277)** |
-| [UI2-1](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | Popovers and the Menu Bar join the overlay focus owner, and a popover knows its own anchor |
-| [UI2-2](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | One dropdown field for `Select` and `MultiSelect`; delete `Autocomplete` |
+| [UI2-1](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | Popovers and the Menu Bar join the overlay focus owner, and a popover knows its own anchor - **done (EPIC-283)** |
+| [UI2-2](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | One dropdown field for `Select` and `MultiSelect`; delete `Autocomplete` - **done (EPIC-283)** |
 | [UI2-3](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | Split `PageTabView` (UI-8, still valid) |
 | [NAV2-2](code-review-2026-12-24/11-navigability.md) | P2 | M | One record per URL scheme |
 | [NAV2-3](code-review-2026-12-24/11-navigability.md) | P2 | M | Split the five big architecture pages the way `boards.md` was split |

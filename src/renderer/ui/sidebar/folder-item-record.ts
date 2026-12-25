@@ -7,9 +7,7 @@ import {
     TraitTypeId,
 } from "../../core/traits";
 import { createIconElement } from "../../uikit/shared/slots";
-import { ListItemView } from "../../uikit/ListBox/ListItemView";
 import type { IListBoxItem, ListItemDragProps } from "../../uikit/ListBox/types";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { IconRef } from "../../uikit/shared/slots";
 import "./FolderItem.css";
 
@@ -19,7 +17,6 @@ export interface FolderItemProps {
     icon: IconRef;
     label: string;
     tooltip?: string;
-    onDoubleClick?: (folder: MenuFolder) => void;
     onSelectedIconClick?: (folder: MenuFolder, event: MouseEvent) => void;
     canDrag?: boolean;
     canDrop?: boolean;
@@ -140,38 +137,4 @@ export function createFolderItemRecord(
         folder: props.folder,
         tooltip: props.tooltip,
     };
-}
-
-export class FolderItemView extends VanillaView<FolderItemProps> {
-    private readonly dragState: FolderDragState = { dragEnterCount: 0 };
-    private readonly row: ListItemView;
-
-    public constructor(props: FolderItemProps) {
-        const record = createFolderItemRecord(props);
-        const row = new ListItemView({
-            ...record,
-            tooltip: record.tooltip,
-            selected: props.selected,
-            variant: "browse",
-            selectionStyle: "focus",
-        });
-        super(props, row.root);
-        this.row = row;
-    }
-
-    protected onMount(): void {
-        this.child(this.row).mount();
-        this.listen(this.root, "dblclick", () => this.props.onDoubleClick?.(this.props.folder));
-    }
-
-    protected onUpdate(props: FolderItemProps): void {
-        const record = createFolderItemRecord(props, this.dragState);
-        this.row.update({
-            ...record,
-            tooltip: record.tooltip,
-            selected: props.selected,
-            variant: "browse",
-            selectionStyle: "focus",
-        });
-    }
 }

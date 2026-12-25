@@ -47,7 +47,9 @@ export default [
             const browser = await ctx.openBrowser(ctx.httpUrl("/sample.txt?us2489-more"));
             pageId = browser.pageId;
             const moreButton = `[data-name="page-slot"][data-page-id=${JSON.stringify(pageId)}] [data-name="browser-toolbar-content"] [data-name="toolbar-more"]`;
-            await click(ctx, moreButton);
+            // The keyboard way: with the mouse, Escape returns to where the press came from.
+            await dom(ctx, `() => { document.querySelector(${JSON.stringify(moreButton)}).focus(); return true; }`);
+            await press(ctx, "Enter");
             await waitForMenuFocus(ctx);
             await press(ctx, "Escape");
             await waitForNoMenu(ctx);

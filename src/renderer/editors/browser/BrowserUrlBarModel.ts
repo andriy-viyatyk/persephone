@@ -10,6 +10,7 @@ import type { BrowserEditor } from "./BrowserEditor";
 import { TComponentState } from "../../core/state/state";
 import { getDefaultBrowserUrlBarState, type BrowserUrlBarState } from "./browser-state";
 import { stripUrlUserinfo } from "./url-display";
+import { isRestoringFocus } from "../../uikit/shared/focus-restore";
 
 /**
  * Manages URL bar input, suggestions dropdown, and search engine selection
@@ -231,8 +232,10 @@ export class BrowserUrlBarModel {
 
     handleUrlFocus = () => {
         this.focusScheduler?.(true);
+        // Focus given back by a closing menu is not a request for suggestions.
+        const restored = isRestoringFocus();
         this.state.update((s) => {
-            s.suggestionsOpen = true;
+            if (!restored) s.suggestionsOpen = true;
             s.userHasTyped = false;
             s.hoveredIndex = -1;
         });

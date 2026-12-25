@@ -2,7 +2,6 @@ import type { VirtualElement } from "@floating-ui/dom";
 import { MenuView } from "../../../uikit/Menu/MenuView";
 import type { MenuProps } from "../../../uikit/Menu/MenuModel";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
-import { overlayRegistry } from "../../../uikit/shared/overlayRegistry";
 import type { DialogViewProps } from "../../../api/dialogs/dialog-view-registry";
 import type { AppPopupMenuModel, AppPopupMenuState } from "../../../api/dialogs/showPopupMenu";
 
@@ -13,7 +12,6 @@ export class AppPopupMenuView extends VanillaView<DialogViewProps> {
     private readonly model: AppPopupMenuModel;
     private readonly menuView: MenuView;
     private readonly elementRef: VirtualElement;
-    private registeredRef: HTMLDivElement | null = null;
 
     public constructor(props: DialogViewProps) {
         const model = props.model as AppPopupMenuModel;
@@ -47,29 +45,15 @@ export class AppPopupMenuView extends VanillaView<DialogViewProps> {
         );
     }
 
-    private menuProps(state: AppPopupMenuPositionState): MenuProps & {
-        ref: (element: HTMLDivElement | null) => void;
-    } {
+    private menuProps(state: AppPopupMenuPositionState): MenuProps {
         return {
             name: "app-popup-menu",
             open: true,
             items: state.items,
             elementRef: this.elementRef,
+            anchor: this.model.anchor,
             offset: defaultOffset,
             onClose: () => { void this.model.close(); },
-            ref: this.setMenuRef,
         };
     }
-
-    // Callback ref: register the Popover's floated root with overlayRegistry so
-    // page-level Tooltips are suppressed while the menu is open. Tooltips inside
-    // this subtree (e.g. on menu items themselves) remain allowed via
-    // overlayRegistry.isSuppressed's `contains()` check.
-    private readonly setMenuRef = (el: HTMLDivElement | null): void => {
-        if (this.registeredRef) {
-            overlayRegistry.unregister(this.registeredRef);
-        }
-        this.registeredRef = el;
-        if (el) overlayRegistry.register(el);
-    };
 }

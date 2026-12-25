@@ -219,7 +219,17 @@ When the modal opens:
 - Tab / Shift+Tab cycle only within the modal
 - On close, return focus to the element that was focused before the modal opened (`DialogView` does this through `captureFocus`; do not add a copy)
 
-Does **not** apply to non-modal side panels or popovers that do not block background interaction.
+**Popovers and menus.** `shared/focus-restore.ts` keeps the one stack of open surfaces (dialogs, menus, popovers, the Menu
+Bar); it owns where the keyboard goes back and which surface takes Escape. A `PopoverView` joins by itself: give it
+`onClose` (without it, it never takes Escape) and, when it is placed at a point beside its button, `anchor`. Do not add a
+focus restore, an Escape listener or an `outsideClickIgnoreSelector` for the button. A button that opens a menu holds a
+`MenuToggle` (`Menu/MenuToggle.ts`), so a second press closes it; one that shows the app popup menu passes itself as
+`showAppPopupMenu`'s `anchor`. A field that opens something on focus skips it while `isRestoringFocus()`.
+
+One Escape closes one surface, the innermost: a dialog leaves the key to a closable surface above it, also one that never
+had the focus.
+
+The focus trap does **not** apply to non-modal side panels or popovers that do not block background interaction.
 
 ---
 
@@ -465,10 +475,9 @@ derived field or guard consulted there can therefore be computed from pre-write 
 failure is silent: the producer writes a plausible value that is one step stale.
 
 Compute from explicit values **before** the update and assign the result inside the producer; read
-the guards from the **draft**, which is the state being committed. `SelectModel.seedIndex` takes both
-the item array and the search text as parameters for exactly this reason — its first version read
-`loadedItems` from state, which is empty on the load path, so the highlight it exists to seed was
-silently never applied.
+the guards from the **draft**, which is the state being committed. `SelectModel.commitLoaded` derives
+the filtered rows from the arriving items and picks the highlight from them before the write: read from
+state on the load path, the rows are still empty and the highlight would silently never be applied.
 
 #### A state-driven model in a vanilla view
 
@@ -485,7 +494,7 @@ silently never applied.
 
 Two secondary signals point the same way. Write-site count: `Tree` has ~8 across three files, so a
 funnel that makes `grep "state.update"` return exactly one hit buys a checkable convention;
-`MultiListBox` has two two-line setters in one file and the convention would be pure ceremony (its
+`MultiListBox` has two small setters in one file and the convention would be pure ceremony (its
 acceptance criteria assert **2**, not 0, so a later reader does not "fix" it into a funnel). And
 `bind` filters through `compareSelection`, so a no-op write costs nothing, where `mutate()` runs the
 full consequence regardless.
@@ -544,9 +553,7 @@ one `onUpdate`, so one write means one push carrying both, and it chooses `scrol
 correctly. Two writes give the second push `contentChanged === false` and it picks `scrollToRow`.
 That survives by accident while the grid is still unmeasured — the engine's pending slot catches it —
 and stops surviving the moment the row set changes on a measured grid. `SelectModel.commitLoaded`
-assigns the seeded `activeIndex` in the same `state.update` as `loadedItems` for this reason, and
-`openInto`/`closeInto` exist so a caller that must produce one write can compose draft mutators
-instead of calling two setters.
+assigns `activeIndex` in the same `state.update` as `loadedItems` for this reason.
 
 Pooled virtual-row native-slot ownership and its enforcement contract are documented in
 `uikit/shared/pooled-row-host.ts`.
@@ -573,13 +580,13 @@ Pooled virtual-row native-slot ownership and its enforcement contract are docume
   a menu's output; `SelectView` pushes typed `ListBoxProps`, because `items`, `emptyMessage`,
   `rowHeight` and the filter can all move with no state write.
 - **A `contentView` whose content is more than one sibling must *adopt* the host as its root**
-  (`super(props, host)`), not wrap it. `MenuContentView` and `AutocompleteContentView` both do.
+  (`super(props, host)`), not wrap it. `MenuContentView` does.
   A real wrapper element becomes the popover's sole flex item, moving the `overflow`/shrink
   semantics down a level; a `display: contents` wrapper preserves layout but stops the children being
   *direct* children of `.popover-shell`, which a `:scope >` query and an agent reading the tree can
   both see. Adoption means the factory appends nothing — the view's own appends land on the host —
   so **the two factory shapes look different on purpose**: `SelectView`'s must `host.append` because
-  a `ListBoxView` builds its own detached root, and `AutocompleteView`'s must not. The price of
+  a `ListBoxView` builds its own detached root, and `MenuContentView`'s must not. The price of
   adoption is three writes the content view may never make on `this.root`, because
   `PopoverFloatingView` reasserts them on every update and wins silently: `dataset.type`, any
   `className` assignment, and `replaceChildren` (the resize handle is appended to that same root
@@ -689,6 +696,15 @@ rules are visible together.
 
 ---
 
+## Dropdowns
+
+- **The user opens a list**: a click, typing, the arrow keys, Enter or Space. Focus alone opens nothing, so a restored focus
+  or a rebuild cannot reopen it. `Select` and `MultiSelect` share that rule in `shared/dropdown-field.ts`; `PathInput` is a
+  text field and leaves Enter and Escape on a closed field to its host.
+- A caller that wants the list open calls the model's `openList()`.
+- After the query changes, the highlight comes from `highlightAfterQuery`; whether a row can be highlighted or chosen comes
+  from `canChooseRow` (`shared/list-navigation.ts`).
+
 ## Naming conventions
 
 ### Prop names
@@ -730,8 +746,8 @@ owner relationship.
 selector from the component's own `[data-type]` root is the rule, and it silently cannot work for
 DOM the component renders into `#persephone-overlay-layer` — a popover's contents are not
 descendants of the component root. Give that element its own `data-type` and select on it
-unqualified. `[data-type="popover-resize-handle"]` and `[data-type="autocomplete-header"]` are the
-two instances. Do not reach for `[data-type="popover"] > [data-part="…"]` (it claims every other
+unqualified. `[data-type="popover-resize-handle"]` is one
+instance. Do not reach for `[data-type="popover"] > [data-part="…"]` (it claims every other
 component's popover) or for `data-name` (which
 [ui-element-contract.md](../../../doc/architecture/ui-element-contract.md) reserves as an addressing
 handle, never a styling hook).
@@ -782,6 +798,10 @@ Never hardcode pixel values that exist in the token scale.
 - Use semantic HTML elements: `<button>` not `<div>` for clickable things, `<input>` for text input, etc.
 - Forward `aria-*` and `role` props to the underlying element via `...rest`
 - Never suppress the browser focus ring without providing an alternative focus indicator
+- A control is reachable and operable with the keyboard. A custom control sets `role`, the matching `aria-*` state and
+  `tabIndex`, and handles its keys (`CheckboxView`: Space)
+- The focus ring is one `:focus-visible` rule in the control's stylesheet: an `outline` from a theme token, so it changes
+  no size. Draw it inside the edge (negative `outline-offset`) when a container could cut it
 
 ---
 

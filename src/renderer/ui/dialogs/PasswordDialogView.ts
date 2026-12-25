@@ -132,6 +132,7 @@ export class PasswordDialogView extends VanillaView<DialogViewProps> {
             this.errorElement = undefined;
             return;
         }
+        const created = !this.errorElement;
         if (!this.errorElement) {
             this.errorElement = createTextElement(error, { color: "error", size: "sm" });
             this.bodyPanel.append(this.errorElement);
@@ -141,5 +142,7 @@ export class PasswordDialogView extends VanillaView<DialogViewProps> {
             : error === "password-mismatch"
                 ? t("dialogs.passwordMismatch")
                 : error;
+        // In a small window the body scrolls and the new line can be below the visible part.
+        if (created) this.errorElement.scrollIntoView({ block: "nearest" });
     }
 }

@@ -139,6 +139,44 @@ export default [
         });
     }),
 
+    test("US-2622 toolbar: a disabled select option cannot be chosen", async (ctx) => {
+        await withBoard(ctx, async (editor) => {
+            const press = (key) => ctx.call("window.screen.pressKey", [key]);
+            const option = (label) => host(ctx, `() => {
+                const found = Array.from(document.querySelectorAll('[role="option"]'))
+                    .find((element) => element.checkVisibility({ checkVisibilityCSS: true }) && element.textContent.trim() === "${label}");
+                found?.setAttribute("data-test-option", "${label}");
+                return found ? { active: found.hasAttribute("data-active"), disabled: found.hasAttribute("data-disabled")
+                    || found.getAttribute("aria-disabled") === "true" } : null;
+            }`);
+            const open = () => host(ctx, `() => document.querySelector('${control("view")}')?.querySelector('[data-type="select"]')?.dataset.state
+                ?? document.querySelector('${control("view")}')?.dataset.state`);
+            const waitForActive = (label) => ctx.waitFor(() => option(label), (row) => row?.active === true,
+                { timeout: 5000, message: `${label} is not highlighted` });
+
+            await click(ctx, inputOf("view"));
+            await ctx.waitFor(() => option("Gone"), Boolean);
+            await waitForActive("All");
+            // A pointer refuses a disabled row, so the event is sent to it.
+            await host(ctx, `() => document.querySelector('[data-test-option="Gone"]').dispatchEvent(new MouseEvent("mouseenter"))`);
+            ctx.expect((await option("Gone")).active).toBe(false);
+            ctx.expect((await option("Gone")).disabled).toBe(true);
+            await ctx.call("window.screen.click", ['[data-test-option="Gone"]', { force: true }]);
+            ctx.expect(await open()).toBe("open");
+            await press("ArrowUp");
+            await waitForActive("All");
+            await press("Home");
+            await waitForActive("All");
+            await press("o");
+            await waitForActive("Open");
+            await press("ArrowUp");
+            await waitForActive("Open");
+            ctx.expect(await events(editor)).toEqual([]);
+            await press("Enter");
+            await waitForEvent(ctx, editor, "view", "open");
+        });
+    }),
+
     test("toolbar: set() shows the declared values again", async (ctx) => {
         await withBoard(ctx, async (editor) => {
             await chooseValues(ctx, editor);

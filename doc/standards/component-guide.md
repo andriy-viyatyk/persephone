@@ -55,7 +55,8 @@ Open URL dialog: `api/dialogs/OpenUrlDialog.ts`, `ui/dialogs/OpenUrlDialogView.t
    `onMount()`. Bind state there; update the body views and call `frame.setButtons()` when a label or
    `disabled` changes. The frame owns the footer, the close button, Escape, Enter and first focus: do not
    write them by hand. Give each input and button a `name`, and import the stylesheet of a component whose
-   view does not do it.
+   view does not do it. The frame
+   scrolls `body` when the window is small; a button row inside `body` gets `data-part="dialog-actions"`.
 
 3. **Focus and keys.** Mark the safe button with `cancel: true`: it gets the first focus unless you name
    another with `initialFocus` (the example focuses its textarea). Without either, no button is focused.
@@ -66,7 +67,8 @@ Open URL dialog: `api/dialogs/OpenUrlDialog.ts`, `ui/dialogs/OpenUrlDialogView.t
    `ui/dialogs/register-dialog-views.ts`. A dialog that belongs to a lazily loaded editor calls
    `registerDialogView` in its own model module, so it stays in the editor's chunk
    (`editors/link-editor/EditLinkDialog.ts`). **A missing registration passes typecheck and lint:** opening the
-   dialog throws "No native dialog view registered", and its promise never settles.
+   dialog shows a "could not be shown" toast and its
+   promise resolves `undefined`, as after Escape. The same when the view throws.
 
 5. **Agent view.** Add an adapter in `scripting/ai-vision/dialogs/` (descriptor, `title`, `buttons`,
    `click`, `cancel`) and its row in `adapterFactories` in `scripting/ai-vision/dialogs/index.ts`. A
@@ -107,7 +109,7 @@ prevents the browser default and invokes `onEscape`, while other keys only reach
 A dialog on `DialogFrameView` passes `onSubmit` for Enter; dialogs embedding Monaco may keep
 their own keyboard boundary when the generic contract would interfere with editor handling.
 
-Dialogs and menus give focus back themselves through `captureFocus()` in
+Dialogs, menus, popovers and the Menu Bar give focus back themselves through `captureFocus()` in
 [`uikit/shared/focus-restore.ts`](../../src/renderer/uikit/shared/focus-restore.ts); callers keep no copy. A new
 surface that takes the focus uses `captureFocus()`; any other restore calls `restoreFocus()` instead of
 `element.focus()`. This marks the synchronous `focusin` event as

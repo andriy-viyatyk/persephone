@@ -85,6 +85,8 @@ setUikitText({
     collapse: t("uikit.collapse"),
     expand: t("uikit.expand"),
     resetZoom: t("uikit.resetZoom"),
+    // The view fills the placeholder.
+    waitingNotifications: t("uikit.waitingNotifications", { count: "{count}" }),
     noRows: t("uikit.noRows"),
     noResults: t("uikit.noResults"),
     noItems: t("uikit.noItems"),

@@ -233,7 +233,9 @@ export class PageTabsView extends VanillaView<object> {
     private handleWheel(event: WheelEvent): void {
         if (this.wrapper.scrollWidth <= this.wrapper.clientWidth) return;
         event.preventDefault();
-        this.wrapper.scrollLeft += event.deltaY;
+        // A touchpad swipe, and Shift + wheel on some systems, arrive on deltaX.
+        const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+        this.wrapper.scrollLeft += sideways ? event.deltaX : event.deltaY;
     }
 
     private checkScrollButtons(): void {
@@ -362,13 +364,21 @@ export class PageTabsView extends VanillaView<object> {
         });
     }
 
+    private closeCategoryPopover(): void {
+        const popover = this.categoryPopover;
+        if (!popover) return;
+        this.categoryPopover = undefined;
+        this.releaseChild(popover);
+        popover.root.remove();
+    }
+
     private openCategoryPopover(anchor: HTMLElement): void {
-        if (this.categoryPopover) this.releaseChild(this.categoryPopover);
+        if (this.categoryPopover) {
+            this.closeCategoryPopover();
+            return;
+        }
         const close = (): void => {
-            if (this.categoryPopover !== popover) return;
-            this.releaseChild(popover);
-            popover.root.remove();
-            this.categoryPopover = undefined;
+            if (this.categoryPopover === popover) this.closeCategoryPopover();
         };
         const popover = new PopoverView({
             name: "editor-categories-popover",

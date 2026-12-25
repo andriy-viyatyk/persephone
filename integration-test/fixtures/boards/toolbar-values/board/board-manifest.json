@@ -18,5 +18,15 @@
     "geolocation": false,
     "notifications": false,
     "themes": false
-  }
+  },
+  "settings": [
+    {
+      "id": "choices",
+      "type": "string",
+      "format": "multiselect",
+      "default": "",
+      "options": ["Alpha", "Beta", "Gamma"],
+      "label": "Choices"
+    }
+  ]
 }

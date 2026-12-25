@@ -58,6 +58,8 @@ Panel element names are `annotation-tool-pencil`, `annotation-tool-line`, `annot
 ## Viewing and transfer
 
 Zoom with the mouse wheel or zoom actions, pan with any mouse button, and reset to fit-to-window.
+A fitted image is fitted again when the window, split or side panel changes size; an image you have
+zoomed or moved keeps its zoom.
 Hold **Ctrl** (or **Cmd** on macOS) to show the annotation panel and draw. Choose Pencil, Line,
 Arrow, Rectangle, or Highlighter, then choose one of the black, white, red, orange, yellow, green,
 blue, or purple inks. Stroke widths are Thin, Medium, and Thick. Your last tool, color, and width are

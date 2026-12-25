@@ -55,7 +55,6 @@ class DownloadsPopupModel extends TPopperModel<DownloadsPopupState, void> {
 // =============================================================================
 
 const downloadsPopupId = Symbol("DownloadsPopup");
-const ignoreSelector = "[data-downloads-button]";
 const popupOffset: [number, number] = [0, 4];
 
 interface DownloadItemResources {
@@ -363,7 +362,6 @@ class DownloadsPopupView extends VanillaView<DialogViewProps> {
             name: "downloads-popup",
             open: true,
             ...this.model.position,
-            outsideClickIgnoreSelector: ignoreSelector,
             onClose: () => { void this.model.close(); },
             contentView: (host) => new DownloadsPopupContentView(host, this.model.privateOwnerId),
         }));

@@ -1,5 +1,5 @@
 import { toggleAttr } from "../shared/dom-props";
-import { captureFocus } from "../shared/focus-restore";
+import { overlayRegistry } from "../shared/overlayRegistry";
 import { createComponentModelDriver } from "../../core/state/model";
 import { CheckIcon, ChevronRightIcon } from "../../theme/icons";
 import { InputView } from "../Input/InputView";
@@ -84,10 +84,11 @@ class MenuContentView extends VanillaView<MenuModel> {
         this.submenuSwap = new SubtreeSwap(this.root);
         this.own(() => this.submenuSwap?.dispose());
         this.own(() => this.keyedList?.dispose());
-        // After the submenu's disposer: a submenu releases before its parent, so focus walks down to the start.
-        const focus = captureFocus({ root: this.root });
-        this.own(() => focus.release());
+        // Page tooltips stay behind the menu.
+        overlayRegistry.register(this.root);
+        this.own(() => overlayRegistry.unregister(this.root));
         this.model.setListRef(this.listRoot);
+        this.model.setRowLocator((id) => this.keyedList?.get(id));
         this.syncStructure();
         this.bind(
             this.model.state,
@@ -103,6 +104,7 @@ class MenuContentView extends VanillaView<MenuModel> {
 
     protected onDispose(): void {
         this.model.setListRef(null);
+        this.model.setRowLocator(undefined);
         this.model.setSearchInputRef(null);
     }
 
@@ -246,11 +248,6 @@ class MenuContentView extends VanillaView<MenuModel> {
     private removeRow(row: HTMLDivElement): void {
         const parts = this.rows.get(row);
         parts?.iconCleanup?.();
-        if (parts) {
-            row.removeEventListener("mouseenter", parts.onMouseEnter);
-            row.removeEventListener("mouseleave", parts.onMouseLeave);
-            row.removeEventListener("click", parts.onClick);
-        }
         row.remove();
         this.rows.delete(row);
     }
@@ -293,6 +290,8 @@ class MenuContentView extends VanillaView<MenuModel> {
             placement: "right-start",
             offset: [0, 2],
             onClose: this.model.onSubMenuClose,
+            highlightFirst: this.model.state.get().subMenuByKey,
+            onBack: this.model.onSubMenuBack,
         };
     }
 }
@@ -330,12 +329,13 @@ export class MenuView extends VanillaView<MenuProps & { onFloatingRoot?: (root: 
     }
 
     private popoverProps(props: MenuProps & { onFloatingRoot?: (root: HTMLDivElement | null) => void }): PopoverViewProps {
-        const { items: _items, onClose: _onClose, onFloatingRoot, open, ...positionProps } = props;
+        const { items: _items, onClose: _onClose, highlightFirst: _highlightFirst, onBack: _onBack, onFloatingRoot, open, ...positionProps } = props;
         const showSearch = props.items.length > 20;
         return {
             ...positionProps,
             onFloatingRoot,
             open,
+            takesFocus: true,
             onClose: this.driver.model.onPopoverClose,
             onKeyDown: showSearch
                 ? undefined

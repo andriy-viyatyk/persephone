@@ -116,6 +116,11 @@ repeats nothing. A confirmation starts on **Cancel** or **No**, **Unsaved Change
 back/forward buttons do nothing while a dialog is open; F12 and zoom still work.
 
 When a dialog or menu closes, the keyboard goes back to where it was before, unless you have moved it somewhere else.
+While a menu, popup or dropdown list is open over a dialog, Escape closes that first.
+
+A dialog that is taller than the window keeps its title and buttons in view, and its content scrolls.
+While a rename or a new file or folder is being created, only the confirm button waits: **Cancel** and
+Escape still close the dialog.
 
 ## Application dialogs
 

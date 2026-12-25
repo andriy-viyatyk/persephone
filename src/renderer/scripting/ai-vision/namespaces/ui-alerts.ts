@@ -19,7 +19,7 @@ const CLOSE_ARGUMENTS = [
 ] as const;
 
 const ALERTS_MEMBERS: readonly IAiMember[] = [
-    { name: "list", kind: "method", signature: "list()", summary: "Every held toast in insertion order with createdAt and visible.", help: "visible is true for the drawn toasts: the first three, plus a newest non-error toast behind them." },
+    { name: "list", kind: "method", signature: "list()", summary: "Every held toast in insertion order with createdAt and visible.", help: "visible is true for the drawn toasts: every transient one and the newest three that stay (errors and persistent ones)." },
     { name: "count", kind: "method", signature: "count(type?: 'info' | 'success' | 'warning' | 'error')", summary: "Count held toasts, optionally by severity; count(\"error\") checks for failures." },
     { name: "close", kind: "method", signature: "close(key)", summary: "Dismiss one toast; settles its ui.notify() promise." },
     { name: "closeAll", kind: "method", signature: "closeAll(type?)", summary: "Dismiss all held toasts, optionally by severity." },

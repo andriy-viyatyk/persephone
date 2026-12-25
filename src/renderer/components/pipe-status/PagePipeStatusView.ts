@@ -104,7 +104,6 @@ export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
             "data-type": "page-pipe-status-popover",
             "data-page-id": this.props.page.id,
             elementRef: this.trigger,
-            outsideClickIgnoreSelector: `[data-id="${this.trigger.dataset.id}"]`,
             placement: "top-end",
             offset: [0, 4],
             onClose: () => {

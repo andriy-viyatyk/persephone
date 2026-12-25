@@ -58,6 +58,14 @@ const DIALOG_LEGACY_KEYS = [] as const satisfies readonly (keyof DialogContentPr
 
 
 
+/** The part of a dialog that scrolls when the dialog is taller than the window. */
+export function createDialogScrollBody(nodes: Node[]): HTMLDivElement {
+    const body = document.createElement("div");
+    body.dataset.part = "scroll-body";
+    body.append(...nodes);
+    return body;
+}
+
 export class DialogContentView extends VanillaView<DialogContentProps> {
     private readonly restPropsState: RestPropsState = createRestPropsState();
     private header: HTMLDivElement | undefined;
@@ -147,7 +155,9 @@ export class DialogContentView extends VanillaView<DialogContentProps> {
         for (const [prop, cssProperty] of SIZING) {
             const value = props[prop];
             if (value === undefined) this.root.style.removeProperty(cssProperty);
-            else this.root.style.setProperty(cssProperty, cssLength(value));
+            // An inline minimum wins over the window; clamp it, so a narrow window keeps the whole dialog.
+            else this.root.style.setProperty(cssProperty,
+                prop === "minWidth" ? `min(${cssLength(value)}, calc(100% - 2px))` : cssLength(value));
         }
     }
 

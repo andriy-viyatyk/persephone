@@ -34,8 +34,6 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
     private floating: Node | undefined;
     private zoomIndicator: HTMLDivElement | undefined;
     private currentSrc: string;
-    private live = true;
-    private visibilityReconcilePending = false;
 
     public constructor(props: ImageViewportProps) {
         super(props);
@@ -76,11 +74,14 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
         this.listen(this.root, "keydown", this.onKeyDown);
         this.listen(this.image, "load", this.onImageLoad);
         this.listen(this.zoomIndicator, "click", this.onResetView);
-        this.listen(window, "resize", this.onResize);
         // Add wheel listener with passive: false to allow preventDefault
         this.listen(this.root, "wheel", this.onWheel, { passive: false });
 
         this.driver.mount();
+        // Window, split, side panel and hidden-to-visible changes all change the root's size.
+        const sizeObserver = new ResizeObserver(this.onResize);
+        sizeObserver.observe(this.root);
+        this.own(() => sizeObserver.disconnect());
         this.image.src = this.props.src;
         // The `load` listener above is attached BEFORE `src` is assigned, which is what actually
         // retired the old 50 ms re-check. This stays only as a guard for a genuinely missed event,
@@ -89,7 +90,6 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
         if (this.image.complete && this.root.clientWidth > 0) this.onImageLoad();
         this.bind(this.driver.model.state, (state) => state, (state) => {
             this.applyState(state);
-            this.queueVisibilityReconcile();
         });
     }
 
@@ -111,7 +111,6 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
     }
 
     protected onDispose(): void {
-        this.live = false;
         this.image = undefined;
         this.imageContainer = undefined;
         this.zoomIndicator = undefined;
@@ -133,6 +132,8 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
         if (this.floating?.contains(event.target as Node)) return;
         event.preventDefault();
         event.stopPropagation();
+        // A sideways swipe is not a zoom.
+        if (event.deltaY === 0 || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
         this.driver.model.zoomAtWheel(
             event.deltaY,
             event.clientX,
@@ -215,15 +216,7 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
     };
 
     private readonly onResize = (): void => {
-        const visibilityBounds = this.getContainerBounds();
-        if (!this.driver.model.isContainerVisible(visibilityBounds)) return;
-        const imageDimensions = this.getImageDimensions();
-        const calculationBounds = imageDimensions.width ? this.getContainerBounds() : undefined;
-        this.driver.model.handleResize(
-            visibilityBounds,
-            calculationBounds,
-            imageDimensions,
-        );
+        this.driver.model.handleResize(this.getContainerBounds(), this.getImageDimensions());
     };
 
     public copyToClipboard = async (): Promise<void> => {
@@ -282,32 +275,5 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
         this.floating = this.props.floating;
         if (this.overlay) this.imageContainer.append(this.overlay);
         if (this.floating) this.root.append(this.floating);
-    }
-
-    private queueVisibilityReconcile(): void {
-        if (this.visibilityReconcilePending || !this.live) return;
-        this.visibilityReconcilePending = true;
-        queueMicrotask(() => {
-            this.visibilityReconcilePending = false;
-            if (!this.live) return;
-            const model = this.driver.model;
-            const state = model.state.get();
-            if (
-                state.scale === state.fitScale &&
-                model.isContainerVisible(this.getContainerBounds())
-            ) {
-                const imageDimensions = this.getImageDimensions();
-                const currentFitScale = model.calculateFitScale(
-                    imageDimensions.width ? this.getContainerBounds() : undefined,
-                    imageDimensions,
-                );
-                if (Math.abs(currentFitScale - state.fitScale) > 0.001) {
-                    model.resetView(
-                        imageDimensions.width ? this.getContainerBounds() : undefined,
-                        imageDimensions,
-                    );
-                }
-            }
-        });
     }
 }

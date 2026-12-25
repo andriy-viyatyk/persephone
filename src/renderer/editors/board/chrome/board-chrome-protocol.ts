@@ -185,7 +185,8 @@ export function normalizeToolbarControl(
             return undefined;
         }
         const labelled = options.flatMap((option) => option.label === undefined
-            ? [] : [{ value: option.value, label: option.label }]);
+            ? [] : [{ value: option.value, label: option.label,
+                    ...(option.disabled !== undefined ? { disabled: option.disabled } : {}) }]);
         if (labelled.length !== options.length) {
             warning(`Ignored board toolbar select options without a label on "${id}".`);
         }

@@ -121,6 +121,13 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     /** The data rows of the last Apply, after conversion. */
     private writtenRows = [] as any[];
 
+    /** Close, unless an edit would be lost or another popper is open above. */
+    closeIfUnchanged = () => {
+        if (visiblePoppers().length === 1 && !this.state.get().changed) {
+            this.close(undefined);
+        }
+    };
+
     prepareEditColumns = () => {
         const columns = this.gridModel?.getColumns() ?? [];
         this.rows = columns.map((col) => ({
@@ -588,11 +595,7 @@ class ColumnsOptionsView extends VanillaView<DialogViewProps> {
             // this popover; a click on an option is not a click outside Edit Columns.
             outsideClickIgnoreSelector: ".avg-popover",
             ...(this.model.pageId != null ? { "data-page-id": this.model.pageId } : {}),
-            onClose: () => {
-                if (visiblePoppers().length === 1 && !this.model.state.get().changed) {
-                    this.model.close(undefined);
-                }
-            },
+            onClose: this.model.closeIfUnchanged,
             contentView: (host) => new ColumnsOptionsContentView(host, this.model),
         } satisfies PopoverViewProps));
         popoverView.mount();
@@ -608,6 +611,12 @@ export const showColumnsOptions = async (
     onUpdateRows: (updateFunc: (rows: any[]) => any[]) => void,
     pageId?: string,
 ) => {
+    // A second press on the button. With unsaved changes the popover stays, and no second one opens.
+    const open = visiblePoppers().find((popper) => popper.viewId === showColumnsOptionsId);
+    if (open) {
+        (open.model as ColumnsOptionsModel).closeIfUnchanged();
+        return;
+    }
     const model = new ColumnsOptionsModel(
         new TComponentState(defaultColumnsOptionsState)
     );

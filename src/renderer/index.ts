@@ -41,9 +41,6 @@ export function mount(container: HTMLElement): () => void {
     progress.mount();
     const releaseDialogWatch = dialogsState.subscribe(() => progress.update({ dialogOpen: isModalOpen() }));
 
-    // `AlertsBar` is already a native face over `AlertsBarView`.
-    // mounting a wrapper would create an unnecessary framework root purely to wrap a vanilla view — the one thing D9 exists to remove.
-    // The startup path creates no extra framework root.
     const alerts = new AlertsBarView({});
     container.append(alerts.root);
     alerts.mount();

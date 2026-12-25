@@ -18,6 +18,7 @@ import { buildRootsTree, type RootsTreeNode } from "../../components/roots-tree-
 import { pages } from "../../api/pages";
 import { InputView } from "../../uikit/Input/InputView";
 import { ButtonView } from "../../uikit/Button/ButtonView";
+import { highlightAfterQuery } from "../../uikit/shared/list-navigation";
 import "./EditorCategoriesPopoverView.css";
 
 const MIN_WIDTH = 280;
@@ -74,7 +75,17 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
         this.query = value;
         this.filterView?.update(this.filterProps());
         this.renderList();
+        this.setActiveRow(highlightAfterQuery(this.rows().length, () => false));
     };
+
+    private rows(): HTMLButtonElement[] {
+        return Array.from(this.root.querySelectorAll<HTMLButtonElement>("[data-part=row]"));
+    }
+
+    private setActiveRow(index: number | null): void {
+        this.activeIndex = index ?? -1;
+        this.rows().forEach((row, at) => row.toggleAttribute("data-active", at === this.activeIndex));
+    }
 
     private filterProps(): ConstructorParameters<typeof InputView>[0] {
         return {
@@ -138,6 +149,7 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
     };
 
     private renderList(): void {
+        this.activeIndex = -1; // the rows are new
         if (this.list) this.releaseChild(this.list);
         this.list?.root.remove();
         const eligible = getCreatableItems(settings.get("browser-profiles")).map((item) => ({
@@ -202,14 +214,14 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
     private readonly onKeyDown = (event: KeyboardEvent): void => {
         if (event.key === "Escape") { event.preventDefault(); this.props.onClose(); return; }
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            const rows = Array.from(this.root.querySelectorAll<HTMLButtonElement>("[data-part=row]"));
+            const rows = this.rows();
             if (!rows.length) return;
             event.preventDefault();
-            this.activeIndex = this.activeIndex < 0
+            const next = this.activeIndex < 0
                 ? event.key === "ArrowDown" ? 0 : rows.length - 1
                 : (this.activeIndex + (event.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
-            rows[this.activeIndex].focus();
-            rows.forEach((row, index) => row.toggleAttribute("data-active", index === this.activeIndex));
+            rows[next].focus();
+            this.setActiveRow(next);
         } else if (isDialogSubmitKey(event)) {
             const active = this.root.querySelector<HTMLButtonElement>("[data-part=row][data-active]")
                 ?? this.root.querySelector<HTMLButtonElement>("[data-part=row]");

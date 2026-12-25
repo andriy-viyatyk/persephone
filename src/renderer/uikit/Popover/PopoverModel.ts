@@ -34,8 +34,15 @@ export interface PopoverOwnProps extends PopoverPosition {
     name?: string;
     /** Whether the popover is rendered. When false, no DOM is mounted. */
     open: boolean;
-    /** Called on click-outside or Escape. */
+    /** Called on click-outside or Escape. Without it the popover never takes Escape. */
     onClose?: () => void;
+    /**
+     * The button that opened the popover, when `elementRef` is not that element. A press inside it is not an
+     * outside click, and closing gives the focus back past that press.
+     */
+    anchor?: Element;
+    /** The popover takes the keyboard as it opens. Default: it has it once the focus moves into it. */
+    takesFocus?: boolean;
     onKeyDown?: (event: KeyboardEvent) => void;
     /** Caller-set max-height override. The component also auto-caps to viewport. */
     maxHeight?: number | string;

@@ -7,6 +7,7 @@ import { toClipboard } from "../clipboard";
 import type { DialogRaiser } from "./agent-visibility";
 import { api } from "../../../ipc/renderer/api";
 import { t } from "../../../shared/i18n/t";
+import { LatestRequest } from "../../core/utils/latest-request";
 
 const defaultAppPopupMenuState = {
     x: 0,
@@ -19,6 +20,9 @@ const defaultAppPopupMenuState = {
 export type AppPopupMenuState = typeof defaultAppPopupMenuState;
 
 export class AppPopupMenuModel extends TPopperModel<AppPopupMenuState, void> {
+    /** The button that opened the menu; a context menu has none. */
+    anchor: Element | undefined;
+
     addDefaultMenus = async () => {
         if (this.state.get().skipDefaults) return;
         const savedSelection = window.getSelection();
@@ -138,6 +142,8 @@ export interface ShowAppPopupMenuOptions {
     isCurrent?: () => boolean;
     /** The page whose content the items show; default: the page in front. */
     raiser?: DialogRaiser;
+    /** The button that shows this menu: a second press on it closes the menu. */
+    anchor?: Element;
 }
 
 /** Close any currently open app popup menu. */
@@ -178,6 +184,9 @@ export function getVisibleAppPopupMenu(): IPopperViewData | undefined {
     return visiblePoppers().find(({ viewId }) => viewId === showAppPopupMenuId);
 }
 
+/** A second call supersedes one that still waits for the clipboard. */
+const popupRequest = new LatestRequest();
+
 export const showAppPopupMenu = async (
     x: number,
     y: number,
@@ -187,7 +196,11 @@ export const showAppPopupMenu = async (
     // Close any existing popup menu before showing a new one.
     // This handles cases where the close-on-click-outside doesn't fire
     // (e.g. right-click inside a webview goes through IPC, not DOM).
+    const open = getVisibleAppPopupMenu()?.model as AppPopupMenuModel | undefined;
+    const sameButton = options?.anchor !== undefined && open?.anchor === options.anchor;
     closePopper(showAppPopupMenuId);
+    popupRequest.cancel();
+    if (sameButton) return;
 
     const state = new TComponentState(defaultAppPopupMenuState);
     state.update((s) => {
@@ -198,14 +211,16 @@ export const showAppPopupMenu = async (
         s.skipDefaults = options?.skipDefaults || false;
     });
     const model = new AppPopupMenuModel(state);
-    await model.addDefaultMenus();
-    if (options?.isCurrent && !options.isCurrent()) return;
-    if (!model.state.get().items.length) {
-        return;
-    }
-    await showPopper<void>({
-        viewId: showAppPopupMenuId,
-        model,
-        raiser: options?.raiser,
+    model.anchor = options?.anchor;
+    let shown: Promise<unknown> | undefined;
+    await popupRequest.run(() => model.addDefaultMenus(), () => {
+        if (options?.isCurrent && !options.isCurrent()) return;
+        if (!model.state.get().items.length) return;
+        shown = showPopper<void>({
+            viewId: showAppPopupMenuId,
+            model,
+            raiser: options?.raiser,
+        });
     });
+    await shown; // callers wait for the menu to close
 };

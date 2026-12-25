@@ -461,7 +461,7 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
             icon: createIconElement(VIEW_MODE_ICONS[mode]),
             selected: mode === viewMode,
             onClick: () => onViewModeChange(mode),
-        })));
+        })), { anchor: event.currentTarget });
     };
 
     private readonly onItemClick = (item: ITreeProviderItem, event?: MouseEvent): void => {

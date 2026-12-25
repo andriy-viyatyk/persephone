@@ -2,7 +2,7 @@ import { ButtonView, type ButtonViewProps } from "../Button/ButtonView";
 import { createPanelElement } from "../Panel/panel-style";
 import type { IconRef } from "../shared/slots";
 import { VanillaView, type IMountableView } from "../shared/vanilla-view";
-import { DialogContentView, type DialogContentProps } from "./DialogContentView";
+import { createDialogScrollBody, DialogContentView, type DialogContentProps } from "./DialogContentView";
 import { DialogView } from "./DialogView";
 import { isDialogSubmitKey } from "./dialog-keys";
 import "../Button/Button.css";
@@ -63,7 +63,7 @@ export class DialogFrameView extends VanillaView<DialogFrameProps> {
 
     public constructor(props: DialogFrameProps) {
         const fragment = document.createDocumentFragment();
-        fragment.append(...(Array.isArray(props.body) ? props.body : [props.body]));
+        fragment.append(createDialogScrollBody(Array.isArray(props.body) ? props.body : [props.body]));
         let startHost: HTMLDivElement | undefined;
         let endHost: HTMLDivElement | undefined;
         if (props.buttons) {

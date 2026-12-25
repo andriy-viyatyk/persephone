@@ -10,7 +10,7 @@ import "../../../uikit/RadioGroup/RadioGroup.css";
 import type { IRadio } from "../../../uikit/RadioGroup/RadioGroup";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { createTextElement } from "../../../uikit/Text/text-style";
-import { showPopper } from "../../../api/dialogs/dialogs-state";
+import { closePopper, showPopper, visiblePoppers } from "../../../api/dialogs/dialogs-state";
 import { TPopperModel } from "../../../api/dialogs/dialog-types";
 import type { DialogViewProps } from "../../../api/dialogs/dialog-view-registry";
 import { registerDialogView } from "../../../api/dialogs/dialog-view-registry";
@@ -196,6 +196,11 @@ class CsvOptionsView extends VanillaView<DialogViewProps> {
 registerDialogView(showCsvOptionsId, CsvOptionsView);
 
 export const showCsvOptions = async (el: Element, gridModel: GridEditor) => {
+    // A press on another page's button has closed the first one, so an open one belongs to this button.
+    if (visiblePoppers().some((popper) => popper.viewId === showCsvOptionsId)) {
+        closePopper(showCsvOptionsId);
+        return;
+    }
     const model = new CsvOptionsModel(new TComponentState(null));
     model.el = el;
     model.setGridModel(gridModel);

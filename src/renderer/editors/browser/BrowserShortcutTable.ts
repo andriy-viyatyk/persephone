@@ -1,4 +1,5 @@
 import { isCtrlShortcut, isPlainCtrlShortcut, letterShortcuts } from "../../../shared/shortcut-keys";
+import { hasClosableSurface } from "../../uikit/shared/focus-restore";
 
 type BrowserShortcutScope = "root" | "global" | "both";
 
@@ -66,7 +67,7 @@ export class BrowserShortcutTable {
             },
             {
                 scope: "global",
-                matches: (event) => event.key === "Escape",
+                matches: (event) => event.key === "Escape" && !hasClosableSurface(), // an open surface takes it
                 run: () => actions.isFindVisible() ? actions.closeFind() : actions.stopActiveGuest(),
             },
             {

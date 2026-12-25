@@ -40,10 +40,10 @@ export class OpenTabsListView extends VanillaView<OpenTabsListProps> {
     private readonly onListChange = (item: OpenTabsListItem): void => this.onClick(item);
     private readonly onListActiveChange = (index: number): void => {
         this.activeIndex = index;
-        this.updateList();
+        this.applyListProps(); // same items array: ListBox repaints only the two rows
     };
     private readonly isListItemSelected = (item: OpenTabsListItem): boolean =>
-        item.page?.id === pages.query.activePage?.id;
+        item.page?.id !== undefined && item.page.id === this.activePageId;
     private readonly getListItemTooltip = (item: OpenTabsListItem): string | undefined =>
         item.page?.filePath;
     private listProps: ListBoxProps<OpenTabsListItem> = {
@@ -60,6 +60,7 @@ export class OpenTabsListView extends VanillaView<OpenTabsListProps> {
     };
     private allWindowsPages: WindowPages[] = [];
     private activeIndex: number | null = null;
+    private activePageId: string | undefined;
     private loadId = 0;
     private duplicateTimer: number | undefined;
     private previousOpen: boolean | undefined;
@@ -85,6 +86,10 @@ export class OpenTabsListView extends VanillaView<OpenTabsListProps> {
 
     protected onMount(): void {
         this.child(this.list).mount();
+        this.bind(pages.state, (state) => state.ordered[state.ordered.length - 1]?.id, (id) => {
+            this.activePageId = id;
+            this.applyListProps();
+        });
         this.bind(pages.state, (state) => state.pages, () => {
             this.syncPageSubscriptions();
             this.updateList();
@@ -157,10 +162,16 @@ export class OpenTabsListView extends VanillaView<OpenTabsListProps> {
             }, 50);
         }
 
-        if (this.listProps.items === items && this.listProps.activeIndex === this.activeIndex) return;
-        // A new props object each time: ListBox finds what changed by comparing the previous props
-        // object with the next one, so a mutated object looks unchanged and the rows go stale.
-        this.listProps = { ...this.listProps, items, activeIndex: this.activeIndex };
+        this.listProps = { ...this.listProps, items };
+        this.applyListProps();
+    }
+
+    /**
+     * A new props object each time: ListBox finds what changed by comparing the previous props
+     * object with the next one, so a mutated object looks unchanged and the rows go stale.
+     */
+    private applyListProps(): void {
+        this.listProps = { ...this.listProps, activeIndex: this.activeIndex, selectionSignal: this.activePageId };
         this.list.update(this.listProps);
     }
 

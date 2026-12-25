@@ -24,7 +24,6 @@ export class DownloadButtonView extends VanillaView<DownloadButtonProps> {
 
     public constructor(props: DownloadButtonProps) {
         super(props, createPanelElement({ name: "downloads-button", position: "relative", align: "center", justify: "center" }));
-        this.root.dataset.downloadsButton = "";
         this.button = this.child(new IconButtonView({ name: "toolbar-downloads", size: "sm", title: t("browser.downloadsTitle"), icon: "download", onClick: this.handleClick }));
     }
     protected onMount(): void { this.root.append(this.button.root); this.button.mount(); this.bind(downloads.state, (state) => this.project(state), this.sync); }

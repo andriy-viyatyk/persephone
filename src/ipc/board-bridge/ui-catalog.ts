@@ -45,7 +45,7 @@ export type BoardToolbarControlDescriptor =
         type: "select";
         label?: string;
         title?: string;
-        options: readonly { value: string; label: string }[];
+        options: readonly { value: string; label: string; disabled?: boolean }[];
         value: string;
         disabled?: boolean;
     }

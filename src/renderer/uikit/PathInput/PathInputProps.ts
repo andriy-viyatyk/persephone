@@ -19,14 +19,13 @@ export interface PathInputOwnProps {
     /** Placeholder shown when value is empty. */
     placeholder?: string;
     /**
-     * Commit handler — fires once per edit session when the input commits or cancels.
+     * Commit handler — fires once per edit session when the input commits.
      *   • leaf-selection: `finalValue = leaf path`
      *   • Enter on typed value: `finalValue = value`
      *   • blur: `finalValue = current value`
-     *   • Escape (popover already closed) or Enter on empty/separator-trailing value: `finalValue = undefined`
      * Folder selection does NOT fire onBlur — the input keeps editing.
      */
-    onBlur?: (finalValue?: string) => void;
+    onBlur?: (finalValue: string) => void;
     /** Auto-focus on mount with caret at end. Default: false. */
     autoFocus?: boolean;
     /**

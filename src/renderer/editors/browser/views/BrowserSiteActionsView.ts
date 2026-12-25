@@ -85,6 +85,7 @@ export class BrowserSiteActionsView extends VanillaView<BrowserSiteActionsProps>
         const menuKey = this.actionMenuKey;
         const generation = ++this.actionMenuGeneration;
         void showAppPopupMenu(rect.left, rect.bottom, menu(tree), {
+            anchor: this.button.root,
             skipInspect: true,
             skipDefaults: true,
             raiser: editorRaiser(this.props.model),
@@ -109,6 +110,7 @@ export class BrowserSiteActionsView extends VanillaView<BrowserSiteActionsProps>
         const rect = this.button.root.getBoundingClientRect();
         this.actionMenuOpen = true;
         const generation = ++this.actionMenuGeneration;
+        closeAppPopupMenu(); // the choices are not a second press on the button
         await showAppPopupMenu(rect.left, rect.bottom, [
             { label: t("browser.siteActionChoose"), disabled: true },
             ...outcome.choices.map((choice, index) => ({
@@ -116,6 +118,7 @@ export class BrowserSiteActionsView extends VanillaView<BrowserSiteActionsProps>
                 onClick: (): void => { void this.props.model.siteExtensions.chooseResult(outcome.token, index); },
             })),
         ], {
+            anchor: this.button.root,
             skipInspect: true,
             skipDefaults: true,
             raiser: editorRaiser(this.props.model),

@@ -1,6 +1,6 @@
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import { DialogContentView } from "../../uikit/Dialog/DialogContentView";
+import { createDialogScrollBody, DialogContentView } from "../../uikit/Dialog/DialogContentView";
 import { DialogView } from "../../uikit/Dialog/DialogView";
 import { CheckboxView } from "../../uikit/Checkbox/CheckboxView";
 import { InputView } from "../../uikit/Input/InputView";
@@ -35,6 +35,8 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
     private content?: DialogContentView;
     private readonly dynamicChildren: VanillaView<unknown>[] = [];
     private renderedState?: string;
+    private shownError?: string;
+    private shownOutcome?: string;
 
     constructor(props: DialogViewProps) {
         const model = props.model as CatalogPublishDialogModel;
@@ -62,9 +64,13 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
         this.renderedState = rest;
         const active = document.activeElement instanceof HTMLElement && this.root.contains(document.activeElement)
             ? document.activeElement.dataset.name : undefined;
+        // Every file checkbox has the same name: remember which one of them it is.
+        const activeIndex = active ? [...this.root.querySelectorAll(`[data-name="${active}"]`)].indexOf(document.activeElement as HTMLElement) : 0;
         const selection = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement
             ? { start: document.activeElement.selectionStart, end: document.activeElement.selectionEnd } : undefined;
         const hadFocus = this.root.contains(document.activeElement);
+        // The rebuild below would jump to the top.
+        const scrollTop = this.content?.root.querySelector('[data-part="scroll-body"]')?.scrollTop ?? 0;
         this.clearChildren();
         const publisher = this.dialogModel.state.get().publisher;
         const policy = publisher.policy;
@@ -175,19 +181,29 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
         const submit = new ButtonView({ name: names.submit, variant: "primary", disabled: state.busy || state.loading || sent || (action === "publish" && !state.sourceKey),
             children: state.busy ? t("board.publishWorking") : policy.submitLabel, onClick: () => { void (state.identityRequired ? publisher.configureIdentityAndRetry() : publisher.submit()); } });
         controls.append(this.button(cancel).root, this.button(submit).root);
+        controls.dataset.part = "dialog-actions";
         body.append(controls);
-        const content = new DialogContentView({ title: policy.title, onClose: this.dialogModel.closeDialog, width: 650, maxHeight: "80vh", children: body });
+        const content = new DialogContentView({ title: policy.title, onClose: this.dialogModel.closeDialog, width: 650, maxHeight: "80vh", children: createDialogScrollBody([body]) });
         if (this.content) this.releaseChild(this.content);
         this.content = this.child(content);
         this.dialog?.root.replaceChildren(this.content.root);
         this.content.mount();
         if (active) {
-            const next = this.root.querySelector<HTMLElement>(`[data-name="${active}"]`);
+            const next = this.root.querySelectorAll<HTMLElement>(`[data-name="${active}"]`)[activeIndex];
             next?.focus();
             if (selection && (next instanceof HTMLInputElement || next instanceof HTMLTextAreaElement)) next.setSelectionRange(selection.start, selection.end);
         }
         // The focused control may now be gone or disabled; keep Escape and Tab inside the dialog.
         if (hadFocus && !this.root.contains(document.activeElement)) this.root.focus();
+        // After the focus restore, which scrolls to the focused control.
+        const scroll = this.root.querySelector('[data-part="scroll-body"]');
+        if (scroll) scroll.scrollTop = scrollTop;
+        const outcome = state.outcome ? JSON.stringify(state.outcome) : undefined;
+        const news = state.error && state.error !== this.shownError ? names.error
+            : outcome && outcome !== this.shownOutcome ? names.outcome : undefined;
+        this.shownError = state.error;
+        this.shownOutcome = outcome;
+        if (news) this.root.querySelector(`[data-name="${news}"]`)?.scrollIntoView({ block: "nearest" });
     }
 
     private identityField(name: string, label: string, value: string, onChange: (value: string) => void): HTMLElement {

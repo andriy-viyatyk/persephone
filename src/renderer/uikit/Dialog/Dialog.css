@@ -29,6 +29,7 @@
         border: 1px solid color-mix(in srgb, var(--color-border-active) 55%, var(--color-border-default));
         border-top-color: var(--color-border-active);
         border-radius: var(--radius-lg, 6px);
+        max-height: calc(100% - 16px);
         box-shadow:
             0 12px 36px var(--color-shadow-default, transparent),
             0 2px 8px var(--color-shadow-default, transparent);
@@ -55,6 +56,28 @@
         position: relative;
         background-color: var(--color-bg-default, transparent);
         overflow: hidden;
+    }
+
+    .dialog-content-shell [data-part="scroll-body"] {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        /* x stays clipped: a long path must not add a horizontal scrollbar. */
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    /* A button row that belongs to the body stays in view. In a dialog that fits it is an ordinary row. */
+    .dialog-content-shell [data-part="dialog-actions"] {
+        position: sticky;
+        bottom: 3px; /* room for the focus outline */
+        background-color: var(--color-bg-default, transparent);
+        box-shadow: 0 3px 0 var(--color-bg-default, transparent);
+    }
+
+    .dialog-content-shell [data-part="scroll-body"]:has([data-part="dialog-actions"]) {
+        scroll-padding-bottom: 48px; /* a focused field is not left under the row */
     }
 
     .dialog-content-shell [data-part="header"] {

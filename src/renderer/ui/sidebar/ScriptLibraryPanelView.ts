@@ -21,6 +21,7 @@ export interface ScriptLibraryPanelProps {
     onClose?: () => void;
     expandState?: TreeProviderViewSavedState;
     onExpandStateChange?: (state: TreeProviderViewSavedState) => void;
+    onFolderLinked?: () => void;
 }
 
 type TreeProps = TreeProviderViewProps;
@@ -84,7 +85,8 @@ export class ScriptLibraryPanelView extends VanillaView<ScriptLibraryPanelProps>
 
     private async selectFolder(): Promise<void> {
         const { showLibrarySetupDialog } = await import("../../api/dialogs/LibrarySetupDialog");
-        showLibrarySetupDialog();
+        const linked = await showLibrarySetupDialog();
+        if (linked && !this.isDisposed) this.props.onFolderLinked?.();
     }
 
     private refresh(): void {

@@ -1,6 +1,9 @@
+import { createServer } from "node:http";
 import { test } from "../../../lib/context.mjs";
 import { close, open } from "../../helpers/pilot-helpers.mjs";
 import { pressLayoutKey, UKRAINIAN } from "../../helpers/layout-keys.mjs";
+import { openTextPage } from "../../helpers/shell-helpers.mjs";
+import { makePng } from "../helpers.mjs";
 
 async function openMarkdown(ctx, folder, filename, content) {
     return open(ctx, `${folder}/${filename}`, content, "md-view");
@@ -68,6 +71,25 @@ const scrollToTop = (ctx, pageId) => ctx.app.window.screen.evaluate(`() => {
     document.querySelector('[data-page-id="${pageId}"] [data-name="markdown-scroll"]').scrollTop = 0;
     return true;
 }`);
+
+/** The minimap marker against the size it should have now. */
+const minimapMarker = (ctx, pageId) => ctx.app.window.screen.evaluate(`() => {
+    const scroll = document.querySelector('[data-page-id="${pageId}"] [data-name="markdown-scroll"]');
+    const minimap = document.querySelector('[data-page-id="${pageId}"] [data-type="minimap"]');
+    if (!scroll || !minimap) return { actual: 0, expected: 0, width: 0, scrollHeight: 0 };
+    const height = (element) => element.getBoundingClientRect().height;
+    return {
+        actual: height(minimap.querySelector('[data-part="indicator"]')),
+        expected: scroll.clientHeight * height(minimap.querySelector('[data-part="content"]')) / scroll.scrollHeight,
+        width: scroll.clientWidth,
+        scrollHeight: scroll.scrollHeight,
+    };
+}`);
+
+const markerRight = (marker) => marker.expected > 0 && Math.abs(marker.actual - marker.expected) <= 2;
+
+const paragraphs = (count) => Array.from({ length: count }, (_, index) =>
+    `Paragraph ${index + 1}. ${"Words that wrap again when the page gets narrower. ".repeat(6)}\n`);
 
 export default [
     test("Markdown files open in preview and render headings, lists, code, and tables", async (ctx) => {
@@ -461,6 +483,81 @@ export default [
             await pressLayoutKey(ctx, scroll, "KeyF", "F", { shiftKey: true });
             await pressLayoutKey(ctx, scroll, "KeyF", "А", { shiftKey: true });
             ctx.expect(await ctx.app.pages[page.id].editor.searchVisible).toBe(false);
+        } finally {
+            await closePage(ctx, page);
+        }
+    }),
+
+    test("the minimap marker follows when the page is split", async (ctx) => {
+        let page, other;
+        try {
+            page = await openMarkdown(ctx, "us-2625/minimap-split", "long.md", paragraphs(60).join("\n"));
+            other = await openTextPage(ctx, "us-2625/minimap-split", "other.txt", "other\n");
+            await ctx.app.pages.showPage(page.id);
+            const before = await ctx.waitFor((activeContext) => minimapMarker(activeContext, page.id), markerRight);
+            await ctx.app.pages.group(page.id, other.id);
+            await ctx.waitFor((activeContext) => minimapMarker(activeContext, page.id),
+                (marker) => marker.width < before.width * 0.8 && markerRight(marker),
+                { timeout: 3000, message: "the marker is right after the split" });
+        } finally {
+            if (other) await close(ctx, other.id);
+            await closePage(ctx, page);
+        }
+    }),
+
+    test("the minimap marker follows an image that loads late", async (ctx) => {
+        let page, released = false;
+        const held = [];
+        const image = makePng(400, 2000);
+        const send = (response) => response.writeHead(200, { "content-type": "image/png" }).end(image);
+        const server = createServer((_request, response) => (released ? send(response) : held.push(response)));
+        try {
+            await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+            const url = `http://127.0.0.1:${server.address().port}/late.png`;
+            page = await openMarkdown(ctx, "us-2625/minimap-image", "late.md",
+                [...paragraphs(10), `![late](${url})`, "", ...paragraphs(10)].join("\n"));
+            const before = await ctx.waitFor((activeContext) => minimapMarker(activeContext, page.id), markerRight);
+            await ctx.waitFor(() => held.length, (count) => count > 0, { message: "the image is requested" });
+            released = true;
+            held.splice(0).forEach(send);
+            await ctx.waitFor((activeContext) => minimapMarker(activeContext, page.id),
+                (marker) => marker.scrollHeight > before.scrollHeight + 1000 && markerRight(marker),
+                { timeout: 3000, message: "the marker is right after the image loaded" });
+        } finally {
+            held.splice(0).forEach((response) => response.destroy());
+            server.closeAllConnections();
+            await new Promise((resolve) => server.close(resolve));
+            await closePage(ctx, page);
+        }
+    }),
+
+    test("the minimap copy cannot be reached and clicks still scroll", async (ctx) => {
+        let page;
+        try {
+            page = await openMarkdown(ctx, "us-2625/minimap-inert", "links.md",
+                [...paragraphs(40), "[us2625-last-link](https://example.invalid/last)", ""].join("\n"));
+            const scope = `[data-page-id="${page.id}"]`;
+            const scroll = `${scope} [data-name="markdown-scroll"]`;
+            const scrollTop = () => ctx.app.window.screen.evaluate(`() => document.querySelector('${scroll}').scrollTop`);
+            await ctx.waitFor((activeContext) => activeContext.app.window.screen.evaluate(
+                `() => document.querySelectorAll('${scope} [data-type="minimap"] a').length`), (count) => count === 1);
+            const snapshot = await ctx.callText("window.screen.snapshot", [{ maxChars: 200000 }]);
+            ctx.expect(snapshot.split('link "us2625-last-link"').length - 1).toBe(1);
+
+            await ctx.app.window.screen.evaluate(`() => { document.querySelector('${scroll} a[href]').focus(); return true; }`);
+            await ctx.app.window.screen.pressKey("Tab");
+            ctx.expect(await ctx.app.window.screen.evaluate(
+                `() => Boolean(document.activeElement?.closest('[data-type="minimap"]'))`)).toBe(false);
+
+            await ctx.app.window.screen.evaluate(`() => { document.querySelector('${scroll}').scrollTop = 0; return true; }`);
+            await ctx.app.window.screen.click(`${scope} [data-type="minimap"]`);
+            const clicked = await ctx.waitFor(scrollTop, (top) => top > 0);
+            const marker = JSON.parse(await ctx.app.window.screen.evaluate(`() => {
+                const r = document.querySelector('${scope} [data-type="minimap"] [data-part="indicator"]').getBoundingClientRect();
+                return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+            }`));
+            await ctx.app.window.screen.dragTo({ from: marker, to: { x: marker.x, y: marker.y - 40 } });
+            await ctx.waitFor(scrollTop, (top) => top < clicked);
         } finally {
             await closePage(ctx, page);
         }

@@ -27,30 +27,30 @@ UIKit primitives, theme, translations and guide mounts. Design: [theming](../the
 | Grid virtualization engine of the av-grid package: render window, pooled cells, sticky regions, repaint; fixed and measured rows | `/src/renderer/uikit/DataGrid/index.ts` |
 | ISO date input view and public prop type (`DateInputView`, `DateInputProps`) | `/src/renderer/uikit/DateInput/DateInputView.ts` |
 | Dialog Enter rule (`isDialogSubmitKey`: Enter submits only from a single-line text input) | `/src/renderer/uikit/Dialog/dialog-keys.ts` |
-| Dialog frame (title, body, footer buttons, first focus on the cancel button or none, Escape, X, Enter) | `/src/renderer/uikit/Dialog/DialogFrameView.ts` |
+| Dialog frame (title, body, footer buttons, first focus on the cancel button or none, Escape, X, Enter, scrolling body) | `/src/renderer/uikit/Dialog/DialogFrameView.ts` |
 | Focusable contextual help icon and tooltip | `/src/renderer/uikit/HelpIcon/HelpIconView.ts` |
-| Reusable image viewport (view-owned zoom/pan DOM, transformed overlay and floating slots, optional any-button pan, and clipboard copy for Image/SVG/Mermaid previews) | `/src/renderer/uikit/ImageViewport/` |
+| Reusable image viewport (view-owned zoom/pan DOM, transformed overlay and floating slots, refit on resize until zoomed or moved, clipboard copy for Image/SVG/Mermaid previews) | `/src/renderer/uikit/ImageViewport/` |
 | Native input view (controlled field projection, residual DOM attributes, and targeted live event-prop updates) | `/src/renderer/uikit/Input/InputView.ts` |
 | ListBox plain props model and repaint scope calculation (no component driver) | `/src/renderer/uikit/ListBox/ListBoxModel.ts` |
 | Virtualized list view (DOM rows, keyed reconciliation, selection/scroll projection, additive `onItemDoubleClick` row events, residual-prop hygiene, and pooled-row host integration) | `/src/renderer/uikit/ListBox/ListBoxView.ts` |
 | Focus-aware list selection look (blurred gray, focused blue, `data-focus-selection`): each owner keeps a scoped copy of the rules | `/src/renderer/uikit/ListBox/ListItem.css`, `/src/renderer/uikit/Tree/Tree.css`, `/src/renderer/uikit/Tree/TreeItem.css`, `/src/renderer/uikit/SelectableRow/SelectableRow.css`, `/src/renderer/ui/sidebar/FolderItem.css` |
 | ListBox props including caller-owned selection invalidation signal | `/src/renderer/uikit/ListBox/types.ts` |
-| Reusable minimap (view-owned source mirror/observation, model-owned geometry, drag navigation, and viewport indicator) | `/src/renderer/uikit/Minimap/` |
+| Reusable minimap (view-owned inert source mirror that follows the source's size, model-owned geometry, drag navigation, and viewport indicator) | `/src/renderer/uikit/Minimap/` |
 | Multi-list-box selection and filtering model (controlled selected values, local search/active-row state, and trait-aware source mapping) | `/src/renderer/uikit/MultiListBox/MultiListBoxModel.ts` |
 | PathInput suggestion field (input model plus suggestion-popover lifecycle; click reopens a closed popover while the field remains focused) | `/src/renderer/uikit/PathInput/PathInputModel.ts`, `/src/renderer/uikit/PathInput/PathInputView.ts` |
 | Popover floating view (required mountable native content factory; root residual props and floating lifecycle) | `/src/renderer/uikit/Popover/PopoverView.ts`, `/src/renderer/uikit/Popover/PopoverModel.ts` |
 | Select and PathInput own-prop contracts, separated from native root attributes | `/src/renderer/uikit/Select/SelectProps.ts`, `/src/renderer/uikit/PathInput/PathInputProps.ts` |
-| Dropdown composite views (`Select`, `MultiSelect`, and `Autocomplete`) | `/src/renderer/uikit/Select/SelectView.ts`, `/src/renderer/uikit/MultiSelect/MultiSelectView.ts`, `/src/renderer/uikit/Autocomplete/AutocompleteView.ts` |
+| Dropdown composite views (`Select` and `MultiSelect`); the shared field (chevron, popover, what opens it, close when the focus leaves) | `/src/renderer/uikit/Select/SelectView.ts`, `/src/renderer/uikit/MultiSelect/MultiSelectView.ts`, `/src/renderer/uikit/shared/dropdown-field.ts` |
 | Selectable-row primitive (Rule-7-clean bespoke-row host for the focus-aware selection; `selected`/`active` props) | `/src/renderer/uikit/SelectableRow/SelectableRowView.ts` |
 | Shared RenderGrid cell geometry and coordinate attributes | `/src/renderer/uikit/shared/cell-style.ts` |
 | Stable repaint/dependency identity gate for fixed-length signatures | `/src/renderer/uikit/shared/deps-gate.ts` |
 | DOM prop helpers (`applyRestProps`, `setRestProp`, `setOrRemoveAttr`, `toggleAttr`, `cssLength`, `splitProps`, `CompleteKeys`) | `/src/renderer/uikit/shared/dom-props.ts` |
 | Nested native drag enter/leave counter (per-target accounting that prevents descendant transitions from flickering a drop target) | `/src/renderer/uikit/shared/drag-enter-counter.ts` |
 | UIKit nested drag-target and hover tracker (enter/leave counts plus a cancellable pending hover callback) | `/src/renderer/uikit/shared/drop-target-tracker.ts` |
-| Dropdown focus rule (`focusLeftDropdown`: focus left both the field and its floating list, so the dropdown closes) | `/src/renderer/uikit/shared/dropdown-focus.ts` |
 | Shared DOM id allocation for generated component elements | `/src/renderer/uikit/shared/element-id.ts` |
 | Native slot-content bridge (`SlotContent`; host ownership and superseded cleanup) | `/src/renderer/uikit/shared/fill-slot.ts` |
-| Overlay focus owner (`captureFocus` / `release` keeps the stack of open dialogs and menus; `restoreFocus` marks programmatic focus for `isRestoringFocus`) | `/src/renderer/uikit/shared/focus-restore.ts` |
+| Overlay focus owner (`captureFocus`: the stack of open dialogs, menus, popovers and the Menu Bar, who gets the keyboard back and Escape; `restoreFocus` / `isRestoringFocus`) | `/src/renderer/uikit/shared/focus-restore.ts` |
+| The open menu of a button (`MenuToggle`: a second press closes it) | `/src/renderer/uikit/Menu/MenuToggle.ts` |
 | Keyed DOM reconciliation (duplicate-safe keyed records, cursor-based minimal moves, reusable `clear`, and inert `dispose`) | `/src/renderer/uikit/shared/keyed-list.ts` |
 | Shared list filtering (`matchLabel` and parallel item/source filtering) | `/src/renderer/uikit/shared/list-filter.ts` |
 | Shared list keyboard navigation (clamp/wrap choice, page movement, enabled-row scan, and empty-active-row rules) | `/src/renderer/uikit/shared/list-navigation.ts` |

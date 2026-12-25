@@ -103,7 +103,12 @@ export class DialogView extends VanillaView<DialogProps> {
 
     protected onMount(): void {
         // First: before the children can move focus, and first among the disposers so the content is still there.
-        const focusHandle = captureFocus({ root: this.root, focusFirst: () => this.focusInitial() });
+        const focusHandle = captureFocus({
+            root: this.root,
+            focusFirst: () => this.focusInitial(),
+            takesFocus: true,
+            canClose: () => Boolean(this.props.onEscape),
+        });
         this.focusHandle = focusHandle;
         this.own(() => focusHandle.release());
 
@@ -117,6 +122,8 @@ export class DialogView extends VanillaView<DialogProps> {
         this.root.dataset.position = this.props.position ?? "center";
         this.listen(this.root, "click", this.onClick);
         this.listen(this.root, "keydown", this.onKeyDown);
+        // A focused element that is removed or hidden leaves the keyboard on <body>, outside the root's listener.
+        this.listen(document, "keydown", this.onStrayKeyDown);
 
         this.childrenHost = document.createElement("span");
         this.childrenHost.dataset.part = "children-slot";
@@ -200,6 +207,8 @@ export class DialogView extends VanillaView<DialogProps> {
     };
 
     private readonly onKeyDown = (event: KeyboardEvent): void => {
+        // A surface above takes it, also one the focus never moved into.
+        if (event.key === "Escape" && this.focusHandle?.isUnderClosable) return;
         this.props.onKeyDown?.(event);
         if (event.key === "Escape" && !event.defaultPrevented && this.props.onEscape) {
             event.preventDefault();
@@ -220,7 +229,7 @@ export class DialogView extends VanillaView<DialogProps> {
         const active = document.activeElement as HTMLElement | null;
 
         if (event.shiftKey) {
-            if (active === first || !this.root.contains(active)) {
+            if (active === first || active === this.root || !this.root.contains(active)) {
                 event.preventDefault();
                 last.focus();
             }
@@ -228,6 +237,11 @@ export class DialogView extends VanillaView<DialogProps> {
             event.preventDefault();
             first.focus();
         }
+    };
+
+    private readonly onStrayKeyDown = (event: KeyboardEvent): void => {
+        if (event.target !== document.body || event.defaultPrevented || this.isCovered) return;
+        this.onKeyDown(event);
     };
 
     private readonly onClick = (event: MouseEvent): void => {

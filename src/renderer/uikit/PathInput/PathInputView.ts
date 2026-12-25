@@ -106,7 +106,6 @@ class PathSuggestionContentView extends VanillaView<PathSuggestionContentProps> 
         meta?.mouseEnterRelease();
         this.rowMeta.delete(row);
         this.rowElements.delete(row);
-        this.props.model.setRowRef(this.rowPath(row), null);
     }
 
     private readonly onListMouseDown = (event: MouseEvent): void => {
@@ -135,21 +134,13 @@ class PathSuggestionContentView extends VanillaView<PathSuggestionContentProps> 
 
         if (activeIndex == null) return;
         const suggestion = this.props.suggestions[activeIndex];
-        const row = suggestion && this.props.model.getRowRef(suggestion.path);
-        row?.scrollIntoView({ block: "nearest" });
-    }
-
-    private rowPath(row: HTMLDivElement): string {
-        return this.rowMeta.get(row)?.item.path ?? "";
+        if (suggestion) this.suggestionList?.get(suggestion.path)?.scrollIntoView({ block: "nearest" });
     }
 
     private disposeSuggestionList(): void {
         this.suggestionList?.dispose();
         this.suggestionList = null;
         this.suggestionHost = null;
-        for (const row of this.rowElements) {
-            this.props.model.setRowRef(this.rowPath(row), null);
-        }
         this.rowElements.clear();
     }
 }
@@ -228,7 +219,6 @@ export class PathInputView extends VanillaView<PathInputViewProps> {
             readOnly,
             autoFocus,
             onClick: this.driver.model.onInputClick,
-            onFocus: this.driver.model.onInputFocus,
             onBlur: this.driver.model.onInputBlur,
             onKeyDown: this.driver.model.onInputKeyDown,
             autoComplete: "off",
@@ -271,7 +261,6 @@ export class PathInputView extends VanillaView<PathInputViewProps> {
             offset: [0, 2],
             matchAnchorWidth: true,
             maxHeight: 240,
-            outsideClickIgnoreSelector: '[data-type="path-input"]',
             role: "listbox",
             contentView: (host) => {
                 const content = new PathSuggestionContentView(this.suggestionProps(props));

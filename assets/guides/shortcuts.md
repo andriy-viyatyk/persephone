@@ -77,6 +77,23 @@ capture. Committed utterances are appended at the end of the document without mo
 selection. Both mode labels microphone text **Me** and computer audio text **Others**. Provider draft
 text is not shown or inserted. Only one Transcript or Voice Typing session can run in an app window.
 
+## Menus, Lists and Controls
+
+| Key or action | What it does |
+|---------------|--------------|
+| `Escape` | Closes one thing, the innermost: a submenu, then its menu; a popup or list, then the dialog under it |
+| Second click on the button | Closes the menu or list that the button opened |
+| `Arrow Right` or `Enter` on a menu row with a submenu | Opens the submenu |
+| `Arrow Left` | Closes the submenu and returns to its row |
+| `Tab` | Moves past a dropdown, tag or category field without opening its list |
+| Click, typing, arrows, `Enter` or `Space` on a dropdown | Opens its list; typing replaces the shown value with your search |
+| Click, typing or `Arrow Up` / `Arrow Down` on a tag or category field | Opens its suggestions |
+| `Space` | Toggles the focused checkbox |
+
+In a menu with a search box, `Arrow Left` / `Arrow Right` move the text caret until it can go no
+further. Closing a menu, popup or list puts the keyboard back where you were typing, unless you have
+clicked somewhere else. Buttons and checkboxes show an outline when you reach them with the keyboard.
+
 ## Text Editor (Monaco)
 
 ### Editing

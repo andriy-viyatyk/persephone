@@ -332,7 +332,7 @@ onDrop(): void {
 }
 ```
 
-Used by `TreeDndModel` and `CategoryViewModel`. A single element may keep one number instead (`PageTabView`, `BrowserTabsPanel`, `PinnedLinksPanelView`, `FolderItemView`); reset it on drop. An element with no interactive children needs no counter.
+Used by `TreeDndModel` and `CategoryViewModel`. A single element may keep one number instead (`PageTabView`, `BrowserTabsPanel`, `PinnedLinksPanelView`, `folder-item-record.ts` (Menu Bar folder rows)); reset it on drop. An element with no interactive children needs no counter.
 
 ---
 
@@ -469,7 +469,7 @@ The `LINK`/`FILE_LINK` split keeps each trait single-purpose: identity lives in 
 | `PinnedLink` | `PinnedLinksPanelView` | `PinnedLinksPanelView` (reorder) | No |
 | `PageTab` | `PageTabView` | `PageTabView`, `RightPageTabsView` (reorder) | No |
 | `GridColumn` | none (declared only) | none | No |
-| `MenuFolder` | `FolderItemView` (Menu Bar) | `FolderItemView` (reorder) | No |
+| `MenuFolder` | `folder-item-record.ts` (Menu Bar folder rows) | `folder-item-record.ts` (Menu Bar folder rows, reorder) | No |
 | `PinnedEditor` | `EditorsTreeView`, `EditorCategoryColumnListView`, `BoardsTreeView` | `EditorCategoryColumnListView` (assign), `EditorsTreeView` (remove from category) | No |
 | `OsFile` | OS desktop file drag (synthesized in the capture-phase drop handler) | `TreeProviderView` (Mneme tree, link collection import) | Yes — `FILE_LINK` trait |
 | `MnemeLink` | `TreeProviderView` (Mneme tree) | `TreeProviderView` (Mneme tree) | Yes — `LINK` + `FILE_LINK` traits |

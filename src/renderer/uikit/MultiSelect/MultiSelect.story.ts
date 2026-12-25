@@ -14,7 +14,6 @@ interface DemoProps {
     itemCount?: number;
     withIcons?: boolean;
     selectAll?: boolean;
-    resizable?: boolean;
     matchAnchorWidth?: boolean;
     formatVariant?: "default" | "comma-join";
     width?: number;
@@ -101,8 +100,7 @@ class MultiSelectDemoView extends VanillaView<DemoProps> {
             size: props.size ?? "md",
             filterMode: props.filterMode ?? "contains",
             selectAll: props.selectAll,
-            resizable: props.resizable,
-            matchAnchorWidth: props.matchAnchorWidth,
+                        matchAnchorWidth: props.matchAnchorWidth,
             formatSelection: this.formatSelection,
             width: props.width || undefined,
             minWidth: props.minWidth || undefined,
@@ -131,7 +129,6 @@ export const multiSelectStory: Story<DemoProps> = {
         { name: "itemCount", type: "number", default: 50, min: 0, max: 1000, step: 50 },
         { name: "withIcons", type: "boolean", default: true },
         { name: "selectAll", type: "boolean", default: true, label: "Show select-all" },
-        { name: "resizable", type: "boolean", default: false },
         { name: "matchAnchorWidth", type: "boolean", default: true, label: "Match anchor width" },
         { name: "formatVariant", type: "enum", options: ["default", "comma-join"], default: "default", label: "Format selection" },
         { name: "width", type: "number", default: 0, min: 0, max: 600, step: 20, label: "Width (0 = unset)" },

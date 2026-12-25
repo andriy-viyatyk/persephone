@@ -21,7 +21,7 @@ import { fillSlot } from "../../uikit/shared/fill-slot";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { attachTooltip, type TooltipAttachment } from "../../uikit/Tooltip/attach-tooltip";
-import { openMenu, type MenuHandle } from "../../uikit/Menu/attach-menu";
+import { MenuToggle } from "../../uikit/Menu/MenuToggle";
 import type { MenuItem } from "../../uikit/Menu/types";
 import { PageTabSessionsButton } from "./PageTabSessionsButton";
 import type { PageTabProps } from "./PageTab";
@@ -120,7 +120,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
     private closeIconHost: HTMLElement | undefined;
     private soundButton: IconButtonView | undefined;
     private readonly sessionsButton: PageTabSessionsButton;
-    private languageMenu: MenuHandle | undefined;
+    private readonly languageMenu = new MenuToggle();
     private titleTooltip: TooltipAttachment | undefined;
     private pinnedTooltip: TooltipAttachment | undefined;
     private editorUnsubscribe: () => void = () => undefined;
@@ -242,8 +242,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
     }
 
     protected onDispose(): void {
-        this.languageMenu?.dispose();
-        this.languageMenu = undefined;
+        this.languageMenu.dispose();
         this.pinnedTooltip?.dispose();
         this.titleTooltip?.dispose();
         this.editorUnsubscribe();
@@ -544,28 +543,20 @@ export class PageTabView extends VanillaView<PageTabProps> {
         pages.navigation.showPage(pageId);
         if (!wasActive) return;
         const anchor = event.currentTarget as Element;
-        const options = {
-            items: this.getLanguageMenuItems(),
-            placement: "bottom-start" as const,
-            offset: [-4, 4] as [number, number],
-            onClose: () => {
-                this.languageMenu = undefined;
-            },
-        };
-        if (this.languageMenu) this.languageMenu.update(options);
-        else this.languageMenu = openMenu(anchor, options);
-    }
-
-    private updateLanguageMenu(): void {
-        if (!this.languageMenu || !this.languageIconHost) return;
-        this.languageMenu.update({
+        this.languageMenu.toggle(anchor, {
             items: this.getLanguageMenuItems(),
             placement: "bottom-start",
             offset: [-4, 4],
-            onClose: () => {
-                this.languageMenu = undefined;
-            },
         });
+    }
+
+    private updateLanguageMenu(): void {
+        if (!this.languageIconHost) return;
+        this.languageMenu.update(() => ({
+            items: this.getLanguageMenuItems(),
+            placement: "bottom-start",
+            offset: [-4, 4],
+        }));
     }
 
     private setActiveLanguage(language: string): void {

@@ -70,7 +70,8 @@ action has `{ id, type: "button" }`; toggles send a boolean, menus send the sele
 selects and segmented controls send the selected option value, and inputs send the current string
 after 500 ms of quiet time. An input shows a clear (×) button while it holds text; clicking it
 sends `""` at once, without the delay (Persephone 1.38.0). Menu items are `{ id, label, disabled? }`; select options are
-`{ value, label }`.
+`{ value, label, disabled? }`. A disabled select option is shown and cannot be chosen (bridge 1.91.0; an older host
+shows it enabled).
 
 A `button` or `menu` takes an `icon`, a `label`, or both. With a `label` it is a text button —
 the label is inside the clickable button, after the icon when there is one; without a label it is an

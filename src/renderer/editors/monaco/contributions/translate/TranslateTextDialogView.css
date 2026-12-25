@@ -1,6 +1,6 @@
 @layer app {
     [data-type="translate-text-dialog-body"] {
-        min-width: 420px;
+        min-width: min(420px, 100vw - 32px);
     }
 
     [data-type="translate-text-dialog-body"] [data-part="progress"] {

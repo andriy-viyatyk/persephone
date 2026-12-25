@@ -2,7 +2,7 @@ import { isTraited, resolveTraited, resolveTraitedOne } from "../../core/traits/
 import type { RenderGridModel, RerenderInfo, RowAlign } from "../DataGrid";
 import { ContextMenuEvent } from "../../core/events/context-menu";
 import { createRepaintTracker } from "../shared/repaint-tracker";
-import { nextActiveIndex } from "../shared/list-navigation";
+import { canChooseRow, nextActiveIndex } from "../shared/list-navigation";
 import {
     IListBoxItem,
     LIST_ITEM_KEY,
@@ -40,6 +40,11 @@ const listBoxLocalRepaintKeys = ["activeIndex"] as const satisfies readonly (key
 interface ListBoxPropUpdateResult {
     readonly repaint: RerenderInfo | undefined;
     readonly contentChanged: boolean;
+}
+
+/** The element id of a list row, which `aria-activedescendant` names. */
+export function listRowId(rootId: string, value: unknown): string {
+    return `${rootId}-item-${value}`;
 }
 
 // =============================================================================
@@ -132,7 +137,7 @@ export class ListBoxModel<T = IListBoxItem> {
     }
     itemId = (idx: number): string => {
         const { resolved } = this.resolved;
-        return `${this.rootId}-item-${resolved[idx]?.value}`;
+        return listRowId(this.rootId, resolved[idx]?.value);
     };
 
     // --- derived fields ---
@@ -194,21 +199,21 @@ export class ListBoxModel<T = IListBoxItem> {
     onItemClick = (idx: number) => {
         const { resolved, sources } = this.resolved;
         const item = resolved[idx];
-        if (!item || item.disabled || item.section) return;
+        if (!canChooseRow(item)) return;
         this.props.onChange?.(sources[idx]);
     };
 
     onItemDoubleClick = (idx: number) => {
         const { resolved, sources } = this.resolved;
         const item = resolved[idx];
-        if (!item || item.disabled || item.section) return;
+        if (!canChooseRow(item)) return;
         this.props.onItemDoubleClick?.(sources[idx], idx);
     };
 
     onItemMouseEnter = (idx: number) => {
         const { resolved } = this.resolved;
         const item = resolved[idx];
-        if (!item || item.disabled || item.section) return;
+        if (!canChooseRow(item)) return;
         if (idx !== this.activeIndex) this.props.onActiveChange?.(idx);
     };
 
@@ -246,10 +251,7 @@ export class ListBoxModel<T = IListBoxItem> {
             const target = nextActiveIndex(key, cur, n, {
                 wrap: false,
                 page,
-                isEnabled: (index) => {
-                    const item = resolved[index];
-                    return !!item && !item.section && !item.disabled;
-                },
+                isEnabled: (index) => canChooseRow(resolved[index]),
                 pageStart: "zero",
                 pageFallback: "opposite-end",
             });

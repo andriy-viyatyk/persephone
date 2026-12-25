@@ -24,10 +24,11 @@ import { ListBoxView } from "../../uikit/ListBox/ListBoxView";
 import type { ListBoxProps } from "../../uikit/ListBox/types";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { captureFocus, type FocusHandle } from "../../uikit/shared/focus-restore";
 import {
     createFolderItemRecord,
     type FolderItemRecord,
-} from "./FolderItemView";
+} from "./folder-item-record";
 import { createFolderRightView, getFolderUiEntry, type MenuBarFolderUiContext, type MenuBarRightViewHandle } from "./menu-bar-folder-ui";
 import "../../uikit/Button/Button.css";
 import "../../uikit/Panel/Panel.css";
@@ -38,6 +39,8 @@ import "./FolderItem.css";
 export interface MenuBarProps {
     open?: boolean;
     onClose?: () => void;
+    /** The button that toggles the bar. */
+    anchor?: () => Element | undefined;
 }
 
 const canOpenInTab = (folder: MenuFolder): boolean =>
@@ -128,6 +131,7 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
     private readonly providerMap = new Map<string, FileTreeProvider>();
     private contentWidth = 600;
     private previousOpen: boolean | undefined;
+    private focusHandle: FocusHandle | undefined;
 
     public constructor(props: MenuBarProps) {
         super(props);
@@ -170,6 +174,7 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
             this.refreshFolders();
             this.updateRightView();
         });
+        this.own(() => this.focusHandle?.release());
         this.updateOpenState();
     }
 
@@ -188,6 +193,11 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         const open = Boolean(this.props.open);
         const changed = open !== this.previousOpen;
         this.previousOpen = open;
+        if (changed && !open) {
+            // Before the content is hidden.
+            this.focusHandle?.release();
+            this.focusHandle = undefined;
+        }
         this.applyRootState();
         if (!changed) return;
         this.root.classList.toggle("doDisplay", open);
@@ -199,6 +209,12 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         // Flush the display change before adding `open`, or the opening transform can be skipped.
         this.root.getBoundingClientRect();
         this.root.classList.add("open");
+        this.focusHandle = captureFocus({
+            root: this.content,
+            anchor: () => this.props.anchor?.(),
+            takesFocus: true,
+            canClose: () => true,
+        });
         this.content.focus();
     }
 
@@ -272,13 +288,7 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         return getFolderUiEntry(folder).menu(this.folderUiContext(), folder);
     }
 
-    /**
-     * Double-click gate for the saved-folder list. `createFolderItemRecord` builds a plain
-     * `ListBoxView` record and silently drops `onDoubleClick`; the only listener for it lived in
-     * `FolderItemView`, which nothing instantiates. So the gesture never reached
-     * `openFolderInTab` -- the `canOpenInTab` check that used to sit beside the discarded prop
-     * lives here now, where the event actually arrives.
-     */
+    /** Double-click on a saved-folder row. Only folders that can open in a tab react. */
     private openFolderOnDoubleClick(folder: MenuFolder): void {
         if (!canOpenInTab(folder)) return;
         this.openFolderInTab(folder);
@@ -358,7 +368,13 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
             openFolderInTab: (folder) => this.openFolderInTab(folder),
             openFolderPathInTab: (folderPath) => this.openFolderPathInTab(folderPath),
             clearRecentFiles: () => this.clearRecentFiles(),
+            takeKeyboard: () => this.takeKeyboard(),
         };
+    }
+
+    /** The focused control of a right view can vanish (the setup pane after linking): the open bar keeps the keyboard. */
+    private takeKeyboard(): void {
+        if (this.props.open && document.activeElement === document.body) this.content.focus();
     }
 
     private getProvider(folderId: string, folderPath: string): FileTreeProvider {
@@ -392,6 +408,8 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
 
     private onContentKeyDown(event: KeyboardEvent): void {
         if (event.key === "Escape") {
+            if (event.defaultPrevented || !this.focusHandle?.isTopClosable) return;
+            event.preventDefault();
             this.props.onClose?.();
         } else if (event.ctrlKey && event.code === "KeyF" && this.selectedFolderId !== openTabsId) {
             event.preventDefault();

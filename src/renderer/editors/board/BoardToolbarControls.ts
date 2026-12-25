@@ -21,7 +21,7 @@ import {
     type SegmentedControlViewProps,
 } from "../../uikit/SegmentedControl/SegmentedControlView";
 import "../../uikit/SegmentedControl/SegmentedControl.css";
-import { openMenu, type MenuHandle } from "../../uikit/Menu/attach-menu";
+import { MenuToggle } from "../../uikit/Menu/MenuToggle";
 import type { MenuItem } from "../../uikit/Menu/types";
 import type { IListBoxItem } from "../../uikit/ListBox/types";
 import { fillSlot } from "../../uikit/shared/fill-slot";
@@ -99,7 +99,7 @@ class ToolbarControlRecord {
     private iconResolved = false;
     /** Resolved segment icons by option value; a segment renders without its icon until resolved. */
     private segmentIcons = new Map<string, IconRef>();
-    private menu: MenuHandle | undefined;
+    private readonly menu = new MenuToggle();
     private inputDebounce: ReturnType<typeof setTimeout> | undefined;
     /** An input's clear button, shown inside the field while it holds text. */
     private clearButton: IconButtonView | undefined;
@@ -211,13 +211,12 @@ class ToolbarControlRecord {
             this.view.update(this.inputProps(descriptor));
         }
         if (this.labelElement) this.labelElement.textContent = descriptor.label ?? "";
-        if (this.menu && descriptor.type === "menu") {
-            this.menu.update({
+        if (descriptor.type === "menu") {
+            this.menu.update(() => ({
                 items: menuItems(descriptor, (id) => this.menuChanged(id)),
                 placement: "bottom-start",
                 offset: [0, 2],
-                onClose: this.menuClosed,
-            });
+            }));
         }
         if (("icon" in previous ? previous.icon : undefined) !== ("icon" in descriptor ? descriptor.icon : undefined)
             || ("options" in previous ? previous.options : undefined)
@@ -249,8 +248,7 @@ class ToolbarControlRecord {
     disposeResources(): void {
         this.disposed = true;
         this.cancelPendingInput();
-        this.menu?.dispose();
-        this.menu = undefined;
+        this.menu.dispose();
         this.clearButton?.dispose();
         this.clearButton = undefined;
     }
@@ -287,7 +285,7 @@ class ToolbarControlRecord {
     }
 
     private selectProps(descriptor: BoardToolbarSelectDescriptor): SelectViewProps<IListBoxItem> {
-        const items = descriptor.options.map((option) => ({ value: option.value, label: option.label }));
+        const items = descriptor.options.map((option) => ({ value: option.value, label: option.label, disabled: option.disabled }));
         return {
             name: this.dataName(), items, value: items.find((item) => item.value === descriptor.value) ?? null,
             onChange: (item) => this.selectChanged(String(item.value)), disabled: descriptor.disabled,
@@ -436,19 +434,14 @@ class ToolbarControlRecord {
     private readonly openMenu = (event: MouseEvent): void => {
         if (this.descriptor.type !== "menu" || this.descriptor.disabled
             || !(event.currentTarget instanceof Element)) return;
-        this.menu?.dispose();
-        this.menu = openMenu(event.currentTarget, {
+        this.menu.toggle(event.currentTarget, {
             items: menuItems(this.descriptor, (id) => this.menuChanged(id)),
-            placement: "bottom-start", offset: [0, 2], onClose: this.menuClosed,
+            placement: "bottom-start", offset: [0, 2],
         });
     };
 
     private readonly menuChanged = (value: string): void => {
         if (this.descriptor.type === "menu") this.emit({ id: this.descriptor.id, type: "menu", value });
-    };
-
-    private readonly menuClosed = (): void => {
-        this.menu = undefined;
     };
 }
 

@@ -75,6 +75,7 @@ export class TranslateTextDialogView extends VanillaView<DialogViewProps> {
         const progressBox = createPanelElement({ direction: "column", gap: "sm" }, [status, progress.root]);
         progressBox.dataset.part = "progress";
         const buttons = createPanelElement({ direction: "row", justify: "end", gap: "sm", padding: "md" }, [start.root, cancel.root]);
+        buttons.dataset.part = "dialog-actions";
         const body = createPanelElement({ direction: "column", gap: "md", paddingX: "xxl", paddingY: "xl" }, [detected, picks, progressBox, buttons]);
         body.dataset.type = "translate-text-dialog-body";
         const frame = new DialogFrameView({

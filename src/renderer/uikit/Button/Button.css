@@ -60,6 +60,17 @@
     [data-type="button"][data-variant="link"]:hover { background-color: var(--btn-hover-bg); }
     [data-type="button"][data-variant="link"]:active { background-color: var(--btn-active-bg); }
 
+    [data-type="button"]:focus-visible {
+        outline: 2px solid var(--color-border-active, currentColor);
+        outline-offset: -2px;
+    }
+    /* The accent fill equals the ring colour in most themes, so the ring takes the text colour and sits 1px inside the
+       edge: on a light page it would otherwise merge with the page. `:where` keeps the Dialog.css rule stronger. */
+    [data-type="button"]:where([data-variant="primary"]):focus-visible {
+        outline-color: var(--color-text-selection, currentColor);
+        outline-offset: -3px;
+    }
+
     [data-type="button"][data-size="sm"] {
         height: var(--size-control-sm, 24px);
         padding: 0 var(--space-sm, 4px);

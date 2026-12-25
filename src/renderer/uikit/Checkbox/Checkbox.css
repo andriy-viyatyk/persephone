@@ -6,6 +6,11 @@
         cursor: pointer;
         user-select: none;
         color: var(--color-text-default, currentColor);
+        border-radius: var(--radius-sm, 3px);
+    }
+    [data-type="checkbox"]:focus-visible {
+        outline: 2px solid var(--color-border-active, currentColor);
+        outline-offset: 0;
     }
     [data-type="checkbox"] [data-part="icon"] {
         flex-shrink: 0;

@@ -312,4 +312,58 @@ export default [
             await closeOwnedPages(ctx, owned);
         }
     }),
+
+    test("US-2622 The filter of the new page list highlights the first match", async (ctx) => {
+        const popover = '[data-name="editor-categories-popover"]';
+        const press = (key) => ctx.call("window.screen.pressKey", [key], { dialog: true });
+        const rows = () => ctx.call("window.screen.evaluate", [`() => Array.from(document.querySelectorAll('${popover} [data-part=row]'),
+            (row) => row.hasAttribute("data-active"))`], { dialog: true });
+        const waitForActive = (index, message) => ctx.waitFor(rows,
+            (list) => list.length > 1 && list.every((active, at) => active === (at === index)), { timeout: 5000, message });
+        try {
+            await ctx.call("window.screen.click", ['[data-name="page-tabs-add"] [data-name="split-caret"]'], { dialog: true });
+            await ctx.waitFor(rows, (list) => list.length > 1);
+            await press("e");
+            await waitForActive(0, "The first match is not highlighted");
+            await press("ArrowDown");
+            await waitForActive(1, "Arrow Down does not start from the highlighted row");
+            await ctx.call("window.screen.type", ['[data-name="editor-categories-filter"] input', "e"], { dialog: true });
+            await waitForActive(0, "Typing does not return to the first match");
+        } finally {
+            if ((await rows()).length > 0) await press("Escape");
+        }
+    }),
+
+    test("a sideways swipe scrolls the tab strip", async (ctx) => {
+        const owned = new Set();
+        try {
+            const wrapper = '[data-name="page-tabs-wrapper"]';
+            const strip = () => ctx.app.window.screen.evaluate(`() => {
+                const element = document.querySelector('${wrapper}');
+                return { left: element.scrollLeft, overflows: element.scrollWidth > element.clientWidth + 250 };
+            }`);
+            for (let index = 0; index < 24 && !(await strip()).overflows; index++) {
+                const page = await openTextPage(ctx, `${folder}/swipe`, `a-rather-long-tab-name-number-${index}.txt`, "tab\n");
+                owned.add(page.id);
+            }
+            ctx.expect((await strip()).overflows).toBe(true);
+            const rewind = async () => {
+                await ctx.app.window.screen.evaluate(`() => { document.querySelector('${wrapper}').scrollTo({ left: 0, behavior: "instant" }); return true; }`);
+                await ctx.waitFor(strip, (value) => value.left === 0);
+            };
+            const scrolled = (message) => ctx.waitFor(strip, (value) => value.left > 0, { timeout: 3000, message });
+
+            await rewind();
+            await ctx.app.window.screen.wheel({ deltaX: 200, deltaY: 0 }, wrapper);
+            await scrolled("a sideways swipe scrolls the strip");
+            await rewind();
+            await ctx.app.window.screen.wheel({ deltaX: 0, deltaY: 200 }, wrapper);
+            await scrolled("the wheel scrolls the strip");
+            await rewind();
+            await ctx.app.window.screen.wheel({ deltaX: 0, deltaY: 200 }, wrapper, { modifiers: ["Shift"] });
+            await scrolled("Shift + wheel scrolls the strip");
+        } finally {
+            await closeOwnedPages(ctx, owned);
+        }
+    }),
 ];

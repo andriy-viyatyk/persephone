@@ -26,22 +26,13 @@ export const defaultPathInputState: PathInputState = {
 export class PathInputModel extends TComponentModel<PathInputState, PathInputProps> {
     // --- refs (DOM) ---
     inputRef: HTMLInputElement | null = null;
-    private readonly rowRefs = new Map<string, HTMLDivElement>();
 
     setInputRef = (el: HTMLInputElement | null) => {
         this.inputRef = el;
     };
 
-    setRowRef = (path: string, el: HTMLDivElement | null) => {
-        if (el) this.rowRefs.set(path, el);
-        else this.rowRefs.delete(path);
-    };
-
-    getRowRef = (path: string): HTMLDivElement | undefined => this.rowRefs.get(path);
-
     // --- internal flags (not state — flipping them must not re-render) ---
     private selectionMade = false;
-    private escapeCancelled = false;
 
     // --- derived ---
 
@@ -62,10 +53,6 @@ export class PathInputModel extends TComponentModel<PathInputState, PathInputPro
 
     private applySuggestions = (next: PathSuggestion[]): void => {
         this.suggestions = next;
-        const validPaths = new Set(next.map((suggestion) => suggestion.path));
-        for (const path of this.rowRefs.keys()) {
-            if (!validPaths.has(path)) this.rowRefs.delete(path);
-        }
         this.state.update((state) => {
             state.activeIndex = null;
         });
@@ -112,38 +99,33 @@ export class PathInputModel extends TComponentModel<PathInputState, PathInputPro
         }
     };
 
-    onInputClick = () => {
-        // Selecting a leaf closes the popover but leaves the input focused, so a second click
-        // produces no `focus` event and nothing else would reopen it -- adding several tags in a
-        // row meant clicking away and back between every one. A click is an explicit gesture at
-        // the field, so treat it as a request to see the suggestions.
-        if (this.props.disabled || this.props.readOnly) return;
-        if (this.state.get().open) return;
+    /** The list opens on request only: a click, typing or the arrow keys, never the focus alone. */
+    openList = (): void => {
+        if (this.props.disabled || this.props.readOnly || this.state.get().open) return;
         this.state.update((s) => {
             s.open = true;
         });
     };
 
-    onInputFocus = () => {
-        if (!this.props.disabled && !this.props.readOnly) {
-            this.state.update((s) => {
-                s.open = true;
-            });
-        }
+    onInputClick = () => {
+        // Selecting a leaf closes the popover but leaves the input focused, so a second click
+        // produces no `focus` event and nothing else would reopen it -- adding several tags in a
+        // row meant clicking away and back between every one. A click is an explicit gesture at
+        // the field, so treat it as a request to see the suggestions.
+        this.openList();
     };
 
     onInputBlur = () => {
         // Commit at once: a press on Save blurs the field and clicks before any timer could run.
         // The window losing focus also fires `blur`, but the field stays the active element.
         if (this.inputRef === document.activeElement) return;
-        if (this.selectionMade || this.escapeCancelled) {
-            this.selectionMade = false;
-            this.escapeCancelled = false;
-            return;
-        }
         this.state.update((s) => {
             s.open = false;
         });
+        if (this.selectionMade) {
+            this.selectionMade = false;
+            return;
+        }
         this.props.onBlur?.(this.props.value);
     };
 
@@ -183,19 +165,11 @@ export class PathInputModel extends TComponentModel<PathInputState, PathInputPro
             return;
         }
 
+        // Enter, Space and Escape on a closed field belong to the form or dialog around it.
         if (!open) {
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
-                if (!disabled && !readOnly) {
-                    this.state.update((s) => {
-                        s.open = true;
-                    });
-                }
-            } else if (e.key === "Escape") {
-                e.preventDefault();
-                this.escapeCancelled = true;
-                this.inputRef?.blur();
-                this.props.onBlur?.(undefined);
+                this.openList();
             }
             return;
         }
@@ -255,13 +229,7 @@ export class PathInputModel extends TComponentModel<PathInputState, PathInputPro
 
     // --- lifecycle ---
 
-    init() {
-        // The vanilla view performs the input-ref completion after the nested view
-        // bridge commits, so there are no lifecycle effects for the model driver to run.
-    }
-
     dispose = (): void => {
-        this.rowRefs.clear();
         this.inputRef = null;
     }
 }

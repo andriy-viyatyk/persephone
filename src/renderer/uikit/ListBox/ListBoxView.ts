@@ -110,12 +110,14 @@ export class ListBoxView<T = IListBoxItem> extends VanillaView<ListBoxProps<T>> 
     }
 
     protected onUpdate(props: ListBoxProps<T>): void {
+        const queryChanged = this.model.searchText !== props.searchText;
         const { repaint, contentChanged } = this.model.update(props);
         this.layout = this.layoutProps(props);
         this.emptyMessage = props.emptyMessage;
         this.applyRootProps(props);
         if (repaint) this.pooledRows?.repaint(repaint);
-        if (this.model.activeIndex !== this.lastActiveIndex) {
+        // A new query gives new rows, also when the highlight keeps its number.
+        if (queryChanged || this.model.activeIndex !== this.lastActiveIndex) {
             this.syncActiveScroll(this.model.activeIndex, contentChanged);
         }
     }

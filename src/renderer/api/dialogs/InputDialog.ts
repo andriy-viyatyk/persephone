@@ -52,7 +52,8 @@ export class InputDialogModel extends TDialogModel<InputDialogProps, InputResult
 
     /** The single way a button answers. False: the dialog stays open, or was closed meanwhile. */
     press = async (buttonId: string): Promise<boolean> => {
-        if (this.running) return false;
+        // Only the submit button waits for the running work. Any other button cancels, as Escape does.
+        if (this.running) return buttonId === this.state.get().submit?.button ? false : this.close(undefined);
         const state = this.state.get();
         const selected = (state.buttons ?? []).map(normalizeDialogButton).find(({ id }) => id === buttonId);
         const value = state.value ?? "";

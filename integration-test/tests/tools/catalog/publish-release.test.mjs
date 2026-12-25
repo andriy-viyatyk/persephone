@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { createLocalToolset, publishItem, readRecords, releaseItem, setTestGitIdentity } from "../../helpers/catalog-items.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
-import { addSourceThroughSettings, createRemote, git, readRefs, removeFixture, removeSourceThroughSettings, repoPathFor, sourceUrl, togglePublishFile } from "../../helpers/git-catalog.mjs";
+import { addSourceThroughSettings, createRemote, git, readRefs, removeFixture, removeSourceThroughSettings, repoPathFor, sourceUrl, togglePublishFile, readPublishReview } from "../../helpers/git-catalog.mjs";
 
 const HUB = "tools-hub-page";
 
@@ -284,4 +284,55 @@ export default [
             try { await ctx.app.fs.removeDir(parent, true); } catch { /* Fixture cleanup. */ }
         }
     }, { requires: ["launch", "git", "windows"] }),
+
+    test("US-2624: Space on a publish review checkbox changes that file only and keeps the keyboard on it", async (ctx) => {
+        const slug = `us2624-keys-${randomUUID().slice(0, 8)}`;
+        const id = `fixture-${randomUUID().slice(0, 8)}`;
+        const parent = ctx.fixture(`us2624/${slug}`);
+        const root = path.join(parent, id);
+        const rows = '[data-type="catalog-publish-file-row"]';
+        const dom = (script) => ctx.call("window.screen.evaluate", [script], { dialog: true });
+        const focusedRow = () => dom(`() => Array.from(document.querySelectorAll('${rows}')).findIndex((row) => row.contains(document.activeElement))`);
+        let source;
+        try {
+            await createRemote(slug, { "tools-catalog.json": JSON.stringify({ schemaVersion: 1, toolsets: [] }) });
+            setTestGitIdentity(ctx);
+            await createLocalToolset(ctx, id, parent);
+            source = await addSourceThroughSettings(ctx, slug, slug);
+            await ctx.app.pages.showToolsHubPage({ tab: "tools" });
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="catalog-publish-toolset-${id}"]'))`), Boolean);
+            await ctx.call("window.screen.click", [`[data-name="catalog-publish-toolset-${id}"]`], { dialog: true });
+            await waitPublish(ctx);
+            await explicitlySelectSource(ctx, "toolset", slug);
+            const before = await readPublishReview(ctx, rows);
+            ctx.expect(before.length > 1).toBe(true);
+            await dom(`() => { document.querySelectorAll('${rows}')[1].querySelector('[data-type="checkbox"]').focus(); return true; }`);
+            ctx.expect(await focusedRow()).toBe(1);
+            // The dialog body scrolls and clips: no checkbox may be so near its edge that the 2px ring is cut.
+            ctx.expect(await dom(`() => Array.from(document.querySelectorAll('[data-name="catalog-publish-dialog"] [data-type="checkbox"]')).flatMap((box) => {
+                const rect = box.getBoundingClientRect();
+                const cut = [];
+                for (let node = box.parentElement; node; node = node.parentElement) {
+                    if (getComputedStyle(node).overflowX === 'visible') continue;
+                    const clip = node.getBoundingClientRect();
+                    if (rect.left - 2 < clip.left || rect.right + 2 > clip.right) cut.push(node.dataset.part ?? node.tagName);
+                }
+                return cut;
+            })`)).toEqual([]);
+            await ctx.call("window.screen.pressKey", ["Space"], { dialog: true });
+            const expected = before.map((row, index) => index === 1 ? { ...row, checked: !row.checked } : row);
+            await ctx.waitFor(() => readPublishReview(ctx, rows), (after) => after[1].checked === expected[1].checked, { dialog: true, timeout: 5000 });
+            ctx.expect(await readPublishReview(ctx, rows)).toEqual(expected);
+            ctx.expect(await focusedRow()).toBe(1);
+            await ctx.call("window.screen.pressKey", ["Space"], { dialog: true });
+            await ctx.waitFor(() => readPublishReview(ctx, rows), (after) => after[1].checked === before[1].checked, { dialog: true, timeout: 5000 });
+            ctx.expect(await readPublishReview(ctx, rows)).toEqual(before);
+        } finally {
+            await closeAnyDialog(ctx).catch(() => undefined);
+            if (source) await removeSourceThroughSettings(ctx, source.key).catch(() => undefined);
+            await removeFixture(slug).catch(() => undefined);
+            try { await ctx.call("tools.unregisterToolset", [root]); } catch { /* The fixture may not have registered. */ }
+            try { await ctx.app.fs.removeDir(parent, true); } catch { /* Fixture cleanup. */ }
+        }
+    }, { requires: ["launch", "git"] }),
 ];

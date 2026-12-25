@@ -254,6 +254,9 @@ app.events.fileExplorer.itemContextMenu.subscribe((event) => {
 
 These are added **after** all handler items, so custom items always appear first.
 
+A second `showAppPopupMenu()` call supersedes one that is still reading the clipboard. A button passes itself as the
+`anchor` option: a second press on it closes the menu.
+
 ## MenuItem Interface
 
 ```typescript
@@ -276,11 +279,14 @@ interface MenuItem {
 
 `MenuView` (`/src/renderer/uikit/Menu/MenuView.ts`) renders the actual menu:
 
-- **Portal-based** — attaches the native menu root to `document.body`
+- **Portal-based** — attaches the native menu root to the overlay layer
 - **Virtualized** — uses the `ListBox` primitive for performance with many items
 - **Search filtering** — shows search field when items > 20
 - **Submenu support** — items with `items[]` property render a submenu on hover
-- **Keyboard navigation** — arrow keys, Enter, Escape, Page Up/Down
+- **Keyboard navigation** — arrow keys, Enter, Escape, Page Up/Down. Arrow Right or Enter opens a submenu, Arrow Left
+  returns to the parent row; in the search field the arrows act on the menu only when the caret cannot move that way
+- **Opening from a button** — the button holds a `MenuToggle` (`uikit/Menu/MenuToggle.ts`), so a second press closes the
+  menu. Focus return and Escape come from [`focus-restore.ts`](../../src/renderer/uikit/shared/focus-restore.ts)
 - **Dynamic sizing** — calculates width/height based on content, bounded by the smaller of the
   available space and the caller's `Popover` `maxHeight` (menus pass `MAX_HEIGHT`, 500px). Only a
   numeric or `px` value participates; a `%`/`vh`/`calc()` string yields to the available space,

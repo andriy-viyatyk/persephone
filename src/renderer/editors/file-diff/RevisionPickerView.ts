@@ -135,7 +135,6 @@ export class RevisionPickerView extends VanillaView<RevisionPickerViewProps> {
             name: `file-diff-picker-${props.side}-popover`,
             open: this.open,
             elementRef: anchor,
-            outsideClickIgnoreSelector: `[data-id="${anchor.dataset.id}"]`,
             onClose: this.close,
             placement: "bottom-start",
             contentView: (host) => {

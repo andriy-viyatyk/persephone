@@ -206,8 +206,10 @@ Remove one highlight by its `id`, or all highlights when omitted. Returns the nu
 Show a toast notification. Returns `"clicked"` if the user clicks it, or `undefined` if dismissed,
 or if a newer toast pushed it out of the full bar.
 
-The bar draws three toasts. Error and persistent toasts are never pushed out; behind three of them a
-new info, success or warning toast is drawn fourth.
+A new toast is always drawn. Error and persistent toasts stay until closed and are never pushed out;
+the newest three of them are drawn, and a line under the stack says how many older ones wait. A
+waiting toast comes back when a drawn one is closed. Info, success and warning toasts share the room
+that is left (at least one place).
 
 Type: `"info"` (default) · `"success"` · `"warning"` · `"error"`
 
@@ -233,9 +235,10 @@ succeeded.
 ### list() → `IAlert[]`
 
 Returns every alert still held by the notification bar in insertion order. `visible: true` marks the
-drawn toasts: the first three, plus a newest non-error toast behind them; other returned alerts are
-held but not drawn. When the bar is full, an older info, success or warning toast that is not
-persistent is pushed out, and its `notify()` promise resolves `undefined`. Each entry has `key`,
+drawn toasts: every info, success or warning toast that is not persistent, and the newest three error
+or persistent ones; other returned alerts are held but not drawn. When the bar is full, an older info,
+success or warning toast that is not persistent is pushed out, and its `notify()` promise resolves
+`undefined`. Each entry has `key`,
 `type`, `message`, `createdAt` (milliseconds since the Unix epoch), and `visible`.
 
 For an agent, the text of a notification from a private (Incognito or Tor) page of the user is

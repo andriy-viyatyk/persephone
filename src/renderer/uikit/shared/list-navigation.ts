@@ -23,6 +23,27 @@ function clamp(index: number, last: number): number {
     return Math.max(0, Math.min(last, index));
 }
 
+/** Disabled and section rows are never highlighted and never chosen. */
+export function canChooseRow(row: { disabled?: boolean; section?: boolean } | undefined): boolean {
+    return !!row && !row.disabled && !row.section;
+}
+
+/** The highlight after the query changed: a selected row that is in the list, else the first row that
+ *  can be chosen, else none. */
+export function highlightAfterQuery(
+    count: number,
+    isSelected: (index: number) => boolean,
+    canChoose: (index: number) => boolean = () => true,
+): number | null {
+    let first: number | null = null;
+    for (let index = 0; index < count; index++) {
+        if (!canChoose(index)) continue;
+        if (isSelected(index)) return index;
+        first ??= index;
+    }
+    return first;
+}
+
 export function nextActiveIndex(
     key: ListNavigationKey,
     current: number | null | undefined,

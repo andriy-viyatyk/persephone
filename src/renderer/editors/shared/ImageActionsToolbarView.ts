@@ -1,6 +1,7 @@
 import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
-import { openMenu, type MenuHandle, type MenuAttachOptions } from "../../uikit/Menu/attach-menu";
+import type { MenuAttachOptions } from "../../uikit/Menu/attach-menu";
+import { MenuToggle } from "../../uikit/Menu/MenuToggle";
 import type { MenuItem } from "../../uikit/Menu/types";
 import { DrawIcon } from "../../theme/language-icons";
 import { createIconComponentElement } from "../../theme/icons";
@@ -58,10 +59,10 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
             this.controls.push({ key, button: this.child(button) });
             this.root.append(button.root);
             button.mount();
-            if (item.kind === "menu") this.menus.set(item.buttonName, { item, handle: undefined });
+            if (item.kind === "menu") this.menus.set(item.buttonName, { item, toggle: new MenuToggle() });
         }
         this.own(() => {
-            for (const menu of this.menus.values()) menu.handle?.dispose();
+            for (const menu of this.menus.values()) menu.toggle.dispose();
             this.menus.clear();
             this.pendingTimers.forEach(clearTimeout);
             this.pendingTimers.clear();
@@ -77,10 +78,9 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
                 if (menu) {
                     menu.item = item;
                     if (item.buttonName === "image-save" && !this.modelStateUrl) {
-                        void guard("Failed to close image save menu", () => menu.handle?.dispose());
-                        menu.handle = undefined;
+                        void guard("Failed to close image save menu", () => menu.toggle.close());
                     } else {
-                        menu.handle?.update(this.menuOptions(menu));
+                        menu.toggle.update(() => this.menuOptions(menu));
                     }
                 }
             }
@@ -168,8 +168,7 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
             if (!(event.currentTarget instanceof Element)) return;
             const menu = this.menus.get(buttonName);
             if (!menu) return;
-            if (menu.handle) menu.handle.update(this.menuOptions(menu));
-            else menu.handle = openMenu(event.currentTarget, this.menuOptions(menu));
+            menu.toggle.toggle(event.currentTarget, this.menuOptions(menu));
         };
     }
 
@@ -179,7 +178,6 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
             items: menu.item.entries.map((entry) => entry.kind === "entry" ? entry.item : this.menuActionItem(entry.action, menu.item.menuName)),
             placement: "bottom-start",
             offset: [-4, 4],
-            onClose: () => { menu.handle = undefined; },
         };
     }
 
@@ -218,5 +216,5 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
 
 interface MenuState {
     item: Extract<ImageToolbarItem, { kind: "menu" }>;
-    handle: MenuHandle | undefined;
+    toggle: MenuToggle;
 }

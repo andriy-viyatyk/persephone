@@ -5,6 +5,7 @@ import {
 } from "@floating-ui/dom";
 import { createComponentModelDriver } from "../../core/state/model";
 import { ResizeHandleIcon } from "../../theme/icons";
+import { captureFocus, type FocusHandle } from "../shared/focus-restore";
 import { getOverlayLayer } from "../shared/overlayLayer";
 import {
     applyRestProps,
@@ -32,18 +33,13 @@ type PopoverViewOwnProps = PopoverOwnProps & {
 
 export type PopoverViewProps = PopoverProps & PopoverViewOwnProps & { "data-type"?: string };
 
-export type PopoverSizing = Pick<
-    PopoverProps,
-    "maxHeight" | "matchAnchorWidth" | "resizable" | "scroll"
->;
-
 function isElementOrVirtualElement(
     value: Element | VirtualElement | null,
 ): value is Element | VirtualElement {
     return value !== null;
 }
 
-const POPOVER_OWN_KEYS = ["name", "open", "onClose", "onKeyDown", "maxHeight", "outsideClickIgnoreSelector", "matchAnchorWidth", "resizable", "onResize", "scroll", "elementRef", "x", "y", "placement", "offset", "onFloatingRoot", "contentView"] as const satisfies readonly (keyof PopoverViewOwnProps)[];
+const POPOVER_OWN_KEYS = ["name", "open", "onClose", "onKeyDown", "maxHeight", "outsideClickIgnoreSelector", "matchAnchorWidth", "resizable", "onResize", "scroll", "elementRef", "x", "y", "placement", "offset", "anchor", "takesFocus", "onFloatingRoot", "contentView"] as const satisfies readonly (keyof PopoverViewOwnProps)[];
 const checkedOwnKeys: CompleteKeys<PopoverViewOwnProps, typeof POPOVER_OWN_KEYS> = POPOVER_OWN_KEYS;
 const POPOVER_LEGACY_KEYS = [] as const satisfies readonly (keyof PopoverViewProps)[];
 
@@ -60,6 +56,7 @@ class PopoverFloatingView extends VanillaView<PopoverViewProps> {
     private renderedEdge: "top" | "bottom" | undefined;
     private contentView: IMountableView | undefined;
     private nativeResizeHandle: HTMLDivElement | undefined;
+    private surface: FocusHandle | undefined;
 
     public constructor(props: PopoverViewProps, model: PopoverModel) {
         super(props, document.createElement("div"));
@@ -96,6 +93,15 @@ class PopoverFloatingView extends VanillaView<PopoverViewProps> {
         this.listen(this.root, "keydown", this.onRootKeyDown);
         this.listen(this.root, "pointerdown", this.onResizePointerDown);
 
+        // Before the content: it may move the focus into itself as it mounts.
+        this.surface = captureFocus({
+            root: this.root,
+            anchor: () => this.anchorElement(),
+            canClose: () => Boolean(this.props.onClose),
+            takesFocus: this.props.takesFocus,
+        });
+        this.listen(this.root, "focusin", (event) => this.surface?.focusEntered(event.relatedTarget));
+
         // The returned view owns all content below this root; this view owns
         // the resize handle itself.
         this.contentView = this.child(this.props.contentView(this.root));
@@ -119,6 +125,12 @@ class PopoverFloatingView extends VanillaView<PopoverViewProps> {
         } else {
             this.position();
         }
+    }
+
+    public dispose(): void {
+        // While the root and its content are still in place.
+        this.surface?.release();
+        super.dispose();
     }
 
     setShell(props: PopoverViewProps, placeRefChanged: boolean): void {
@@ -172,6 +184,8 @@ class PopoverFloatingView extends VanillaView<PopoverViewProps> {
             y: _y,
             placement: _placement,
             offset: _offset,
+            anchor: _anchor,
+            takesFocus: _takesFocus,
             onClose: _onClose,
             outsideClickIgnoreSelector: _outsideClickIgnoreSelector,
             onKeyDown: _onKeyDown,
@@ -316,12 +330,20 @@ class PopoverFloatingView extends VanillaView<PopoverViewProps> {
         if (target?.closest('[data-type="tooltip"]')) return;
         const ignoreSelector = this.props.outsideClickIgnoreSelector;
         if (ignoreSelector && target?.closest(ignoreSelector)) return;
+        if (target && this.anchorElement()?.contains(target)) return; // its button is not outside
         this.props.onClose?.();
     };
 
     private readonly onDocumentKeyDown = (event: KeyboardEvent): void => {
-        if (event.key === "Escape") this.props.onClose?.();
+        if (event.key !== "Escape" || event.defaultPrevented || !this.surface?.isTopClosable) return;
+        event.preventDefault();
+        this.props.onClose?.();
     };
+
+    private anchorElement(): Element | undefined {
+        const { anchor, elementRef } = this.props;
+        return anchor ?? (elementRef instanceof Element ? elementRef : undefined);
+    }
 }
 
 export class PopoverView extends VanillaView<PopoverViewProps> {
@@ -366,22 +388,6 @@ export class PopoverView extends VanillaView<PopoverViewProps> {
 
     public setOpen(open: boolean): void {
         this.setShell({ open });
-    }
-
-    public setAnchor(anchor: PopoverProps["elementRef"]): void {
-        this.setShell({ elementRef: anchor });
-    }
-
-    public setPlacement(placement: PopoverProps["placement"]): void {
-        this.setShell({ placement });
-    }
-
-    public setOffset(offset: PopoverProps["offset"]): void {
-        this.setShell({ offset });
-    }
-
-    public setSizing(sizing: PopoverSizing): void {
-        this.setShell(sizing);
     }
 
     private setShell(changes: Partial<PopoverProps>): void {

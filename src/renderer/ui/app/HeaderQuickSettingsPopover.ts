@@ -5,7 +5,6 @@ import { settings } from "../../api/settings/settings";
 import { keepScreenAwakeModel } from "../../api/window/keep-screen-awake";
 import { PopoverView, type PopoverViewProps } from "../../uikit/Popover/PopoverView";
 import { SwitchView } from "../../uikit/Switch/SwitchView";
-import { restoreFocus } from "../../uikit/shared/focus-restore";
 import { createIconElement } from "../../uikit/shared/slots";
 import color from "../../theme/color";
 import type { IconName } from "../../theme/icon-registry";
@@ -276,11 +275,8 @@ export interface HeaderQuickSettingsPopoverProps {
 
 export class HeaderQuickSettingsPopoverView extends VanillaView<HeaderQuickSettingsPopoverProps> {
     private readonly popover: PopoverView;
-    private previousOpen: boolean;
-
     public constructor(props: HeaderQuickSettingsPopoverProps) {
         super(props, createContentsElement());
-        this.previousOpen = props.open;
         this.popover = this.child(new PopoverView(this.popoverProps(props)));
         this.root.append(this.popover.root);
     }
@@ -290,13 +286,7 @@ export class HeaderQuickSettingsPopoverView extends VanillaView<HeaderQuickSetti
     }
 
     protected onUpdate(props: HeaderQuickSettingsPopoverProps): void {
-        const closing = this.previousOpen && !props.open;
-        this.previousOpen = props.open;
-        const active = document.activeElement;
-        const ownsFocus = !active || active === document.body
-            || Boolean(active.closest('[data-name="header-quick-settings"]'));
         this.popover.update(this.popoverProps(props));
-        if (closing && ownsFocus) restoreFocus(props.anchor);
     }
 
     private popoverProps(props: HeaderQuickSettingsPopoverProps): PopoverViewProps {
@@ -307,7 +297,6 @@ export class HeaderQuickSettingsPopoverView extends VanillaView<HeaderQuickSetti
             elementRef: props.anchor,
             placement: props.placement,
             scroll: false,
-            outsideClickIgnoreSelector: '[data-name="header-snip-button"]',
             onClose: props.onClose,
             contentView: (host) => {
                 const content = new HeaderQuickSettingsContentView({

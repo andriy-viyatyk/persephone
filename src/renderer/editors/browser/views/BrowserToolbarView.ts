@@ -11,7 +11,7 @@ import { ButtonView } from "../../../uikit/Button/ButtonView";
 import { PopoverView } from "../../../uikit/Popover/PopoverView";
 import { SpinnerView } from "../../../uikit/Spinner/SpinnerView";
 import { DotView } from "../../../uikit/Dot/DotView";
-import { openMenu, type MenuHandle } from "../../../uikit/Menu/attach-menu";
+import { MenuToggle } from "../../../uikit/Menu/MenuToggle";
 import { IncognitoIcon, TorIcon } from "../../../theme/language-icons";
 import color from "../../../theme/color";
 import { DownloadButtonView } from "./DownloadButton";
@@ -57,8 +57,8 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
     /** Unfocused URL-bar rendering (host emphasised) and the plain-`http:` marker. */
     private readonly urlDisplay: BrowserUrlDisplayView;
     private readonly notSecureChip = createNotSecureChip();
-    private pageMenu: MenuHandle | undefined;
-    private searchMenu: MenuHandle | undefined;
+    private readonly pageMenu = new MenuToggle();
+    private readonly searchMenu = new MenuToggle();
     private permissionsContent: SitePermissionsContentView | undefined;
     private spinner: SpinnerView | undefined;
     private dot: DotView | undefined;
@@ -116,7 +116,7 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
 
     protected onMount(): void { this.listen(this.searchEngineButton, "click", (event) => { event.stopPropagation(); this.openSearchMenu(); }); this.listen(this.torIndicator, "click", (event) => { event.stopPropagation(); this.model.tor.toggleOverlay(); }); this.listen(this.proxyChip, "click", (event) => { event.stopPropagation(); void this.model.showNetworkInfoDialog(); }); this.homeButton.mount(); this.backButton.mount(); this.forwardButton.mount(); this.reloadButton.mount(); this.bookmarksButton.mount(); this.torInfoButton.mount(); this.moreButton.mount(); this.devtoolsButton.mount(); this.closeButton.mount(); this.zoomButton.mount(); this.zoomPopover.mount(); this.translateButton.mount(); this.input.mount(); this.model.urlBar.setUrlInputRef(this.input.inputElement); this.urlDisplay.mount(); this.navigate.mount(); this.star.mount(); this.siteActions.mount(); this.downloads.mount(); this.sitePermissionsButton.mount(); this.sitePermissionsPopover.mount(); this.translatePopover.mount(); this.own(this.model.pageRemote.changed.subscribe(() => this.sync(this.model.state.get()))); this.own(this.model.sitePermissions.state.subscribe(() => this.sync(this.model.state.get()))); this.bind(this.model.urlBar.state, (state) => ({ urlInput: state.urlInput, userHasTyped: state.userHasTyped }), ({ urlInput, userHasTyped }) => { this.urlDisplay.update({ url: urlInput }); this.input.update(this.urlInputProps(urlInput, userHasTyped)); this.syncUrlEntrySlot(this.props.state, userHasTyped, false); }); this.sync(this.props.state); }
     protected onUpdate(props: BrowserToolbarProps): void { this.sync(props.state); }
-    protected onDispose(): void { this.pageMenu?.dispose(); this.searchMenu?.dispose(); this.pageMenu = undefined; this.searchMenu = undefined; this.translationStateUnsubscribe?.(); }
+    protected onDispose(): void { this.pageMenu.dispose(); this.searchMenu.dispose(); this.translationStateUnsubscribe?.(); }
 
     private sync(state: BrowserEditorState): void {
         this.siteActions.update({ model: this.model, state });
@@ -156,8 +156,8 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         this.translateButton.update({ name: "toolbar-translate", size: "sm", icon: "translate", title: t("translation.button"), "aria-label": t("translation.button"), active: translation.active, hidden: !translation.available, onClick: this.handleTranslateClick });
         this.translatePopover.update(this.translatePopoverProps());
         this.translateContent?.update({ tabId: state.activeTabId, state: translation, pageError: translationView.page.lastError, onChange: this.model.translation.correctSource });
-        this.pageMenu?.update({ name: "page-menu", items: getPageMenuItems(this.model), placement: "bottom-end" });
-        this.searchMenu?.update({ name: "search-engine-menu", items: this.model.urlBar.searchEngineMenuItems, placement: "bottom-start" });
+        this.pageMenu.update(() => ({ name: "page-menu", items: getPageMenuItems(this.model), placement: "bottom-end" }));
+        this.searchMenu.update(() => ({ name: "search-engine-menu", items: this.model.urlBar.searchEngineMenuItems, placement: "bottom-start" }));
     }
 
     private renderStart(state: BrowserEditorState, userHasTyped: boolean): void {
@@ -239,7 +239,6 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
             elementRef: this.sitePermissionsButton?.root,
             placement: "bottom-start" as const,
             offset: [0, 4] as [number, number],
-            outsideClickIgnoreSelector: '[data-name="url-site-permissions"]',
             onClose: () => { this.model.sitePermissions.close(); this.sitePermissionsPopover.update(this.sitePermissionsPopoverProps()); },
             contentView: (host: HTMLElement) => {
                 const content = new SitePermissionsContentView(this.sitePermissionsContentProps(), host);
@@ -323,7 +322,6 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         return {
             name: "page-zoom-popover", open: this.zoomOpen, elementRef: this.zoomButton?.root,
             placement: "bottom-end" as const, offset: [0, 4] as [number, number],
-            outsideClickIgnoreSelector: '[data-name="toolbar-page-zoom"]',
             onClose: () => { this.zoomOpen = false; this.zoomContent = undefined; this.zoomPopover.update(this.zoomPopoverProps()); this.zoomButton.update(this.zoomButtonProps(this.model.state.get())); },
             contentView: (host: HTMLElement) => {
                 const content = new BrowserZoomContentView(this.zoomContentProps(), host);
@@ -340,7 +338,6 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
             elementRef: this.translateButton?.root,
             placement: "bottom-start" as const,
             offset: [0, 4] as [number, number],
-            outsideClickIgnoreSelector: '[data-name="toolbar-translate"]',
             onClose: () => { this.translatePopoverOpen = false; this.translatePopover.update(this.translatePopoverProps()); },
             contentView: (host: HTMLElement) => {
                 const activeTabId = this.model.state.get().activeTabId;
@@ -357,7 +354,7 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         };
     }
 
-    private openSearchMenu(): void { this.searchMenu?.dispose(); this.searchMenu = openMenu(this.searchEngineButton, { name: "search-engine-menu", items: this.model.urlBar.searchEngineMenuItems, placement: "bottom-start", onClose: () => { this.searchMenu = undefined; } }); }
-    private openPageMenu(): void { this.pageMenu?.dispose(); this.pageMenu = openMenu(this.moreButton.root, { name: "page-menu", items: getPageMenuItems(this.model), placement: "bottom-end", onClose: () => { this.pageMenu = undefined; } }); }
+    private openSearchMenu(): void { this.searchMenu.toggle(this.searchEngineButton, { name: "search-engine-menu", items: this.model.urlBar.searchEngineMenuItems, placement: "bottom-start" }); }
+    private openPageMenu(): void { this.pageMenu.toggle(this.moreButton.root, { name: "page-menu", items: getPageMenuItems(this.model), placement: "bottom-end" }); }
 }
 
