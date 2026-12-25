@@ -17,6 +17,7 @@ class AppLifecycle {
     private disposed = false;
     private disposal: Promise<void> | undefined;
     private held: Array<() => void> = [];
+    private readonly quitStartedListeners: Array<() => void> = [];
     private readonly quitCancelledListeners: Array<() => void> = [];
 
     get isQuitting(): boolean { return this.quitting; }
@@ -43,7 +44,20 @@ class AppLifecycle {
     }
 
     beginQuit(): void {
+        if (this.quitting) return;
         this.quitting = true;
+        for (const listener of this.quitStartedListeners) {
+            try {
+                listener();
+            } catch (error) {
+                console.warn(`Quit listener failed: ${errMessage(error)}`);
+            }
+        }
+    }
+
+    /** Runs as the quit begins, before any window is asked about unsaved changes. */
+    onQuitStarted(listener: () => void): void {
+        this.quitStartedListeners.push(listener);
     }
 
     /** False when no quit is in progress or it can no longer be cancelled. */

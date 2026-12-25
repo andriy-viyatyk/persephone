@@ -39,6 +39,9 @@ enum Command {
         /// Override the configured port.
         #[arg(long)]
         port: Option<u16>,
+        /// Stop when standard input reaches its end (the program that started Mneme is gone).
+        #[arg(long)]
+        exit_with_parent: bool,
     },
     /// Reconcile the index with the files on disk (synchronous, foreground).
     Reindex {
@@ -94,7 +97,9 @@ fn main() -> std::process::ExitCode {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(e) => {
             tracing::error!("{e}");
-            eprintln!("error: {e}");
+            // The last line of stderr: the program that started Mneme shows it as the reason.
+            let reason = e.to_string().lines().collect::<Vec<_>>().join(" ");
+            let _ = writeln!(std::io::stderr(), "error: {reason}");
             std::process::ExitCode::FAILURE
         }
     }
@@ -149,14 +154,21 @@ fn init_logging(verbose: bool, log_file: Option<PathBuf>) {
     } else {
         LevelFilter::WARN // quiet host console: warnings + errors only (full detail in mneme.log)
     };
+    // `log_internal_errors(false)`: a closed stderr (the parent is gone) must not end the process.
     let stderr_layer = tracing_subscriber::fmt::layer()
+        .log_internal_errors(false)
         .with_writer(std::io::stderr)
         .with_filter(stderr_cap);
     let registry = tracing_subscriber::registry().with(filter).with(stderr_layer);
 
     match writer {
         Some(writer) => registry
-            .with(tracing_subscriber::fmt::layer().with_ansi(false).with_writer(writer))
+            .with(
+                tracing_subscriber::fmt::layer()
+                    .log_internal_errors(false)
+                    .with_ansi(false)
+                    .with_writer(writer),
+            )
             .init(),
         None => registry.init(),
     }
@@ -208,7 +220,10 @@ fn run(cli: Cli) -> persephone_mneme::error::Result<()> {
     let mut cfg = config::load(&config_path)?;
 
     match cli.command {
-        Command::Serve { port } => {
+        Command::Serve {
+            port,
+            exit_with_parent,
+        } => {
             if let Some(p) = port {
                 cfg.transport.port = p;
             }
@@ -219,7 +234,7 @@ fn run(cli: Cli) -> persephone_mneme::error::Result<()> {
                 "config loaded from {}",
                 config_path.display()
             );
-            persephone_mneme::mcp::serve(cfg, config_path, &bind, port)?;
+            persephone_mneme::mcp::serve(cfg, config_path, &bind, port, exit_with_parent)?;
         }
         Command::Reindex { path } => {
             let roots = open_roots(&cfg, RootsMode::Index);
@@ -326,7 +341,9 @@ fn run(cli: Cli) -> persephone_mneme::error::Result<()> {
         Command::Search { query, mode, top_k } => {
             use persephone_mneme::index::SearchFilter;
 
-            let top_k = top_k.unwrap_or(10);
+            let top_k = top_k
+                .unwrap_or(10)
+                .min(persephone_mneme::index::MAX_SEARCH_RESULTS);
             let roots = open_roots(&cfg, RootsMode::Index);
             let filter = SearchFilter::default();
 

@@ -10,9 +10,8 @@
 // The returned values are credentials: they are never logged, cached, stored or sent to the
 // renderer, and the request log records the headers with them removed.
 
-import { spawn } from "child_process";
 import type { Session } from "electron";
-import { getSnipToolPath } from "../processes/snip-service";
+import { runNativeHelper } from "../processes/native-helper";
 import { partitionOf } from "../browser/session-partitions";
 import { profileStorageKey } from "../../shared/browser-partition";
 
@@ -59,49 +58,17 @@ export function wantsWindowsSso(ses: Session, url: string, resourceType: string)
 }
 
 /** Ask Windows for the proof for `url`. Resolves to no cookies on any failure or timeout. */
-function getSsoCookies(url: string): Promise<SsoCookie[]> {
-    return new Promise((resolve) => {
-        let settled = false;
-        const finish = (cookies: SsoCookie[]) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            resolve(cookies);
-        };
-
-        let child: ReturnType<typeof spawn>;
-        try {
-            child = spawn(getSnipToolPath(), ["sso-cookies", url], {
-                stdio: ["ignore", "pipe", "ignore"],
-                windowsHide: true,
-            });
-        } catch {
-            resolve([]);
-            return;
-        }
-        const timer = setTimeout(() => {
-            child.kill();
-            finish([]);
-        }, SSO_TIMEOUT_MS);
-
-        const chunks: Buffer[] = [];
-        child.stdout?.on("data", (chunk: Buffer) => { chunks.push(chunk); });
-        child.on("error", () => finish([]));
-        child.on("close", (code) => {
-            if (code !== 0) {
-                finish([]);
-                return;
-            }
-            try {
-                const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-                const cookies = Array.isArray(parsed?.cookies) ? parsed.cookies : [];
-                finish(cookies.filter((c: SsoCookie) =>
-                    typeof c?.name === "string" && c.name && typeof c.data === "string"));
-            } catch {
-                finish([]);
-            }
-        });
-    });
+async function getSsoCookies(url: string): Promise<SsoCookie[]> {
+    const result = await runNativeHelper(["sso-cookies", url], { timeoutMs: SSO_TIMEOUT_MS, quiet: true });
+    if (result.kind !== "exited" || result.code !== 0) return [];
+    try {
+        const parsed = JSON.parse(result.stdout.toString("utf8"));
+        const cookies = Array.isArray(parsed?.cookies) ? parsed.cookies : [];
+        return cookies.filter((c: SsoCookie) => typeof c?.name === "string" && c.name && typeof c.data === "string");
+    } catch {
+        // Never log: the parse error quotes the output.
+        return [];
+    }
 }
 
 /** Header names this module may add, lower-cased; used to redact the request log. */

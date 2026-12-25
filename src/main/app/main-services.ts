@@ -24,6 +24,7 @@ import { BoardServiceBackend } from "../board/board-service-backend";
 import { capabilityRouter } from "../capability/capability-router";
 import { resolveNetworkResponseBodies, startCdpService } from "../cdp/cdp-service";
 import { killAllCommands } from "../processes/command-runner";
+import { stopNativeHelpers } from "../processes/native-helper";
 import { disposeAllBoardPorts } from "../board/board-bridge";
 import { downloadService } from "../downloads/download-service";
 import { initHtmlPreviewProtocol } from "./html-preview-protocol";
@@ -156,6 +157,11 @@ const mainServiceTable: readonly MainServiceRow[] = [
         name: "browser sessions",
         service: { dispose: () => browserSessions.dispose() },
         disposalPhase: "quit",
+    },
+    {
+        name: "native helpers",
+        service: { dispose: () => stopNativeHelpers() },
+        disposalPhase: "before-gate",
     },
     {
         name: "audio",

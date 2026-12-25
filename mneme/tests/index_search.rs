@@ -6,8 +6,10 @@ use std::sync::Arc;
 
 use persephone_mneme::config::{ModelConfig, RootConfig};
 use persephone_mneme::embed::{EmbedWorker, Embedder};
-use persephone_mneme::index::{IndexDb, SearchFilter};
+use persephone_mneme::index::schema::EMBED_DIM;
+use persephone_mneme::index::{content_hash, IndexDb, SearchFilter};
 use persephone_mneme::indexer::ReconcileStats;
+use persephone_mneme::markdown::parse_document;
 use persephone_mneme::roots::{Roots, RootsMode, RootsOptions, Timing};
 
 fn tmp_root(name: &str) -> PathBuf {
@@ -182,4 +184,142 @@ fn docs_matching_filters_by_tag_date_and_subtree() {
         .docs_matching(&SearchFilter { subtree: Some("log".to_string()), ..Default::default() })
         .unwrap();
     assert_eq!(in_log, vec!["log/2026/2026-06-13.md".to_string()]);
+}
+
+/// A unit vector along one axis; two axes are orthogonal.
+fn axis(i: usize) -> Vec<f32> {
+    let mut v = vec![0.0; EMBED_DIM as usize];
+    v[i] = 1.0;
+    v
+}
+
+/// A row without a file: the path, one optional tag, one chunk.
+fn put(db: &IndexDb, rel: &str, tag: Option<&str>) {
+    let tags = tag
+        .map(|t| format!("---\ntags: [{t}]\n---\n"))
+        .unwrap_or_default();
+    let text = format!("{tags}# Doc\nfooterm");
+    let now = std::time::SystemTime::now();
+    let doc = parse_document("doc", &text, None, now);
+    db.upsert_document(rel, &doc, &content_hash(text.as_bytes()), 0, 0)
+        .unwrap();
+}
+
+fn vector_all(db: &IndexDb, rel: &str, v: &[f32]) {
+    let items: Vec<(i64, String, Vec<f32>)> = db
+        .chunks_without_vectors(rel, 100)
+        .unwrap()
+        .into_iter()
+        .map(|(id, text)| (id, text, v.to_vec()))
+        .collect();
+    assert!(!items.is_empty(), "{rel} has no chunk to vector");
+    db.write_chunk_vectors(&items).unwrap();
+}
+
+fn tagged(tag: &str) -> SearchFilter {
+    SearchFilter {
+        tags: vec![tag.to_string()],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn search_takes_a_limit_above_the_vector_cap() {
+    let (_root, db, _c) = populated("idxsearch_limit");
+    for rel in db.all_doc_paths().unwrap() {
+        vector_all(&db, &rel, &axis(0));
+    }
+    let all = SearchFilter::default();
+    assert_eq!(db.search_vector(&axis(0), &all, 600).unwrap().len(), 3);
+    assert_eq!(
+        db.search_hybrid("footerm", &axis(0), &all, usize::MAX)
+            .unwrap()
+            .len(),
+        3
+    );
+    assert_eq!(
+        db.search_text("footerm", &all, usize::MAX).unwrap().len(),
+        3
+    );
+}
+
+#[test]
+fn a_filter_that_matches_one_chunk_finds_it() {
+    let db = IndexDb::open_or_create("wiki", &tmp_root("idxsearch_one"), &ModelConfig::default())
+        .unwrap();
+    for i in 0..9 {
+        let rel = format!("near{i}.md");
+        put(&db, &rel, None);
+        vector_all(&db, &rel, &axis(0));
+    }
+    put(&db, "far.md", Some("only"));
+    vector_all(&db, "far.md", &axis(1));
+
+    let hits = db.search_vector(&axis(0), &tagged("only"), 1).unwrap();
+    let addresses: Vec<&str> = hits.iter().map(|h| h.address.as_str()).collect();
+    assert_eq!(addresses, vec!["wiki/far.md"]);
+    assert!(db
+        .search_vector(&axis(0), &tagged("none"), 1)
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn a_filter_over_more_chunks_than_sqlite_has_parameters() {
+    let db = IndexDb::open_or_create("wiki", &tmp_root("idxsearch_many"), &ModelConfig::default())
+        .unwrap();
+    put(&db, "big.md", Some("big"));
+    vector_all(&db, "big.md", &axis(0));
+    // Only the candidates are many: rows without vectors, as vectors take long to write.
+    let raw = rusqlite::Connection::open(db.db_path()).unwrap();
+    let added = raw
+        .execute(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 33000)
+             INSERT INTO chunks (doc_id, ordinal, heading, text)
+             SELECT (SELECT id FROM documents WHERE path = 'big.md'), i, NULL, 'filler' FROM n",
+            [],
+        )
+        .unwrap();
+    assert_eq!(added, 33_000);
+
+    assert_eq!(
+        db.search_vector(&axis(0), &tagged("big"), 5).unwrap().len(),
+        1
+    );
+}
+
+#[test]
+fn scope_names_are_literal() {
+    let db = IndexDb::open_or_create(
+        "wiki",
+        &tmp_root("idxsearch_literal"),
+        &ModelConfig::default(),
+    )
+    .unwrap();
+    put(&db, "my_notes/a.md", Some("log"));
+    put(&db, "myXnotes/b.md", Some("log"));
+    put(&db, "My_Notes/c.md", Some("log"));
+    let scope = |s: &str| SearchFilter {
+        subtree: Some(s.to_string()),
+        ..Default::default()
+    };
+
+    assert_eq!(
+        db.tag_counts(Some("my_notes")).unwrap(),
+        vec![("log".to_string(), 1)]
+    );
+    let logs = db.docs_with_tag("log", Some("my_notes")).unwrap();
+    assert_eq!(
+        logs.iter().map(|d| d.path.as_str()).collect::<Vec<_>>(),
+        vec!["my_notes/a.md"]
+    );
+    assert_eq!(
+        db.docs_matching(&scope("my_notes")).unwrap(),
+        vec!["my_notes/a.md"]
+    );
+    assert_eq!(
+        db.docs_matching(&scope("my_notes/a.md")).unwrap(),
+        vec!["my_notes/a.md"]
+    );
+    assert!(db.docs_matching(&scope("my%")).unwrap().is_empty());
 }

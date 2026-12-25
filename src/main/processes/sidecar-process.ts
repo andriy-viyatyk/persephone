@@ -39,6 +39,8 @@ export interface SidecarProcessOptions {
     exitTimeoutMs?: number;
     /** Receives every stdout/stderr line and every lifecycle message. */
     log: (line: string) => void;
+    /** Reads the reason of a failed start from a stderr line; the last one found is added to the error. */
+    failureReason?: (line: string) => string | undefined;
     /** Called when the readiness line arrives, just before `start` resolves. */
     onReady?: () => void;
     /**
@@ -310,10 +312,20 @@ export class SidecarProcess {
                 }
             });
 
+            const { failureReason } = this.options;
+            let stderrRemainder = "";
+            let reason: string | undefined;
+            const readReason = (line: string): void => {
+                reason = failureReason?.(line.trim()) ?? reason;
+            };
             proc.stderr.setEncoding("utf8");
             proc.stderr.on("data", (data: string) => {
                 const text = data.trim();
                 if (text) log(text);
+                if (!failureReason || settled) return;
+                const lines = (stderrRemainder + data).split(/\r?\n/);
+                stderrRemainder = lines.pop() ?? "";
+                lines.forEach(readReason);
             });
 
             proc.on("error", (err) => {
@@ -340,9 +352,10 @@ export class SidecarProcess {
                     this.proc = null;
                 }
                 if (!settled) {
+                    readReason(stderrRemainder);
                     finish({
                         success: false,
-                        error: `${name} exited with code ${code}`,
+                        error: `${name} exited with code ${code}${reason ? `: ${reason.slice(0, 500)}` : ""}`,
                     });
                     return;
                 }

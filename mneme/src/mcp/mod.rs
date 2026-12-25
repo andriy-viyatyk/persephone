@@ -38,7 +38,7 @@ use base64::Engine;
 use crate::config::{Config, ModelConfig};
 use crate::embed::{EmbedHandle, EmbedWorker, EngineState, LazyEmbedder, Loader};
 use crate::error::{MnemeError, Result};
-use crate::index::{RootIndex, SearchFilter};
+use crate::index::{RootIndex, SearchFilter, MAX_SEARCH_RESULTS};
 use crate::markdown::parse_document;
 use crate::model::ModelStore;
 use crate::roots::{Root, Roots, RootsMode, RootsOptions, Timing};
@@ -416,7 +416,7 @@ impl ServerState {
     pub async fn search(self: &Arc<Self>, p: SearchParams) -> Result<SearchResult> {
         let st = Arc::clone(self);
         blocking(move || {
-            let top_k = p.top_k.unwrap_or(5);
+            let top_k = p.top_k.unwrap_or(5).min(MAX_SEARCH_RESULTS);
             let (roots, subtree_prefix, named) = scope(&st, p.subtree.as_deref())?;
             let filter = SearchFilter {
                 subtree: non_empty(subtree_prefix),

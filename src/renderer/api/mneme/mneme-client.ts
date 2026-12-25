@@ -1,7 +1,7 @@
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { WikiStatus, WikiRootConfig, WikiSearchResult, MnemeTreeEntry, StaleIndexEntry, WikiRootInfo, MnemeStat } from "./mneme-types";
 import { fs } from "../fs";
-import { fpJoin } from "../../core/utils/file-path";
+import { fpJoin, fpNormalizeForCompare } from "../../core/utils/file-path";
 import { tryParseJson } from "../../core/utils/parse-utils";
 
 /** Longest silence of a reindex before Persephone gives up; there is no total limit. Mneme repeats its progress every 5 s. */
@@ -137,7 +137,7 @@ export const mnemeClient = {
                         schemaVer,
                         bytes: stat.size,
                         path: dbPath,
-                        active: normalizePath(dbPath) === normalizePath(activePath),
+                        active: fpNormalizeForCompare(dbPath) === fpNormalizeForCompare(activePath),
                     });
                 }
             }
@@ -168,8 +168,4 @@ function parseProgressMessage(message?: string): { rootName?: string; phase?: st
         rootName: message.slice(0, idx).trim(),
         phase: message.slice(idx + 1).trim(),
     };
-}
-
-function normalizePath(p: string): string {
-    return p.replace(/[\\/]+/g, "/").toLowerCase();
 }

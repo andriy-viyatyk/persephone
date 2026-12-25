@@ -2,6 +2,7 @@ import type { IProvider, IProviderDescriptor, IProviderStat } from "../../api/ty
 import { mnemeConnection } from "../../api/mneme/mneme-connection";
 import { mnemeClient } from "../../api/mneme/mneme-client";
 import { SourceWaitingError } from "../source-errors";
+import { mnemeResourceUri, toMnemeHref } from "../../../shared/mneme-link";
 
 /**
  * MnemeProvider — reads/writes Mneme wiki documents over MCP.
@@ -10,8 +11,8 @@ import { SourceWaitingError } from "../source-errors";
  * Writes go through `write` for text/markdown (indexed) and `upload`
  * for binary attachments (base64, not indexed) — `writeBinary` picks by content.
  * Live-refresh rides the shared connection's resource subscriptions
- * (`mnemeConnection`). `path` is the scheme-less `{root}/{path}` address; the
- * resource URI is `mneme://{path}`.
+ * (`mnemeConnection`). `path` is the `{root}/{path}` address, `sourceUrl` the
+ * encoded link and the resource URI the server's raw form (`shared/mneme-link`).
  *
  * Self-echo is intentionally NOT suppressed — like `FileProvider`, a write
  * triggers the watcher and the editor re-reads identical content (a no-op).
@@ -24,12 +25,12 @@ export class MnemeProvider implements IProvider {
     readonly displayName: string;
 
     constructor(private readonly path: string) {
-        this.sourceUrl = `mneme://${path}`;
+        this.sourceUrl = toMnemeHref(path);
         this.displayName = path;
     }
 
     private get uri(): string {
-        return `mneme://${this.path}`;
+        return mnemeResourceUri(this.path);
     }
 
     private requireClient() {

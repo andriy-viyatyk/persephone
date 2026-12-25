@@ -280,6 +280,8 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
             s.title = data.title || s.title;
             s.modified = data.modified || s.modified;
             s.filePath = data.filePath || s.filePath;
+            // A window state written before has the raw link; other opens are compared with the pipe's link.
+            if (restoredPipe?.provider.type === "mneme") s.filePath = restoredPipe.logicalPath;
             s.language = data.language || s.language;
             s.encoding = data.encoding || s.encoding;
             s.editor = data.editor || s.editor;

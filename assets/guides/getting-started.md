@@ -27,7 +27,7 @@ persephone.exe https://example.com
 persephone.exe diff before.txt after.txt
 ```
 
-Quote paths that contain spaces. If Persephone is already running, inputs open in that instance. Upgrading from an older version with the removed default-text-app option releases those associations.
+A relative name is taken from the folder you run the command in, also on a network share, and `file:` addresses work too. Quote paths that contain spaces. If Persephone is already running, inputs open in that instance. Upgrading from an older version with the removed default-text-app option releases those associations.
 
 ### Linux
 

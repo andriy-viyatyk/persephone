@@ -68,7 +68,9 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | File-search host: one worker per window, relays progress to the renderer; cancel terminates the worker | `/src/main/processes/search-service.ts` |
 | File-search walk in a worker thread: directory walk, include and exclude matchers, line matching, batches, matched-line cap | `/src/main/processes/search-worker.ts` |
 | Sidecar process lifecycle for Tor, Mneme and the clipboard watcher: deduped start, readiness timeout, stale-child guard, stop before respawn; `stdin` errors are logged | `/src/main/processes/sidecar-process.ts` |
-| Screen snip service (main; spawns the platform-named helper, returns PNG data URL; optionally hides windows for the capture) | `/src/main/processes/snip-service.ts` |
+| Passes the Windows foreground right to the next program that asks (before the snip overlay) | `/src/main/os/windows-foreground.ts` |
+| Screen snip service (main; one snip at a time, returns PNG data URL, throws when the helper fails; optionally hides windows for the capture) | `/src/main/processes/snip-service.ts` |
+| One-shot runner of the native helper (helper path, spawn, time limit, output limit, quiet calls, stop at quit) | `/src/main/processes/native-helper.ts` |
 | Main-process stdout/stderr broken-pipe guard for closed parent consoles | `/src/main/app/stdio-guard.ts` |
 | Platform terminal capability backend adapter and channel/session owner | `/src/main/terminal/terminal-backend.ts`, `/src/main/terminal/terminal-service.ts` |
 | Terminal launcher (main; owner with request validation, plus Windows console and Linux terminal backends) | `/src/main/terminal/terminal-launcher.ts`, `/src/main/terminal/terminal-launcher-windows.ts`, `/src/main/terminal/terminal-launcher-linux.ts`, `/src/main/terminal/terminal-startup-command.ts` |

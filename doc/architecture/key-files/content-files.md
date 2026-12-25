@@ -23,7 +23,7 @@ The content pipeline, content host, saving, drafts, watching and file services. 
 | Payload codec of `scheme://base64(JSON)` links (keeps saved Latin-1 bytes; `v1.` UTF-8 above U+00FF) | `/src/renderer/content/link-payload.ts` |
 | Link resolution and URL path/fragment helpers, including virtual-pipe source detection | `/src/renderer/content/link-utils.ts` |
 | `mneme-folder://` link format (encode/decode a root) | `/src/renderer/content/mneme-folder-link.ts` |
-| `mneme://` document scheme — canonical href ⇄ MCP address (`toMnemeHref`/`toMnemeAddress`) | `/src/renderer/content/mneme-link.ts` |
+| `mneme://` addresses: the only encoder and decoder of a link, and the server's resource URI (`toMnemeHref`/`toMnemeAddress`) | `/src/shared/mneme-link.ts` |
 | Non-content link actions (browser routing, folder pages, pinned board capabilities and notices) | `/src/renderer/content/open-actions/` |
 | Typed link-action dispatch (clears caller input and executes the action recorded by each parser/resolver step) | `/src/renderer/content/open-actions/dispatch.ts` |
 | Open handler (Layer 3) | `/src/renderer/content/open-handler.ts` |

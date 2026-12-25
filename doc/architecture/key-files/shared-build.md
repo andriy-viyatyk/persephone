@@ -12,7 +12,7 @@ Shared code with no other area, preload, scripts, configuration, sidecar crates 
 | Windows installer languages and localized NSIS custom pages/fallback strings | `/build/installer.nsh` |
 | Packaged Electron fuses (disable RunAsNode, Node environment/inspector overrides; enable cookie encryption and asar integrity) | `/electron-builder.yml` |
 | ESLint platform-check rule (`process.platform`, `os.platform()`, `isLinux` / `isWindows` / `isMac`; `platformChecks` allowlist of `{ max, reason }`; backend exemptions) | `/eslint.config.mjs` |
-| Rust launcher | `/launcher/src/main.rs` |
+| Rust launcher: finds the running app and sends it the arguments as typed, or starts it | `/launcher/src/main.rs` |
 | Mneme service (Rust) | `/mneme/`, `/mneme/README.md` |
 | AiVision core package: help search, result shaping, path resolution, computed members and the highlight overlay (ai-vision) | `/package.json` |
 | Excalidraw board library snapshot generator (manual, pinned-vendor copy plus dependency import-map scan and validation; not part of the Persephone build) | `/scripts/build-board-lib.mjs` |
@@ -24,7 +24,7 @@ Shared code with no other area, preload, scripts, configuration, sidecar crates 
 | "Does a dev server use this build folder now?", asked by `dev.mjs`, `build-prod.mjs` and the UI test wrapper | `/scripts/lib/dev-build-guard.mjs` |
 | Manual xterm browser-library build for the bundled Terminal board | `/scripts/terminal-xterm-entry.js`, `/scripts/build-terminal-lib.mjs` |
 | VMP signing (build hook) | `/scripts/vmp-sign.mjs` |
-| Rust helper: screen snip, clipboard read, write and watch, Windows SSO cookies, Linux screenshot portal | `/snip-tool/src/main.rs`, `/snip-tool/src/screenshot_linux.rs`, `/snip-tool/src/clipboard.rs`, `/snip-tool/src/clipboard_watch.rs`, `/snip-tool/src/sso_cookies.rs` |
+| Rust helper: screen snip, clipboard read, write and watch, Windows SSO cookies, Linux screenshot portal | `/snip-tool/src/main.rs`, `/snip-tool/src/screenshot_linux.rs`, `/snip-tool/src/clipboard.rs`, `/snip-tool/src/clipboard_watch.rs`, `/snip-tool/src/sso_cookies.rs`, `/snip-tool/src/overlay.rs`, `/snip-tool/src/selection.rs`, `/snip-tool/src/json.rs`, `/snip-tool/src/dialogs.rs` |
 | Abort-aware promise race (`abortable`) | `/src/shared/abortable.ts` |
 | Shared error code and wire-error conversion helpers | `/src/shared/coded-error.ts`, `/src/shared/wire-error.ts` |
 | Constants shared across processes (window state file name, default request headers) | `/src/shared/constants.ts` |

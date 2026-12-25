@@ -2,8 +2,8 @@ import type { ILink } from "../../api/types/io.tree";
 import type { IFileLink } from "../../core/traits/fileLinkTraits";
 import { FILE_LINK } from "../../core/traits/fileLinkTraits";
 import { LINK, TraitSet, TraitTypeId, traitRegistry } from "../../core/traits";
-import { mnemeConnection } from "../../api/mneme/mneme-connection";
-import { toMnemeHref } from "../mneme-link";
+import { MnemeProvider } from "../providers/MnemeProvider";
+import { mnemeDocumentPath } from "../../../shared/mneme-link";
 
 // ── MnemeLink — a dragged Mneme tree node ─────────────────────────────────────
 //
@@ -24,19 +24,6 @@ export interface MnemeLinkData {
     sourceId?: string;
 }
 
-/** Read a Mneme file's bytes by its canonical href via THIS window's shared connection.
- *  Works cross-window: the sidecar is shared and root names are global, so the receiving
- *  window can read any root by URI. Mirrors `MnemeProvider.readBinary`. */
-async function readMnemeBytes(href: string): Promise<Uint8Array> {
-    const client = mnemeConnection.getClient();
-    if (!client) throw new Error("Mneme is not connected");
-    const result = await client.readResource({ uri: toMnemeHref(href) });
-    const first = result.contents?.[0] as { text?: string; blob?: string } | undefined;
-    if (first?.text !== undefined) return Buffer.from(first.text, "utf8");
-    if (first?.blob !== undefined) return Buffer.from(first.blob, "base64");
-    return Buffer.from("");
-}
-
 const mnemeLinkTraits = new TraitSet()
     .add(LINK, {
         getItems: (data) => (data as MnemeLinkData).items,
@@ -48,7 +35,8 @@ const mnemeLinkTraits = new TraitSet()
                 .filter((i) => !i.isDirectory) // files only — folders are not cross-root copied
                 .map((i) => ({
                     name: i.title,
-                    getBytes: () => readMnemeBytes(i.href),
+                    // Any window can read any root: the service is shared and root names are global.
+                    getBytes: () => new MnemeProvider(mnemeDocumentPath(i.href) ?? i.href).readBinary(),
                 })),
     });
 

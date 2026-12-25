@@ -988,7 +988,8 @@ Other requests, origins, and platforms keep the normal pass-through path. The po
 discover tenant or sovereign-cloud endpoints.
 
 For an eligible request, `windows-sso.ts` starts a fresh `persephone-snip.exe sso-cookies <uri>`
-process. The Rust helper calls Windows' `IProofOfPossessionCookieInfoManager`, emits the cookie
+process through `runNativeHelper` (`src/main/processes/native-helper.ts`) as a quiet call, so nothing about it
+is logged. The Rust helper calls Windows' `IProofOfPossessionCookieInfoManager`, emits the cookie
 records as JSON on stdout, and emits no diagnostic details. The adapter discards stderr, parses
 stdout, and returns no cookies if the helper is missing, fails, or exceeds its 3000 ms deadline.
 It maps `x-ms-*` records to individual headers and other records to the existing `Cookie` header.

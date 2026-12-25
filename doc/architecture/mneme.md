@@ -9,8 +9,10 @@ files on disk are the source of truth; the SQLite index is a derived, rebuildabl
   optional feature (off by default) that the renderer auto-launches and stops based on a settings toggle. Both it
   and the Tor daemon share one lifecycle implementation, `src/main/processes/sidecar-process.ts` (spawn → stdout-readiness
   sentinel → stop, with start dedupe and a stale-child guard); their services keep only domain concerns.
+  Persephone starts Mneme with `--exit-with-parent`, so Mneme ends when the app is gone, also after a crash, and a
+  failed start shows the `error: …` line of Mneme as the reason (`failureReason`).
 - **One transport: Streamable HTTP on loopback.** One running instance serves Persephone and external agents (e.g.
-  Claude Code) at the same time. Persephone consumes it through a single shared MCP client (`mnemeConnection`,
+  Claude Code) at the same time. It accepts a loopback bind address only and has no authentication. Persephone consumes it through a single shared MCP client (`mnemeConnection`,
   wrapping one auto-reconnecting `McpConnectionManager`) that refcounts resource subscriptions and multiplexes change
   notifications out to per-document watchers. Those subscriptions drive Persephone's live refresh.
 - **One owner per kind of change (crate).** The root registry alone owns the root list, each root's index and watcher,

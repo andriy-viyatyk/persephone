@@ -13,6 +13,7 @@ import { isAbsoluteLocalPath, isWindows, toForwardSlashPath } from "../../../sha
  */
 
 import { isKeyInside, resolvedPathCompareKey, type PathContainmentOptions } from "../../../shared/path-containment";
+import { mnemeDocumentPath } from "../../../shared/mneme-link";
 
 const path = require("path") as typeof import("path");
 const nodefs = require("fs") as typeof import("fs");
@@ -228,6 +229,8 @@ export function fpBasename(filePath: string, ext?: string): string {
             ? path.basename(innerPath || filePath, ext)
             : path.posix.basename(innerPath || filePath, ext);
     }
+    const address = mnemeDocumentPath(filePath);
+    if (address !== undefined) return path.posix.basename(address, ext);
     return path.basename(filePath, ext);
 }
 
@@ -251,6 +254,8 @@ export function fpExtname(filePath: string): string {
             ? path.extname(innerPath || filePath)
             : path.posix.extname(innerPath || filePath);
     }
+    const address = mnemeDocumentPath(filePath);
+    if (address !== undefined) return path.posix.extname(address);
     return path.extname(filePath);
 }
 

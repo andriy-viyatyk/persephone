@@ -448,7 +448,7 @@ Two target capabilities decide branches 2 and 3:
 - **`importLinks`** (catalog targets — a link collection) — stores link metadata by href.
 - **`importFiles`** (byte-backed targets — Mneme uploads, File tree writes) — copies file content.
 
-**Links are checked before file content (branch 2 before 3)** so that any node exposing a usable link href — a Mneme document, an http link, a local-file path — becomes a proper link when dropped on a target that catalogs by reference, rather than being copied as bytes. Only catalog providers implement `importLinks`; file-backed targets (File, Mneme, Archive) have no `importLinks` and fall through to the byte-copy branch, so dropping a node *into* a Mneme root still copies the document. Every link href is a usable, openable URL (a Mneme node's href is the canonical `mneme://{root}/{path}` — see [`mneme-link.ts`](../../src/renderer/content/mneme-link.ts)), so there is no "broken href" case to guard against.
+**Links are checked before file content (branch 2 before 3)** so that any node exposing a usable link href — a Mneme document, an http link, a local-file path — becomes a proper link when dropped on a target that catalogs by reference, rather than being copied as bytes. Only catalog providers implement `importLinks`; file-backed targets (File, Mneme, Archive) have no `importLinks` and fall through to the byte-copy branch, so dropping a node *into* a Mneme root still copies the document. Every link href is a usable, openable URL (a Mneme node's href is the canonical `mneme://{root}/{path}` — see [`mneme-link.ts`](../../src/shared/mneme-link.ts)), so there is no "broken href" case to guard against.
 
 Because dispatch keys on traits + capability, a producer becomes droppable with **zero target changes**:
 

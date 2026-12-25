@@ -42,7 +42,8 @@ export interface IShell {
     openExternal(url: string): Promise<void>;
 
     /** Run the native screen-snip tool and return the captured PNG as a data URL,
-     *  or null if the user cancelled or the tool failed. When `hideWindows` is true,
+     *  or null if the user cancelled or a snip is already open; rejects when the capture
+     *  program fails. When `hideWindows` is true,
      *  Persephone's windows are hidden for the duration of the capture; when false,
      *  they stay visible (so the user can snip Persephone's own content). */
     startScreenSnip(hideWindows: boolean): Promise<string | null>;

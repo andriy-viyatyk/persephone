@@ -151,6 +151,13 @@ script registrations are session-scoped and are therefore accepted by the same r
 
 **Fragment extraction.** A trailing `#fragment` on an incoming href is an in-document anchor, not part of the path, so the file, `mneme://`, and `persephone-guide://` parsers split it off into the ephemeral `data.fragment` hint (URL-decoded, without the `#`) before resolving. This is done **only for real URLs** (`file://`, `mneme://`, `persephone-guide://`), never for a bare filesystem path: in a URL a literal `#` must be percent-encoded as `%23`, which makes the split unambiguous, whereas `#` is a legal character in Windows file and folder names (`C:\notes\C#\readme.md`). The HTTP parser leaves fragments in the URL, where the browser handles them.
 
+**Mneme names.** A Mneme document has three text forms, and `src/shared/mneme-link.ts` is the only encoder and
+decoder. The *address* `{root}/{path}` is what the MCP tools, `MnemeProvider` config and tree categories take. The
+*link* `mneme://…`, percent-encoded where a character would break a link or Markdown, is what the rest of the app
+holds. The server's *resource URI* `mneme://{root}/{path}` is unencoded and stays at the MCP boundary. Older stored
+links hold the raw name: the `mneme://` parser alone opens the raw form, when the decoded document does not exist and
+the raw one does.
+
 **`file://` links.** `normalizeFileUrl()` (`link-utils.ts`) turns a link into a native path, a host into a UNC
 path; a literal `#` or `?` stays part of the name. `isRemoteFileUrl()` marks a link to a share: only an act of the
 user may read it, so link tiles and board content resources, which read by themselves, refuse it.

@@ -37,7 +37,7 @@ with `cargo` directly during development.
 mneme status                # load config, list roots + indexable file counts + model status
 mneme reindex [path?]       # bring the index up to the files and wait; path "{root}" scopes
 mneme watch                 # watch every root + reconcile on change (runs until Ctrl-C)
-mneme serve [--port N]      # run the MCP server (Streamable HTTP, loopback /mcp) — text-search mode
+mneme serve [--port N] [--exit-with-parent]   # run the MCP server (Streamable HTTP, loopback /mcp) — text-search mode
 mneme model-update          # download/verify the configured embedding model
 mneme model-update --force  # re-download even if already present
 mneme embed "<text>"        # embed text + print provider/dims/norm (debug)
@@ -48,9 +48,13 @@ mneme --config <path>       # explicit config file (else $MNEME_CONFIG, else the
 
 ## MCP surface
 
-`mneme serve` binds loopback (`127.0.0.1`, no auth) and serves MCP over **Streamable HTTP** at
-`/mcp`. It prints a single stdout readiness line (`listening on <bind>:<port>`) once bound — the
-spawner waits for it — and logs to stderr. Connect MCP Inspector or a Claude chat to
+`mneme serve` listens on this computer only (`[transport] bind`: 127.0.0.0/8, `::1` or `localhost`;
+any other address stops the start with a message that names the file and the line; no auth) and serves
+MCP over **Streamable HTTP** at `/mcp`. It prints a single stdout readiness line
+(`listening on <address>:<port>`, the address it listens on) once bound — the spawner waits for it — and
+logs to stderr. With `--exit-with-parent` it stops when its standard input reaches the end, that is when
+the program that started it is gone; without the flag standard input is never read.
+Connect MCP Inspector or a Claude chat to
 `http://127.0.0.1:<port>/mcp` to drive it.
 
 Tools: file-like `read`/`write`/`upload`/`edit`/`delete`/`mkdir`/`rename`/`glob`/`grep`/`stat`
@@ -203,8 +207,7 @@ root. Search, edits and changes on disk do not wait for it:
   process (Persephone) knows it is listening before connecting. Never `println!` outside that
   readiness handshake or the `status` command's human-facing report.
 - **Single transport.** Mneme speaks MCP over **Streamable HTTP** only — used by both Persephone and
-  AI agents, so one running instance serves many clients. Local binds `127.0.0.1` with no auth;
-  networked/Azure adds bearer/OAuth.
+  AI agents, so one running instance serves many clients. It listens on loopback only, with no auth.
 - **One owner of roots.** Only `roots/` changes the root list, opens or closes an index and a watcher, and writes
   `[[roots]]`. A root's problem becomes its state; it never fails the start.
 - **One owner of file changes.** Only `store/` changes documents (under the root's edit lock, through `replace.rs`).

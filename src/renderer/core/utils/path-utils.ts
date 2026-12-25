@@ -1,4 +1,5 @@
 import { fpDirname, fpResolve, fpJoin, fpExtname } from "./file-path";
+import { decodeMnemeText, toMnemeAddress, toMnemeHref } from "../../../shared/mneme-link";
 const url = require("url");
 
 /**
@@ -132,13 +133,12 @@ function resolveAdoWikiLink(wikiRoot: string, link: string): string {
  * A "#fragment" is preserved.
  */
 function resolveMnemeLink(currentMnemeUrl: string, link: string): string {
-    const decoded = decodeURIComponent(link);
-    const hashIndex = decoded.indexOf("#");
-    const pathPart = hashIndex >= 0 ? decoded.slice(0, hashIndex) : decoded;
-    const fragment = hashIndex >= 0 ? decoded.slice(hashIndex) : "";
+    // Split before decoding, so an encoded `%23` stays part of the file name.
+    const hashIndex = link.indexOf("#");
+    const pathPart = decodeMnemeText(hashIndex >= 0 ? link.slice(0, hashIndex) : link);
+    const fragment = hashIndex >= 0 ? link.slice(hashIndex) : ""; // decoded by the link parser
 
-    const addr = currentMnemeUrl.slice("mneme://".length); // {root}/{path}/guide.md
-    const segs = addr.split("/").filter(Boolean);
+    const segs = toMnemeAddress(currentMnemeUrl).address.split("/").filter(Boolean); // {root}/{path}/guide.md
     const root = segs[0] ?? "";
     const docDirSegs = segs.slice(1, -1); // path within the root, minus the filename
 
@@ -151,5 +151,5 @@ function resolveMnemeLink(currentMnemeUrl: string, link: string): string {
         }
         baseSegs.push(seg);
     }
-    return `mneme://${[root, ...baseSegs].join("/")}${fragment}`;
+    return toMnemeHref([root, ...baseSegs].join("/")) + fragment;
 }

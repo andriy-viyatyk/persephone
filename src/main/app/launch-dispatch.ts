@@ -3,7 +3,7 @@ import { errMessage } from "../../shared/utils";
 import { openWindows } from "../windows/open-windows";
 import { appLifecycle } from "./app-lifecycle";
 import { parseLaunchInputs, takeBoardStartupInputs, takeStartupInputsForMain } from "./launch-inputs";
-import { resolveBoardRoot } from "../core/utils";
+import { argumentOperands, parseLaunchArguments, resolveBoardRoot } from "../core/utils";
 
 /** A launch from outside (second instance, pipe): held until the app has started and while it quits. */
 export function receiveLaunch(run: () => void): void {
@@ -12,7 +12,15 @@ export function receiveLaunch(run: () => void): void {
 
 /** Second instance: a launch with no inputs just reveals the app. */
 export function handleSecondInstance(commandLine: string[], workingDirectory: string): void {
-    const inputs = parseLaunchInputs(commandLine, workingDirectory);
+    openFromOutside(parseLaunchInputs(commandLine, workingDirectory));
+}
+
+/** The launcher's `ARGS` line: the arguments as typed and the caller's folder. */
+export function handleLauncherArguments(args: string[], cwd: string): void {
+    openFromOutside(parseLaunchArguments(argumentOperands(args), cwd));
+}
+
+function openFromOutside(inputs: LaunchInput[]): void {
     if (inputs.length === 0) openWindows.bringToFront();
     dispatchLaunchInputs(inputs);
 }

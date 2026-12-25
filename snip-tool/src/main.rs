@@ -2,7 +2,8 @@
 //
 // No arguments (default): captures a screen selection and writes PNG bytes to
 // stdout. Windows uses fullscreen overlays; Linux uses the desktop Screenshot
-// portal. Cancellation exits 1 on Windows and exits 0 without output on Linux.
+// portal. A cancel exits 0 without output; everything else that is not a picture
+// exits non-zero.
 //
 // Windows-only subcommands (US-807):
 //   clipboard-read           — CF_HDROP file list + drop effect as JSON to stdout
@@ -23,9 +24,13 @@ mod clipboard_watch;
 #[cfg(windows)]
 mod dialogs;
 #[cfg(windows)]
+mod json;
+#[cfg(windows)]
 mod overlay;
 #[cfg(target_os = "linux")]
 mod screenshot_linux;
+#[cfg(any(windows, test))]
+mod selection;
 #[cfg(windows)]
 mod sso_cookies;
 
@@ -95,8 +100,12 @@ fn run_snip() {
 
     // 3. Show overlays and wait for selection.
     let result = match overlay::run(captures) {
-        Some(r) => r,
-        None => std::process::exit(1),
+        Ok(Some(r)) => r,
+        Ok(None) => return, // cancel: exit 0, no output
+        Err(message) => {
+            eprintln!("persephone-snip: {message}");
+            std::process::exit(1)
+        }
     };
 
     // 4. Encode as PNG and write to stdout.
@@ -104,10 +113,9 @@ fn run_snip() {
 
     let stdout = std::io::stdout();
     let mut out = stdout.lock();
-    if out.write_all(&png_data).is_err() {
+    if out.write_all(&png_data).and_then(|()| out.flush()).is_err() {
         std::process::exit(1);
     }
-    let _ = out.flush();
 }
 
 /// Encode BGRA pixels as an RGB PNG.

@@ -2,7 +2,8 @@
 //!
 //! [`scan`] walks a root and brings the document rows up to date: an **mtime+size fast-path**, a
 //! content hash for the candidates, and the rows of files that are gone are dropped. It writes no
-//! vectors. [`job`] is the one thread per root that runs the scan and then embeds what has none.
+//! vectors. A time of change that is too close to the read is stored as unknown, so that the next
+//! pass reads the file again. [`job`] is the one thread per root that runs the scan and then embeds what has none.
 //! `reindex_file` is what `write` and `edit` do in their own call.
 
 mod job;
@@ -12,14 +13,14 @@ pub use job::{Phase, ReindexProgress};
 
 use std::collections::HashSet;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::ErrorCode;
 use tokio_util::sync::CancellationToken;
 
 use crate::config::RootConfig;
 use crate::error::{MnemeError, Result};
-use crate::index::{content_hash, IndexDb, RootIndex};
+use crate::index::{content_hash, DocState, IndexDb, RootIndex};
 use crate::markdown::parse_document;
 use crate::store::replace::remove_stale_temps;
 use crate::store::walk::{keeps_row, walk_index, IndexWalk};
@@ -29,9 +30,10 @@ use crate::store::walk::{keeps_row, walk_index, IndexWalk};
 pub enum IndexOutcome {
     /// New file, or content changed → `upsert_document`.
     Indexed,
-    /// Content hash unchanged, `mtime`/`size` moved → `update_doc_stat` only.
+    /// Content unchanged, the stored time or size changed → `update_doc_stat` only.
     Refreshed,
-    /// `mtime`+`size` matched the stored row → no read, no hash.
+    /// Nothing changed: the stored time and size matched (no read), or the time is not trusted and
+    /// the content is the same.
     Skipped,
 }
 
@@ -49,26 +51,34 @@ pub struct ReconcileStats {
     pub errors: usize,
 }
 
+/// A second write within the resolution of the file's time leaves time and size as they were. So a time of
+/// change that is younger than this at the read is not trusted (2 s also covers FAT).
+const RACY_WINDOW: Duration = Duration::from_secs(2);
+/// `documents.mtime` of a document whose time is not trusted. No file has it, so the next pass reads it again.
+const UNKNOWN_MTIME: i64 = -1;
+
+/// The time to store for content that was read after `read_at`.
+fn stored_mtime(modified: SystemTime, read_at: SystemTime) -> i64 {
+    match read_at.duration_since(modified) {
+        Ok(age) if age >= RACY_WINDOW => system_time_to_secs(modified),
+        _ => UNKNOWN_MTIME, // also a time in the future
+    }
+}
+
 /// Reconcile one file against the index. `rel` is the forward-slash path within the root;
 /// `abs` is the absolute path on disk.
 pub fn index_one(db: &IndexDb, rel: &str, abs: &Path) -> Result<IndexOutcome> {
     let md = std::fs::metadata(abs)?;
-    let size = md.len() as i64;
     let mtime = system_time_to_secs(md.modified()?);
-
     let state = db.doc_state(rel)?;
     // fast-path: no read, no hash.
-    if state.as_ref().is_some_and(|s| s.mtime == mtime && s.size == size) {
+    if state
+        .as_ref()
+        .is_some_and(|s| s.mtime == mtime && s.size == md.len() as i64)
+    {
         return Ok(IndexOutcome::Skipped);
     }
-    let bytes = std::fs::read(abs)?;
-    let hash = content_hash(&bytes);
-    if state.is_some_and(|s| s.content_hash == hash) {
-        db.update_doc_stat(rel, mtime, size)?; // touched but content unchanged
-        return Ok(IndexOutcome::Refreshed);
-    }
-    upsert(db, rel, &bytes, &hash, &md, mtime, size)?;
-    Ok(IndexOutcome::Indexed)
+    read_into_index(db, rel, abs, &md, state)
 }
 
 /// Like [`index_one`] but **without** the mtime+size fast-path — always reads + content-hashes.
@@ -77,15 +87,32 @@ pub fn index_one(db: &IndexDb, rel: &str, abs: &Path) -> Result<IndexOutcome> {
 /// skipped). Content-hash dedup still avoids a redundant upsert when the bytes are identical.
 pub fn reindex_file(db: &IndexDb, rel: &str, abs: &Path) -> Result<IndexOutcome> {
     let md = std::fs::metadata(abs)?;
+    let state = db.doc_state(rel)?;
+    read_into_index(db, rel, abs, &md, state)
+}
+
+/// Read and hash the file, and write what differs from `state`.
+fn read_into_index(
+    db: &IndexDb,
+    rel: &str,
+    abs: &Path,
+    md: &std::fs::Metadata,
+    state: Option<DocState>,
+) -> Result<IndexOutcome> {
     let size = md.len() as i64;
-    let mtime = system_time_to_secs(md.modified()?);
+    let modified = md.modified()?;
+    let read_at = SystemTime::now();
     let bytes = std::fs::read(abs)?;
     let hash = content_hash(&bytes);
-    if db.doc_state(rel)?.is_some_and(|s| s.content_hash == hash) {
+    let mtime = stored_mtime(modified, read_at);
+    if let Some(state) = state.filter(|s| s.content_hash == hash) {
+        if state.mtime == mtime && state.size == size {
+            return Ok(IndexOutcome::Skipped); // read, and nothing to write
+        }
         db.update_doc_stat(rel, mtime, size)?;
         return Ok(IndexOutcome::Refreshed);
     }
-    upsert(db, rel, &bytes, &hash, &md, mtime, size)?;
+    upsert(db, rel, &bytes, &hash, md, mtime, size)?;
     Ok(IndexOutcome::Indexed)
 }
 

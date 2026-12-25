@@ -10,7 +10,7 @@ import { errMessage } from "../../shared/utils";
 import { SerialQueue } from "../../shared/serial-queue";
 import { writeClipboardFiles } from "./clip-service";
 import { isPrivateCopyInFront } from "./private-copy";
-import { getSnipToolPath } from "../processes/snip-service";
+import { getNativeHelperPath } from "../processes/native-helper";
 import { openWindows } from "../windows/open-windows";
 import { SidecarProcess } from "../processes/sidecar-process";
 import { ClipboardWatcherPing } from "./clipboard-watch-ping";
@@ -448,7 +448,7 @@ async function startWatcher(): Promise<ClipboardStatus> {
     // which it stamps on every Ctrl+C and Copy performed in a renderer. Chromium writes the
     // clipboard from the main process, so this pid is the owner such a copy carries.
     const result = await sidecar.start(
-        getSnipToolPath(),
+        getNativeHelperPath(),
         ["clipboard-watch", "--trusted-pid", String(process.pid)],
         { windowsHide: true },
     );

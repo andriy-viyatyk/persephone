@@ -8,6 +8,7 @@ import { BOARD_MANIFEST_FILE } from "../../shared/board/board-manifest-schema";
 import { isKeyInside, resolvedPathCompareKey, type PathContainmentOptions } from "../../shared/path-containment";
 import { stripTestInstanceOptions } from "../../ipc/test-host-protocol";
 import { launchOperandToLocalPath } from "../app/launch-operand";
+import { withoutLongPathPrefix } from "../../shared/platform";
 
 /** Comparison key for non-board paths. Board roots use BoardRoot.key. */
 export function comparePathKey(filePath: string): string {
@@ -128,27 +129,38 @@ export function isValidOpenPath(filePath: string | undefined): boolean {
     return pathExists(filePath);
 }
 
-/** Select launch operands from either packaged or `electron <appPath>` argv. */
-export function launchOperands(argv: string[]): string[] {
-    const { remainingArgs: raw } = parseApplicationProfile(stripTestInstanceOptions(argv.slice(1)));
+/** `--board x`, `--board=x` and the positional operands of a launch; every other `--` switch is dropped. */
+export function argumentOperands(args: string[], skipAppPath = false): string[] {
     const operands: string[] = [];
     // Under `electron <appPath>` the first positional argument is the app path. It is not always the first
     // operand: Chromium moves switches such as `--board=<root>` ahead of it in the command line it hands to a
     // running instance, which is read only when a second instance sent no original arguments.
-    let skipAppPath = process.defaultApp;
-    for (let index = 0; index < raw.length; index += 1) {
-        if (raw[index] === "--board" && raw[index + 1]) {
-            operands.push("--board", raw[index + 1]);
+    let skip = skipAppPath;
+    for (let index = 0; index < args.length; index += 1) {
+        if (args[index] === "--board" && args[index + 1]) {
+            operands.push("--board", args[index + 1]);
             index += 1;
-        } else if (raw[index].startsWith("--board=") && raw[index].length > "--board=".length) {
+        } else if (args[index].startsWith("--board=") && args[index].length > "--board=".length) {
             // The attached form survives Chromium's switch reordering.
-            operands.push("--board", raw[index].slice("--board=".length));
-        } else if (!raw[index].startsWith("--")) {
-            if (skipAppPath) skipAppPath = false;
-            else operands.push(raw[index]);
+            operands.push("--board", args[index].slice("--board=".length));
+        } else if (!args[index].startsWith("--")) {
+            if (skip) skip = false;
+            else operands.push(args[index]);
         }
     }
     return operands;
+}
+
+/** Select launch operands from either packaged or `electron <appPath>` argv. */
+export function launchOperands(argv: string[]): string[] {
+    const { remainingArgs } = parseApplicationProfile(stripTestInstanceOptions(argv.slice(1)));
+    return argumentOperands(remainingArgs, Boolean(process.defaultApp));
+}
+
+/** An operand as a path: long-path prefix removed, `file:` converted, resolved against the caller's folder. */
+function resolveOperand(operand: string, cwd: string): string | undefined {
+    const local = launchOperandToLocalPath(withoutLongPathPrefix(operand));
+    return local === undefined ? undefined : path.resolve(cwd, local);
 }
 
 /** The one board-folder rule for every launch entry point and the openBoardWindow IPC: the path resolves to a
@@ -175,7 +187,8 @@ export function parseLaunchArguments(operands: string[], cwd: string): LaunchInp
             const boardPath = operands[index + 1];
             index += 1;
             if (!boardPath) continue;
-            const boardRoot = resolveBoardRoot(boardPath, cwd);
+            const resolved = resolveOperand(boardPath, cwd);
+            const boardRoot = resolved === undefined ? undefined : resolveBoardRoot(resolved, cwd);
             // Invalid board roots are ignored like invalid file inputs.
             if (boardRoot) inputs.push({ kind: "board", path: boardRoot.path });
             continue;
@@ -186,9 +199,9 @@ export function parseLaunchArguments(operands: string[], cwd: string): LaunchInp
             index += 2;
             if (!firstOperand || !secondOperand) continue;
 
-            const firstPath = path.resolve(cwd, firstOperand);
-            const secondPath = path.resolve(cwd, secondOperand);
-            if (isValidFilePath(firstPath) && isValidFilePath(secondPath)) {
+            const firstPath = resolveOperand(firstOperand, cwd);
+            const secondPath = resolveOperand(secondOperand, cwd);
+            if (firstPath && secondPath && isValidFilePath(firstPath) && isValidFilePath(secondPath)) {
                 inputs.push({ kind: "diff", firstPath, secondPath });
             }
             continue;
@@ -199,10 +212,9 @@ export function parseLaunchArguments(operands: string[], cwd: string): LaunchInp
             continue;
         }
 
-        const pathOperand = launchOperandToLocalPath(operand);
-        if (pathOperand === undefined) continue;
+        const resolvedPath = resolveOperand(operand, cwd);
+        if (resolvedPath === undefined) continue;
 
-        const resolvedPath = path.resolve(cwd, pathOperand);
         if (isValidOpenPath(resolvedPath)) {
             inputs.push({ kind: "file", path: resolvedPath });
         }

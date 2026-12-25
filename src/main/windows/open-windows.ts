@@ -458,6 +458,23 @@ class OpenWindows {
         });
     }
 
+    /** Hide the normal windows that are on screen (minimized ones stay); the returned function shows those again. */
+    hideVisibleWindows = (): (() => void) => {
+        // Electron on Windows reports a minimized window as visible.
+        const hidden = this.windows.filter((w) =>
+            !w.boardRoot && w.window?.window.isVisible() && !w.window.window.isMinimized());
+        hidden.forEach((w) => w.window?.window.hide());
+        return () => hidden.forEach((w) => {
+            const open = w.window; // gone or destroyed when it was closed meanwhile
+            // One window that cannot be shown must not leave the others hidden.
+            try {
+                if (open?.window && !open.window.isDestroyed()) open.show();
+            } catch (error: unknown) {
+                console.warn(`Window not shown again: ${errMessage(error)}`);
+            }
+        });
+    }
+
     showWindows = (): void => {
         this.windows.filter((w) => !w.boardRoot).forEach((w) => {
             w.window?.show();

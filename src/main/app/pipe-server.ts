@@ -6,7 +6,7 @@ import { isWindows } from "../../shared/platform";
 import { profileSocketName } from "../../shared/profile-socket";
 import { applicationProfileName } from "./application-profile";
 import { openWindows } from "../windows/open-windows";
-import { dispatchLaunchInputs, receiveLaunch } from "./launch-dispatch";
+import { dispatchLaunchInputs, handleLauncherArguments, receiveLaunch } from "./launch-dispatch";
 import { parseLaunchArguments } from "../core/utils";
 
 export function getPipePath(profile = applicationProfileName()): string | undefined {
@@ -15,6 +15,9 @@ export function getPipePath(profile = applicationProfileName()): string | undefi
     if (!runtimeDirectory) return undefined;
     return path.join(runtimeDirectory, profileSocketName(profile));
 }
+
+const MAX_PIPE_LINE = 512 * 1024;
+const MAX_LAUNCH_ARGUMENTS = 4096;
 
 let server: net.Server | undefined;
 let ownedSocket: { server: net.Server; path: string; device: number; inode: number } | undefined;
@@ -52,8 +55,46 @@ function dispatchInputs(inputs: ReturnType<typeof parseLaunchArguments>): void {
     if (inputs.length) dispatchLaunchInputs(inputs);
 }
 
+/** The `ARGS` line of the launcher. Any process of this user can write it, so every part is checked. */
+function readArgsRequest(json: string): { cwd: string; args: string[] } | undefined {
+    let value: unknown;
+    try {
+        value = JSON.parse(json);
+    } catch {
+        return refuseArgs("not JSON");
+    }
+    const { cwd, args } = (value ?? {}) as { cwd?: unknown; args?: unknown };
+    if (typeof cwd !== "string" || (cwd !== "" && !path.isAbsolute(cwd))) return refuseArgs("bad folder");
+    if (!Array.isArray(args) || args.length > MAX_LAUNCH_ARGUMENTS || !args.every((arg) => typeof arg === "string")) {
+        return refuseArgs("bad arguments");
+    }
+    return { cwd, args: args as string[] };
+}
+
+function refuseArgs(reason: string): undefined {
+    console.warn(`Pipe ARGS request refused: ${reason}.`);
+    return undefined;
+}
+
+/** `OK` means that the launch runs now; a launch that is never run never answers. True: the connection waits for it. */
+function takeArgsLine(socket: net.Socket, json: string): boolean {
+    const request = readArgsRequest(json);
+    if (!request) return false;
+    receiveLaunch(() => {
+        socket.end("OK\n");
+        handleLauncherArguments(request.args, request.cwd);
+    });
+    return true;
+}
+
+function dropOversized(socket: net.Socket): void {
+    console.warn("Pipe message refused: line too long.");
+    socket.destroy();
+}
+
 function handleConnection(socket: net.Socket): void {
     let buffer = "";
+    let awaitsAnswer = false;
 
     socket.setEncoding("utf8");
     socket.on("data", (data: string) => {
@@ -65,11 +106,22 @@ function handleConnection(socket: net.Socket): void {
             buffer = buffer.substring(newlineIndex + 1);
 
             if (line.trim() === "END") {
-                socket.end();
+                // A held `ARGS` launch ends the connection with its answer, or the process exit closes it.
+                if (!awaitsAnswer) socket.end();
                 return;
             }
 
-            receiveLaunch(() => handleMessage(line));
+            if (line.length > MAX_PIPE_LINE) {
+                buffer = "";
+                dropOversized(socket);
+                return;
+            }
+            if (line.startsWith("ARGS ")) awaitsAnswer = takeArgsLine(socket, line.slice(5)) || awaitsAnswer;
+            else receiveLaunch(() => handleMessage(line));
+        }
+        if (buffer.length > MAX_PIPE_LINE) {
+            buffer = "";
+            dropOversized(socket);
         }
     });
 

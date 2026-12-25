@@ -4,6 +4,7 @@
 //! lives there), so the surface is testable without an HTTP transport.
 
 use std::future::IntoFuture;
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -19,7 +20,7 @@ use tokio::net::TcpListener;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio_util::sync::CancellationToken;
 
-use crate::config::Config;
+use crate::config::{self, Config};
 use crate::error::MnemeError;
 use crate::indexer::{Phase, ReindexProgress};
 
@@ -169,7 +170,7 @@ impl MnemeServer {
         structured(self.state.grep(p).await.map_err(to_mcp)?)
     }
 
-    #[tool(description = r##"Ranked search (mode text|vector|hybrid, default hybrid) with optional subtree/tags/excludeTags/dateRange filters; subtree scopes to a {root} or sub-path within it (e.g. personal or personal/contacts; omit to search all roots); topK caps the result count (default 5, kept small to conserve context — pass a higher topK when you need more breadth); one row per doc {uri,title,tags,snippet,score}, best-first (rely on order, not the score). Roots that cannot be searched are named in `note`. vector/hybrid answer by text, with a note, when no model is provisioned or the embedder is busy or fails. Example: search {"query":"how do I reach Jane","mode":"hybrid","subtree":"personal"} → {"results":[{"uri":"mneme://personal/contacts/jane.md","title":"Jane Doe","tags":["contact","work"],"snippet":"Jane Doe — Reach Jane at jane.doe@acme.com.","score":0.0166}]}"##)]
+    #[tool(description = r##"Ranked search (mode text|vector|hybrid, default hybrid) with optional subtree/tags/excludeTags/dateRange filters; subtree scopes to a {root} or sub-path within it (e.g. personal or personal/contacts; omit to search all roots); topK caps the result count (default 5, kept small to conserve context — pass a higher topK when you need more breadth, at most 4096); one row per doc {uri,title,tags,snippet,score}, best-first (rely on order, not the score). Roots that cannot be searched are named in `note`. vector/hybrid answer by text, with a note, when no model is provisioned or the embedder is busy or fails. Example: search {"query":"how do I reach Jane","mode":"hybrid","subtree":"personal"} → {"results":[{"uri":"personal/contacts/jane.md","title":"Jane Doe","tags":["contact","work"],"snippet":"Jane Doe — Reach Jane at jane.doe@acme.com.","score":0.0166}]}"##)]
     async fn search(&self, Parameters(p): Parameters<SearchParams>) -> std::result::Result<CallToolResult, McpError> {
         structured(self.state.search(p).await.map_err(to_mcp)?)
     }
@@ -382,36 +383,86 @@ impl ServerHandler for MnemeServer {
 /// Run the MCP server over Streamable HTTP on `bind:port` (loopback). Builds a tokio runtime
 /// (so the CLI's other commands stay synchronous), prints the single stdout readiness line once
 /// the listener is bound, and serves until Ctrl-C.
-pub fn serve(cfg: Config, config_path: PathBuf, bind: &str, port: u16) -> crate::error::Result<()> {
+pub fn serve(
+    cfg: Config,
+    config_path: PathBuf,
+    bind: &str,
+    port: u16,
+    exit_with_parent: bool,
+) -> crate::error::Result<()> {
+    // Before anything is opened: an address of the network ends the start.
+    let host = config::listen_host(&config_path, bind)?;
+    if cfg.transport.token.is_some() {
+        tracing::warn!(
+            "`[transport] token` has no effect: Mneme has no access token and listens only on this computer"
+        );
+    }
+    for key in cfg.transport.unknown.keys() {
+        tracing::warn!("unknown key `[transport] {key}` is ignored");
+    }
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
-    let bind = bind.to_string();
     let served = rt.block_on(async move {
+        let stop = CancellationToken::new();
+        if exit_with_parent {
+            // Before the roots are opened, which can take seconds.
+            stop_at_end_of_input(stop.clone());
+        }
         let state = ServerState::new(cfg, config_path)?;
+        if stop.is_cancelled() {
+            state.shutdown();
+            return Ok(());
+        }
         // Start the watcher→subscriber fan-out (US-670) now that we're inside the tokio runtime.
         state.spawn_fanout();
-        let listener = TcpListener::bind((bind.as_str(), port)).await?;
+        let listener = TcpListener::bind((host.as_str(), port)).await?;
+        let address = listener.local_addr()?;
+        // `localhost` is a name: what it led to must be this computer too.
+        if !address.ip().is_loopback() {
+            return Err(MnemeError::Config(format!(
+                "Mneme listens only on this computer, and \"{host}\" leads to {}",
+                address.ip()
+            )));
+        }
         // The single allowed stdout line — the spawner (Persephone) waits for it before connecting.
-        println!("listening on {bind}:{port}");
-        tracing::info!("mneme MCP server listening on {bind}:{port}/mcp");
-        let stop = CancellationToken::new();
+        // Not `println!`: a closed pipe must not end the process.
+        let _ = writeln!(std::io::stdout(), "listening on {address}");
+        tracing::info!("mneme MCP server listening on {address}/mcp");
         let ctrl_c = stop.clone();
         tokio::spawn(async move {
             let _ = tokio::signal::ctrl_c().await;
             ctrl_c.cancel();
         });
-        serve_until(listener, state, format!("http://{bind}:{port}"), stop).await
+        let authority = if host.contains(':') {
+            format!("[{host}]")
+        } else {
+            host.clone()
+        };
+        let origin = format!("http://{authority}:{}", address.port());
+        serve_until(listener, state, host, origin, stop).await
     });
     // A blocking call, such as one on a dead share, does not keep the process.
     rt.shutdown_timeout(RUNTIME_GRACE);
     served
 }
 
+/// Cancel `stop` when standard input ends. On a thread of its own: a blocked read must not hold
+/// the runtime's shutdown.
+fn stop_at_end_of_input(stop: CancellationToken) {
+    std::thread::spawn(move || {
+        // The end, or a pipe that cannot be read: the parent is gone either way.
+        let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+        tracing::info!("standard input closed; stopping");
+        stop.cancel();
+    });
+}
+
 /// Serve on `listener` until `stop` is cancelled, then at most [`SHUTDOWN_GRACE`] longer.
 async fn serve_until(
     listener: TcpListener,
     state: Arc<ServerState>,
+    host: String,
     origin: String,
     stop: CancellationToken,
 ) -> crate::error::Result<()> {
@@ -422,10 +473,11 @@ async fn serve_until(
         },
         LocalSessionManager::default().into(),
         // Any request carrying an Origin is a browser page; agent clients send none. Allowing
-        // only this server's own origin refuses every browser Origin. Host is already
-        // restricted to loopback by rmcp's default allowed_hosts. The token ends the open
+        // only this server's own origin refuses every browser Origin. Host is
+        // restricted to loopback names and the address that is listened on. The token ends the open
         // streams, which would else keep the graceful shutdown waiting.
         StreamableHttpServerConfig::default()
+            .with_allowed_hosts(["localhost".into(), "127.0.0.1".into(), "::1".into(), host])
             .with_allowed_origins([origin])
             .with_cancellation_token(stop.child_token()),
     );
@@ -497,7 +549,8 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let stop = CancellationToken::new();
         let origin = format!("http://127.0.0.1:{port}");
-        let server = tokio::spawn(serve_until(listener, state(), origin, stop.clone()));
+        let host = "127.0.0.1".to_string();
+        let server = tokio::spawn(serve_until(listener, state(), host, origin, stop.clone()));
 
         let stream = tokio::task::spawn_blocking(move || {
             let initialize = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}"#;

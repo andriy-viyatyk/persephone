@@ -13,6 +13,8 @@ import { decodeMnemeFolderLink } from "../../content/mneme-folder-link";
 import type { MnemeTreeProvider } from "../../content/tree-providers/MnemeTreeProvider";
 import { createTreeProvider } from "../../content/tree-providers/tree-provider-factory";
 import { fpJoin, fpNormalizeForCompare } from "../../core/utils/file-path";
+import { LatestRequest } from "../../core/utils/latest-request";
+import { toMnemeHref } from "../../../shared/mneme-link";
 import { editorRegistry } from "../base/editorRegistry";
 import { untranslated } from "../../../shared/i18n/t";
 
@@ -135,6 +137,8 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
 
     /** Runs only while the root is not ready. */
     private _recheckTimer: ReturnType<typeof setInterval> | null = null;
+
+    private readonly searchRequest = new LatestRequest();
 
     getIconElement = (): SVGElement | undefined => MemoryIcon.createElement({ color: MEMORY_ICON_COLOR });
 
@@ -266,6 +270,7 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
     /** The folder is not (or no longer) a registered root: drop all that belongs to one. */
     private showNotRegistered(): void {
         this.stopRecheck();
+        this.searchRequest.cancel();
         const provider = this.treeProvider;
         this.treeProvider = null;
         this.state.update((s) => {
@@ -275,6 +280,7 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
             s.rootState = "ready";
             s.rootReason = undefined;
             s.results = [];
+            s.searching = false;
             s.hasSearched = false;
             s.searchNote = undefined;
             s.searchError = undefined;
@@ -402,22 +408,6 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
         const query = searchQuery.trim();
         if (!query || !rootName) return;
 
-        await this.refreshRootState();
-        // The root can have been removed meanwhile.
-        if (this.state.get().rootName !== rootName || this.state.get().rootState !== "ready") return;
-
-        const client = mnemeConnection.getClient();
-        if (!client) {
-            this.state.update((s) => {
-                s.searching = false;
-                s.hasSearched = true;
-                s.results = [];
-                s.searchNote = undefined;
-                s.searchError = "Mneme is not connected.";
-            });
-            return;
-        }
-
         // Build the payload, omitting empty filters so the tool gets a clean request.
         const args: Record<string, unknown> = { query, mode: searchMode, subtree: rootName, topK: 20 };
         if (filterTags.length) args.tags = filterTags;
@@ -425,29 +415,41 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
         if (dateFrom || dateTo) args.dateRange = { from: dateFrom || null, to: dateTo || null };
 
         this.state.update((s) => { s.searching = true; s.searchError = undefined; });
-        try {
-            const data = await mnemeClient.search(client, args);
+        const show = (results: WikiSearchHit[], searchNote: string | undefined, searchError?: string) => {
             this.state.update((s) => {
-                s.results = data?.results ?? [];
-                s.searchNote = data?.note;
+                s.results = results;
+                s.searchNote = searchNote;
+                s.searchError = searchError;
                 s.hasSearched = true;
+                s.searching = false;
             });
-        } catch {
-            this.state.update((s) => {
-                s.results = [];
-                s.searchNote = undefined;
-                s.searchError = "Search failed.";
-                s.hasSearched = true;
-            });
-        } finally {
-            this.state.update((s) => { s.searching = false; });
-        }
+        };
+        await this.searchRequest.run(async () => {
+            await this.refreshRootState();
+            // The root can have been removed meanwhile.
+            if (this.state.get().rootName !== rootName || this.state.get().rootState !== "ready") return null;
+            const client = mnemeConnection.getClient();
+            if (!client) return { error: "Mneme is not connected." };
+            return { data: await mnemeClient.search(client, args) };
+        }, (answer) => {
+            if (!answer) {
+                this.state.update((s) => { s.searching = false; });
+            } else if ("error" in answer) {
+                show([], undefined, answer.error);
+            } else {
+                // A search hit names the address (`tree` and `timeline` name resource URIs); the page holds links.
+                const results = (answer.data?.results ?? []).map((hit) =>
+                    ({ ...hit, uri: toMnemeHref(hit.uri) }));
+                show(results, answer.data?.note);
+            }
+        }, () => show([], undefined, "Search failed."));
     }
 
     async dispose(): Promise<void> {
         this._statusSub?.();
         this._statusSub = null;
         this.stopRecheck();
+        this.searchRequest.cancel();
         this.treeProvider?.dispose();
         this.treeProvider = null;
         // Do NOT dispose mnemeConnection — it is shared across the app.

@@ -35,6 +35,12 @@ export const pathsNeedDrive = isWindows;
 /** Two separators of any mix (UNC, `\\?\UNC`, `\\.\`), or the NT prefix `\??\`. */
 const REMOTE_PATH_START = /^(?:[\\/]{2}|[\\/]\?\?[\\/])/;
 
+/** `\\?\C:\x` → `C:\x`, `\\?\UNC\server\share` → `\\server\share` (Windows only): the long-path prefix is no part of a name. */
+export function withoutLongPathPrefix(value: string, windows: boolean = isWindows): string {
+    if (!windows) return value;
+    return value.replace(/^\\\\\?\\UNC\\/i, "\\\\").replace(/^\\\\\?\\(?=[A-Za-z]:\\)/, "");
+}
+
 /**
  * Whether a spelling of a path or `file:` URL names another computer (Windows only; `localhost` counts). Text only: nothing is
  * looked up. A `file:` URL that cannot be parsed counts, so the caller refuses it.

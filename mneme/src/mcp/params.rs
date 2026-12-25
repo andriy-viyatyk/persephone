@@ -137,7 +137,8 @@ pub struct SearchParams {
     #[serde(rename = "dateRange")]
     pub date_range: Option<DateRange>,
     /// Max results (default 5 — small by default to keep agent context lean; callers
-    /// that need breadth pass an explicit higher value). The Persephone UI sends 20.
+    /// that need breadth pass an explicit higher value). The Persephone UI sends 20. At most 4096; a
+    /// larger value is lowered to it.
     #[serde(rename = "topK")]
     pub top_k: Option<usize>,
     /// Reserved — only `.md` is indexed today (multi-type is backlog); ignored.

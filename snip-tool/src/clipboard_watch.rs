@@ -588,7 +588,7 @@ fn serialize_event(
                 json.push(',');
             }
             json.push('"');
-            json.push_str(&clipboard::json_escape(path));
+            json.push_str(&crate::json::escape(path));
             json.push('"');
         }
         json.push_str("],\"dropEffect\":\"");
@@ -606,7 +606,7 @@ fn append_optional_json_string(json: &mut String, value: Option<&str>) {
     match value {
         Some(value) => {
             json.push('"');
-            json.push_str(&clipboard::json_escape(value));
+            json.push_str(&crate::json::escape(value));
             json.push('"');
         }
         None => json.push_str("null"),

@@ -22,9 +22,8 @@ ignore  = []                    # extra gitignore-style patterns, on top of the 
 # --- Transport (single Streamable HTTP channel) -----------------------------
 # `mneme serve` binds here and serves MCP at http://<bind>:<port>/mcp.
 [transport]
-bind  = "127.0.0.1"   # loopback by default → no auth needed locally
+bind  = "127.0.0.1"   # only this computer: 127.0.0.0/8, ::1 or localhost; anything else is refused (there is no access token)
 port  = 7700
-# token = "..."       # only meaningful for a non-loopback (networked/Azure) bind
 
 # --- Embedding model --------------------------------------------------------
 # `name` + `precision` also derive the index's modelId — the versioned DB path

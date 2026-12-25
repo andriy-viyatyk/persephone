@@ -115,7 +115,7 @@ Evidence: `MnemeConfigView.ts:54-87`, `ModelPanel.ts:87-113`, `RootsPanel.ts:46-
 2. Scroll to the **Mneme (vector memory)** section.
 3. Check **Enable Mneme**.
 
-Persephone launches the Mneme service and connects to it over loopback HTTP. If the helper cannot start, Persephone stays open and shows a notification with the failure reason. A status line then shows **Running / Stopped**, the server URL (e.g. `http://127.0.0.1:7700/mcp`), and a **Copy URL** button.
+Persephone launches the Mneme service and connects to it over loopback HTTP. If the helper cannot start, Persephone stays open and shows a notification with the failure reason. Mneme listens only on this computer: a `bind` address in `mneme.toml` that is not loopback stops the start, and the notification names the line. A `token` setting has no effect. A status line then shows **Running / Stopped**, the server URL (e.g. `http://127.0.0.1:7700/mcp`), and a **Copy URL** button.
 
 - **Port** — defaults to `7700`, or `7800` in a named [application profile](./getting-started.md#separate-application-profiles). To change it, toggle Mneme **off**, edit the port, then toggle it back **on** (the port field is locked while Mneme is running).
 - When disabled (the default), the service is never launched and no indexing happens.
@@ -180,7 +180,7 @@ The **Mneme** sidebar panel shows the root as a navigable tree — like the File
 
 ## Opening documents & `mneme://` links
 
-Documents and attachments are addressed as `mneme://{root}/{path}`. A relative `mneme://` link inside a document opens its target in Persephone — Markdown in Preview, images in the Image Viewer, and PDFs in the Text Editor unless the [PDF Viewer board](boards/published-boards.md#published-boards-catalog--discover-install-update) is installed. Right-clicking a node in the Mneme tree and choosing **Copy Path** copies this full URL to the clipboard so you can paste it anywhere.
+Documents and attachments are linked as `mneme://{root}/{path}`. In a link, a space, `%`, `#`, `?`, brackets, `<`, `>`, `"`, `\` and the backtick are percent-encoded (`C# notes.md` is `mneme://{root}/C%23%20notes.md`); the Mneme tools take `{root}/{path}` as written. Older links that hold the raw name still open. A relative `mneme://` link inside a document opens its target in Persephone — Markdown in Preview, images in the Image Viewer, and PDFs in the Text Editor unless the [PDF Viewer board](boards/published-boards.md#published-boards-catalog--discover-install-update) is installed. Right-clicking a node in the Mneme tree and choosing **Copy Path** copies this full URL to the clipboard so you can paste it anywhere.
 
 ## AI agent integration (MCP)
 

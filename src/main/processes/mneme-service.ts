@@ -29,6 +29,7 @@ const sidecar = new SidecarProcess({
     isReady: (line) => line.startsWith("listening on"),
     readinessTimeoutMs: READINESS_TIMEOUT_MS,
     log,
+    failureReason: (line) => line.startsWith("error: ") ? line.slice("error: ".length) : undefined,
     onReady: () => broadcastMnemeStatus(),
     onUnexpectedExit: (code) =>
         broadcastMnemeStatus(`Mneme stopped unexpectedly (exit code ${code})`),
@@ -107,7 +108,9 @@ export function startMneme(port?: number): Promise<MnemeStatus> {
     return sidecar
         .start(
             getMnemeExePath(),
-            ["serve", "--port", String(currentPort), "--config", configPath],
+            // The Mneme next to this app is the one built with it, so it knows the flag. It stops when
+            // this process is gone, also after a crash.
+            ["serve", "--port", String(currentPort), "--config", configPath, "--exit-with-parent"],
             { windowsHide: true },
         )
         .then(toStatus);

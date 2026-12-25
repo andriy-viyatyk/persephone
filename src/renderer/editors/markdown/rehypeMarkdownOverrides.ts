@@ -14,7 +14,7 @@ interface RehypeMarkdownOverridesOptions {
 const WEB_DOCUMENT_RE = /^https?:\/\//i;
 
 /** Schemes whose addresses are paths, not URLs: they are not URL-encoded by their authors. */
-const PATH_SCHEMES = new Set(["mneme", "persephone-guide"]);
+const PATH_SCHEMES = new Set(["persephone-guide"]);
 
 function decodeUrl(value: string): string {
     try {

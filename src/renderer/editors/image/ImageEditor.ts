@@ -99,6 +99,11 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
         if (!filePath) return;
         // The stored descriptor keeps what a path cannot say, such as that the source needs a session.
         ({ pipe: this.pipe } = await pipeForStoredSource(sourceLink, filePath, { unknownScheme: "file" }));
+        // As in `TextFileModel.applyRestoreData`: a stored Mneme link can be the raw one.
+        if (this.pipe?.provider.type === "mneme") {
+            const link = this.pipe.logicalPath;
+            this.state.update((s) => { s.filePath = link; });
+        }
     }
 
     /** The web address that did not load; the page shows its cached copy. */

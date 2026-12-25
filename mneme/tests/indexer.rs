@@ -7,10 +7,11 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use persephone_mneme::config::{ModelConfig, RootConfig};
 use persephone_mneme::embed::{EmbedWorker, Embedder};
+use persephone_mneme::index::schema::EMBED_DIM;
 use persephone_mneme::index::{IndexDb, RootIndex};
 use persephone_mneme::indexer::{index_one, IndexOutcome, ReconcileStats};
 use persephone_mneme::roots::{Roots, RootsMode, RootsOptions, Timing};
@@ -29,6 +30,16 @@ fn write_file(root: &Path, rel: &str, content: &str) {
         std::fs::create_dir_all(parent).unwrap();
     }
     std::fs::write(p, content).unwrap();
+}
+
+fn set_mtime(path: &Path, time: SystemTime) {
+    let file = std::fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(time).unwrap();
+}
+
+/// A time of change that is long settled.
+fn ago(secs: u64) -> SystemTime {
+    SystemTime::now() - Duration::from_secs(secs)
 }
 
 fn root_config(name: &str, folder: &Path) -> RootConfig {
@@ -67,6 +78,8 @@ fn reconcile_indexes_new_files_and_is_idempotent() {
     let root = tmp_root("idx_new");
     write_file(&root, "a.md", "# Alpha\nalphabody");
     write_file(&root, "sub/b.md", "# Beta\nbetabody");
+    set_mtime(&root.join("a.md"), ago(60));
+    set_mtime(&root.join("sub/b.md"), ago(60));
     let cfg = root_config("wiki", &root);
     let db = open_db("wiki", &root);
 
@@ -130,15 +143,15 @@ fn index_one_outcomes_indexed_skipped_refreshed() {
     write_file(&root, "a.md", "# A\nsameterm content");
     let db = open_db("wiki", &root);
 
+    set_mtime(&abs, ago(120));
     // New file → Indexed.
     assert_eq!(index_one(&db, "a.md", &abs).unwrap(), IndexOutcome::Indexed);
     // Unchanged stat → Skipped.
     assert_eq!(index_one(&db, "a.md", &abs).unwrap(), IndexOutcome::Skipped);
 
     // Rewrite identical bytes (mtime moves, content hash identical) → Refreshed.
-    // Sleep briefly so the filesystem mtime is observably different.
-    std::thread::sleep(Duration::from_millis(1100));
     std::fs::write(&abs, "# A\nsameterm content").unwrap();
+    set_mtime(&abs, ago(60));
     assert_eq!(
         index_one(&db, "a.md", &abs).unwrap(),
         IndexOutcome::Refreshed
@@ -147,6 +160,72 @@ fn index_one_outcomes_indexed_skipped_refreshed() {
     // Genuine content change → Indexed.
     std::fs::write(&abs, "# A\ndifferentterm now").unwrap();
     assert_eq!(index_one(&db, "a.md", &abs).unwrap(), IndexOutcome::Indexed);
+}
+
+#[test]
+fn a_second_save_with_the_same_time_and_size_is_indexed() {
+    let root = tmp_root("idx_same_second");
+    let abs = root.join("a.md");
+    let db = open_db("wiki", &root);
+    // In the future: never older than the window, however slow the machine.
+    let time = SystemTime::now() + Duration::from_secs(30);
+
+    write_file(&root, "a.md", "# A\n- [ ] task");
+    set_mtime(&abs, time);
+    assert_eq!(index_one(&db, "a.md", &abs).unwrap(), IndexOutcome::Indexed);
+    write_file(&root, "a.md", "# A\n- [x] task");
+    set_mtime(&abs, time);
+    assert_eq!(index_one(&db, "a.md", &abs).unwrap(), IndexOutcome::Indexed);
+}
+
+#[test]
+fn a_settled_time_is_trusted() {
+    let root = tmp_root("idx_settled");
+    let abs = root.join("a.md");
+    let db = open_db("wiki", &root);
+    let time = ago(60);
+
+    write_file(&root, "a.md", "# A\n- [ ] task");
+    set_mtime(&abs, time);
+    assert_eq!(index_one(&db, "a.md", &abs).unwrap(), IndexOutcome::Indexed);
+    // Other content of the same size with the same time: the file is not read.
+    write_file(&root, "a.md", "# A\n- [x] task");
+    set_mtime(&abs, time);
+    assert_eq!(index_one(&db, "a.md", &abs).unwrap(), IndexOutcome::Skipped);
+    let secs = time.duration_since(UNIX_EPOCH).unwrap().as_secs() as i64;
+    assert_eq!(db.doc_state("a.md").unwrap().unwrap().mtime, secs);
+}
+
+#[test]
+fn an_unsettled_time_is_stored_as_unknown() {
+    let root = tmp_root("idx_unsettled");
+    let abs = root.join("a.md");
+    let db = open_db("wiki", &root);
+
+    write_file(&root, "a.md", "# A\nbody");
+    set_mtime(&abs, SystemTime::now() + Duration::from_secs(30));
+    assert_eq!(index_one(&db, "a.md", &abs).unwrap(), IndexOutcome::Indexed);
+    assert_eq!(db.doc_state("a.md").unwrap().unwrap().mtime, -1);
+    assert_eq!(index_one(&db, "a.md", &abs).unwrap(), IndexOutcome::Skipped);
+
+    let items: Vec<_> = db
+        .chunks_without_vectors("a.md", 10)
+        .unwrap()
+        .into_iter()
+        .map(|(id, text)| (id, text, vec![0.5; EMBED_DIM as usize]))
+        .collect();
+    db.write_chunk_vectors(&items).unwrap();
+
+    set_mtime(&abs, ago(60));
+    assert_eq!(
+        index_one(&db, "a.md", &abs).unwrap(),
+        IndexOutcome::Refreshed
+    );
+    assert!(
+        db.doc_has_vectors("a.md").unwrap(),
+        "the same content is not embedded again"
+    );
+    assert_eq!(index_one(&db, "a.md", &abs).unwrap(), IndexOutcome::Skipped);
 }
 
 #[test]

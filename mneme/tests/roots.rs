@@ -244,8 +244,12 @@ fn bad_entry_and_comments_stay_in_config() {
         "[[roots]]\nname = \"good\" # keep\nfolder = '{}'\nunknown = 7\n",
         good.display()
     );
-    let bad_entry = format!("\n# offline drive\n[[roots]]\nname = \"gone\"\nfolder = '{}'\n", gone.display());
-    let rest = "\n[model]\n# chosen by hand\nprecision = \"int8\"\n";
+    let bad_entry = format!(
+        "\n# offline drive\n[[roots]]\nname = \"gone\"\nfolder = '{}'\n",
+        gone.display()
+    );
+    let rest =
+        "\n[model]\n# chosen by hand\nprecision = \"int8\"\n\n[transport]\ntoken = \"unused\"\n";
     let original = format!("\u{feff}{HEADER}{good_entry}{bad_entry}{rest}").replace('\n', "\r\n");
     let config = base.join("mneme.toml");
     std::fs::write(&config, &original).unwrap();

@@ -229,6 +229,19 @@ written; the doc carries the research notes.
 
 ## Architecture Improvements
 
+### Follow-ups from EPIC-285
+
+- [ ] **A file that is opened from Explorer while Persephone waits for the answer to a "save changes?" question is lost when the quit then goes through** (the held launch is
+  dropped with a log line, `AppLifecycle.runDisposal`). The launcher waits only 5 s for the answer. The held arguments could be given to a new start of the app. (US-2634)
+- [ ] **Mneme: a document written into an ignored folder is indexed and embedded until the next pass drops it** (`is_indexable`, `store/walk.rs`, looks only at the include list).
+- [ ] **Mneme: `rename` between roots on different drives fails** (`move_entry` has no copy fallback).
+- [ ] **Mneme: `mneme search` repeats the lane choice, merge and sort of `ServerState::search`** (`main.rs`).
+- [ ] **Mneme: the default model name and precision are written in four places** (`model/mod.rs`, `index/path.rs`, `index/open.rs`, `scripts/dev-mneme-model.mjs`).
+- [ ] **The Mneme tests run nowhere automatically:** `publish.yml` only builds the crates. The end of Mneme after a crash of Persephone (`tests/serve_process.rs`) is proven on Windows only; run it once on Linux.
+- [ ] **Every user of a shared machine can connect to Mneme on loopback** and call `add_root` for any folder that its owner can read (review NAT-B30). It needs an access token that Persephone creates.
+- [ ] **Renaming a Mneme document from its page tab fails** (`fpDirname` / `fpJoin` on a `mneme://` link); the tree can rename it. (US-2636)
+- [ ] **`pages.openUrl` refuses a raw `mneme://` link with a space;** the encoded link and `app.openRawLink` work. (US-2636)
+
 ### Follow-ups from EPIC-284 (scripts and automation)
 
 Refactorings of the reviews of [scripting](../reviews/code-review-2026-12-24/07-scripting-agent-surface.md) and [testing](../reviews/code-review-2026-12-24/06-automation-testing.md) that no
@@ -335,7 +348,8 @@ that no open task takes, and what the epic found. The PLAT numbers 3 to 10 are d
   each. Effort M.
 - [ ] **PLAT-9: capability files and types with misleading names** ("bus", three files called "capability client"). Effort S.
 - [ ] **PLAT-10: one helper to open a host service channel in the renderer** (written four times). Effort S.
-- [ ] **Five hand-written `spawn` calls of `persephone-snip` (MAIN-4).** The clipboard-files and native-dialog ones have no time limit. One helper with a limit.
+- [ ] **NAT-6: the snip tool's name hides most of what it does** (clipboard, dialogs, sign-in cookies). Better module and crate
+  descriptions; keep the executable name (security products may know it). Effort S.
 - [ ] **The disposal phases of main describe the old quit gate (MAIN2-3).** Make module services and board storage rows of the table and use one `disposeFirst`
   flag; keep the order.
 - [ ] **Renderer event sets are still chosen per call in main (MAIN-5).**

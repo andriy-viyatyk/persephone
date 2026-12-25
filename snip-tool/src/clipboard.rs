@@ -24,6 +24,8 @@ use windows_sys::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
 
+use crate::json;
+
 /// Standard clipboard format for shell file lists. Defined locally to avoid
 /// pulling the whole Win32_System_Ole feature for one constant.
 pub(crate) const CF_HDROP: u32 = 15;
@@ -79,7 +81,7 @@ pub fn read() -> ! {
             json.push(',');
         }
         json.push('"');
-        json.push_str(&json_escape(p));
+        json.push_str(&json::escape(p));
         json.push('"');
     }
     json.push_str("],\"dropEffect\":\"");
@@ -187,19 +189,6 @@ fn parse_ansi_list(ptr: *const u8, max_bytes: usize) -> Vec<String> {
     paths
 }
 
-pub(crate) fn json_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 8);
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out
-}
-
 // ── write ───────────────────────────────────────────────────────────────────
 
 pub fn write(cut: bool) -> ! {
@@ -207,11 +196,7 @@ pub fn write(cut: bool) -> ! {
     if std::io::stdin().read_to_string(&mut input).is_err() {
         std::process::exit(1);
     }
-    let paths: Vec<&str> = input
-        .lines()
-        .map(|l| l.trim_end_matches('\r').trim())
-        .filter(|l| !l.is_empty())
-        .collect();
+    let paths = parse_path_list(&input);
 
     if !open_clipboard_retry() {
         std::process::exit(1);
@@ -219,6 +204,15 @@ pub fn write(cut: bool) -> ! {
     let ok = unsafe { write_clipboard_locked(&paths, cut) };
     unsafe { CloseClipboard() };
     std::process::exit(if ok { 0 } else { 1 });
+}
+
+/// One path per CRLF (or LF) line; a leading or trailing space belongs to the name.
+fn parse_path_list(input: &str) -> Vec<&str> {
+    input
+        .split('\n')
+        .map(|l| l.strip_suffix('\r').unwrap_or(l))
+        .filter(|l| !l.is_empty())
+        .collect()
 }
 
 unsafe fn write_clipboard_locked(paths: &[&str], cut: bool) -> bool {
@@ -280,4 +274,23 @@ unsafe fn set_clipboard_bytes(format: u32, bytes: &[u8]) -> bool {
     std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len());
     GlobalUnlock(hmem);
     SetClipboardData(format, hmem as HANDLE) != 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_path_list;
+
+    #[test]
+    fn keeps_spaces_and_unicode_names() {
+        assert_eq!(
+            parse_path_list(" lead.txt\r\nB \r\n\r\nфайл 😀.txt\r\n"),
+            [" lead.txt", "B ", "файл 😀.txt"]
+        );
+    }
+
+    #[test]
+    fn takes_bare_line_feeds_and_empty_input() {
+        assert_eq!(parse_path_list("a\nb\n"), ["a", "b"]);
+        assert!(parse_path_list("").is_empty());
+    }
 }

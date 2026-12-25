@@ -92,6 +92,15 @@ fn repeated_reindex_is_idempotent() {
     let root = tmp_root("conc_coalesce");
     for i in 0..3 {
         write_file(&root, &format!("d{i}.md"), "# D\nbody");
+        // A settled time of change: the second pass trusts it.
+        let past = std::time::SystemTime::now() - Duration::from_secs(60);
+        let path = root.join(format!("d{i}.md"));
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(past)
+            .unwrap();
     }
     let roots = open_roots(&root, RootsMode::Index, None);
     let wiki = roots.get("wiki").unwrap();

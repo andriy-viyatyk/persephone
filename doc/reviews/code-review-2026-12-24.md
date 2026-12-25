@@ -6,7 +6,8 @@
 > [EPIC-275](../epics/EPIC-275.md), 1.3 in [EPIC-276](../epics/EPIC-276.md), 1.4 in [EPIC-277](../epics/EPIC-277.md), 1.5 in
 > [EPIC-278](../epics/EPIC-278.md), 1.6 in [EPIC-279](../epics/EPIC-279.md), 1.7 in [EPIC-280](../epics/EPIC-280.md), 1.8 in
 > [EPIC-281](../epics/EPIC-281.md), 1.9 in [EPIC-282](../epics/EPIC-282.md), 1.10 in
-> [EPIC-283](../epics/EPIC-283.md) and 1.11 in [EPIC-284](../epics/EPIC-284.md).
+> [EPIC-283](../epics/EPIC-283.md), 1.11 in [EPIC-284](../epics/EPIC-284.md) and 1.12 in
+> [EPIC-285](../epics/EPIC-285.md): Phase 1 is complete.
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -142,7 +143,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
   of the report about submenus, `Select`, `Textarea`, the tab strip and dead code. UI2-3 to UI2-5 and the other small items are in the backlog.
 - **1.11 Scripts and automation: done** in [EPIC-284](../epics/EPIC-284.md): SCR2-1, SCR2-3 and AUT2-4, with SCR2-B2, B3, B5, B6 and the rest of B7, AUT2-B1 to B3 and B5 to B9. Also
   SCR-7, most of NAV2-5, one backlog row about the Log View and the small items that touch the same code. AUT2-5, the other small items and the open refactorings of the first round are in the backlog.
-- **1.12 Snip tool and launcher:** NAT-4 and NAT-5, with NAT-B21 to B24, B26 and B28 to B31.
+- **1.12 Snip tool and launcher: done** in [EPIC-285](../epics/EPIC-285.md): NAT-4 and NAT-5, with NAT-B21 to B24, B26 and B28 to B31. Also the small items of the report that touch the same
+  code. NAT-6 and the other small items are in the backlog.
 
 ### 5.3 Phase 2: cheaper work later
 
@@ -290,12 +292,12 @@ in the order of section 5.
 | [NAT-B18](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | A path can leave the root when the file does not exist yet |
 | [NAT-B19](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | Edits with more than one line fail on files with Windows line endings |
 | [NAT-B20](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | The model download can hang for ever or fail for ever |
-| [NAT-B21](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Alt+F4 on the snip overlay leaves the Persephone windows hidden |
-| [NAT-B22](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | A snip that is dragged past the left or top edge of its monitor contains extra pixels |
-| [NAT-B23](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | The launcher cannot open a relative path on a network drive |
-| [NAT-B24](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Mneme documents with a space, a bracket or `#` in the name cannot be opened from links |
+| [NAT-B21](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-285) | older | Alt+F4 on the snip overlay leaves the Persephone windows hidden |
+| [NAT-B22](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-285) | older | A snip that is dragged past the left or top edge of its monitor contains extra pixels |
+| [NAT-B23](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-285) | older | The launcher cannot open a relative path on a network drive |
+| [NAT-B24](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-285) | older | Mneme documents with a space, a bracket or `#` in the name cannot be opened from links |
 | [NAT-B25](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | Deleting in the Mneme tree is permanent and the question does not say so |
-| [NAT-B26](code-review-2026-12-24/12-native-crates.md) | Medium | PLAUSIBLE | older | On Linux, Mneme keeps running after a crash of Persephone and blocks the next start |
+| [NAT-B26](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-285; not run on Linux) | older | On Linux, Mneme keeps running after a crash of Persephone and blocks the next start |
 | [BRD-B4](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-272) | older | Installing an Excalidraw library from the web always fails |
 | [BRD-B5](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-272) | older | Ctrl+S, close, reload and editor switch miss the last half second of edits |
 | [BRD-B6](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-281) | older | Edits in the JSON headers view are not recorded |
@@ -367,10 +369,10 @@ in the order of section 5.
 | [UI2-B18](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | new | Cancel does nothing while a rename or a new file is running |
 | [UI2-B19](code-review-2026-12-24/10-uikit-shell.md) | Low | Fixed (EPIC-283) | older | Pasted text in a Textarea cannot be undone |
 | [NAT-B27](code-review-2026-12-24/12-native-crates.md) | Low | Fixed (EPIC-273) | older | A root that disappears while Mneme runs is not watched again |
-| [NAT-B28](code-review-2026-12-24/12-native-crates.md) | Low | CONFIRMED | older | Search limits: many results or a filter over a very large root return an error |
-| [NAT-B29](code-review-2026-12-24/12-native-crates.md) | Low | CONFIRMED | older | A second save within the same second with the same size is not indexed |
-| [NAT-B30](code-review-2026-12-24/12-native-crates.md) | Low | CONFIRMED | older | The documented access token does nothing |
-| [NAT-B31](code-review-2026-12-24/12-native-crates.md) | Low | CONFIRMED | older | The launcher does not understand `file:` addresses, although main does |
+| [NAT-B28](code-review-2026-12-24/12-native-crates.md) | Low | Fixed (EPIC-285) | older | Search limits: many results or a filter over a very large root return an error |
+| [NAT-B29](code-review-2026-12-24/12-native-crates.md) | Low | Fixed (EPIC-285) | older | A second save within the same second with the same size is not indexed |
+| [NAT-B30](code-review-2026-12-24/12-native-crates.md) | Low | Fixed (EPIC-285) | older | The documented access token does nothing |
+| [NAT-B31](code-review-2026-12-24/12-native-crates.md) | Low | Fixed (EPIC-285) | older | The launcher does not understand `file:` addresses, although main does |
 | [BRD-B18](code-review-2026-12-24/13-bundled-boards.md) | Low | Fixed (EPIC-280) | older | OSC 8 links in the terminal ask, then do not open |
 | [BRD-B19](code-review-2026-12-24/13-bundled-boards.md) | Low | Fixed (EPIC-280) | older | The exit message can appear before the last output |
 | [BRD-B20](code-review-2026-12-24/13-bundled-boards.md) | Low | Fixed (EPIC-280) | older | An agent cannot `run` in a resumed terminal |
@@ -431,8 +433,8 @@ in the order of section 5.
 | [NAV2-3](code-review-2026-12-24/11-navigability.md) | P2 | M | Split the five big architecture pages the way `boards.md` was split |
 | [NAV2-4](code-review-2026-12-24/11-navigability.md) | P2 | S | Remove the second "Key Files" tables |
 | [NAV2-5](code-review-2026-12-24/11-navigability.md) | P2 | S | Let the compiler check the wrappers of `pages` and `page` - **mostly done (EPIC-284)**: `page` by the compiler, `pages` by lint |
-| [NAT-4](code-review-2026-12-24/12-native-crates.md) | P2 | S | The launcher sends the arguments and the folder; main resolves them |
-| [NAT-5](code-review-2026-12-24/12-native-crates.md) | P2 | S | One runner for the one-shot commands of the native helper |
+| [NAT-4](code-review-2026-12-24/12-native-crates.md) | P2 | S | The launcher sends the arguments and the folder; main resolves them - **done (EPIC-285)** |
+| [NAT-5](code-review-2026-12-24/12-native-crates.md) | P2 | S | One runner for the one-shot commands of the native helper - **done (EPIC-285)** |
 | [NAT-7](code-review-2026-12-24/12-native-crates.md) | P2 | S | Give Mneme's documentation one current story |
 | [BRD-3](code-review-2026-12-24/13-bundled-boards.md) | P2 | M | Move the Excalidraw board out of `index.html` - **done (EPIC-281)** |
 | [BRD-4](code-review-2026-12-24/13-bundled-boards.md) | P2 | S-M | One cURL and fetch parser - **done (EPIC-281)** |

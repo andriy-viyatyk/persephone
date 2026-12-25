@@ -117,8 +117,9 @@ summary: "Native file dialogs, listFolder, watch, folder grants, trashFile, Type
   items in delivered source contexts; this also lets `content.open()` read those files. It grants no
   writes. A `fileSystem: false` board cannot read context siblings.
   Mneme documents (bridge 1.80.0): `content.open("mneme://…")` needs `fileSystem: "full"`, unless the
-  page was opened with that document (`"board"` also covers items in the list it was opened with),
-  spelled exactly as delivered. A source from a Tor or Incognito page can be opened only once.
+  page was opened with that document (`"board"` also covers items in the list it was opened with):
+  the same document (its path compared exactly, however the
+  link is encoded). A source from a Tor or Incognito page can be opened only once.
 - **Other computers** (bridge 1.85.0, Windows). A path or `file:` URL that names another computer
   (`\\host\share`, `//host/share`, `file://host/`, also `localhost`) is refused with
   `permission-denied`, without contacting it, unless the board may use that place: its own folder, a

@@ -2,6 +2,7 @@ import type { IElementHighlights } from "./element-highlights";
 export type MnemeSearchMode = "text" | "vector" | "hybrid";
 
 export interface IMnemeSearchHit {
+    /** Encoded `mneme://` link; open it with `app.pages.openUrl`. The Mneme tools take the unencoded `{root}/{path}`. */
     readonly uri: string;
     readonly title: string;
     readonly tags: readonly string[];

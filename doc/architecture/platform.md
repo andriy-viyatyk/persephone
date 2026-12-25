@@ -65,6 +65,15 @@ like any other launch input. The launcher passes options in `--name=value` form,
 original command line over in the lock data, because Chromium reorders the one it forwards. One `resolveBoardRoot`
 rule (a folder with a board manifest) decides board paths, so the pipe cannot open a window for any other path.
 
+The Windows launcher only finds Persephone; main decides what an argument means. With no argument it sends `SHOW`.
+Otherwise it sends one `ARGS <json>` line (`{ "cwd", "args" }`, pure ASCII) and `END`, and main resolves the
+arguments with `argumentOperands` and `parseLaunchArguments` (`src/main/core/utils.ts`), as for every other entry
+point. Main answers `OK` when it runs the launch, so a launch held by a quit is not answered early. When the pipe is
+missing or closes without an answer (an app that does not know `ARGS`), the launcher starts `persephone.exe` with the
+same arguments; when no answer comes within its limit the app is busy and has the message, and nothing more is
+started. The pipe is untrusted text: a request with a wrong shape or an oversized line is refused. The `OPEN`,
+`BOARD`, `DIFF` and `SHOW` lines stay for older launchers.
+
 Main passes the profile name to renderer windows at creation. Unconfigured named profiles use ports 7965 (MCP), 7800
 (Mneme), 7966 (video streaming), and 9052 (Tor); explicit settings still take precedence. Named profiles do not
 register as the system default browser or run the automatic application update check.

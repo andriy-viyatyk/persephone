@@ -10,6 +10,7 @@ import { parseBoardEditorId } from "../../../shared/board/board-editor-id";
 import type { EditorView } from "../../../shared/types";
 import type { InternalEditorId } from "./editor-ids";
 import { CONTENT_DETECTED } from "./editor-matchers";
+import { mnemeDocumentPath } from "../../../shared/mneme-link";
 
 export type EditorCapabilityDeclaration =
     | { readonly id: "text.open"; readonly representation?: never }
@@ -166,21 +167,23 @@ class EditorRegistry {
         const definitions = input.editorId
             ? [this.definitions.get(input.editorId)].filter((def): def is EditorDefinition => !!def)
             : Array.from(this.definitions.values());
+        // Matchers see the real name, so a filename pattern never meets `%20`.
+        const fileName = mnemeDocumentPath(input.fileName) ?? input.fileName;
         const ranked: RankedEditor[] = [];
         for (const definition of definitions) {
             if (rule.requireContentHost && !definition.hasContentHost) continue;
             if (rule.excludeMonaco && definition.id === EditorId.monaco) continue;
             const matcher = definition.match;
-            if (rule.fileGate && matcher?.file && matcher.file(input.fileName ?? "") === undefined) continue;
+            if (rule.fileGate && matcher?.file && matcher.file(fileName ?? "") === undefined) continue;
             let tier: Tier | undefined;
             let valid: boolean | undefined;
             for (const axis of rule.axes) {
                 let axisTier: Tier | undefined;
                 switch (axis) {
                     case "host": axisTier = input.host ? matcher?.host?.(input.host) : undefined; break;
-                    case "file": axisTier = input.fileName ? matcher?.file?.(input.fileName) : undefined; break;
+                    case "file": axisTier = fileName ? matcher?.file?.(fileName) : undefined; break;
                     case "language": {
-                        const match = input.language ? matcher?.language?.(input.language, input.fileName) : undefined;
+                        const match = input.language ? matcher?.language?.(input.language, fileName) : undefined;
                         valid = match?.valid;
                         axisTier = match?.tier;
                         break;

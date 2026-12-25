@@ -1,3 +1,18 @@
+## EPIC-285 — Snip tool and launcher (code review round two)
+
+Completed 2026-12-25. Roadmap item 1.12 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): NAT-4 and NAT-5 with NAT-B21 to B24, B26 and B28 to B31. The launcher sends the arguments as typed
+and its folder, main alone decides what they mean and answers; relative names on a share and `file:` addresses open, an old app gets the arguments through `persephone.exe`. One runner starts every one-shot command
+of the native helper, with a limit and an honest result; a snip that is cancelled or fails brings the windows back, a failure is shown, and the picture holds exactly the marked area. A `mneme://` link is encoded and
+decoded in one module, so every document name opens, and old links keep working. Mneme answers large searches, indexes a second save in the same second without a new index, listens only on loopback and says why it did
+not start, and ends with Persephone (proven on Windows only). Bridge unchanged, no new messages. Epic, plan review and checks by Opus 5.6; plans, code, review and documents by Sonnet 5.6. New UI tests run by name; the
+full suite has not run on this code. [Epic doc](EPIC-285.md).
+
+- [x] US-2634: the launcher sends the arguments, main resolves them.
+- [x] US-2635: one runner for the native helper; the snip always ends.
+- [x] US-2636: one form of the `mneme://` address.
+- [x] US-2637: Mneme search limits and quick saves.
+- [x] US-2638: Mneme ends with Persephone and listens only on loopback.
+
 ## EPIC-284 — Scripts and automation (code review round two)
 
 Completed 2026-12-25. Roadmap item 1.11 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): SCR2-1, SCR2-3 and AUT2-4 with SCR2-B2, B3, B5, B6, the rest of B7, and AUT2-B1 to B3 and

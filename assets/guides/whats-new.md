@@ -209,6 +209,10 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Automation waits end when they should.** `waitForNavigation` follows a page that is still loading with a loaded iframe, a blocked page or frame no longer makes a wait overrun its timeout, and navigation results keep the `#fragment`.
 - **MCP Inspector sends arguments as the schema types them,** encodes resource template values, shows structured results and names failed lists. Turning the MCP server off and on quickly no longer leaves it off.
 - **Web-app test runs say what happened.** A crash of the tested app is reported at once with its exit code, and `--rerun-failed` keeps saved failures that did not run.
+- **Opening from a terminal or Explorer works for more names.** A relative name on a network share and a `file:` address now open.
+- **A screen snip always ends cleanly.** Cancelling with `Alt+F4` or a failure brings the windows back, a failure shows a message, and dragging past the left or top edge captures exactly the marked area. A file copied to the clipboard keeps a space at the start of its name.
+- **Mneme documents with any name open.** Names with a space, brackets, `#` or `%` open from the tree, search results and links, and old links keep working.
+- **Mneme search and service are sturdier.** A large `topK`, a filter over a very large root, a folder name with `_` in a filter and a quick second save now work. Mneme listens only on this computer, Persephone shows why it did not start, and it stops when Persephone is gone, also after a crash.
 
 ---
 

@@ -33,6 +33,9 @@ use schema::EMBED_DIM;
 /// of the database format; a lookup in `chunks_vec` itself reads the vector and takes seconds.
 const NO_VECTOR: &str = "NOT EXISTS (SELECT 1 FROM chunks_vec_rowids r WHERE r.rowid = c.id)";
 
+/// Most results of one search: the largest `k` that `sqlite-vec` takes. A larger limit is lowered to it.
+pub const MAX_SEARCH_RESULTS: usize = 4096;
+
 pub struct IndexDb {
     conn: Connection,
     root_name: String,
@@ -274,12 +277,11 @@ impl IndexDb {
         for id in ids_below(&tx, to, -1)? {
             remove_document(&tx, id)?;
         }
-        // A range, never `LIKE`: `_`, `%` and letter case are literal. '0' follows '/'.
         // `substr` counts characters.
+        let (low, high) = range_below(from);
         tx.execute(
-            "UPDATE documents SET path = ?2 || substr(path, ?3)
-             WHERE path >= ?1 || '/' AND path < ?1 || '0'",
-            params![from, to, from.chars().count() as i64 + 1],
+            "UPDATE documents SET path = ?1 || substr(path, ?2) WHERE path >= ?3 AND path < ?4",
+            params![to, from.chars().count() as i64 + 1, low, high],
         )?;
         tx.commit()?;
         Ok(())
@@ -369,6 +371,7 @@ impl IndexDb {
     /// best-ranking chunk wins the snippet — with the metadata filter applied as SQL predicates
     /// (subtree prefix, tags include/exclude, `created` range). `score` = bm25 (lower is better).
     pub fn search_text(&self, query: &str, filter: &SearchFilter, limit: usize) -> Result<Vec<TextHit>> {
+        let limit = limit.min(MAX_SEARCH_RESULTS);
         Ok(self.text_lane(query, filter, limit)?.into_iter().map(|(_, h)| h).collect())
     }
 
@@ -377,6 +380,7 @@ impl IndexDb {
     /// document (the nearest chunk wins the snippet), best-first by distance. `score` = cosine
     /// distance (lower is better). `query_vec` must be the normalized query embedding.
     pub fn search_vector(&self, query_vec: &[f32], filter: &SearchFilter, limit: usize) -> Result<Vec<TextHit>> {
+        let limit = limit.min(MAX_SEARCH_RESULTS);
         Ok(self.vector_lane(query_vec, filter, limit)?.into_iter().map(|(_, h)| h).collect())
     }
 
@@ -389,6 +393,7 @@ impl IndexDb {
         filter: &SearchFilter,
         limit: usize,
     ) -> Result<Vec<TextHit>> {
+        let limit = limit.min(MAX_SEARCH_RESULTS);
         let text = self.text_lane(query, filter, limit)?;
         let vecs = self.vector_lane(query_vec, filter, limit)?;
 
@@ -483,30 +488,12 @@ impl IndexDb {
         Ok(hits)
     }
 
-    /// Vector KNN lane keeping the internal `doc_id`. Pre-filters candidate chunk-ids by the
-    /// metadata filter (when present), runs a `rowid IN (…)`-constrained KNN, collapses to one
-    /// row per document (nearest chunk wins), best-first by distance.
+    /// Vector KNN lane keeping the internal `doc_id`. The metadata filter (when present) limits the
+    /// KNN to the rowids of a subquery; collapses to one row per document (nearest chunk wins),
+    /// best-first by distance.
     fn vector_lane(&self, query_vec: &[f32], filter: &SearchFilter, limit: usize) -> Result<Vec<(i64, TextHit)>> {
-        let k = (limit.saturating_mul(8)).max(limit) as i64;
-
-        // Pre-filter: candidate chunk-ids matching the metadata filter (skipped when no filter).
-        let candidates: Option<Vec<i64>> = if filter_is_empty(filter) {
-            None
-        } else {
-            let mut sql =
-                String::from("SELECT c.id FROM chunks c JOIN documents d ON d.id = c.doc_id WHERE 1=1");
-            let mut p: Vec<Value> = Vec::new();
-            push_filter_sql(&mut sql, &mut p, filter);
-            let mut stmt = self.conn.prepare(&sql)?;
-            let ids = stmt
-                .query_map(params_from_iter(p), |r| r.get::<_, i64>(0))?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            if ids.is_empty() {
-                return Ok(Vec::new()); // filter excludes everything → no vector hits
-            }
-            Some(ids)
-        };
-
+        // Room for several chunks of one document; `sqlite-vec` takes no larger `k`.
+        let k = limit.saturating_mul(8).min(MAX_SEARCH_RESULTS) as i64;
         let mut sql = String::from(
             "SELECT v.distance, c.doc_id, c.heading, c.text, d.path, d.title
              FROM chunks_vec v
@@ -515,15 +502,12 @@ impl IndexDb {
              WHERE v.embedding MATCH ? AND k = ?",
         );
         let mut p: Vec<Value> = vec![Value::Blob(vector::to_blob(query_vec)), Value::Integer(k)];
-        if let Some(ids) = &candidates {
-            sql.push_str(" AND v.rowid IN (");
-            for (i, id) in ids.iter().enumerate() {
-                if i > 0 {
-                    sql.push(',');
-                }
-                sql.push('?');
-                p.push(Value::Integer(*id));
-            }
+        if !filter_is_empty(filter) {
+            // A subquery: no parameter limit, and `sqlite-vec` also takes it when it has one row.
+            sql.push_str(
+                " AND v.rowid IN (SELECT c.id FROM chunks c JOIN documents d ON d.id = c.doc_id WHERE 1=1",
+            );
+            push_filter_sql(&mut sql, &mut p, filter);
             sql.push(')');
         }
         sql.push_str(" ORDER BY v.distance");
@@ -631,9 +615,8 @@ impl IndexDb {
         );
         let mut p: Vec<Value> = Vec::new();
         if let Some(st) = subtree.filter(|s| !s.is_empty()) {
-            sql.push_str(" WHERE (d.path = ? OR d.path LIKE ?)");
-            p.push(Value::Text(st.to_string()));
-            p.push(Value::Text(format!("{st}/%")));
+            sql.push_str(" WHERE ");
+            push_scope_sql(&mut sql, &mut p, st);
         }
         sql.push_str(" GROUP BY t.tag ORDER BY t.tag");
         let mut stmt = self.conn.prepare(&sql)?;
@@ -653,9 +636,8 @@ impl IndexDb {
         );
         let mut p: Vec<Value> = vec![Value::Text(tag.to_string())];
         if let Some(st) = subtree.filter(|s| !s.is_empty()) {
-            sql.push_str(" WHERE (d.path = ? OR d.path LIKE ?)");
-            p.push(Value::Text(st.to_string()));
-            p.push(Value::Text(format!("{st}/%")));
+            sql.push_str(" WHERE ");
+            push_scope_sql(&mut sql, &mut p, st);
         }
         sql.push_str(" ORDER BY d.path");
         let mut stmt = self.conn.prepare(&sql)?;
@@ -691,14 +673,30 @@ impl IndexDb {
     }
 }
 
+/// The paths below `folder` are `>= .0` and `< .1` ('0' follows '/'). A range, never `LIKE`: `_`, `%` and
+/// letter case are literal.
+fn range_below(folder: &str) -> (String, String) {
+    (format!("{folder}/"), format!("{folder}0"))
+}
+
+/// `d.path` is `scope` or below it.
+fn push_scope_sql(sql: &mut String, p: &mut Vec<Value>, scope: &str) {
+    let (low, high) = range_below(scope);
+    sql.push_str("(d.path = ? OR (d.path >= ? AND d.path < ?))");
+    p.extend([
+        Value::Text(scope.to_string()),
+        Value::Text(low),
+        Value::Text(high),
+    ]);
+}
+
 /// Append the shared `SearchFilter` predicates (subtree prefix, tags include/exclude, `created`
 /// range) to a query that already exposes the `documents` alias `d`. Shared by the text and
 /// vector lanes so both filter identically.
 fn push_filter_sql(sql: &mut String, p: &mut Vec<Value>, filter: &SearchFilter) {
     if let Some(st) = filter.subtree.as_deref().filter(|s| !s.is_empty()) {
-        sql.push_str(" AND (d.path = ? OR d.path LIKE ?)");
-        p.push(Value::Text(st.to_string()));
-        p.push(Value::Text(format!("{st}/%")));
+        sql.push_str(" AND ");
+        push_scope_sql(sql, p, st);
     }
     for tag in &filter.tags {
         sql.push_str(" AND EXISTS (SELECT 1 FROM doc_tags t WHERE t.doc_id = d.id AND t.tag = ?)");
@@ -780,10 +778,10 @@ fn remove_document(conn: &Connection, doc_id: i64) -> Result<()> {
 
 /// Ids of the documents below `folder`; `limit` -1 for all.
 fn ids_below(conn: &Connection, folder: &str, limit: i64) -> Result<Vec<i64>> {
-    let mut stmt = conn.prepare(
-        "SELECT id FROM documents WHERE path >= ?1 || '/' AND path < ?1 || '0' LIMIT ?2",
-    )?;
-    let rows = stmt.query_map(params![folder, limit], |r| r.get(0))?;
+    let (low, high) = range_below(folder);
+    let mut stmt =
+        conn.prepare("SELECT id FROM documents WHERE path >= ?1 AND path < ?2 LIMIT ?3")?;
+    let rows = stmt.query_map(params![low, high, limit], |r| r.get(0))?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 

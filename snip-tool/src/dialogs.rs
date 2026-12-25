@@ -1,5 +1,7 @@
 use std::io::Write;
 use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM, WPARAM};
+
+use crate::json;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetClassNameW, GetWindow, GetWindowTextW, GetWindowTextLengthW, IsWindow,
     SendMessageW, GW_OWNER, IDCANCEL, WM_CLOSE, WM_COMMAND,
@@ -41,20 +43,7 @@ fn enumerate(owner: HWND) -> Vec<(HWND, String)> {
 }
 
 fn json_string(value: &str) -> String {
-    let mut escaped = String::from("\"");
-    for character in value.chars() {
-        match character {
-            '"' => escaped.push_str("\\\""),
-            '\\' => escaped.push_str("\\\\"),
-            '\n' => escaped.push_str("\\n"),
-            '\r' => escaped.push_str("\\r"),
-            '\t' => escaped.push_str("\\t"),
-            control if control.is_control() => escaped.push(' '),
-            character => escaped.push(character),
-        }
-    }
-    escaped.push('"');
-    escaped
+    format!("\"{}\"", json::escape(value))
 }
 
 fn parse_owner(owner: Option<String>) -> Option<HWND> {

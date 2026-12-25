@@ -2,7 +2,7 @@ import { api } from "../../../../ipc/renderer/api";
 import { isPlainLocalPath } from "../../../core/utils/file-path";
 import type { BoardSourceContext } from "../../../../shared/board-source-context";
 import { PERSEPHONE_BOARD_PREFIX } from "../../../content/persephone-board-link";
-import { mnemeDocumentPath } from "../../../content/mneme-link";
+import { mnemeDocumentPath } from "../../../../shared/mneme-link";
 
 /** Most context-item paths granted per source hand-off (the source path counts toward it). */
 export const MAX_SOURCE_GRANT_PATHS = 5000;

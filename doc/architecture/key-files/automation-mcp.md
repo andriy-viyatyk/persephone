@@ -30,7 +30,7 @@ Browser-like automation, CDP, the MCP server and shared `call` rules. Design: [M
 | MCP tool definitions (the `call` tool — the whole manifest — as data) | `/src/main/mcp/tools/` |
 | Building the `call` `_meta` and merging native with renderer attention (`mergeAttention`, `fillWindowIndex`, `buildCallMeta`) | `/src/main/mcp/tools/call-result-meta.ts` |
 | MCP `call` routing and result formatting: renderer forwarding, hint dedupe, timeouts, pending results, image blocks, `_meta` | `/src/main/mcp/tools/call-tools.ts` |
-| Per-profile instance endpoint (Windows named pipe or Linux Unix-domain socket) | `/src/main/app/pipe-server.ts` |
+| Per-profile instance endpoint (Windows named pipe or Linux Unix-domain socket): launcher `ARGS` line with its `OK` answer, older line commands | `/src/main/app/pipe-server.ts` |
 | Singleton Log View lookup shared by `pages.logView` and the script `ui` global | `/src/renderer/api/mcp/log-view-access.ts` |
 | Renderer MCP `call` RPC handler and request history/log (redacts through the shared sensitive-member classifier) | `/src/renderer/api/mcp/mcp-call-rpc.ts`, `/src/renderer/api/mcp/request-log.ts` |
 | Log View dialog specs and validation shared by pages.logView.push and script UI | `/src/renderer/api/mcp/ui-push-validation.ts` |

@@ -34,7 +34,7 @@ Main-process browser: guests, sessions, permissions, downloads, Tor, profile net
 | Tor routed-fetch policy: `tor-src://` needs a Tor-shaped host, a live partition and an `http(s)` target | `/src/main/network/tor-src-protocol.ts` |
 | Video streaming server: HTTP range sessions for local, HTTP and renderer-pipe sources; a session ends with its page or window | `/src/main/media/video-stream-server.ts` |
 | VLC launcher | `/src/main/os/vlc-launcher.ts` |
-| Windows SSO adapter (global opt-in policy, eligible-session/origin checks, snip-tool process invocation, header mapping, and request-log redaction) | `/src/main/os/windows-sso.ts` |
+| Windows SSO adapter (global opt-in policy, eligible-session/origin checks, native helper call, header mapping, and request-log redaction) | `/src/main/os/windows-sso.ts` |
 | Pure agent-access predicates for browser pages (`agentMayAccessBrowserPage`), shared by the renderer's `agent-access.ts` and the test runner | `/src/shared/browser-agent-access.ts` |
 | Browser guest identity in the `<webview>`'s `webpreferences` (format and validator) | `/src/shared/browser-guest-identity.ts` |
 | Navigation scheme and page-open policy (main and renderer), guest and popup scheme guards, popup size and title policy | `/src/shared/browser-navigation-policy.ts`, `/src/main/browser/navigation-scheme-guards.ts`, `/src/main/browser/popup-policy.ts` |

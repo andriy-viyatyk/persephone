@@ -177,6 +177,8 @@ Open any link through Persephone's navigation pipeline — a local file path, a 
 `folder-editor://` links for trusted boards that claim a folder; scripts should normally use the
 Explorer or `page.editorSwitches.switchTo(...)` rather than constructing that link
 themselves. Opens a new tab or reuses a matching one if it already exists.
+A `mneme://` link is percent-encoded (`mneme://{root}/C%23%20notes.md` is `C# notes.md`); a link with the raw name
+also opens.
 
 ```javascript
 // Open a local file in a new tab
