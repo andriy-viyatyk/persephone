@@ -56,9 +56,7 @@ export class McpSessionHost<Owner> {
         res: http.ServerResponse, body?: unknown): Promise<void> {
         const record = this.sessions.get(sessionId);
         if (record && req.method === "GET") this.holdWhileOpen(record, res);
-        const transport = record?.transport;
-        if (arguments.length >= 4) await transport?.handleRequest(req, res, body);
-        else await transport?.handleRequest(req, res);
+        await record?.transport.handleRequest(req, res, body);
     }
 
     private holdWhileOpen(record: McpSessionRecord<Owner>, res: http.ServerResponse): void {

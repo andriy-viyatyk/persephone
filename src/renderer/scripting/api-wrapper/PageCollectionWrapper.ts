@@ -73,7 +73,7 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
     {
         name: "openUrlInBrowserTab", kind: "method", signature: "openUrlInBrowserTab(url, options?: { incognito, profileName, external }) -> string | null",
         summary: "Open a web page or search text in the built-in browser, reusing the active browser page as a new tab; returns the page id BEFORE the document loads.",
-        help: "With a browser page active, the URL opens as a new inner tab of that page. An action taken straight away can land on the old document and still report success: first await pages[pageId].editor.waitFor({ selector }) or ({ text }) for content you expect; waitForNavigation() can return at once because the old document is already complete. Read pages[pageId].title after the wait. For a URL naming a file, use pages.openUrl.",
+        help: "With a browser page active, the URL opens as a new inner tab of that page. An action taken straight away can land on the old document and still report success: first await pages[pageId].editor.waitFor({ selector }) or ({ text }) for content you expect; waitForNavigation() counts only a load that has not finished, so it can time out when the new document loaded before the call. Read pages[pageId].title after the wait. For a URL naming a file, use pages.openUrl.",
     },
     {
         name: "openUrl", kind: "method", signature: "openUrl(url, options?: { editor })",
@@ -190,7 +190,7 @@ export class PageCollectionWrapper implements IAiVisible {
     }
 
     get compare(): CompareModeNode {
-        return new CompareModeNode(this.pages);
+        return new CompareModeNode(this.pages, this.callContext.origin);
     }
 
     get logView(): LogViewEditorFacade {

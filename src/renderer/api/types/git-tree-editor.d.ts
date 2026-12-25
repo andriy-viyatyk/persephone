@@ -1,3 +1,4 @@
+import type { IElementHighlights } from "./element-highlights";
 export interface IGitRefSnapshot {
     readonly name: string;
     readonly kind: "head" | "branch" | "remote" | "tag";
@@ -43,7 +44,7 @@ export interface IGitAheadBehindSnapshot {
 export type IGitRefNodeKind = "branch" | "remote-branch" | "tag";
 export type IGitChangeList = "unstaged" | "staged";
 
-export interface IGitTreeEditor {
+export interface IGitTreeEditor extends IElementHighlights {
     readonly id: "git-tree";
     readonly name: string;
     readonly repoRoot: string | undefined;

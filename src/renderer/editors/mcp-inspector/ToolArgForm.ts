@@ -15,6 +15,7 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { IListBoxItem } from "../../uikit/ListBox/types";
 import { MonacoEditorHostView } from "../shared/MonacoEditorHostView";
 import type { McpToolInfo } from "./McpToolsModel";
+import { enumText, readArgumentType, type ArgumentKind, type ArgumentType } from "./argument-schema";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "../../uikit/Checkbox/Checkbox.css";
@@ -30,17 +31,8 @@ function isCodeLikeField(name: string): boolean {
 }
 
 interface JsonSchemaProperty {
-    type?: string;
-    enum?: string[];
     description?: string;
     default?: unknown;
-}
-
-function getSchemaType(schema: JsonSchemaProperty | undefined): string {
-    if (!schema) return "string";
-    if (schema.type) return schema.type;
-    if (schema.enum) return "enum";
-    return "string";
 }
 
 export interface ToolArgFormProps {
@@ -53,6 +45,7 @@ export interface ToolArgFormProps {
 interface ArgEntry {
     name: string;
     propSchema: JsonSchemaProperty;
+    type: ArgumentType;
     required: boolean;
     value: string;
 }
@@ -106,9 +99,10 @@ export class ToolArgFormView extends VanillaView<ToolArgFormProps> {
         const requiredFields = new Set(props.schema.required || []);
         const entries: ArgEntry[] = Object.entries(properties).map(([name, schema]) => ({
             name,
-            propSchema: schema as JsonSchemaProperty,
+            propSchema: (schema ?? {}) as JsonSchemaProperty,
+            type: readArgumentType(schema, props.schema),
             required: requiredFields.has(name),
-            value: props.args[name] || "",
+            value: Object.hasOwn(props.args, name) ? props.args[name] : "",
         }));
 
         if (entries.length === 0) {
@@ -174,30 +168,30 @@ class ArgFieldView extends VanillaView<ArgFieldProps> {
     private renderField(props: ArgFieldProps): void {
         const typeText = this.typeText;
         if (!typeText) return;
-        const type = getSchemaType(props.propSchema);
-        const isBoolean = type === "boolean";
-        const isCodeEditor = type === "object" || type === "array" || isCodeLikeField(props.name);
-        typeText.textContent = type;
+        const { kind, label } = props.type;
+        const isBoolean = kind === "boolean";
+        const isCodeEditor = kind === "object" || kind === "array" || isCodeLikeField(props.name);
+        typeText.textContent = label;
         this.syncRequired(props.required, isBoolean);
         this.syncDescription(props.propSchema.description);
 
         const nextKey = isBoolean
             ? "boolean"
-            : props.propSchema.enum
+            : kind === "enum"
                 ? "enum"
-                : type === "number" || type === "integer"
+                : kind === "number" || kind === "integer"
                     ? "number"
                     : isCodeEditor ? "code" : "text";
         if (nextKey !== this.controlKey) {
             this.controlKey = nextKey;
             this.editorHost = undefined;
-            const view = this.createControlView(nextKey, props, type);
+            const view = this.createControlView(nextKey, props, kind);
             this.controlView = view;
             this.controlSwap.set(nextKey, () => view);
             view.mount();
         } else {
             this.controlView?.update(nextKey === "code"
-                ? this.codeProps(props, type)
+                ? this.codeProps(props, kind)
                 : this.controlProps(nextKey, props));
         }
 
@@ -206,7 +200,7 @@ class ArgFieldView extends VanillaView<ArgFieldProps> {
         }
     }
 
-    private createControlView(key: string, props: ArgFieldProps, type: string): VanillaView<unknown> {
+    private createControlView(key: string, props: ArgFieldProps, kind: ArgumentKind): VanillaView<unknown> {
         let view: VanillaView<unknown>;
         if (key === "boolean") {
             view = new CheckboxView(this.controlProps(key, props) as CheckboxProps);
@@ -215,7 +209,7 @@ class ArgFieldView extends VanillaView<ArgFieldProps> {
         } else if (key === "number") {
             view = new InputView(this.controlProps(key, props) as InputProps);
         } else if (key === "code") {
-            view = new CodeFieldView(this.codeProps(props, type));
+            view = new CodeFieldView(this.codeProps(props, kind));
         } else {
             view = new TextareaView(this.controlProps(key, props) as TextareaProps);
         }
@@ -224,7 +218,8 @@ class ArgFieldView extends VanillaView<ArgFieldProps> {
 
     private controlProps(key: string, props: ArgFieldProps): unknown {
         const onChange = (value: string) => props.onChange(props.name, value);
-        const placeholder = props.propSchema.default !== undefined ? String(props.propSchema.default) : "";
+        const fallback = props.propSchema.default;
+        const placeholder = typeof fallback === "string" ? fallback : fallback === undefined ? "" : JSON.stringify(fallback);
         if (key === "boolean") {
             return {
                 checked: props.value === "true",
@@ -234,7 +229,10 @@ class ArgFieldView extends VanillaView<ArgFieldProps> {
             } satisfies CheckboxProps;
         }
         if (key === "enum") {
-            const items = (props.propSchema.enum || []).map((value) => ({ value, label: value }));
+            const items = (props.type.values ?? []).map((value) => ({
+                value: enumText(value),
+                label: typeof value === "string" ? value : enumText(value),
+            }));
             return {
                 items,
                 value: items.find((item) => item.value === props.value) || null,
@@ -250,11 +248,12 @@ class ArgFieldView extends VanillaView<ArgFieldProps> {
         return { value: props.value, onChange, placeholder, readOnly: props.disabled, size: "sm" } satisfies TextareaProps;
     }
 
-    private codeProps(props: ArgFieldProps, type: string): CodeFieldProps {
+    private codeProps(props: ArgFieldProps, kind: ArgumentKind): CodeFieldProps {
+        const isJson = kind === "object" || kind === "array";
         return {
             value: props.value,
-            language: type === "object" || type === "array" ? "json" : "plaintext",
-            height: type === "object" || type === "array" ? 120 : 80,
+            language: isJson ? "json" : "plaintext",
+            height: isJson ? 120 : 80,
             disabled: props.disabled,
             onChange: this.handleEditorChange,
             onMount: this.handleEditorMount,

@@ -1,4 +1,4 @@
-import type { IHighlightResult } from "./ui";
+import type { IElementHighlights } from "./element-highlights";
 
 /**
  * IMermaidEditor — script interface for the Mermaid diagram preview.
@@ -11,18 +11,9 @@ import type { IHighlightResult } from "./ui";
  *     console.log(mermaid.svgUrl); // data URL of the rendered SVG
  * }
  */
-export interface IMermaidEditor {
+export interface IMermaidEditor extends IElementHighlights {
     readonly id: "mermaid-view";
     readonly name: string;
-    /** Curated persistent controls owned by this preview, with live visibility. */
-    readonly elements: readonly {
-        readonly name: string;
-        readonly purpose: string;
-        readonly selector: string;
-        readonly visible: boolean;
-    }[];
-    /** Highlight one curated preview control by name. */
-    highlight(name: string, message?: string): Promise<IHighlightResult>;
     /** Data URL of the rendered SVG diagram. Empty while loading or on error. */
     readonly svgUrl: string;
 

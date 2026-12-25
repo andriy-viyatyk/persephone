@@ -54,6 +54,7 @@ export class McpPromptsModel {
                     s.promptError = "";
                 });
             },
+            onError: (error) => this.session.reportListFailures(this.session.listFailure("prompts", "prompts/list", error)),
         });
     };
 

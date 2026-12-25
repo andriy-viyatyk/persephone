@@ -5,7 +5,7 @@ import type { Timeouts } from "./client.js";
 import { TestLauncher } from "./launcher.js";
 import { TEST_LOG_FILE_NAMES, type HostConfiguration } from "../ipc/test-host-protocol.js";
 import { errMessage } from "../shared/utils.js";
-import { prepareLogDirectory, readFailedSelection, resolveLogDirectory, selectForRerun, writeReports, type TestResult } from "./results.js";
+import { prepareLogDirectory, readFailedSelection, resolveLogDirectory, selectForRerun, testsOf, writeReports, type TestResult, type TestsOfFile } from "./results.js";
 import { redactEvent, TestLog, type TestLogEvent } from "./test-log.js";
 import { createHostTimeouts } from "./timeouts.js";
 import { loadContextSetup } from "./context-setup.js";
@@ -69,10 +69,10 @@ async function nothingToRerun(configuration: HostConfiguration): Promise<string 
     }
 }
 
-function noTestsMessage(configuration: HostConfiguration, noSavedTestExists: boolean): string {
-    const detail = noSavedTestExists ? " None of the saved failed tests exist; run the whole suite."
-        : configuration.grep === undefined ? "" : ` (--grep ${configuration.grep})`;
-    return `No tests matched the selection in ${configuration.testPath}.${detail}`;
+function noTestsMessage(configuration: HostConfiguration, noSavedTestHere: boolean): string {
+    const detail = configuration.grep === undefined ? "" : ` (--grep ${configuration.grep})`;
+    const outside = noSavedTestHere ? " The saved failed tests are not in this folder." : "";
+    return `No tests matched the selection in ${configuration.testPath}.${detail}${outside}`;
 }
 
 export async function run(configuration: HostConfiguration, attachPort?: number): Promise<number> {
@@ -88,6 +88,7 @@ export async function run(configuration: HostConfiguration, attachPort?: number)
     const human = new HumanReporter({ cwd: configuration.cwd, summaryOnly: configuration.summaryOnly, scrub: (value) => log?.redactor.scrub(value) ?? value });
     let discoveredFileCount = 0, selectedTestCount = 0, runStartEmitted = false;
     let stale: Array<{ file: string; name: string }> = [];
+    let savedFileTests: TestsOfFile | undefined, allSavedGone = false, savedNotRun = 0;
     let retainedApp: { pid: number; url: string } | undefined, environmentStop: string | undefined;
     const attached = configuration.attach ? new AttachedSession() : undefined;
     const emptyList = await nothingToRerun(configuration);
@@ -119,10 +120,16 @@ export async function run(configuration: HostConfiguration, attachPort?: number)
         if (selected) assertManifestIdentitiesExist(files, selected, configuration.testPath);
         const rerun = selectForRerun(files, rerunSelection);
         stale = rerun.stale;
+        savedFileTests = testsOf(files);
+        allSavedGone = Boolean(rerunSelection?.identities.length) && stale.length === rerunSelection?.identities.length;
         for (const identity of stale) log.write({ event: "rerun-stale", ...identity });
         plan = RunPlan.build(files, { manifest: selected, rerun: rerun.selected, grep: configuration.grep });
         selectedTestCount = plan.selectedCount;
-        if (!selectedTestCount) throw new Error(noTestsMessage(configuration, rerun.selected?.size === 0));
+        if (!selectedTestCount) {
+            throw new Error(allSavedGone
+                ? "None of the saved failed tests exist any more; the list was cleared. Run the whole suite."
+                : noTestsMessage(configuration, rerun.selected?.size === 0));
+        }
         if (plan.hasOnly) console.log("Focused run: executing test.only descriptors only.");
         session = new RunSession({ configuration, timeouts, launcher, log, outputDirectory, setup });
         await session.startApp();
@@ -150,14 +157,16 @@ export async function run(configuration: HostConfiguration, attachPort?: number)
             jsonLines.completeUnreached(plan?.identities() ?? [], results, redact);
         }
         if (outputDirectory) {
-            try { await writeReports(results, { directory: outputDirectory, target: configuration.testPath, startedAt: started, stale, setupFailure, retainedApp, environmentStop, redactor: log?.redactor, keepRerunList: !plan?.selectedCount }); }
+            // A run that planned no test keeps the list, except when none of its entries exists any more.
+            const rerunList = (plan?.selectedCount || allSavedGone) && savedFileTests ? { testsOf: savedFileTests } : undefined;
+            try { ({ savedNotRun } = await writeReports(results, { directory: outputDirectory, target: configuration.testPath, startedAt: started, stale, setupFailure, retainedApp, environmentStop, redactor: log?.redactor, rerunList })); }
             catch (error) { setupFailure ??= error; }
         }
         const runTotals = totals(results, Boolean(setupFailure));
         try { log?.write({ event: "run-summary", startedAt: started, ...runTotals, ...(environmentStop ? { environmentStop } : {}), ...(setupFailure ? { setupFailure: errMessage(setupFailure) } : {}) }); }
         finally { log?.close(); }
         jsonLines?.runEnd(started, new Date().toISOString(), Date.now() - startedAtMs, runTotals, outputDirectory ?? null, log?.redactor.scrub((setupFailure ? errMessage(setupFailure) : environmentStop) ?? ""));
-        human.runEnd({ started, results, stale, outputDirectory, logFile: configuration.logFile, setupFailure, environmentStop, retainedApp });
+        human.runEnd({ started, results, stale, savedNotRun, outputDirectory, logFile: configuration.logFile, setupFailure, environmentStop, retainedApp });
     }
     return exitCode(results, Boolean(setupFailure), environmentStop);
 }

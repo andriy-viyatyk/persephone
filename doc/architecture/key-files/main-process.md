@@ -79,6 +79,7 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | Launch argument parsing and open-path validation (including local `file://` operand conversion) | `/src/main/core/utils.ts`, `/src/main/app/launch-operand.ts` |
 | Latest release metadata, update-check schedule (hourly look, one successful check a day; a failed check is not counted) and per-platform download-asset selection | `/src/main/app/version-service.ts`, `/src/shared/update-asset-policy.ts` |
 | Windows virtual desktop enumeration, COM placement/current-desktop probe, and koffi adapter | `/src/main/windows/virtual-desktop-manager.ts` |
+| Key chords that main takes before a page (window zoom, browser page shortcuts); automation asks the same rule to route a key | `/src/main/app-shortcuts.ts` |
 | Voice Typing shortcut and session routing per window, right Ctrl tap, text insertion with clipboard fallback | `/src/main/windows/voice-typing-controller.ts` |
 | Per-WebContents lifecycle subscriptions sharing one native listener per WebContents and event | `/src/main/ipc/webcontents-lifetime.ts` |
 | Reads of a web page that may have crashed: fail at once or when the process goes (`whileAlive`) | `/src/main/ipc/page-crash.ts` |

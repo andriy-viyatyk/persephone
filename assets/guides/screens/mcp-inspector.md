@@ -124,10 +124,15 @@ Select a tool, fill its arguments, and run it. The result is rendered in the ins
 appropriate text, structured-data, Markdown, or image presentation. A tool error is shown with
 the request result rather than being mistaken for a connection failure.
 
+Each argument is sent with the type that the tool's schema asks for, including nullable types such as
+`integer | null` (type `null` in a number field to send null). Text that does not fit the type is sent
+as typed, and an empty field is left out.
+
 ## Resources
 
 The **Resources** panel lists static resources and resource templates. Select a resource to read
-it. For a template, fill its URI parameters and read the resulting URI. Resource content is
+it. For a template, fill its URI parameters and read the resulting URI; the values are URL-encoded as
+the template asks, and empty ones are left out. Resource content is
 rendered adaptively; relative links in MCP resource content cannot be resolved without a
 filesystem base, while absolute links can be followed normally.
 

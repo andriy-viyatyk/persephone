@@ -1,4 +1,5 @@
-export interface ITextEditor {
+import type { IElementHighlights } from "./element-highlights";
+export interface ITextEditor extends IElementHighlights {
     readonly id: "monaco";
     readonly name: string;
     /** True when the Monaco editor is visible and mounted. The

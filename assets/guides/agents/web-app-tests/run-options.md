@@ -44,7 +44,7 @@ Options:
 - `--window name:<name>` selects one live normal window by its exact case-insensitive name. `--window-name <name>` creates a named normal window or reuses its live match; it requires `--attach` and cannot be combined with `--window`. Names use 1–64 ASCII letters, digits, spaces, dots, underscores, or hyphens. A restored but closed name is reserved until that window is opened or its name is cleared.
 - `--log <file>` writes only the test-step JSONL log at that file; it does not create reports or screenshots.
 - `--log-dir <folder>` writes test results and test-mode app logs into that folder.
-- `--rerun-failed` reruns only file/name identities in `last-failed.json` from the selected results folder. With nothing saved and every file loading, it prints that there is nothing to run, exits `0` and writes nothing. If none of the saved tests exists any more, it exits `1` and keeps the list.
+- `--rerun-failed` reruns only file/name identities in `last-failed.json` from the selected results folder. With nothing saved and every file loading, it prints that there is nothing to run, exits `0` and writes nothing. Saved tests outside the `--test` folder stay in the list. If none of the saved tests exists any more, it exits `1` once and clears the list.
 - `--test-setup <module>` loads a user module that adds suite-specific members to each test context.
 - `--test-selection <json-file>` restricts `--test` discovery to exact file/name identities in a versioned manifest; requirements are still checked.
 - `--with <tag,...>` enables the named `requires` tags; `launch` remains skipped under `--attach`.

@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { git as runGit } from "./git.mjs";
 
 const FIXTURE_ROOT = fileURLToPath(new URL("../../.profile/git-catalogs/", import.meta.url));
 
 export function git(args, options = {}) {
-    return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options }).trim();
+    return runGit(args, options).trim();
 }
 
 export function sourceKeyFor(url, branch = "main") {

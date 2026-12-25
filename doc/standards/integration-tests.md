@@ -150,7 +150,9 @@ The suite never uses the user's app or data.
   checked far in the future, so the app never fetches it from GitHub and starts with an empty catalog. The app imports
   it into `data/appState.json` at its first start.
 - The wrapper refuses occupied ports, an existing `uitest` pipe or socket, a profile path that is a link, and a
-  second run (`integration-test/.runner.lock`; remove a stale lock by hand). It never stops the user's app.
+  second run (`integration-test/.runner.lock`). A lock of a process that no longer runs is removed with a message;
+  a lock that names a running process, or that cannot be read, is removed by hand. A refused run writes no report.
+  The wrapper never stops the user's app.
 - Owned test instances start with fake media (`use-fake-device-for-media-stream`, `mute-audio`), so a test reaches no
   real microphone or speaker. After each profile reset the wrapper writes `.profile/test-audio-capture.wav`
   (4 seconds, 48 kHz, mono) and passes it as `PERSEPHONE_TEST_AUDIO_CAPTURE_FILE`; only a test instance uses it, and
@@ -232,6 +234,14 @@ ephemeral loopback port, assert that requests went through it, and close every s
 Owned launches also get `PERSEPHONE_TEST_GIT_SILENCE_MS` (10000): a catalog download that receives nothing ends after
 that limit instead of the product's 180 s. Only a test instance reads it.
 
+**Git.** A test runs its own Git commands through `tests/helpers/git.mjs` (`git(args, options)`, `testGitEnv()`):
+no global or system configuration, no inherited `GIT_*` variable, a made-up author and `main` as the default branch.
+The app under test of an owned run uses `.profile/test-gitconfig` as its global configuration. The system file still
+applies to it, so the wrapper sets `commit.gpgsign=false`, `tag.gpgSign=false`, `core.hooksPath` to an empty folder
+and an empty `credential.helper` (no stored login is used). A repository's own values win; a test that needs a hook
+sets `core.hooksPath` in its repository. `--open` and `--attach` apps are not test instances and use the user's Git
+configuration.
+
 ### Published boards
 
 `tests/published-boards/<board-id>/<board-id>.test.mjs` holds one module per board.
@@ -308,7 +318,8 @@ socket before deleting the profile (on Windows the endpoint is a named pipe).
   `--keep-open` and `--rerun-failed`.
 - `--rerun-failed` takes the failed and not-run tests from `reports/last-failed.json` by file and name, and reports
   removed ones as gone. A saved `<beforeAll>` or `<afterAll>` selects its whole file. An empty list exits 0 and
-  writes no report; a list whose tests are all gone exits 1 and is kept.
+  writes no report; a list whose tests are all gone exits 1 once and is cleared. A rerun keeps the saved failures
+  that it did not settle (rule: `src/shared/test-saved-failures.ts`, used by both runners).
 - `--baseline <file>` compares each selected test's status with an earlier `latest.json` by file and name. Each
   changed, missing or added test is a `BASELINE` line in the output and `latest.md`, and any difference fails the
   run. Durations and screenshot paths do not count. To keep a baseline, copy `latest.json` (for example to
@@ -399,8 +410,9 @@ lifecycle and steps as JSON lines, and a failed test reports the step that threw
 `report.md` can name the source `Location:` when the stack has a frame of the test file; `report.json` keeps it and
 retry details. The console ends with a `Summary:` of non-passed tests.
 
-**Suite:** `reports/latest.md`, `latest.json`, `last-failed.json` and `screenshots/`. They keep the `tests/...`
-identities and skip reasons, list `failed` and `not-run` for rerun, keep hook failures, and record every selected
+**Suite:** `reports/latest.md`, `latest.json`, `last-failed.json` and `screenshots/`; the same report is also written
+to `reports/runs/<run-id>/report.md` and `report.json`, which a later run does not replace. They keep the `tests/...`
+identities and skip reasons, list `failed`, `unexpected-pass` and `not-run` for rerun, keep hook failures, and record every selected
 test as failed when the product run cannot report it. A setup or launch failure links the module's `app-main.log`.
 
 **Failure bundle.** A thrown test writes `failures/<...>.json` per failed attempt (not for cleanup-only failures, and

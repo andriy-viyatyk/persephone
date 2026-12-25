@@ -1,4 +1,4 @@
-import type { IHighlightResult } from "./ui";
+import type { IElementHighlights } from "./element-highlights";
 
 /**
  * IMarkdownEditor — script interface for the markdown preview.
@@ -11,18 +11,9 @@ import type { IHighlightResult } from "./ui";
  *     console.log(md.html); // rendered HTML from the preview
  * }
  */
-export interface IMarkdownEditor {
+export interface IMarkdownEditor extends IElementHighlights {
     readonly id: "md-view";
     readonly name: string;
-    /** Curated persistent controls owned by this preview, with live visibility. */
-    readonly elements: readonly {
-        readonly name: string;
-        readonly purpose: string;
-        readonly selector: string;
-        readonly visible: boolean;
-    }[];
-    /** Highlight one curated preview control by name. */
-    highlight(name: string, message?: string): Promise<IHighlightResult>;
     /** True if the markdown preview container is mounted in the DOM. */
     readonly viewMounted: boolean;
 

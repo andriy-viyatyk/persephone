@@ -45,7 +45,7 @@ export default [
         await sleep(50);
         const since = Date.now();
         const error = await captureError(() => editor.click({ ref: "e999999999" }));
-        ctx.expect(error?.message).toMatch(/Element is detached/);
+        ctx.expect(error?.message).toMatch(/is stale/);
         ctx.expect(countOf(await editor.consoleMessages({ since }), marker)).toBe(0);
         ctx.expect(countOf(await editor.consoleMessages(), marker)).toBe(1);
     }), { requires: ["launch"] }),

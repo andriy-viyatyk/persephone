@@ -23,7 +23,7 @@ All other editors: text, grid, Markdown, image, video, log view and more. Design
 | Image annotation state and persistence (image size, mark geometry, validated versioned cache, remembered tool preferences, and native-size composition) | `/src/renderer/editors/image/ImageAnnotationModel.ts`, `/src/renderer/editors/image/ImageAnnotationStore.ts`, `/src/renderer/editors/image/ImageAnnotationExport.ts` |
 | Image editor view and toolbar (native page surface and toolbar actions) | `/src/renderer/editors/image/ImageView.ts`, `/src/renderer/editors/image/ImageToolbarView.ts` |
 | Log View entry type catalog (DOM-free type metadata, push validation rules, and derived entry predicates) | `/src/renderer/editors/log-view/log-entry-types.ts` |
-| Log View editor and JSONL document (entry collection, rendering invalidation, tolerant parse, line count, and stable entry ID bookkeeping) | `/src/renderer/editors/log-view/LogViewEditor.ts`, `/src/renderer/editors/log-view/JsonlLogDocument.ts` |
+| Log View editor and JSONL document (entry collection, rendering invalidation, tolerant parse, text, line positions, not yet written entries, and stable entry ID bookkeeping) | `/src/renderer/editors/log-view/LogViewEditor.ts`, `/src/renderer/editors/log-view/JsonlLogDocument.ts` |
 | Native Log View page composition | `/src/renderer/editors/log-view/LogViewEditorView.ts` |
 | Hand-written HAST-to-DOM property and namespace conversion | `/src/renderer/editors/markdown/hast-dom.ts` |
 | Markdown sanitize schema and content-origin policy (which documents may load local resources or render diagrams) | `/src/renderer/editors/markdown/markdown-sanitize.ts` |
@@ -39,6 +39,7 @@ All other editors: text, grid, Markdown, image, video, log view and more. Design
 | MCP Inspector editor coordinator and request session (connection lifecycle, request timing, and generation-based stale-response guards) | `/src/renderer/editors/mcp-inspector/McpInspectorEditorModel.ts`, `/src/renderer/editors/mcp-inspector/McpSession.ts` |
 | Native MCP Inspector page and panels (connection, capability panels, result branches, and teardown) | `/src/renderer/editors/mcp-inspector/McpInspectorView.ts`, `/src/renderer/editors/mcp-inspector/*.ts` |
 | MCP Inspector tool, resource, and prompt state models | `/src/renderer/editors/mcp-inspector/McpToolsModel.ts`, `/src/renderer/editors/mcp-inspector/McpResourcesModel.ts`, `/src/renderer/editors/mcp-inspector/McpPromptsModel.ts` |
+| MCP Inspector tool argument rules (schema type reading, form text to sent value) | `/src/renderer/editors/mcp-inspector/argument-schema.ts` |
 | MCP Inspector stdio argument splitting (double-quoted arguments) | `/src/renderer/editors/mcp-inspector/stdio-args.ts` |
 | Mermaid page look/layout option types, validation and classic/dagre defaults | `/src/renderer/editors/mermaid/mermaid-options.ts` |
 | Native Mermaid page view and preview body (text page shell and image viewport) | `/src/renderer/editors/mermaid/MermaidEditorView.ts`, `/src/renderer/editors/mermaid/MermaidBodyView.ts` |

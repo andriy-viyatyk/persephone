@@ -232,6 +232,7 @@ limits remain even when `maxLength` is raised.
 
 | If you need to... | Read | Object-model path |
 |---|---|---|
-| Choose selectors, act on elements, read locator state and text, or wait for a page predicate | [Selectors, locator reads, and waits](./browser-automation.md) | `guides.agents["browser-automation"]` |
+| Choose selectors, act on elements, or read locator state and text | [Actions, selectors, and locator reads](./browser-automation.md) | `guides.agents["browser-automation"]` |
+| Wait for elements, navigation, responses or a page predicate, or handle dialogs | [Waits, navigation, and events](./browser-waits.md) | `guides.agents["browser-waits"]` |
 | Build a reusable page model | [Site extensions](./site-extensions.md) | `guides.agents["site-extensions"]` |
 | Write repeatable app-side web tests | [Web-app regression tests](./web-app-tests/index.md) | `guides.agents["web-app-tests"].index` |

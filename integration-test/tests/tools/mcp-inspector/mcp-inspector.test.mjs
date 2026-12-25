@@ -3,6 +3,8 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closePage } from "../../editors/helpers.mjs";
+import { dataPath } from "../../helpers/catalog-items.mjs";
+import { lockFile } from "../../helpers/lock-file.mjs";
 
 const INSPECTOR_EDITOR_ID = "mcp-view";
 const SELF_ENDPOINT = "http://127.0.0.1:17865/mcp";
@@ -42,22 +44,20 @@ const UNTRUSTED_MARKDOWN = [
     "",
 ].join("\n");
 
-/** A minimal Streamable HTTP MCP server that serves one Markdown resource. */
-async function startMarkdownServer() {
-    const results = {
+/**
+ * A minimal Streamable HTTP MCP server. `results[method](params)` answers a request; it may return
+ * `{ error }`. A method without an entry is "Method not found". `requests` records every request.
+ */
+async function startJsonServer(capabilities, results) {
+    const requests = [];
+    const answers = {
         initialize: (params) => ({
             protocolVersion: params.protocolVersion,
-            capabilities: { resources: {} },
-            serverInfo: { name: "markdown-origin", version: "1.0.0" },
-        }),
-        "resources/list": () => ({
-            resources: [{ uri: "test://doc.md", name: "doc", mimeType: "text/markdown" }],
-        }),
-        "resources/templates/list": () => ({ resourceTemplates: [] }),
-        "resources/read": () => ({
-            contents: [{ uri: "test://doc.md", mimeType: "text/markdown", text: UNTRUSTED_MARKDOWN }],
+            capabilities,
+            serverInfo: { name: "json-server", version: "1.0.0" },
         }),
         ping: () => ({}),
+        ...results,
     };
     const server = createServer((request, response) => {
         if (request.method !== "POST") {
@@ -72,24 +72,50 @@ async function startMarkdownServer() {
                 response.writeHead(202).end();
                 return;
             }
-            const result = results[message.method];
+            requests.push(message);
+            const result = answers[message.method]?.(message.params)
+                ?? { error: { code: -32601, message: "Method not found" } };
             response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
                 jsonrpc: "2.0",
                 id: message.id,
-                ...(result
-                    ? { result: result(message.params) }
-                    : { error: { code: -32601, message: "Method not found" } }),
+                ...(result.error ? { error: result.error } : { result }),
             }));
         });
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     return {
+        requests,
         url: `http://127.0.0.1:${server.address().port}/mcp`,
         close: () => new Promise((resolve) => {
             server.closeAllConnections();
             server.close(resolve);
         }),
     };
+}
+
+/** Serves one Markdown resource. */
+const startMarkdownServer = () => startJsonServer({ resources: {} }, {
+    "resources/list": () => ({
+        resources: [{ uri: "test://doc.md", name: "doc", mimeType: "text/markdown" }],
+    }),
+    "resources/templates/list": () => ({ resourceTemplates: [] }),
+    "resources/read": () => ({
+        contents: [{ uri: "test://doc.md", mimeType: "text/markdown", text: UNTRUSTED_MARKDOWN }],
+    }),
+});
+
+/** Connects an inspector to a loopback server, runs, and closes both. */
+async function withServer(ctx, capabilities, results, run) {
+    const server = await startJsonServer(capabilities, results);
+    try {
+        await withInspector(ctx, server.url, async (pageId, editor) => {
+            await editor.connect();
+            await waitConnected(ctx, pageId);
+            await run(pageId, editor, server);
+        });
+    } finally {
+        await server.close();
+    }
 }
 
 async function disconnectIfNeeded(ctx, pageId) {
@@ -151,6 +177,12 @@ const waitConnected = (ctx, pageId) => ctx.waitFor(
     (active) => active.app.pages[pageId].editor.connectionStatus,
     (status) => status === "connected",
     { timeout: 20000 },
+);
+
+const waitForAlert = (ctx, text) => ctx.waitFor(
+    async (active) => (await active.app.ui.alerts.list()).map((alert) => alert.message),
+    (messages) => messages.some((message) => message.includes(text)),
+    { timeout: 10000 },
 );
 
 async function withInspector(ctx, url, run) {
@@ -375,6 +407,8 @@ export default [
                 // unfixed: only "first"
                 (tools) => tools?.map((tool) => tool.name).join() === "first,second",
             );
+            // The server declares tools only: its unanswered resource and prompt lists are not errors.
+            ctx.expect(await ctx.app.pages[pageId].editor.errorMessage).toBe("");
         });
     }),
 
@@ -402,4 +436,153 @@ export default [
             await server.close();
         }
     }),
+
+    test("inspector arguments are sent with their schema types", async (ctx) => {
+        const integerOrNull = { anyOf: [{ type: "integer" }, { type: "null" }] };
+        const inputSchema = {
+            type: "object",
+            properties: {
+                count: integerOrNull,
+                ratio: { type: ["number", "null"] },
+                bad: { type: "integer" },
+                big: { type: "integer" },
+                level: { type: "integer", enum: [1, 2, 3] },
+                size: { $ref: "#/$defs/size" },
+                loop: { $ref: "#/$defs/loop" },
+                tags: { anyOf: [{ type: "array" }, { type: "null" }] },
+                when: { anyOf: [{ type: "integer" }, { type: "string" }] },
+            },
+            $defs: {
+                size: { type: "integer" },
+                loop: { anyOf: [{ $ref: "#/$defs/loop" }, { type: "null" }] },
+            },
+        };
+        await withServer(ctx, { tools: {} }, {
+            "tools/list": () => ({ tools: [{ name: "typed", inputSchema }] }),
+            "tools/call": () => ({ content: [{ type: "text", text: "done" }] }),
+        }, async (pageId, editor, server) => {
+            const screen = ctx.app.window.screen;
+            const field = (name) => `[data-name="mcp-arg-${name}"]`;
+            await screen.click('text="Tools"');
+            const values = { count: "12", ratio: "12", bad: "abc", big: "9007199254740993", size: "12", loop: "12", when: "12" };
+            for (const [name, text] of Object.entries(values)) {
+                await screen.type(`${field(name)} input, ${field(name)} [data-type="textarea"]`, text);
+            }
+            // A Monaco field: typed key by key, and Monaco's own auto-closing completes `["a"]`.
+            await screen.click(`${field("tags")} .view-lines, ${field("tags")} [data-type="textarea"]`);
+            for (const key of '["a"]') await screen.pressKey(key);
+            await screen.click(`${field("level")} [data-type="select"]`);
+            await screen.click('[role="option"]:has-text("2")');
+            const shown = await screen.evaluate(`() => {
+                const select = document.querySelector('${field("level")} [data-type="select"]');
+                return {
+                    type: document.querySelector('${field("count")} [data-part="type"]').textContent,
+                    level: select.querySelector("input")?.value ?? select.textContent,
+                };
+            }`);
+            await screen.click('[data-name="mcp-call-tool"]');
+            const call = await ctx.waitFor(
+                async () => server.requests.find((request) => request.method === "tools/call"),
+                Boolean,
+            );
+            ctx.expect(call.params.arguments).toEqual({
+                count: 12, ratio: 12, bad: "abc", big: "9007199254740993", level: 2, size: 12,
+                loop: "12", tags: ["a"], when: "12",
+            });
+            ctx.expect(shown).toEqual({ type: "integer | null", level: "2" });
+        });
+    }),
+
+    test("a structured-only or audio tool result is shown", async (ctx) => {
+        const tool = (name) => ({ name, inputSchema: { type: "object" } });
+        await withServer(ctx, { tools: {} }, {
+            "tools/list": () => ({ tools: [tool("structured-only"), tool("audio-clip")] }),
+            "tools/call": (params) => params.name === "structured-only"
+                ? { content: [], structuredContent: { answer: 42 } }
+                : { content: [{ type: "audio", data: "AAAA", mimeType: "audio/wav" }] },
+        }, async (pageId) => {
+            await ctx.app.window.screen.click('text="Tools"');
+            const callTool = async (name) => {
+                await ctx.app.window.screen.click(`text="${name}"`, { nth: 0 }); // the sidebar row
+                await ctx.app.window.screen.click('[data-name="mcp-call-tool"]');
+                return ctx.waitFor(
+                    (active) => active.app.pages[pageId].editor.toolResult,
+                    (result) => !!result,
+                );
+            };
+            const structured = await callTool("structured-only");
+            ctx.expect(structured.content.map((item) => item.type)).toEqual(["text"]);
+            ctx.expect(JSON.parse(structured.content[0].text)).toEqual({ answer: 42 });
+            const audio = await callTool("audio-clip");
+            ctx.expect(JSON.parse(audio.content[0].text)).toEqual({ type: "audio", mimeType: "audio/wav", base64Length: 4 });
+        });
+    }),
+
+    test("resource template values are encoded and query expressions expanded", async (ctx) => {
+        await withServer(ctx, { resources: {} }, {
+            "resources/list": () => ({ resources: [] }),
+            "resources/templates/list": () => ({ resourceTemplates: [
+                { uriTemplate: "test://files/{name}", name: "files-template" },
+                { uriTemplate: "test://search{?q}", name: "search-template" },
+            ] }),
+            "resources/read": (params) => ({ contents: [{ uri: params.uri, text: "read" }] }),
+        }, async (pageId, editor, server) => {
+            await ctx.app.window.screen.click('text="Resources"');
+            const reads = () => server.requests.filter((request) => request.method === "resources/read");
+            for (const [index, [template, text]] of [["files-template", "a b/c"], ["search-template", "x&y"]].entries()) {
+                await ctx.app.window.screen.click(`text="${template}"`);
+                await ctx.app.window.screen.type('[data-name="mcp-resources-panel"] [data-type="textarea"]', text);
+                await ctx.app.window.screen.click('[data-name="mcp-read-resource"]');
+                await ctx.waitFor(async () => reads().length, (count) => count === index + 1);
+            }
+            ctx.expect(reads().map((request) => request.params.uri))
+                .toEqual(["test://files/a%20b%2Fc", "test://search?q=x%26y"]);
+        });
+    }),
+
+    test("a failed resource list is shown as an error", async (ctx) => {
+        await withServer(ctx, { resources: {} }, {
+            "resources/list": () => ({ error: { code: -32603, message: "boom" } }),
+        }, async (pageId) => {
+            const message = await ctx.waitFor(
+                (active) => active.app.pages[pageId].editor.errorMessage,
+                (text) => text.length > 0,
+                { timeout: 5000 },
+            );
+            ctx.expect(message).toContain("boom");
+            ctx.expect(message.includes("templates")).toBe(false);
+        });
+    }),
+
+    test("a locked saved-connections file is reported and the connection works", async (ctx) => {
+        const file = path.join(dataPath(ctx), "mcp-connections.json");
+        await mkdir(path.dirname(file), { recursive: true });
+        await writeFile(file, "[]", { flag: "wx" }).catch((error) => { if (error.code !== "EEXIST") throw error; });
+        await ctx.restartApp();
+        const release = await lockFile(file, "None");
+        try {
+            await withServer(ctx, { tools: {} }, { "tools/list": () => ({ tools: [] }) }, async (pageId, editor) => {
+                await waitForAlert(ctx, "mcp-connections.json");
+                ctx.expect(await editor.connectionStatus).toBe("connected");
+            });
+        } finally {
+            await release();
+            await ctx.app.ui.alerts.closeAll();
+        }
+    }, { requires: ["launch", "windows"] }),
+
+    test("a failed save of the saved connections is reported", async (ctx) => {
+        const file = path.join(dataPath(ctx), "mcp-connections.json");
+        await mkdir(path.dirname(file), { recursive: true });
+        await writeFile(file, "[]", { flag: "wx" }).catch((error) => { if (error.code !== "EEXIST") throw error; });
+        const release = await lockFile(file, "Read");
+        try {
+            await withServer(ctx, { tools: {} }, { "tools/list": () => ({ tools: [] }) }, async () => {
+                await waitForAlert(ctx, "Could not save");
+            });
+        } finally {
+            await release();
+            await ctx.app.ui.alerts.closeAll();
+        }
+    }, { requires: ["windows"] }),
 ];

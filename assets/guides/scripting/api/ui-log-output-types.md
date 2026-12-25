@@ -47,7 +47,7 @@ const progress = ui.show.progress({
 
 #### completeWithPromise(promise, completeLabel?)
 
-Mark the progress bar as completed when a promise settles. Optionally update the label on completion.
+Mark the progress bar as completed when a promise settles. Optionally update the label on completion. A failed promise also completes the bar; `await` the promise to get its error.
 
 ```javascript
 const progress = ui.show.progress("Loading data...");

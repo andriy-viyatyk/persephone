@@ -52,9 +52,6 @@ export class UiFacade {
         return new StyledLogBuilder(message, (text) => this.editor.updateEntryText(entry.id, text));
     }
 
-    /** Add a console-forwarded entry (used by installConsoleForwarding, not part of public API). */
-    addConsoleEntry(type: string, text: string) { this.editor.addEntry(type, text); }
-
     log(message: StyledText) { return this.addLog("log.log", message); }
     info(message: StyledText) { return this.addLog("log.info", message); }
     warn(message: StyledText) { return this.addLog("log.warn", message); }

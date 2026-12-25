@@ -177,14 +177,16 @@ await ui.dialog.confirm(label);
 
 **Implementation:** `StyledTextBuilder` and `StyledLogBuilder` classes in `/src/renderer/scripting/api-wrapper/StyledTextBuilder.ts`. `StyledLogBuilder` extends `StyledTextBuilder` with a `print()` method that calls `LogViewModel.updateEntryText()` to update the already-added entry with the built styled text.
 
-**Console forwarding:** When `ui` is first accessed, `console.log/info/warn/error` are automatically forwarded to the Log View:
+**Console forwarding:** a script context has one `console` object from the start (`script-console.ts`). At each call it writes to the native console, captures (agent runs), and forwards `log/info/warn/error` to the Log View:
 - `console.log` → `log.log` (light/dimmed text)
 - `console.info` → `log.info` (blue)
 - `console.warn` → `log.warn` (yellow)
 - `console.error` → `log.error` (red)
-- Native console is always called (forwarding is additive, not a replacement)
+- It forwards only after `ui` was used and while the Log View page is open; it never opens the page
+- A script on a private ("session only") page does not forward, and its Log View header has no page title
+- Native console is always called (forwarding is additive, not a replacement); the other console methods go to the native console only
 - For MCP scripts, console output is captured in both `consoleLogs` (returned to agent) and Log View (visible to user)
-- Suppress forwarding per-level with `ui.preventConsoleLog()`, `ui.preventConsoleWarn()`, `ui.preventConsoleError()`
+- Suppress forwarding per-level with `ui.preventConsoleLog()` (also covers `info`), `ui.preventConsoleWarn()`, `ui.preventConsoleError()`
 
 **Callable `ui()` yield:** `ui` is also callable — `await ui()` yields to the event loop (via `setTimeout(0)`), preventing long-running scripts from freezing the UI. This is implemented via a `Proxy` that delegates property access to `UiFacade` but treats function calls as event-loop yields.
 
@@ -783,6 +785,10 @@ reports `frameReady` so callers can poll readiness after a timeout.
 descriptor assembly. `editor-facade-registry.ts` maps editor IDs to factories without statically
 importing editor modules; `register-editor-facades.ts` registers those factories before the first
 page facade lookup. Editors without an operation facade still receive `GenericEditorFacade`.
+A facade with curated controls extends `ElementEditorFacade`, and a page node with them extends
+`PageElementNode`, so `elements` and `highlight` are real members that a script has too. A script
+reads the object and not `restricted`, so these members ask `page-caller-access.ts` first: an agent
+or a board is refused on a private page, the user's own script is not.
 `editorRegistry.resolveDefinition(id)` resolves the built-in `board-view` definition for a dynamic
 `board-editor:<root>` family id while leaving exact `getById()` lookups unchanged.
 
@@ -828,7 +834,7 @@ time, expiry and reading for every forwarded call. `script.execute` and `script.
 answer "pending" themselves; every other call is raced in `aiCall` and answers
 `pending` with a `runId` when it opens a dialog or runs past its limit. That limit is `pendingAfterFor`
 (`shared/automation-timeouts.ts`): 25 seconds under the default 30-second bridge window, or two seconds before a
-declared window ends; main sends it as `pendingAfterMs`. A running entry is never removed. A finished one is
+declared window ends; main sends it as `pendingAtMs`, an absolute time. A running entry is never removed. A finished one is
 freed five minutes after completion, at most 32 finished entries are kept, reading does not remove it, and a
 stored error is thrown again. A call's `ScriptContext` is disposed when the call ends, not when the answer
 leaves. A script result cut at `maxLength` is kept too and returns its `runId`, so `script.result` with a larger
@@ -1260,7 +1266,8 @@ value and in matching `helpSearch` hits, so an agent can discover both the purpo
 region from either path. `provide` is descriptor-owned:
 the resolver asks it for the named member before reading `target[name]`, so a descriptor can expose
 these computed controls without threading renderer runtime state through every `resolveCall`
-caller. Visibility is measured from the renderer DOM; declarations do not attempt to infer an
+caller. A script does not go through `provide`: a member that scripts have is a real getter or
+method, and `provide` keeps only agent-only values (checked by `describe-tables-check.mjs`). Visibility is measured from the renderer DOM; declarations do not attempt to infer an
 exhaustive element inventory. `highlight` delegates to the existing overlay and resolves once the
 overlay is drawn; the user dismisses it afterward.
 
@@ -1387,10 +1394,10 @@ Located in `/src/renderer/scripting/script-utils.ts`. Converts any JS value to d
 | Return Type | Output | Language |
 |-------------|--------|----------|
 | `string` | As-is | `"plaintext"` |
-| `object`, `array` | `JSON.stringify` formatted | `"json"` |
+| `object`, `array`, `Map`, `Set` | `JSON.stringify` formatted; at every depth a `Map` is an array of pairs, a `Set` an array, a `BigInt` text, a real cycle `[Circular Reference]` (`shared/script-values.ts`) | `"json"` |
 | `Error` | `Name: message` + user stack frames as `script:L:C` (renderer-internal frames are filtered) | `"plaintext"` |
 | `undefined` | `"undefined"` | `"plaintext"` |
-| `Date`, `RegExp`, `Map`, `Set` | Appropriate string representation | varies |
+| `Date`, `RegExp` | Appropriate string representation | varies |
 
 ## Script Context (ScriptContext)
 
@@ -1408,18 +1415,18 @@ The constructor:
 
 1. Creates `releaseList` (shared cleanup array)
 2. Creates `AppWrapper` (always), `PageWrapper` (if page provided), and `io` namespace (`createIoNamespace()`) — stored as instance properties
-3. `origin` is one of `"user"`, `"agent"`, `"autoload"` or `"board"`; only `"agent"` sets `isMcp` (Log View start message, ui facade). The origin is also carried in `IAiCallContext` (`IScriptCallContext` requires it); `isAgentCaller` (`scripting/script-origin.ts`) is true for `"agent"` and `"board"`, and `AppWrapper`/`PageCollectionWrapper` derive `openedByAgent` from `"agent"` only. If `consoleLogs` array is provided, sets `this.console` to a capturing console that records `log`, `error`, `warn`, `info` calls. Otherwise uses native `console`. Capture is replaced with full forwarding when a member of `ui` is first accessed (see step 6).
+3. `origin` is one of `"user"`, `"agent"`, `"autoload"` or `"board"`; only `"agent"` sets `isMcp` (Log View start message, ui facade). The origin is also carried in `IAiCallContext` (`IScriptCallContext` requires it); `isAgentCaller` (`scripting/script-origin.ts`) is true for `"agent"` and `"board"`, and `AppWrapper`/`PageCollectionWrapper` derive `openedByAgent` from `"agent"` only. `this.console` is one object for the life of the context (`createScriptConsole`); with a `consoleLogs` array it also records `log`, `error`, `warn`, `info` calls (see step 6 for forwarding).
    ```typescript
    interface ConsoleLogEntry {
        level: "log" | "error" | "warn" | "info";
-       args: any[];
+       args: string[];
        timestamp: number;
    }
    ```
    `ScriptRunner` passes `{ tipCollector }` as the call context even when the collector is undefined; callers that omit the option retain an undefined call context.
 4. Creates `customRequire` — a context-bound require function. Resolves `library/` paths to the library folder. Sets `globalThis.__activeScriptContext__` before calling native `require()` so extension handlers inject the correct context prefix. Always clears the specific module from `require.cache` before loading (always-fresh). If library not linked, throws a descriptive error.
 5. Adds `styledText` as an instance property
-6. Creates a `ScriptUi` (`script-ui.ts`), whose callable proxy the `ui` getter returns. The first member read or write creates the `UiFacade` (and the Log View page), then installs console forwarding. It is a prototype getter, not an instance field, so enumerating or serializing the context does not open the Log View.
+6. Creates a `ScriptUi` (`script-ui.ts`), whose callable proxy the `ui` getter returns. The first member read or write creates the `UiFacade` (and the Log View page), and from then on the context's `console` is mirrored into that page. It is a prototype getter, not an instance field, so enumerating or serializing the context does not open the Log View.
 7. `dispose()` releases all ViewModels and unsubscribes all event subscriptions made through `app.events`. `ui` keeps working in callbacks that run afterwards.
 
 **Context coexistence:** contexts may end in any order. `app`, `page`, `customRequire` and `ui` are all per-instance, so disposing one context changes nothing in another. A module uses the `ui` of the context that compiled it; an autoload module therefore logs through the autoload context's `ui`.
@@ -1563,6 +1570,7 @@ These files serve dual purpose: TypeScript type checking **and** IDE IntelliSens
 ├── ScriptRunner.ts              # Orchestrator (context lifecycle, result handling)
 ├── ScriptContext.ts             # Execution scope (context proxy, cleanup)
 ├── script-ui.ts                 # A context's `ui`: lazy facade, Log View page, console forwarding
+├── script-console.ts            # A context's `console`: native, capture, forwarding
 ├── AutoloadRunner.ts            # Autoload registration scripts from library/autoload/
 ├── script-utils.ts              # Utilities (convertToText)
 ├── transpile.ts                 # Script language predicate
@@ -1574,6 +1582,7 @@ These files serve dual purpose: TypeScript type checking **and** IDE IntelliSens
     ├── PageWrapper.ts           # Wraps PageModel → IPage; current editor is optional
     ├── PageCollectionWrapper.ts # Wraps PagesModel → IPageCollection
     ├── EditorFacadeBase.ts      # Shared facade identity, attachment, and AiVision behavior
+    ├── ElementEditorFacade.ts   # Facade base with real elements / highlight
     ├── editor-facade-registry.ts # Editor ID to facade factory mapping
     ├── register-editor-facades.ts # Registers facade factories before page lookup
     ├── LogEntryHandle.ts        # Shared configurable runtime for rich Log View handles
@@ -1727,6 +1736,7 @@ The renderer cannot use Node.js `worker_threads` directly (Electron V8 limitatio
 
 The worker-side proxy is a recursive `Proxy` over a function target:
 - **`get`** — returns a new proxy with extended path (supports nested access like `proxy.progress.setLabel`)
+- **`then`** — `await proxy.a.b` sends `proxy-call` with `read: true` and resolves to a copy of the value (a function property is an error); the root proxy has no `then`
 - **`set`** — sends fire-and-forget `proxy-set` message (no await needed)
 - **`apply`** — sends `proxy-call` message, returns a Promise that resolves when the renderer responds
 

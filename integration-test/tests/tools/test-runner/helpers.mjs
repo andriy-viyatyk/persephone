@@ -9,6 +9,20 @@ import { fileURLToPath } from "node:url";
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const RUN_TIMEOUT_MS = 120_000;
 
+// The app under the nested run dies from inside: the script kills only its own ancestor, the nested main process.
+// On Linux a renderer's parent is a zygote, so climb to the first ancestor that is not a Chromium child process.
+export const KILL_OWN_APP = `
+if (process.type !== "renderer") throw new Error("expected to run in the renderer");
+const fs = require("fs");
+let pid = process.ppid;
+if (process.platform === "linux") {
+    while (/--type=/.test(fs.readFileSync("/proc/" + pid + "/cmdline", "utf8"))) {
+        pid = Number(fs.readFileSync("/proc/" + pid + "/stat", "utf8").replace(/^.*\\) /s, "").split(" ")[1]);
+    }
+}
+process.kill(pid);
+`;
+
 /**
  * Write `files` (path relative to the tests folder -> text) and run them with `--test`. A second call with the same
  * `name` reuses the folder, so it sees the reports of the first. The nested app has its own profile and MCP port.

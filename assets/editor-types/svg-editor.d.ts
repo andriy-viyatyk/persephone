@@ -1,4 +1,4 @@
-import type { IHighlightResult } from "./ui";
+import type { IElementHighlights } from "./element-highlights";
 
 /**
  * ISvgEditor — script interface for the SVG preview.
@@ -9,18 +9,9 @@ import type { IHighlightResult } from "./ui";
  * const svg = page.editor;
  * console.log(svg.svg); // the SVG source
  */
-export interface ISvgEditor {
+export interface ISvgEditor extends IElementHighlights {
     readonly id: "svg-view";
     readonly name: string;
-    /** Curated persistent controls owned by this preview, with live visibility. */
-    readonly elements: readonly {
-        readonly name: string;
-        readonly purpose: string;
-        readonly selector: string;
-        readonly visible: boolean;
-    }[];
-    /** Highlight one curated preview control by name. */
-    highlight(name: string, message?: string): Promise<IHighlightResult>;
     /** True if the SVG preview content host is attached. */
     readonly viewMounted: boolean;
     /** The SVG source content, or undefined when the rendered view is not mounted. */

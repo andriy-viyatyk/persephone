@@ -1,9 +1,10 @@
-import type { IComparePair } from "../../api/types/compare";
+import type { ICompareMode, IComparePair } from "../../api/types/compare";
 import type { PagesModel } from "../../api/pages/PagesModel";
-import { ui } from "../../api/ui";
-import { createElements } from "ai-vision/dom";
 import { activatePageAndWaitForLayout, pageScopeSelector } from "./page-elements";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
+import { createElementSet, PageElementNode, type ElementSet } from "./element-highlights";
+import { assertCallerMayAccessPage } from "../page-caller-access";
+import type { ScriptOrigin } from "../script-origin";
 
 const COMPARE_ELEMENTS = [
     { name: "compare-root", purpose: "The compare surface: side-by-side diff and toolbar.", where: "active page area, in place of the editor" },
@@ -22,8 +23,19 @@ interface ComparePairIds {
     readonly rightPageId?: string;
 }
 
-export class CompareModeNode implements IAiVisible {
-    constructor(private readonly pages: PagesModel) {}
+export class CompareModeNode extends PageElementNode implements ICompareMode, IAiVisible {
+    constructor(private readonly pages: PagesModel, private readonly origin?: ScriptOrigin) {
+        super();
+    }
+
+    /** The controls belong to the active pair, so both of its pages decide. */
+    protected override assertAccess(): void {
+        const pair = this.activePair();
+        if (!pair) return;
+        for (const pageId of [pair.leftPageId, pair.rightPageId]) {
+            assertCallerMayAccessPage(this.pages.query.findPage(pageId), this.origin);
+        }
+    }
 
     get pairs(): readonly IComparePair[] {
         const state = this.pages.state.get();
@@ -89,22 +101,25 @@ export class CompareModeNode implements IAiVisible {
         this.pages.layout.exitCompareMode(pageId);
     }
 
-    get aiVision(): IAiVisionDescriptor {
+    protected elementSet(): ElementSet {
         const activePair = this.activePair();
         const scopePageId = activePair?.leftPageId ?? "__no_active_compare_pair__";
-        const elements = createElements(COMPARE_ELEMENTS, ui.highlightElement.bind(ui), {
+        return createElementSet(COMPARE_ELEMENTS, {
             scopeSelector: pageScopeSelector(scopePageId),
             beforeHighlight: activePair
                 ? () => activatePageAndWaitForLayout(activePair.leftPageId)
                 : undefined,
         });
+    }
+
+    get aiVision(): IAiVisionDescriptor {
+        const set = this.elementSet();
         return {
             kind: "CompareMode",
             summary: "Compare mode for grouped page pairs; to open two files compared, use pages.openDiff.",
-            members: [...COMPARE_MEMBERS, ...elements.members],
+            members: [...COMPARE_MEMBERS, ...set.members],
             help: "elements belong to the active pair; highlighting one activates the pair's left page first.",
-            elements: COMPARE_ELEMENTS,
-            provide: elements.provide,
+            elements: set.declarations,
             summarize: () => ({ kind: "CompareMode", pairs: this.pairs }),
         };
     }

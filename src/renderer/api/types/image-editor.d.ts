@@ -1,4 +1,4 @@
-import type { IHighlightResult } from "./ui";
+import type { IElementHighlights } from "./element-highlights";
 
 /**
  * IImageEditor — script interface for the Image viewer.
@@ -9,7 +9,7 @@ import type { IHighlightResult } from "./ui";
  * const img = page.editor;
  * await img.savePngToFile("D:/tmp/out.png");
  */
-export interface IImageEditor {
+export interface IImageEditor extends IElementHighlights {
     readonly id: "image-view";
     readonly name: string;
     /** Original image path when available, otherwise the loaded runtime URL. */
@@ -39,15 +39,6 @@ export interface IImageEditor {
     setAnnotationPinned(pinned: boolean): void;
     undoAnnotation(): void;
     clearAnnotations(): void;
-    /** Curated persistent controls owned by this image viewer, with live visibility. */
-    readonly elements: readonly {
-        readonly name: string;
-        readonly purpose: string;
-        readonly selector: string;
-        readonly visible: boolean;
-    }[];
-    /** Highlight one curated image control by name. */
-    highlight(name: string, message?: string): Promise<IHighlightResult>;
     /**
      * Re-encode the displayed image to PNG (1× scale) and write it to `filePath`.
      * Parent directories are created as needed. Returns the written path.

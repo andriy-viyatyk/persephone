@@ -6,6 +6,7 @@ import type {
     IBoardSettingDeclaration,
 } from "./board-editor";
 import type { BoardEditorKind } from "./common";
+import type { IElementHighlights } from "./element-highlights";
 
 export type BoardInfoMode = "install" | "properties";
 
@@ -172,7 +173,7 @@ export interface IBoardInfoGitSource {
  * while `versions` is absent until a catalog version history succeeds; a successful empty history
  * is represented by `versions: []`. `versionsState` is absent when no catalog history applies.
  */
-export interface IBoardInfoEditor {
+export interface IBoardInfoEditor extends IElementHighlights {
     readonly id: "board-info";
     readonly name: string;
     readonly mode: BoardInfoMode;

@@ -17,7 +17,7 @@ let idCounter = 0;
 // the full protocol.
 interface WorkerResultMsg { id: string; value: unknown }
 interface WorkerErrorMsg { id: string; message: string; stack?: string }
-interface WorkerProxyCallMsg { id: string; callId: string; path: string[]; args: unknown[] }
+interface WorkerProxyCallMsg { id: string; callId: string; path: string[]; args: unknown[]; read?: boolean }
 interface WorkerProxySetMsg { id: string; path: string[]; value: unknown }
 
 /**
@@ -89,25 +89,35 @@ export async function runAsync<TData, TProxy, TResult>(
         // Listen for proxy calls from worker
         cleanups.push(ipcRenderer.on(WorkerChannel.proxyCall as unknown as never, async (msg: WorkerProxyCallMsg) => {
             if (msg.id !== id) return;
+            const reply = (answer: { value?: unknown; error?: string }) => ipcRenderer.sendMessage(
+                WorkerChannel.proxyResult as unknown as never,
+                { id, callId: msg.callId, ...answer }
+            );
+            const name = `proxy.${msg.path.join(".")}`;
+            let result: unknown;
             try {
                 const parentPath = msg.path.slice(0, -1);
                 const methodName = msg.path[msg.path.length - 1];
                 const parent = parentPath.length > 0
                     ? resolvePath(activeProxy, parentPath)
                     : activeProxy;
-                const method = (parent as Record<string, unknown>)[methodName];
-                const result = typeof method === "function"
-                    ? await (method as (...a: unknown[]) => unknown).call(parent, ...msg.args)
-                    : method;
-                ipcRenderer.sendMessage(
-                    WorkerChannel.proxyResult as unknown as never,
-                    { id, callId: msg.callId, value: result }
-                );
+                const member = (parent as Record<string, unknown>)[methodName];
+                if (msg.read) {
+                    result = await member;
+                    if (typeof result === "function") throw new Error(`${name} is a function: call it`);
+                } else {
+                    result = typeof member === "function"
+                        ? await (member as (...a: unknown[]) => unknown).call(parent, ...msg.args)
+                        : member;
+                }
             } catch (e) {
-                ipcRenderer.sendMessage(
-                    WorkerChannel.proxyResult as unknown as never,
-                    { id, callId: msg.callId, error: errMessage(e) }
-                );
+                reply({ error: errMessage(e) });
+                return;
+            }
+            try {
+                reply({ value: result });
+            } catch (e) {
+                reply({ error: `${name}: the value cannot be copied to the worker (${errMessage(e)})` });
             }
         }));
 

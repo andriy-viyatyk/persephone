@@ -1,7 +1,7 @@
 import { Zod } from "./types";
 
 // The MCP SDK and zod are heavy and only needed when the server is actually started,
-// so they are imported on the first startMcpHttpServer call. Everything that needs
+// so they are imported on the first MCP server start. Everything that needs
 // them runs after that point: requireSdk() is the "already loaded" accessor.
 
 export interface IMcpSdk {

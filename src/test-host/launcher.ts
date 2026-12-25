@@ -8,6 +8,7 @@ import { errMessage } from "../shared/utils.js";
 import { isLinux, isWindows } from "../shared/platform.js";
 import { windowsSystemExecutable } from "../shared/windows-executable-lookup.js";
 import { normalizeTestFile } from "./test-identity.js";
+import { describeExit, settlesWithin, type AppProcess } from "./app-exit.js";
 
 const MAX_MAIN_OUTPUT_LINE_CHARS = 8_192;
 
@@ -26,16 +27,6 @@ const MAX_MAIN_OUTPUT_LINE_CHARS = 8_192;
  */
 const CHROMIUM_SWITCHES = ["--password-store=basic", "--disable-features=DbusSecretPortal,CalculateNativeWinOcclusion"];
 
-/** Whether the promise settled (resolved or rejected) within the time limit. */
-async function settlesWithin(promise: Promise<unknown> | undefined, ms: number): Promise<boolean> {
-    if (!promise) return true;
-    let timer: NodeJS.Timeout | undefined;
-    const settled = promise.then(() => true, () => true);
-    const timedOut = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), ms); });
-    try { return await Promise.race([settled, timedOut]); }
-    finally { clearTimeout(timer); }
-}
-
 /** Force-kill a process and its descendants; best effort. */
 function killProcessTree(child: ChildProcess): void {
     if (!child.pid) return;
@@ -46,7 +37,7 @@ function killProcessTree(child: ChildProcess): void {
     }
 }
 
-interface ChildState { process: ChildProcess; exit: Promise<string | number | null>; outputsClosed: Promise<void>; exited?: string | number | null; }
+interface ChildState extends AppProcess { process: ChildProcess; exit: Promise<string | number | null>; outputsClosed: Promise<void>; }
 export class TestLauncher {
     child?: ChildState;
     client?: McpClient;
@@ -102,7 +93,8 @@ export class TestLauncher {
             this.pipeOutput(childProcess.stdout, "stdout", this.configuration.reporter === "json-lines" ? process.stderr : process.stdout, streamClosed);
             this.pipeOutput(childProcess.stderr, "stderr", process.stderr, streamClosed);
         });
-        const state: ChildState = { process: childProcess, exit: Promise.resolve(null), outputsClosed };
+        const logFile = this.configuration.logDirectory ? path.join(this.configuration.logDirectory, TEST_APP_LOG_FILE) : undefined;
+        const state: ChildState = { process: childProcess, exit: Promise.resolve(null), outputsClosed, logFile };
         state.exit = new Promise<string | number | null>((resolve, reject) => {
             childProcess.once("error", reject);
             childProcess.once("exit", (code, signal) => { state.exited = code ?? signal ?? 1; resolve(state.exited); });
@@ -112,7 +104,7 @@ export class TestLauncher {
         try {
             await Promise.race([
                 this.client.connect(),
-                state.exit.then((code) => { throw new Error(`Owned test app exited before MCP connected (code ${code}).${startupStderr.trim() ? ` Startup stderr: ${startupStderr.trim()}` : ""}`); }),
+                state.exit.then(() => { throw new Error(`Owned test app exited before MCP connected (${describeExit(state.exited)}).${startupStderr.trim() ? ` Startup stderr: ${startupStderr.trim()}` : ""}`); }),
             ]);
             return this.client;
         } catch (error) {
@@ -125,6 +117,8 @@ export class TestLauncher {
     }
     async stop(): Promise<void> {
         const state = this.child; this.child = undefined;
+        // From here on the app's exit is asked for. An app that is already gone stays a crash.
+        if (state && state.exited === undefined) state.stopRequested = true;
         // Close through the app first so it saves the profile's session state; killing is the fallback.
         if (state && state.exited === undefined && this.client) {
             try { await this.client.call("window.close", [], { timeout: Math.min(this.timeouts.shutdown, this.timeouts.request) }); }

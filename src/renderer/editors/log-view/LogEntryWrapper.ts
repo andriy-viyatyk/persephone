@@ -91,7 +91,3 @@ export class LogEntryWrapperView extends VanillaView<LogEntryWrapperProps> {
         if (hasTimestamp) this.timestamp.textContent = formatTimestamp(props.entry.timestamp as number);
     }
 }
-
-export function LogEntryWrapper(props: LogEntryWrapperProps): LogEntryWrapperView {
-    return new LogEntryWrapperView(props);
-}

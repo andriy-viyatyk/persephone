@@ -1,5 +1,5 @@
 import { debounce, errMessage } from "../../../shared/utils";
-import { readJsonData } from "../../api/data-file-report";
+import { readJsonData, reportLocked, reportSaveFailed } from "../../api/data-file-report";
 import { registerDataFlusher } from "../../api/data-files";
 import { fs as appFs } from "../../api/fs";
 import { TOneState } from "../../core/state/state";
@@ -54,8 +54,9 @@ class McpConnectionStore {
 
     /** Rejects when the file is locked. A change is made only on a list that was read, so none replaces it. */
     private ensureLoaded(): Promise<void> {
-        this._loading ??= this.read().catch((error: unknown) => {
+        this._loading ??= this.read().catch(async (error: unknown) => {
             this._loading = undefined;
+            reportLocked(await appFs.dataFileName(FILE_NAME));
             throw error;
         });
         return this._loading;
@@ -157,8 +158,10 @@ class McpConnectionStore {
     }
 
     private writeLater = debounce(() => {
-        // Silently fail — next save will retry
-        if (this.writePending) void this.write().catch((): void => undefined);
+        // The change stays pending: the next save or the flush retries.
+        if (this.writePending) void this.write().catch(async (error: unknown) => {
+            reportSaveFailed(await appFs.dataFileName(FILE_NAME), error);
+        });
     }, 500);
 }
 

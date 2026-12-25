@@ -166,8 +166,10 @@ no-op. On a page with content from a Tor or proxied page, a board the user insta
 `routed-page`; only the user can switch to it in the toolbar. The operation awaits the switch and then verifies
 `page.editor.id`. If the call returns without switching, it throws a diagnostic that
 the release prompt may have been declined or the page may have no file to rebuild over. Unknown
-ids preserve the registry's existing rejection. The page toolbar is available as
-`page.editorSwitches.elements` with the `page-editor-switch` declaration.
+ids preserve the registry's existing rejection. The toolbar control is listed in
+`page.editorSwitches.elements`; point at it with
+`await page.editorSwitches.highlight("page-editor-switch")`. See
+[`elements` and `highlight()`](page-editor-facades.md#elements-and-highlight).
 
 
 ## `page.panels`
@@ -178,7 +180,7 @@ with each panel's `id`, `label`, owner, and `expanded` state. The node also expo
 number to `width` resizes the sidebar and persists it.
 
 Use the named child nodes when present: `explorer`, `search`, `boards`, `git`,
-`rest`, `archive`, and `fileHistory`. Explorer, Search,
+`archive`, and `fileHistory`. Explorer, Search,
 Boards, and Git provide state and model-backed actions; other panels expose their live identity,
 state, elements, and available close operation. A child is `undefined` when its panel is not
 currently rendered.
@@ -201,6 +203,9 @@ if (panels.explorer) {
 page.panels.width = 320;
 await panels.highlight("secondary-views-container", "This page's sidebar");
 ```
+
+An agent's or a board's script gets a `private-page` error from `elements`, `highlight()` and
+`page.panels` on the user's private pages. Your own scripts are not refused.
 
 Panel access is page-scoped, so the same panel id on two pages resolves to the correct page. A
 bare id can be expanded; when multiple editor instances contribute that id, use `items` and the
@@ -239,21 +244,20 @@ if (diff.id === "file-diff" && diff.to) {
 
 ## `app.pages.compare`
 
-`app.pages.compare` describes active side-by-side compare pairs. `pairs` identifies each pair's
+`app.pages.compare` controls compare mode. `pairs` lists only the pairs that are comparing now, with each pair's
 left and right page IDs, titles, and available file paths. `enter(pageId)` and `exit(pageId)` accept
 either member of a grouped pair. Entering requires a comparable grouped pair; failed entry or exit
 throws a diagnostic instead of silently doing nothing.
 
 The node also exposes `elements` and `highlight(name, message?)` for the compare surface. Its
-`compare-root` and `compare-exit` controls are scoped to the pair's left page.
+`compare-root` and `compare-exit` controls belong to the pair of the active page.
 
 ```javascript
-const pair = app.pages.compare.pairs[0];
-if (pair) {
-    app.pages.compare.enter(pair.leftPageId);
-    await app.pages.compare.highlight("compare-exit");
-    app.pages.compare.exit(pair.rightPageId);
-}
+// the active page is one of two grouped text files
+app.pages.compare.enter(page.id);
+console.log(app.pages.compare.pairs);
+await app.pages.compare.highlight("compare-exit");
+app.pages.compare.exit(page.id);
 ```
 
 ## `runScript()`

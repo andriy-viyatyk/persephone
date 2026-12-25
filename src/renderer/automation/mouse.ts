@@ -5,9 +5,9 @@ import { isAutomationContextLoss, isTransientLocatorError } from "./context-loss
 import { clearForcedHover, forceHover } from "./hover-pseudo-state";
 import { armLostClickRecorder, assertClickWasDispatched } from "./lost-click";
 import type { IAutomationTarget, IInputSession, ISyntheticInputHost } from "./types";
-import type { ElementLocator, MousePosition, MouseActionOptions, ClickActionOptions } from "./locator";
+import type { ActionablePoint, ElementLocator, MousePosition, MouseActionOptions, ClickActionOptions } from "./locator";
 import { clearForcedHoverForLocator, dispatchMouseEvent, getModifierFlags, validatePoint } from "./pointer-actions";
-import { buttonFlag } from "./input-route-state";
+import { buttonFlag, inputRouteState } from "./input-route-state";
 
 const SYNTHETIC_HOVER_BODY = "this.dispatchEvent(new MouseEvent('mouseenter', {bubbles:false, composed:true})); this.dispatchEvent(new MouseEvent('mouseover', {bubbles:true, composed:true}));";
 
@@ -52,38 +52,68 @@ async function pressAndRelease(
     return true;
 }
 
+function pressOptions(options: ClickActionOptions): Pick<IPressOptions, "button" | "clickCount" | "modifiers"> {
+    const button = options.button ?? "left";
+    const clickCount = options.clickCount ?? 1;
+    if (!Number.isInteger(clickCount) || clickCount < 1) throw new Error("clickCount must be a positive integer.");
+    return { button, clickCount, modifiers: getModifierFlags(options.modifiers) };
+}
+
+/** The press of a click on a resolved element. */
+async function pressElement(
+    target: IAutomationTarget, action: ActionablePoint, locator: ElementLocator, options: ClickActionOptions,
+): Promise<void> {
+    if (options.synthetic) {
+        await runOnLocator<void>(action.cdp, locator, "action", options.nth, "this.click();");
+        return;
+    }
+    const { button, clickCount, modifiers } = pressOptions(options);
+    const shouldCheckClick = options.checkClick !== false && button === "left" && target.automationCapabilities.verifiesClicks;
+    const recorder = shouldCheckClick ? await armLostClickRecorder(action.cdp, action.sessionId) : undefined;
+    try {
+        const released = await pressAndRelease(target, action, action, {
+            button, clickCount, modifiers, nativeMenu: options.nativeMenu, tabId: options.tabId,
+        });
+        if (released && recorder) assertClickWasDispatched(await recorder.readAfterSettle());
+    } finally {
+        await recorder?.cleanup();
+    }
+}
+
 export async function clickElement(
     target: IAutomationTarget & ISyntheticInputHost,
     locator: ElementLocator,
     options: ClickActionOptions = {},
 ): Promise<void> {
     await clearForcedHoverForLocator(target, locator, options.tabId);
-    const button = options.button ?? "left";
-    const clickCount = options.clickCount ?? 1;
-    if (!Number.isInteger(clickCount) || clickCount < 1) throw new Error("clickCount must be a positive integer.");
-    const modifiers = getModifierFlags(options.modifiers);
+    const { modifiers } = pressOptions(options);
     // A real click into the page also moves the embedder's focus to the webview. Without it the
     // host keeps focus elsewhere (a new tab's URL bar), and text typed after this click went there.
     await actOn(target, locator, { ...options, reveal: true }, {
         focus: true,
         pointer: { modifiers },
-        act: async (action) => {
-            if (options.synthetic) {
-                await runOnLocator<void>(action.cdp, locator, "action", options.nth, "this.click();");
-                return;
-            }
-            const shouldCheckClick = options.checkClick !== false && button === "left" && target.automationCapabilities.verifiesClicks;
-            const recorder = shouldCheckClick ? await armLostClickRecorder(action.cdp, action.sessionId) : undefined;
-            try {
-                const released = await pressAndRelease(target, action, action, {
-                    button, clickCount, modifiers, nativeMenu: options.nativeMenu, tabId: options.tabId,
-                });
-                if (released && recorder) assertClickWasDispatched(await recorder.readAfterSettle(), clickCount);
-            } finally {
-                await recorder?.cleanup();
-            }
-        },
+        act: action => pressElement(target, action, locator, options),
     });
+}
+
+/** The click that gives an element the focus before keys or text: no held modifiers, no lost-click check. */
+export async function clickToFocus(
+    target: IAutomationTarget & ISyntheticInputHost,
+    locator: ElementLocator,
+    options: ClickActionOptions & { editable?: boolean },
+    then: (action: ActionablePoint) => Promise<void>,
+): Promise<void> {
+    await clearForcedHoverForLocator(target, locator, options.tabId);
+    const { modifiers } = pressOptions(options);
+    await inputRouteState.withoutHeldModifiers(target.cdp(options.tabId), () =>
+        actOn(target, locator, { ...options, reveal: true }, {
+            focus: true,
+            pointer: { modifiers },
+            act: async (action) => {
+                await pressElement(target, action, locator, { ...options, checkClick: false });
+                await then(action);
+            },
+        }));
 }
 
 /** Dispatch the existing synthetic hover events on a selector or accessibility ref. */

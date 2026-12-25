@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Editable fixture</title></head>
+<body>
+    <input id="locked" aria-label="Locked input" value="old" readonly>
+    <textarea id="locked-area" readonly>old</textarea>
+    <input id="locked-date" type="date" value="2000-01-01" readonly>
+    <input id="later" value="old" readonly>
+    <input id="on-focus" value="old" readonly>
+    <input id="rerender" value="old">
+    <fieldset disabled><input id="in-fieldset" value="old"></fieldset>
+    <div id="off" contenteditable="false">old</div>
+    <button id="unlock-later" type="button">unlock later</button>
+    <script>
+        document.querySelector("#unlock-later").addEventListener("click",
+            () => setTimeout(() => document.querySelector("#later").removeAttribute("readonly"), 700));
+        document.querySelector("#on-focus").addEventListener("focus",
+            (event) => event.target.removeAttribute("readonly"));
+    </script>
+</body>
+</html>

@@ -2,7 +2,9 @@ import { callOnRef, getRefSessionId, resolveRef } from "./ref";
 import { errMessage } from "../../shared/utils";
 import type { IAutomationTarget, IInputSession } from "./types";
 import { isTransientLocatorError, transientLocatorReason } from "./context-loss";
-import { DESCRIBE_ELEMENT_SOURCE, FRAME_OFFSETS_FN, HIT_TEST_SOURCE, NODE_IDENTITY_SOURCE } from "./page-scripts";
+import {
+    DESCRIBE_ELEMENT_SOURCE, FIELD_KIND_SOURCE, FRAME_OFFSETS_FN, HIT_TEST_SOURCE, NODE_IDENTITY_SOURCE, type FieldKind,
+} from "./page-scripts";
 import { VISIBLE_FN } from "../../shared/automation-page-primitives";
 import {
     hasInvalidRegexFlags, LOCATOR_ENGINE_NAMES, ROLE_NAME_SOURCE, SELECTOR_KEY,
@@ -92,6 +94,8 @@ export interface ActionablePoint {
     viaLabel?: true;
     /** The point in the element's own document, before the offsets of its frames. */
     documentPoint?: { x: number; y: number };
+    /** `editable` only: how the element takes text. */
+    field?: FieldKind;
 }
 
 function actionabilityFunction(): string {
@@ -122,8 +126,10 @@ function actionabilityFunction(): string {
             if (el.localName !== 'input' || !/^(checkbox|radio)$/.test(el.type)) throw new Error('ACTIONABILITY_FATAL: check and uncheck require a checkbox or radio input.');
             if (!checkable.checked && el.type === 'radio') throw new Error('ACTIONABILITY_FATAL: A radio button cannot be unchecked.');
             if (el.checked === checkable.checked) return { alreadyInState: true };
-            if (!force && (el.disabled || el.getAttribute('aria-disabled') === 'true')) throw new Error('ACTIONABILITY_TRANSIENT: Element is disabled.');
+            if (!force && (el.disabled || el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true')) throw new Error('ACTIONABILITY_TRANSIENT: Element is disabled.');
         }
+        /* Before the waits: an element that can never take text fails at once, also with force. */
+        const field = extra.editable ? (${FIELD_KIND_SOURCE})(el) : undefined;
         /* The waiting checks on one node, then the first of \`points(bounds)\` that receives pointer events
            (and passes \`blocked\`). Returns the box and that point, or throws the transient reason. */
         const attempt = async (el, points, requireEnabled, blocked) => {
@@ -156,7 +162,7 @@ function actionabilityFunction(): string {
                 if (!sameBox(first, second) || !sameBox(second, third))
                     throw new Error('ACTIONABILITY_TRANSIENT: Element is unstable.');
             }
-            if (requireEnabled && (el.disabled || el.getAttribute('aria-disabled') === 'true'))
+            if (requireEnabled && (el.disabled || el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true'))
                 throw new Error('ACTIONABILITY_TRANSIENT: Element is disabled.');
         }
         const bounds = el.getBoundingClientRect();
@@ -234,7 +240,7 @@ function actionabilityFunction(): string {
         const { bounds, localX, localY } = reached;
         const x = bounds.left + localX, y = bounds.top + localY;
         ${FRAME_OFFSETS_FN}
-        return { x, y, frameOffsets, width: bounds.width, height: bounds.height, description: describe(el), identity: identity(el), ...(viaLabel ? { viaLabel: true } : {}) };
+        return { x, y, frameOffsets, width: bounds.width, height: bounds.height, description: describe(el), identity: identity(el), ...(viaLabel ? { viaLabel: true } : {}), ...(field ? { field } : {}) };
     }`;
 }
 
@@ -319,6 +325,8 @@ export async function resolveActionablePoint(
     options: MouseActionOptions & {
         hitTest?: boolean; requireEnabled?: boolean; hoverFirst?: boolean; onNotVisible?: () => Promise<void>;
         checkable?: { checked: boolean };
+        /** Report how the element takes text (`field`), and fail at once when it cannot. */
+        editable?: boolean;
         /** Take a box that is never stable as it is after this long. Without it a stable box is required. */
         stableWaitMs?: number;
     } = {},
@@ -334,7 +342,7 @@ export async function resolveActionablePoint(
     let unstableSince: number | undefined;
     let requireStable = true;
     while (true) {
-        const extra = JSON.stringify({ requireStable, requireEnabled: options.requireEnabled, checkable: options.checkable });
+        const extra = JSON.stringify({ requireStable, requireEnabled: options.requireEnabled, checkable: options.checkable, editable: options.editable });
         try {
             const result = "ref" in locator
                 ? await callOnRef(baseCdp, locator.ref, `function() { return (${actionabilityFunction()}).call(this, null, null, null, ${Boolean(options.force)}, ${JSON.stringify(options.position ?? null)}, ${options.hitTest !== false}, false, ${extra}); }`, true)
@@ -350,7 +358,7 @@ export async function resolveActionablePoint(
             if (message.includes("ACTIONABILITY_FATAL:")) throw new Error(message.replace("ACTIONABILITY_FATAL: ", ""), { cause: error });
             if (message.includes("ACTIONABILITY_TRANSIENT:")) {
                 lastReason = message.replace("ACTIONABILITY_TRANSIENT: ", "");
-            } else if ("ref" in locator && /stale|removed|detached|No node with given id/i.test(message)) {
+            } else if ("ref" in locator && /detached|No node with given id/i.test(message)) {
                 lastReason = "Element is detached.";
             } else if (!("ref" in locator) && isTransientLocatorError(error)) {
                 lastReason = transientLocatorReason(error);

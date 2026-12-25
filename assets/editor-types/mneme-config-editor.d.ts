@@ -1,3 +1,4 @@
+import type { IElementHighlights } from "./element-highlights";
 export type MnemeConnectionStatus = "connecting" | "connected" | "error" | "disconnected";
 
 export interface IMnemeReindexProgress {
@@ -62,7 +63,7 @@ export interface IMnemeRootConfig {
     readonly ignore: readonly string[];
 }
 
-export interface IMnemeConfigEditor {
+export interface IMnemeConfigEditor extends IElementHighlights {
     readonly id: "mneme-config";
     readonly name: string;
     readonly running: boolean;

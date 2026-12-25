@@ -8,6 +8,26 @@ summary: "How do scripts access editor facades and automate browser, board, or w
 
 ## Editor facades
 
+### `elements` and `highlight()`
+
+Every editor facade below, except `link-view`, has the two members. `page.tab`,
+`page.editorSwitches`, `page.panels` (and each panel) and `app.pages.compare` have them too.
+
+- `elements` lists the curated controls: `name`, `purpose`, `where` (when known), `selector`, and
+  live `visible`.
+- `await highlight(name, message?)` shows the page and draws a ring around the control. The result
+  has `found`; repeated controls report how many were found and drawn.
+
+```javascript
+console.log(page.editor.elements.filter(e => e.visible).map(e => e.name));
+await page.editor.highlight("text-word-wrap-toggle", "Word wrap"); // a text (monaco) page
+```
+
+The editor of a page without a specific facade has neither member. An agent's or a board's script
+gets a `private-page` error from these members on the user's private pages; your own scripts do not.
+
+### Facades by editor id
+
 The current `page.editor` value exposes the following existing operation surfaces when its id is
 narrowed. A drawing page is a board page, so its `pages[i].editor` value is the board facade.
 
@@ -89,6 +109,7 @@ The shared methods include `click`, `hover`, `mouseDown`, `mouseMove`, `mouseUp`
 Element actions accept a CSS selector or snapshot ref. Selectors matching multiple visible elements
 fail with the match count; pass `{ nth }` to choose one, or use a ref. Actions check that the target
 is attached, visible, stable, enabled, and receives the event. `{ force: true }` skips those checks.
+`type()` and `clear()` also need a field that is not read-only.
 Mouse and keyboard input is trusted by default. Pass `{ synthetic: true }` to supported input
 methods when a page specifically requires synthetic events. `select()` operates on native select
 elements programmatically; use trusted clicks and keys for custom dropdowns.
@@ -275,9 +296,4 @@ current selection, and refreshes the listing. The Git Tree facade reports copied
 refs, and ahead/behind counts; it can refresh, load more history, open a changed path in File Diff,
 and reveal a branch, remote branch, or tag. Git commit, checkout, stage, and push operations are
 not facade methods.
-
-All of these surfaces expose a curated `elements` inventory to the `call` tree. Each element has a
-purpose and live `visible` state; `highlight(name, message?)` activates the owning page and points
-at the matching control. Repeated controls may highlight more than one mounted row, and the
-highlight result reports both the number found and the number drawn.
 

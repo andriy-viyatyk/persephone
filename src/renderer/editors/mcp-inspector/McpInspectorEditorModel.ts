@@ -138,6 +138,9 @@ export class McpInspectorEditorModel extends EditorModel<McpInspectorEditorState
             if (this._disposed || this.session.connection.status !== "connected") return;
             this.state.update((s) => { s.errorMessage = this.session.connection.warning; });
         };
+        this.session.onListError = (message) => {
+            if (!this._disposed) this.state.update((s) => { s.errorMessage = message; });
+        };
     }
 
     connect = async (): Promise<void> => {
@@ -184,7 +187,9 @@ export class McpInspectorEditorModel extends EditorModel<McpInspectorEditorState
         const s = this.state.get();
         const name = s.connectionName || s.serverName || s.url || s.command || "MCP Server";
         const generation = ctx.generation;
-        await mcpConnectionStore.save({ name, transport: s.transportType, url: s.url, command: s.command, args: s.args });
+        // A rejection is a locked file, which the store has reported; the connection does not depend on it.
+        await mcpConnectionStore.save({ name, transport: s.transportType, url: s.url, command: s.command, args: s.args })
+            .catch((): void => undefined);
         this.savedConnections.set(mcpConnectionStore.state.get().connections);
         if (!this.session.isCurrent(ctx.client, generation)) return;
         if (!s.connectionName && name) this.state.update((st) => { st.connectionName = name; });
@@ -201,7 +206,7 @@ export class McpInspectorEditorModel extends EditorModel<McpInspectorEditorState
     };
 
     deleteSavedConnection = async (id: string): Promise<void> => {
-        await mcpConnectionStore.delete(id);
+        await mcpConnectionStore.delete(id).catch((): void => undefined); // reported by the store
         this.savedConnections.set(mcpConnectionStore.state.get().connections);
     };
 

@@ -1,7 +1,7 @@
 import { TOneState } from "../../core/state/state";
-import { tryParseJson } from "../../core/utils/parse-utils";
 import { errMessage } from "../../../shared/utils";
 import { McpSession } from "./McpSession";
+import { argumentValue, readArgumentType } from "./argument-schema";
 import { readAllPages } from "./mcp-list-pages";
 
 export interface McpToolInfo {
@@ -35,6 +35,22 @@ export const getDefaultToolsPanelState = (): McpToolsPanelState => ({
     tools: [], selectedToolName: "", toolCallLoading: false, toolResult: null, toolArgs: {},
 });
 
+const SHOWN_CONTENT = new Set(["text", "image", "resource", "resource_link"]);
+
+/** The blocks the Inspector shows: another kind is described as text, and a result that is only structured shows that. */
+function shownContent(result: Record<string, unknown>): McpToolResultContent[] {
+    const blocks = (result.content ?? []) as Array<{ type: string; mimeType?: string; data?: string }>;
+    const content = blocks.map((block): McpToolResultContent => {
+        if (SHOWN_CONTENT.has(block.type)) return block as McpToolResultContent;
+        const { type, mimeType, data } = block;
+        return { type: "text", text: JSON.stringify({ type, mimeType, base64Length: data?.length }, null, 2) };
+    });
+    if (content.length === 0 && result.structuredContent !== undefined) {
+        content.push({ type: "text", text: JSON.stringify(result.structuredContent, null, 2) });
+    }
+    return content;
+}
+
 export class McpToolsModel {
     readonly state = new TOneState<McpToolsPanelState>(getDefaultToolsPanelState());
     private _selectionGeneration = 0;
@@ -59,6 +75,7 @@ export class McpToolsModel {
                     s.toolArgs = {};
                 });
             },
+            onError: (error) => this.session.reportListFailures(this.session.listFailure("tools", "tools/list", error)),
         });
     };
 
@@ -84,21 +101,9 @@ export class McpToolsModel {
         if (!tool) return;
         const toolSelectionGeneration = this._selectionGeneration;
         const args: Record<string, unknown> = {};
-        for (const [key, value] of Object.entries(ts.toolArgs)) {
-            if (!value && value !== "false") continue;
-            const propSchema = tool.inputSchema.properties?.[key];
-            const propType = (propSchema && typeof propSchema === "object" && "type" in propSchema)
-                ? (propSchema as { type?: unknown }).type
-                : undefined;
-            if (propType === "number" || propType === "integer") {
-                args[key] = Number(value);
-            } else if (propType === "boolean") {
-                args[key] = value === "true";
-            } else if (propType === "object" || propType === "array") {
-                args[key] = tryParseJson<unknown>(value, value);
-            } else {
-                args[key] = value;
-            }
+        for (const [key, text] of Object.entries(ts.toolArgs)) {
+            if (!text) continue;
+            args[key] = argumentValue(readArgumentType(tool.inputSchema.properties?.[key], tool.inputSchema), text);
         }
         this.state.update((s) => { s.toolCallLoading = true; s.toolResult = null; });
         const callParams = { name: tool.name, arguments: args };
@@ -109,7 +114,7 @@ export class McpToolsModel {
                 this.state.update((s) => {
                     s.toolCallLoading = false;
                     s.toolResult = {
-                        content: (result.content as McpToolResultContent[]) || [],
+                        content: shownContent(result),
                         isError: result.isError as boolean | undefined,
                         durationMs,
                     };

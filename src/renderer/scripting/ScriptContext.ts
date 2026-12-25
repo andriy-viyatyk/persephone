@@ -3,12 +3,13 @@ import type { ScriptOrigin } from "./script-origin";
 import { isAgentCaller } from "./script-origin";
 import type { AgentTipCollector } from "./ai-vision/agent-tip-collector";
 import type { EditorModelInstance as EditorModel } from "../editors/base";
-import { ScriptUi, serializeArg } from "./script-ui";
+import { ScriptUi } from "./script-ui";
+import { createScriptConsole } from "./script-console";
 import { AppWrapper } from "./api-wrapper/AppWrapper";
 import { PageWrapper } from "./api-wrapper/PageWrapper";
 import { styledText } from "./api-wrapper/StyledTextBuilder";
 import { evictRequiredModule, resolveLibraryModule } from "./library-require";
-import { fpResolve } from "../core/utils/file-path";
+import { fpIsInside, fpResolve } from "../core/utils/file-path";
 import { createIoNamespace } from "./api-wrapper/IoNamespace";
 import type { ScriptUiProxy } from "./script-ui";
 
@@ -61,7 +62,7 @@ export class ScriptContext {
     readonly io = createIoNamespace();
     readonly styledText = styledText;
     readonly preventOutput: () => void;
-    console: Console | Record<string, unknown>;
+    readonly console: Console;
     readonly customRequire: NodeRequire;
     private readonly libraryPath: string | undefined;
     private readonly scriptUi: ScriptUi;
@@ -85,22 +86,8 @@ export class ScriptContext {
         this.libraryPath = libraryPath;
         this.customRequire = this.createCustomRequire(libraryPath);
 
-        // MCP mode: basic console capture (replaced with forwarding when ui is accessed)
-        if (consoleLogs) {
-            this.console = {
-                log: (...args: unknown[]) => { consoleLogs.push({ level: "log", args: args.map(serializeArg), timestamp: Date.now() }); },
-                error: (...args: unknown[]) => { consoleLogs.push({ level: "error", args: args.map(serializeArg), timestamp: Date.now() }); },
-                warn: (...args: unknown[]) => { consoleLogs.push({ level: "warn", args: args.map(serializeArg), timestamp: Date.now() }); },
-                info: (...args: unknown[]) => { consoleLogs.push({ level: "info", args: args.map(serializeArg), timestamp: Date.now() }); },
-            };
-        } else {
-            this.console = globalThis.console;
-        }
-
-        this.scriptUi = new ScriptUi({
-            page, outputFlags: this.outputFlags, isMcp, consoleLogs,
-            setConsole: (console) => { this.console = console; },
-        });
+        this.scriptUi = new ScriptUi({ page, pageId, outputFlags: this.outputFlags, isMcp });
+        this.console = createScriptConsole(consoleLogs, (level, args) => this.scriptUi.forwardConsole(level, args));
     }
 
     /**
@@ -133,7 +120,7 @@ export class ScriptContext {
             if (libraryPath) {
                 try {
                     const resolved = fpResolve(nativeRequire.resolve(id));
-                    if (resolved.startsWith(fpResolve(libraryPath))) {
+                    if (fpIsInside(libraryPath, resolved, { allowSame: false })) {
                         evictRequiredModule(resolved);
                     }
                 } catch { /* resolve failed — let native require handle the error */ }
@@ -162,7 +149,7 @@ export class ScriptContext {
                 return this.customRequire(id);
             }
             const resolved = fpResolve(ownRequire.resolve(id));
-            if (this.libraryPath && resolved.startsWith(fpResolve(this.libraryPath))) {
+            if (this.libraryPath && fpIsInside(this.libraryPath, resolved, { allowSame: false })) {
                 evictRequiredModule(resolved);
             }
             const previous = globalThis.__activeScriptContext__;

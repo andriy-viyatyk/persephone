@@ -1,3 +1,4 @@
+import type { IElementHighlights } from "./element-highlights";
 /**
  * IGridEditor — grid data manipulation interface.
  *
@@ -9,7 +10,7 @@
  * grid.addRows(5);
  * grid.editCell("name", "0", "Alice");
  */
-export interface IGridEditor {
+export interface IGridEditor extends IElementHighlights {
     readonly id: "grid-json" | "grid-csv" | "grid-jsonl";
     readonly name: string;
     /**

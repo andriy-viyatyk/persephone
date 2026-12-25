@@ -1,3 +1,21 @@
+## EPIC-284 — Scripts and automation (code review round two)
+
+Completed 2026-12-25. Roadmap item 1.11 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): SCR2-1, SCR2-3 and AUT2-4 with SCR2-B2, B3, B5, B6, the rest of B7, and AUT2-B1 to B3 and
+B5 to B9. Scripts have the members that agents see (`highlight`, `elements`, `page.panels.explorer`), agent and board scripts are refused them on private pages, and lint compares descriptor, class and `.d.ts`.
+The Log View compares text: lines of other programs are shown, a broken line hides nothing, no old entry is written over a newer line. A script has one `console` from the start; `BigInt`, `Map` and `Set`
+survive in results; workers read proxied values. MCP Inspector follows the argument schema, and MCP off and on ends with the last wish. Keys go to the frame that was named or has the focus, app shortcuts stay
+with the page, and typing waits for a read-only field and then says so. Waits include their arming and end at their own timeout. A crash of a tested app is named at once, saved failures leave the list only when they
+passed or are gone, and tests use no Git settings of the user. Bridge unchanged, no new messages. Epic, plan review and checks by Opus 5.6; plans, code, review and documents by Sonnet 5.6. New and rewritten UI
+tests run by name; the full suite has not run on this code. [Epic doc](EPIC-284.md).
+
+- [x] US-2627: scripts get the members of the `call` tree.
+- [x] US-2628: the Log View keeps every line.
+- [x] US-2629: script console, results and workers.
+- [x] US-2630: MCP Inspector arguments, MCP server restart.
+- [x] US-2631: keys and typing reach the named element.
+- [x] US-2632: waits end when they should.
+- [x] US-2633: test runs say what happened.
+
 ## EPIC-283 — Keyboard, dropdowns, popovers (code review round two)
 
 Completed 2026-12-25. Roadmap item 1.10 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): UI2-1 and UI2-2 with UI2-B1 to B4 and B6 to B19. One stack knows every open

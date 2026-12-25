@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
-import { runProduct } from "./helpers.mjs";
+import { KILL_OWN_APP, runProduct } from "./helpers.mjs";
 
 const passing = (...names) => `export default [\n${names.map((name) => `    test(${JSON.stringify(name)}, async () => {}),`).join("\n")}\n];\n`;
 const BROKEN = 'import "./missing.mjs";\n';
@@ -11,20 +11,9 @@ const saved = (...failed) => `${JSON.stringify({ version: 1, failed })}\n`;
 const outcomes = (run) => run.events.filter((event) => event.event === "test-end").map((event) => [event.test, event.status]);
 const eventOf = (run, name) => run.events.find((event) => event.event === name);
 const report = (run, name) => readFile(path.join(run.folder, "test-results", name), "utf8");
-
-// The app under the nested run dies from inside: the script kills only its own ancestor, the nested main process.
-// On Linux a renderer's parent is a zygote, so climb to the first ancestor that is not a Chromium child process.
-const KILL_OWN_APP = `
-if (process.type !== "renderer") throw new Error("expected to run in the renderer");
-const fs = require("fs");
-let pid = process.ppid;
-if (process.platform === "linux") {
-    while (/--type=/.test(fs.readFileSync("/proc/" + pid + "/cmdline", "utf8"))) {
-        pid = Number(fs.readFileSync("/proc/" + pid + "/stat", "utf8").replace(/^.*\\) /s, "").split(" ")[1]);
-    }
-}
-process.kill(pid);
-`;
+/** The saved rerun list as sorted [file name, test name] pairs. */
+const savedList = async (run) => JSON.parse(await report(run, "last-failed.json")).failed
+    .map((item) => [path.basename(item.file), item.name]).sort();
 
 export default [
     test("a broken test file fails the run under --grep and test.only", async (ctx) => {
@@ -53,11 +42,37 @@ export default [
         ctx.expect(await report(run, "last-failed.json")).toBe(list);
     }, { requires: ["launch"] }),
 
-    test("rerun-failed with stale names fails and keeps the list", async (ctx) => {
+    test("rerun-failed with only gone names fails once and clears the list", async (ctx) => {
         const list = saved({ file: "a.test.mjs", name: "gone" });
-        const run = await runProduct(ctx, "stale", { "a.test.mjs": passing("a"), [SAVED]: list }, ["--rerun-failed"]);
-        ctx.expect(run.code).toBe(1);
-        ctx.expect(await report(run, "last-failed.json")).toBe(list);
+        const first = await runProduct(ctx, "stale", { "a.test.mjs": passing("a"), [SAVED]: list }, ["--rerun-failed"]);
+        ctx.expect(first.code).toBe(1);
+        ctx.expect(eventOf(first, "run-end").errorSummary).toContain("None of the saved failed tests exist");
+        ctx.expect(await savedList(first)).toEqual([]);
+        const second = await runProduct(ctx, "stale", {}, ["--rerun-failed"]);
+        ctx.expect(second.code).toBe(0);
+    }, { requires: ["launch"] }),
+
+    test("a narrowed rerun keeps the failures it did not run", async (ctx) => {
+        const list = saved({ file: "a.test.mjs", name: "a" }, { file: "a.test.mjs", name: "b" }, { file: "b.test.mjs", name: "c" });
+        const run = await runProduct(ctx, "narrowed", { "a.test.mjs": passing("a", "b"), "b.test.mjs": passing("c"), [SAVED]: list },
+            ["--rerun-failed", "--grep", "^a$"]);
+        ctx.expect(run.code).toBe(0);
+        ctx.expect(await savedList(run)).toEqual([["a.test.mjs", "b"], ["b.test.mjs", "c"]]);
+        ctx.expect(await report(run, "report.md")).toContain("2 saved failures were not part of this run");
+        ctx.expect(JSON.parse(await report(run, "report.json")).savedNotRun).toBe(2);
+    }, { requires: ["launch"] }),
+
+    test("a skipped test and a test outside the folder stay saved", async (ctx) => {
+        const list = saved({ file: "a.test.mjs", name: "a" }, { file: "a.test.mjs", name: "m" },
+            { file: "../outside.test.mjs", name: "x" }, { file: "gone.test.mjs", name: "y" });
+        const run = await runProduct(ctx, "outside", {
+            "a.test.mjs": 'export default [\n    test("a", async () => {}),\n    test("m", async () => {}, { requires: ["mic"] }),\n];\n',
+            "../outside.test.mjs": passing("x"),
+            [SAVED]: list,
+        }, ["--rerun-failed"]);
+        ctx.expect(run.code).toBe(0);
+        ctx.expect(await savedList(run)).toEqual([["a.test.mjs", "m"], ["outside.test.mjs", "x"]]);
+        ctx.expect(JSON.parse(await report(run, "report.json")).stale.map((item) => item.name)).toEqual(["y"]);
     }, { requires: ["launch"] }),
 
     test("rerun-failed with nothing saved exits 0 and writes nothing", async (ctx) => {

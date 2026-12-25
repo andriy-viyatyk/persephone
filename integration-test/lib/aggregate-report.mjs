@@ -2,6 +2,8 @@ import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { REPORT_ROOT, RUNNER_ROOT } from "./config.mjs";
+import { savedNotRunText, updateSavedFailures } from "../../src/shared/test-saved-failures.ts";
+import { isFailing } from "../../src/test-host/run-summary.ts";
 
 export function relativeIdentity(file, name) {
     const relative = path.isAbsolute(file) ? path.relative(RUNNER_ROOT, file) : file;
@@ -96,9 +98,9 @@ async function compareWithBaseline(baselinePath, results, selection) {
     return comparison;
 }
 
-export async function writeAggregateReport(results, { target, selection, startedAt, gone = [], baselinePath, environmentStop }) {
+export async function writeAggregateReport(results, { target, selection, startedAt, baselinePath, environmentStop, tests, runId, root = REPORT_ROOT }) {
     const comparison = await compareWithBaseline(baselinePath, results, selection);
-    const failed = results.filter((item) => item.status === "failed");
+    const failed = results.filter(isFailing);
     const passed = results.filter((item) => item.status === "passed");
     const skipped = results.filter((item) => item.status === "skipped");
     const notRun = results.filter((item) => item.status === "not-run");
@@ -111,28 +113,72 @@ export async function writeAggregateReport(results, { target, selection, started
         ...(skipReason ? { skipReason } : {}), ...(failure ? { failure } : {}),
         ...(resultTarget ? { target: resultTarget } : {}), ...(appMainLog ? { appMainLog } : {}),
     }));
-    const payload = { runAt: startedAt, target, selection, summary: { passed: passed.length, failed: failed.length, skipped: skipped.length, notRun: notRun.length }, ...(environmentStop ? { environmentStop } : {}), results: reportResults,
-        ...(gone.length ? { gone } : {}),
-        ...(comparison ? { baseline: baselinePath, comparison, parity: { unchanged: comparison.length - changed.length, changed: changed.length } } : {}) };
-    const lines = ["# Integration test report", "", `Run: ${startedAt}`, `Target: ${target}`, `Passed: ${passed.length}  Failed: ${failed.length}  Skipped: ${skipped.length}  Not run: ${notRun.length}`, ...(environmentStop ? [`Environment stop: ${environmentStop}`, "A not-run test may already have changed state."] : []), ...(comparison ? [`Baseline changes: ${changed.length} (${baselinePath})`] : []), ""];
-    for (const result of results) {
-        lines.push(`## ${result.status.toUpperCase()}: ${result.name}`, "", `File: \`${result.file}\``, `Duration: ${result.durationMs} ms`);
-        if (result.skipReason) lines.push(`Reason: ${result.skipReason}`);
-        if (result.failure) lines.push(`Step: ${result.failure.step}`, "", "Error:", "", fence(result.failure.message));
-        if (result.failure?.screenshots) lines.push("Screenshots:", ...result.failure.screenshots.map((file) => `- [${file}](${encodeURI(file)})`));
-        if (result.appMainLog) lines.push(`App log: [${result.appMainLog}](${encodeURI(result.appMainLog)})`);
-        lines.push("");
-    }
-    if (gone.length) lines.push("## Saved failures that no longer exist", "", ...gone.map((item) => `- ${item.file} — ${item.name}`), "");
-    if (comparison) lines.push("## Baseline comparison", "", ...comparison.map((item) => `- ${item.outcome}: ${item.file} — ${item.name} (${item.baselineStatus} → ${item.newStatus})`), "");
-    await mkdir(REPORT_ROOT, { recursive: true });
-    await atomic(path.join(REPORT_ROOT, "latest.json"), `${JSON.stringify(payload, null, 2)}\n`);
-    await atomic(path.join(REPORT_ROOT, "latest.md"), `${lines.join("\n")}\n`);
-    const rerun = results.filter((item) => item.status === "failed" || item.status === "not-run");
-    await atomic(path.join(REPORT_ROOT, "last-failed.json"), `${JSON.stringify({ version: 1, failed: rerun.map(({ file, name }) => ({ file, name })) }, null, 2)}\n`);
-    console.log(`Integration tests: ${passed.length} passed, ${failed.length} failed, ${skipped.length} skipped${comparison ? `; baseline changes ${changed.length}` : ""}. Reports: ${REPORT_ROOT}`);
+    const listFile = path.join(root, "last-failed.json");
+    const saved = await readSavedList(listFile);
+    const rerun = saved && updateSavedFailures({ saved, results, completed: !environmentStop,
+        keyOf: (item) => relativeIdentity(item.file, item.name), testsOf: testsOfFile(tests) });
+    const gone = rerun?.gone ?? [];
+    const savedNotRun = rerun?.notRun ?? 0;
+    // Screenshot paths are relative to `root`; `prefix` leads there from the folder of the written report.
+    const render = (prefix) => {
+        const shown = (failure) => failure?.screenshots ? { ...failure, screenshots: failure.screenshots.map((file) => `${prefix}${file}`) } : failure;
+        const payload = { runAt: startedAt, target, selection, summary: { passed: passed.length, failed: failed.length, skipped: skipped.length, notRun: notRun.length }, ...(environmentStop ? { environmentStop } : {}), ...(savedNotRun ? { savedNotRun } : {}),
+            results: reportResults.map((result) => result.failure ? { ...result, failure: shown(result.failure) } : result),
+            ...(gone.length ? { gone } : {}),
+            ...(comparison ? { baseline: baselinePath, comparison, parity: { unchanged: comparison.length - changed.length, changed: changed.length } } : {}) };
+        const lines = ["# Integration test report", "", `Run: ${startedAt}`, `Target: ${target}`, `Passed: ${passed.length}  Failed: ${failed.length}  Skipped: ${skipped.length}  Not run: ${notRun.length}`, ...(environmentStop ? [`Environment stop: ${environmentStop}`, "A not-run test may already have changed state."] : []), ...(comparison ? [`Baseline changes: ${changed.length} (${baselinePath})`] : []), ...(savedNotRun ? [savedNotRunText(savedNotRun)] : []), ""];
+        for (const result of results) {
+            lines.push(`## ${result.status.toUpperCase()}: ${result.name}`, "", `File: \`${result.file}\``, `Duration: ${result.durationMs} ms`);
+            if (result.skipReason) lines.push(`Reason: ${result.skipReason}`);
+            if (result.failure) lines.push(`Step: ${result.failure.step}`, "", "Error:", "", fence(result.failure.message));
+            if (result.failure?.screenshots) lines.push("Screenshots:", ...shown(result.failure).screenshots.map((file) => `- [${file}](${encodeURI(file)})`));
+            if (result.appMainLog) lines.push(`App log: [${result.appMainLog}](${encodeURI(result.appMainLog)})`);
+            lines.push("");
+        }
+        if (gone.length) lines.push("## Saved failures that no longer exist", "", ...gone.map((item) => `- ${item.file} — ${item.name}`), "");
+        if (comparison) lines.push("## Baseline comparison", "", ...comparison.map((item) => `- ${item.outcome}: ${item.file} — ${item.name} (${item.baselineStatus} → ${item.newStatus})`), "");
+        return { json: `${JSON.stringify(payload, null, 2)}\n`, markdown: `${lines.join("\n")}\n` };
+    };
+    await mkdir(root, { recursive: true });
+    const latest = render("");
+    await atomic(path.join(root, "latest.json"), latest.json);
+    await atomic(path.join(root, "latest.md"), latest.markdown);
+    // The same report under the run's own folder, so a later run does not replace it.
+    const runFolder = path.join(root, "runs", runId);
+    await mkdir(runFolder, { recursive: true });
+    const copy = render("../../");
+    await atomic(path.join(runFolder, "report.json"), copy.json);
+    await atomic(path.join(runFolder, "report.md"), copy.markdown);
+    if (rerun) await atomic(listFile, `${JSON.stringify({ version: 1, failed: rerun.failed }, null, 2)}\n`);
+    if (savedNotRun) console.log(savedNotRunText(savedNotRun));
+    console.log(`Integration tests: ${passed.length} passed, ${failed.length} failed, ${skipped.length} skipped${comparison ? `; baseline changes ${changed.length}` : ""}. Reports: ${root}`);
     for (const item of changed) console.log(`BASELINE ${item.outcome}: ${item.file} — ${item.name} (${item.baselineStatus} → ${item.newStatus})`);
     return { passed: passed.length, failed: failed.length, skipped: skipped.length, notRun: notRun.length, changed: changed.length };
+}
+
+/** The saved list before this run; undefined when it exists but cannot be read, so that it is not overwritten. */
+async function readSavedList(file) {
+    try {
+        const saved = JSON.parse(await readFile(file, "utf8"));
+        if (saved?.version !== 1 || !Array.isArray(saved.failed) || saved.failed.some((id) => typeof id?.file !== "string" || typeof id?.name !== "string")) {
+            throw new Error("expected version 1 and a failed array of {file,name}");
+        }
+        return saved.failed;
+    } catch (error) {
+        if (error.code === "ENOENT") return [];
+        console.warn(`The saved list of failed tests at ${file} was not updated: ${error.message}`);
+        return undefined;
+    }
+}
+
+/** `tests` are all discovered tests, so a file without one no longer exists. */
+function testsOfFile(tests) {
+    const files = new Map();
+    for (const { file, name } of tests) {
+        const key = relativeIdentity(file, "");
+        files.set(key, [...(files.get(key) ?? []), name]);
+    }
+    return (file) => files.get(relativeIdentity(file, "")) ?? "gone";
 }
 
 async function atomic(file, content) {

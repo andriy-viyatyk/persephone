@@ -106,16 +106,15 @@ while it is loading or after a render error.
 For two grouped, comparable pages, compare mode is available from the pages collection:
 
 ```javascript
-const pair = app.pages.compare.pairs[0];
-if (pair) {
-    app.pages.compare.enter(pair.leftPageId);
-    // ...inspect or update the compared pages...
-    app.pages.compare.exit(pair.rightPageId);
-}
+// the active page is one of two grouped text files
+app.pages.compare.enter(page.id);
+// ...inspect or update the compared pages...
+app.pages.compare.exit(page.id);
 ```
 
 `app.pages.compare.enter()` and `exit()` accept either page ID in the pair and report an error when
-the pair is missing, not comparable, or not currently in compare mode.
+the pair is missing, not comparable, or not currently in compare mode. `app.pages.compare.pairs` lists
+only the pairs that are comparing now.
 
 ## Grouped Pages (Output)
 

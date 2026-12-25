@@ -85,7 +85,8 @@ How external agents reach Persephone. How `call` paths resolve against the objec
 
 ## Settings, sessions and in-app agents
 
-- Opt-in via `mcp.enabled` setting — server starts/stops dynamically based on setting changes
+- Opt-in via `mcp.enabled` setting — server starts/stops dynamically based on setting changes;
+  starts and stops run one at a time in arrival order, so the last wish wins
 - Port is configurable via `mcp.port` setting (default `7865`)
 - Script execution uses `ScriptRunner.runWithCapture()` for headless operation with console capture
 - Status broadcasting: main process pushes `eMcpStatusChanged` events to all windows on server start/stop and

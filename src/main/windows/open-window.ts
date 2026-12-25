@@ -18,6 +18,7 @@ import { appRendererWebPreferences, loadRendererDocument } from "./renderer-wind
 import { WindowReadiness } from "./window-readiness";
 import { WindowClose } from "./window-close";
 import { resetZoom, zoom } from "./window-zoom-service";
+import { windowZoomShortcut, type ShortcutInput } from "../app-shortcuts";
 
 export type BoardHostRootLookup = (host: string) => string | undefined;
 
@@ -148,17 +149,11 @@ export class OpenWindow {
 
             this.voiceTypingController.handleInput(event, input, this.window.webContents, "app");
 
-            if (input.control || input.meta) {
-                if (input.key === "+" || input.key === "=") {
-                    event.preventDefault();
-                    zoom(this.window.webContents, 0.5);
-                } else if (input.key === "-") {
-                    event.preventDefault();
-                    zoom(this.window.webContents, -0.5);
-                } else if (input.key === "0") {
-                    event.preventDefault();
-                    resetZoom(this.window.webContents);
-                }
+            const zoomStep = windowZoomShortcut(input);
+            if (zoomStep) {
+                event.preventDefault();
+                if (zoomStep === "reset") resetZoom(this.window.webContents);
+                else zoom(this.window.webContents, zoomStep === "in" ? 0.5 : -0.5);
             }
         });
 
@@ -330,6 +325,10 @@ export class OpenWindow {
     };
 
     saveWindowSize = debounce(() => this.geometry.save(this.window), 500);
+
+    isVoiceTypingShortcut(input: ShortcutInput): boolean {
+        return this.voiceTypingController.isShortcut(input);
+    }
 
     setVoiceTypingShortcuts(shortcut: string, translateShortcut: string): void {
         this.voiceTypingController.setShortcuts(shortcut, translateShortcut);

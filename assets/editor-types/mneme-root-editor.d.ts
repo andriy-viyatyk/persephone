@@ -1,3 +1,4 @@
+import type { IElementHighlights } from "./element-highlights";
 export type MnemeSearchMode = "text" | "vector" | "hybrid";
 
 export interface IMnemeSearchHit {
@@ -8,7 +9,7 @@ export interface IMnemeSearchHit {
     readonly score: number;
 }
 
-export interface IMnemeRootEditor {
+export interface IMnemeRootEditor extends IElementHighlights {
     readonly id: "mneme-root";
     readonly name: string;
     readonly rootFolder?: string;

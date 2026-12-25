@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { createRepository, gitIn, waitForToast, withGitTree, writeIn } from "./helpers.mjs";
+import { git as runGit } from "../../helpers/git.mjs";
 
 /** The user's Git settings: the programs Git connects with, and the display settings that must not change a parser. */
 
@@ -122,8 +122,8 @@ function commitSigned(repository, git, message) {
         message,
         "",
     ].join("\n");
-    const hash = execFileSync("git", ["hash-object", "-t", "commit", "-w", "--stdin"],
-        { cwd: repository, input: commit, encoding: "utf8" }).trim();
+    const hash = runGit(["hash-object", "-t", "commit", "-w", "--stdin"],
+        { cwd: repository, input: commit, stdio: "pipe" }).trim();
     git("update-ref", "refs/heads/main", hash);
 }
 

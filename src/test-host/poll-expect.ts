@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { errMessage } from "../shared/utils.js";
 import { prepareMatcher, matcherNames, safePreview, type ExpectMatchers, type MatcherName, type PreparedMatcher } from "./expect.js";
 import { EnvironmentStopError } from "./attention-policy.js";
+import { AppExitedError } from "./app-exit.js";
 import { runHostPoll, type PollOutcome } from "./poll.js";
 import type { Timeouts } from "./client.js";
 import type { TestLog } from "./test-log.js";
@@ -47,7 +48,7 @@ async function runPoll(dependencies: ContextExpectOptions, callback: (ctx: TestC
         quiet: dependencies.quiet, setStep: dependencies.setStep, markFailure: dependencies.markFailure,
         setError: dependencies.setError, check: dependencies.check,
         read: async () => await callback(dependencies.context),
-        retryReadError(error) { return !(error instanceof EnvironmentStopError); },
+        retryReadError(error) { return !(error instanceof EnvironmentStopError) && !(error instanceof AppExitedError); },
         // A wrong received type is "not yet", negated or not: the value may still be on its way.
         match: (value) => matcher.receivedProblem(value) === undefined && matcher.evaluate(value),
         step: `assert poll ${matcher.expectedText}`,

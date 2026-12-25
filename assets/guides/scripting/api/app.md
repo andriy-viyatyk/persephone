@@ -249,6 +249,10 @@ const result = await progress.show(app.runAsync(
 | `data` | `TData` | Plain serializable data cloned into the worker via structured clone. Supports: primitives, plain objects, arrays, `Map`, `Set`, `ArrayBuffer`, `Date`, `RegExp`. Does **not** support: functions, DOM elements, class instances, circular references. |
 | `proxy` | `TProxy?` | Optional object transparently proxied back to the renderer. Every access on `proxy` inside the worker is async (round-trips via `postMessage`). Property sets are fire-and-forget — use callback methods (`await proxy.onProgress(msg)`) when confirmation is needed. |
 
+#### Reading and calling through `proxy`
+
+`await proxy.a.b(x)` calls a method. `await proxy.a.b` reads a value. The value is a copy: the methods of an object are lost, so keep the path and call through it (`await proxy.fs.read(path)`). A function property is called, not read.
+
 **Returns:** `Promise<TResult>` — the value returned by `fn`, cloned back to the renderer.
 
 The promise rejects if `fn` throws, or if the worker exits without a result (for example through `process.exit()`). Closing or reloading the window stops its workers.

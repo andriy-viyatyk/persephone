@@ -1,4 +1,5 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
+import type { IFileDiffEditor } from "../../api/types/file-diff-editor";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import type { FileDiffEditor } from "../../editors/file-diff/FileDiffEditor";
 
@@ -18,9 +19,9 @@ const FILE_DIFF_EDITOR_MEMBERS: readonly IAiMember[] = [
 
 const FILE_DIFF_EDITOR_HELP = `The File History panel is page.panels["git-diff-revisions"].`;
 
-export class FileDiffEditorFacade extends EditorFacadeBase<FileDiffEditor> implements IAiVisible {
-    constructor(private readonly editor: FileDiffEditor, readonly id: string, readonly name: string) {
-        super(id, name);
+export class FileDiffEditorFacade extends ElementEditorFacade<FileDiffEditor> implements IAiVisible, IFileDiffEditor {
+    constructor(private readonly editor: FileDiffEditor, readonly id: "file-diff", readonly name: string) {
+        super(id, name, FILE_DIFF_ELEMENTS);
         this.setEditor(editor);
     }
 
@@ -32,7 +33,6 @@ export class FileDiffEditorFacade extends EditorFacadeBase<FileDiffEditor> imple
             identitySummaries: { id: "Editor id: file-diff.", name: "Editor display name." },
             identityIndex: 0,
             help: FILE_DIFF_EDITOR_HELP,
-            elements: FILE_DIFF_ELEMENTS,
             summarize: () => ({
                 kind: "FileDiffEditor",
                 id: this.id,

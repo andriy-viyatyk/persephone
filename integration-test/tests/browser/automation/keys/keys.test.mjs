@@ -49,7 +49,135 @@ async function waitLog(ctx, page, type, count = 1) {
     return ofType(log, type);
 }
 
+const KEY_INPUT_REF = /textbox "Key input" \[ref=(f\d+-e\d+)\]/;
+
+/** Text in the cross-site iframe's input, run the steps, then type "z": "z" alone shows that Control+a selected all. */
+async function selectAllInFrame(ctx, editor, page, steps) {
+    await frameButtonRef(ctx, page);
+    const ref = KEY_INPUT_REF.exec(await editor.snapshot())[1];
+    await editor.type({ ref }, "select me");
+    await clearLog(editor);
+    await editor.evaluate("window.topKeys.length = 0");
+    await steps({ ref });
+    await editor.pressKey("z");
+    const log = await ctx.waitFor(
+        (active) => active.app.pages[page.id].editor.evaluate("window.log"),
+        (entries) => ofType(entries, "input").length >= 1,
+        { timeout: 5000 },
+    );
+    ctx.expect({ value: ofType(log, "input").at(-1).value, topKeys: await editor.evaluate("window.topKeys") })
+        .toEqual({ value: "z", topKeys: [] });
+}
+
+/** Click the input inside the same-site iframe: snapshots and locators do not see it. */
+async function clickSameSiteInput(editor) {
+    await editor.clickAt(await editor.evaluate("(() => { const f = document.querySelector('#child'); const r = f.getBoundingClientRect(); const i = f.contentDocument.querySelector('#input').getBoundingClientRect(); return { x: r.left + f.clientLeft + i.left + i.width / 2, y: r.top + f.clientTop + i.top + i.height / 2 }; })()"));
+}
+
 export default [
+    test("frame chord: target in a cross-site iframe, focus click", async (ctx) => {
+        await withPage(ctx, async (editor, page) => {
+            await selectAllInFrame(ctx, editor, page, (target) => editor.pressKey("Control+a", { target }));
+        }, "keys-frame.html");
+    }),
+
+    test("frame chord: target in a cross-site iframe, focus without click", async (ctx) => {
+        await withPage(ctx, async (editor, page) => {
+            await selectAllInFrame(ctx, editor, page, (target) => editor.pressKey("Control+a", { target, focus: "focus" }));
+        }, "keys-frame.html");
+    }),
+
+    test("frame chord: no target while the focus is in a cross-site iframe", async (ctx) => {
+        await withPage(ctx, async (editor, page) => {
+            await selectAllInFrame(ctx, editor, page, () => editor.pressKey("Control+a"));
+        }, "keys-frame.html");
+    }),
+
+    test("frame chord: a modifier held with keyDown across a press in the frame", async (ctx) => {
+        await withPage(ctx, async (editor, page) => {
+            await selectAllInFrame(ctx, editor, page, async (target) => {
+                await editor.keyDown("Control", { target, focus: "focus" });
+                await editor.pressKey("a", { target, focus: "focus" });
+                await editor.keyUp("Control");
+            });
+        }, "keys-frame.html");
+    }),
+
+    test("frame chord: F5 reloads the page while the focus is in a cross-site iframe", async (ctx) => {
+        await withPage(ctx, async (editor, page) => {
+            const ref = await frameButtonRef(ctx, page);
+            await editor.click({ ref });
+            await editor.evaluate("window.reloadMarker = 'before reload'");
+            const navigation = editor.waitForNavigation();
+            await editor.pressKey("F5", { target: { ref } });
+            await navigation;
+            ctx.expect(await editor.evaluate("window.reloadMarker ?? null")).toBe(null);
+        }, "keys-frame.html");
+    }),
+
+    test("frame chord: same-site iframe, no target", async (ctx) => {
+        await withPage(ctx, async (editor, page) => {
+            await clickSameSiteInput(editor);
+            for (const key of ["q", "Control+a", "z"]) await editor.pressKey(key);
+            await ctx.expect.poll(() => editor.evaluate("document.querySelector('#child').contentDocument.querySelector('#input').value")).toBe("z");
+            ctx.expect(await editor.evaluate("window.topKeys")).toEqual([]);
+        }, "keys-same.html");
+    }),
+
+    test("synthetic key with a target reaches that element, in the page and in a cross-site iframe", async (ctx) => {
+        await withPage(ctx, async (editor, page) => {
+            await editor.pressKey("q", { target: "#input", synthetic: true });
+            ctx.expect(ofType(await readLog(editor), "keydown").map((entry) => entry.target)).toEqual(["input"]);
+        });
+        await withPage(ctx, async (editor, page) => {
+            await frameButtonRef(ctx, page);
+            const ref = KEY_INPUT_REF.exec(await editor.snapshot())[1];
+            await editor.evaluate("window.topKeys.length = 0");
+            await editor.pressKey("q", { target: { ref }, synthetic: true });
+            const downs = await waitLog(ctx, page, "keydown");
+            ctx.expect({ target: downs[0].target, topKeys: await editor.evaluate("window.topKeys") })
+                .toEqual({ target: "input", topKeys: [] });
+        }, "keys-frame.html");
+    }),
+
+    test("synthetic key without a target goes into a same-site iframe that has the focus", async (ctx) => {
+        await withPage(ctx, async (editor) => {
+            await clickSameSiteInput(editor);
+            await editor.evaluate("window.topKeys.length = 0");
+            await editor.pressKey("q", { synthetic: true });
+            const log = await editor.evaluate("document.querySelector('#child').contentWindow.log");
+            ctx.expect({ targets: ofType(log, "keydown").map((entry) => entry.target), topKeys: await editor.evaluate("window.topKeys") })
+                .toEqual({ targets: ["input"], topKeys: [] });
+        }, "keys-same.html");
+    }),
+
+    test("synthetic keyDown and keyUp send their own events only", async (ctx) => {
+        await withPage(ctx, async (editor) => {
+            await editor.evaluate("document.querySelector('#input').focus()");
+            await clearLog(editor);
+            await editor.keyDown("q", { synthetic: true });
+            await editor.keyUp("q", { synthetic: true });
+            ctx.expect((await readLog(editor)).map((entry) => entry.type)).toEqual(["keydown", "keypress", "keyup"]);
+        });
+    }),
+
+    test("keyUp of a modifier reports it as released, on both routes", async (ctx) => {
+        await withPage(ctx, async (editor) => {
+            await editor.evaluate("document.querySelector('#input').focus()");
+            await clearLog(editor);
+            for (const key of ["Control", "Shift"]) {
+                await editor.keyDown(key);
+                await editor.keyUp(key);
+            }
+            await editor.pressKey("Control+Shift+a");
+            const ups = ofType(await readLog(editor), "keyup").map((entry) => [entry.key.toLowerCase(), entry.ctrl, entry.shift]);
+            ctx.expect(ups).toEqual([
+                ["control", false, false], ["shift", false, false],
+                ["a", true, true], ["shift", true, false], ["control", false, false],
+            ]);
+        });
+    }),
+
     test("ctrl+a and ControlOrMeta+a select all", async (ctx) => {
         await withPage(ctx, async (editor) => {
             for (const chord of ["ctrl+a", "ControlOrMeta+a"]) {

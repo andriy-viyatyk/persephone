@@ -158,7 +158,7 @@ Start with the console summary and `report.md` or `report.json`: each result has
 test name, status, duration, failing step and error. When a stack points into the test file,
 `report.md` also includes a `Location:` line with its file and line number. The failing step is the
 step that threw, even if the test's `finally` block runs later. `last-failed.json` stores file/name pairs for
-the next `--rerun-failed` run. A failed `<beforeAll>` or `<afterAll>` identity expands to the file's
+the next `--rerun-failed` run (see the list below). A failed `<beforeAll>` or `<afterAll>` identity expands to the file's
 discovered descriptors on rerun; normal filters and skip rules still apply. Failure screenshots are saved under `screenshots/` and their paths
 appear in the report and `tests.log`.
 
@@ -170,6 +170,24 @@ If a run ends early (lost app, setup failure, environment stop), every planned t
 `not-run`, with the cause, and is saved in `last-failed.json` with the failures. A run that planned no
 test (nothing matched, or setup failed before selection) and a killed run leave `last-failed.json`
 as it was.
+
+A run does not forget a saved failure that it did not settle, also when it is narrowed (`--grep`, a smaller
+`--test` folder, `test.only`):
+
+| Saved entry | After the run |
+|---|---|
+| The test passed | leaves the list |
+| The test failed again, or did not run | stays |
+| The test was skipped or not selected, or its file is outside the `--test` folder | stays |
+| The file or the test no longer exists | leaves the list |
+
+When saved failures were not part of a run, `report.md` and the console say how many, and `report.json`
+has `savedNotRun`.
+
+When the tested app exits while the test runs, the waiting call fails at once with
+`The app under test exited (code 1) during call …`, the exit code or signal, and the path of
+`app-main.log`, which holds the output of the app. Later calls report the same text until a test calls
+`ctx.restartApp()`. A stop that the runner asked for (`ctx.restartApp()`, the end of the run) is not a crash.
 
 Per-test timeout errors name the effective scaled duration and the step active at expiry. The
 timeout snapshot remains the result step even if abandoned asynchronous work settles later. The

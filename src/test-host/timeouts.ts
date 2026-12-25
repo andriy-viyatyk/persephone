@@ -29,6 +29,8 @@ export const ADOPTION_PROMPT_TIMEOUT_MS = 120_000;
 export const NAVIGATION_CALL_SLACK_MS = 1_000;
 /** A follow-up `script.result` asks the app to answer this long before the call's own deadline. */
 export const PENDING_FOLLOW_MARGIN_MS = 1_000;
+/** How long a failed request waits to learn whether the app has exited. */
+export const APP_EXIT_SETTLE_MS = 1_000;
 /** McpClient.connect retry delay is `min(poll, this)`: a high --timeout-scale must not slow connection retries. */
 export const CONNECT_RETRY_MAX_MS = 200;
 

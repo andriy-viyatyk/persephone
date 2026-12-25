@@ -141,7 +141,7 @@ export async function resolveRef(cdp: CdpSession, ref: string): Promise<string> 
  *
  * `fn` must also stay code authored in this repo. It is interpolated into the function declaration
  * sent to the page, so a body built from agent- or user-supplied input would be an injection
- * surface. Callers embed untrusted values with `JSON.stringify` (see `fillInput` in `input.ts`)
+ * surface. Callers embed untrusted values with `JSON.stringify` (see `fillInput` in `synthetic.ts`)
  * rather than concatenating them into the body.
  */
 export async function callOnRef(

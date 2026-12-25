@@ -37,11 +37,10 @@ export async function handleCall(params: McpCallParams, signal?: AbortSignal): P
     }
 
     const { aiCall } = await import("../../scripting/ai-vision/call");
-    const limit = typeof params?.pendingAfterMs === "number" && Number.isFinite(params.pendingAfterMs)
-        ? params.pendingAfterMs
-        : DEFAULT_PENDING_AFTER_MS;
-    // Startup restore and the import used part of the time main gave.
-    const pendingAfterMs = Math.max(0, limit - (Date.now() - startedAt));
-    return aiCall(request, seenKinds, eventCursor, params?.collectAgentTips === true, pendingAfterMs);
+    // Main's clock started before the wait for a window, IPC, startup restore and the import.
+    const pendingAt = typeof params?.pendingAtMs === "number" && Number.isFinite(params.pendingAtMs)
+        ? params.pendingAtMs
+        : startedAt + DEFAULT_PENDING_AFTER_MS;
+    return aiCall(request, seenKinds, eventCursor, params?.collectAgentTips === true, Math.max(0, pendingAt - Date.now()));
 }
 

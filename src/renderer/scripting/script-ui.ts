@@ -1,6 +1,9 @@
 import type { EditorModelInstance as EditorModel } from "../editors/base";
 import { pages } from "../api/pages";
-import { getOrCreateMcpLogViewEditor } from "../api/mcp/log-view-access";
+import { isSessionOnlyPage } from "../api/pages/page-source-session";
+import { getMcpLogViewEditor, getOrCreateMcpLogViewEditor } from "../api/mcp/log-view-access";
+import { describeScriptArg } from "../../shared/script-values";
+import type { LogViewEditor } from "../editors/log-view";
 import { UiFacade } from "./api-wrapper/UiFacade";
 import type { ConsoleLogEntry, ScriptOutputFlags } from "./ScriptContext";
 
@@ -9,48 +12,59 @@ export type ScriptUiProxy = UiFacade & (() => Promise<void>);
 
 export interface ScriptUiOptions {
     page: EditorModel | undefined;
+    /** The script's page when it has no editor. */
+    pageId?: string;
     outputFlags: ScriptOutputFlags;
     isMcp: boolean;
-    consoleLogs?: ConsoleLogEntry[];
-    /** Called with the forwarding console once a facade exists. */
-    setConsole: (console: Record<string, unknown>) => void;
-}
-
-export function serializeArg(arg: unknown): string {
-    if (arg === undefined) return "undefined";
-    if (arg === null) return "null";
-    if (typeof arg === "string") return arg;
-    if (typeof arg === "number" || typeof arg === "boolean" || typeof arg === "bigint") return String(arg);
-    if (arg instanceof Error) return `${arg.name}: ${arg.message}`;
-    try {
-        return JSON.stringify(arg);
-    } catch {
-        return String(arg);
-    }
 }
 
 /** One context's `ui`. Nothing opens until a member is read or written. */
 export class ScriptUi {
     readonly proxy: ScriptUiProxy;
     private facade: UiFacade | undefined;
-    private logPageId: string | undefined;
+    private editor: LogViewEditor | undefined;
+    /** The script's page can be closed during the run, so its privacy is also read at the start. */
+    private readonly startedPrivate: boolean;
 
     constructor(private readonly options: ScriptUiOptions) {
+        this.startedPrivate = isSessionOnlyPage(this.scriptPage());
         const yieldFn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
         this.proxy = new Proxy(yieldFn, {
-            get: (_target, prop, receiver) => Reflect.get(this.ensureFacade(), prop, receiver),
-            set: (_target, prop, value, receiver) => Reflect.set(this.ensureFacade(), prop, value, receiver),
+            // No receiver: with the proxy as receiver, a member a method writes (preventConsoleLog) would
+            // land on the proxy's function and not on the facade.
+            get: (_target, prop) => Reflect.get(this.ensureFacade(), prop),
+            set: (_target, prop, value) => Reflect.set(this.ensureFacade(), prop, value),
         }) as unknown as ScriptUiProxy;
     }
 
     private ensureFacade(): UiFacade {
-        // Re-create the facade if the user closed the Log View page.
-        if (this.facade && this.logPageId && !pages.query.findPage(this.logPageId)) this.facade = undefined;
-        if (!this.facade) {
-            this.facade = this.openFacade();
-            this.options.setConsole(forwardingConsole(this.facade, this.options.consoleLogs));
-        }
+        // The user can close the Log View, and another run can open it again with a new editor.
+        if (this.facade && getMcpLogViewEditor() !== this.editor) this.facade = undefined;
+        this.facade ??= this.openFacade();
         return this.facade;
+    }
+
+    /** Mirror a console call into the open Log View. It never opens the page. */
+    forwardConsole(level: ConsoleLogEntry["level"], args: unknown[]): void {
+        const facade = this.facade;
+        const editor = facade && getMcpLogViewEditor();
+        if (!facade || !editor) return;
+        const prevented = level === "warn" ? facade.consoleWarnPrevented
+            : level === "error" ? facade.consoleErrorPrevented
+                : facade.consoleLogPrevented;
+        // Nothing of a private page reaches the Log View by itself.
+        if (prevented || this.isPrivate()) return;
+        editor.addEntry(`log.${level}`, args.map(describeScriptArg).join(" "));
+    }
+
+    private scriptPage() {
+        const { page, pageId } = this.options;
+        const id = page?.page?.id ?? pageId;
+        return page?.page ?? (id ? pages.query.findPage(id) : undefined);
+    }
+
+    private isPrivate(): boolean {
+        return this.startedPrivate || isSessionOnlyPage(this.scriptPage());
     }
 
     /** Open (or reuse) the Log View, group it with the script's page and announce the run. */
@@ -60,7 +74,8 @@ export class ScriptUi {
         const logEditor = getOrCreateMcpLogViewEditor();
         const logPageId = logEditor.page?.id ?? "mcp-ui-log";
 
-        if (page && !wasPresent) {
+        // Not beside a private page: what the script writes to page.grouped would land in the ordinary Log View.
+        if (page && !wasPresent && !this.isPrivate()) {
             pages.layout.groupTabs(page.page?.id ?? page.id, logPageId, false);
         }
 
@@ -73,64 +88,11 @@ export class ScriptUi {
         if (isMcp) {
             logEditor.addEntry("log.info", "Agent started script");
         } else {
-            const title = page?.title ?? "untitled";
-            logEditor.addEntry("log.info", `Script ${title} started`);
+            const subject = this.isPrivate() ? "on a private page" : page?.title ?? "untitled";
+            logEditor.addEntry("log.info", `Script ${subject} started`);
         }
 
-        this.logPageId = logPageId;
+        this.editor = logEditor;
         return new UiFacade(logEditor);
     }
-}
-
-/** The console a script gets once it has a facade: native, captured (MCP) and mirrored to the Log View. */
-function forwardingConsole(
-    facade: UiFacade,
-    consoleLogs?: ConsoleLogEntry[],
-): Record<string, unknown> {
-    const formatArgs = (args: unknown[]) => args.map(serializeArg).join(" ");
-    const nativeConsole = globalThis.console;
-
-    const capture = consoleLogs
-        ? (level: ConsoleLogEntry["level"], args: unknown[]) => {
-            consoleLogs.push({ level, args: args.map(serializeArg), timestamp: Date.now() });
-        }
-        : undefined;
-
-    return {
-        log: (...args: unknown[]) => {
-            nativeConsole.log(...args);
-            capture?.("log", args);
-            if (!facade.consoleLogPrevented) facade.addConsoleEntry("log.log", formatArgs(args));
-        },
-        info: (...args: unknown[]) => {
-            nativeConsole.info(...args);
-            capture?.("info", args);
-            if (!facade.consoleLogPrevented) facade.addConsoleEntry("log.info", formatArgs(args));
-        },
-        warn: (...args: unknown[]) => {
-            nativeConsole.warn(...args);
-            capture?.("warn", args);
-            if (!facade.consoleWarnPrevented) facade.addConsoleEntry("log.warn", formatArgs(args));
-        },
-        error: (...args: unknown[]) => {
-            nativeConsole.error(...args);
-            capture?.("error", args);
-            if (!facade.consoleErrorPrevented) facade.addConsoleEntry("log.error", formatArgs(args));
-        },
-        // Pass-through for non-forwarded methods
-        debug: nativeConsole.debug.bind(nativeConsole),
-        trace: nativeConsole.trace.bind(nativeConsole),
-        dir: nativeConsole.dir.bind(nativeConsole),
-        table: nativeConsole.table.bind(nativeConsole),
-        clear: nativeConsole.clear.bind(nativeConsole),
-        assert: nativeConsole.assert.bind(nativeConsole),
-        count: nativeConsole.count.bind(nativeConsole),
-        countReset: nativeConsole.countReset.bind(nativeConsole),
-        group: nativeConsole.group.bind(nativeConsole),
-        groupCollapsed: nativeConsole.groupCollapsed.bind(nativeConsole),
-        groupEnd: nativeConsole.groupEnd.bind(nativeConsole),
-        time: nativeConsole.time.bind(nativeConsole),
-        timeEnd: nativeConsole.timeEnd.bind(nativeConsole),
-        timeLog: nativeConsole.timeLog.bind(nativeConsole),
-    };
 }

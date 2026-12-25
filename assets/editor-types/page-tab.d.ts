@@ -1,7 +1,7 @@
-import type { IHighlightResult } from "./ui";
+import type { IElementHighlights } from "./element-highlights";
 
 /** The presentation state and curated controls of one page's tab-strip entry. */
-export interface IPageTab {
+export interface IPageTab extends IElementHighlights {
     /** The real page title, even when a pinned tab hides its title text. */
     readonly title: string;
     readonly modified: boolean;
@@ -13,11 +13,4 @@ export interface IPageTab {
     readonly active: boolean;
     /** Whether the tab's conditional sound/mute control is present. */
     readonly soundIndicator: boolean;
-    readonly elements: readonly {
-        readonly name: string;
-        readonly purpose: string;
-        readonly selector: string;
-        readonly visible: boolean;
-    }[];
-    highlight(name: string, message?: string): Promise<IHighlightResult>;
 }

@@ -1,4 +1,4 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import type {
     IBoardInfoCatalogMatch,
     IBoardInfoChangedFile,
@@ -114,13 +114,13 @@ function projectPermissionLines(permissions: NonNullable<IBoardInfoProperties["p
         fullAccess ? [text, FULL_ACCESS_LABEL, ...(detail ? [detail] : [])] : [text]);
 }
 
-export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel> implements IAiVisible, IBoardInfoEditor {
+export class BoardInfoEditorFacade extends ElementEditorFacade<BoardInfoEditorModel> implements IAiVisible, IBoardInfoEditor {
     constructor(
         private readonly editor: BoardInfoEditorModel,
         readonly id: "board-info",
         readonly name: string,
     ) {
-        super(id, name);
+        super(id, name, BOARD_INFO_ELEMENTS, { all: true });
         this.setEditor(editor);
     }
 
@@ -132,8 +132,6 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
             identitySummaries: { id: "Editor id: board-info.", name: "Editor display name." },
             identityIndex: 0,
             help: BOARD_INFO_HELP,
-            elements: BOARD_INFO_ELEMENTS,
-            highlightOptions: { all: true },
             summarize: () => this.aiSummary(),
         });
     }

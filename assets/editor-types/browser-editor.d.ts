@@ -1,5 +1,6 @@
 import type { SiteAction, SiteActionOutcome } from "./site-extensions";
 import type { IAutomationMethods } from "./automation";
+import type { IElementHighlights } from "./element-highlights";
 
 /**
  * IBrowserEditor — script interface for browser pages.
@@ -224,7 +225,7 @@ export interface IBrowserPageError {
     readonly timestamp: number;
 }
 
-export interface IBrowserEditor extends IAutomationMethods {
+export interface IBrowserEditor extends IAutomationMethods, IElementHighlights {
     readonly id: "browser-view";
     readonly name: string;
     /** Live real BrowserWindow pop-ups opened by this page. Popup IDs are runtime-only content targets. */

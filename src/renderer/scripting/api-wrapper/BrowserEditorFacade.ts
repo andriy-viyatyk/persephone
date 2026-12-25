@@ -1,5 +1,5 @@
 import { settings } from "../../api/settings/settings";
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import { AutomationSurface } from "../../automation/AutomationSurface";
 import { applyAutomationMethods } from "../../automation/automation-methods";
 import type { IAutomationMethods, ITabOption, IWaitOptions } from "../../api/types/automation";
@@ -45,7 +45,7 @@ interface BrowserNavigationOptions extends IWaitOptions, NavigationWaitOptions {
  * - All automation methods accept optional { tabId } to target specific tabs
  */
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- members come from applyAutomationMethods
-export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> implements IAiVisible, IBrowserEditor {
+export class BrowserEditorFacade extends ElementEditorFacade<BrowserEditor> implements IAiVisible, IBrowserEditor {
     private readonly automation: AutomationSurface;
     private readonly storageStateWorkflow: BrowserStorageState;
     private readonly storageFacade: BrowserStorageFacade;
@@ -60,7 +60,7 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
         readonly name: string,
         private readonly callContext?: IAiCallContext,
     ) {
-        super(id, name);
+        super(id, name, BROWSER_ELEMENTS, { all: true });
         this.setEditor(model);
         this.automation = new AutomationSurface({
             target: model.target,
@@ -149,23 +149,14 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
             },
             identityAfter: "unrouteAll",
             help: BROWSER_EDITOR_HELP,
-            elements: BROWSER_ELEMENTS,
-            highlightOptions: { all: true },
-            provide: elementProvide => name => {
+            provide: name => {
                 if (name === "app") return {
                     value: this.model.pageRemote.waitForRegistration().then(registration => {
                         if (!registration) throw new Error('"app" is not a member of BrowserEditor');
                         return this.getAiVisionProxy(registration);
                     }),
                 };
-                if (name === "siteExtensionTrustPrompt") return { value: this.siteExtensionTrustPrompt };
-                if (name === "testExtensions") return { value: this.testExtensions };
-                if (name === "popups") return { value: this.popups };
-                if (name === "storage") return { value: this.storageFacade };
-                if (name === "clock") return { value: this.clockFacade };
-                const alias = provideBrowserPlaywrightAlias(this, name);
-                if (alias) return alias;
-                return elementProvide(name);
+                return provideBrowserPlaywrightAlias(this, name);
             },
             suggest: suggestBrowserPlaywrightName,
             summarize: () => {

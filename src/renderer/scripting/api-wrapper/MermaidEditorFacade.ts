@@ -1,4 +1,5 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
+import type { IMermaidEditor } from "../../api/types/mermaid-editor";
 import type { MermaidEditor } from "../../editors/mermaid";
 import { writePngToFile } from "../../editors/shared/image-actions";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
@@ -38,9 +39,9 @@ const MERMAID_EDITOR_HELP = `Content changes re-render after a short delay: wait
  * - loading/error indicate rendering state.
  * - All reads sync.
  */
-export class MermaidEditorFacade extends EditorFacadeBase<MermaidEditor> implements IAiVisible {
-    constructor(private readonly editor: MermaidEditor, readonly id: string, readonly name: string) {
-        super(id, name);
+export class MermaidEditorFacade extends ElementEditorFacade<MermaidEditor> implements IAiVisible, IMermaidEditor {
+    constructor(private readonly editor: MermaidEditor, readonly id: "mermaid-view", readonly name: string) {
+        super(id, name, MERMAID_ELEMENTS);
         this.setEditor(editor);
     }
 
@@ -52,7 +53,6 @@ export class MermaidEditorFacade extends EditorFacadeBase<MermaidEditor> impleme
             identitySummaries: { id: "Current editor id.", name: "Editor display name." },
             identityIndex: 0,
             help: MERMAID_EDITOR_HELP,
-            elements: MERMAID_ELEMENTS,
             summarize: () => ({
                 kind: "MermaidEditor", id: this.id, name: this.name,
                 loading: this.loading,

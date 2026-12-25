@@ -2,6 +2,7 @@ import * as electron from "electron";
 import { shapeResult } from "ai-vision";
 import { errMessage } from "../../../shared/utils";
 import { compileScriptBody } from "../../../shared/script-compiler";
+import { describeScriptArg } from "../../../shared/script-values";
 import { boardDownloadService } from "../../board/board-download-service";
 import { getBoardRegistrationSnapshot } from "../../board/board-protocol-service";
 import { networkLogs } from "../../network/network-logger";
@@ -36,22 +37,9 @@ export interface MainScriptResult {
     consoleLogs: MainConsoleLogEntry[];
 }
 
-function serializeArg(arg: unknown): string {
-    if (arg === undefined) return "undefined";
-    if (arg === null) return "null";
-    if (typeof arg === "string") return arg;
-    if (typeof arg === "number" || typeof arg === "boolean" || typeof arg === "bigint") return String(arg);
-    if (arg instanceof Error) return `${arg.name}: ${arg.message}`;
-    try {
-        return JSON.stringify(arg) ?? String(arg);
-    } catch (error) {
-        return errMessage(error, "Unserializable value");
-    }
-}
-
 function createConsole(consoleLogs: MainConsoleLogEntry[]): Console {
     const write = (level: MainConsoleLogEntry["level"], args: unknown[]) => {
-        consoleLogs.push({ level, args: args.map(serializeArg), timestamp: Date.now() });
+        consoleLogs.push({ level, args: args.map(describeScriptArg), timestamp: Date.now() });
     };
     return {
         log: (...args: unknown[]) => write("log", args),

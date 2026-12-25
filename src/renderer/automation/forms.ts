@@ -1,9 +1,10 @@
 import { app } from "../api/app";
 import { fpResolve, isArchivePath, isAsarPath, isPlainLocalPath } from "../core/utils/file-path";
 import { resolveActionablePoint, resolveElementLocator, runOnLocator } from "./locator";
-import { checkElement, clickElement, uncheckElement } from "./mouse";
+import { checkElement, clickToFocus, uncheckElement } from "./mouse";
+import { waitUntilEditable } from "./action-pipeline";
+import { AUTOMATION_TIMEOUTS, clampAutomationTimeout } from "../../shared/automation-timeouts";
 import { pressKey, typeMappedCharacter } from "./input";
-import { inputRouteState } from "./input-route-state";
 import { typeText } from "./synthetic";
 import { getRefSessionId, parseRef } from "./ref";
 import { evaluateCandidateObject } from "./selector-execution";
@@ -46,44 +47,12 @@ async function selectEditableContent(
     }
 }
 
-interface EditableElementDetails {
-    tag: string;
-    type: string;
-    contentEditable: boolean;
-    id: string;
-    role: string;
-    label: string;
-}
-
-async function getEditableElementDetails(action: ActionablePoint, locator: ElementLocator, nth?: number): Promise<EditableElementDetails> {
-    return runOnLocator<EditableElementDetails>(action.cdp, locator, "action", nth, `
-        const el = this;
-        const label = el.getAttribute('aria-label') || el.labels?.[0]?.innerText || el.closest('label')?.innerText || '';
-        return { tag: el.localName, type: (el.type || '').toLowerCase(), contentEditable: el.isContentEditable || el.getAttribute('contenteditable') === 'true', id: el.id || '', role: el.getAttribute('role') || '', label: label.trim() };
-    `);
-}
-
-function validateEditableElement(details: EditableElementDetails): void {
-    if (details.tag === "input" && details.type === "file") throw new Error("Cannot type into a file input; use setInputFiles.");
-    const textTypes = new Set(["text", "search", "email", "url", "tel", "password", "number"]);
-    const nativeTypes = new Set(["date", "time", "datetime-local", "month", "week", "color", "range"]);
-    const isTextControl = details.tag === "textarea" || (details.tag === "input" && textTypes.has(details.type || "text"));
-    const isNativeControl = details.tag === "input" && nativeTypes.has(details.type);
-    if (!isTextControl && !isNativeControl && !details.contentEditable) {
-        const context = [details.id ? `#${details.id}` : "", details.role ? `role=${details.role}` : "", details.label ? `label=${JSON.stringify(details.label)}` : ""].filter(Boolean).join(", ");
-        throw new Error(`Cannot type into non-editable <${details.tag}>${context ? ` (${context})` : ""}.`);
-    }
-}
-
 async function fillResolvedElement(
     action: ActionablePoint, locator: ElementLocator, text: string, options: TypeActionOptions,
-    details: EditableElementDetails,
 ): Promise<void> {
     const nth = options.nth;
-    const nativeTypes = new Set(["date", "time", "datetime-local", "month", "week", "color", "range"]);
-    const isNativeControl = details.tag === "input" && nativeTypes.has(details.type);
-    validateEditableElement(details);
-    if (isNativeControl) {
+    const field = action.field!; // the point was resolved with `editable`
+    if (field.kind === "native") {
         const valid = await runOnLocator<boolean>(action.cdp, locator, "action", nth, `
             const type = this.type;
             const probe = document.createElement('input'); probe.type = type; probe.value = ${JSON.stringify(text)};
@@ -94,12 +63,11 @@ async function fillResolvedElement(
             this.dispatchEvent(new Event('change', { bubbles: true }));
             return true;
         `);
-        if (!valid) throw new Error(`Invalid value for <input type="${details.type}">.`);
+        if (!valid) throw new Error(`Invalid value for <input type="${field.type}">.`);
         if (options.submit) await pressKey(action.cdp, "Enter", { sessionId: action.sessionId });
         return;
     }
-    const kind = details.contentEditable ? "contenteditable" : "form";
-    await selectEditableContent(action.cdp, locator, nth, action.sessionId, kind);
+    await selectEditableContent(action.cdp, locator, nth, action.sessionId, field.kind);
     if (!text) {
         await pressKey(action.cdp, "Delete", { sessionId: action.sessionId });
     } else if (options.slowly) {
@@ -127,11 +95,12 @@ export async function typeTextInto(
             slowly: options.slowly, submit: options.submit, synthetic: true });
         return;
     }
-    const action = await resolveActionablePoint(target, locator, options);
-    const details = await getEditableElementDetails(action, locator, options.nth);
-    validateEditableElement(details);
-    await inputRouteState.withoutHeldModifiers(action.cdp, () => clickElement(target, locator, { ...options, checkClick: false }));
-    await fillResolvedElement(action, locator, text, options, details);
+    const timeout = clampAutomationTimeout("action", options.timeout ?? AUTOMATION_TIMEOUTS.action.defaultMs);
+    const deadline = Date.now() + timeout;
+    await clickToFocus(target, locator, { ...options, editable: true }, async (action) => {
+        await waitUntilEditable(action, locator, options, deadline, timeout);
+        await fillResolvedElement(action, locator, text, options);
+    });
 }
 
 export async function selectOption(
@@ -160,7 +129,6 @@ export async function selectOption(
     if (!selected) throw new Error("Select failed.");
 }
 
-/** Agents often pass the locator first (`pressKey({ ref }, "Enter")`); say how to call it. */
 /** Fill named fields in order, stopping at and naming the first failure. */
 export async function fillForm(target: IAutomationTarget & ISyntheticInputHost, fields: FillFormField[]): Promise<void> {
     if (!Array.isArray(fields)) throw new Error("fillForm expects an array of fields.");
@@ -245,4 +213,3 @@ export async function clearElement(target: IAutomationTarget & ISyntheticInputHo
     await typeTextInto(target, locator, "", options);
 }
 
-/** Evaluate an expression in the selected target tab. */

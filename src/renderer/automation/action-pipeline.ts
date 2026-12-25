@@ -1,6 +1,8 @@
 import { forceHover } from "./hover-pseudo-state";
 import { isTransientLocatorError } from "./context-loss";
-import { recheckHitTarget, resolveActionablePoint } from "./locator";
+import { recheckHitTarget, resolveActionablePoint, runOnLocator } from "./locator";
+import { NATIVE_INPUT_TYPES, TEXT_INPUT_TYPES } from "./page-scripts";
+import { AUTOMATION_POLL_INTERVAL_MS } from "../../shared/automation-timeouts";
 import { PRE_PRESS_RECHECK_ROUNDS, waitForTargetFrame } from "./lost-click";
 import { dispatchMouseEvent } from "./pointer-actions";
 import type { ActionablePoint, ElementLocator, HitTargetRecheck, MouseActionOptions } from "./locator";
@@ -25,6 +27,37 @@ export interface IActOptions extends MouseActionOptions {
     checkable?: { checked: boolean };
     /** Give up on a box that is never stable after this long and take it as it is. */
     stableWaitMs?: number;
+    /** The step types text: the point carries `field`. */
+    editable?: boolean;
+}
+
+/** The inputs that `readonly` applies to. */
+const READONLY_INPUT_TYPES = [...TEXT_INPUT_TYPES, ...NATIVE_INPUT_TYPES.filter(type => type !== "color" && type !== "range")];
+
+/**
+ * Wait while the field is read-only, until `deadline` of the whole action. A step calls it after the focus click,
+ * which can unlock a field; only this read is repeated.
+ */
+export async function waitUntilEditable(
+    action: ActionablePoint, locator: ElementLocator, options: MouseActionOptions, deadline: number, timeout: number,
+): Promise<void> {
+    const body = `return this.readOnly === true && (this.localName === 'textarea'
+        || (this.localName === 'input' && ${JSON.stringify(READONLY_INPUT_TYPES)}.includes(this.type)));`;
+    for (;;) {
+        let failure: unknown;
+        try {
+            if (!await runOnLocator<boolean>(action.cdp, locator, "action", options.nth, body)) return;
+            if (options.force) throw new Error("Element is read-only.");
+        } catch (error: unknown) {
+            if (!isTransientLocatorError(error)) throw error;
+            failure = error;
+        }
+        if (Date.now() >= deadline) {
+            if (failure !== undefined) throw failure;
+            throw new Error(`Timed out after ${timeout} ms: Element is read-only.`);
+        }
+        await new Promise(resolve => setTimeout(resolve, AUTOMATION_POLL_INTERVAL_MS));
+    }
 }
 
 /**

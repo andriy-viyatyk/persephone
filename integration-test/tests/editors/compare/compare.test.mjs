@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
+import { git as runGit } from "../../helpers/git.mjs";
 
 async function openTextPage(ctx, fixtureFolder, filename, content) {
     const filePath = ctx.fixture(`${fixtureFolder}/${filename}`);
@@ -167,11 +167,11 @@ export default [
             rmSync(repository, { recursive: true, force: true });
             mkdirSync(repository, { recursive: true });
             await ctx.app.fs.write(filePath, initial);
-            execFileSync("git", ["init", "--quiet"], { cwd: repository, stdio: "ignore" });
-            execFileSync("git", ["config", "user.name", "Persephone UI Test"], { cwd: repository, stdio: "ignore" });
-            execFileSync("git", ["config", "user.email", "uitest@example.invalid"], { cwd: repository, stdio: "ignore" });
-            execFileSync("git", ["add", "notes.txt"], { cwd: repository, stdio: "ignore" });
-            execFileSync("git", ["commit", "--quiet", "-m", "initial"], { cwd: repository, stdio: "ignore" });
+            runGit(["init", "--quiet"], { cwd: repository });
+            runGit(["config", "user.name", "Persephone UI Test"], { cwd: repository });
+            runGit(["config", "user.email", "uitest@example.invalid"], { cwd: repository });
+            runGit(["add", "notes.txt"], { cwd: repository });
+            runGit(["commit", "--quiet", "-m", "initial"], { cwd: repository });
             await ctx.app.fs.write(filePath, changed);
 
             if (!previousGitEnabled) await ctx.app.settings.set("git.enabled", true);

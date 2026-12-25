@@ -134,14 +134,14 @@ const data = await app.ui.showProgress(
 const result = await app.ui.showProgress(longRunningOperation());
 ```
 
-### createProgress(label?) → `IProgressHandle`
+### createProgress(label?) → `Promise<IProgressHandle>`
 
 Create a reusable progress handle for multi-step workflows. The handle has an updatable `.label` property and a `.show(promise)` method.
 
 Returns `{ label: string, show(promise): Promise<T> }`.
 
 ```javascript
-const progress = app.ui.createProgress("Step 1 of 3...");
+const progress = await app.ui.createProgress("Step 1 of 3...");
 await progress.show(stepOne());
 
 progress.label = "Step 2 of 3...";
@@ -163,12 +163,12 @@ app.ui.notifyProgress("Syncing files...");
 app.ui.notifyProgress("Uploading...", 5000);
 ```
 
-### addScreenLock() → `{ release() }`
+### addScreenLock() → `Promise<{ release() }>`
 
 Manually lock the screen with an overlay (no spinner). Returns a handle with a `release()` method to remove the lock. Useful when you need to prevent user interaction during a sequence of operations that aren't wrapped in a single promise.
 
 ```javascript
-const lock = app.ui.addScreenLock();
+const lock = await app.ui.addScreenLock();
 try {
     await doSomething();
     await doSomethingElse();

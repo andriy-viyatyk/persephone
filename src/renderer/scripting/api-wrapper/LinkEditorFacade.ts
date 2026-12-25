@@ -1,4 +1,5 @@
 import { EditorFacadeBase } from "./EditorFacadeBase";
+import type { ILinkEditor } from "../../api/types/link-editor";
 import type { LinkEditor } from "../../editors/link-editor";
 import type { LinkItem } from "../../editors/link-editor/linkTypes";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
@@ -23,8 +24,8 @@ const LINK_EDITOR_HELP = "";
  * - `href` is exposed as `url`, `pinned` is computed from state
  * - Delete operations skip confirmation dialogs
  */
-export class LinkEditorFacade extends EditorFacadeBase<LinkEditor> implements IAiVisible {
-    constructor(private readonly editor: LinkEditor, readonly id: string, readonly name: string) { super(id, name); this.setEditor(editor); }
+export class LinkEditorFacade extends EditorFacadeBase<LinkEditor> implements IAiVisible, ILinkEditor {
+    constructor(private readonly editor: LinkEditor, readonly id: "link-view", readonly name: string) { super(id, name); this.setEditor(editor); }
 
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({

@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { closePage } from "../../editors/helpers.mjs";
 import { test } from "../../../lib/context.mjs";
+import { git as runGit } from "../../helpers/git.mjs";
 
 const INITIAL_NOTES = "initial notes\n";
 const COMMITTED_NOTES = "committed update notes\n";
@@ -13,21 +13,21 @@ async function buildRepository(ctx, caseName) {
     rmSync(repository, { recursive: true, force: true });
     mkdirSync(repository, { recursive: true });
 
-    execFileSync("git", ["init", "--quiet"], { cwd: repository, stdio: "ignore" });
-    execFileSync("git", ["config", "user.name", "Persephone UI Test"], { cwd: repository, stdio: "ignore" });
-    execFileSync("git", ["config", "user.email", "uitest@example.invalid"], { cwd: repository, stdio: "ignore" });
+    runGit(["init", "--quiet"], { cwd: repository });
+    runGit(["config", "user.name", "Persephone UI Test"], { cwd: repository });
+    runGit(["config", "user.email", "uitest@example.invalid"], { cwd: repository });
 
     await ctx.app.fs.write(path.join(repository, "notes.txt"), INITIAL_NOTES);
-    execFileSync("git", ["add", "notes.txt"], { cwd: repository, stdio: "ignore" });
-    execFileSync("git", ["commit", "--quiet", "-m", "initial"], { cwd: repository, stdio: "ignore" });
+    runGit(["add", "notes.txt"], { cwd: repository });
+    runGit(["commit", "--quiet", "-m", "initial"], { cwd: repository });
 
     await ctx.app.fs.write(path.join(repository, "history.txt"), "history entry\n");
-    execFileSync("git", ["add", "history.txt"], { cwd: repository, stdio: "ignore" });
-    execFileSync("git", ["commit", "--quiet", "-m", "add second file"], { cwd: repository, stdio: "ignore" });
+    runGit(["add", "history.txt"], { cwd: repository });
+    runGit(["commit", "--quiet", "-m", "add second file"], { cwd: repository });
 
     await ctx.app.fs.write(path.join(repository, "notes.txt"), COMMITTED_NOTES);
-    execFileSync("git", ["add", "notes.txt"], { cwd: repository, stdio: "ignore" });
-    execFileSync("git", ["commit", "--quiet", "-m", "update notes"], { cwd: repository, stdio: "ignore" });
+    runGit(["add", "notes.txt"], { cwd: repository });
+    runGit(["commit", "--quiet", "-m", "update notes"], { cwd: repository });
     await ctx.app.fs.write(path.join(repository, "notes.txt"), WORKING_NOTES);
 
     return repository;
@@ -148,7 +148,7 @@ export default [
             expectColumns(shown.columns);
 
             // A merged side branch needs a wider graph: the columns are set again on the live grid.
-            const git = (...args) => execFileSync("git", args, { cwd: repository, stdio: "ignore" });
+            const git = (...args) => runGit(args, { cwd: repository });
             git("stash", "--quiet");
             git("checkout", "--quiet", "-b", "side", "HEAD~1");
             git("commit", "--quiet", "--allow-empty", "-m", "side commit");

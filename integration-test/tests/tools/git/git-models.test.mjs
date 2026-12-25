@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
+import { git as runGit } from "../../helpers/git.mjs";
 import {
     createRepository, fillCommit, gitIn, openCommitDialog, pressCommit, waitForToast, withGitTree, writeIn,
 } from "./helpers.mjs";
@@ -46,7 +46,7 @@ function importHistory(repository, count, tagged) {
         if (number > 1) stream += `from :${number - 1}\n`;
     }
     stream += `reset refs/tags/t${tagged}\nfrom :${tagged}\n`;
-    execFileSync("git", ["fast-import", "--quiet"], { cwd: repository, input: stream, stdio: ["pipe", "ignore", "pipe"] });
+    runGit(["fast-import", "--quiet"], { cwd: repository, input: stream, stdio: ["pipe", "ignore", "pipe"] });
     gitIn(repository)("reset", "--quiet", "--hard");
 }
 

@@ -36,3 +36,5 @@ The UI test runner: test host, test mode, runner protocol and the suite wrapper.
 | File sequencing, runnable selection, file page ownership, afterAll cleanup, and environment stops | `/src/test-host/test-file-run.ts` |
 | Attempt aggregation, expected-failure/flaky classification, and result construction | `/src/test-host/test-result.ts` |
 | Test-window owner (selects/creates the run window, including named windows, scopes app paths, and validates its live identity) | `/src/test-host/test-window.ts` |
+| "The app under test exited": requests race the process exit; an exit the launcher asked for is not a crash | `/src/test-host/app-exit.ts` |
+| The rule of `last-failed.json` (which saved failures stay), for the product runner and the suite wrapper | `/src/shared/test-saved-failures.ts` |

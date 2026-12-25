@@ -76,10 +76,9 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
     protected readonly displayName = "Log View";
 
     // LogView-specific private fields (verbatim from today's LogViewModel):
-    private pendingDialogs = new Map<string, { resolve: (result: LogEntry) => void }>();
+    private pendingDialogs = new Map<string, { type: string; resolve: (result: LogEntry) => void }>();
     private readonly document = new JsonlLogDocument();
     private heightCache = new Map<string, number>();
-    private dirtyIndices = new Set<number>();
 
     constructor(
         state: TComponentState<LogViewEditorState>,
@@ -97,9 +96,9 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
     adoptHost(host: TextFileModel): void {
         super.adoptHost(host);
 
-        // LV4 + LV6 — re-parse incrementally on external content changes; the
-        // base's echo guard protects against the editor's own self-writes.
-        this.subscribeHostContent((content) => this.loadContentIncremental(content));
+        // LV4 + LV6 — read external content changes; the base's echo guard
+        // protects against the editor's own self-writes.
+        this.subscribeHostContent((content) => this.applyText(content));
 
         // HS1 — seed `showTimestamps` from host slot (sync, no flicker) and
         // mirror changes back. `itemsState` is intentionally NOT seeded — it's
@@ -121,92 +120,86 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
 
     protected onHostAttached(host: TextFileModel): void {
         // Initial parse against the adopted host content (switch/restore/open paths).
-        this.loadContent(host.state.get().content ?? "");
+        this.applyText(host.state.get().content ?? "");
     }
 
-    // ── JSONL parse (verbatim from today's LogViewModel) ────────────────
+    // ── Text in ─────────────────────────────────────────────────────────
 
-    /** Full parse of JSONL content. Used on initial load and when incremental fails. */
-    loadContent(content: string): void {
-        const { error } = this.document.parse(content);
+    /** The one place that reads a change of the text. */
+    private applyText(content: string): void {
+        const result = this.document.sync(content);
+        if (result.kind === "same") return;
+        const count = this.document.entryCount;
         this.state.update((s) => {
-            s.renderChange = "all";
-            s.entriesVersion += 1;
-            s.entryCount = this.document.entryCount;
-            s.error = error;
+            if (result.kind === "full") {
+                s.renderChange = "all";
+                s.entriesVersion += 1;
+            } else if (result.from < count) {
+                s.renderChange = { from: result.from, to: count };
+                s.entriesVersion += 1;
+            }
+            s.entryCount = count;
+            s.error = result.error;
         });
+        if (result.kind === "full") this.settlePendingDialogs(result.error);
     }
 
     /**
-     * Incremental parse: if only new lines were appended, parse only those.
-     * Falls back to full parse if existing lines changed.
+     * Read the host text before an entry changes, so a line that somebody else changed is never
+     * written over. `false` when the text cannot be written: the change then stays in memory.
      */
-    private loadContentIncremental(content: string): void {
-        const result = this.document.appendIncremental(content);
-        if (result.kind === "full") {
-            this.state.update((s) => {
-                s.renderChange = "all";
-                s.entriesVersion += 1;
-                s.entryCount = this.document.entryCount;
-                s.error = result.error;
-            });
-            return;
-        }
-        if (result.newEntries.length > 0) {
-            this.state.update((s) => {
-                s.renderChange = { from: result.firstNewEntry, to: this.document.entryCount };
-                s.entriesVersion += 1;
-                s.entryCount = this.document.entryCount;
-                if (result.error) s.error = result.error;
-            });
-        } else if (result.error) {
-            this.state.update((s) => {
-                s.error = result.error;
-            });
+    private takeHostText(): boolean {
+        const host = this.documentHost;
+        if (!host || host.encrypted || host.loadError) return false;
+        this.applyText(host.state.get().content ?? "");
+        return true;
+    }
+
+    /** End the dialog promises that a new text answered or removed. */
+    private settlePendingDialogs(error: string | undefined): void {
+        // Locked: the entries are not gone.
+        if (this.documentHost?.encrypted) return;
+        for (const [id, pending] of this.pendingDialogs) {
+            const entry = this.document.findByType(id, pending.type);
+            if (entry?.button !== undefined) pending.resolve(entry);
+            // With a broken line the entry may only be unreadable for now.
+            else if (!entry && !error) pending.resolve(this.cancelled(id));
+            else continue;
+            this.pendingDialogs.delete(id);
         }
     }
 
-    // ── Content serialization ───────────────────────────────────────────
-
-    /** Append a single entry as a JSONL line to host content. */
-    private appendToContent(entry: LogEntry): void {
-        const host = this.documentHost;
-        if (!host) return;
-        const currentContent = host.state.get().content;
-        this.writeToHost(this.document.serializeAppend(currentContent ?? "", entry));
+    /** The result of a canceled dialog: `button` is undefined. */
+    private cancelled(id: string): LogEntry {
+        return { type: "", id, timestamp: 0 };
     }
 
-    /** Re-serialize a single entry's line in the host content. */
-    private updateEntryInContent(entry: LogEntry): void {
-        const host = this.documentHost;
-        if (!host) return;
-        const content = host.state.get().content;
-        const lines = content.split("\n");
-        if (this.document.serializeEntry(entry.id, entry, lines)) {
-            this.writeToHost(lines.join("\n"));
-        }
+    private cancelPendingDialogs(): void {
+        for (const [id, { resolve }] of this.pendingDialogs) resolve(this.cancelled(id));
+        this.pendingDialogs.clear();
+    }
+
+    // ── Text out ────────────────────────────────────────────────────────
+
+    /** Write the line of one entry. */
+    private writeEntry(index: number, writable: boolean): void {
+        if (!writable) return;
+        const next = this.document.writeLines([index]);
+        if (next !== undefined) this.writeToHost(next);
     }
 
     /** Debounced flush of dirty entries to JSONL content. */
     private flushDirtyDebounced = debounce(() => this.flushDirty(), 300);
 
     protected override flushPendingEdits(): void {
-        // A locked document rejects the write, so keep the entries dirty.
-        if (!this.documentHost?.encrypted) this.flushDirty();
+        this.flushDirty();
     }
 
     private flushDirty(): void {
-        const host = this.documentHost;
-        if (!host) return;
-        if (this.dirtyIndices.size === 0) return;
-        const content = host.state.get().content;
-        const lines = content.split("\n");
-        const changed = this.document.serializeDirtyEntries(this.dirtyIndices, lines);
-        this.dirtyIndices.clear();
-
-        if (changed) {
-            this.writeToHost(lines.join("\n"));
-        }
+        // A text that cannot be written keeps the entries dirty.
+        if (!this.document.hasDirty || !this.takeHostText()) return;
+        const next = this.document.writeDirty();
+        if (next !== undefined) this.writeToHost(next);
     }
 
     // ── Entry mutators (public API preserved verbatim per LV9 / MI6) ────
@@ -214,6 +207,7 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
     /** Add a log entry and append it to the host content.
      *  If `fields.id` matches an existing entry, updates it in-place (upsert). */
     addEntry(type: string, fields: StyledText | Record<string, unknown>): LogEntry {
+        const writable = this.takeHostText();
         const fieldsObj = typeof fields === "object" && fields !== null && !Array.isArray(fields)
             ? (fields as Record<string, unknown>)
             : null;
@@ -225,14 +219,14 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
             const existingIndex = this.document.getEntryIndexById(id);
             if (existingIndex >= 0) {
                 const existing = this.document.getEntryAt(existingIndex)!;
-                this.document.replaceEntry(existingIndex, { ...existing, ...fieldsObj, type, id });
+                const updatedEntry: LogEntry = { ...existing, ...fieldsObj, type, id };
+                this.document.replaceEntry(existingIndex, updatedEntry);
+                this.writeEntry(existingIndex, writable);
+                this.heightCache.delete(id);
                 this.state.update((s) => {
                     s.renderChange = [existingIndex];
                     s.entriesVersion += 1;
                 });
-                const updatedEntry = this.document.getEntryAt(existingIndex)!;
-                this.updateEntryInContent(updatedEntry);
-                this.heightCache.delete(id);
                 return updatedEntry;
             }
         }
@@ -244,14 +238,13 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
             : { type, id, text: fields as StyledText, timestamp: Date.now() };
 
         const firstNewEntry = this.document.entryCount;
-        this.document.appendEntry(entry);
+        if (writable) this.writeToHost(this.document.append(entry));
+        else this.document.appendDetached(entry);
         this.state.update((s) => {
             s.renderChange = { from: firstNewEntry, to: this.document.entryCount };
             s.entriesVersion += 1;
             s.entryCount = this.document.entryCount;
         });
-
-        this.appendToContent(entry);
         return entry;
     }
 
@@ -264,7 +257,7 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
         // LV5 — replaces today's forceScrollVersion bump.
         this.queue.send({ type: "scrollToBottom" });
         const promise = new Promise<LogEntry>((resolve) => {
-            this.pendingDialogs.set(entry.id, { resolve });
+            this.pendingDialogs.set(entry.id, { type, resolve });
         });
         return { entry, promise };
     }
@@ -282,26 +275,23 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
 
     /** Resolve a pending dialog with its stable id and displayed answer label. */
     resolveDialog(id: string, button: string, buttonLabel = button): void {
-        const entry = this.document.getEntryById(id);
+        const writable = this.takeHostText();
+        const index = this.document.findDialogIndex(id);
+        const entry = this.document.getEntryAt(index);
         if (entry) {
             entry.button = button;
             entry.buttonLabel = buttonLabel;
             this.options.reportDialogAnswered(this.page?.id, entry.id, button);
-            const index = this.document.getEntryIndexById(id);
+            this.writeEntry(index, writable);
             this.state.update((s) => {
                 s.renderChange = [index];
                 s.entriesVersion += 1;
             });
         }
 
-        const updatedEntry = this.document.getEntryById(id);
-        if (updatedEntry) {
-            this.updateEntryInContent(updatedEntry);
-        }
-
         const pending = this.pendingDialogs.get(id);
         if (pending) {
-            pending.resolve(updatedEntry);
+            pending.resolve(entry ?? this.cancelled(id));
             this.pendingDialogs.delete(id);
         }
     }
@@ -310,34 +300,35 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
      *  the host-subscription race that would overwrite in-memory styled data
      *  with stale JSONL content. */
     updateEntryText(id: string, text: StyledText): void {
+        const writable = this.takeHostText();
         const index = this.document.getEntryIndexById(id);
         if (index < 0) return;
 
         this.document.replaceEntry(index, { ...this.document.getEntryAt(index)!, text });
+        this.writeEntry(index, writable);
         this.state.update((s) => {
             s.renderChange = [index];
             s.entriesVersion += 1;
         });
-
-        const updatedEntry = this.document.getEntryAt(index);
-        if (updatedEntry) {
-            this.updateEntryInContent(updatedEntry);
-        }
     }
 
     /** Update entry at index via updater. Marks dirty for debounced JSONL serialization. */
     updateEntryAt(index: number, updater: (draft: LogEntry) => void): void {
-        updater(this.document.getEntryAt(index)!);
+        this.takeHostText();
+        const entry = this.document.getEntryAt(index);
+        if (!entry) return;
+        updater(entry);
+        this.document.markDirty(index);
         this.state.update((s) => {
             s.renderChange = [index];
             s.entriesVersion += 1;
         });
-        this.dirtyIndices.add(index);
         this.flushDirtyDebounced();
     }
 
     /** Update an entry by ID. Finds the entry and delegates to updateEntryAt. */
     updateEntryById(id: string, updater: (draft: LogEntry) => void): void {
+        this.takeHostText();
         const index = this.document.getEntryIndexById(id);
         if (index >= 0) {
             this.updateEntryAt(index, updater);
@@ -346,11 +337,7 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
 
     /** Remove all entries. */
     clear = (): void => {
-        // Cancel all pending dialogs (button: undefined = canceled)
-        for (const [id, { resolve }] of this.pendingDialogs.entries()) {
-            resolve({ type: "", id, timestamp: 0 });
-        }
-        this.pendingDialogs.clear();
+        this.cancelPendingDialogs();
 
         this.document.reset();
 
@@ -431,11 +418,8 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
     async dispose(): Promise<void> {
         // LV7 — cancel pending dialogs (sentinel resolve; preserved from
         // today's onDispose). Fires for BOTH page-close AND switch-out.
-        for (const [id, { resolve }] of this.pendingDialogs.entries()) {
-            resolve({ type: "", id, timestamp: 0 });
-        }
-        this.pendingDialogs.clear();
-        this.dirtyIndices.clear();
+        this.cancelPendingDialogs();
+        this.document.clearDirty();
 
         await super.dispose();
     }

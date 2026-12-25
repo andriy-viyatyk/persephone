@@ -15,7 +15,7 @@ Script execution, script wrappers and facades, `call` nodes and the script type 
 | Renderer alert watcher (mount-time subscription that forwards each new error/warning toast into the AiVision event log) | `/src/renderer/scripting/ai-vision/alert-watch.ts` |
 | Renderer MCP call attention (blocking surfaces and inline Log View dialog notices) | `/src/renderer/scripting/ai-vision/attention.ts` |
 | Shared browser-like AiVision members (common automation descriptor for browser, board, and app-window hosts) | `/src/renderer/scripting/ai-vision/browser-automation-members.ts` |
-| Programmatic call result-size policy (unbounded defaults for `app.call()` and board `persephone.call()`; explicit bounds remain honored) | `/src/renderer/scripting/ai-vision/call-limits.ts`, `/src/shared/ai-vision-call-limits.ts` |
+| Programmatic call result-size policy (unbounded defaults for `app.call()` and board `persephone.call()`; explicit bounds remain honored) | `/src/shared/ai-vision-call-limits.ts` |
 | Page content-pipe AiVision status node (`stages` and `summary`) | `/src/renderer/scripting/ai-vision/content-pipe.ts` |
 | Renderer dialog AiVision adapters (safe fields, button actions, cancellation, password privacy) | `/src/renderer/scripting/ai-vision/dialogs/` |
 | Trust-dialog agent guidance (permission lines and when an agent may accept a board it is building) | `/src/renderer/scripting/ai-vision/dialogs/trust-board.ts` |
@@ -36,6 +36,9 @@ Script execution, script wrappers and facades, `call` nodes and the script type 
 | Page compare-mode AiVision node (active pairs, enter/exit actions, and page-scoped compare controls) | `/src/renderer/scripting/ai-vision/page-compare.ts` |
 | Page editor-switches AiVision node (current editor, toolbar-identical options, verified switching, and switch control elements) | `/src/renderer/scripting/ai-vision/page-editor-switches.ts` |
 | Sidebar panels AiVision node `page.panels`: live panels, bare ids, width, Explorer expand and collapse | `/src/renderer/scripting/ai-vision/page-panels.ts` |
+| Sidebar panel nodes, one class per panel kind, with their records and element tables | `/src/renderer/scripting/ai-vision/panels/` |
+| Real `elements` / `highlight` members: the helpers and the page-node base | `/src/renderer/scripting/ai-vision/element-highlights.ts`, `/src/renderer/scripting/api-wrapper/ElementEditorFacade.ts` |
+| Who may use a private page: the one rule behind `Page.restricted()` and the members a script reads directly | `/src/renderer/scripting/page-caller-access.ts` |
 | Pending `call` results (run ids, result/dialog/time race, expiry, `script.result`) | `/src/renderer/scripting/ai-vision/pending-calls.ts` |
 | Remote `.app` call timeout and agent-visible timeout errors shared by the browser and board facades | `/src/renderer/scripting/ai-vision/remote-app-call.ts` |
 | Agent `app.window` view (guarded `screen` for agent callers) | `/src/renderer/scripting/api-wrapper/AgentWindowView.ts` |
@@ -67,6 +70,8 @@ Script execution, script wrappers and facades, `call` nodes and the script type 
 | Script globals and generated execution prefixes | `/src/renderer/scripting/script-globals.ts` |
 | Script origin predicates (`isAgentCaller`, `originOpensAgentPages`, `scriptRunOrigin`) | `/src/renderer/scripting/script-origin.ts` |
 | A script's `ui`: lazy facade, Log View page, console forwarding | `/src/renderer/scripting/script-ui.ts` |
+| A script's `console`: native, captured for agent runs, forwarded to the Log View | `/src/renderer/scripting/script-console.ts` |
+| How a script value becomes text (results, console arguments, main-process script logs) | `/src/shared/script-values.ts` |
 | A script's `app.ui`: what it raises names the script's page; agents get private toasts without text | `/src/renderer/scripting/api-wrapper/ScriptUiView.ts` |
 | Script library preparation and cache invalidation (re-required modules are removed from both `require.cache` and their parent's `children`) | `/src/renderer/scripting/ScriptLibrary.ts`, `/src/renderer/scripting/library-require.ts`, `/src/renderer/scripting/ScriptContext.ts` |
 | Script execution orchestration and unhandled-rejection window | `/src/renderer/scripting/ScriptRunner.ts` |

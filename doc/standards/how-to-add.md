@@ -141,9 +141,9 @@ Example: `shell.openTerminalHere`
 Example: `setAnnotationTool` of `image-view`
 
 1. The editor model owns the behavior.
-2. `renderer/scripting/api-wrapper/<Name>EditorFacade.ts`: forward to the model.
+2. `renderer/scripting/api-wrapper/<Name>EditorFacade.ts`: a real getter or method that forwards to the model, not `provide`. On a private page, a member that reads it asks `page-caller-access.ts` first. **SILENT.**
 3. Same file: descriptor row. Missing row: lint.
-4. `renderer/api/types/<name>-editor.d.ts`: the member, then commit the `assets/editor-types/` copy. **SILENT.**
+4. `renderer/api/types/<name>-editor.d.ts`: the member. Missing for a visible row: lint. Commit the `assets/editor-types/` copy. **SILENT.**
 5. Waits or secrets (`browser`, `board`, `screen`): `CALL_MEMBER_POLICY` in `shared/ai-vision-call-policy.ts`, and `callWaitPolicy` or `callSensitivePolicy` on the row. **SILENT if both are missing;** one alone: lint.
 6. `assets/guides/scripting/api/page-editor-facades.md`. **SILENT.**
 7. A new facade: see [An editor](#an-editor).

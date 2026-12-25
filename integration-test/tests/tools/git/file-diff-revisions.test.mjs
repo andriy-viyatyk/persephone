@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
+import { git as runGit } from "../../helpers/git.mjs";
 
 const INITIAL = "initial text\n";
 const SECOND = "second text\n";
@@ -33,7 +33,7 @@ async function staysFor(read, check, ms = 500) {
 async function withDiffPage(ctx, name, body) {
     const repository = ctx.fixture(`us-2469/${name}`);
     const filePath = path.join(repository, "notes.txt");
-    const git = (...args) => execFileSync("git", args, { cwd: repository, encoding: "utf8" });
+    const git = (...args) => runGit(args, { cwd: repository });
     const previousGitEnabled = await ctx.app.settings.get("git.enabled");
     let page;
     try {

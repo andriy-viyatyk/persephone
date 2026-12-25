@@ -1,28 +1,38 @@
 import { errMessage } from "../../../shared/utils";
-import { tryParseJson } from "../../core/utils/parse-utils";
+import { isDialogEntry } from "./log-entry-types";
 import type { LogEntry } from "./logTypes";
 
-export interface LogDocumentParseResult {
-    readonly error: string | undefined;
-}
+export type LogSync =
+    | { readonly kind: "same" }
+    | { readonly kind: "full"; readonly error?: string }
+    | { readonly kind: "appended"; readonly from: number; readonly error?: string };
 
-export type LogDocumentIncrementalResult =
-    | { readonly kind: "full"; readonly error: string | undefined }
-    | {
-        readonly kind: "incremental";
-        readonly firstNewEntry: number;
-        readonly newEntries: readonly LogEntry[];
-        readonly error: string | undefined;
-    };
+/** An entry that is only in memory: the text could not take it. */
+const NOT_IN_TEXT = -1;
 
-/** Owns parsed Log View entries and their JSONL line and ID bookkeeping. */
+/**
+ * Owns the JSONL text that the entries stand for, the line position of each entry,
+ * and the entries that are changed but not written yet.
+ */
 export class JsonlLogDocument {
+    private text = "";
     private entries: LogEntry[] = [];
-    private lastLineCount = 0;
+    /** Start of the line of each entry in `text`. */
+    private offsets: number[] = [];
+    private readonly dirty = new Set<number>();
+    private error: string | undefined;
+    /** Number of `\n` in `text`. */
+    private lineCount = 0;
+    private endsWithNewline = false;
+    private eol: "\n" | "\r\n" = "\n";
     private nextId = 1;
 
     get entryCount(): number {
         return this.entries.length;
+    }
+
+    get hasDirty(): boolean {
+        return this.dirty.size > 0;
     }
 
     getEntries(): readonly LogEntry[] {
@@ -33,111 +43,141 @@ export class JsonlLogDocument {
         return this.entries[index];
     }
 
-    getEntryById(id: string): LogEntry | undefined {
-        return this.entries.find((entry) => entry.id === id);
-    }
-
+    /** The last entry with the id wins: a program that starts again repeats its ids. */
     getEntryIndexById(id: string): number {
-        return this.entries.findIndex((entry) => entry.id === id);
+        return this.findLastIndex((entry) => entry.id === id);
     }
 
-    appendEntry(entry: LogEntry): void {
-        this.entries.push(entry);
+    getEntryById(id: string): LogEntry | undefined {
+        return this.entries[this.getEntryIndexById(id)];
     }
 
-    appendEntries(entries: readonly LogEntry[]): void {
-        this.entries.push(...entries);
+    /** The last unanswered dialog with the id, else the last entry with the id. */
+    findDialogIndex(id: string): number {
+        const pending = this.findLastIndex((entry) =>
+            entry.id === id && isDialogEntry(entry) && entry.button === undefined);
+        return pending >= 0 ? pending : this.getEntryIndexById(id);
+    }
+
+    findByType(id: string, type: string): LogEntry | undefined {
+        return this.entries[this.findLastIndex((entry) => entry.id === id && entry.type === type)];
     }
 
     replaceEntry(index: number, entry: LogEntry): void {
         this.entries[index] = entry;
     }
 
+    markDirty(index: number): void {
+        this.dirty.add(index);
+    }
+
+    clearDirty(): void {
+        this.dirty.clear();
+    }
+
     reset(): void {
+        this.text = "";
         this.entries = [];
-        this.lastLineCount = 0;
+        this.offsets = [];
+        this.dirty.clear();
+        this.error = undefined;
+        this.lineCount = 0;
+        this.endsWithNewline = false;
+        this.eol = "\n";
         this.nextId = 1;
     }
 
-    parse(content: string): LogDocumentParseResult {
-        const entries: LogEntry[] = [];
-        let error: string | undefined;
+    /** Take the new text. Only the added lines are parsed when the old text is unchanged. */
+    sync(content: string): LogSync {
+        if (content === this.text) return { kind: "same" };
 
-        if (content.trim()) {
-            const lines = content.split("\n");
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i].trim();
-                if (!line) continue;
-                try {
-                    const parsed = JSON.parse(line);
-                    if (typeof parsed === "object" && parsed !== null && parsed.type && parsed.id) {
-                        entries.push(parsed as LogEntry);
-                    } else {
-                        error = `Line ${i + 1}: not a valid log entry (missing type or id)`;
-                        break;
-                    }
-                } catch (e) {
-                    error = `Line ${i + 1}: ${errMessage(e)}`;
-                    break;
-                }
-            }
+        const oldLength = this.text.length;
+        const appended = oldLength > 0
+            && content.length > oldLength
+            && content.slice(0, oldLength) === this.text
+            && (this.endsWithNewline || content[oldLength] === "\n" || content.startsWith("\r\n", oldLength));
+
+        if (appended) {
+            const from = this.entries.length;
+            this.parse(content, oldLength);
+            return { kind: "appended", from, error: this.error };
         }
 
-        this.entries = entries;
-        this.nextId = 1;
-        for (const entry of entries) this.observeEntryId(entry.id);
-        this.lastLineCount = content.trim() ? content.split("\n").length : 0;
-        return { error };
+        const waiting = [...this.dirty].map((index) => (
+            { index, entry: this.entries[index], line: this.lineAt(index) }
+        ));
+        this.reset();
+        this.parse(content, 0);
+        // A changed entry stays only when its line is still the same. Else the text wins.
+        for (const { index, entry, line } of waiting) {
+            if (line === undefined || this.lineAt(index) !== line) continue;
+            this.entries[index] = entry;
+            this.dirty.add(index);
+        }
+        return { kind: "full", error: this.error };
     }
 
-    appendIncremental(content: string): LogDocumentIncrementalResult {
-        if (!content.trim()) {
-            return { kind: "full", error: this.parse(content).error };
+    /** Add the entry as a new last line. Returns the new text. */
+    append(entry: LogEntry): string {
+        // The stored flags are used: reading `text` here would flatten a large string.
+        const line = JSON.stringify(entry);
+        const previous = this.text;
+        let start = previous.length;
+        if (!previous) {
+            this.text = line;
+        } else if (this.endsWithNewline) {
+            this.text = previous + line + this.eol;
+            this.lineCount++;
+        } else {
+            start += this.eol.length;
+            this.text = previous + this.eol + line;
+            this.lineCount++;
         }
+        this.entries.push(entry);
+        this.offsets.push(start);
+        return this.text;
+    }
 
-        const lines = content.split("\n");
-        const newLineCount = lines.length;
-        const currentEntries = this.entries;
+    /** Add an entry to memory only, for a text that cannot be written. */
+    appendDetached(entry: LogEntry): void {
+        this.entries.push(entry);
+        this.offsets.push(NOT_IN_TEXT);
+    }
 
-        if (newLineCount < this.lastLineCount || currentEntries.length === 0) {
-            return { kind: "full", error: this.parse(content).error };
+    /** Write the lines of these entries. Returns the new text, or `undefined` when nothing changed. */
+    writeLines(indices: Iterable<number>): string | undefined {
+        const pieces: string[] = [];
+        const changes: { index: number; delta: number }[] = [];
+        let copied = 0;
+        const sorted = [...indices].sort((a, b) => a - b);
+        for (const index of sorted) {
+            const entry = this.entries[index];
+            const start = this.offsets[index];
+            if (!entry || start === NOT_IN_TEXT) continue;
+            const end = this.lineEnd(start);
+            const line = JSON.stringify(entry);
+            if (this.text.slice(start, end) === line) continue;
+            pieces.push(this.text.slice(copied, start), line);
+            copied = end;
+            changes.push({ index, delta: line.length - (end - start) });
         }
+        for (const index of sorted) this.dirty.delete(index);
+        if (changes.length === 0) return undefined;
 
-        const firstLine = lines[0].trim();
-        if (firstLine && currentEntries.length > 0) {
-            const firstParsed = tryParseJson<{ id?: string } | null>(firstLine, null);
-            if (!firstParsed || firstParsed.id !== currentEntries[0].id) {
-                return { kind: "full", error: this.parse(content).error };
-            }
+        pieces.push(this.text.slice(copied));
+        this.text = pieces.join("");
+
+        let shift = 0;
+        let passed = 0;
+        for (let i = changes[0].index + 1; i < this.offsets.length; i++) {
+            while (passed < changes.length && changes[passed].index < i) shift += changes[passed++].delta;
+            if (this.offsets[i] !== NOT_IN_TEXT) this.offsets[i] += shift;
         }
+        return this.text;
+    }
 
-        const newEntries: LogEntry[] = [];
-        let error: string | undefined;
-
-        for (let i = this.lastLineCount; i < newLineCount; i++) {
-            const line = lines[i].trim();
-            if (!line) continue;
-            try {
-                const parsed = JSON.parse(line);
-                if (typeof parsed === "object" && parsed !== null && parsed.type && parsed.id) {
-                    newEntries.push(parsed as LogEntry);
-                } else {
-                    error = `Line ${i + 1}: not a valid log entry (missing type or id)`;
-                    break;
-                }
-            } catch (e) {
-                error = `Line ${i + 1}: ${errMessage(e)}`;
-                break;
-            }
-        }
-
-        const firstNewEntry = this.entries.length;
-        if (newEntries.length > 0) {
-            for (const entry of newEntries) this.observeEntryId(entry.id);
-            this.appendEntries(newEntries);
-        }
-        this.lastLineCount = newLineCount;
-        return { kind: "incremental", firstNewEntry, newEntries, error };
+    writeDirty(): string | undefined {
+        return this.writeLines(this.dirty);
     }
 
     nextEntryId(): string {
@@ -151,45 +191,59 @@ export class JsonlLogDocument {
         }
     }
 
-    serializeAppend(content: string, entry: LogEntry): string {
-        const line = JSON.stringify(entry);
-        const newContent = content ? content + "\n" + line : line;
-        this.lastLineCount = newContent.split("\n").length;
-        return newContent;
-    }
-
-    serializeEntry(id: string, entry: LogEntry, lines: string[]): boolean {
+    /**
+     * Parse `content` from `from`, which is the end of the current text. A line that cannot be read
+     * is skipped; the first one gives the error.
+     */
+    private parse(content: string, from: number): void {
+        let position = from;
+        const lines = content.slice(from).split("\n");
         for (let i = 0; i < lines.length; i++) {
-            const trimmed = lines[i].trim();
-            if (!trimmed) continue;
-            const parsed = tryParseJson<{ id?: string } | null>(trimmed, null);
-            if (parsed?.id === id) {
-                lines[i] = JSON.stringify(entry);
-                return true;
+            const raw = lines[i];
+            const start = position;
+            position += raw.length + 1;
+            const number = this.lineCount + i + 1;
+            const line = raw.trim();
+            if (!line) continue;
+            try {
+                const parsed = JSON.parse(line);
+                if (typeof parsed === "object" && parsed !== null && parsed.type && parsed.id) {
+                    this.entries.push(parsed as LogEntry);
+                    this.offsets.push(start);
+                    this.observeEntryId(parsed.id);
+                } else {
+                    this.error ??= `Line ${number}: not a valid log entry (missing type or id)`;
+                }
+            } catch (e) {
+                this.error ??= `Line ${number}: ${errMessage(e)}`;
             }
         }
-        return false;
+
+        const firstNewline = from + lines[0].length;
+        if (this.lineCount === 0 && lines.length > 1) {
+            this.eol = content[firstNewline - 1] === "\r" ? "\r\n" : "\n";
+        }
+        this.lineCount += lines.length - 1;
+        this.endsWithNewline = content.endsWith("\n");
+        this.text = content;
     }
 
-    serializeDirtyEntries(indices: ReadonlySet<number>, lines: string[]): boolean {
-        let changed = false;
-        for (const idx of indices) {
-            const entry = this.entries[idx];
-            if (!entry) continue;
-            for (let i = 0; i < lines.length; i++) {
-                const trimmed = lines[i].trim();
-                if (!trimmed) continue;
-                const parsed = tryParseJson<{ id?: string } | null>(trimmed, null);
-                if (parsed?.id === entry.id) {
-                    const updated = JSON.stringify(entry);
-                    if (lines[i] !== updated) {
-                        lines[i] = updated;
-                        changed = true;
-                    }
-                    break;
-                }
-            }
+    private lineEnd(start: number): number {
+        const newline = this.text.indexOf("\n", start);
+        const end = newline < 0 ? this.text.length : newline;
+        return end > start && this.text[end - 1] === "\r" ? end - 1 : end;
+    }
+
+    private lineAt(index: number): string | undefined {
+        const start = this.offsets[index];
+        if (start === undefined || start === NOT_IN_TEXT) return undefined;
+        return this.text.slice(start, this.lineEnd(start));
+    }
+
+    private findLastIndex(matches: (entry: LogEntry) => boolean): number {
+        for (let i = this.entries.length - 1; i >= 0; i--) {
+            if (matches(this.entries[i])) return i;
         }
-        return changed;
+        return -1;
     }
 }

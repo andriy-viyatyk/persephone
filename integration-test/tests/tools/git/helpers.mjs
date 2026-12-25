@@ -1,15 +1,12 @@
-import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { closePage } from "../../editors/helpers.mjs";
+import { git } from "../../helpers/git.mjs";
 
 /** Shared steps for the working-copy Git tests. Repositories live below the test profile's work folder. */
 
-// The test's own git commands must not depend on the machine's global configuration.
-const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0" };
-
 export function gitIn(folder) {
-    return (...args) => execFileSync("git", args, { cwd: folder, env: GIT_ENV, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    return (...args) => git(args, { cwd: folder });
 }
 
 export function createRepository(ctx, folder) {

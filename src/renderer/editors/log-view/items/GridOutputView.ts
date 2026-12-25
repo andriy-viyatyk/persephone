@@ -7,7 +7,7 @@ import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { app } from "../../../api/app";
 import { guard } from "../../../core/utils/guard";
-import { getGridDataWithColumns, getRowKey, unlistedColumnCount } from "../../grid/utils/grid-utils";
+import { getGridDataWithColumns, getRowKey, registerRows, unlistedColumnCount } from "../../grid/utils/grid-utils";
 import type { GridColumn } from "../../grid/utils/grid-utils";
 import type { GridOutputEntry } from "../logTypes";
 import type { LogViewEditor } from "../LogViewEditor";
@@ -39,7 +39,10 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
     private readonly action: IconButtonView;
     private readonly unlisted = createTextElement("", { size: "sm", color: "light" });
     private readonly panel = createPanelElement({ name: "log-grid-output", direction: "column", position: "relative", border: true, rounded: "md", overflow: "hidden", width: "fit-content", maxWidth: "100%", revealChildrenOnHover: true });
-    private initialColumns: Column[] | undefined;
+    private columns: Column[] = [];
+    /** The entry's columns and the field names that `columns` was built from. */
+    private signature = "";
+    private unlistedCount = 0;
     private persistTimer: ReturnType<typeof setTimeout> | undefined;
     private pendingColumns: Column[] | undefined;
     private pendingEntryId: string | undefined;
@@ -49,9 +52,9 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
         super(props, document.createElement("div"));
         this.root.style.display = "contents";
         this.currentEntryId = props.entry.id;
-        this.initialColumns = this.getInitialColumns(props);
+        const source = this.syncColumns(props);
         this.header = new DialogHeaderView({ title: props.entry.title });
-        this.grid = new DataGridView(this.gridProps(props, this.initialColumns));
+        this.grid = new DataGridView(this.gridProps(source));
         this.action = new IconButtonView({ name: "log-grid-open-in-editor", hideUntilParentHover: true, size: "sm", icon: "open-link", title: t("logView.openInGridEditor"), onClick: this.handleOpenInGrid });
         const actions = createPanelElement({ name: "log-grid-hover-actions", position: "absolute", top: 4, right: 4, zIndex: 1 });
         actions.append(this.action.root);
@@ -69,11 +72,12 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
         if (props.entry.id !== this.currentEntryId) {
             this.flushColumns();
             this.currentEntryId = props.entry.id;
-            this.initialColumns = this.getInitialColumns(props);
+            this.signature = "";
         }
         this.header.update({ title: props.entry.title });
+        const source = this.syncColumns(props);
         this.grid.invalidatePushed();
-        this.grid.update(this.gridProps(props, this.initialColumns));
+        this.grid.update(this.gridProps(source));
     }
 
     protected onDispose(): void {
@@ -82,23 +86,36 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
         this.flushColumns();
     }
 
-    private getInitialColumns(props: GridOutputViewProps): Column[] {
-        const data = getGridDataWithColumns(props.entry.data, normalizeColumns(props.entry.columns));
-        const saved = props.model.getItemState(props.entry.id).columns as SavedColumn[] | undefined;
-        return mergeColumnsWithSaved(data.columns, saved);
-    }
-
-    private gridProps(props: GridOutputViewProps, initialColumns: Column[] | undefined): DataGridProps {
-        const data = getGridDataWithColumns(props.entry.data, normalizeColumns(props.entry.columns));
-        // With `columns` in the entry the user chose them; nothing is missing.
-        const count = props.entry.columns?.length ? 0 : unlistedColumnCount(props.entry.data);
-        this.unlisted.textContent = count ? t("editors.gridColumnsNotShown", { count }) : "";
-        this.unlisted.hidden = !count;
+    /** Rebuild the columns when the entry's columns or fields changed. Returns the rows to show. */
+    private syncColumns(props: GridOutputViewProps): unknown[] {
+        const data = props.entry.data as unknown;
+        const all: unknown[] = Array.isArray(data) ? data : data && typeof data === "object" ? [data] : [];
+        // Row keys are the row indices, also for rows that a script added.
+        registerRows(all);
         // av-grid cannot draw a row that is not an object; keep the same array when all are.
         const isObjectRow = (row: unknown) => !!row && typeof row === "object";
-        const rows = data.rows.every(isObjectRow) ? data.rows : data.rows.filter(isObjectRow);
+        const source = all.every(isObjectRow) ? all : all.filter(isObjectRow);
+
+        const fields = new Set<string>();
+        for (const row of source) for (const key of Object.keys(row as object)) fields.add(key);
+        const signature = JSON.stringify([props.entry.columns ?? null, [...fields].sort()]);
+        if (signature !== this.signature) {
+            this.signature = signature;
+            this.flushColumns();
+            const built = getGridDataWithColumns(data, normalizeColumns(props.entry.columns));
+            // With `columns` in the entry the user chose them; nothing is missing.
+            this.unlistedCount = props.entry.columns?.length ? 0 : unlistedColumnCount(built.rows);
+            this.columns = mergeColumnsWithSaved(built.columns, props.model.getItemState(props.entry.id).columns as SavedColumn[] | undefined);
+        }
+        return source;
+    }
+
+    private gridProps(rows: unknown[]): DataGridProps {
+        const count = this.unlistedCount;
+        this.unlisted.textContent = count ? t("editors.gridColumnsNotShown", { count }) : "";
+        this.unlisted.hidden = !count;
         return {
-            columns: initialColumns,
+            columns: this.columns,
             rows,
             getRowKey,
             onColumnsChange: this.handleColumnsChange,
@@ -108,7 +125,10 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
         };
     }
 
-    private readonly handleColumnsChange = (columns: Column[]): void => {
+    private readonly handleColumnsChange = (columns: Column[], source: "user" | "api"): void => {
+        // "api" is the echo of our own columns.
+        if (source !== "user") return;
+        this.columns = columns;
         this.pendingColumns = columns;
         this.pendingEntryId = this.props.entry.id;
         if (this.persistTimer !== undefined) clearTimeout(this.persistTimer);

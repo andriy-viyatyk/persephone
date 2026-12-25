@@ -9,6 +9,7 @@ import { isAutomationContextLoss } from "./context-loss";
 import { clearForcedHover } from "./hover-pseudo-state";
 import { inputRouteState, type HeldKey, type KeyInputRoute } from "./input-route-state";
 import { hasKeyOfItsOwn, keyDefinition, MODIFIER_BITS, parseKeyChord } from "./key-chord";
+import { runOnLocator, type ElementLocator } from "./locator";
 
 /** Release held keys, pointer buttons and forced :hover for each browser registration owned by a page. */
 export async function releaseAutomationInputs(registrationKeys: readonly string[]): Promise<void> {
@@ -69,7 +70,9 @@ async function dispatchKeyEvent(
 ): Promise<KeyInputRoute> {
     if (route === "electron") {
         const electronType = type === "keyUp" ? "keyUp" : "keyDown";
-        const sent = await cdp.sendInputEvent(electronKeyboardInputEvent(key, electronType, modifiers));
+        const definition = keyDefinition(key, Boolean(modifiers & MODIFIER_BITS.Shift));
+        const sent = await cdp.sendInputEvent(electronKeyboardInputEvent(key, electronType, modifiers),
+            { key: definition.key, code: definition.code, inFrame: sessionId !== undefined });
         if (sent) return "electron";
     }
     await cdp.send("Input.dispatchKeyEvent", eventParams(key, type, modifiers), sessionId);
@@ -116,7 +119,8 @@ export async function dispatchKeyDown(cdp: CdpSession, key: string, sessionId?: 
 
 export async function dispatchKeyUp(cdp: CdpSession, key: string, sessionId?: string): Promise<void> {
     const keys = inputRouteState.heldKeys(cdp);
-    const modifiers = modifierMask(keys);
+    // The released key is no longer down, so its own bit is not reported.
+    const modifiers = modifierMask(keys) & ~(MODIFIER_BITS[key] ?? 0);
     const route = keys.get(key)?.route ?? keyInputRoute(key, modifiers);
     try {
         await dispatchKeyEvent(cdp, key, "keyUp", modifiers, sessionId, route);
@@ -139,10 +143,10 @@ async function pressMappedKey(cdp: CdpSession, key: string, sessionId?: string):
 export async function pressKey(
     cdp: CdpSession,
     key: string,
-    options: { sessionId?: string; synthetic?: boolean } = {},
+    options: { sessionId?: string; synthetic?: boolean; on?: KeyElement } = {},
 ): Promise<void> {
     if (options.synthetic) {
-        await dispatchSyntheticKey(cdp, key);
+        await dispatchSyntheticKey(cdp, key, ["keydown", "keypress", "keyup"], options.on);
         return;
     }
     const { modifiers, key: mainKey } = parseKeyChord(key);
@@ -188,21 +192,32 @@ export async function typeMappedCharacter(cdp: CdpSession, character: string, se
     return true;
 }
 
-async function dispatchSyntheticKey(cdp: CdpSession, key: string): Promise<void> {
+export type SyntheticKeyType = "keydown" | "keypress" | "keyup";
+/** The element a synthetic key is dispatched on. */
+export interface KeyElement { locator: ElementLocator; nth?: number }
+
+/**
+ * Dispatch synthetic DOM key events, only for callers that ask for them: on the element of `on` (in any frame), else
+ * on the focused element, followed into shadow roots and same-process iframes.
+ */
+export async function dispatchSyntheticKey(
+    cdp: CdpSession, key: string, types: readonly SyntheticKeyType[], on?: KeyElement,
+): Promise<void> {
     const chord = parseKeyChord(key);
     const modifiers = new Set<string>(chord.modifiers);
     const definition = keyDefinition(chord.key, modifiers.has("Shift"));
+    const dispatch = `const opts = { key: ${JSON.stringify(definition.key)}, code: ${JSON.stringify(definition.code)}, keyCode: ${definition.keyCode}, which: ${definition.keyCode},
+            ctrlKey: ${modifiers.has("Control")}, shiftKey: ${modifiers.has("Shift")}, altKey: ${modifiers.has("Alt")}, metaKey: ${modifiers.has("Meta")},
+            bubbles: true, cancelable: true, composed: true };
+        for (const type of ${JSON.stringify(types)}) el.dispatchEvent(new KeyboardEvent(type, opts));`;
+    if (on) {
+        await runOnLocator<void>(cdp, on.locator, "action", on.nth, `const el = this; el.focus?.(); ${dispatch}`);
+        return;
+    }
     await cdp.evaluate(`(() => {
-        const el = document.activeElement || document.body;
-        const opts = { key: ${JSON.stringify(definition.key)}, code: ${JSON.stringify(definition.code)}, keyCode: ${definition.keyCode}, which: ${definition.keyCode},
-            ctrlKey: ${modifiers.has("Control")}, shiftKey: ${modifiers.has("Shift")}, altKey: ${modifiers.has("Alt")}, metaKey: ${modifiers.has("Meta")}, bubbles: true, cancelable: true };
-        el.dispatchEvent(new KeyboardEvent('keydown', opts));
-        el.dispatchEvent(new KeyboardEvent('keypress', opts));
-        el.dispatchEvent(new KeyboardEvent('keyup', opts));
+        let el = document.activeElement;
+        for (let inner = el; inner; inner = el.shadowRoot?.activeElement ?? el.contentDocument?.activeElement) el = inner;
+        el ||= document.body;
+        ${dispatch}
     })()`);
-}
-
-/** Dispatch the old synthetic DOM-key path for callers that explicitly request it. */
-export async function pressSyntheticKey(cdp: CdpSession, key: string): Promise<void> {
-    await dispatchSyntheticKey(cdp, key);
 }

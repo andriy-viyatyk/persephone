@@ -229,6 +229,46 @@ written; the doc carries the research notes.
 
 ## Architecture Improvements
 
+### Follow-ups from EPIC-284 (scripts and automation)
+
+Refactorings of the reviews of [scripting](../reviews/code-review-2026-12-24/07-scripting-agent-surface.md) and [testing](../reviews/code-review-2026-12-24/06-automation-testing.md) that no
+open task takes. The SCR and AUT numbers without a 2 are described in the first round ([07](../reviews/code-review-2026-12-21/07-scripting-agent-surface.md),
+[06](../reviews/code-review-2026-12-21/06-automation-testing.md)).
+
+- [ ] **SCR-4: one loopback MCP server class** for the public and the private endpoint; both files got the same fixes twice. Effort M.
+- [ ] **SCR-5: one object for each MCP client connection,** in `api/` and not in the folder of the MCP Inspector (`api/mneme-connection.ts` imports it from there). Effort M.
+- [ ] **SCR-9: strict null checks for the MCP Inspector:** 58 places, no real null; create the child views in the constructor. Effort S.
+- [ ] **SCR-10: one guide index in the main process;** each MCP session builds two. Effort S.
+- [ ] **AUT-3: the test runner takes its request limit from the call policy,** so `site.waitFor({ timeout: 40_000 })` does not fail at 30 s. Effort S.
+- [ ] **AUT-4: the CDP waits use `PendingRequests`, and the navigation wait is a class.** Take it with the next navigation bug. Effort M.
+- [ ] **AUT-8: one bundle table** for `dev.mjs` and `build-prod.mjs`, one runner for the three check scripts. Effort S.
+- [ ] **AUT-10: delete the paths for older apps** in the test host (`client.ts`, `browser-helpers.ts`). Effort S.
+- [ ] **AUT-11: `TestContext` is declared twice** (`context.ts`, `context-operations.ts`). Effort S.
+- [ ] **AUT2-5: delete old test reports:** `integration-test/reports/runs/` is never cleaned (more than 1 GB). Keep 14 days and the newest full run. Effort S.
+- [ ] **Some automation waits have no limit while a frame or page is blocked;** each ends only at the bridge timeout: `waitFor`, `waitForSelector`, `waitFor({ text })` (`renderer/automation/queries.ts`)
+  and the actionability retry (`locator.ts`) check the deadline between polls; `pageEventsForSender` (`cdp-page-events.ts`) waits for `Page.enable` / `Runtime.enable`; `AutomationSurface`
+  readiness runs before a wait's clock. (US-2632)
+- [ ] **`ui.log`, `ui.show` and dialogs of a script on a private page write into the ordinary Log View,** which is saved and which agents can read. `console` lines are not forwarded
+  there. A private script needs its own session-only log page. (US-2629)
+- [ ] **`ui.preventConsoleLog()` and its two siblings are forgotten** when the Log View is closed and `ui` opens it again. (US-2629)
+- [ ] **An `Error` inside a script result is shown as `{}`;** the console of `main.script` has only `log`, `error`, `warn` and `info`; a TypeScript `namespace` in a script is dropped
+  without a message. (US-2629)
+- [ ] **`mcp.port` has no effect while the MCP server runs,** until MCP is turned off and on. (US-2630)
+- [ ] **`mcp-connections.json`: each window keeps its own copy and the last write wins.** Use `watched-data-file.ts`. (US-2630)
+- [ ] **MCP Inspector:** `audio` results are described and not played, and the request history has no limit. (US-2630)
+- [ ] **"The action is waiting on a dialog" can name the wrong cause:** `watchForPendingDialog` reports any dialog that opens during a call. (SCR2 small items)
+- [ ] **Snapshots and locators do not see the content of a same-site iframe.** Only keys without a target reach it. (US-2631)
+- [ ] **Synthetic `type`** writes read-only and disabled fields; with `slowly` or into `contenteditable` of a cross-site iframe it acts on the top document. (US-2631)
+- [ ] **`waitForNavigation({ waitUntil: "networkidle" })` that joins a running load** relies on Chromium's own idle signal, which a page with an open event stream never gives. (US-2632)
+- [ ] **`wheel()` without a target needs a last pointer point,** but `click` and `hover` do not record it (`pointer-actions.ts`). (AUT2 small items)
+- [ ] **`ctx.waitFor` checks its deadline only between two reads** (`src/test-host/poll.ts`): one slow read can hold it for 30 s. (US-2633)
+- [ ] **`test:ui --open` and `--attach` use the user's Git configuration** and have no block for a push. (US-2633)
+- [ ] **Tests that accept two behaviors:** `editors/folder/folder-view` (both Retry clicks optional), `core/settings/settings`, `editors/svg/svg`. (AUT2 small items)
+- [ ] **`vmp-sign.mjs` puts the EVS password into a command line** that a failing `execSync` prints. (AUT2 small items)
+- [ ] **The test trash uses `rename`** (`trash.ts`), which fails when the file is on another drive than the profile. (AUT2 small items)
+- [ ] **Leftovers in the automation code:** `formatAccessibilityTree`, `CdpSession.detach` with its channel, `IPageDialogSnapshot`, `IConsoleMessageOptions`; `isRecord` written twice more; the
+  header of `build-prod.mjs` names eight of eleven outputs; `test-mode/mcp.ts` is a class with three wrapper functions for one number. (AUT2 small items)
+
 ### Follow-ups from EPIC-283 (keyboard, dropdowns, popovers)
 
 Details of the UI2 items: [10-uikit-shell.md](../reviews/code-review-2026-12-24/10-uikit-shell.md).
@@ -370,7 +410,6 @@ that no open task takes, and what the epic found. The PLAT numbers 3 to 10 are d
 
 ### Follow-ups from EPIC-261 (script runs)
 
-- [ ] **Console output of a top-level script is not forwarded to the Log View after `ui`:** `console` is bound before `ui` is first read, though docs say it is forwarded. (US-2483)
 - [ ] **A `call` that blocks the window's event loop for more than 30 s still loses its result** ("Request timeout"): main could make the run id and
   send it with the request, so the renderer can keep a result whose request has ended. (EPIC-261)
 
@@ -387,7 +426,6 @@ that no open task takes, and what the epic found. The PLAT numbers 3 to 10 are d
 - [ ] **A failed read of the script library is an unhandled rejection** (`library-service.ts` `activate`), as before.
 - [ ] **A notification hides a running progress overlay for two seconds**, so the window is not blocked then (`ProgressOverlayView`).
 - [ ] **Link Script Library accepts a relative path** and creates it under the app's working folder.
-- [ ] **`assets/guides/scripting/api/ui.md` shows `addScreenLock` and `createProgress` as synchronous**; both return a promise.
 
 ### Follow-ups from EPIC-274 (Mneme indexing)
 
@@ -536,8 +574,6 @@ Size S each.
   back to the first frame of that board while its own frame has no `?v=` address yet.
 - **`BoardEditorModel.dispose` unregisters the main frame without its `frameSessionId`**, so it can remove the registration of a newer frame
   with the same key.
-- **`waitForNavigation` results** leave out the `#fragment`, and the `load` of a same-process child frame that is replayed when the wait is armed
-  can count as the page's (`armNavigationWait` in `src/main/cdp/cdp-waits.ts`; `waitForURL` was fixed).
 - **A runner setup failure that comes after every test has a result** (the app does not stop, an attach teardown fails) ends with exit code 1,
   but the suite report `latest.md` does not name the cause (`collectModuleReport` in `integration-test/lib/aggregate-report.mjs`).
 
@@ -1090,13 +1126,11 @@ programme closed.
 | `PageInitFeature.removeBestEffort` is a no-op after the tab goes | On tab release, `PageInitFeature` drops the tab and its best-effort CDP removal targets a tab that has already left `state.tabs` in the same tick, so the removal silently does nothing (the guest goes anyway, so nothing leaks). Pre-existing; seen in EPIC-247 / US-2394. Remove the scripts before the tab leaves the state, or drop the call. | Low |
 | Quit after a draft could not be written | When a draft write fails (disk full, 30 s limit) the error toast is up and retries run, but quitting still closes the window and that unsaved text is lost. Keep the window open once and say why (`save-window-state.ts`, `RendererEventsService.handleBeforeQuit`). Seen in EPIC-255. | Medium |
 | A refused bookmark save is lost when the browser tab closes | `BrowserBookmarks.dispose` saves a waiting edit, but if the bookmarks file changed on disk it only shows a toast, and the edit is gone. Ask before the tab closes, or merge by link id. Seen in EPIC-255. | Low |
-| Log view entries of the last 300 ms miss a move or Duplicate | `LogViewEditor` has no `saveState` override. Call `flushPendingEdits()` in `TextHostEditorModel.saveState`. Pre-existing; seen in EPIC-255. | Low |
 | Pages made from an unlocked encrypted document are plain | Grid export, script output in the grouped page and "open in new tab" create a plain page whose draft is plain text on the disk. Decide whether such a page should inherit the encryption. Seen in EPIC-255. | Low |
 | Edit Columns damages array-of-arrays rows | `rewriteRowKeys` turns an array row into an object on a rename or type change, and a column added to an array row is not written. Seen in EPIC-256 (US-2463). | Medium |
 | A column added from the grid menu is not written | No write is queued until a cell changes, so the new column is lost on a switch. Seen in EPIC-256 (US-2463). | Low |
 | A huge number typed into an ordinary number column is rounded | Also a kept number pasted into another number column. Only columns that already hold such numbers keep the text. Seen in EPIC-256 (US-2463). | Low |
 | Edit Columns: a second key change does not reach the caption | Renaming a key twice in one popover leaves the first new key as the caption. Seen in EPIC-256 (US-2463). | Low |
-| Log view writes an old entry over a newer changed line | `JsonlLogDocument.appendIncremental` parses only appended lines, so when a script or the Text side of Compare changes an existing line, a later dialog answer or entry update writes the old in-memory entry over it (`LogViewEditor.flushDirty`, `updateEntryInContent`). Seen in EPIC-256 (US-2464). | Low |
 | Delete a link category | The Collections tree offers no Delete for a category (it never worked). A real one needs a question with the link count. EPIC-258 (US-2470). | Low |
 | Import a category dragged from another link collection | Today it is named in a message and not imported. The drag payload would have to carry the category's links. EPIC-258 (US-2470). | Low |
 | Editing a bookmark from the star button clears its target editor | `BrowserBookmarksModel.showBookmarkDialog` does not give `target` to the dialog. Seen in EPIC-258 (US-2470). | Low |

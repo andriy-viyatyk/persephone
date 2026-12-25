@@ -3,7 +3,7 @@
  * Sends Chrome DevTools Protocol commands via IPC to the main process,
  * which forwards them through Electron's webContents.debugger API.
  */
-import { BrowserChannel, type BrowserInitScriptId, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyboardInputEvent, type CdpAttachOptions, type NavigationWaitResult, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserResponseResult, type BrowserCookie, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitOptions, type BrowserDownloadResult, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest, type BrowserRouteId, type CdpOwnedFrames } from "../../ipc/browser-ipc";
+import { BrowserChannel, type BrowserInitScriptId, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyContext, type BrowserKeyboardInputEvent, type CdpAttachOptions, type NavigationWaitResult, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserResponseResult, type BrowserCookie, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitOptions, type BrowserDownloadResult, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest, type BrowserRouteId, type CdpOwnedFrames } from "../../ipc/browser-ipc";
 import { ipcErrorMessage } from "../../shared/utils";
 
 const { ipcRenderer } = require("electron");
@@ -75,8 +75,8 @@ export class CdpSession {
     }
 
     /** Send a keyboard event through Electron input when this key resolves to an app or browser target. */
-    async sendInputEvent(input: BrowserKeyboardInputEvent): Promise<boolean> {
-        return invokeUnwrapped(BrowserChannel.cdpSendInputEvent, this.regKey, input);
+    async sendInputEvent(input: BrowserKeyboardInputEvent, context: BrowserKeyContext): Promise<boolean> {
+        return invokeUnwrapped(BrowserChannel.cdpSendInputEvent, this.regKey, input, context);
     }
 
     /**

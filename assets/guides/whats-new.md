@@ -22,6 +22,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### Improvements
 
+- **A script's `console` output appears in the Log View.** `console.log`, `info`, `warn` and `error` are shown there once the script used `ui` (not for scripts on private pages). `ui.preventConsoleLog()`, `preventConsoleWarn()` and `preventConsoleError()`, which had no effect before, turn it off.
 - **REST Client reads more commands.** Paste cURL for bash, cmd or PowerShell, or a fetch call, into the URL field; a notice names the parts that were not applied.
 
 ### Bug Fixes
@@ -201,6 +202,13 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Making Persephone the browser takes effect at once** and no longer leaves a `$null` file behind.
 - **Boards hold up less and recover more.** A slow board service stop no longer delays other boards, an open file of a board's provider notices changes again after its service restarts, and a board behind a junction uses its own remembered files and folders.
 - **For board and script authors:** bridge `1.90.0` says why an audio capture can't open and closes one that loses its microphone. `app.fs.watch` no longer ends when the path is deleted: it reports `deleted`, waits, and sends `rescan` when the path is back.
+- **The Log View keeps every line.** Lines that another program or a script adds or changes are no longer missed or written over, a line that can't be read is named below the list and hides nothing, and grids of scripts follow new data and columns.
+- **Scripts have the members that agents see.** `highlight()` and `elements` work on editors, the tab, the sidebar, the editor switcher and compare mode, and so do `page.panels.explorer` / `search` / `boards` / `git`. Agents and boards are refused these on private pages.
+- **Script results keep `BigInt`, `Map` and `Set`,** and a worker can read values through `proxy` (`await proxy.count`).
+- **Automation keys and typing reach the right element.** Keys go into the cross-site iframe that was named or has the focus, `type` and `clear` wait for a read-only field and then say so, a stale ref fails at once, and `keyUp` reports the released modifier.
+- **Automation waits end when they should.** `waitForNavigation` follows a page that is still loading with a loaded iframe, a blocked page or frame no longer makes a wait overrun its timeout, and navigation results keep the `#fragment`.
+- **MCP Inspector sends arguments as the schema types them,** encodes resource template values, shows structured results and names failed lists. Turning the MCP server off and on quickly no longer leaves it off.
+- **Web-app test runs say what happened.** A crash of the tested app is reported at once with its exit code, and `--rerun-failed` keeps saved failures that did not run.
 
 ---
 

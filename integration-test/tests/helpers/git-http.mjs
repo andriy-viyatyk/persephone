@@ -6,13 +6,14 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { gunzipSync } from "node:zlib";
 import { git, sourceUrl } from "./git-catalog.mjs";
+import { testGitEnv } from "./git.mjs";
 
 const run = promisify(execFile);
 const TRICKLE = { minimumBytes: 200_000, chunks: 7, gapMs: 4000 };
 
 function uploadPack(bare, args, protocol, input) {
     return new Promise((resolve, reject) => {
-        const env = { ...process.env, ...(protocol ? { GIT_PROTOCOL: protocol } : {}) };
+        const env = testGitEnv(protocol ? { GIT_PROTOCOL: protocol } : {});
         const child = spawn("git", ["upload-pack", "--stateless-rpc", ...args, bare], { env, windowsHide: true });
         const chunks = [];
         child.stdout.on("data", (chunk) => chunks.push(chunk));

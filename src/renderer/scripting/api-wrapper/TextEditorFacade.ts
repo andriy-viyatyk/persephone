@@ -1,4 +1,5 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
+import type { ITextEditor } from "../../api/types/text-editor";
 import type { MonacoEditor } from "../../editors/monaco/MonacoEditor";
 import type { TextFileModel } from "../../editors/content-host/TextFileModel";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
@@ -65,9 +66,9 @@ const TEXT_EDITOR_HELP = `Most curated elements are conditional and report visib
 No member accepts or returns a password: showEncryptionDialog's dialog has buttons and cancel only.
 Without a text host, the encryption and script getters return undefined and file, encryption and script actions throw.`;
 
-export class TextEditorFacade extends EditorFacadeBase<MonacoEditor> implements IAiVisible {
-    constructor(private readonly editor: MonacoEditor, readonly id: string, readonly name: string, private readonly callContext?: IAiCallContext) {
-        super(id, name);
+export class TextEditorFacade extends ElementEditorFacade<MonacoEditor> implements IAiVisible, ITextEditor {
+    constructor(private readonly editor: MonacoEditor, readonly id: "monaco", readonly name: string, private readonly callContext?: IAiCallContext) {
+        super(id, name, TEXT_ELEMENTS);
         this.setEditor(editor);
     }
 
@@ -79,7 +80,6 @@ export class TextEditorFacade extends EditorFacadeBase<MonacoEditor> implements 
             identitySummaries: { id: "Current editor id.", name: "Editor display name." },
             identityIndex: 0,
             help: TEXT_EDITOR_HELP,
-            elements: TEXT_ELEMENTS,
             summarize: () => ({ kind: "TextEditor", id: this.id, name: this.name, editorMounted: this.editorMounted }),
         });
     }

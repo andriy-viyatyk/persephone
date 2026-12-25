@@ -1,8 +1,8 @@
 import type { ILinkDiffRevision } from "./io.link-data";
-import type { IHighlightResult } from "./ui";
+import type { IElementHighlights } from "./element-highlights";
 
 /** File Diff editor facade. */
-export interface IFileDiffEditor {
+export interface IFileDiffEditor extends IElementHighlights {
     readonly id: "file-diff";
     readonly name: string;
     /** Selected original revision, or undefined while host/revision state is unresolved. */
@@ -13,13 +13,4 @@ export interface IFileDiffEditor {
     readonly hasStaged: boolean | undefined;
     /** Whether the modified revision is read-only, or undefined before `to` resolves. */
     readonly readOnly: boolean | undefined;
-    /** Curated editor-owned controls with live visibility. */
-    readonly elements: readonly {
-        readonly name: string;
-        readonly purpose: string;
-        readonly selector: string;
-        readonly visible: boolean;
-    }[];
-    /** Highlight one curated file-diff control by name. */
-    highlight(name: string, message?: string): Promise<IHighlightResult>;
 }

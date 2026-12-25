@@ -1,4 +1,5 @@
 import { errMessage } from "../../shared/utils";
+import { scriptValueReplacer } from "../../shared/script-values";
 import { SCRIPT_LINE_OFFSET, SCRIPT_SOURCE_NAME } from "./script-engine";
 import { MODULE_WRAPPER_NAME } from "./script-globals";
 
@@ -124,18 +125,6 @@ export function convertToText(value: unknown): { text: string; language: string 
         return { text: value.toString(), language: "plaintext" };
     }
 
-    // Handle Map
-    if (value instanceof Map) {
-        const entries = Array.from(value.entries());
-        return { text: JSON.stringify(entries, null, 4), language: "json" };
-    }
-
-    // Handle Set
-    if (value instanceof Set) {
-        const items = Array.from(value);
-        return { text: JSON.stringify(items, null, 4), language: "json" };
-    }
-
     // Handle ArrayBuffer and TypedArrays
     if (value instanceof ArrayBuffer) {
         return {
@@ -161,7 +150,7 @@ export function convertToText(value: unknown): { text: string; language: string 
                 language: "plaintext",
             };
         }
-        return { text: JSON.stringify(arr, null, 4), language: "json" };
+        return { text: JSON.stringify(arr, scriptValueReplacer(), 4), language: "json" };
     }
 
     // Handle Promise (shouldn't happen as run() awaits them, but just in case)
@@ -184,34 +173,13 @@ export function convertToText(value: unknown): { text: string; language: string 
         };
     }
 
-    // Handle regular objects and arrays with JSON.stringify
+    // Objects, arrays, Map and Set
     try {
-        return { text: JSON.stringify(value, null, 4), language: "json" };
-    } catch (error) {
-        // Handle circular references or non-serializable objects
-        try {
-            // Try with a circular reference replacer
-            const seen = new WeakSet();
-            const json = JSON.stringify(
-                value,
-                (key, val) => {
-                    if (typeof val === "object" && val !== null) {
-                        if (seen.has(val)) {
-                            return "[Circular Reference]";
-                        }
-                        seen.add(val);
-                    }
-                    return val;
-                },
-                4
-            );
-            return { text: json, language: "json" };
-        } catch {
-            // Last resort - use toString
-            return {
-                text: `[Object: ${(value as { constructor?: { name?: string } }).constructor?.name || "Unknown"}]`,
-                language: "plaintext",
-            };
-        }
+        return { text: JSON.stringify(value, scriptValueReplacer(), 4) ?? "undefined", language: "json" };
+    } catch {
+        return {
+            text: `[Object: ${(value as { constructor?: { name?: string } }).constructor?.name || "Unknown"}]`,
+            language: "plaintext",
+        };
     }
 }

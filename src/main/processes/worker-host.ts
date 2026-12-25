@@ -10,7 +10,7 @@
  *   Renderer → Main:  WorkerChannel.proxyResult  { id, callId, value?, error? }
  *   Main → Renderer:  WorkerChannel.result   { id, value }
  *   Main → Renderer:  WorkerChannel.error    { id, message, stack? }
- *   Main → Renderer:  WorkerChannel.proxyCall { id, callId, path, args }
+ *   Main → Renderer:  WorkerChannel.proxyCall { id, callId, path, args, read? }   (read: take the value)
  *   Main → Renderer:  WorkerChannel.proxySet  { id, path, value }
  *
  * A worker that exits without a result is an error. A worker is terminated when the window that
@@ -25,7 +25,7 @@ import { onWebContentsGone } from "../ipc/webcontents-lifetime";
 type WorkerHostMessage =
     | { type: "result"; value: unknown }
     | { type: "error"; message: string; stack?: string }
-    | { type: "proxy-call"; id: string; path: string[]; args: unknown[] }
+    | { type: "proxy-call"; id: string; path: string[]; args: unknown[]; read?: boolean }
     | { type: "proxy-set"; path: string[]; value: unknown };
 
 /** Inline worker code — runs in a worker_thread with full Node.js access. */
@@ -86,10 +86,23 @@ globalThis._asyncOptionalChainDelete = _asyncOptionalChainDelete;
 const pendingCalls = new Map();
 let nextCallId = 1;
 
+function send(message) {
+    const id = nextCallId++;
+    return new Promise((resolve, reject) => {
+        parentPort.postMessage({ type: "proxy-call", id, ...message });
+        pendingCalls.set(id, { resolve, reject });
+    });
+}
+
 function createProxy(path) {
     return new Proxy(function(){}, {
         get(_, prop) {
             if (typeof prop === "symbol") return undefined;
+            // Awaiting a path reads its value. The root is not a thenable, so "await proxy" gives the proxy.
+            if (prop === "then") {
+                if (path.length === 0) return undefined;
+                return (onFulfilled, onRejected) => send({ path, args: [], read: true }).then(onFulfilled, onRejected);
+            }
             return createProxy([...path, prop]);
         },
         set(_, prop, value) {
@@ -97,11 +110,7 @@ function createProxy(path) {
             return true;
         },
         apply(_, __, args) {
-            const id = nextCallId++;
-            parentPort.postMessage({ type: "proxy-call", id, path, args });
-            return new Promise((resolve, reject) => {
-                pendingCalls.set(id, { resolve, reject });
-            });
+            return send({ path, args });
         },
     });
 }
@@ -128,7 +137,7 @@ parentPort.on("message", async (msg) => {
         const pending = pendingCalls.get(msg.id);
         if (pending) {
             pendingCalls.delete(msg.id);
-            if (msg.error) pending.reject(new Error(msg.error));
+            if (msg.error !== undefined) pending.reject(new Error(msg.error));
             else pending.resolve(msg.value);
         }
     }
@@ -189,6 +198,7 @@ export function start(event: IpcMainEvent, msg: {
                     callId: workerMsg.id,
                     path: workerMsg.path,
                     args: workerMsg.args,
+                    read: workerMsg.read,
                 });
             } else if (workerMsg.type === "proxy-set") {
                 // Forward proxy set from worker to renderer

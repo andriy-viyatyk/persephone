@@ -5,6 +5,8 @@
     <iframe id="child" title="child frame" width="400" height="200"></iframe>
     <script>
         window.log = [];
+        window.topKeys = [];
+        addEventListener("keydown", (event) => window.topKeys.push(event.key), true);
         addEventListener("message", (event) => window.log.push(event.data));
         const childUrl = new URL("keys.html", location.href);
         childUrl.hostname = "localhost";

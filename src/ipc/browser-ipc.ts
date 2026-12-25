@@ -230,6 +230,13 @@ export interface BrowserKeyboardInputEvent {
     modifiers?: Array<"control" | "alt" | "shift" | "meta">;
 }
 
+/** What main needs to route a key: the DOM key and code, and whether the named element is in an iframe session. */
+export interface BrowserKeyContext {
+    key: string;
+    code: string;
+    inFrame: boolean;
+}
+
 export type NavigationWaitUntil = "load" | "domcontentloaded" | "networkidle";
 export interface NavigationWaitResult { url: string; status: number | null }
 export interface NavigationWaitOptions {

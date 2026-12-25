@@ -3,11 +3,13 @@ import { errMessage } from "../shared/utils.js";
 import type { TestResult } from "./results.js";
 import { STATUS_LABELS, totals } from "./run-summary.js";
 import { displayPath } from "./source-location.js";
+import { savedNotRunText } from "../shared/test-saved-failures.js";
 
 export interface HumanRunReport {
     started: string;
     results: ReadonlyArray<TestResult>;
     stale: ReadonlyArray<{ file: string; name: string }>;
+    savedNotRun: number;
     outputDirectory: string | undefined;
     logFile: string | undefined;
     setupFailure: unknown;
@@ -28,7 +30,7 @@ export class HumanReporter {
     runEnd(report: HumanRunReport): void {
         const { cwd, summaryOnly } = this.options;
         const scrub = (value: string): string => this.options.scrub?.(value) ?? value;
-        const { started, results, stale, outputDirectory, logFile, setupFailure, environmentStop, retainedApp } = report;
+        const { started, results, stale, savedNotRun, outputDirectory, logFile, setupFailure, environmentStop, retainedApp } = report;
         const runTotals = totals(results, Boolean(setupFailure));
         console.log(`Test run ${started}: ${runTotals.passed} passed, ${runTotals.failed} failed, ${runTotals.skipped} skipped, ${runTotals.notRun} not run, ${runTotals.expectedFailure} expected failure, ${runTotals.unexpectedPass} unexpected passes, ${runTotals.flaky} flaky.${environmentStop ? ` Environment stop: ${scrub(environmentStop)}` : ""}`);
         if (!summaryOnly) {
@@ -40,6 +42,7 @@ export class HumanReporter {
             }
         }
         for (const identity of stale) console.log(`STALE ${displayPath(cwd, identity.file)} — ${identity.name} (saved as failed, no longer exists; skipped)`);
+        if (savedNotRun) console.log(savedNotRunText(savedNotRun));
         if (outputDirectory) console.log(`Results: ${outputDirectory}`); else if (logFile) console.log(`Log: ${logFile}`);
         if (setupFailure) console.error(`Test runner setup failed: ${scrub(errMessage(setupFailure))}`);
         if (retainedApp) console.log(`Owned app retained after failure (PID ${retainedApp.pid}, MCP ${retainedApp.url}).`);

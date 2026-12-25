@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { BrowserWindow, WebContents, WebFrameMain } from "electron";
 import { BrowserChannel, BrowserEvent } from "../../ipc/browser-ipc";
 import { errMessage } from "../../shared/utils";
-import { isShortcutKey, letterShortcuts } from "../../shared/shortcut-keys";
+import { guestShortcut } from "../app-shortcuts";
 import { getNavigationScheme, getPageOpenAction } from "../../shared/browser-navigation-policy";
 import { destroyPopupWithNodeIntegration, guardPopupWindow, popupWindowOptions } from "./popup-policy";
 import { desktopPlacement } from "../test-mode/desktop-placement";
@@ -244,28 +244,21 @@ export class BrowserGuest {
             void this.exitFullscreen().catch((): void => undefined);
             return;
         }
-        if (input.control && !input.alt && !input.meta && ["=", "+", "-", "0"].includes(input.key)) {
-            event.preventDefault();
-            this.sendEvent("zoom-intent", { zoomIntent: input.key === "0" ? "reset" : input.key === "-" ? "out" : "in" });
-            return;
-        }
-        if (input.key === "F5" || (input.control && !input.alt && isShortcutKey(input, letterShortcuts.reload))) {
-            event.preventDefault();
-            if (input.key === "F5" ? input.control : input.shift) {
-                this.unload.armBypass();
-                this.webContents.reloadIgnoringCache();
-            } else {
+        const shortcut = guestShortcut(input);
+        if (!shortcut) return;
+        event.preventDefault();
+        switch (shortcut.kind) {
+            case "zoom": this.sendEvent("zoom-intent", { zoomIntent: shortcut.zoom }); break;
+            case "devtools": this.webContents.openDevTools(); break;
+            case "reload":
+                if (shortcut.hard) return this.hardReload();
                 this.unload.noteIntent({ kind: "reload" });
                 this.webContents.reload();
-            }
-        } else if (input.key === "F12") {
-            event.preventDefault();
-            this.webContents.openDevTools();
-        } else if (input.alt && (input.key === "ArrowLeft" || input.key === "ArrowRight")) {
-            event.preventDefault();
-            this.unload.noteIntent({ kind: input.key === "ArrowLeft" ? "back" : "forward" });
-            if (input.key === "ArrowLeft") this.webContents.navigationHistory.goBack();
-            else this.webContents.navigationHistory.goForward();
+                break;
+            case "history":
+                this.unload.noteIntent({ kind: shortcut.back ? "back" : "forward" });
+                if (shortcut.back) this.webContents.navigationHistory.goBack();
+                else this.webContents.navigationHistory.goForward();
         }
     }
 

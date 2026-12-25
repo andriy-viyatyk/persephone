@@ -19,7 +19,7 @@ type VoiceTypingEventSender = (
     data: EventPayload<"eVoiceTypingShortcut">,
 ) => void;
 
-function inputMatchesShortcut(input: Electron.Input, shortcut: string): boolean {
+function inputMatchesShortcut(input: Parameters<typeof voiceTypingShortcutForInput>[0], shortcut: string): boolean {
     return voiceTypingShortcutForInput(input) === shortcut;
 }
 
@@ -62,7 +62,7 @@ export class VoiceTypingController {
             return;
         }
         if (input.type !== "keyDown" || input.isAutoRepeat) return;
-        if (inputMatchesShortcut(input, this.voiceTypingShortcut) || inputMatchesShortcut(input, this.voiceTypingTranslateShortcut)) {
+        if (this.isShortcut(input)) {
             event.preventDefault();
             const mode = inputMatchesShortcut(input, this.voiceTypingTranslateShortcut) ? "translate" : "transcribe";
             this.toggleVoiceTyping(target, source, mode);
@@ -75,6 +75,11 @@ export class VoiceTypingController {
             this.clearSessions();
             this.send("eVoiceTypingShortcut", { sessionId, action: "cancel", source });
         }
+    }
+
+    /** The chord is one of the two voice typing shortcuts. */
+    isShortcut(input: Parameters<typeof voiceTypingShortcutForInput>[0]): boolean {
+        return inputMatchesShortcut(input, this.voiceTypingShortcut) || inputMatchesShortcut(input, this.voiceTypingTranslateShortcut);
     }
 
     setShortcuts(shortcut: string, translateShortcut: string): void {

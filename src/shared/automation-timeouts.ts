@@ -36,6 +36,9 @@ export const AUTOMATION_RAF_FALLBACK_MS = 100;
 export const SCREENSHOT_STABLE_WAIT_MS = 1_000;
 /** `networkidle` counts as idle after this long with no request in flight (Playwright's value). */
 export const NETWORK_IDLE_QUIET_MS = 500;
+/** A frame that has not answered after this long is left out. A frame whose renderer is blocked (a long script, an
+ *  open board dialog) answers nothing until it is free. */
+export const FRAME_ANSWER_LIMIT_MS = 1_500;
 
 export type AutomationTimeoutKind = "action" | "function" | "wait" | "navigation" | "response" | "download";
 interface IAutomationTimeout { readonly defaultMs: number; readonly minMs: number; readonly maxMs: number }

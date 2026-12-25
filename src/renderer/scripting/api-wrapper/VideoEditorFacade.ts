@@ -1,4 +1,5 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
+import type { IVideoEditor } from "../../api/types/video-editor";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import type { VideoEditor } from "../../editors/video/VideoEditor";
 
@@ -31,9 +32,9 @@ const VIDEO_EDITOR_HELP = `Live properties (duration through playbackRate) are u
 pause()/seek() throw then. Commands never switch pages.`;
 
 /** Safe read-mostly facade around VideoEditor for script access. */
-export class VideoEditorFacade extends EditorFacadeBase<VideoEditor> implements IAiVisible {
-    constructor(private readonly editor: VideoEditor, readonly id: string, readonly name: string) {
-        super(id, name);
+export class VideoEditorFacade extends ElementEditorFacade<VideoEditor> implements IAiVisible, IVideoEditor {
+    constructor(private readonly editor: VideoEditor, readonly id: "video-view", readonly name: string) {
+        super(id, name, VIDEO_ELEMENTS);
         this.setEditor(editor);
     }
 
@@ -44,7 +45,6 @@ export class VideoEditorFacade extends EditorFacadeBase<VideoEditor> implements 
             members: VIDEO_EDITOR_MEMBERS,
             identitySummaries: { id: "Editor id: video-view.", name: "Editor display name." },
             help: VIDEO_EDITOR_HELP,
-            elements: VIDEO_ELEMENTS,
             summarize: () => ({
                 kind: "VideoEditor",
                 id: this.id,

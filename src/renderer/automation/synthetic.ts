@@ -203,6 +203,6 @@ export async function typeText(target: IAutomationTarget & ISyntheticInputHost, 
 
     // Submit (press Enter) if requested
     if (submit) {
-        await pressKey(cdp, "Enter", { synthetic: options.synthetic });
+        await pressKey(cdp, "Enter", { synthetic: options.synthetic, on: ref ? { locator: { ref } } : undefined });
     }
 }

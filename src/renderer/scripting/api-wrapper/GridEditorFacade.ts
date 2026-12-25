@@ -1,7 +1,8 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import { isCsvDelimiter } from "../../editors/grid/formats/csv-delimiter";
 import type { GridEditor } from "../../editors/grid/GridEditor";
 import type {
+    IGridEditor,
     IGridCellSelection,
     IGridFilter,
     IGridSort,
@@ -110,9 +111,9 @@ function copyValue(value: unknown): unknown {
     return value;
 }
 
-export class GridEditorFacade extends EditorFacadeBase<GridEditor> implements IAiVisible {
-    constructor(private readonly editor: GridEditor, readonly id: string, readonly name: string) {
-        super(id, name);
+export class GridEditorFacade extends ElementEditorFacade<GridEditor> implements IAiVisible, IGridEditor {
+    constructor(private readonly editor: GridEditor, readonly id: IGridEditor["id"], readonly name: string) {
+        super(id, name, GRID_ELEMENTS, { all: true });
         this.setEditor(editor);
     }
 
@@ -124,8 +125,6 @@ export class GridEditorFacade extends EditorFacadeBase<GridEditor> implements IA
             identitySummaries: { id: "Current editor id.", name: "Editor display name." },
             identityIndex: 0,
             help: GRID_EDITOR_HELP,
-            elements: GRID_ELEMENTS,
-            highlightOptions: { all: true },
             summarize: () => ({
                 kind: "GridEditor", id: this.id, name: this.name,
                 rowCount: this.rowCount,

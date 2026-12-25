@@ -310,7 +310,11 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
     }
 
     async saveState(): Promise<void> {
-        await this.document?.io.saveState();
+        const document = this.document;
+        if (!document) return;
+        // A debounced edit is part of the draft that Duplicate copies.
+        document.flushPendingEdits();
+        await document.io.saveState();
     }
 
     /** Disposes only the slot's own host: a lent one belongs to the editor that took it. */

@@ -1,4 +1,4 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import type { IFolderItem, IFolderViewEditor, IFolderViewMode } from "../../api/types/folder-view-editor";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import type { CategoryEditorModel } from "../../editors/category/CategoryEditorModel";
@@ -32,13 +32,13 @@ const FOLDER_VIEW_MEMBERS: readonly IAiMember[] = [
     { name: "refresh", kind: "method", signature: "refresh()", summary: "Reload the listing." },
 ];
 
-export class FolderViewEditorFacade extends EditorFacadeBase<CategoryEditorModel> implements IAiVisible, IFolderViewEditor {
+export class FolderViewEditorFacade extends ElementEditorFacade<CategoryEditorModel> implements IAiVisible, IFolderViewEditor {
     constructor(
         private readonly editor: CategoryEditorModel,
         readonly id: "category-view",
         readonly name: string,
     ) {
-        super(id, name);
+        super(id, name, FOLDER_VIEW_ELEMENTS);
         this.setEditor(editor);
     }
 
@@ -50,7 +50,6 @@ export class FolderViewEditorFacade extends EditorFacadeBase<CategoryEditorModel
             identitySummaries: { id: "Editor id: category-view.", name: "Editor display name." },
             identityIndex: 0,
             help: "",
-            elements: FOLDER_VIEW_ELEMENTS,
             summarize: () => ({
                 kind: "FolderViewEditor",
                 id: this.id,

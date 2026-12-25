@@ -64,8 +64,15 @@ export async function addRoute(key: string, wc: WebContents, cdp: CdpTarget, req
         if (current.length >= MAX_ROUTES_PER_TARGET) throw new Error(`A browser page can have at most ${MAX_ROUTES_PER_TARGET} request routes.`);
         const record: RouteRecord = { id: randomUUID(), pattern, response, options, order: nextOrder++ };
         routesByKey.set(key, [...current, record]);
-        await activateTarget(key, wc, cdp);
-        await refreshPatterns(key);
+        try {
+            await activateTarget(key, wc, cdp);
+            await refreshPatterns(key);
+        } catch (error: unknown) {
+            record.cancelled = true;
+            const remaining = (routesByKey.get(key) ?? []).filter((route) => route !== record);
+            if (remaining.length) routesByKey.set(key, remaining); else routesByKey.delete(key);
+            throw error;
+        }
         return record.id;
     });
 }

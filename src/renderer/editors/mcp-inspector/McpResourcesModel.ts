@@ -37,13 +37,17 @@ export class McpResourcesModel {
     loadResources = async (): Promise<void> => {
         const ctx = this.session.begin();
         if (!ctx) return;
+        const failures: string[] = [];
         await this.session.request(ctx, "resources/list", null, async (client) => {
             // `never[]` fallbacks are assignable to the SDK's typed Resource arrays without `any`.
+            const failed = (method: string, error: unknown) => {
+                failures.push(this.session.listFailure("resources", method, error));
+            };
             const [resResult, tmplResult] = await Promise.all([
                 readAllPages("resources", (params) => client.listResources(params))
-                    .catch(() => ({ resources: [] as never[] })),
+                    .catch((error: unknown) => { failed("resources/list", error); return { resources: [] as never[] }; }),
                 readAllPages("resourceTemplates", (params) => client.listResourceTemplates(params))
-                    .catch(() => ({ resourceTemplates: [] as never[] })),
+                    .catch((error: unknown) => { failed("resources/templates/list", error); return { resourceTemplates: [] as never[] }; }),
             ]);
             return { resources: resResult, templates: tmplResult };
         }, {
@@ -67,6 +71,7 @@ export class McpResourcesModel {
                     s.readContent = null;
                     s.readError = "";
                 });
+                this.session.reportListFailures(...failures);
             },
         });
     };
@@ -176,16 +181,26 @@ export class McpResourcesModel {
     };
 }
 
-/** Extract simple `{param}` names from a URI template. */
-export function extractTemplateParams(uriTemplate: string): string[] {
-    const params: string[] = [];
-    const re = /\{([^}]+)\}/g;
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(uriTemplate)) !== null) params.push(match[1]);
-    return params;
+/** The SDK's RFC 6570 template, loaded at run time like the client; `null` for one that cannot be parsed. */
+function parseTemplate(uriTemplate: string) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { UriTemplate } = require("@modelcontextprotocol/sdk/shared/uriTemplate.js") as typeof import("@modelcontextprotocol/sdk/shared/uriTemplate.js");
+    try {
+        return new UriTemplate(uriTemplate);
+    } catch {
+        return null;
+    }
 }
 
-/** Replace `{param}` placeholders in a URI template with values from args. */
+/** The variable names of a URI template, without operators. */
+export function extractTemplateParams(uriTemplate: string): string[] {
+    return [...new Set(parseTemplate(uriTemplate)?.variableNames ?? [])];
+}
+
+/** Expand a URI template with the arguments that are not empty, encoded as each expression asks. */
 export function expandUriTemplate(uriTemplate: string, args: Record<string, string>): string {
-    return uriTemplate.replace(/\{([^}]+)\}/g, (_, name) => args[name] ?? "");
+    // No prototype: a variable named `constructor` with no argument has no value.
+    const variables: Record<string, string> = Object.assign(Object.create(null),
+        Object.fromEntries(Object.entries(args).filter(([, value]) => value)));
+    return parseTemplate(uriTemplate)?.expand(variables) ?? uriTemplate;
 }

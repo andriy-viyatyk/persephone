@@ -9,7 +9,9 @@ import { editorCatalog } from "../../editors/base/editor-catalog";
 import type { BrowserEditor } from "../../editors/browser/BrowserEditor";
 import type { ScriptOutputFlags } from "../ScriptContext";
 import type { IAiChild, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
-import { agentMayAccessBrowserPage, privateBrowserRefusal, SESSION_ONLY_REFUSAL } from "../../editors/browser/agent-access";
+import { agentMayAccessBrowserPage, SESSION_ONLY_REFUSAL } from "../../editors/browser/agent-access";
+import { assertCallerMayAccessPage, pageAgentRefusal } from "../page-caller-access";
+import type { IPage } from "../../api/types/page";
 import { editorFacadeRegistry, type IEditorFacade } from "./editor-facade-registry";
 import type { IAiCallContext } from "../ai-vision/root";
 import { isAgentCaller, scriptRunOrigin } from "../script-origin";
@@ -81,7 +83,7 @@ interface IBrowserPrivacyState {
  *. `model` is therefore nullable, and every member falls back to what such a page
  * genuinely has rather than throwing or pretending an editor is present.
  */
-export class PageWrapper implements IAiVisible {
+export class PageWrapper implements IAiVisible, Omit<IPage, "editor" | "grouped"> {
     constructor(
         private readonly pageId: string,
         private readonly releaseList: Array<() => void>,
@@ -108,6 +110,14 @@ export class PageWrapper implements IAiVisible {
     private get page(): PageModel | undefined {
         if (this.refusedForCaller) throw codedError("private-page", SESSION_ONLY_REFUSAL);
         return this.rawPage;
+    }
+
+    /** For the nodes and members that an agent may not use on any private page, not only a session-only one. */
+    private readonly assertAccess = (): void => assertCallerMayAccessPage(this.rawPage, this.callContext?.origin);
+
+    private guardedPage(): PageModel | undefined {
+        this.assertAccess();
+        return this.page;
     }
 
     /** The page's current main editor. The page is the identity, so an editor switch or a navigation
@@ -231,14 +241,16 @@ export class PageWrapper implements IAiVisible {
     }
 
     get editorSwitches(): PageEditorSwitchesNode {
-        return new PageEditorSwitchesNode(() => this.page ?? null);
+        return new PageEditorSwitchesNode(() => this.guardedPage() ?? null, this.assertAccess);
     }
 
     get history(): PageHistoryNode {
-        return new PageHistoryNode(() => this.page);
+        return new PageHistoryNode(() => this.guardedPage());
     }
 
-    get tab(): PageTabNode { return new PageTabNode(() => this.rawPage ?? null, () => this.refusedForCaller); }
+    get tab(): PageTabNode {
+        return new PageTabNode(() => this.rawPage ?? null, () => this.refusedForCaller, this.assertAccess);
+    }
 
     // An editorless page has no editor to hold a script data bag. Hand back a fresh object so a
     // read or write is harmless rather than a TypeError mid-iteration; it does not persist.
@@ -246,7 +258,9 @@ export class PageWrapper implements IAiVisible {
         const e = this.contentEditor;
         return e?.contentHost?.scriptData ?? e?.scriptData ?? {};
     }
-    get panels(): PagePanelsNode { return new PagePanelsNode(() => this.page ?? null); }
+    get panels(): PagePanelsNode {
+        return new PagePanelsNode(() => this.guardedPage() ?? null, this.assertAccess);
+    }
 
     get grouped(): PageWrapper {
         const pageId = this.id;
@@ -280,9 +294,7 @@ export class PageWrapper implements IAiVisible {
     }
 
     private aiRestricted(): string | undefined {
-        if (this.sessionRefused) return SESSION_ONLY_REFUSAL;
-        const state = this.browserState();
-        return !state || agentMayAccessBrowserPage(state) ? undefined : privateBrowserRefusal(state);
+        return pageAgentRefusal(this.rawPage);
     }
 
     private aiChildren(): IAiChild[] {

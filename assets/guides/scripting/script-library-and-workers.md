@@ -159,7 +159,7 @@ const result = await progress.show(app.runAsync(
 ```javascript
 const result = await app.runAsync(
     async (data, proxy) => {
-        const content = await proxy.fs.readFile(data.path);
+        const content = await proxy.fs.read(data.path);
         return JSON.parse(content);
     },
     { path: "C:/data.json" },
@@ -171,6 +171,7 @@ const result = await app.runAsync(
 
 - **Self-contained function** — the function is serialized as a string, so it cannot reference variables from the outer scope. Pass everything it needs via `data` or `proxy`.
 - **`data` vs `proxy`** — use `data` for values the worker needs fast (tight loops, local access). Use `proxy` when you need to call back into the renderer (progress updates, app API, UI dialogs).
+- **Reading a value** — `await proxy.value` reads it. The worker gets a copy (methods of an object are lost: keep the path and call `await proxy.fs.read(path)`). A function property is called, not read.
 - **Proxy property sets are fire-and-forget** — setting `proxy.something = value` sends the update but does not wait for confirmation. Use callback methods (`await proxy.onProgress(msg)`) when you need to be sure the renderer processed the call.
 - **Node.js access** — `require("fs")`, `require("path")`, `require("child_process")`, npm packages, etc. all work inside the worker.
 - **Worker lifecycle** — each `app.runAsync` call spawns a fresh worker and terminates it after completion. No state persists between calls. Closing or reloading the window stops its workers.

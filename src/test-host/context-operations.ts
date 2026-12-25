@@ -13,6 +13,7 @@ import { scaleTimeout } from "./timeouts.js";
 import { pathWithoutCallArguments, SENSITIVE_KIND_RULES, sensitiveKindOfPath, summarizeSensitive, type SensitiveMemberKind } from "../shared/ai-vision-call-policy.js";
 import { copyCapturedDownload, type CapturedDownload, type DownloadAttachment } from "./captured-downloads.js";
 import { EnvironmentStopError } from "./attention-policy.js";
+import { AppExitedError } from "./app-exit.js";
 
 export type { CallOptions } from "./app-proxy.js";
 
@@ -219,7 +220,8 @@ export function createContext(session: RunSession, lifetime: TestLifetime, ident
                     read: () => typeof pathOrCallback === "string"
                         ? runCall(pathOrCallback, undefined, { maxLength: options.maxLength, dialog: options.dialog, allowNavigation: options.allowNavigation }, true)
                         : Promise.resolve(pathOrCallback(context)),
-                    retryReadError: (error) => options.retryErrors === true && !(error instanceof EnvironmentStopError),
+                    // A dead app cannot answer later.
+                    retryReadError: (error) => options.retryErrors === true && !(error instanceof EnvironmentStopError) && !(error instanceof AppExitedError),
                     match: (value) => predicate(value),
                     step: `wait for ${target}`,
                     timeoutError(outcome, _polls, scaledTimeout) {
@@ -303,6 +305,8 @@ function loggedPath(apiPath: string | undefined): string {
 }
 
 function safeOperationError(apiPath: string | undefined, error: unknown, redactor: TestLog["redactor"] | undefined): string {
+    // A crash during a sensitive call must not be hidden behind the fixed failure text.
+    if (error instanceof AppExitedError) return redactor?.scrub(error.message) ?? error.message;
     const kind = sensitiveKindOfPath(apiPath);
     const failureText = kind && SENSITIVE_KIND_RULES[kind].failureText;
     if (failureText) return failureText;

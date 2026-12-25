@@ -9,6 +9,7 @@ import { classifyAttention, classifyAttentionItems, EnvironmentStopError, Unexpe
 import { sensitiveKindOfPath, summarizeSensitive } from "../shared/ai-vision-call-policy.js";
 import { StorageStateRedactor } from "./storage-state-redaction.js";
 import { CONNECT_RETRY_MAX_MS, PENDING_FOLLOW_MARGIN_MS } from "./timeouts.js";
+import { describeExit, untilAppExit, type AppProcess } from "./app-exit.js";
 
 export interface Timeouts { startup: number; request: number; wait: number; poll: number; shutdown: number; scale: number; cleanup: number; screenshot: number; secondInstance: number; }
 export interface McpImage { mimeType: string; data: string; }
@@ -34,13 +35,13 @@ export class McpClient {
     private client?: Client;
     private transport?: StreamableHTTPClientTransport;
     private redactor?: StorageStateRedactor;
-    constructor(private readonly url: string, readonly timeouts: Timeouts, private readonly child?: { exit: Promise<string | number | null>; exited?: string | number | null }) {}
+    constructor(private readonly url: string, readonly timeouts: Timeouts, private readonly child?: AppProcess) {}
     setStorageStateRedactor(redactor: StorageStateRedactor): void { this.redactor = redactor; }
     async connect(): Promise<void> {
         const deadline = Date.now() + this.timeouts.startup;
         let lastError: unknown;
         while (Date.now() < deadline) {
-            if (this.child?.exited !== undefined) throw new Error(`Owned app exited before MCP readiness: ${this.child.exited}`);
+            if (this.child?.exited !== undefined) throw new Error(`Owned app exited before MCP readiness: ${describeExit(this.child.exited)}`);
             try {
                 const client = new Client({ name: "persephone-test-runner", version: "1.0.0" });
                 const transport = new StreamableHTTPClientTransport(new URL(this.url));
@@ -50,7 +51,8 @@ export class McpClient {
                 let timer: ReturnType<typeof setTimeout> | undefined;
                 const timeout = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error("MCP startup timed out.")), remaining); });
                 const attempts: Promise<unknown>[] = [connection, timeout];
-                if (this.child) attempts.push(this.child.exit.then((code) => { throw new Error(`Owned app exited before MCP readiness: ${code}`); }));
+                const child = this.child;
+                if (child) attempts.push(child.exit.then(() => { throw new Error(`Owned app exited before MCP readiness: ${describeExit(child.exited)}`); }));
                 try { await Promise.race(attempts); }
                 finally { if (timer) clearTimeout(timer); }
                 return;
@@ -72,14 +74,17 @@ export class McpClient {
         return this.decode(result, { path, args: { value }, allowDialog: false, textOnly: false, testWindowIndex: options.testWindowIndex });
     }
     async rawCall(path?: string, args?: unknown, options: { timeout?: number; maxLength?: number; allowNavigation?: boolean; hints?: "always" | "never"; value?: unknown } = {}): Promise<{ isError?: boolean; content?: ContentBlock[]; _meta?: Record<string, unknown> }> {
-        if (!this.client) throw new Error("MCP connection is not healthy.");
-        const request: Record<string, unknown> = { hints: options.hints ?? "never" };
-        if (path !== undefined) request.path = path;
-        if (args !== undefined) request.args = args;
-        if ("value" in options) request.value = options.value;
-        if (options.maxLength !== undefined) request.maxLength = options.maxLength;
-        if (options.allowNavigation !== undefined) request.allowNavigation = options.allowNavigation;
-        return await this.client.callTool({ name: "call", arguments: request }, undefined, { timeout: options.timeout ?? this.timeouts.request }) as { isError?: boolean; content?: ContentBlock[]; _meta?: Record<string, unknown> };
+        // The crash check comes first: a stop closes the client of a dead app, and later calls must still say so.
+        return untilAppExit(this.child, () => formatStep("call", path, args, this.redactor), async () => {
+            if (!this.client) throw new Error("MCP connection is not healthy.");
+            const request: Record<string, unknown> = { hints: options.hints ?? "never" };
+            if (path !== undefined) request.path = path;
+            if (args !== undefined) request.args = args;
+            if ("value" in options) request.value = options.value;
+            if (options.maxLength !== undefined) request.maxLength = options.maxLength;
+            if (options.allowNavigation !== undefined) request.allowNavigation = options.allowNavigation;
+            return await this.client.callTool({ name: "call", arguments: request }, undefined, { timeout: options.timeout ?? this.timeouts.request }) as { isError?: boolean; content?: ContentBlock[]; _meta?: Record<string, unknown> };
+        });
     }
     /** `rawCall`, then `script.result` while the app answers "still running" without attention and the call's timeout lasts. Never repeats the call. */
     private async finalCall(path: string | undefined, args: unknown, options: NonNullable<Parameters<McpClient["rawCall"]>[2]>): Promise<RawCallResult> {
@@ -96,8 +101,10 @@ export class McpClient {
         }
     }
     async listTools(): Promise<unknown> {
-        if (!this.client) throw new Error("MCP connection is not healthy.");
-        return this.client.listTools(undefined, { timeout: this.timeouts.request });
+        return untilAppExit(this.child, () => "listTools", async () => {
+            if (!this.client) throw new Error("MCP connection is not healthy.");
+            return this.client.listTools(undefined, { timeout: this.timeouts.request });
+        });
     }
     async image(path: string, args?: unknown, timeout = this.timeouts.request): Promise<McpImage | undefined> {
         const result = await this.finalCall(path, args, { timeout }) as { isError?: boolean; content?: ContentBlock[] };

@@ -1,4 +1,5 @@
 import type {
+    IMcpInspectorEditor,
     IMcpPromptMessageContentSnapshot,
     IMcpPromptMessageSnapshot,
     IMcpPromptSnapshot,
@@ -29,9 +30,8 @@ import type {
     McpToolResult,
     McpToolResultContent,
 } from "../../editors/mcp-inspector/McpToolsModel";
-import type { McpRequestEntry } from "../../editors/log-view/logTypes";
 import type { IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 
 const MCP_INSPECTOR_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "mcp-transport", purpose: "HTTP / stdio transport.", where: "connection bar" },
@@ -56,7 +56,7 @@ const MCP_INSPECTOR_MEMBERS: readonly IAiMember[] = [
     { name: "serverDescription", kind: "property", summary: "Server description, or empty." },
     { name: "serverWebsiteUrl", kind: "property", summary: "Server website URL, or empty." },
     { name: "instructions", kind: "property", summary: "Server instructions from initialization." },
-    { name: "errorMessage", kind: "property", summary: "Connection error, or a transport warning while connected; else empty." },
+    { name: "errorMessage", kind: "property", summary: "Connection error, a transport warning, or a failed list request; else empty." },
     { name: "transportType", kind: "property", writable: true, summary: "\"http\" or \"stdio\"." },
     {
         name: "url", kind: "property", writable: true, summary: "HTTP server URL, without credentials.",
@@ -202,9 +202,9 @@ function copyPromptMessage(message: McpPromptMessage): IMcpPromptMessageSnapshot
     return { role: message.role, content: message.content.map(copyPromptMessageContent) };
 }
 
-export class McpInspectorFacade extends EditorFacadeBase<McpInspectorEditorModel> implements IAiVisible {
-    constructor(private readonly model: McpInspectorEditorModel, readonly id: string, readonly name: string) {
-        super(id, name);
+export class McpInspectorFacade extends ElementEditorFacade<McpInspectorEditorModel> implements IAiVisible, IMcpInspectorEditor {
+    constructor(private readonly model: McpInspectorEditorModel, readonly id: "mcp-view", readonly name: string) {
+        super(id, name, MCP_INSPECTOR_ELEMENTS, { all: true });
         this.setEditor(model);
     }
 
@@ -215,8 +215,6 @@ export class McpInspectorFacade extends EditorFacadeBase<McpInspectorEditorModel
             members: MCP_INSPECTOR_MEMBERS,
             identitySummaries: { id: "Editor id: mcp-view.", name: "Editor display name." },
             help: MCP_INSPECTOR_HELP,
-            elements: MCP_INSPECTOR_ELEMENTS,
-            highlightOptions: { all: true },
             summarize: () => this.aiSummary(),
         });
     }
@@ -262,7 +260,7 @@ export class McpInspectorFacade extends EditorFacadeBase<McpInspectorEditorModel
     // -- History --------------------------------------------------------------
 
     get historyCount(): number { return this.model.historyCount; }
-    get history(): ReadonlyArray<McpRequestEntry> { return this.model.history; }
+    get history(): IMcpInspectorEditor["history"] { return this.model.history as IMcpInspectorEditor["history"]; }
     clearHistory(): void { this.model.clearHistory(); }
     showHistory(): Promise<void> { return this.model.showHistory(); }
 

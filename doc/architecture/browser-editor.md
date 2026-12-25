@@ -1458,7 +1458,7 @@ Browser hotkeys (F5, F12, Alt+Left/Right, etc.) must work regardless of where fo
 
 ### Layer 1: Main Process (`before-input-event`)
 
-When focus is inside a `<webview>`, keyboard events are consumed by the guest page and never reach the renderer's DOM. `BrowserGuest` intercepts these via `webContents.on("before-input-event")`, handling F5, Ctrl+R, F12, and Alt+Left/Right directly on the webContents. Escape is intercepted there only while that webview is in HTML fullscreen; otherwise it reaches the guest page and the preload handles it after the page has had a chance to claim it.
+When focus is inside a `<webview>`, keyboard events are consumed by the guest page and never reach the renderer's DOM. `BrowserGuest` intercepts these via `webContents.on("before-input-event")`, handling F5, Ctrl+R, F12, zoom and Alt+Left/Right directly on the webContents (`main/app-shortcuts.ts` says which chords). Escape is intercepted there only while that webview is in HTML fullscreen; otherwise it reaches the guest page and the preload handles it after the page has had a chance to claim it.
 
 ### Layer 2: Global Key Event Bus (`globalKeyDown` Subscription)
 
@@ -2055,6 +2055,11 @@ key. `InputRouteState` keeps held keys per registration, over all its frames, an
 adds the held modifiers to every mouse event. The click that only focuses a target before `type()` or a
 key action is sent without them.
 
+The way of a trusted key is decided in two places. `input.ts` asks for Electron `sendInputEvent` for a chord,
+and main (`keyBelongsToFrame`, `cdp/cdp-key-input.ts`) refuses it, so that the key goes through CDP, when
+it is for another process's frame: the target element is in a frame session, or the focus is in such a frame.
+A chord that main takes itself (`app-shortcuts.ts`, the Voice Typing shortcut) stays on the Electron route.
+
 Trusted CDP mouse and keyboard input is the default. `{ synthetic: true }` explicitly chooses the
 legacy DOM/value compatibility path; trusted dispatch failures do not fall back silently. Each
 element ref resolves its CDP input session: browser main frames use the webview session, OOPIF refs
@@ -2063,7 +2068,7 @@ refs use the app-window or resolved frame session. Same-process ancestor frame o
 by the target. The app target's webview boundary remains separate: its snapshot includes the active
 page subtree allowed by the target but excludes browser webviews and their frames.
 
-`actOn` (`action-pipeline.ts`) runs click, check, uncheck, hover and element screenshots: wait until
+`actOn` (`action-pipeline.ts`) runs click, check, uncheck, hover, focus, typing, keys with a target and element screenshots: wait until
 the target can be used, run the action's step, and never retry an error of that step, because input may
 already have reached the page. Before a click or check presses, it moves the pointer, settles for one
 animation frame, re-hit-tests and re-resolves a replaced target or one that moved away from the
@@ -2095,7 +2100,8 @@ opts out. `mouseDown`, `mouseMove`, `mouseUp`, and `wheel` expose trusted low-le
 to browser pages, board pages, and `window.screen`; held buttons are released when the automation
 session or test page is cleaned up.
 
-`type()` focuses by trusted click, replaces existing content, and inserts through CDP for text-like
+`type()` focuses by trusted click, waits while the field is read-only (`waitUntilEditable`; the click can unlock
+it; an element that can never take text fails at once), replaces existing content, and inserts through CDP for text-like
 inputs and contenteditable. For text inputs, selection runs on the resolved element in its own
 frame; `clear()` uses the same selection path. Mapped `slowly` characters produce key events; native date/time/color/
 range controls use validated value assignment and untrusted `input`/`change`; file inputs use
@@ -2151,8 +2157,10 @@ grace period, the default dismiss policy handles dialogs and records them; a dia
 the agent is idle stays user-controlled. `dialogs()` reports pending and handled records; a record
 closes as described in [JavaScript dialogs](#javascript-dialogs).
 
-Navigation waiters arm against main-process Page lifecycle events before triggering navigation,
-then await the selected `load`, `domcontentloaded`, or `networkidle` condition. `navigateAndWait`,
+Navigation waiters arm against main-process Page lifecycle events before triggering navigation. The wait's
+clock starts first, so arming is inside the timeout (`cdp-waits.ts`); a response wait does not wait longer than
+`FRAME_ANSWER_LIMIT_MS` for a frame that does not answer. After arming they
+await the selected `load`, `domcontentloaded`, or `networkidle` condition. `navigateAndWait`,
 `back`, `forward`, and `reload` return `{ url, status }`; HTTP errors resolve with status, main-frame
 network failures reject. `reload` always starts a reload, including while the page is loading, and
 waits for the selected lifecycle event. `waitForNavigation` can adopt an in-progress navigation,

@@ -1,6 +1,6 @@
-import { BrowserChannel, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyboardInputEvent, type PageDialogPolicy, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest } from "../browser-ipc";
+import { BrowserChannel, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyContext, type BrowserKeyboardInputEvent, type PageDialogPolicy, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest } from "../browser-ipc";
 import { cdpService, resolveTarget } from "../../main/cdp/cdp-service";
-import { sendElectronKeyboardInput } from "../../main/cdp/cdp-key-input";
+import { keyBelongsToFrame, sendElectronKeyboardInput } from "../../main/cdp/cdp-key-input";
 import { guardedIpcHandle } from "../../main/ipc/ipc-sender-guard";
 
 export function initCdpHandlers(): void {
@@ -28,11 +28,12 @@ export function initCdpHandlers(): void {
     guardedIpcHandle(BrowserChannel.setStorageStateCookies, (event, request: BrowserSetStorageCookiesRequest) => cdpService.setStorageStateCookies(event, request));
     guardedIpcHandle(BrowserChannel.addRequestRoute, (event, request: BrowserRouteRequest) => cdpService.addRequestRoute(event, request));
     guardedIpcHandle(BrowserChannel.removeRequestRoutes, (event, request: BrowserRouteRemovalRequest) => cdpService.removeRequestRoutes(event, request));
-    guardedIpcHandle(BrowserChannel.cdpSendInputEvent, (event, key: string, input: BrowserKeyboardInputEvent) => {
+    guardedIpcHandle(BrowserChannel.cdpSendInputEvent, (event, key: string, input: BrowserKeyboardInputEvent, context: BrowserKeyContext) => {
         const target = resolveTarget(key, event.sender);
         if (target.kind === "board") return false;
         const webContents = target.webContents;
         if (!webContents) throw new Error("WebContents not found or destroyed");
+        if (keyBelongsToFrame(target.kind, webContents, event.sender, input, context)) return false;
         sendElectronKeyboardInput(webContents, input);
         return true;
     });

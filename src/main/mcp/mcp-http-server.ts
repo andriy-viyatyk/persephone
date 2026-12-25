@@ -7,7 +7,7 @@ import { initializePrivateMcpEndpoints } from "./private-session-endpoints";
 import type { AgentTipsRegistry } from "./agent-tips";
 import type { McpServerStatus } from "./ai-vision/main-services";
 import { getSessionSnapshots, type McpSessionSnapshot } from "./session-snapshots";
-import { coalescePendingCall } from "../core/coalesce-pending-call";
+import { SerialQueue } from "../../shared/serial-queue";
 import { mcpEndpointUrl } from "../../shared/mcp-endpoint";
 
 export type { McpSessionSnapshot } from "./session-snapshots";
@@ -18,18 +18,6 @@ export type { McpSessionSnapshot } from "./session-snapshots";
 
 const DEFAULT_PORT = 7865;
 
-// ── Session lifecycle ───────────────────────────────────────────────
-// The MCP SDK only evicts a session when the client sends an explicit HTTP
-// DELETE (or we call transport.close()). Clients that just terminate — Claude
-// Code restarting, a one-shot client, a reconnect after sleep — never send
-// DELETE, so their sessions would accumulate forever (we observed 178 in a day).
-// Each leaked session holds a full McpServer + transport in memory.
-//
-// Fix: track per-session activity and periodically close sessions idle past a
-// TTL. transport.close() fires onclose, which funnels through the same
-// sessions.delete path as DELETE — eviction stays in one place. We do NOT evict
-// on SSE-stream disconnect: the session is meant to outlive a single connection
-// so reconnecting clients keep working (see typescript-sdk issue #1852).
 const MAX_SESSIONS = 500;            // backstop cap against burst leaks
 
 // ── State ───────────────────────────────────────────────────────────
@@ -144,26 +132,19 @@ async function startSession(req: http.IncomingMessage, res: http.ServerResponse,
 
 // ── Server Lifecycle ───────────────────────────────────────────────
 
-/**
- * Guards against a concurrent second start. `httpServer` is only assigned in the `listen`
- * callback, so the `if (httpServer)` check alone leaves an in-flight window in which a second
- * caller passes the guard and calls `listen()` on the same port — EADDRINUSE.
- *
- * Two callers is the normal case, not an exotic one: every renderer window actuates
- * `mcp.enabled` (at startup, and on a settings-file change picked up by each window's watcher),
- * so opening two windows or editing appSettings.json fires this from every one of them at once.
- * Mirrors the same guard in `startMneme`.
- */
-let startPromise: Promise<void> | null = null;
+// Every window sends the setting, and a close takes time: one change at a time, in arrival order, so the last wish wins.
+const lifecycle = new SerialQueue();
 
-export async function startMcpHttpServer(port?: number): Promise<void> {
-    if (httpServer) return;
-    // Assigned before the first await, so a second start or a stop during the SDK load sees this one.
-    startPromise ??= listen(port).finally(() => { startPromise = null; });
-    return startPromise;
+export function setMcpEnabled(enabled: boolean, port?: number): Promise<void> {
+    return lifecycle.run(() => enabled ? startServer(port) : stopServer());
 }
 
-async function listen(port: number | undefined): Promise<void> {
+export function stopMcpHttpServer(): Promise<void> {
+    return lifecycle.run(stopServer);
+}
+
+async function startServer(port: number | undefined): Promise<void> {
+    if (httpServer) return;
     await loadSdk();
     currentPort = port ?? DEFAULT_PORT;
 
@@ -187,9 +168,7 @@ async function listen(port: number | undefined): Promise<void> {
     });
 }
 
-async function stopMcpHttpServerInternal(): Promise<void> {
-    const pending = startPromise;
-    if (pending) await pending.catch((): undefined => undefined);
+async function stopServer(): Promise<void> {
     if (!httpServer) return;
 
     host.stopIdleSweep();
@@ -209,13 +188,6 @@ async function stopMcpHttpServerInternal(): Promise<void> {
         // A client's kept-alive connection must not hold the close, and so the app's exit.
         httpServer.closeAllConnections();
     });
-}
-
-export const stopMcpHttpServer = coalescePendingCall(stopMcpHttpServerInternal);
-
-export async function setMcpEnabled(enabled: boolean, port?: number): Promise<void> {
-    if (enabled) await startMcpHttpServer(port);
-    else await stopMcpHttpServer();
 }
 
 export function isMcpHttpServerRunning(): boolean {

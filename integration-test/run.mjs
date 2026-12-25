@@ -9,10 +9,12 @@ import { createTimeouts, DEV_MAIN_PATH, HTTP_FIXTURE_PORT, HTTP_FIXTURE_URL, HTT
 import { APP_PORTS, assertPortsFree, assertProductionBuildAllowed, buildProduction, createLauncher, packagedTestCommand, prepareProfile, refreshFixtures, validateExecutable, verifyDevTarget } from "./lib/launcher.mjs";
 import { McpClient } from "./lib/client.mjs";
 import { fixtureCertificateFingerprint, startHttpFixtures } from "./lib/http-fixtures.mjs";
-import { collectModuleReport, isFileHookName, writeAggregateReport } from "./lib/aggregate-report.mjs";
+import { collectModuleReport, writeAggregateReport } from "./lib/aggregate-report.mjs";
 import electronPath from "electron";
 import { isWindows } from "../src/shared/platform.ts";
 import { automaticRequirementReason, isAutomaticRequirement } from "../src/shared/test-requirements.ts";
+import { isWholeFileName } from "../src/shared/test-saved-failures.ts";
+import { isFailing } from "../src/test-host/run-summary.ts";
 
 const TEST_GIT_CONFIG_GLOBAL_ENV = "PERSEPHONE_TEST_GIT_CONFIG_GLOBAL";
 const GIT_CATALOG_FIXTURE_ROOT = path.join(PROFILE_ROOT, "git-catalogs");
@@ -154,17 +156,19 @@ async function selectTests(options, discovered) {
             throw new Error(`Invalid --rerun-failed file: ${filename} must contain version 1 and a failed array of {file,name}.`);
         }
         if (!saved.failed.length) return [];
-        // A saved file hook stands for every test of its file.
+        // A saved whole-file name stands for every test of its file.
         const failedIds = new Set(saved.failed.flatMap((id) => {
-            const fileTests = isFileHookName(id.name) ? discovered.filter((test) => test.file === id.file) : [];
+            const fileTests = isWholeFileName(id.name) ? discovered.filter((test) => test.file === id.file) : [];
             return (fileTests.length ? fileTests : [id]).map((test) => `${test.file}\0${test.name}`);
         }));
         const knownIds = new Set(discovered.map((test) => `${test.file}\0${test.name}`));
         const gone = [...failedIds].filter((id) => !knownIds.has(id));
-        options.gone = gone.map((id) => { const [file, name] = id.split("\0"); return { file, name }; });
         if (gone.length) console.warn(`Gone failed test IDs (no longer present): ${gone.map((id) => id.replace("\0", " — ")).join(", ")}`);
         const currentFailed = [...failedIds].filter((id) => knownIds.has(id));
-        if (!currentFailed.length) throw new Error("None of the saved failed tests exist any more; run the whole suite.");
+        if (!currentFailed.length) {
+            await writeFile(filename, `${JSON.stringify({ version: 1, failed: [] }, null, 2)}\n`, "utf8");
+            throw new Error("None of the saved failed tests exist any more; the list was cleared. Run the whole suite.");
+        }
         const currentFailedSet = new Set(currentFailed);
         selection = selection.filter((test) => currentFailedSet.has(`${test.file}\0${test.name}`));
     }
@@ -225,12 +229,38 @@ function classify(descriptor, options) {
     return missing.length ? `missing opt-in: ${missing.join(", ")}` : null;
 }
 
-async function acquireLock() {
-    let handle;
-    try { handle = await open(LOCK_PATH, "wx"); }
+async function openLock() {
+    try { return await open(LOCK_PATH, "wx"); }
     catch (error) {
-        if (error.code === "EEXIST") throw new Error(`Integration runner lock already exists at ${LOCK_PATH}. Confirm no runner is active, then remove the stale lock manually.`);
+        if (error.code === "EEXIST") return undefined;
         throw error;
+    }
+}
+
+/** The owner of the lock; undefined when the file is empty or cannot be read. */
+async function readLockOwner() {
+    try {
+        const owner = JSON.parse(await readFile(LOCK_PATH, "utf8"));
+        return Number.isSafeInteger(owner?.pid) && owner.pid > 0 ? owner : undefined;
+    } catch { return undefined; }
+}
+
+async function acquireLock() {
+    let handle = await openLock();
+    let owner;
+    if (!handle) {
+        owner = await readLockOwner();
+        if (owner && !pidIsAlive(owner.pid)) {
+            await unlink(LOCK_PATH).catch(() => {});
+            console.log(`Removed the lock of a run that ended (process ${owner.pid}).`);
+            owner = undefined;
+            handle = await openLock();
+        }
+    }
+    if (!handle) {
+        const since = owner?.startedAt ? ` (lock of ${owner.startedAt})` : "";
+        const running = owner ? ` Process ${owner.pid} is running${since}.` : "";
+        throw new Error(`Integration runner lock already exists at ${LOCK_PATH}.${running} Confirm no runner is active, then remove the stale lock manually.`);
     }
     await handle.writeFile(`${JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() })}\n`, "utf8");
     return async () => { await handle.close(); await unlink(LOCK_PATH).catch(() => {}); };
@@ -283,6 +313,7 @@ async function main() {
         }
     }
     let selection = [];
+    let discovered = [];
     try {
         options.boardsDirectory = process.env.PERSEPHONE_BOARDS_DIR !== undefined
             ? path.resolve(process.env.PERSEPHONE_BOARDS_DIR)
@@ -292,7 +323,7 @@ async function main() {
             options.with.push("published-board-checkout");
         }
         if (!options.open) {
-            const discovered = await discoverTests();
+            discovered = await discoverTests();
             if (options.list) {
                 const listed = filterByArea(options, discovered);
                 renderTestList(listed, options);
@@ -320,6 +351,9 @@ async function main() {
     let environmentStop;
     let openRetained = false;
     let currentChild;
+    // A run that another run's lock refuses writes no report and leaves that run's files alone.
+    try { releaseLock = await acquireLock(); }
+    catch (error) { console.error(error.message); process.exitCode = 1; return; }
     const buildAbort = new AbortController();
     let unhandledFailure = null;
     const stopOnSignal = () => { interrupted = true; buildAbort.abort(); currentChild?.kill(); };
@@ -327,7 +361,6 @@ async function main() {
     process.on("SIGTERM", stopOnSignal);
 
     try {
-        releaseLock = await acquireLock();
         if (options.attach) {
             attachClient = await connectAttach(timeouts);
             await assertPortsFree([HTTP_FIXTURE_PORT, HTTPS_FIXTURE_PORT]);
@@ -436,7 +469,7 @@ async function main() {
                 if (productReport.retainedApp) await writeKeepOpen({ pid: productReport.retainedApp.pid, url: MCP_URL, profileDir: path.resolve(profilePath), startedAt: new Date().toISOString() });
                 if (exitCode === 3 && typeof productReport.environmentStop === "string") environmentStop = productReport.environmentStop;
                 else if (exitCode === 3) throw new Error("Product runner returned environment-stop code 3 without a report cause.");
-                if (exitCode !== 0 && exitCode !== 3 && !collected.some((result) => result.status === "failed")) throw new Error(`Product runner exited with code ${exitCode} without reporting a failure.`);
+                if (exitCode !== 0 && exitCode !== 3 && !collected.some(isFailing)) throw new Error(`Product runner exited with code ${exitCode} without reporting a failure.`);
             } catch (error) {
                 currentChild = undefined;
                 unhandledFailure ??= error;
@@ -469,7 +502,7 @@ async function main() {
         await attachClient?.close();
         if (launcher) {
             try {
-                const hasFailures = results.some((result) => result.status === "failed") || Boolean(unhandledFailure);
+                const hasFailures = results.some(isFailing) || Boolean(unhandledFailure);
                 if (options.keepOpen && hasFailures && !interrupted) {
                     try {
                         if (!launcher.healthy()) await launcher.start();
@@ -483,7 +516,7 @@ async function main() {
         }
         if (!options.open && results.length) {
             try {
-                const summary = await writeAggregateReport(results, { target: options.target, selection: selection.map(({ file, name }) => ({ file, name })), startedAt, gone: options.gone, baselinePath: options.baseline, environmentStop });
+                const summary = await writeAggregateReport(results, { target: options.target, selection: selection.map(({ file, name }) => ({ file, name })), startedAt, baselinePath: options.baseline, environmentStop, tests: discovered, runId });
                 if (environmentStop) process.exitCode = 3;
                 else if (summary.failed || summary.changed || unhandledFailure) process.exitCode = 1;
             } catch (error) { console.error(`Could not write integration reports: ${error.message}`); process.exitCode = 1; }
@@ -535,6 +568,8 @@ async function prepareTestGitConfig(profilePath) {
     const fixtureDirectory = path.resolve(GIT_CATALOG_FIXTURE_ROOT);
     await mkdir(fixtureDirectory, { recursive: true });
     await writeFile(configPath, "", "utf8");
+    const noHooksDirectory = path.join(profilePath, "test-git-no-hooks");
+    await mkdir(noHooksDirectory, { recursive: true });
     const fixtureUrl = pathToFileURL(`${fixtureDirectory}${path.sep}`).href;
     const setUrl = (key, value) => execFileSync("git", ["config", "--file", configPath, "--add", key, value], { stdio: "ignore" });
     setUrl(`url.${fixtureUrl}.insteadOf`, "https://catalog.test/");
@@ -545,6 +580,12 @@ async function prepareTestGitConfig(profilePath) {
     const blockedPush = pathToFileURL(path.join(profilePath, "push-blocked-outside-test-fixtures")).href;
     setUrl(`url.${fixtureUrl}.pushInsteadOf`, "https://catalog.test/");
     for (const prefix of ["https://", "http://", "ssh://", "git@"]) setUrl(`url.${blockedPush}.pushInsteadOf`, prefix);
+    // The system configuration still applies to the app under test. A global value wins over it and a repository's
+    // own value wins over this one. The empty credential helper clears the list, so no stored login is used.
+    setUrl("commit.gpgsign", "false");
+    setUrl("tag.gpgSign", "false");
+    setUrl("core.hooksPath", noHooksDirectory.replaceAll("\\", "/"));
+    setUrl("credential.helper", "");
     return configPath;
 }
 

@@ -17,6 +17,10 @@ async function withServer(ctx, run) {
         if (path === "/held.png") { held.push(response); return; }
         response.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" });
         if (path === "/child") response.end("<!doctype html><body>child");
+        // `localhost` is another site than 127.0.0.1, so this frame has its own process and can be blocked alone.
+        else if (path === "/busy-child") response.end(`<!doctype html><body>busy child<script>addEventListener("message", (event) => {
+            const until = Date.now() + event.data; while (Date.now() < until) {} });</script>`);
+        else if (path === "/busy-top") response.end(`<!doctype html><title>busy</title><body>busy page<iframe src="http://localhost:${server.address().port}/busy-child"></iframe>`);
         else if (path === "/held") response.end(`<!doctype html><title>held</title><body>held page<iframe src="/child"></iframe><img src="/held.png${request.url.slice(path.length)}">`);
         else response.end(`<!doctype html><title>plain</title><body>plain page<iframe src="/child"></iframe>`);
     });
@@ -54,6 +58,20 @@ function track(promise) {
         (error) => { state.done = true; state.error = String(error.message ?? error); },
     );
     return state;
+}
+
+/** Run a synchronous loop of `ms` in the page's cross-site frame, so that frame answers nothing. */
+async function blockFrame(editor, ms) {
+    await editor.evaluate(`(document.querySelector("iframe").contentWindow.postMessage(${ms}, "*"), true)`);
+    await pause(500);
+}
+
+async function openBusyPage(ctx, editor, base) {
+    await editor.navigateAndWait(`${base}/busy-top`);
+    await ctx.waitFor(() => editor.snapshot(), (text) => text.includes("busy child"), { timeout: WAIT });
+    // The snapshot attached to the frame; a reload gives a frame that no wait or snapshot has used.
+    await editor.navigateAndWait(`${base}/busy-top?again`);
+    await ctx.waitFor(() => editor.evaluate("document.readyState"), (state) => state === "complete", { timeout: WAIT });
 }
 
 export default [
@@ -102,6 +120,83 @@ export default [
             server.release();
             await wait.finished;
             ctx.expect([wait.error, wait.result?.url]).toEqual([undefined, url]);
+        });
+    }),
+
+    test("waits end: waitForNavigation follows a loading page with a loaded iframe", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            for (const waitUntil of ["load", "networkidle", "domcontentloaded"]) {
+                const url = `${server.base}/held?nav-${waitUntil}`;
+                await openHeld(ctx, editor, server, url);
+                await ctx.waitFor(() => editor.evaluate("frames[0].document.readyState"), (state) => state === "complete");
+                const wait = track(editor.waitForNavigation({ waitUntil, timeout: 8000 }));
+                await pause(1500);
+                // An adopted domcontentloaded wait ends at the next event of the page, so it is not checked here.
+                if (waitUntil !== "domcontentloaded") ctx.expect([waitUntil, wait.done]).toEqual([waitUntil, false]);
+                server.release();
+                await wait.finished;
+                ctx.expect([waitUntil, wait.error, wait.result?.url]).toEqual([waitUntil, undefined, url]);
+            }
+        });
+    }),
+
+    test("waits end: waitForNavigation does not count a page that had loaded", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            await editor.navigateAndWait(`${server.base}/plain?done`);
+            for (const waitUntil of ["load", "networkidle", "domcontentloaded"]) {
+                const wait = track(editor.waitForNavigation({ waitUntil, timeout: 1500 }));
+                await wait.finished;
+                ctx.expect([waitUntil, wait.result, wait.error?.includes("Timed out waiting for navigation")])
+                    .toEqual([waitUntil, undefined, true]);
+            }
+        });
+    }),
+
+    test("waits end: a response wait keeps its timeout while a frame is blocked", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            await openBusyPage(ctx, editor, server.base);
+            await blockFrame(editor, 8000);
+            const started = Date.now();
+            const wait = track(editor.waitForResponse(`${server.base}/never`, { timeout: 1000 }));
+            await wait.finished;
+            const elapsed = Date.now() - started;
+            ctx.expect(wait.error).toContain("Timed out waiting for response after 1000 ms");
+            ctx.expect(elapsed).toBeLessThan(4000);
+        });
+    }),
+
+    test("waits end: a response wait sees the page while a frame is blocked", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            await openBusyPage(ctx, editor, server.base);
+            await blockFrame(editor, 8000);
+            const started = Date.now();
+            const wait = track(editor.waitForResponse(`${server.base}/child?main`, { timeout: 6000 }));
+            await pause(300);
+            await editor.evaluate(`(fetch("/child?main"), true)`);
+            await wait.finished;
+            ctx.expect([wait.error, wait.result?.status]).toEqual([undefined, 200]);
+            ctx.expect(Date.now() - started).toBeLessThan(5000);
+        });
+    }),
+
+    test("waits end: a navigation wait keeps its timeout while the page is blocked", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            await editor.navigateAndWait(`${server.base}/plain?blocked`);
+            await editor.evaluate(`(setTimeout(() => { const until = Date.now() + 8000; while (Date.now() < until) {} }, 100), true)`);
+            await pause(500);
+            const started = Date.now();
+            const wait = track(editor.waitForNavigation({ timeout: 1000 }));
+            await wait.finished;
+            const elapsed = Date.now() - started;
+            ctx.expect(wait.error).toContain("Timed out waiting for navigation after 1000 ms");
+            ctx.expect(elapsed).toBeLessThan(4000);
+        });
+    }),
+
+    test("waits end: a navigation result keeps the #fragment", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const url = `${server.base}/plain?fragment#section`;
+            ctx.expect((await editor.navigateAndWait(url)).url).toBe(url);
         });
     }),
 ];

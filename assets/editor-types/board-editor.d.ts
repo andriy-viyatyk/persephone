@@ -11,6 +11,7 @@ import type {
 } from "./browser-editor";
 import type { IAutomationMethods, ITabOption } from "./automation";
 import type { BoardEditorKind } from "./common";
+import type { IElementHighlights } from "./element-highlights";
 
 export type BoardRenderState = "trusted" | "bundled" | "disabled" | "untrusted" | "not-found";
 
@@ -128,7 +129,7 @@ export type IBoardReloadResult = {
     readonly renderState: BoardRenderState;
 };
 
-export interface IBoardEditor extends Omit<IAutomationMethods, "clickAt" | "dragTo" | "click" | "networkRequests" | "waitForResponse" | "consoleMessages" | "pageErrors"> {
+export interface IBoardEditor extends Omit<IAutomationMethods, "clickAt" | "dragTo" | "click" | "networkRequests" | "waitForResponse" | "consoleMessages" | "pageErrors">, IElementHighlights {
     readonly id: "board-view" | `board-editor:${string}`;
     readonly name: string;
     readonly boardRoot: string | undefined;

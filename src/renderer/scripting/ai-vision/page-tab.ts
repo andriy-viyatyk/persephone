@@ -1,8 +1,8 @@
 import { pages } from "../../api/pages";
 import type { IPageHost } from "../../api/pages/IPageHost";
-import { ui } from "../../api/ui";
 import type { IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
-import { createElements } from "ai-vision/dom";
+import type { IPageTab } from "../../api/types/page-tab";
+import { createElementSet, PageElementNode, type ElementSet } from "./element-highlights";
 import { pageScopeSelector } from "./page-elements";
 import { tabIsActive, tabSoundInputs } from "../../api/pages/page-tab-state";
 
@@ -27,12 +27,15 @@ function centerTabElement(selector: string): void {
     element?.scrollIntoView({ block: "nearest", inline: "center" });
 }
 
-export class PageTabNode implements IAiVisible {
+export class PageTabNode extends PageElementNode implements IPageTab, IAiVisible {
     constructor(
         private readonly hostProvider: () => IPageHost | null,
         /** True when the caller may not read this page's title (see PageWrapper). */
         private readonly titleHidden: () => boolean = () => false,
-    ) {}
+        assertAccess?: () => void,
+    ) {
+        super(assertAccess);
+    }
 
     private get page() {
         const host = this.hostProvider();
@@ -68,20 +71,23 @@ export class PageTabNode implements IAiVisible {
         return Boolean(sound.anyTabAudible || sound.pageMuted || sound.soundButtonWhenSilent);
     }
 
-    get aiVision(): IAiVisionDescriptor {
+    protected elementSet(): ElementSet {
         const host = this.hostProvider();
-        const elements = createElements(TAB_ELEMENTS, ui.highlightElement.bind(ui), {
+        return createElementSet(TAB_ELEMENTS, {
             scopeSelector: host ? pageScopeSelector(host.id) : undefined,
             scopeRootNames: ["page-tab"],
             beforeHighlight: centerTabElement,
             highlightOptions: { scroll: false },
         });
+    }
+
+    get aiVision(): IAiVisionDescriptor {
+        const set = this.elementSet();
         return {
             kind: "PageTab",
             summary: "This page's tab: its state and controls.",
-            members: [...TAB_MEMBERS, ...elements.members],
-            provide: elements.provide,
-            elements: TAB_ELEMENTS,
+            members: [...TAB_MEMBERS, ...set.members],
+            elements: set.declarations,
             help: "Reading or highlighting this node never activates the page. Tab actions are on pages: showPage, closePage, pinTab, unpinTab, moveTab.",
             summarize: () => ({
                 kind: "PageTab",

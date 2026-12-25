@@ -1,4 +1,5 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
+import type { IImageEditor } from "../../api/types/image-editor";
 import type { ImageEditor } from "../../editors/image/ImageEditor";
 import {
     blobToBuffer,
@@ -62,9 +63,9 @@ const IMAGE_EDITOR_HELP = "Annotations use image pixels and survive restart and 
  * Accessed via `page.editor` after narrowing `page.editor.id` to `image-view`. Lets a script (and, through
  * `script.execute`, an agent) write the displayed image to a file as PNG.
  */
-export class ImageEditorFacade extends EditorFacadeBase<ImageEditor> implements IAiVisible {
-    constructor(private readonly editor: ImageEditor, readonly id: string, readonly name: string) {
-        super(id, name);
+export class ImageEditorFacade extends ElementEditorFacade<ImageEditor> implements IAiVisible, IImageEditor {
+    constructor(private readonly editor: ImageEditor, readonly id: "image-view", readonly name: string) {
+        super(id, name, IMAGE_ELEMENTS);
         this.setEditor(editor);
     }
 
@@ -76,7 +77,6 @@ export class ImageEditorFacade extends EditorFacadeBase<ImageEditor> implements 
             identitySummaries: { id: "Editor id: image-view.", name: "Editor display name." },
             identityIndex: 0,
             help: IMAGE_EDITOR_HELP,
-            elements: IMAGE_ELEMENTS,
             summarize: () => ({ kind: "ImageEditor", id: this.id, name: this.name }),
         });
     }

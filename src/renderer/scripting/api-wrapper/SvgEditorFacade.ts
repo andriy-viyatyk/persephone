@@ -1,4 +1,5 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
+import type { ISvgEditor } from "../../api/types/svg-editor";
 import type { SvgEditor } from "../../editors/svg";
 import { writePngToFile } from "../../editors/shared/image-actions";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
@@ -28,9 +29,9 @@ const SVG_EDITOR_HELP = "";
  * - Minimal read-only facade — exposes the raw SVG source from the host.
  * - Stays sync; no queue.execute requests.
  */
-export class SvgEditorFacade extends EditorFacadeBase<SvgEditor> implements IAiVisible {
-    constructor(private readonly editor: SvgEditor, readonly id: string, readonly name: string) {
-        super(id, name);
+export class SvgEditorFacade extends ElementEditorFacade<SvgEditor> implements IAiVisible, ISvgEditor {
+    constructor(private readonly editor: SvgEditor, readonly id: "svg-view", readonly name: string) {
+        super(id, name, SVG_ELEMENTS);
         this.setEditor(editor);
     }
 
@@ -42,7 +43,6 @@ export class SvgEditorFacade extends EditorFacadeBase<SvgEditor> implements IAiV
             identitySummaries: { id: "Current editor id.", name: "Editor display name." },
             identityIndex: 0,
             help: SVG_EDITOR_HELP,
-            elements: SVG_ELEMENTS,
             summarize: () => ({ kind: "SvgEditor", id: this.id, name: this.name, svgLength: this.svg?.length }),
         });
     }

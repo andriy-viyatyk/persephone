@@ -172,6 +172,9 @@ export interface IApp {
      *     { dir: "C:/projects/my-app/src" }
      * );
      *
+     * Inside the worker `proxy.a.b(x)` calls and `await proxy.a.b` reads. A value that is read is a copy (the methods
+     * of an object are lost: keep the path and call `await proxy.fs.read(path)`); a function is called, not read.
+     *
      * @example
      * // With proxy: progress updates from worker
      * const progress = await app.ui.createProgress("Processing...");
@@ -192,7 +195,7 @@ export interface IApp {
      * // With proxy: passing app API objects
      * const result = await app.runAsync(
      *     async (data, proxy) => {
-     *         const content = await proxy.fs.readFile(data.path);
+     *         const content = await proxy.fs.read(data.path);
      *         return JSON.parse(content);
      *     },
      *     { path: "C:/data.json" },

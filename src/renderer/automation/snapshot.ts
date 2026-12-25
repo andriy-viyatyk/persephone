@@ -3,6 +3,7 @@ import type { CdpOwnedFrames } from "../../ipc/browser-ipc";
 import type { CdpSession } from "./CdpSession";
 import { getRefSessionId, parseRef, setFrameSessions } from "./ref";
 import { evaluateCandidateObject } from "./selector-execution";
+import { FRAME_ANSWER_LIMIT_MS } from "../../shared/automation-timeouts";
 
 interface AXNode {
     nodeId: string;
@@ -209,15 +210,12 @@ async function resolveSelectorRoot(cdp: CdpSession, selector: string): Promise<n
     }
 }
 
-/** How long one iframe's AX tree may take before the snapshot leaves that frame out. A frame
- *  whose renderer is blocked — every board frame while a board dialog awaits its answer 
- *  — never replies, and must not hang the whole host snapshot that shows the dialog. */
-const IFRAME_AX_TREE_TIMEOUT_MS = 1500;
-
+/** A blocked frame (every board frame while a board dialog awaits its answer) must not hang the whole host
+ *  snapshot that shows the dialog: it is left out. */
 async function getIframeAXTree(cdp: CdpSession, sessionId: string): Promise<AXNode[] | null> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), IFRAME_AX_TREE_TIMEOUT_MS);
+        timer = setTimeout(() => resolve(null), FRAME_ANSWER_LIMIT_MS);
     });
     try {
         const tree = cdp.send("Accessibility.getFullAXTree", {}, sessionId)

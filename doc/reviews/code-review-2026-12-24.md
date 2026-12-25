@@ -5,8 +5,8 @@
 > [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md), 1.2 in
 > [EPIC-275](../epics/EPIC-275.md), 1.3 in [EPIC-276](../epics/EPIC-276.md), 1.4 in [EPIC-277](../epics/EPIC-277.md), 1.5 in
 > [EPIC-278](../epics/EPIC-278.md), 1.6 in [EPIC-279](../epics/EPIC-279.md), 1.7 in [EPIC-280](../epics/EPIC-280.md), 1.8 in
-> [EPIC-281](../epics/EPIC-281.md), 1.9 in [EPIC-282](../epics/EPIC-282.md) and 1.10 in
-> [EPIC-283](../epics/EPIC-283.md).
+> [EPIC-281](../epics/EPIC-281.md), 1.9 in [EPIC-282](../epics/EPIC-282.md), 1.10 in
+> [EPIC-283](../epics/EPIC-283.md) and 1.11 in [EPIC-284](../epics/EPIC-284.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -140,7 +140,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
   CAT2-B10. Also two backlog rows about catalogs and the small items of the report that touch the same code; the others are in the backlog.
 - **1.10 Keyboard, dropdowns, popovers: done** in [EPIC-283](../epics/EPIC-283.md): UI2-1 and UI2-2, with UI2-B1 to B4 and B6 to B19. Also the small items
   of the report about submenus, `Select`, `Textarea`, the tab strip and dead code. UI2-3 to UI2-5 and the other small items are in the backlog.
-- **1.11 Scripts and automation:** SCR2-1, SCR2-3, AUT2-4, with the open SCR2 and AUT2 bugs (of SCR2-B7 the privacy part is done).
+- **1.11 Scripts and automation: done** in [EPIC-284](../epics/EPIC-284.md): SCR2-1, SCR2-3 and AUT2-4, with SCR2-B2, B3, B5, B6 and the rest of B7, AUT2-B1 to B3 and B5 to B9. Also
+  SCR-7, most of NAV2-5, one backlog row about the Log View and the small items that touch the same code. AUT2-5, the other small items and the open refactorings of the first round are in the backlog.
 - **1.12 Snip tool and launcher:** NAT-4 and NAT-5, with NAT-B21 to B24, B26 and B28 to B31.
 
 ### 5.3 Phase 2: cheaper work later
@@ -246,16 +247,16 @@ in the order of section 5.
 | [BRW2-B5](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-278) | older | Clicking a download link removes the site's actions and denies an open permission request |
 | [BRW2-B6](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-271) | older | Deleting a browser profile, or clearing its data, leaves its search history |
 | [BRW2-B10](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-271) | older | A frame inside a page can cover the whole page through Cinema mode |
-| [AUT2-B1](code-review-2026-12-24/06-automation-testing.md) | Medium | PLAUSIBLE | older | A Ctrl, Alt or Meta chord for an element in a cross-site iframe is sent to the main frame |
-| [AUT2-B2](code-review-2026-12-24/06-automation-testing.md) | Medium | CONFIRMED | older | `type()` and `clear()` on a read-only field report success and change nothing |
-| [AUT2-B3](code-review-2026-12-24/06-automation-testing.md) | Medium | CONFIRMED | older | `waitForNavigation` times out on a page that is still loading but has a loaded iframe |
+| [AUT2-B1](code-review-2026-12-24/06-automation-testing.md) | Medium | Fixed (EPIC-284) | older | A Ctrl, Alt or Meta chord for an element in a cross-site iframe is sent to the main frame |
+| [AUT2-B2](code-review-2026-12-24/06-automation-testing.md) | Medium | Fixed (EPIC-284) | older | `type()` and `clear()` on a read-only field report success and change nothing |
+| [AUT2-B3](code-review-2026-12-24/06-automation-testing.md) | Medium | Fixed (EPIC-284) | older | `waitForNavigation` times out on a page that is still loading but has a loaded iframe |
 | [AUT2-B4](code-review-2026-12-24/06-automation-testing.md) | Medium | Fixed (EPIC-271) | older | Tests write the user's clipboard into log files and destroy an image on it |
-| [AUT2-B5](code-review-2026-12-24/06-automation-testing.md) | Medium | CONFIRMED | older | When the app crashes in a test run, the test waits 30 s and says "timed out" |
+| [AUT2-B5](code-review-2026-12-24/06-automation-testing.md) | Medium | Fixed (EPIC-284) | older | When the app crashes in a test run, the test waits 30 s and says "timed out" |
 | [SCR2-B1](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-270) | older | The script panel edits an old copy of a library script and overwrites the file |
-| [SCR2-B2](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | `highlight`, `elements` and `page.panels.explorer` do not exist in scripts, although typed and documented |
-| [SCR2-B3](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | The Log View drops lines that another program appends, and a parse error never goes away |
+| [SCR2-B2](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-284) | older | `highlight`, `elements` and `page.panels.explorer` do not exist in scripts, although typed and documented |
+| [SCR2-B3](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-284) | older | The Log View drops lines that another program appends, and a parse error never goes away |
 | [SCR2-B4](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-278) | older | An agent sees the dialogs and notifications of a user's private page |
-| [SCR2-B6](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | Setting `columns` on a Log View grid changes nothing |
+| [SCR2-B6](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-284) | older | Setting `columns` on a Log View grid changes nothing |
 | [EDC2-B2](code-review-2026-12-24/08-editors-content.md) | Medium | Fixed (EPIC-276) | older | The CSV delimiter is guessed again on every attach, and editing under a wrong guess damages the file |
 | [EDC2-B3](code-review-2026-12-24/08-editors-content.md) | Medium | Fixed (EPIC-276) | older | The Grid hides JSON and JSONL columns that only a few rows have |
 | [EDC2-B4](code-review-2026-12-24/08-editors-content.md) | Medium | Fixed (EPIC-276) | older | A remote image page shows a broken picture after a restart, although its copy is in the cache |
@@ -336,12 +337,12 @@ in the order of section 5.
 | [BRW2-B7](code-review-2026-12-24/05-browser.md) | Low | Fixed (EPIC-278) | older | A crashed web page shows an empty area with no message |
 | [BRW2-B8](code-review-2026-12-24/05-browser.md) | Low | Fixed (EPIC-278) | older | The find bar shows the numbers of another tab |
 | [BRW2-B9](code-review-2026-12-24/05-browser.md) | Low | Fixed (EPIC-278) | older | A download from a private page is added to Windows' list of recent files |
-| [AUT2-B6](code-review-2026-12-24/06-automation-testing.md) | Low | PLAUSIBLE | older | `waitForResponse` does not end at its own timeout while a frame is blocked |
-| [AUT2-B7](code-review-2026-12-24/06-automation-testing.md) | Low | CONFIRMED | older | Releasing a modifier reports it as still held |
-| [AUT2-B8](code-review-2026-12-24/06-automation-testing.md) | Low | CONFIRMED | older | A narrowed run throws the rest of the failure list away |
-| [AUT2-B9](code-review-2026-12-24/06-automation-testing.md) | Low | CONFIRMED | older | Catalog test repositories depend on the user's own Git configuration |
-| [SCR2-B5](code-review-2026-12-24/07-scripting-agent-surface.md) | Low | CONFIRMED | older | The MCP Inspector sends nullable number, boolean and object arguments as text |
-| [SCR2-B7](code-review-2026-12-24/07-scripting-agent-surface.md) | Low | CONFIRMED | older | Smaller confirmed bugs |
+| [AUT2-B6](code-review-2026-12-24/06-automation-testing.md) | Low | Fixed (EPIC-284) | older | `waitForResponse` does not end at its own timeout while a frame is blocked |
+| [AUT2-B7](code-review-2026-12-24/06-automation-testing.md) | Low | Fixed (EPIC-284) | older | Releasing a modifier reports it as still held |
+| [AUT2-B8](code-review-2026-12-24/06-automation-testing.md) | Low | Fixed (EPIC-284) | older | A narrowed run throws the rest of the failure list away |
+| [AUT2-B9](code-review-2026-12-24/06-automation-testing.md) | Low | Fixed (EPIC-284) | older | Catalog test repositories depend on the user's own Git configuration |
+| [SCR2-B5](code-review-2026-12-24/07-scripting-agent-surface.md) | Low | Fixed (EPIC-284) | older | The MCP Inspector sends nullable number, boolean and object arguments as text |
+| [SCR2-B7](code-review-2026-12-24/07-scripting-agent-surface.md) | Low | Fixed (EPIC-284) | older | Smaller confirmed bugs |
 | [EDC2-B7](code-review-2026-12-24/08-editors-content.md) | Low | Fixed (EPIC-276) | new | Large JSON with ordinary 16-digit decimals opens about 6 times slower |
 | [EDC2-B8](code-review-2026-12-24/08-editors-content.md) | Low | Fixed (EPIC-276) | older | Switching to an editor that loads the file itself does not check anything after the wait |
 | [EDC2-B9](code-review-2026-12-24/08-editors-content.md) | Low | Fixed (EPIC-276) | older | Markdown search loses the current match when the number of matches stays the same |
@@ -393,7 +394,7 @@ in the order of section 5.
 | [CORE2-1](code-review-2026-12-24/04-renderer-core.md) | P1 | S | One place that changes the source of a text document - **done (EPIC-270)** |
 | [BRW2-1](code-review-2026-12-24/05-browser.md) | P1 | M | One record for what a page inherits: privacy and route - **done (EPIC-278)** |
 | [AUT2-1](code-review-2026-12-24/06-automation-testing.md) | P1 | M | Make the suite shorter |
-| [SCR2-1](code-review-2026-12-24/07-scripting-agent-surface.md) | P1 | M | Give scripts the same members as the `call` tree, and let the compiler check it |
+| [SCR2-1](code-review-2026-12-24/07-scripting-agent-surface.md) | P1 | M | Give scripts the same members as the `call` tree, and let the compiler check it - **done (EPIC-284)** |
 | [EDT2-1](code-review-2026-12-24/09-editors-tools.md) | P1 | M | One owner for local copy and move - **done (EPIC-270)** |
 | [NAV2-1](code-review-2026-12-24/11-navigability.md) | P1 | S | Five more recipes in `how-to-add.md` |
 | [NAT-1](code-review-2026-12-24/12-native-crates.md) | P1 | M | `DocumentStore` becomes the one safe owner of file changes - **done (EPIC-273)** |
@@ -414,9 +415,9 @@ in the order of section 5.
 | [BRW2-4](code-review-2026-12-24/05-browser.md) | P2 | S | Split the permission policy (BRW-4, still open) - **rules of web pages done (EPIC-278)**; the split is in the backlog |
 | [AUT2-2](code-review-2026-12-24/06-automation-testing.md) | P2 | S | One way to start a test app |
 | [AUT2-3](code-review-2026-12-24/06-automation-testing.md) | P2 | M | Shared test helpers, and a matcher for a rejected call |
-| [AUT2-4](code-review-2026-12-24/06-automation-testing.md) | P2 | S | `type` and `pressKey` go through the action pipeline |
+| [AUT2-4](code-review-2026-12-24/06-automation-testing.md) | P2 | S | `type` and `pressKey` go through the action pipeline - **done (EPIC-284)** |
 | [SCR2-2](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | S | The library script of the panel gets one owner - **done (EPIC-270)** |
-| [SCR2-3](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | S | `JsonlLogDocument` compares text, not line counts |
+| [SCR2-3](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | S | `JsonlLogDocument` compares text, not line counts - **done (EPIC-284)** |
 | [SCR2-4](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | M | Dialogs and notifications know the page that raised them - **done (EPIC-278)** |
 | [EDC2-1](code-review-2026-12-24/08-editors-content.md) | P2 | M | Write the rows nobody touched from their source text - **done (EPIC-276)** |
 | [EDC2-2](code-review-2026-12-24/08-editors-content.md) | P2 | S | One owner for "install the new editor after a wait" - **done (EPIC-276)** |
@@ -429,7 +430,7 @@ in the order of section 5.
 | [NAV2-2](code-review-2026-12-24/11-navigability.md) | P2 | M | One record per URL scheme |
 | [NAV2-3](code-review-2026-12-24/11-navigability.md) | P2 | M | Split the five big architecture pages the way `boards.md` was split |
 | [NAV2-4](code-review-2026-12-24/11-navigability.md) | P2 | S | Remove the second "Key Files" tables |
-| [NAV2-5](code-review-2026-12-24/11-navigability.md) | P2 | S | Let the compiler check the wrappers of `pages` and `page` |
+| [NAV2-5](code-review-2026-12-24/11-navigability.md) | P2 | S | Let the compiler check the wrappers of `pages` and `page` - **mostly done (EPIC-284)**: `page` by the compiler, `pages` by lint |
 | [NAT-4](code-review-2026-12-24/12-native-crates.md) | P2 | S | The launcher sends the arguments and the folder; main resolves them |
 | [NAT-5](code-review-2026-12-24/12-native-crates.md) | P2 | S | One runner for the one-shot commands of the native helper |
 | [NAT-7](code-review-2026-12-24/12-native-crates.md) | P2 | S | Give Mneme's documentation one current story |

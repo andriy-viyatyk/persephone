@@ -243,7 +243,7 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry, mcpStatus:
                         ?? classified.bridgeTimeoutMs;
                     response = await callRendererForMcp(
                         { ...params, path: forward.path, seenKinds: [...seenKinds], eventCursor, collectAgentTips: true,
-                            pendingAfterMs: pendingAfterFor(bridgeTimeoutMs) } as McpCallParams,
+                            pendingAtMs: Date.now() + pendingAfterFor(bridgeTimeoutMs) } as McpCallParams,
                         forward.windowIndex,
                         bridgeTimeoutMs,
                     );

@@ -30,6 +30,9 @@ class ScriptEngine {
         } catch (error) {
             // V8 gives a `new Function` syntax error no position.
             if (error instanceof SyntaxError && errorPosition) error.message += ` ${errorPosition}`;
+            if (error instanceof SyntaxError && error.message.includes("import statement")) {
+                error.message += '. Scripts cannot use import: use require("name").';
+            }
             throw error;
         }
         // The compiled wrapper returns the script's async function; both calls bind `this` to the context.

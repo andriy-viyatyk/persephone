@@ -1,4 +1,4 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import type {
     IMnemeConfigEditor,
     IMnemeModelDownload,
@@ -57,13 +57,13 @@ There is no addRoot: mneme-add-root opens a native folder picker (not a dialogs[
 through the Mneme MCP server; the Mneme tree is page.panels["mneme-tree"].
 removeRoot works in every state; reindex(root) retries a root that is not ready and fails with the reason.`;
 
-export class MnemeConfigEditorFacade extends EditorFacadeBase<MnemeConfigEditorModel> implements IAiVisible, IMnemeConfigEditor {
+export class MnemeConfigEditorFacade extends ElementEditorFacade<MnemeConfigEditorModel> implements IAiVisible, IMnemeConfigEditor {
     constructor(
         private readonly editor: MnemeConfigEditorModel,
         readonly id: "mneme-config",
         readonly name: string,
     ) {
-        super(id, name);
+        super(id, name, MNEME_CONFIG_ELEMENTS, { all: true });
         this.setEditor(editor);
     }
 
@@ -75,8 +75,6 @@ export class MnemeConfigEditorFacade extends EditorFacadeBase<MnemeConfigEditorM
             identitySummaries: { id: "Editor id: mneme-config.", name: "Editor display name." },
             identityIndex: 0,
             help: MNEME_CONFIG_HELP,
-            elements: MNEME_CONFIG_ELEMENTS,
-            highlightOptions: { all: true },
             summarize: () => ({
                 kind: "MnemeConfigEditor",
                 id: this.id,

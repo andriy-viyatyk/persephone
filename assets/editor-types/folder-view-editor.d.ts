@@ -1,3 +1,4 @@
+import type { IElementHighlights } from "./element-highlights";
 export interface IFolderItem {
     readonly id?: string;
     readonly title: string;
@@ -21,7 +22,7 @@ export type IFolderViewMode =
     | "tiles-portrait"
     | "tiles-portrait-big";
 
-export interface IFolderViewEditor {
+export interface IFolderViewEditor extends IElementHighlights {
     readonly id: "category-view";
     readonly name: string;
     readonly providerType: string | undefined;

@@ -71,7 +71,7 @@ npm run test:ui -- --area core/smoke --test "open fixture"
 | `--area <prefix,...>` | Modules under these paths. |
 | `--test <text>` | Tests whose name holds the text. |
 | `--with <tag,...>` | Enable `network`, `mic`, `tor`, `git` or `mneme` tests. |
-| `--rerun-failed` | The tests that failed or did not run last time. |
+| `--rerun-failed` | The saved failures: tests that failed or did not run. A saved failure stays until it passes or no longer exists. |
 | `--keep-open` | Leave the test app open after a failure. |
 | `--open`, `--attach` | Start a retained test app, then run against it without a reset. |
 | `--prod`, `--app <exe>` | Test a production build or an installed app. |
@@ -90,4 +90,5 @@ npm run test:ui:call -- --close
 
 - `reports/latest.md`: the result of the last run. Read the failing sections first.
 - `reports/screenshots/`: failure screenshots.
+- `reports/runs/<run-id>/report.md`: the same result, kept when a later run replaces `latest.md`.
 - `reports/runs/<run-id>/<module-id>/`: the logs of one module (`tests.log`, `app-main.log`, `app-console.log`).

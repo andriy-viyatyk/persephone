@@ -3,7 +3,8 @@
 // interfaces in the `.d.ts` files, the call-policy table, and the browser member tiers (US-2356). The shared
 // automation members are not class members of BrowserEditorFacade/BoardEditorFacade (applyAutomationMethods adds them)
 // nor members of IWindowScreen (it extends Omit<IAutomationMethods, ...>): both are read from their one declaration
-// (US-2365). See doc/standards/ai-vision-descriptors.md.
+// (US-2365). The page nodes are compared the same way, `elements` / `highlight` come from a base class on both sides, and a
+// name that only `provide` serves needs a reason here (US-2627). Every visible row is also in the class's `.d.ts` interface. See doc/standards/ai-vision-descriptors.md.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import ts from "typescript";
@@ -29,9 +30,43 @@ const MIN_REGISTERED_FACADES = 20;
 const SUB_FACADE_DIR = `${API_WRAPPER}/browser`;
 const MIN_SUB_FACADES = 3;
 
+// A class that extends one of these gets its public members, and the two element rows its descriptor adds.
+const ELEMENT_BASES = {
+    ElementEditorFacade: `${API_WRAPPER}/ElementEditorFacade.ts`,
+    PageElementNode: "src/renderer/scripting/ai-vision/element-highlights.ts",
+};
+const ELEMENT_ROWS = [["elements", "property"], ["highlight", "method"]];
+
+// Page nodes (not editor facades): the class, and the member tables that describe it. `base` is a class whose public
+// members it inherits.
+const AI_VISION = "src/renderer/scripting/ai-vision";
+const PANELS = `${AI_VISION}/panels`;
+const PANEL_NODE = { className: "PagePanelNode", file: `${PANELS}/page-panel-node.ts` };
+const PANEL_COMMON = [PANEL_NODE.file, "PANEL_COMMON_MEMBERS"];
+const panelClass = (className, name, table) => ({ className, file: `${PANELS}/${name}-panel-node.ts`, base: PANEL_NODE, tables: [PANEL_COMMON, [`${PANELS}/${name}-panel-node.ts`, table]] });
+const PAGE_NODE_CLASSES = [
+    { className: "PageWrapper", file: `${API_WRAPPER}/PageWrapper.ts`, declared: { interface: "IPage", types: `${TYPES}/page.d.ts` }, tables: [[`${API_WRAPPER}/PageWrapper.ts`, "PAGE_MEMBERS"]] },
+    { className: "PageCollectionWrapper", file: `${API_WRAPPER}/PageCollectionWrapper.ts`, declared: { interface: "IPageCollection", types: `${TYPES}/pages.d.ts` }, tables: [[`${API_WRAPPER}/PageCollectionWrapper.ts`, "PAGES_MEMBERS"]] },
+    { className: "PageTabNode", file: `${AI_VISION}/page-tab.ts`, tables: [[`${AI_VISION}/page-tab.ts`, "TAB_MEMBERS"]] },
+    { className: "CompareModeNode", file: `${AI_VISION}/page-compare.ts`, tables: [[`${AI_VISION}/page-compare.ts`, "COMPARE_MEMBERS"]] },
+    { className: "PageEditorSwitchesNode", file: `${AI_VISION}/page-editor-switches.ts`, tables: [[`${AI_VISION}/page-editor-switches.ts`, "SWITCH_MEMBERS"]] },
+    { className: "PageHistoryNode", file: `${AI_VISION}/page-history.ts`, tables: [[`${AI_VISION}/page-history.ts`, "HISTORY_MEMBERS"]] },
+    { className: "PagePanelsNode", file: `${AI_VISION}/page-panels.ts`, tables: [[`${AI_VISION}/page-panels.ts`, "PAGE_PANELS_MEMBERS"], [`${AI_VISION}/page-panels.ts`, "PANEL_NODE_MEMBERS"]] },
+    { ...PANEL_NODE, tables: [PANEL_COMMON] },
+    panelClass("ExplorerPanelNode", "explorer", "EXPLORER_PANEL_MEMBERS"),
+    panelClass("SearchPanelNode", "search", "SEARCH_PANEL_MEMBERS"),
+    panelClass("BoardsPanelNode", "boards", "BOARDS_PANEL_MEMBERS"),
+    panelClass("GitPanelNode", "git", "GIT_PANEL_MEMBERS"),
+];
+
+// Folders whose `provide` blocks are checked; dialogs and menus describe the agent's own surfaces.
+const PROVIDE_DIRS = [API_WRAPPER, AI_VISION];
+const PROVIDE_SKIPPED = [`${AI_VISION}/dialogs/`, `${AI_VISION}/menus/`];
+
 // Classes whose hidden rows are served by an alias provider function instead of class methods.
 const ALIAS_PROVIDERS = [
-    { file: "src/renderer/scripting/ai-vision/browser-playwright-aliases.ts", fn: "provideBrowserPlaywrightAlias", host: "BrowserEditorFacade" },
+    { file: "src/renderer/scripting/ai-vision/browser-playwright-aliases.ts", fn: "provideBrowserPlaywrightAlias", host: "BrowserEditorFacade",
+        reason: "hidden Playwright names for agents; scripts use the documented names" },
 ];
 
 // Namespace descriptor <-> `.d.ts` interface pairs. To cover another namespace, add one line here together with
@@ -99,6 +134,30 @@ const MEMBER_ALLOWLIST = {
     "ISettings.browserProfiles": "agent-only row (provide in namespaces/settings.ts reads browser-profiles); not on the script ISettings",
     "ISettings.defaultBrowserProfile": "agent-only row (provide in namespaces/settings.ts reads browser-default-profile); not on the script ISettings",
     "ISettings.sections": "agent-only row (provide in namespaces/settings.ts serves the Settings page catalog); not on the script ISettings",
+    "ISettings.set": "guarded override of a real method: an agent cannot turn off its own connection",
+    "IUserInterface.alerts": "also a real member; provide hands the agent its describable node",
+    "IUserInterface.elements": "agent-only element rows (createElements in namespaces/ui.ts); scripts have app.ui.highlightElement",
+    "IUserInterface.highlight": "agent-only element rows (createElements in namespaces/ui.ts); scripts have app.ui.highlightElement",
+    "ISettings.elements": "agent-only element rows (createElements in namespaces/settings.ts); not on the script ISettings",
+    "ISettings.highlight": "agent-only element rows (createElements in namespaces/settings.ts); not on the script ISettings",
+    "PagePanelNode.close": "every panel object has it; a generic panel's rows leave it out, the four kinds describe it",
+    "IMenuBar.elements": "agent-only element rows (createElements in namespaces/menu-bar.ts); not on the script IMenuBar",
+    "IMenuBar.highlight": "agent-only element rows (createElements in namespaces/menu-bar.ts); not on the script IMenuBar",
+    "IWindowScreen.recording": "also a real member; provide hands the agent its describable node",
+    "BoardEditorFacade.app": "agent only: a remote model of the board's frame, not a typed JavaScript object",
+    "BrowserEditorFacade.app": "agent only: a remote model of the web page, not a typed JavaScript object",
+    "PageWrapper.sessionRefused": "host fact for listings (title and editor of a session-only page stay hidden)",
+    "PageWrapper.hasEditor": "host fact for listings",
+    "PageWrapper.ready": "script-only promise: the page finished restoring",
+    "PageCollectionWrapper.sourceRequest": "host fact: what this caller's opens ask for",
+    "PageCollectionWrapper.withCallContext": "host plumbing of the call tree",
+    "PagePanelsNode.children": "descriptor listing, not a member",
+    "PagePanelsNode.index": "descriptor lookup: panels[\"<id>\"]",
+    "PagePanelsNode.clipboard": "script getter of panels[\"clipboard\"]; an agent reads it by index, as the help says",
+    "PagePanelsNode.link-category": "script getter of panels[\"link-category\"]; an agent reads it by index, as the help says",
+    "PagePanelsNode.link-tags": "script getter of panels[\"link-tags\"]; an agent reads it by index, as the help says",
+    "PagePanelsNode.link-hostnames": "script getter of panels[\"link-hostnames\"]; an agent reads it by index, as the help says",
+    "PagePanelsNode.mneme-tree": "script getter of panels[\"mneme-tree\"]; an agent reads it by index, as the help says",
 };
 
 const diagnostics = [];
@@ -209,7 +268,7 @@ function rowFromObject(element, file, label, output) {
 function isElementMembers(expression, file) {
     if (!ts.isPropertyAccessExpression(expression) || expression.name.text !== "members" || !ts.isIdentifier(expression.expression)) return false;
     const name = expression.expression.text;
-    if (name === "elements") return true;
+    if (name === "elements" || name === "set") return true;
     const initializer = unwrap(declarationsByName(file).get(name));
     return !!initializer && ts.isCallExpression(initializer) && ts.isIdentifier(initializer.expression)
         && initializer.expression.text === "createElements";
@@ -350,6 +409,125 @@ function inheritedSurface(classDeclaration, file, className) {
     return automationMethodNames();
 }
 
+function baseClassName(classDeclaration) {
+    const clause = classDeclaration.heritageClauses?.find((item) => item.token === ts.SyntaxKind.ExtendsKeyword);
+    const expression = clause?.types[0]?.expression;
+    return expression && ts.isIdentifier(expression) ? expression.text : undefined;
+}
+
+/** Adds what an element base gives a class: its public members to `surface`, the two element rows to `rows`. */
+function addElementBase(classDeclaration, file, surface, rows, label) {
+    const baseName = baseClassName(classDeclaration);
+    const baseFile = ELEMENT_BASES[baseName];
+    if (!baseFile) return;
+    const base = findClass(baseFile, baseName);
+    if (!base) {
+        diagnostics.push(`${baseFile}: ${baseName}: class not found`);
+        return;
+    }
+    for (const [name, kind] of classSurface(base)) surface.set(name, kind);
+    for (const [name, kind] of ELEMENT_ROWS) addRow(rows, { name, kind, file, node: classDeclaration, hidden: false, policy: {} }, label);
+}
+
+/** A page node: its tables against its own members and those of its bases, both directions. */
+function checkPageNode({ className, file, base, tables }) {
+    const classDeclaration = findClass(file, className);
+    if (!classDeclaration) {
+        diagnostics.push(`${file}: ${className}: class not found`);
+        return;
+    }
+    const rows = new Map();
+    for (const [tableFile, name] of tables) {
+        const table = declarationsByName(tableFile).get(name);
+        if (table) collectMembers(table, tableFile, className, rows);
+        else diagnostics.push(`${tableFile}: ${className}: member table ${name} not found`);
+    }
+    const surface = classSurface(classDeclaration);
+    if (base) {
+        const parent = findClass(base.file, base.className);
+        if (!parent) diagnostics.push(`${base.file}: ${base.className}: class not found`);
+        else {
+            for (const [name, kind] of classSurface(parent)) if (!surface.has(name)) surface.set(name, kind);
+            addElementBase(parent, base.file, surface, rows, className);
+        }
+    } else {
+        addElementBase(classDeclaration, file, surface, rows, className);
+    }
+    rowsByOwner.set(className, rows);
+    compareSurface(className, file, surface, rows, new Set());
+}
+
+/** Both directions between a class's members and its rows, kinds included. `aliases` are served by a provider function. */
+function compareSurface(className, file, surface, rows, aliases) {
+    for (const [name, surfaceKind] of surface) {
+        const row = rows.get(name);
+        if (!row) {
+            if (!allowed(`${className}.${name}`)) {
+                diagnostics.push(`${file}: ${className}.${name}: public ${surfaceKind === "method" ? "method" : "getter"} missing from AiVision describe table`);
+            }
+        } else if (row.kind !== surfaceKind) {
+            diagnostics.push(`${row.file}: ${className}.${name}: kind mismatch (row is ${row.kind}, class has a ${surfaceKind === "method" ? "method" : "getter"})`);
+        }
+    }
+    for (const [name, row] of rows) {
+        if (surface.has(name) || name === "id" || name === "name") continue;
+        if (row.hidden && aliases.has(name)) continue;
+        if (allowed(`${className}.${name}`)) continue;
+        diagnostics.push(`${row.file}: ${className}.${name}: descriptor row for a member the class does not implement`);
+    }
+}
+
+function filesUnder(dir) {
+    return readdirSync(resolve(ROOT, dir), { withFileTypes: true }).flatMap((entry) => {
+        const path = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) return filesUnder(path);
+        return path.endsWith(".ts") && !path.endsWith(".d.ts") ? [path] : [];
+    });
+}
+
+/**
+ * A script reads the object, never `provide`. So each name a `provide` block compares needs a reason, and the
+ * `elements` / `highlight` of `createElements` may come through `provide` only in the namespaces (agent-only).
+ */
+function checkProvide() {
+    for (const file of PROVIDE_DIRS.flatMap(filesUnder)) {
+        if (PROVIDE_SKIPPED.some((dir) => file.startsWith(dir))) continue;
+        const namespace = file.startsWith(`${NAMESPACES}/`);
+        const interfaces = NAMESPACE_PAIRS.filter((pair) => pair.file === file).map((pair) => pair.interface);
+        (function visit(node, className) {
+            const owner = ts.isClassDeclaration(node) && node.name ? node.name.text : className;
+            const body = (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node)) && propertyName(node.name) === "provide"
+                ? (ts.isPropertyAssignment(node) ? node.initializer : node.body) : undefined;
+            if (body) checkProvideBody(body, file, namespace, namespace ? interfaces : [owner]);
+            else ts.forEachChild(node, (child) => visit(child, owner));
+        })(source(file), undefined);
+    }
+}
+
+function checkProvideBody(body, file, namespace, owners) {
+    const literals = new Set();
+    (function visit(node) {
+        if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken) {
+            const [left, right] = [node.left, node.right];
+            if (ts.isIdentifier(left) && left.text === "name" && ts.isStringLiteral(right)) literals.add(right.text);
+            if (ts.isIdentifier(right) && right.text === "name" && ts.isStringLiteral(left)) literals.add(left.text);
+        }
+        if (ts.isCaseClause(node) && ts.isStringLiteral(node.expression)) literals.add(node.expression.text);
+        if (ts.isPropertyAccessExpression(node) && node.name.text === "provide"
+            && node.expression.kind !== ts.SyntaxKind.ThisKeyword && node.expression.getText() !== "description") {
+            // `<createElements result>.provide`: the two element names, agent only.
+            if (namespace) for (const [name] of ELEMENT_ROWS) literals.add(name);
+            else diagnostics.push(`${file}: ${node.getText()}: provide passes values a script does not get; make the members real (ElementEditorFacade, PageElementNode)`);
+        }
+        ts.forEachChild(node, visit);
+    })(body);
+    for (const literal of literals) {
+        const key = owners.map((owner) => `${owner}.${literal}`).find((item) => MEMBER_ALLOWLIST[item]);
+        if (key) usedAllowEntries.add(key);
+        else diagnostics.push(`${file}: ${owners.join(" / ")}.${literal}: served by provide only, so a script does not have it; make it a member or add a reason to MEMBER_ALLOWLIST`);
+    }
+}
+
 function findClass(file, className) {
     return source(file).statements.find((statement) => ts.isClassDeclaration(statement) && statement.name?.text === className);
 }
@@ -404,26 +582,12 @@ function checkClass({ className, file, kind }) {
     for (const name of inheritedSurface(classDeclaration, file, className)) {
         if (!surface.has(name)) surface.set(name, "method");
     }
+    addElementBase(classDeclaration, file, surface, rows, className);
     const providers = ALIAS_PROVIDERS.filter((provider) => provider.host === className);
     const keys = new Set();
     for (const provider of providers) for (const key of aliasKeys(provider) ?? []) keys.add(key);
 
-    for (const [name, surfaceKind] of surface) {
-        const row = rows.get(name);
-        if (!row) {
-            if (!allowed(`${className}.${name}`)) {
-                diagnostics.push(`${file}: ${className}.${name}: public ${surfaceKind === "method" ? "method" : "getter"} missing from AiVision describe table`);
-            }
-        } else if (row.kind !== surfaceKind) {
-            diagnostics.push(`${row.file}: ${className}.${name}: kind mismatch (row is ${row.kind}, class has a ${surfaceKind === "method" ? "method" : "getter"})`);
-        }
-    }
-    for (const [name, row] of rows) {
-        if (surface.has(name) || name === "id" || name === "name") continue;
-        if (row.hidden && keys.has(name)) continue;
-        if (allowed(`${className}.${name}`)) continue;
-        diagnostics.push(`${row.file}: ${className}.${name}: descriptor row for a member the class does not implement`);
-    }
+    compareSurface(className, file, surface, rows, keys);
     for (const key of keys) {
         const row = rows.get(key);
         if (!row?.hidden) diagnostics.push(`${providers[0].file}: ${className}.${key}: alias key has no hidden descriptor row`);
@@ -567,6 +731,92 @@ function checkNamespacePair(pair) {
     for (const [name, row] of rows) {
         if (members.has(name) || row.hidden || allowed(`${pair.interface}.${name}`)) continue;
         diagnostics.push(`${row.file}: ${pair.interface}.${name}: descriptor row not in the ${pair.interface} interface`);
+    }
+}
+
+// ---- Declared for scripts ----
+
+/** The `.d.ts` (or `.ts`) file a relative import of `fromFile` names. */
+function typeModule(fromFile, localName) {
+    const imported = relativeImports(fromFile).get(localName);
+    if (!imported) return undefined;
+    const base = resolve(ROOT, dirname(fromFile), imported.specifier);
+    const found = [`${base}.d.ts`, `${base}.ts`].find((candidate) => existsSync(candidate));
+    return found ? { file: normalize(relative(ROOT, found)), name: imported.importedName } : undefined;
+}
+
+/**
+ * The member names of the interface `type` refers to in `file`, with everything it extends; `Omit<I, "a" | "b">` is
+ * followed. Undefined for a base the check cannot read, so it never skips one silently.
+ */
+function declaredMembers(type, file) {
+    const expression = type.expression;
+    if (!ts.isIdentifier(expression)) return undefined;
+    const args = type.typeArguments ?? [];
+    if (expression.text === "Omit" && args.length === 2 && ts.isTypeReferenceNode(args[0]) && ts.isIdentifier(args[0].typeName)) {
+        const keys = ts.isUnionTypeNode(args[1]) ? args[1].types : [args[1]];
+        if (!keys.every((key) => ts.isLiteralTypeNode(key) && ts.isStringLiteral(key.literal))) return undefined;
+        const members = declaredMembers({ expression: args[0].typeName }, file);
+        for (const key of keys) members?.delete(key.literal.text);
+        return members;
+    }
+    const target = findInterface(file, expression.text)
+        ? { file, name: expression.text }
+        : typeModule(file, expression.text);
+    const declaration = target && findInterface(target.file, target.name);
+    if (!declaration) return undefined;
+    const members = new Set();
+    for (const clause of declaration.heritageClauses ?? []) {
+        for (const base of clause.types) {
+            const inherited = declaredMembers(base, target.file);
+            if (!inherited) return undefined;
+            for (const name of inherited) members.add(name);
+        }
+    }
+    for (const member of declaration.members) {
+        const name = propertyName(member.name);
+        if (name) members.add(name);
+    }
+    return members;
+}
+
+/** The `implements` entries of a class, or of a base class in the same list, that name a script interface. */
+function scriptInterfaces(classDeclaration) {
+    return (classDeclaration.heritageClauses ?? [])
+        .filter((clause) => clause.token === ts.SyntaxKind.ImplementsKeyword)
+        .flatMap((clause) => [...clause.types])
+        .filter((type) => type.expression.getText() !== "IAiVisible");
+}
+
+/**
+ * The third direction: every visible row is in the `.d.ts`, or a script author never learns of it. `declared` names the
+ * interface of a class that has no `implements` clause.
+ */
+function checkDeclared({ className, file, declared }, { identity = false } = {}) {
+    const classDeclaration = findClass(file, className);
+    const rows = rowsByOwner.get(className);
+    if (!classDeclaration || !rows) return;
+    const types = declared
+        ? [{ type: { expression: ts.factory.createIdentifier(declared.interface) }, from: declared.types }]
+        : scriptInterfaces(classDeclaration).map((type) => ({ type, from: file }));
+    if (types.length === 0) {
+        diagnostics.push(`${file}: ${className}: no "implements I…" to compare its rows with the .d.ts`);
+        return;
+    }
+    const members = new Set();
+    for (const { type, from } of types) {
+        const found = declaredMembers(type, from);
+        if (!found) {
+            diagnostics.push(`${file}: ${className}: cannot read the interface ${declared?.interface ?? type.getText()}`);
+            return;
+        }
+        for (const name of found) members.add(name);
+    }
+    const visible = [...rows.values()].filter((row) => !row.hidden).map((row) => row.name);
+    for (const name of new Set([...(identity ? ["id", "name"] : []), ...visible])) {
+        if (!members.has(name) && !allowed(`${className}.${name}`)) {
+            diagnostics.push(`${file}: ${className}.${name}: descriptor row not in its .d.ts interface; a script author never learns of it`);
+        }
     }
 }
 
@@ -770,6 +1020,15 @@ function checkNamespaceCoverage() {
 const facades = [...registeredFacades(), ...describedSubFacades()];
 checkAutomationNames();
 for (const facade of facades) checkClass(facade);
+for (const node of PAGE_NODE_CLASSES) checkPageNode(node);
+for (const facade of registeredFacades()) checkDeclared(facade, { identity: true });
+// A browser sub-facade has no `implements`: BrowserXFacade is IBrowserX.
+for (const facade of describedSubFacades()) {
+    const declared = { interface: `I${facade.className.replace(/Facade$/, "")}`, types: `${TYPES}/browser-editor.d.ts` };
+    checkDeclared({ ...facade, declared });
+}
+for (const node of PAGE_NODE_CLASSES) checkDeclared(node);
+checkProvide();
 for (const pair of NAMESPACE_PAIRS) checkNamespacePair(pair);
 checkNamespaceCoverage();
 const policyKeys = checkCallPolicy();
@@ -782,5 +1041,5 @@ if (diagnostics.length > 0) {
     for (const diagnostic of diagnostics) console.error(diagnostic);
     process.exitCode = 1;
 } else {
-    console.log(`Describe tables match: ${facades.length} facades, ${NAMESPACE_PAIRS.length} namespace pairs, ${policyKeys} call-policy keys.`);
+    console.log(`Describe tables match: ${facades.length} facades, ${PAGE_NODE_CLASSES.length} page nodes, ${NAMESPACE_PAIRS.length} namespace pairs, ${policyKeys} call-policy keys.`);
 }

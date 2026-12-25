@@ -57,7 +57,8 @@ window.screen.pressKey("Escape")                            // e.g. dismiss a me
 window.screen.screenshot()                                  // pixels of the app window
 ```
 
-`window.screen.pressKey` also invokes app-window shortcuts, including zoom and voice typing.
+`window.screen.pressKey` also invokes app-window shortcuts, including zoom and voice typing. Other keys go
+where the focus is, also into a board frame.
 
 - **What you see:** the snapshot contains the app chrome plus the **active** page; a right-pinned page may appear in a popover over it. Other inactive pages are hidden, regardless of how many tabs are open. To reach another page, target it through `pages[pageId]` or click its tab.
 - **What's not supported:** browser navigation and browser inner-tab management — the app window is

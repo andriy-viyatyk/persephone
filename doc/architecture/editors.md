@@ -122,6 +122,14 @@ Trusted and bundled board frames expose `persephone.clipboard.writeImage(data)` 
 native path does not require the board document to be focused, which covers actions triggered from
 Persephone's own toolbar where `navigator.clipboard` would reject.
 
+### Log View text and entries
+
+`JsonlLogDocument` keeps the text that its entries stand for. When the new text is the old text plus
+complete lines, only those are parsed; else all of it is. A line that cannot be read is skipped and
+reported, and the other entries stay. Entries are matched to lines by position, not by id, because a
+program that starts again repeats its ids. A changed entry that is not written yet survives a new text
+only when its line is unchanged.
+
 ### Grid column identity
 
 Grid uses each column's `key` as its identity. Generated blank columns use the next available
