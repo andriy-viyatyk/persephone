@@ -23,6 +23,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### Improvements
 
+- **Stronger file encryption.** Each save uses its own random salt and more key rounds (`ENC-v002`). Old files open as before and change when you unlock and save them. **5.0.25 and earlier cannot open a file saved this way:** update every computer that shares it.
 - **A script's `console` output appears in the Log View.** `console.log`, `info`, `warn` and `error` are shown there once the script used `ui` (not for scripts on private pages). `ui.preventConsoleLog()`, `preventConsoleWarn()` and `preventConsoleError()`, which had no effect before, turn it off.
 - **REST Client reads more commands.** Paste cURL for bash, cmd or PowerShell, or a fetch call, into the URL field; a notice names the parts that were not applied.
 - **Git work with the built-in Git is faster on Windows.** Publishing or releasing to a catalog takes about a fifth less time.

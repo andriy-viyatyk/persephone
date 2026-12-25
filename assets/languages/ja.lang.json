@@ -112,6 +112,9 @@
     "browser.siteExtensionRequestRulesDisclosure": {
       "other": "この拡張機能は {count} 個のリクエスト パターンをブロックします: {rules}。すでに送信されたリクエストにも適用するには、ページを再読み込みしてください。"
     },
+    "editors.decryptDamaged": "暗号化されたテキストは破損しているか不完全です。どのパスワードでも開けません。",
+    "editors.decryptNewerVersion": "このテキストは、より新しいバージョンの Persephone で暗号化されています。開くには Persephone を更新してください。",
+    "editors.decryptWrongPassword": "パスワードが間違っているか、暗号化されたテキストが変更されたか、途中で切れています。",
     "editors.inexactMessage": "「{title}」には、{encoding} のテキストとして無効なバイトが含まれています。ページではそれらが「�」と表示され、保存すると完全に置き換えられます。ファイルを残すには、「名前を付けて保存」を使用してください。上書きしますか？",
     "editors.inexactTitle": "ファイルを正確に読み込めませんでした",
     "editors.markdownCollapseAll": "すべてのセクションを折りたたむ",
@@ -2519,6 +2522,9 @@
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
     "browser.siteExtensionRequestRulesDisclosure": "33de6e78",
+    "editors.decryptDamaged": "35fcf39c",
+    "editors.decryptNewerVersion": "f9807521",
+    "editors.decryptWrongPassword": "e7d852ff",
     "editors.inexactMessage": "2f997d75",
     "editors.inexactTitle": "24330255",
     "editors.markdownCollapseAll": "44b3280f",

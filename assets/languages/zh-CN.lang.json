@@ -112,6 +112,9 @@
     "browser.siteExtensionRequestRulesDisclosure": {
       "other": "此扩展将阻止 {count} 个请求模式：{rules}。若要影响已发出的请求，请重新加载页面。"
     },
+    "editors.decryptDamaged": "加密文本已损坏或不完整，任何密码都无法打开它。",
+    "editors.decryptNewerVersion": "此文本由较新版本的 Persephone 加密。请更新 Persephone 后再打开。",
+    "editors.decryptWrongPassword": "密码错误，或者加密文本已被修改或截断。",
     "editors.inexactMessage": "“{title}”中包含不是有效 {encoding} 文本的字节。页面将它们显示为“�”，保存后这些字节会被永久替换。要保留原文件，请使用“另存为”。要覆盖吗？",
     "editors.inexactTitle": "文件未能准确读取",
     "editors.markdownCollapseAll": "折叠所有部分",
@@ -2519,6 +2522,9 @@
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
     "browser.siteExtensionRequestRulesDisclosure": "33de6e78",
+    "editors.decryptDamaged": "35fcf39c",
+    "editors.decryptNewerVersion": "f9807521",
+    "editors.decryptWrongPassword": "e7d852ff",
     "editors.inexactMessage": "2f997d75",
     "editors.inexactTitle": "24330255",
     "editors.markdownCollapseAll": "44b3280f",

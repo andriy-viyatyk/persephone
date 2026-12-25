@@ -72,9 +72,11 @@ Content encryption/decryption using AES-GCM.
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `encrypt(text, password)` | `Promise<string>` | Encrypt text. Returns encrypted string. |
-| `decrypt(encryptedText, password)` | `Promise<string>` | Decrypt text. Returns original string. |
+| `encrypt(text, password)` | `Promise<string>` | Encrypt text. Returns an `ENC-v002:` string. |
+| `decrypt(encryptedText, password)` | `Promise<string>` | Decrypt `ENC-v001:` or `ENC-v002:` text. Rejects for a wrong password or changed text, damaged text, or a format of a newer Persephone. |
 | `isEncrypted(text)` | `boolean` | Check if text appears encrypted (checks version prefix). |
+
+[File format and older versions](../../encryption.md#file-format)
 
 ```javascript
 // Encrypt content

@@ -2,6 +2,7 @@ import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
 import { ui } from "../../api/ui";
 import { shell } from "../../api/shell";
+import { DecryptionError } from "../../api/shell/encryption";
 import { TEXT_NAVIGATION_TRAIT } from "../base/editor-traits";
 import {
     documentKind, isCurrent, pipeForDocument, takeSnapshot,
@@ -153,7 +154,7 @@ export class TextFileEncryptionModel {
                     return true;
                 } catch (error) {
                     if (!isCurrent(now, this.model.state.get())) continue;
-                    this.warn(errMessage(error, "Unknown encryption error"));
+                    this.warn(error instanceof DecryptionError ? t(error.messageKey) : errMessage(error, "Unknown encryption error"));
                     return false;
                 }
             }

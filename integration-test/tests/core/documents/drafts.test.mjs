@@ -3,8 +3,8 @@ import { createRequire } from "node:module";
 import { test } from "../../../lib/context.mjs";
 import { expectNoMarkersOnDisk, profileFolder, restartWithDiskCheck } from "../../helpers/profile-scan.mjs";
 import {
-    addUntitled, blockDraft, closeOwnedPages, content, decryptText, draftPaths, duplicateTab, encryptPage,
-    encryptText, exists, hostId, member, moveToNewWindow, openBytes, removeDrafts, restoredContent, savedState,
+    CURRENT_PREFIX, addUntitled, blockDraft, closeOwnedPages, content, decryptText, draftPaths, duplicateTab, encryptPage,
+    encryptText, exists, hostId, isLocked, member, moveToNewWindow, openBytes, removeDrafts, restoredContent, savedState,
     setContent, uniqueMarker, unlockPage, waitForAlert, waitForDraft, waitForSavedModified, windowHolding,
 } from "./helpers.mjs";
 
@@ -163,7 +163,7 @@ export default [
         const problems = [];
         const windows = [];
         const expectLockedEdit = async (label, text, edit) => {
-            if (!text.startsWith("ENC-v001:")) problems.push(`${label}: not locked: ${JSON.stringify(text.slice(0, 40))}`);
+            if (!text.startsWith(CURRENT_PREFIX)) problems.push(`${label}: not locked: ${JSON.stringify(text.slice(0, 40))}`);
             else mismatch(problems, label, await decryptText(ctx, text, password), edit);
         };
         const inWindow = (index, id, name) => `windows[${index}].${member(id, name)}`;
@@ -481,7 +481,7 @@ export default [
 
             await setContent(ctx, page.id, `${marker}\n`);
             await waitForSavedModified(ctx, [page.id]);
-            const draft = await waitForDraft(ctx, id, (text) => text.startsWith("ENC-v001:"));
+            const draft = await waitForDraft(ctx, id, (text) => text.startsWith(CURRENT_PREFIX));
             ctx.expect(await decryptText(ctx, draft.text, password)).toBe(`${marker}\n`);
             await expectNoMarkersOnDisk(ctx, profile, [marker]);
 
@@ -497,7 +497,7 @@ export default [
 
             await expectNoMarkersOnDisk(ctx, profile, [marker]);
             const locked = await restoredContent(ctx, page.id);
-            ctx.expect(locked.startsWith("ENC-v001:")).toBe(true);
+            ctx.expect(locked.startsWith(CURRENT_PREFIX)).toBe(true);
             ctx.expect(await decryptText(ctx, locked, password)).toBe(`${marker} final\n`);
             ctx.expect(await ctx.app.pages[page.id].editor.encrypted).toBe(true);
             ctx.expect(await ctx.app.pages[page.id].modified).toBe(true);
@@ -522,7 +522,7 @@ export default [
             // Until the draft holds the typed text: encrypted, or (the defect) plain, which the scan reports.
             await ctx.waitFor(async () => {
                 const { text } = await waitForDraft(ctx, id, () => true);
-                if (!text.startsWith("ENC-v001:")) return text.includes(marker);
+                if (!isLocked(text)) return text.includes(marker);
                 return await decryptText(ctx, text, password) === `${marker}\n`;
             }, Boolean);
             await expectNoMarkersOnDisk(ctx, profile, [marker]);
@@ -531,7 +531,7 @@ export default [
 
             await expectNoMarkersOnDisk(ctx, profile, [marker]);
             const locked = await restoredContent(ctx, page.id);
-            ctx.expect(locked.startsWith("ENC-v001:")).toBe(true);
+            ctx.expect(locked.startsWith(CURRENT_PREFIX)).toBe(true);
             ctx.expect(await decryptText(ctx, locked, password)).toBe(`${marker}\n`);
         } finally {
             await closeOwnedPages(ctx, [page?.id]);

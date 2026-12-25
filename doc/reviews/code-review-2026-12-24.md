@@ -1,14 +1,19 @@
 # Persephone code review, second round, 2026-12-24
 
-> **Status:** the roadmap ([§5](#5-proposed-roadmap)) is accepted, with the decisions in [§6](#6-decisions). Done so far: 0.1 in
+> **Status:** all scheduled items of the roadmap ([§5](#5-proposed-roadmap)) are done (2026-12-25), with the decisions in [§6](#6-decisions): 0.1 in
 > [EPIC-270](../epics/EPIC-270.md), 0.2 in [EPIC-271](../epics/EPIC-271.md), 0.3 in [EPIC-272](../epics/EPIC-272.md) and 0.4 in
 > [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md), 1.2 in
 > [EPIC-275](../epics/EPIC-275.md), 1.3 in [EPIC-276](../epics/EPIC-276.md), 1.4 in [EPIC-277](../epics/EPIC-277.md), 1.5 in
 > [EPIC-278](../epics/EPIC-278.md), 1.6 in [EPIC-279](../epics/EPIC-279.md), 1.7 in [EPIC-280](../epics/EPIC-280.md), 1.8 in
 > [EPIC-281](../epics/EPIC-281.md), 1.9 in [EPIC-282](../epics/EPIC-282.md), 1.10 in
 > [EPIC-283](../epics/EPIC-283.md), 1.11 in [EPIC-284](../epics/EPIC-284.md) and 1.12 in
-> [EPIC-285](../epics/EPIC-285.md): Phase 1 is complete. From Phase 2: 2.1 in [EPIC-286](../epics/EPIC-286.md) and
-> 2.2 in [EPIC-287](../epics/EPIC-287.md).
+> [EPIC-285](../epics/EPIC-285.md): Phase 1 is complete. From Phase 2: 2.1 in [EPIC-286](../epics/EPIC-286.md),
+> 2.2 in [EPIC-287](../epics/EPIC-287.md) and 2.3 in [EPIC-288](../epics/EPIC-288.md): Phase 2 is complete.
+>
+> **Not scheduled on purpose** ([§5.4](#54-what-i-would-not-do-now)): CAT2-1, CAT2-3, BED-1, and the refactorings with priority P3 that no epic took along. All are in the
+> [backlog](../tasks/backlog.md), as are PLAT2-3, UI2-3 and NAV2-2, which their epics left. Of the 180 bugs, 178 are fixed, BED-B7 could not be reproduced, and EDC2-B10 (Low, never
+> confirmed) is still open and in the backlog. The full UI suite has not run on the final code: it is a step before the release.
+>
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -153,7 +158,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
   and the other small items of that report are in the backlog.
 - **2.2 A shorter UI test run: done** in [EPIC-287](../epics/EPIC-287.md): AUT2-1 to AUT2-3, with AUT-10, AUT-11, the tests that accept two behaviors and one cause of slow Git commands. AUT2-5 (old
   reports), AUT-3, AUT-4 and AUT-8 are in the backlog. The full run with two workers has not been timed yet.
-- **2.3 File encryption with its own salt:** UI2-B5, a new version `ENC-v002` that still reads `v001`.
+- **2.3 File encryption with its own salt: done** in [EPIC-288](../epics/EPIC-288.md): UI2-B5, decision D4. New encryptions are `ENC-v002` (random salt, 600,000 rounds); `ENC-v001` stays readable and changes at the
+  next save.
 
 ### 5.4 What I would not do now
 
@@ -276,7 +282,7 @@ in the order of section 5.
 | [UI2-B2](code-review-2026-12-24/10-uikit-shell.md) | Medium | Fixed (EPIC-283) | older | Typing in a Select keeps the old highlight, so Enter picks another row or nothing |
 | [UI2-B3](code-review-2026-12-24/10-uikit-shell.md) | Medium | Fixed (EPIC-283) | older | Checkbox cannot be used with the keyboard and has no role |
 | [UI2-B4](code-review-2026-12-24/10-uikit-shell.md) | Medium | Fixed (EPIC-283) | older | With three errors on screen, the next error is not shown |
-| [UI2-B5](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | Every encrypted file uses the same salt |
+| [UI2-B5](code-review-2026-12-24/10-uikit-shell.md) | Medium | Fixed (EPIC-288) | older | Every encrypted file uses the same salt |
 | [NAV2-B2](code-review-2026-12-24/11-navigability.md) | Medium | Fixed (EPIC-270) | older | A locked or unreadable board variables file counts as an empty one |
 | [NAV2-B3](code-review-2026-12-24/11-navigability.md) | Medium | Fixed (EPIC-275) | older | A `!` in a folder or file name is taken for an archive entry in three places |
 | [NAT-B5](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | Document and config writes are not atomic |
@@ -351,7 +357,7 @@ in the order of section 5.
 | [EDC2-B7](code-review-2026-12-24/08-editors-content.md) | Low | Fixed (EPIC-276) | new | Large JSON with ordinary 16-digit decimals opens about 6 times slower |
 | [EDC2-B8](code-review-2026-12-24/08-editors-content.md) | Low | Fixed (EPIC-276) | older | Switching to an editor that loads the file itself does not check anything after the wait |
 | [EDC2-B9](code-review-2026-12-24/08-editors-content.md) | Low | Fixed (EPIC-276) | older | Markdown search loses the current match when the number of matches stays the same |
-| [EDC2-B10](code-review-2026-12-24/08-editors-content.md) | Low | PLAUSIBLE | older | The Image Viewer never shows a changed image file |
+| [EDC2-B10](code-review-2026-12-24/08-editors-content.md) | Low | Open, PLAUSIBLE (backlog) | older | The Image Viewer never shows a changed image file |
 | [EDT2-B8](code-review-2026-12-24/09-editors-tools.md) | Low | Fixed (EPIC-277) | older | A saved link to a folder cannot be opened from the Collections tree |
 | [EDT2-B9](code-review-2026-12-24/09-editors-tools.md) | Low | Fixed (EPIC-277) | older | Imported links appear in reverse order |
 | [EDT2-B10](code-review-2026-12-24/09-editors-tools.md) | Low | Fixed (EPIC-277) | older | In a collection that was never saved, links cannot be dragged to a category |
@@ -409,9 +415,9 @@ in the order of section 5.
 | [BRD-2](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | REST Client: one owner of the document, views that update - **done (EPIC-272, EPIC-281)** |
 | [MAIN2-1](code-review-2026-12-24/01-main-services.md) | P2 | S | Retire electron-store - **done (EPIC-280)** |
 | [MAIN2-2](code-review-2026-12-24/01-main-services.md) | P2 | M | Let the path-watch service own recovery - **done (EPIC-280)** |
-| [PLAT2-3](code-review-2026-12-24/02-board-platform.md) | P2 | S | Put the board host's composition into `board-host/` (replaces PLAT-5) |
-| [CAT2-1](code-review-2026-12-24/03-catalogs-tools.md) | P2 | L | Main owns the board install record and its Git transaction |
-| [CAT2-3](code-review-2026-12-24/03-catalogs-tools.md) | P2 | L | One publish and release flow without policies (CAT-3 and CAT-4 of the first round, still open) |
+| [PLAT2-3](code-review-2026-12-24/02-board-platform.md) | P2 | S | Put the board host's composition into `board-host/` (replaces PLAT-5) - in the backlog |
+| [CAT2-1](code-review-2026-12-24/03-catalogs-tools.md) | P2 | L | Main owns the board install record and its Git transaction - in the backlog |
+| [CAT2-3](code-review-2026-12-24/03-catalogs-tools.md) | P2 | L | One publish and release flow without policies (CAT-3 and CAT-4 of the first round, still open) - in the backlog |
 | [CORE2-2](code-review-2026-12-24/04-renderer-core.md) | P2 | M | An archive entry is a source, not a transform - **done (EPIC-275)** |
 | [CORE2-3](code-review-2026-12-24/04-renderer-core.md) | P2 | S | A failed load is a state of the document, not an empty text - **done (EPIC-275)** |
 | [CORE2-5](code-review-2026-12-24/04-renderer-core.md) | P2 | S | "Session only" is applied where a page's editor is created - **done (EPIC-278)** |
@@ -431,7 +437,7 @@ in the order of section 5.
 | [EDT2-4](code-review-2026-12-24/09-editors-tools.md) | P2 | S | Finish EDT-5: one projection in `TreeProviderViewModel` - **done (EPIC-277)** |
 | [UI2-1](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | Popovers and the Menu Bar join the overlay focus owner, and a popover knows its own anchor - **done (EPIC-283)** |
 | [UI2-2](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | One dropdown field for `Select` and `MultiSelect`; delete `Autocomplete` - **done (EPIC-283)** |
-| [UI2-3](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | Split `PageTabView` (UI-8, still valid) |
+| [UI2-3](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | Split `PageTabView` (UI-8, still valid) - in the backlog |
 | [NAV2-2](code-review-2026-12-24/11-navigability.md) | P2 | M | One record per URL scheme - in the backlog |
 | [NAV2-3](code-review-2026-12-24/11-navigability.md) | P2 | M | Split the five big architecture pages the way `boards.md` was split - **done (EPIC-286)** |
 | [NAV2-4](code-review-2026-12-24/11-navigability.md) | P2 | S | Remove the second "Key Files" tables - **done (EPIC-286)** |
@@ -442,20 +448,20 @@ in the order of section 5.
 | [BRD-3](code-review-2026-12-24/13-bundled-boards.md) | P2 | M | Move the Excalidraw board out of `index.html` - **done (EPIC-281)** |
 | [BRD-4](code-review-2026-12-24/13-bundled-boards.md) | P2 | S-M | One cURL and fetch parser - **done (EPIC-281)** |
 | [BRD-5](code-review-2026-12-24/13-bundled-boards.md) | P2 | S | Make the blank template follow its own guide - **done (EPIC-286)** |
-| [BED-1](code-review-2026-12-24/14-board-editor.md) | P2 | M | Frame features register their own handlers |
+| [BED-1](code-review-2026-12-24/14-board-editor.md) | P2 | M | Frame features register their own handlers - in the backlog |
 | [BED-2](code-review-2026-12-24/14-board-editor.md) | P2 | S | One source of truth for a board page's document path - **done (EPIC-279)** |
 | [BED-3](code-review-2026-12-24/14-board-editor.md) | P2 | S | The toolbar's current values live in `BoardFrameChrome` - **done (EPIC-279)** |
-| [MAIN2-3](code-review-2026-12-24/01-main-services.md) | P3 | S | Say what the disposal phases mean now |
-| [CAT2-5](code-review-2026-12-24/03-catalogs-tools.md) | P3 | S | Simplify the board search tab |
+| [MAIN2-3](code-review-2026-12-24/01-main-services.md) | P3 | S | Say what the disposal phases mean now - in the backlog |
+| [CAT2-5](code-review-2026-12-24/03-catalogs-tools.md) | P3 | S | Simplify the board search tab - in the backlog |
 | [CORE2-4](code-review-2026-12-24/04-renderer-core.md) | P3 | S | Decoding says whether it was exact - **done (EPIC-270, EPIC-275)** |
-| [BRW2-5](code-review-2026-12-24/05-browser.md) | P3 | M | Split the download service |
-| [AUT2-5](code-review-2026-12-24/06-automation-testing.md) | P3 | S | Keep reports for a limited time |
-| [EDC2-3](code-review-2026-12-24/08-editors-content.md) | P3 | M | Give the Image Viewer one owner for "where the picture comes from" |
-| [UI2-4](code-review-2026-12-24/10-uikit-shell.md) | P3 | S | Shared icon and row slots (UI-6, smaller now) |
-| [UI2-5](code-review-2026-12-24/10-uikit-shell.md) | P3 | M | Say which props of a UIKit view can change |
+| [BRW2-5](code-review-2026-12-24/05-browser.md) | P3 | M | Split the download service - in the backlog |
+| [AUT2-5](code-review-2026-12-24/06-automation-testing.md) | P3 | S | Keep reports for a limited time - in the backlog |
+| [EDC2-3](code-review-2026-12-24/08-editors-content.md) | P3 | M | Give the Image Viewer one owner for "where the picture comes from" - in the backlog |
+| [UI2-4](code-review-2026-12-24/10-uikit-shell.md) | P3 | S | Shared icon and row slots (UI-6, smaller now) - in the backlog |
+| [UI2-5](code-review-2026-12-24/10-uikit-shell.md) | P3 | M | Say which props of a UIKit view can change - in the backlog |
 | [NAV2-6](code-review-2026-12-24/11-navigability.md) | P3 | S | Repair the comments that lost their task id (NAV-9 of the first round) - in the backlog |
 | [NAV2-7](code-review-2026-12-24/11-navigability.md) | P3 | S | Give the board half of the catalog its own names - in the backlog |
 | [NAV2-8](code-review-2026-12-24/11-navigability.md) | P3 | S | Tab titles as rows, not files - in the backlog |
-| [NAT-6](code-review-2026-12-24/12-native-crates.md) | P3 | S | The snip tool's name hides most of what it does |
+| [NAT-6](code-review-2026-12-24/12-native-crates.md) | P3 | S | The snip tool's name hides most of what it does - in the backlog |
 | [BRD-6](code-review-2026-12-24/13-bundled-boards.md) | P3 | S | Check the copied board styles - **done (EPIC-281)** |
 | [BED-4](code-review-2026-12-24/14-board-editor.md) | P3 | M | Board Info as sections - in the backlog |

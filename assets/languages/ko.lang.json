@@ -112,6 +112,9 @@
     "browser.siteExtensionRequestRulesDisclosure": {
       "other": "이 확장 프로그램은 요청 패턴 {count}개를 차단합니다: {rules}. 이미 보낸 요청에도 적용하려면 페이지를 다시 로드하세요."
     },
+    "editors.decryptDamaged": "암호화된 텍스트가 손상되었거나 불완전합니다. 어떤 암호로도 열 수 없습니다.",
+    "editors.decryptNewerVersion": "이 텍스트는 최신 버전의 Persephone에서 암호화되었습니다. 열려면 Persephone를 업데이트하십시오.",
+    "editors.decryptWrongPassword": "암호가 잘못되었거나 암호화된 텍스트가 변경되었거나 잘렸습니다.",
     "editors.inexactMessage": "“{title}” 파일에 올바른 {encoding} 텍스트가 아닌 바이트가 있습니다. 페이지에는 해당 바이트가 “�”로 표시되며, 저장하면 영구적으로 바뀝니다. 파일을 보존하려면 ‘다른 이름으로 저장’을 사용하세요. 덮어쓰시겠습니까?",
     "editors.inexactTitle": "파일을 정확하게 읽지 못했습니다",
     "editors.markdownCollapseAll": "모든 섹션 축소",
@@ -2519,6 +2522,9 @@
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
     "browser.siteExtensionRequestRulesDisclosure": "33de6e78",
+    "editors.decryptDamaged": "35fcf39c",
+    "editors.decryptNewerVersion": "f9807521",
+    "editors.decryptWrongPassword": "e7d852ff",
     "editors.inexactMessage": "2f997d75",
     "editors.inexactTitle": "24330255",
     "editors.markdownCollapseAll": "44b3280f",

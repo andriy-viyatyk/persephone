@@ -1,12 +1,11 @@
 import { test } from "../../../lib/context.mjs";
 import { expectNoMarkersOnDisk, profileFolder } from "../../helpers/profile-scan.mjs";
-import { withSaveDialogAnswer } from "./helpers.mjs";
+import { CURRENT_PREFIX, isLocked, withSaveDialogAnswer } from "./helpers.mjs";
 import { closePage } from "../../helpers/shell-helpers.mjs";
 
 // US-2459: encryption is document state. Every test makes up its own files and passwords.
 const PASSWORD = "US-2459 first password";
 const NEW_PASSWORD = "US-2459 second password";
-const PREFIX = "ENC-v001:";
 const PLAIN = "private original content\n";
 const EDITED = "private edited content\n";
 
@@ -151,7 +150,7 @@ async function encodingRoundTrip(ctx, encoding, original, addition) {
         await setPassword(ctx, pageId, PASSWORD);
         await ctx.waitFor((active) => active.app.pages[pageId].editor.encrypted, (value) => value === true);
         await save(ctx, pageId);
-        ctx.expect((await diskText(ctx, file)).startsWith(PREFIX)).toBe(true);
+        ctx.expect((await diskText(ctx, file)).startsWith(CURRENT_PREFIX)).toBe(true);
 
         pageId = await reopen(ctx, openedIds, pageId, file);
         await unlock(ctx, pageId, PASSWORD);
@@ -194,7 +193,7 @@ export default [
             // The Links view has no `decrypted` member; watch the content instead.
             await submitUnlock(ctx, pageId, PASSWORD);
             await ctx.waitFor((active) => active.callText(pagePath(pageId, "content")),
-                (text) => !text.startsWith(PREFIX));
+                (text) => !isLocked(text));
             if (await ctx.app.pages[pageId].editor.id !== "link-view") {
                 await ctx.app.pages[pageId].editorSwitches.switchTo("link-view");
             }
@@ -209,7 +208,7 @@ export default [
                 return "locked";
             `);
             await ctx.waitFor((active) => active.callText(pagePath(pageId, "content")),
-                (text) => text.startsWith(PREFIX));
+                isLocked);
             const locked = await content(ctx, pageId);
             ctx.expect(await decryptText(ctx, locked, PASSWORD)).toContain("https://example.com/us2459");
         });
@@ -224,7 +223,7 @@ export default [
             await replaceContent(ctx, pageId, EDITED);
 
             await lock(ctx, pageId);
-            ctx.expect((await content(ctx, pageId)).startsWith(PREFIX)).toBe(true);
+            ctx.expect((await content(ctx, pageId)).startsWith(CURRENT_PREFIX)).toBe(true);
             await unlock(ctx, pageId, PASSWORD);
             ctx.expect(await content(ctx, pageId)).toBe(EDITED);
             ctx.expect(await ctx.app.pages[pageId].modified).toBe(true);
@@ -343,7 +342,7 @@ export default [
         await withFolder(ctx, "utf7-lookalike", async (root, openedIds) => {
             const file = `${root}/private.txt`;
             // PLAIN under PASSWORD, with an IV chosen so that the Base64 looks like UTF-7 to jschardet.
-            const cipher = `${PREFIX}MVU+Xy1iZfYC+Ae4ecH7UfVgcCmqUReT+ssWoVNe/vyMCWiAflILmQgfSC7VubMZMxx00vQ=`;
+            const cipher = "ENC-v001:MVU+Xy1iZfYC+Ae4ecH7UfVgcCmqUReT+ssWoVNe/vyMCWiAflILmQgfSC7VubMZMxx00vQ=";
             await ctx.app.fs.write(file, cipher);
             const pageId = await open(ctx, openedIds, file);
             ctx.expect(await content(ctx, pageId)).toBe(cipher);
@@ -403,7 +402,7 @@ export default [
             });
 
             const written = await diskText(ctx, copy);
-            ctx.expect(written.startsWith(PREFIX)).toBe(true);
+            ctx.expect(written.startsWith(CURRENT_PREFIX)).toBe(true);
             ctx.expect(await decryptText(ctx, written, PASSWORD)).toBe(PLAIN);
             ctx.expect(await ctx.app.pages[pageId].editor.decrypted).toBe(true);
         });
@@ -441,11 +440,11 @@ export default [
     test("a file encrypted twice by the old Change Password can be rescued", async (ctx) => {
         await withFolder(ctx, "rescue", async (root, openedIds) => {
             const file = `${root}/private.txt`;
-            // What 5.0.26 and earlier wrote: the new password inside, the old password outside.
+            // What 5.0.25 and earlier wrote: the new password inside, the old password outside.
             await writeEncrypted(ctx, file, await encryptText(ctx, PLAIN, NEW_PASSWORD), PASSWORD);
             let pageId = await open(ctx, openedIds, file);
             await unlock(ctx, pageId, PASSWORD);
-            ctx.expect((await content(ctx, pageId)).startsWith(PREFIX)).toBe(true);
+            ctx.expect((await content(ctx, pageId)).startsWith(CURRENT_PREFIX)).toBe(true);
             await ctx.app.pages[pageId].editor.makeUnencrypted();
             await unlock(ctx, pageId, NEW_PASSWORD);
             ctx.expect(await content(ctx, pageId)).toBe(PLAIN);

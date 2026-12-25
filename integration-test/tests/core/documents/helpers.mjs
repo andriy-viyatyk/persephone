@@ -1,3 +1,4 @@
+import { createCipheriv, createDecipheriv, pbkdf2Sync, randomBytes } from "node:crypto";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { closeOwnedPages, openTabMenu, clickTabMenuItem, dialogTitle, waitDialog } from "../../helpers/shell-helpers.mjs";
@@ -163,11 +164,45 @@ export const waitForAlert = (ctx, text) => ctx.waitFor(async (active) => await a
 /** A string that differs on every run, so an old file can never satisfy or fail a disk scan. */
 export const uniqueMarker = (label) => `us2458-${label}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+// ── Encrypted text ───────────────────────────────────────────────────
+
+/** The prefix of the format that the app writes now. */
+export const CURRENT_PREFIX = "ENC-v002:";
+
+export const isLocked = (text) => /^ENC-v\d+:/.test(text);
+
+/** A text as 5.0.25 and earlier wrote it, made without the app. */
+export function encryptV001(text, password, iv = randomBytes(12)) {
+    const key = pbkdf2Sync(password, "saltgggdd@#4d;lj)(hnl23674UU", 100000, 32, "sha256");
+    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    const data = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
+    return `ENC-v001:${Buffer.concat([iv, data, cipher.getAuthTag()]).toString("base64")}`;
+}
+
+/** An independent reader of the current format; `authenticatePrefix: false` must make it fail. */
+export function decryptV002(text, password, { authenticatePrefix = true } = {}) {
+    const bytes = Buffer.from(text.slice(CURRENT_PREFIX.length), "base64");
+    const key = pbkdf2Sync(password, bytes.subarray(0, 16), 600000, 32, "sha256");
+    const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(16, 28));
+    if (authenticatePrefix) decipher.setAAD(Buffer.from(CURRENT_PREFIX));
+    decipher.setAuthTag(bytes.subarray(bytes.length - 16));
+    return Buffer.concat([decipher.update(bytes.subarray(28, bytes.length - 16)), decipher.final()]).toString("utf8");
+}
+
+/** The plain text of a cipher text of either format, read without the app. */
+export function decryptIndependent(text, password) {
+    if (text.startsWith(CURRENT_PREFIX)) return decryptV002(text, password);
+    const bytes = Buffer.from(text.slice("ENC-v001:".length), "base64");
+    const key = pbkdf2Sync(password, "saltgggdd@#4d;lj)(hnl23674UU", 100000, 32, "sha256");
+    const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12));
+    decipher.setAuthTag(bytes.subarray(bytes.length - 16));
+    return Buffer.concat([decipher.update(bytes.subarray(12, bytes.length - 16)), decipher.final()]).toString("utf8");
+}
+
 // ── Password dialog ──────────────────────────────────────────────────
 
-async function answerPasswordDialog(ctx, pageId, button, password) {
-    await ctx.app.pages.showPage(pageId);
-    await ctx.call(member(pageId, "editor.showEncryptionDialog"), [], { dialog: true });
+/** Fill the password dialog that is opening (its submit button is named `button`) and submit it. */
+export async function submitPasswordDialog(ctx, button, password) {
     await ctx.waitFor((active) => active.call("dialogs[0].buttons", undefined, { dialog: true }),
         (buttons) => buttons.includes(button));
     await ctx.call("window.screen.type", ['[data-name="password-dialog-password"] input', password], { dialog: true });
@@ -177,14 +212,21 @@ async function answerPasswordDialog(ctx, pageId, button, password) {
     await ctx.call("window.screen.click", ['[data-name="password-submit"]'], { dialog: true });
 }
 
+/** Open the page's password dialog, fill it and submit; does not wait for the result. */
+export async function answerPasswordDialog(ctx, pageId, button, password) {
+    await ctx.app.pages.showPage(pageId);
+    await ctx.call(member(pageId, "editor.showEncryptionDialog"), [], { dialog: true });
+    await submitPasswordDialog(ctx, button, password);
+}
+
 export async function encryptPage(ctx, pageId, password) {
     await answerPasswordDialog(ctx, pageId, "Encrypt", password);
-    await ctx.waitFor(() => content(ctx, pageId), (text) => text.startsWith("ENC-v001:"));
+    await ctx.waitFor(() => content(ctx, pageId), (text) => text.startsWith(CURRENT_PREFIX));
 }
 
 export async function unlockPage(ctx, pageId, password) {
     await answerPasswordDialog(ctx, pageId, "Decrypt", password);
-    await ctx.waitFor(() => content(ctx, pageId), (text) => !text.startsWith("ENC-v001:"));
+    await ctx.waitFor(() => content(ctx, pageId), (text) => !isLocked(text));
 }
 
 export const encryptText = (ctx, text, password) =>

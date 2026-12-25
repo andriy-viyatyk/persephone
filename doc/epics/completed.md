@@ -1,3 +1,12 @@
+## EPIC-288 — File encryption with its own salt (code review round two)
+
+Completed 2026-12-25. Roadmap item 2.3, the last one, of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): UI2-B5, decision D4. New encryptions are `ENC-v002`: a random salt and IV for each one, 600,000 PBKDF2 rounds
+instead of 100,000, and an authenticated prefix. Every `ENC-v001` text stays readable (proven with texts that the old code wrote) and changes format at its next save, never by opening or unlocking. A wrong password, a damaged text and a text
+of a newer Persephone each say so. 5.0.25 and earlier show a new file as locked and cannot open it; the guide explains both formats. An unlock takes about 50 ms longer. Bridge unchanged, three new messages in all 17 packs. Epic, plan review and
+checks by Opus 5.6; plan, code, tests, review and documents by Sonnet 5.6. New and rewritten UI tests run by name; the full suite has not run on this code. [Epic doc](EPIC-288.md).
+
+- [x] US-2654: encryption format `ENC-v002`.
+
 ## EPIC-287 — A shorter UI test run (code review round two)
 
 Completed 2026-12-25. Roadmap item 2.2 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): AUT2-1 to AUT2-3 with AUT-10, AUT-11 and the tests that accept two behaviors. `npm run test:ui -- --workers 2` runs

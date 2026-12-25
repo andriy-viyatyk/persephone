@@ -14,8 +14,8 @@ const VERSION_SERVICE_MEMBERS: readonly IAiMember[] = [
 ];
 
 const ENCRYPTION_SERVICE_MEMBERS: readonly IAiMember[] = [
-    { name: "encrypt", kind: "method", signature: "encrypt(text, password)", summary: "Encrypt text with a password." },
-    { name: "decrypt", kind: "method", signature: "decrypt(encryptedText, password)", summary: "Decrypt text with a password." },
+    { name: "encrypt", kind: "method", signature: "encrypt(text, password)", summary: "Encrypt text with a password; returns ENC-v002 text." },
+    { name: "decrypt", kind: "method", signature: "decrypt(encryptedText, password)", summary: "Decrypt ENC-v001 or ENC-v002 text; fails for a wrong password or changed text, damaged text, or a newer format." },
     { name: "isEncrypted", kind: "method", signature: "isEncrypted(text)", summary: "Whether text carries the encrypted prefix." },
 ];
 

@@ -1,3 +1,5 @@
+import type { MessageKey } from "../../../shared/i18n/en";
+import { englishMessage } from "../../../shared/i18n/t";
 import type { IEncryptionService } from "../types/shell";
 
 const algorithm = {
@@ -5,37 +7,63 @@ const algorithm = {
     length: 256,
 };
 
-const ENCRYPTION_VERSION_V1 = "ENC-v001:";
+const VERSION_PREFIX = /^ENC-v(\d+):/;
+const SALT_LENGTH = 16;
+const IV_LENGTH = 12;
+const TAG_LENGTH = 16;
+
+interface EncryptionFormat {
+    /** Not in the text: a changed file could name a count that blocks the app, or a low one. */
+    iterations: number;
+    /** Set for a format that has no salt in the text. */
+    fixedSalt?: string;
+    /** The prefix is the additional data of AES-GCM. */
+    authenticatesPrefix: boolean;
+}
+
+export type DecryptionMessageKey = Extract<MessageKey,
+    "editors.decryptWrongPassword" | "editors.decryptDamaged" | "editors.decryptNewerVersion">;
+
+/** Why a text did not decrypt. The message is English (scripts, agents); the UI shows `t(messageKey)`. */
+export class DecryptionError extends Error {
+    constructor(readonly messageKey: DecryptionMessageKey) {
+        super(englishMessage(messageKey));
+        this.name = "DecryptionError";
+    }
+}
+
+/** Never change a format: files on disk depend on it. */
+const FORMAT_V1: EncryptionFormat =
+    { iterations: 100_000, fixedSalt: "saltgggdd@#4d;lj)(hnl23674UU", authenticatesPrefix: false };
+const FORMAT_V2: EncryptionFormat = { iterations: 600_000, authenticatesPrefix: true };
+
+/** Version -> reader. */
+const FORMATS: Record<number, EncryptionFormat | undefined> = { 1: FORMAT_V1, 2: FORMAT_V2 };
+
+/** The only format that is written is `FORMAT_V2`. */
+const WRITE_PREFIX = "ENC-v002:";
 
 function encryptionVersion(content: string): number | undefined {
-    const match = content.match(/^ENC-v(\d+):/);
+    const match = content.match(VERSION_PREFIX);
     if (match) {
         return parseInt(match[1], 10);
     }
     return undefined;
 }
 
-async function getKeyFromPassword(password: string): Promise<CryptoKey> {
-    const enc = new TextEncoder();
+async function deriveKey(password: string, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<CryptoKey> {
     const keyMaterial = await crypto.subtle.importKey(
-        "raw",
-        enc.encode(password),
-        { name: "PBKDF2" },
-        false,
-        ["deriveKey"]
-    );
+        "raw", new TextEncoder().encode(password), { name: "PBKDF2" }, false, ["deriveKey"]);
     return crypto.subtle.deriveKey(
-        {
-            name: "PBKDF2",
-            salt: enc.encode("saltgggdd@#4d;lj)(hnl23674UU"),
-            iterations: 100000,
-            hash: "SHA-256",
-        },
-        keyMaterial,
-        algorithm,
-        false,
-        ["encrypt", "decrypt"]
-    );
+        { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+        keyMaterial, algorithm, false, ["encrypt", "decrypt"]);
+}
+
+/** `prefix` is the text's own, so a changed version number never decrypts. */
+function cipherParameters(format: EncryptionFormat, prefix: string, iv: Uint8Array<ArrayBuffer>): AesGcmParams {
+    return format.authenticatesPrefix
+        ? { name: algorithm.name, iv, additionalData: new TextEncoder().encode(prefix) }
+        : { name: algorithm.name, iv };
 }
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -47,77 +75,53 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
     return btoa(binary);
 }
 
-async function encryptText(
-    text: string,
-    password: string
-): Promise<string> {
+async function encryptText(text: string, password: string): Promise<string> {
+    const salt = crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
+    const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
+    const key = await deriveKey(password, salt, FORMAT_V2.iterations);
+    const encrypted = await crypto.subtle.encrypt(
+        cipherParameters(FORMAT_V2, WRITE_PREFIX, iv), key, new TextEncoder().encode(text));
+
+    const combined = new Uint8Array(SALT_LENGTH + IV_LENGTH + encrypted.byteLength);
+    combined.set(salt, 0);
+    combined.set(iv, SALT_LENGTH);
+    combined.set(new Uint8Array(encrypted), SALT_LENGTH + IV_LENGTH);
+    return WRITE_PREFIX + arrayBufferToBase64(combined.buffer);
+}
+
+/** Accepts whitespace inside the Base64, as `atob` does. `undefined`: not Base64. */
+function decodeBase64(data: string): Uint8Array<ArrayBuffer> | undefined {
     try {
-        const key = await getKeyFromPassword(password);
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-
-        const enc = new TextEncoder();
-        const encodedText = enc.encode(text);
-
-        const encrypted = await crypto.subtle.encrypt(
-            { ...algorithm, iv },
-            key,
-            encodedText
-        );
-
-        const combined = new Uint8Array(iv.length + encrypted.byteLength);
-        combined.set(iv, 0);
-        combined.set(new Uint8Array(encrypted), iv.length);
-
-        const result =
-            ENCRYPTION_VERSION_V1 + arrayBufferToBase64(combined.buffer);
-        return result;
-    } catch (error) {
-        console.error("Error in encryptText:", error);
-        throw error;
+        return Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    } catch {
+        return undefined;
     }
 }
 
-async function decryptTextV1(
-    encryptedText: string,
-    password: string
-): Promise<string> {
-    const key = await getKeyFromPassword(password);
+async function decryptText(encryptedText: string, password: string): Promise<string> {
+    const match = encryptedText.match(VERSION_PREFIX);
+    if (!match) throw new Error("Text is not encrypted");
+    const format = FORMATS[parseInt(match[1], 10)];
+    if (!format) throw new DecryptionError("editors.decryptNewerVersion");
 
-    // Remove version prefix
-    const dataWithoutVersion = encryptedText.substring(
-        ENCRYPTION_VERSION_V1.length
-    );
-
-    // Decode the combined data
-    const combined = Uint8Array.from(atob(dataWithoutVersion), (c) =>
-        c.charCodeAt(0)
-    );
-
-    // Extract IV (first 12 bytes) and ciphertext (rest)
-    const iv = combined.slice(0, 12);
-    const ciphertext = combined.slice(12);
-
-    const decrypted = await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv },
-        key,
-        ciphertext
-    );
-
-    return new TextDecoder().decode(decrypted);
-}
-
-async function decryptText(
-    encryptedText: string,
-    password: string
-): Promise<string> {
-    const version = encryptionVersion(encryptedText);
-    switch (version) {
-        case 1:
-            return await decryptTextV1(encryptedText, password);
-        case undefined:
-            throw new Error("Text is not encrypted");
-        default:
-            throw new Error("Unsupported encryption version");
+    const saltLength = format.fixedSalt === undefined ? SALT_LENGTH : 0;
+    const combined = decodeBase64(encryptedText.substring(match[0].length));
+    if (!combined || combined.length < saltLength + IV_LENGTH + TAG_LENGTH) {
+        throw new DecryptionError("editors.decryptDamaged");
+    }
+    const salt = format.fixedSalt === undefined
+        ? combined.slice(0, saltLength)
+        : new TextEncoder().encode(format.fixedSalt);
+    const iv = combined.slice(saltLength, saltLength + IV_LENGTH);
+    const key = await deriveKey(password, salt, format.iterations);
+    try {
+        const decrypted = await crypto.subtle.decrypt(
+            cipherParameters(format, match[0], iv), key, combined.slice(saltLength + IV_LENGTH));
+        return new TextDecoder().decode(decrypted);
+    } catch (error) {
+        // AES-GCM cannot tell a wrong password from changed bytes.
+        if ((error as DOMException).name !== "OperationError") throw error;
+        throw new DecryptionError("editors.decryptWrongPassword");
     }
 }
 

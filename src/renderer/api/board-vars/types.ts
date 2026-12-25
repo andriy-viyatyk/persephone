@@ -4,7 +4,7 @@
 // The `.env.json` file maps a per-board NAMESPACE ("author/name", "bundled:<folder-id>", or a board root
 // path) to PROFILES ("default", "dev", "qa", …), each a flat key→value map of
 // string values (connection strings, API keys, passwords). The file may be plain
-// JSON or password-encrypted with the app's existing mechanism (ENC-v001: prefix).
+// JSON or password-encrypted with the app's existing mechanism (an ENC-v…: prefix).
 // =============================================================================
 
 /** One profile's flat key→value map. Values are strings (connection strings, keys, passwords). */

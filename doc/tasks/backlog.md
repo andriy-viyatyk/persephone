@@ -363,6 +363,18 @@ Details of the UI2 items: [10-uikit-shell.md](../reviews/code-review-2026-12-24/
   buffer once); `demo-board/index.html` names bridge 1.70.0 (the manifest 1.71.0); `demo-board/app.js` uses `C:\` and fails on Linux.
 - [ ] **`boards-assets` names old versions:** av-grid 2.12.1 (the agent guide says 2.16.0 or later), and Mermaid is described as pinned but loads `mermaid@11`.
 
+### Left from the code review of 2026-12-24
+
+What the [review](../reviews/code-review-2026-12-24.md#54-what-i-would-not-do-now) did not schedule on purpose and no other section here has.
+
+- [ ] **CAT2-1: main owns the board install record and its Git transaction,** as it does for toolsets. Right in the long run; the bugs there are fixed without it. Effort L.
+- [ ] **CAT2-3: one publish and release flow without policy objects** (with CAT-3 and CAT-4 of the first round). Effort L.
+- [ ] **CAT2-5: the board search tab with one list of cards** instead of one group with a fixed key (`SearchBoardsTab.ts`). Effort S.
+- [ ] **BED-1: frame features register their own handlers** instead of three names for each message in `board-host-router.ts`. Do it when the next group of bridge methods is added. Effort M.
+- [ ] **BRW2-5: split `download-service.ts`:** the Windows mark becomes a module, one transfer a class with one state value. Effort M.
+- [ ] **EDC2-3: one owner for "where the picture comes from" in the Image Viewer,** with EDC2-B10: an open image does not follow its file when that changes (traced only, not
+  reproduced; it may be intended). Effort M.
+
 ### Follow-ups from EPIC-280 (terminal, capture, file watching)
 
 Refactorings of the reviews of the [board platform](../reviews/code-review-2026-12-24/02-board-platform.md) and the [main process](../reviews/code-review-2026-12-24/01-main-services.md)
@@ -1076,9 +1088,9 @@ Either resolve through the same board-aware path, or document the limitation on 
 
 ---
 
-### Redact the root `clipboard` history read in the request log and the runner
+### Redact the root `clipboard` history read and `shell.encryption` in the request log and the runner
 
-**Goal:** The root `clipboard` namespace (`scripting/ai-vision/namespaces/clipboard.ts`: `items`, `list`, `read`) returns the user's stored clipboard history, but the shared sensitive-member classifier (`src/shared/ai-vision-call-policy.ts`) only covers members under `editor`, so the MCP request log and the test runner log those reads unredacted. Found while doing US-2326, which left it out: different trust model (the agent is granted it by `clipboard.enabled`) and a different host.
+**Goal:** The root `clipboard` namespace (`scripting/ai-vision/namespaces/clipboard.ts`: `items`, `list`, `read`) returns the user's stored clipboard history, but the shared sensitive-member classifier (`src/shared/ai-vision-call-policy.ts`) only covers members under `editor`, so the MCP request log and the test runner log those reads unredacted. Found while doing US-2326, which left it out: different trust model (the agent is granted it by `clipboard.enabled`) and a different host. The same gap (found in EPIC-288): `shell.encryption.encrypt` and `decrypt` keep their password and text arguments in the log, which lives in memory only.
 
 **Complexity:** Low-Medium (a root-level sensitive anchor next to the `editor` one, plus per-kind rules).
 

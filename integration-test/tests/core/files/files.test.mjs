@@ -241,7 +241,7 @@ export default [
             ctx.expect(await ctx.app.pages[page.id].editor.saveFile()).toBe(true);
             const encryptedText = await ctx.waitFor(
                 (activeContext) => activeContext.callText("fs.read", [file]),
-                (content) => content.startsWith("ENC-v001:"),
+                (content) => content.startsWith("ENC-v002:"),
             );
             ctx.expect(encryptedText.startsWith("private original content")).toBe(false);
             ctx.expect(await ctx.app.pages.closePage(page.id)).toBe(true);
@@ -290,7 +290,7 @@ export default [
             ctx.expect(await ctx.app.pages[page.id].editor.saveFile()).toBe(true);
             const encryptedText = await ctx.waitFor(
                 (activeContext) => activeContext.callText("fs.read", [file]),
-                (content) => content.startsWith("ENC-v001:"),
+                (content) => content.startsWith("ENC-v002:"),
             );
             ctx.expect(encryptedText.startsWith("private original content")).toBe(false);
             ctx.expect(await ctx.app.pages.closePage(page.id)).toBe(true);

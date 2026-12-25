@@ -27,13 +27,14 @@ export interface IVersionService {
 }
 
 export interface IEncryptionService {
-    /** Encrypt text with password. Returns encrypted string. */
+    /** Encrypt text with a password. Returns an `ENC-v002:` string; salt and IV are new every time. */
     encrypt(text: string, password: string): Promise<string>;
 
-    /** Decrypt text with password. Returns decrypted string. */
+    /** Decrypt an `ENC-v001:` or `ENC-v002:` string. Rejects for a wrong password or changed text, for damaged text, and
+     *  for a format of a newer Persephone. */
     decrypt(encryptedText: string, password: string): Promise<string>;
 
-    /** Check if text appears to be encrypted (checks version prefix). */
+    /** Whether text starts with an `ENC-v…:` prefix, of any version. */
     isEncrypted(text: string): boolean;
 }
 

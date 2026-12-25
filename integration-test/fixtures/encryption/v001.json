@@ -1,0 +1,51 @@
+{
+    "note": "ENC-v001 cipher texts made with src/renderer/api/shell/encryption.ts before ENC-v002 existed (commit f74654f53). Made-up texts and passwords. Never regenerate them: they prove that old files stay readable. `large` is made again in the test from `iv` and compared with the hash.",
+    "innerPassword": "new password",
+    "innerText": "Rescued text ✓\n",
+    "cases": [
+        {
+            "name": "plain ASCII",
+            "password": "made-up password 1",
+            "text": "Made-up note.\nSecond line.\n",
+            "cipher": "ENC-v001:vQqyrnPFygr5Ypho70gsYS6HRhHX/tRAz3luRlzS73CZ/IzSN42V1EzbydlsTiMOow3kqtHDqA=="
+        },
+        {
+            "name": "non-ASCII text and password",
+            "password": "пароль ñ 密码 🔑",
+            "text": "Привіт, café, 日本語, 👩‍💻 ✓\r\nДругий рядок\tтабуляція\n",
+            "cipher": "ENC-v001:pdhUP2KFzfHyvfderhshyB25zob98FzULlojsYjMj//kEOQfRNIM9z6PnrUeFn5GjK8dbXLhTLm2p39UW3IO0lnfvQkPRxIs8CobV5gSU0MYfJXCOqggfzwoY5mgOJlSaUzp9N1MBoUMkmWzUn93IcY7ARDXdCj9"
+        },
+        {
+            "name": "empty text",
+            "password": "made-up password 3",
+            "text": "",
+            "cipher": "ENC-v001:sgjwJfX0woxXlPjPdOrTnE2CVuAuqBCR+/uB2g=="
+        },
+        {
+            "name": "only line breaks and spaces",
+            "password": "  spaces around  ",
+            "text": "\n \n",
+            "cipher": "ENC-v001:1tGZa87Gte2sL9QKW6qWoN/+bqOutG9hz0w1ojZ92w=="
+        },
+        {
+            "name": "JSON",
+            "password": "made-up password 5",
+            "text": "{\n    \"rows\": [\n        {\n            \"id\": 1,\n            \"name\": \"Ada\"\n        },\n        {\n            \"id\": 2,\n            \"name\": \"Їжак\"\n        }\n    ]\n}",
+            "cipher": "ENC-v001:iwatPd9FGZBeI+lVmjgOdEYzIDDnDXW7LWjp5T456yrOP/nc/Nnpa7Zri4I26fdxlYwrXJGL4cCxXngU+jpzVbghmAxguPVT5fMESaDoxClOk5AN8xsKV6ib2QXghlPBZh+Wfjh/UqCtJbJdlHnA+iFxALuBKzrPtVLCUEKFFEp6kgr5XRvhlQN9FUgnUY8EcVoy/2jB2ZQJYCIZmlkJO8AuEN12m49ED+rNnlrbmYxrCkZLGFF3Q7860rtIcwk="
+        },
+        {
+            "name": "two layers, as the old Change Password wrote it",
+            "password": "old password",
+            "text": "ENC-v001:MF8vma6GioWwoUqi85Li74LmHf3K5sTHWx7vMkcAQ8MbJ83ZhBDBAbwtjK5f",
+            "cipher": "ENC-v001:BYttkPbtf02ZRbicE46mKv6mTCZxDrjuAntxkXvFzmgTEV+SjVDHz7kcl1r0H4ltXJmHKXDuxd46jQE8T4XfxcG43wf++OodMYzWffZyDD+sMlBs0LsT0/vbFR/tubjvGA=="
+        }
+    ],
+    "large": {
+        "password": "large password",
+        "line": "Рядок of a large made-up text, 0123456789 ✓\n",
+        "repeat": 40000,
+        "iv": "smxksY6YkynRwEib",
+        "cipherLength": 2720049,
+        "cipherSha256": "c4f03a842f90ba49a6bdcf23ee24b15c65a568f7acce10ba231d5fbf6f178579"
+    }
+}

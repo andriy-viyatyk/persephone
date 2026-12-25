@@ -92,6 +92,10 @@ Encrypted documents are UTF-8 (`pipeForDocument`), and Save As of an unlocked do
 encrypted. A locked document is not writable by its editors, and view settings of a document that is
 not plain stay out of the session file.
 
+`api/shell/encryption.ts` is the only reader and writer of the format: one table from version to reader. It writes `ENC-v002:`
+(salt 16, IV 12, AES-256-GCM cipher text and tag; PBKDF2-SHA-256 600,000 rounds; the prefix is additional data) and reads
+`ENC-v001:` (fixed salt, 100,000 rounds, no additional data) too. A new format is a new entry; an old entry never changes.
+
 ## Encoding Detection
 
 [`decodeBuffer()`](../../src/renderer/core/utils/text-encoding.ts) detects text encoding with this priority:
