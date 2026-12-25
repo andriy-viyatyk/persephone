@@ -66,11 +66,6 @@ async function openMounted(ctx, file, elementCount) {
 const frame = (ctx, id) => ctx.handle(ctx.app.pages[id].editor);
 const modified = (ctx, id, value) => ctx.waitFor(`pages[${JSON.stringify(id)}].modified`, (now) => now === value);
 
-async function rejects(action) {
-    try { await action(); } catch { return true; }
-    return false;
-}
-
 async function close(ctx, ids) {
     for (const id of ids) await closeBoardPage(ctx, id);
 }
@@ -105,7 +100,7 @@ export default [
             ctx.expect((await editor.innerText('[data-name="draw-error-reason"]')).length > 0).toBe(true);
             ctx.expect(typeof await ctx.app.pages[id].editor.app.contentError).toBe("string");
             ctx.expect(await ctx.app.pages[id].editor.app.editorIsMounted).toBe(false);
-            ctx.expect(await rejects(() => ctx.app.pages[id].editor.app.elementCount)).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.pages[id].editor.app.elementCount);
 
             await editor.pressKey("r");
             await editor.mouseDown({ x: 200, y: 200 });
@@ -154,7 +149,7 @@ export default [
             const editor = frame(ctx, id);
             await writeFile(file, DAMAGED);
             await editor.waitFor({ selector: '[data-name="draw-error"]' });
-            ctx.expect(await rejects(() => ctx.app.pages[id].editor.app.addImage(PNG))).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.pages[id].editor.app.addImage(PNG));
             await settle(ctx, 2000);
             ctx.expect(await readFile(file, "utf8")).toBe(DAMAGED);
 

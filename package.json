@@ -19,7 +19,7 @@
     "dist:linux": "npm run git:fetch -- linux-x64 && node scripts/build-prod.mjs && electron-builder --linux --x64",
     "test:ui": "node integration-test/run.mjs",
     "test:ui:call": "node integration-test/call.mjs",
-    "lint": "eslint . && node scripts/describe-tables-check.mjs && node scripts/import-cycles-check.mjs && node scripts/docs-check.mjs && node scripts/bundled-boards-check.mjs",
+    "lint": "eslint . && node scripts/describe-tables-check.mjs && node scripts/import-cycles-check.mjs && node scripts/docs-check.mjs && node scripts/bundled-boards-check.mjs && node scripts/test-helpers-check.mjs",
     "import-cycles:check": "node scripts/import-cycles-check.mjs",
     "docs:check": "node scripts/docs-check.mjs",
     "describe-tables:check": "node scripts/describe-tables-check.mjs",

@@ -4,6 +4,8 @@ import { test } from "../../../lib/context.mjs";
 import { closeWindowByTitle, mainProcessId, pressBoxButton } from "../../helpers/native-box.mjs";
 import { activatePage, closeBrowserPage, openBrowserPage } from "../helpers.mjs";
 
+export const alone = "native-dialog";
+
 const GUARDED_TITLE = "US-2482 Guarded";
 const BOX_TITLE = "Unsaved changes";
 const POPUP_RATE_WINDOW_MS = 2100;

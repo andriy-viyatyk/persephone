@@ -5,6 +5,8 @@ import { closePage } from "../../editors/helpers.mjs";
 import { confirmedCall, createLocalToolset, dataPath } from "../../helpers/catalog-items.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
 import { answeredCall, closeSecondWindow, holdManifest, holdScript, openSecondWindow, processGone, startedPid, waitStarted } from "../helpers.mjs";
+import { removeFixtureDirectory } from "../../helpers/cleanup.mjs";
+import { closePendingDialog as cancelPendingDialog } from "../../helpers/shell-helpers.mjs";
 
 const HUB_ID = "tools-hub-page";
 const HUB_EDITOR = "tools-hub-view";
@@ -52,22 +54,6 @@ async function closeNewPages(ctx, initialPageIds) {
         } catch {
             // Continue closing the remaining pages if one page cannot be closed.
         }
-    }
-}
-
-async function removeFixtureDirectory(ctx, folder) {
-    try {
-        await ctx.app.fs.removeDir(folder, true);
-    } catch {
-        // A missing fixture directory is already clean.
-    }
-}
-
-async function cancelPendingDialog(ctx) {
-    try {
-        await ctx.call("dialogs[0].cancel", [], { dialog: true });
-    } catch {
-        // There may be no pending dialog.
     }
 }
 

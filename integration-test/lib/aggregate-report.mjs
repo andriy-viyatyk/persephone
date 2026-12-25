@@ -11,6 +11,9 @@ export function relativeIdentity(file, name) {
     return `${process.platform === "win32" ? normalized.toLowerCase() : normalized}\0${name}`;
 }
 
+/** Shorter waits that ended at their limit are not worth a line in the report. */
+const SLOW_WAIT_MS = 5000;
+
 /** A result of a file hook, which stands for its whole file. */
 export function isFileHookName(name) {
     return name === "<beforeAll>" || name === "<afterAll>";
@@ -59,7 +62,12 @@ export async function collectModuleReport(stageDirectory, selected, target) {
         const present = new Set(results.map((result) => `${result.file}\0${result.name}`));
         const message = report.setupFailure ?? `Product runner exited with code ${report.summary?.failed ? 1 : 0} without reporting every selected identity.`;
         for (const item of selected) if (!present.has(`${item.file}\0${item.name}`)) results.push(unreached(item, message));
-        for (const result of results) result.target = target.name;
+        const expired = await readExpiredWaits(stageDirectory);
+        for (const result of results) {
+            result.target = target.name;
+            const expiredWaitMs = expired.get(result.name);
+            if (result.status === "passed" && expiredWaitMs >= SLOW_WAIT_MS) result.expiredWaitMs = expiredWaitMs;
+        }
         return results;
     } catch (error) {
         return selected.map((item) => {
@@ -71,6 +79,21 @@ export async function collectModuleReport(stageDirectory, selected, target) {
                     appMainLog: path.join(stageDirectory, "app-main.log"), target: target.name };
         });
     }
+}
+
+/** The time that each test of a module spent in waits that ended at their limit. Best effort: it only informs. */
+async function readExpiredWaits(stageDirectory) {
+    const spent = new Map();
+    try {
+        let startedAt = 0;
+        for (const line of (await readFile(path.join(stageDirectory, "tests.log"), "utf8")).split("\n")) {
+            if (!line.includes('"wait-')) continue;
+            const event = JSON.parse(line);
+            if (event.event === "wait-start") startedAt = Date.parse(event.at);
+            else if (event.event === "wait-error") spent.set(event.test, (spent.get(event.test) ?? 0) + Date.parse(event.at) - startedAt);
+        }
+    } catch { /* No log, no list. */ }
+    return spent;
 }
 
 function skipReason(item, target) {
@@ -107,8 +130,8 @@ export async function writeAggregateReport(results, { target, selection, started
     const changed = comparison?.filter((item) => item.outcome !== "unchanged") ?? [];
     const resultOrder = new Map(selection.map((item, index) => [`${item.file}\0${item.name}`, index]));
     results.sort((left, right) => (resultOrder.get(`${left.file}\0${left.name}`) ?? Number.MAX_SAFE_INTEGER) - (resultOrder.get(`${right.file}\0${right.name}`) ?? Number.MAX_SAFE_INTEGER));
-    const reportResults = results.map(({ file, name, status, durationMs, requires, skipReason, failure, target: resultTarget, appMainLog }) => ({
-        file, name, status, durationMs,
+    const reportResults = results.map(({ file, name, status, durationMs, requires, skipReason, failure, target: resultTarget, appMainLog, expiredWaitMs }) => ({
+        file, name, status, durationMs, ...(expiredWaitMs ? { expiredWaitMs } : {}),
         ...(requires?.length ? { requirements: requires } : {}),
         ...(skipReason ? { skipReason } : {}), ...(failure ? { failure } : {}),
         ...(resultTarget ? { target: resultTarget } : {}), ...(appMainLog ? { appMainLog } : {}),
@@ -135,6 +158,9 @@ export async function writeAggregateReport(results, { target, selection, started
             if (result.appMainLog) lines.push(`App log: [${result.appMainLog}](${encodeURI(result.appMainLog)})`);
             lines.push("");
         }
+        const expired = results.filter((item) => item.expiredWaitMs).sort((a, b) => b.expiredWaitMs - a.expiredWaitMs);
+        if (expired.length) lines.push("## Waits that ran to their limit in passed tests", "", "Right for a test that proves that nothing happens; else the wait is wrong and only costs time.", "",
+            ...expired.map((item) => `- ${Math.round(item.expiredWaitMs / 1000)} s: ${item.file} — ${item.name}`), "");
         if (gone.length) lines.push("## Saved failures that no longer exist", "", ...gone.map((item) => `- ${item.file} — ${item.name}`), "");
         if (comparison) lines.push("## Baseline comparison", "", ...comparison.map((item) => `- ${item.outcome}: ${item.file} — ${item.name} (${item.baselineStatus} → ${item.newStatus})`), "");
         return { json: `${JSON.stringify(payload, null, 2)}\n`, markdown: `${lines.join("\n")}\n` };

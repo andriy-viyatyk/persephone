@@ -2,9 +2,9 @@ import { test } from '../../../lib/context.mjs';
 import { open } from '../../helpers/pilot-helpers.mjs';
 // Discard-aware close: a page left modified by a failed step must not leave an Unsaved Changes dialog behind.
 import { closePage as close } from '../helpers.mjs';
+import { cell } from "./helpers.mjs";
 
 const typedRows = '[{"label":"alpha","count":1,"active":false},{"label":"beta","count":2,"active":false}]\n';
-const cell = (row, key) => `[data-type="data-cell"][data-row="${row}"][data-column-key="${key}"]`;
 
 async function waitForRows(ctx, id, predicate) {
     await ctx.waitFor(activeContext => activeContext.app.pages[id].editor.rows, predicate);

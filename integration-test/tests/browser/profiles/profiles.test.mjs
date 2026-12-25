@@ -5,7 +5,7 @@ import { test } from "../../../lib/context.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../helpers.mjs";
 import { userData } from "../../boards/helpers.mjs";
 import { moveToNewWindow } from "../../core/documents/helpers.mjs";
-import { closeOwnedPages } from "../../helpers/shell-helpers.mjs";
+import { closeOwnedPages, closePendingDialog as cancelPendingDialog } from "../../helpers/shell-helpers.mjs";
 import { clearProfileData, deleteProfile, startProxy } from "./helpers.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
 import { startRecordingServer } from "../tor/fake-tor.mjs";
@@ -44,14 +44,6 @@ async function dialogProperty(ctx, property) {
 
 async function saveBookmarkDialog(ctx) {
     await ctx.call("dialogs[0].click", ["Save"], { dialog: true });
-}
-
-async function cancelPendingDialog(ctx) {
-    try {
-        await ctx.call("dialogs[0].cancel", [], { dialog: true });
-    } catch {
-        // No pending dialog is already clean.
-    }
 }
 
 async function closePendingMenu(ctx) {

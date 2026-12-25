@@ -134,7 +134,7 @@ export function prepareMatcher(name: MatcherName, args: unknown[], negated = fal
 }
 
 const NUMBER_MATCHERS: readonly MatcherName[] = ["toBeGreaterThan", "toBeGreaterThanOrEqual", "toBeLessThan", "toBeLessThanOrEqual"];
-const ASYNC_FUNCTION = "toThrow needs a synchronous function, but this one returned a promise. Write:\nlet error; try { await fn(); } catch (caught) { error = caught; } ctx.expect(error).toBeDefined();";
+const ASYNC_FUNCTION = "toThrow needs a synchronous function, but this one returned a promise. Write:\nawait ctx.expect.rejects(fn);";
 
 /** Which received types a matcher accepts follows Jest. */
 function typeProblem(name: MatcherName, value: unknown, expected: unknown): string | undefined {
@@ -162,7 +162,7 @@ function validateMatcherArgument(name: MatcherName, expected: unknown): void {
     if (name === "toMatchObject" && (expected === null || typeof expected !== "object")) throw new TypeError("toMatchObject requires an object.");
 }
 
-function regexTest(value: unknown, expected: RegExp): boolean {
+export function regexTest(value: unknown, expected: RegExp): boolean {
     if (typeof value !== "string") return false;
     const lastIndex = expected.lastIndex;
     expected.lastIndex = 0;
@@ -202,7 +202,7 @@ function isThenable(value: unknown): boolean {
     return value !== null && (typeof value === "object" || typeof value === "function") && typeof (value as { then?: unknown }).then === "function";
 }
 /** So a rejected promise that was refused prints no second warning. `then` is never called on another thenable: it can start work. */
-function observeRejection(value: unknown): void {
+export function observeRejection(value: unknown): void {
     const ignore = (): void => undefined;
     // Not `value.then`: a tracked host operation must still count as not awaited.
     if (types.isPromise(value)) void Promise.prototype.then.call(value, ignore, ignore);

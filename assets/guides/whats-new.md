@@ -19,11 +19,14 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Annotate images in Image Viewer.** Hold Ctrl (Cmd on macOS) to draw with a pencil, lines, arrows, rectangles, or a highlighter; choose colors and widths, pin the tools, undo or clear, then copy or save the marked image. Marks survive restart, and drawing past an edge adds white space.
 - **Terminal is built in.** The Terminal board now ships with Persephone: local shells in a Persephone tab with nothing to install (SSH sessions still need the SSH board). **Open Terminal here** on a folder opens it in that folder; switch back to your external terminal in **Settings → Terminal**. A Terminal board installed earlier from the catalog stays on disk but is no longer used, and Board Info offers to remove it.
 - **Record microphone and computer audio in full stereo quality.** Install the new Audio Recorder board from the catalog to record either source or both, then review, crop, and save the result as MP3. Board authors can use the unfiltered 48 kHz stereo capture in `audio@1` with bridge `1.78.0`.
+- **Web-app tests can assert a failure in one line.** `ctx.expect.rejects(fn, { message, code })` passes when the call fails and gives you the error.
 
 ### Improvements
 
 - **A script's `console` output appears in the Log View.** `console.log`, `info`, `warn` and `error` are shown there once the script used `ui` (not for scripts on private pages). `ui.preventConsoleLog()`, `preventConsoleWarn()` and `preventConsoleError()`, which had no effect before, turn it off.
 - **REST Client reads more commands.** Paste cURL for bash, cmd or PowerShell, or a fetch call, into the URL field; a notice names the parts that were not applied.
+- **Git work with the built-in Git is faster on Windows.** Publishing or releasing to a catalog takes about a fifth less time.
+- **`persephone-test --attach` refuses an app older than 5.0.25** and says so before it changes anything.
 - **A new blank board starts from better files.** It uses the app's toolbar and button styles and has an example backend script that needs no Node install.
 
 ### Bug Fixes
@@ -249,6 +252,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### Bug Fixes
 
+- **A test that keeps its process busy no longer fails with "fetch failed".** In web-app tests, a call made after long blocking work (more than about 5 seconds) now reaches the app.
 - **Board Info pages survive a restart.** A Board Info page no longer comes back as an empty tab after the app restarts.
 - **Board tree pages show their name.** A tree a board opens in its own page shows the tree's title on the tab instead of "Empty".
 - **CSV columns keep their header order.** Number-like column names such as `2024` no longer jump to the front of the grid.

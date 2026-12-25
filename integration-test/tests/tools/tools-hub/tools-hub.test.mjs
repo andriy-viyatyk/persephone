@@ -2,6 +2,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { test } from "../../../lib/context.mjs";
+import { waitRecord } from "../../helpers/catalog-items.mjs";
 import { addSourceThroughSettings, createRemote, git, readRefs, removeFixture, removeSourceThroughSettings, repoPathFor } from "../../helpers/git-catalog.mjs";
 
 const HUB_ID = "tools-hub-page";
@@ -595,6 +596,8 @@ export default [
             await ctx.call("window.screen.click", [`[data-name="catalog-search-siteExtension-${id}"]`], { dialog: true });
             await answerHubDialog(ctx, "Update site extension?", "Update…");
             await ctx.waitFor((active) => active.app.siteExtensions.list(), (entries) => entries.some((entry) => entry.id === id && entry.version === "1.1.0"), { timeout: 60000 });
+            // The record follows the files: a removal before that is refused as "changed".
+            await waitRecord(ctx, "installedSiteExtensions.json", id, (record) => record?.version === "1.1.0");
             ctx.expect(await readRefs(repoPathFor(ctx, source.key))).toContain(`refs/tags/extensions/${id}/v1.1.0`);
         } finally {
             await cancelPendingDialog(ctx);

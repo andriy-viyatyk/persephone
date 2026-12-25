@@ -1,17 +1,10 @@
 import { test } from "../../../lib/context.mjs";
-import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { fixtureBoard, trustFixtureBoard } from "../../helpers/boards.mjs";
+import { removeFixtureTrust } from "./helpers.mjs";
 
 async function serviceState(ctx, root) {
     const boards = await ctx.app.boards.list();
     return boards.find((board) => board.root === root)?.service?.state;
-}
-
-async function removeFixtureTrust(ctx, root) {
-    try {
-        await untrustBoard(ctx, root);
-    } catch {
-        // Cleanup must not hide the test result.
-    }
 }
 
 export default [

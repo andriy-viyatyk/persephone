@@ -1,47 +1,10 @@
 import { test } from '../../../lib/context.mjs';
 import { open } from '../../helpers/pilot-helpers.mjs';
 import { closePage } from '../helpers.mjs';
+import { cell, editCell, save, headerOn, switchTo, columnKeys } from "./helpers.mjs";
 
 const ROOT = 'us-2457-emptied-csv';
-const cell = (row, key) => `[data-type="data-cell"][data-row="${row}"][data-column-key="${key}"]`;
 const ADD_ROW = '[data-name="grid-editor-grid-csv"] .avg-add-row';
-
-async function switchTo(ctx, id, editorId) {
-    await ctx.app.pages[id].editorSwitches.switchTo(editorId);
-    await ctx.waitFor(c => c.callText(`pages[${JSON.stringify(id)}].editor.id`), value => value === editorId);
-}
-
-/** Click a cell, F2, select all, type, Enter. */
-async function editCell(ctx, selector, value) {
-    const screen = ctx.app.window.screen;
-    await screen.click(selector);
-    await screen.pressKey('F2');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'visible' });
-    await screen.pressKey('Control+a');
-    for (const character of value) await screen.pressKey(character);
-    await screen.pressKey('Enter');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'detached' });
-}
-
-async function save(ctx, page) {
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === true);
-    await ctx.app.window.screen.pressKey('Control+s');
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === false);
-    return ctx.callText('fs.read', [page.filePath]);
-}
-
-async function headerOn(ctx, id) {
-    const screen = ctx.app.window.screen;
-    await screen.click('[data-name="grid-csv-options"]');
-    await screen.click('[data-name="csv-options-header"]');
-    await ctx.waitFor(c => c.app.pages[id].editor.csvWithColumns, value => value === true);
-    await screen.pressKey('Escape');
-    await screen.waitFor({ selector: '[data-name="csv-options"]', state: 'detached' });
-}
-
-async function columnKeys(ctx, id) {
-    return (await ctx.app.pages[id].editor.columns).map(column => column.key);
-}
 
 async function waitRows(ctx, id, expected) {
     await ctx.waitFor(c => c.app.pages[id].editor.rowCount, count => count === expected);

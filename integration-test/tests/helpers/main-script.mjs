@@ -11,3 +11,10 @@ export async function inMain(ctx, code) {
         .toEqual({ isError: false, error: undefined });
     return outcome.result;
 }
+
+/** Run main-process code and return its result; a script error fails the test. */
+export async function mainScript(ctx, code) {
+    const result = await ctx.app.main.script.execute(code);
+    ctx.expect(result.isError ? result.text : "").toBe("");
+    return result.result;
+}

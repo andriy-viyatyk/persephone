@@ -119,3 +119,10 @@ export async function settingsFilePath(ctx) {
 export function storedMode(file, namespace) {
     try { return JSON.parse(fs.readFileSync(file, "utf8"))[namespace]?.mode; } catch { return undefined; }
 }
+
+export async function resetMode(ctx, namespace) {
+    const section = await selectBoardSettings(ctx, namespace);
+    const resetSelector = `${section} button[data-type="button"]`;
+    await waitUntilActionable(ctx, resetSelector);
+    await ctx.app.window.screen.click(resetSelector);
+}

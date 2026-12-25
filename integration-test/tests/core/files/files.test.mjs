@@ -1,5 +1,6 @@
 import { test } from "../../../lib/context.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
+import { closePage } from "../../helpers/shell-helpers.mjs";
 
 const password = "US-2031 test password";
 
@@ -14,15 +15,7 @@ function pagePath(pageId, path) {
 async function closePages(ctx, pageIds) {
     const pages = await ctx.app.pages.all;
     for (const page of pages.filter((candidate) => pageIds.has(candidate.id))) {
-        const closed = await ctx.call("pages.closePage", [page.id], { dialog: true });
-        if (closed?.pending) {
-            await ctx.waitFor(
-                (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""),
-                (title) => title === "Unsaved Changes",
-            );
-            await ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
-        }
-        await ctx.waitFor((activeContext) => activeContext.app.pages.all, (remaining) => !remaining.some((candidate) => candidate.id === page.id));
+        await closePage(ctx, page.id);
     }
 }
 
@@ -326,17 +319,16 @@ export default [
     test("Small faults: a script learns that delete and mkdir failed", async (ctx) => {
         const root = testFolder(ctx, "small-faults");
         const held = ctx.fixture("us-2031/small-faults/held.txt");
-        const rejects = (call) => call.then(() => false, () => true);
         let release;
         try {
             await ctx.app.fs.write(held, "held\n");
             release = await lockFile(held, "Read");
-            ctx.expect(await rejects(ctx.app.fs.delete(held))).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.fs.delete(held));
             ctx.expect(await ctx.app.fs.exists(held)).toBe(true);
-            ctx.expect(await rejects(ctx.app.fs.mkdir(`${held}/sub`))).toBe(true);
-            ctx.expect(await rejects(ctx.app.fs.mkdir(held))).toBe(true);
-            ctx.expect(await rejects(ctx.app.fs.delete(`${root}/missing.txt`))).toBe(false);
-            ctx.expect(await rejects(ctx.app.fs.mkdir(root))).toBe(false);
+            await ctx.expect.rejects(() => ctx.app.fs.mkdir(`${held}/sub`));
+            await ctx.expect.rejects(() => ctx.app.fs.mkdir(held));
+            await ctx.app.fs.delete(`${root}/missing.txt`);
+            await ctx.app.fs.mkdir(root);
         } finally {
             if (release) await release();
             await ctx.app.fs.removeDir(root, true);

@@ -1,10 +1,9 @@
 import { test } from '../../../lib/context.mjs';
 import { open } from '../../helpers/pilot-helpers.mjs';
 import { closePage } from '../helpers.mjs';
+import { cell, header, editCell, save, headerOn, switchTo, columnKeys, applyColumns } from "./helpers.mjs";
 
 const ROOT = 'us-2448-columns-kept';
-const cell = (row, key) => `[data-type="data-cell"][data-row="${row}"][data-column-key="${key}"]`;
-const header = key => `.avg-header-cell[data-column-key="${key}"]`;
 
 /** Opens the file straight in the Grid (the file name picks it), with no editor switch. */
 async function openDirect(ctx, file, content, editorId) {
@@ -16,11 +15,6 @@ async function openDirect(ctx, file, content, editorId) {
     return { id: page.id, filePath };
 }
 
-async function switchTo(ctx, id, editorId) {
-    await ctx.app.pages[id].editorSwitches.switchTo(editorId);
-    await ctx.waitFor(c => c.callText(`pages[${JSON.stringify(id)}].editor.id`), value => value === editorId);
-}
-
 /** Replace the text in the Text editor and come back to the Grid. */
 async function textEdit(ctx, id, gridId, content) {
     await switchTo(ctx, id, 'monaco');
@@ -29,30 +23,7 @@ async function textEdit(ctx, id, gridId, content) {
     await ctx.waitFor(c => c.app.pages[id].editor.rowCount, count => count > 0);
 }
 
-/** Click a cell, F2, select all, type, Enter. */
-async function editCell(ctx, selector, value) {
-    const screen = ctx.app.window.screen;
-    await screen.click(selector);
-    await screen.pressKey('F2');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'visible' });
-    await screen.pressKey('Control+a');
-    for (const character of value) await screen.pressKey(character);
-    await screen.pressKey('Enter');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'detached' });
-}
-
-async function save(ctx, page) {
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === true);
-    await ctx.app.window.screen.pressKey('Control+s');
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === false);
-    return ctx.callText('fs.read', [page.filePath]);
-}
-
 const lines = text => text.split(/\r?\n/).filter(Boolean);
-
-async function columnKeys(ctx, id) {
-    return (await ctx.app.pages[id].editor.columns).map(column => column.key);
-}
 
 async function hideColumn(ctx, popoverRow) {
     const screen = ctx.app.window.screen;
@@ -60,24 +31,6 @@ async function hideColumn(ctx, popoverRow) {
     await screen.click(cell(popoverRow, 'visible'));
     await screen.click('[data-name="columns-options-apply"]');
     await screen.waitFor({ selector: '[data-name="columns-options"]', state: 'detached' });
-}
-
-async function headerOn(ctx, id) {
-    const screen = ctx.app.window.screen;
-    await screen.click('[data-name="grid-csv-options"]');
-    await screen.click('[data-name="csv-options-header"]');
-    await ctx.waitFor(c => c.app.pages[id].editor.csvWithColumns, value => value === true);
-    await screen.pressKey('Escape');
-    await screen.waitFor({ selector: '[data-name="csv-options"]', state: 'detached' });
-}
-
-/** Apply Edit Columns and put the keyboard back into the Grid, as a user does before Ctrl+S. */
-async function applyColumns(ctx, gridId) {
-    const screen = ctx.app.window.screen;
-    await screen.click('[data-name="columns-options-apply"]');
-    await screen.waitFor({ selector: '[data-name="columns-options"]', state: 'detached' });
-    await screen.click(`[data-name="grid-editor-${gridId}"] [data-type="data-cell"][data-row="0"]`, { nth: 0 });
-    await screen.pressKey('Escape'); // the click may open the cell editor, which keeps Ctrl+S to itself
 }
 
 /** One test body with one page, closed afterwards. */

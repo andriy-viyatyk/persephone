@@ -1,9 +1,10 @@
 import path from "node:path";
+import { HTTP_FIXTURE_URL, HTTPS_FIXTURE_PORT } from "../../../lib/config.mjs";
 import { test } from "../../../lib/context.mjs";
 import { activatePage, closeBrowserPage, openBrowserPage } from "../helpers.mjs";
 
 const HOST = "127.0.0.1";
-const RULE = { match: "http://127.0.0.1:17867/browser/site-extensions/request-probe.svg*", action: "block" };
+const RULE = { match: `${HTTP_FIXTURE_URL}/browser/site-extensions/request-probe.svg*`, action: "block" };
 const OTHER_RULE = { match: "https://cdn.example.test/ads*", action: "block" };
 const RULES = [RULE, OTHER_RULE];
 const FIXTURE = "/browser/site-extensions/request-rules.html";
@@ -87,7 +88,7 @@ export default [
             pages.push(blocked);
             await waitForProbe(ctx, blocked.id, "blocked");
 
-            const unrelated = await openBrowserPage(ctx, `https://localhost:17868${FIXTURE}`);
+            const unrelated = await openBrowserPage(ctx, `https://localhost:${HTTPS_FIXTURE_PORT}${FIXTURE}`);
             pages.push(unrelated);
             await waitForProbe(ctx, unrelated.id, "loaded");
 

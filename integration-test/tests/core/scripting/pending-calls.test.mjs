@@ -1,21 +1,8 @@
 import { test } from "../../../lib/context.mjs";
+import { closePages, pagePath } from "./helpers.mjs";
 
-const pagePath = (pageId, member) => `pages[${JSON.stringify(pageId)}].${member}`;
 const LONG_CALL = 60000;
 const DIALOG = { dialog: true };
-
-const closePages = async (ctx, pageIds) => {
-    for (const pageId of new Set(pageIds.filter(Boolean))) {
-        try {
-            await ctx.call("pages.closePage", [pageId], DIALOG);
-            const buttons = await ctx.call("dialogs[0].buttons", undefined, DIALOG).catch(() => undefined);
-            const discard = buttons?.find((button) => /don't save|discard/i.test(button));
-            if (discard) await ctx.call("dialogs[0].click", [discard], DIALOG);
-        } catch {
-            // Cleanup must not hide the original test failure.
-        }
-    }
-};
 
 /** The reply as the agent gets it: the runner's decoder hides runId, `_meta` and the truncation line. */
 const raw = async (ctx, path, args, maxLength = 20000) => {
@@ -127,12 +114,6 @@ export default [
     }, { requires: ["launch"] }),
 
     test("script.execute refuses a page id that does not exist", async (ctx) => {
-        let failure;
-        try {
-            await ctx.call("script.execute", ["return 1;", "us2485-no-such-page"]);
-        } catch (error) {
-            failure = error;
-        }
-        ctx.expect(failure?.message ?? "").toContain("No page with id");
+        await ctx.expect.rejects(() => ctx.call("script.execute", ["return 1;", "us2485-no-such-page"]), { message: "No page with id" });
     }),
 ];

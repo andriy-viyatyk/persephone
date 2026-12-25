@@ -32,8 +32,8 @@ reporters are separate classes fed by the same run summary. Automation wait limi
 `src/shared/automation-timeouts.ts`, derived from the `call` bridge ceiling, so clamps in the renderer, main and
 call policy follow one number. `app-exit.ts` owns "the app under test exited":
 every request of `McpClient` races the process exit, so a crash is reported at once, and an exit that the launcher
-asked for is not a crash. `src/shared/test-saved-failures.ts` owns the rule of `last-failed.json` for the product
-runner and the suite wrapper. `persephone-test --init <folder>` copies the offline starter suite from
+asked for is not a crash. `expect-rejects.ts` owns what counts as the expected failure.
+`src/shared/test-saved-failures.ts` owns the rule of `last-failed.json` for the product runner and the suite wrapper. `persephone-test --init <folder>` copies the offline starter suite from
 `assets/test-suite-template/` and exits without starting an app window.
 
 ## Desktop placement

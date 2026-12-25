@@ -4,15 +4,10 @@ import { lockFile } from "../../helpers/lock-file.mjs";
 import {
     closeSettingsIfNew, fixtureBoard, replaceText, selectBoardSettings, settingsFilePath, storedMode,
     trustFixtureBoard, untrustBoard, waitUntilActionable,
+    resetMode,
 } from "../../helpers/boards.mjs";
 
 const BOARD = "bridge/bridge-board";
-async function resetMode(ctx, namespace) {
-    const section = await selectBoardSettings(ctx, namespace);
-    const resetSelector = `${section} button[data-type="button"]`;
-    await waitUntilActionable(ctx, resetSelector);
-    await ctx.app.window.screen.click(resetSelector);
-}
 
 /** The Mode input of the fixture board, with every value the app writes into it recorded. */
 async function recordedModeInput(ctx, namespace) {

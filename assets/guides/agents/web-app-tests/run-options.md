@@ -39,7 +39,7 @@ Create a generic offline suite with `persephone-test.exe --init <folder>` on Win
 Options:
 - `--test <file|folder>` runs one `.test.mjs` file or recursively discovers files in a folder.
 - `--profile <name>` selects the Persephone app profile. It does not select a browser profile.
-- `--attach` connects to an already running profile instead of launching an owned app. MCP must be enabled in that profile.
+- `--attach` connects to an already running profile instead of launching an owned app. MCP must be enabled in that profile. The running app must be Persephone 5.0.25 or newer.
 - `--window <index-or-title>` selects an existing open test window and requires `--attach`. Decimal values are window record indexes; other values are case-insensitive title substrings and must match exactly one open window. If several windows match, use a decimal index or a more specific title.
 - `--window name:<name>` selects one live normal window by its exact case-insensitive name. `--window-name <name>` creates a named normal window or reuses its live match; it requires `--attach` and cannot be combined with `--window`. Names use 1–64 ASCII letters, digits, spaces, dots, underscores, or hyphens. A restored but closed name is reserved until that window is opened or its name is cleared.
 - `--log <file>` writes only the test-step JSONL log at that file; it does not create reports or screenshots.

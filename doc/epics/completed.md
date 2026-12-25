@@ -1,3 +1,19 @@
+## EPIC-287 — A shorter UI test run (code review round two)
+
+Completed 2026-12-25. Roadmap item 2.2 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): AUT2-1 to AUT2-3 with AUT-10, AUT-11 and the tests that accept two behaviors. `npm run test:ui -- --workers 2` runs
+modules in two test apps, each with its own profile, ports, fixture servers and Git route; a file that uses what the whole computer shares (`export const alone`) runs alone, discovery finds a missing mark, and low memory lowers the
+number of workers. `--open` starts the same test instance as every other run. Tests say `ctx.expect.rejects(fn, { message, code })`, also in the test runner for users; shared steps have one owner and lint refuses a second copy. 128
+modules became 102. The built-in Git on Windows is started without its wrapper, so publishing and releasing take about a fifth less time. 1,792 tests before, 1,796 after: 1 removed, 1 merged, 6 new. 327 tests with all catalog
+modules took 43.5 minutes with two workers; a full run is estimated at 85 to 100 minutes and has not run on this code. Bridge unchanged, no new messages. Epic, plan review and checks by Opus 5.6; plans, code, review and documents by
+Sonnet 5.6. [Epic doc](EPIC-287.md).
+
+- [x] US-2648: one way to start a test app.
+- [x] US-2649: run modules at the same time.
+- [x] US-2650: `ctx.expect.rejects` and test host leftovers.
+- [x] US-2651: shared test helpers.
+- [x] US-2652: merge small modules.
+- [x] US-2653: catalog modules, each rule once.
+
 ## EPIC-286 — Documents for agents (code review round two)
 
 Completed 2026-12-25. Roadmap item 2.1 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): NAV2-1, NAV2-3, NAV2-4, NAT-7 and BRD-5. The five big architecture pages are routers now, with 40 pages

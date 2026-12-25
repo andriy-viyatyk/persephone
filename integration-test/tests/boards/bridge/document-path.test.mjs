@@ -6,7 +6,7 @@ import JSZip from "jszip";
 import { test } from "../../../lib/context.mjs";
 import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { withSaveDialogAnswer } from "../../helpers/save-dialog.mjs";
-import { clickTabMenuItem, closeOwnedPages, openTabMenu } from "../../helpers/shell-helpers.mjs";
+import { clickTabMenuItem, closeOwnedPages, openTabMenu, renameTab } from "../../helpers/shell-helpers.mjs";
 import { dialogTitle, openBytes } from "../../core/documents/helpers.mjs";
 import { readFromBoard } from "../helpers.mjs";
 
@@ -76,14 +76,6 @@ async function saveAs(ctx, id, target) {
         await clickTabMenuItem(ctx, "save-as");
         await ctx.waitFor(pagePath(id, "filePath"), (value) => value === target, WAIT);
     });
-}
-
-async function renameTab(ctx, id, name) {
-    await openTabMenu(ctx, id);
-    await clickTabMenuItem(ctx, "rename");
-    await ctx.waitFor(dialogTitle, (title) => title === "Rename File", WAIT);
-    await ctx.call("window.screen.type", ['[data-name="input-dialog-input"] input', name], { dialog: true });
-    await ctx.call("dialogs[0].click", ["Rename"], { dialog: true });
 }
 
 export default [

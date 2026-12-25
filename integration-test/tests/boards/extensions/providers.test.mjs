@@ -1,22 +1,6 @@
 import { test } from "../../../lib/context.mjs";
-import { closeBoardPage, fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
-
-async function closeOwnedPage(ctx, pageId) {
-    if (!pageId) return;
-    try {
-        await closeBoardPage(ctx, pageId);
-    } catch {
-        // Cleanup must not hide the test result.
-    }
-}
-
-async function removeFixtureTrust(ctx, root) {
-    try {
-        await untrustBoard(ctx, root);
-    } catch {
-        // Cleanup must not hide the test result.
-    }
-}
+import { fixtureBoard, trustFixtureBoard } from "../../helpers/boards.mjs";
+import { removeFixtureTrust, closeOwnedPage } from "./helpers.mjs";
 
 export default [
     test("board scheme provider reads fixture content", async (ctx) => {

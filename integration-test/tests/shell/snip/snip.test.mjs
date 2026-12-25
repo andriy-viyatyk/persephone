@@ -100,22 +100,13 @@ async function snipFromHeader(ctx) {
     await ctx.app.window.screen.evaluate(`() => { ${row}.click(); return true; }`);
 }
 
-async function rejection(promise) {
-    try {
-        await promise;
-    } catch (error) {
-        return error.message;
-    }
-    return "no error";
-}
-
 const appendMarker = (file) => `const mark = (line) => process.getBuiltinModule("node:fs").appendFileSync(${JSON.stringify(file)}, line + "\\n");`;
 
 export default [
     test("snip reports a missing and a crashed helper and brings the windows back", async (ctx) => {
         await installStandIn(ctx);
         const before = await visibility(ctx);
-        ctx.expect(await rejection(ctx.app.shell.startScreenSnip(true))).toContain("could not be started");
+        await ctx.expect.rejects(() => ctx.app.shell.startScreenSnip(true), { message: "could not be started" });
         const [first] = await calls(ctx);
         ctx.expect(first.command).toBe("snip");
         ctx.expect(first.windowsHide).toBe(false);
@@ -123,7 +114,7 @@ export default [
         ctx.expect(await visibility(ctx)).toEqual(before);
 
         await setMode(ctx, "crash");
-        ctx.expect(await rejection(ctx.app.shell.startScreenSnip(true))).toContain("exit code 3");
+        await ctx.expect.rejects(() => ctx.app.shell.startScreenSnip(true), { message: "exit code 3" });
         ctx.expect(await visibility(ctx)).toEqual(before);
 
         await snipFromHeader(ctx);

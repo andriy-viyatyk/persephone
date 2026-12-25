@@ -1,28 +1,12 @@
 import { test } from "../../../lib/context.mjs";
-import { closeBoardPage, fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { fixtureBoard, trustFixtureBoard } from "../../helpers/boards.mjs";
+import { removeFixtureTrust, closeOwnedPage } from "./helpers.mjs";
 
 const originalContent = "fixture-original";
-
-async function closeOwnedPage(ctx, pageId) {
-    if (!pageId) return;
-    try {
-        await closeBoardPage(ctx, pageId);
-    } catch {
-        // Cleanup must not hide the test result.
-    }
-}
 
 /** A file opened in a board editor mounts its frame asynchronously; automation needs a ready frame. */
 async function waitForBoardFrame(ctx, pageId) {
     await ctx.waitFor(`pages[${JSON.stringify(pageId)}].editor.frameReady`, (value) => value === true, { timeout: 15000 });
-}
-
-async function removeFixtureTrust(ctx, root) {
-    try {
-        await untrustBoard(ctx, root);
-    } catch {
-        // Cleanup must not hide the test result.
-    }
 }
 
 export default [

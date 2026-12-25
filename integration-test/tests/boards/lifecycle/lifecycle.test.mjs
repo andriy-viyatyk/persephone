@@ -78,9 +78,7 @@ export default [
         try {
             root = await ctx.app.boards.createBoard("Blank", dir);
             const originalManifest = await ctx.callText("fs.read", [`${root}/board-manifest.json`]);
-            let errorText = "";
-            try { await ctx.app.boards.createBoard("Blank", dir); } catch (error) { errorText = String(error); }
-            ctx.expect(/already exists|exists/i.test(errorText)).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.boards.createBoard("Blank", dir), { message: /already exists|exists/i });
             ctx.expect(await ctx.callText("fs.read", [`${root}/board-manifest.json`])).toBe(originalManifest);
             const listing = (await ctx.app.boards.list()).find((board) => sameRoot(board.root, root));
             ctx.expect(listing.trusted).toBe(true);
@@ -322,9 +320,7 @@ export default [
         const beforeCount = await ctx.call("windows.count");
         try {
             await resetBoardFile(ctx, root, "index.html", FIXTURE_INDEX);
-            let errorText = "";
-            try { await ctx.app.boards.openBoardWindow(root); } catch (error) { errorText = String(error); }
-            ctx.expect(errorText).toContain("Board is not trusted");
+            await ctx.expect.rejects(() => ctx.app.boards.openBoardWindow(root), { message: "Board is not trusted" });
             ctx.expect(await ctx.call("windows.count")).toBe(beforeCount);
             let dialogTitle = null;
             try { dialogTitle = await ctx.callText("dialogs[0].title", [], { dialog: true }); } catch { /* no dialog exists */ }
@@ -345,9 +341,7 @@ export default [
             const created = await ctx.app.boards.createShortcut(root, { linkPath });
             ctx.expect(sameRoot(created?.linkPath, linkPath)).toBe(true);
             ctx.expect(await ctx.app.fs.exists(linkPath)).toBe(true);
-            let errorText = "";
-            try { await ctx.app.boards.createShortcut(root, { linkPath }); } catch (error) { errorText = String(error); }
-            ctx.expect(/already exists|overwrite/i.test(errorText)).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.boards.createShortcut(root, { linkPath }), { message: /already exists|overwrite/i });
             ctx.expect(await ctx.app.fs.exists(linkPath)).toBe(true);
         } finally {
             await cleanupBoard(ctx, root, null, dir);

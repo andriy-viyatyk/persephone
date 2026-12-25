@@ -1,45 +1,22 @@
 import path from "node:path";
 import type { RunSession } from "./run-session.js";
 import { errMessage } from "../shared/utils.js";
-import { asHandle, createAppProxy, type CallOptions, type HandleMetadata } from "./app-proxy.js";
+import { asHandle, createAppProxy, type CallOptions } from "./app-proxy.js";
 import { formatStep } from "./step-format.js";
-import { openBrowser as openBrowserHelper, usePage as usePageHelper, type StorageStateInput, type UsePageOptions } from "./browser-helpers.js";
+import { openBrowser as openBrowserHelper, usePage as usePageHelper } from "./browser-helpers.js";
 import { resultPreview, stepEventArguments, type TestLog } from "./test-log.js";
 import { createExpect, safePreview } from "./expect.js";
 import { runHostPoll } from "./poll.js";
 import { createContextExpect, type Expect } from "./poll-expect.js";
 import type { TestLifetime } from "./test-timeout.js";
+import type { TestContext } from "./context.js";
 import { scaleTimeout } from "./timeouts.js";
 import { pathWithoutCallArguments, SENSITIVE_KIND_RULES, sensitiveKindOfPath, summarizeSensitive, type SensitiveMemberKind } from "../shared/ai-vision-call-policy.js";
-import { copyCapturedDownload, type CapturedDownload, type DownloadAttachment } from "./captured-downloads.js";
+import { copyCapturedDownload, type CapturedDownload } from "./captured-downloads.js";
 import { EnvironmentStopError } from "./attention-policy.js";
 import { AppExitedError } from "./app-exit.js";
 
 export type { CallOptions } from "./app-proxy.js";
-
-export interface WaitOptions extends CallOptions { message?: string; retryErrors?: boolean; }
-
-export interface TestContext {
-    app: object;
-    root: object;
-    openBrowser(url: string, options?: { profile?: string; incognito?: boolean; timeout?: number; storageState?: StorageStateInput }): Promise<object>;
-    usePage(options: UsePageOptions): Promise<object>;
-    /** The same stand-in, but `await` and async returns keep it instead of reading the node. */
-    handle(node: unknown, metadata?: HandleMetadata): object;
-    call(path?: string, args?: unknown, options?: CallOptions): Promise<unknown>;
-    callText(path?: string, args?: unknown, options?: CallOptions): Promise<string>;
-    /** Assign `value` to a writable call-tree property; the stand-in cannot express an assignment. */
-    set(path: string, value: unknown, options?: { timeout?: number }): Promise<unknown>;
-    waitFor(pathOrCallback: string | ((ctx: TestContext) => unknown | Promise<unknown>), predicate: (value: unknown) => boolean | Promise<boolean>, options?: WaitOptions): Promise<unknown>;
-    expect: Expect;
-    script(code: string): Promise<string>; restartApp(whileStopped?: () => void | Promise<void>): Promise<void>; launchSecondInstance(args?: string[]): Promise<number>;
-    /** Resolve a path next to the test file, for fixtures the test ships with. */
-    file(relative: string): string;
-    /** Note a line in `tests.log` and the console, for context a later reader needs. */
-    log(message: string): void;
-    /** `stepOf(error)` names the step that threw `error`; `step` moves on while a test's own `finally` runs. */
-    _state: { step: string; error?: string; stepOf(error: unknown): string; ownedPages: Set<string>; sessionPages: Set<string>; attachments: DownloadAttachment[]; pagesUnderTest(): ReadonlySet<string> };
-}
 
 export function createContext(session: RunSession, lifetime: TestLifetime, identity?: { file: string; test: string; profileDirectory?: string }): TestContext {
     const { timeouts, log, outputDirectory, launcher, testWindow } = session;

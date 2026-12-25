@@ -134,7 +134,7 @@ switch ($Command) {
         if (Test-Connection $e.Address -Count 2 -Quiet) { "network fixed: $($e.Address)" } else { "still unreachable; take a screenshot" }
     }
     "sync" {
-        $excludes = "--exclude=node_modules --exclude=.vite --exclude=release --exclude=dist --exclude=out --exclude=target --exclude=.git --exclude=*.exe --exclude=integration-test/reports --exclude=integration-test/.runner.lock --exclude=.persephone --exclude=temp --exclude=.i18n-work"
+        $excludes = "--exclude=node_modules --exclude=.vite --exclude=release --exclude=dist --exclude=out --exclude=target --exclude=.git --exclude=*.exe --exclude=integration-test/reports --exclude=integration-test/.runner.lock --exclude=integration-test/.profile* --exclude=.persephone --exclude=temp --exclude=.i18n-work"
         # Unpack over the existing tree so node_modules in the VM is kept; then drop files deleted on Windows.
         $parent = Split-Path $Repo.Path -Parent
         $unixParent = "/" + $parent.Substring(0, 1).ToLower() + ($parent.Substring(2) -replace '\\', '/')

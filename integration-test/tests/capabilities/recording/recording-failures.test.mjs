@@ -4,15 +4,12 @@ import { randomUUID } from "node:crypto";
 import { test } from "../../../lib/context.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
 import { inMain } from "../../helpers/main-script.mjs";
+import { bestEffort } from "../../helpers/cleanup.mjs";
 
 const RECORDING_FILE = /^persephone-recording-[0-9a-f-]{36}\.(?:partial|mp4|webm)$/i;
 const PARTIAL_FILE = /^persephone-recording-[0-9a-f-]{36}\.partial$/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LAUNCH = { requires: ["launch"] };
-
-async function bestEffort(action) {
-    try { await action(); } catch { /* Cleanup must not hide the test result. */ }
-}
 
 function files(folder) {
     return fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => RECORDING_FILE.test(name)) : [];

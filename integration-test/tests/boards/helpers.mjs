@@ -3,10 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { closeBoardPage, untrustBoard } from "../helpers/boards.mjs";
 import { samePath } from "../helpers/path-comparison.mjs";
+import { bestEffort } from "../helpers/cleanup.mjs";
 
-export async function bestEffort(action) {
-    try { await action(); } catch { /* Cleanup must not hide the test result. */ }
-}
+export { bestEffort };
 
 export async function userData(ctx) {
     return (await ctx.app.main.runtime.paths).userData;

@@ -1,6 +1,8 @@
 import { test } from "../../../lib/context.mjs";
 import { closeBrowserPage } from "../../browser/helpers.mjs";
 
+export const alone = "virtual-desktop";
+
 // Run with: npm run test:ui -- --area core/virtual-desktop --with virtual-desktop --desktop 2
 // The wrapper also checks that the user's current desktop did not change. Pop-up placement is checked
 // manually: the permissions fixture's pop-ups go through the pop-up permission prompt.

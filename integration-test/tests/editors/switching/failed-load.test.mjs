@@ -1,10 +1,10 @@
 import { test } from '../../../lib/context.mjs';
 import { closeOwnedPages } from '../../helpers/shell-helpers.mjs';
+import { dismissAlerts } from "../helpers.mjs";
+import { BAD, breakLogViewLoad, repairLogViewLoad } from "./helpers.mjs";
 
 // US-2467: a load hook that fails on direct open hands the loaded document to the Text editor.
 const ROOT = 'us-2467/failed-load';
-/** A Log View line whose id cannot become a primitive: the load hook throws after it took the host. */
-const BAD = '{"type":"log.info","id":{"toString":0,"valueOf":0},"text":"boom"}\n';
 const monaco = id => `[data-name="page-slot"][data-page-id="${id}"] .monaco-editor-host-root .view-lines`;
 
 const content = (ctx, id) => ctx.callText(`pages[${JSON.stringify(id)}].content`);
@@ -17,20 +17,15 @@ const waitForTextEditor = (ctx, id) => ctx.waitFor(async c => {
 const loadNotices = async ctx => (await ctx.app.ui.alerts.list())
     .filter(alert => alert.message.includes('Log View'));
 
-/** A toast left on screen covers the toolbar for the next test. */
-async function dismissAlerts(ctx) {
-    const close = `document.querySelectorAll('[role="alert"] [data-part="close"] button')`;
-    await ctx.waitFor(c => c.app.window.screen.evaluate(`() => { const buttons = ${close}; buttons.forEach(b => b.click()); return buttons.length; }`),
-        count => count === 0);
-}
-
 /** One test body; every page it tracks is closed afterwards. */
 function scenario(name, body, options) {
     return test(`Failed load: ${name}`, async ctx => {
         const pages = [];
         try {
+            await breakLogViewLoad(ctx);
             await body(ctx, id => { pages.push(id); return id; });
         } finally {
+            await repairLogViewLoad(ctx);
             await closeOwnedPages(ctx, pages);
             await dismissAlerts(ctx);
         }

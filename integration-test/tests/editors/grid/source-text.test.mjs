@@ -1,24 +1,12 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from '../../../lib/context.mjs';
 import { open } from '../../helpers/pilot-helpers.mjs';
 import { closePage } from '../helpers.mjs';
+import { cell, editCell, saved, applyColumns } from "./helpers.mjs";
 
 // The file is compared byte for byte, so it is read with node, which keeps a BOM.
 const ROOT = 'us-2571-source-text';
-const cell = (row, key) => `[data-type="data-cell"][data-row="${row}"][data-column-key="${key}"]`;
-
-/** Click a cell, F2, select all, type, Enter. */
-async function editCell(ctx, selector, value) {
-    const screen = ctx.app.window.screen;
-    await screen.click(selector);
-    await screen.pressKey('F2');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'visible' });
-    await screen.pressKey('Control+a');
-    for (const character of value) await screen.pressKey(character);
-    await screen.pressKey('Enter');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'detached' });
-}
 
 const cellEditorOpen = async ctx => await ctx.app.window.screen.evaluate(
     `() => document.querySelector('.avg-cell-editor') ? 'open' : 'closed'`) === 'open';
@@ -29,14 +17,6 @@ async function focusCell(ctx, selector) {
     if (await cellEditorOpen(ctx)) await ctx.app.window.screen.pressKey('Escape');
 }
 
-/** Save and compare the file on disk. */
-async function saved(ctx, page, expected) {
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === true);
-    await ctx.app.window.screen.pressKey('Control+s');
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === false);
-    ctx.expect(readFileSync(page.filePath, 'utf8')).toBe(expected);
-}
-
 const waitRows = (ctx, page, expected) => ctx.waitFor(c => c.app.pages[page.id].editor.rowCount, count => count === expected);
 
 /** Add one row through the editor and put the keyboard into the Grid for Ctrl+S. */
@@ -44,14 +24,6 @@ async function addRow(ctx, page, count, key) {
     await ctx.app.pages[page.id].editor.addRows(1);
     await waitRows(ctx, page, count);
     await focusCell(ctx, cell(0, key));
-}
-
-async function applyColumns(ctx, page) {
-    const screen = ctx.app.window.screen;
-    await screen.click('[data-name="columns-options-apply"]');
-    await screen.waitFor({ selector: '[data-name="columns-options"]', state: 'detached' });
-    await screen.click(`[data-name="grid-editor-grid-json"] [data-type="data-cell"][data-row="0"]`, { nth: 0 });
-    await screen.pressKey('Escape'); // the click may open the cell editor, which keeps Ctrl+S to itself
 }
 
 /** One test body; `openText` opens a file of this test, and every page is closed afterwards. */
@@ -178,18 +150,18 @@ export default [
         const page = await openText('columns.json', COLS, 'grid-json');
         await screen.click('[data-name="grid-columns"]');
         await editCell(ctx, cell(1, 'newKey'), 'who');
-        await applyColumns(ctx, page);
+        await applyColumns(ctx, 'grid-json');
         const renamed = COLS.replaceAll('"name"', '"who"');
         await saved(ctx, page, renamed);
         await screen.click('[data-name="grid-columns"]');
         await focusCell(ctx, cell(2, 'newKey'));
         await screen.pressKey('Control+Delete');
-        await applyColumns(ctx, page);
+        await applyColumns(ctx, 'grid-json');
         await saved(ctx, page, renamed.replace(', "x": 1', '').replace(', "x": 2', ''));
         await screen.click('[data-name="grid-columns"]');
         await editCell(ctx, cell(0, 'newKey'), 'who');
         await editCell(ctx, cell(1, 'newKey'), 'id');
-        await applyColumns(ctx, page);
+        await applyColumns(ctx, 'grid-json');
         await saved(ctx, page, '[\n  {"who": 1.0, "id": "Ada"},\n  {"who": 2.0, "id": "Bo"}\n]\n');
     }),
 

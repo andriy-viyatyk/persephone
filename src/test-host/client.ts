@@ -1,11 +1,12 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { errMessage } from "../shared/utils.js";
 import { formatStep } from "./step-format.js";
 import { readCallMeta, type CallBlockRole, type ICallMeta } from "../shared/mcp-result-type.js";
 import { runnerCallMaxLength } from "./model-call-options.js";
 import type { CallOptions } from "./app-proxy.js";
-import { classifyAttention, classifyAttentionItems, EnvironmentStopError, UnexpectedAttentionError } from "./attention-policy.js";
+import { classifyAttentionItems, EnvironmentStopError, UnexpectedAttentionError } from "./attention-policy.js";
 import { sensitiveKindOfPath, summarizeSensitive } from "../shared/ai-vision-call-policy.js";
 import { StorageStateRedactor } from "./storage-state-redaction.js";
 import { CONNECT_RETRY_MAX_MS, PENDING_FOLLOW_MARGIN_MS } from "./timeouts.js";
@@ -24,13 +25,18 @@ const SUPPLEMENTARY_ROLES: ReadonlySet<CallBlockRole> = new Set(["attention", "e
 const PENDING_DIALOG_ROLES: ReadonlySet<CallBlockRole> = new Set(["pending", "attention", "events"]);
 
 /**
- * The ai-vision resolver's `No item <key> in "<path>".` (and older builds' read of undefined) for a path that
+ * The ai-vision resolver's `No item <key> in "<path>".` for a path that
  * does not exist, such as `dialogs[0]` with no dialog open. The single text match; the resolver offers no code yet.
  */
 export function isNoItemError(error: unknown): boolean {
-    const message = errMessage(error);
-    return /\bNo item \S+ in "[^"]*"\./.test(message) || message.includes("Cannot read properties of undefined (reading 'title')");
+    return /\bNo item \S+ in "[^"]*"\./.test(errMessage(error));
 }
+
+/** The MCP SDK ended a request at its timeout; the app sent no answer. */
+export function isRequestTimeout(error: unknown): boolean {
+    return error instanceof McpError && error.code === ErrorCode.RequestTimeout;
+}
+
 export class McpClient {
     private client?: Client;
     private transport?: StreamableHTTPClientTransport;
@@ -44,7 +50,9 @@ export class McpClient {
             if (this.child?.exited !== undefined) throw new Error(`Owned app exited before MCP readiness: ${describeExit(this.child.exited)}`);
             try {
                 const client = new Client({ name: "persephone-test-runner", version: "1.0.0" });
-                const transport = new StreamableHTTPClientTransport(new URL(this.url));
+                // A new connection for each request. A test can block this process for longer than the app keeps an idle connection, and
+                // the next call on it would fail with "fetch failed".
+                const transport = new StreamableHTTPClientTransport(new URL(this.url), { requestInit: { headers: { connection: "close" } } });
                 this.client = client; this.transport = transport;
                 const connection = client.connect(transport);
                 const remaining = Math.max(1, deadline - Date.now());
@@ -59,6 +67,13 @@ export class McpClient {
             } catch (error) { lastError = error; await this.close(); await new Promise((resolve) => setTimeout(resolve, Math.min(this.timeouts.poll, CONNECT_RETRY_MAX_MS))); }
         }
         throw new Error(`MCP did not become ready: ${errMessage(lastError)}`);
+    }
+    /** The runner reads the structured reply `_meta` of Persephone 5.0.25; an older app is refused. */
+    async assertSupportedApp(): Promise<void> {
+        const reply = await this.rawCall("windows[0].name");
+        if (readCallMeta(reply._meta).structured) return;
+        const version = this.client?.getServerVersion()?.version ?? "older";
+        throw new Error(`--attach needs Persephone 5.0.25 or newer; the running app is ${version}. Restart or update the app, then run again.`);
     }
     async call(path?: string, args?: unknown, options: ClientCallOptions = {}): Promise<unknown> {
         const result = await this.finalCall(path, args, { timeout: options.timeout ?? this.timeouts.request, maxLength: runnerCallMaxLength(options.maxLength), allowNavigation: options.allowNavigation ?? false, hints: "never" });
@@ -120,7 +135,7 @@ export class McpClient {
         if (result.isError) throw this.serverError(path, args, blocks, meta.errorCode);
         const raw = this.safeReply(path, blocks);
         if (!blocks.length) throw new Error(`${formatStep("call", path, args)} returned no content blocks. Raw reply: ${raw}`);
-        return meta.structured ? this.decodeStructured(blocks, meta, raw, request) : this.decodeLegacyProse(blocks, meta, raw, request);
+        return this.decodeStructured(blocks, meta, raw, request);
     }
     /** Reads the reply from the app's structured `_meta` (`persephone/blocks` and friends); no prose is parsed. */
     private decodeStructured(blocks: ContentBlock[], meta: ICallMeta, raw: string, request: IDecodeRequest): unknown {
@@ -160,49 +175,6 @@ export class McpClient {
         if (meta.resultType === "json") return JSON.parse(body);
         try { return JSON.parse(body); } catch { return body; }
     }
-    /** Older apps (`--attach` to an older install) write no `persephone/blocks`: read the agent-facing prose. */
-    private decodeLegacyProse(blocks: ContentBlock[], meta: ICallMeta, raw: string, request: IDecodeRequest): unknown {
-        const { path, args, maxLength, allowDialog, textOnly, testWindowIndex } = request;
-        const pendingIndex = blocks.findIndex((block) => isTextBlock(block) && block.text.startsWith("Pending:"));
-        if (pendingIndex !== -1) {
-            if (allowDialog && pendingIndex === 0 && isTextBlock(blocks[0]) && blocks[0].text === "Pending: the action is waiting on a dialog. Answer it, then re-read state.") {
-                let index = 1;
-                if (startsWithText(blocks[index], "Attention:")) {
-                    const classification = classifyAttention((blocks[index] as { text: string }).text, path, testWindowIndex);
-                    if (classification.origin === "outside") throw new EnvironmentStopError(classification.cause);
-                    index++;
-                }
-                if (startsWithText(blocks[index], "--- events ---")) index++;
-                if (index === blocks.length) return { pending: true };
-            }
-            throw new Error(`${formatStep("call", path, args, this.redactor)} is still pending. Raw reply: ${raw}`);
-        }
-        let index = 0;
-        if (startsWithText(blocks[index], "Attention:")) {
-            const classification = classifyAttention((blocks[index] as { text: string }).text, path, testWindowIndex);
-            if (classification.origin === "outside") throw new EnvironmentStopError(classification.cause);
-            if (!allowDialog) throw new UnexpectedAttentionError(`${classification.cause}\n${formatStep("call", path, args, this.redactor)} returned unexpected attention. Raw reply: ${raw}`, classification.origin);
-            index++;
-        }
-        if (startsWithText(blocks[index], "--- events ---")) index++;
-        const first = blocks[index++];
-        const body = isTextBlock(first) ? first.text : undefined;
-        // A failed call always sets isError (handled above). A successful string result that merely
-        // starts with "Error: " (e.g. a page returning String(error)) is a value, not a failure.
-        if (body === undefined) throw new Error(`${formatStep("call", path, args, this.redactor)} returned no valid text body. Raw reply: ${raw}`);
-        if (startsWithText(blocks[index], "[truncated:")) {
-            index++;
-            if (maxLength !== undefined && sensitiveKindOfPath(path) === "storage-state")
-                throw new Error(`${formatStep("call", path, args, this.redactor)} storageState reply exceeded maxLength ${maxLength}; raise it.`);
-            if (maxLength === undefined) throw new Error(`${formatStep("call", path, args, this.redactor)} was truncated without maxLength. Raw reply: ${raw}`);
-        }
-        for (const prefix of ["--- tip (", "Warning: ", "--- hint ("]) if (startsWithText(blocks[index], prefix)) index++;
-        if (index !== blocks.length) throw new Error(`${formatStep("call", path, args, this.redactor)} returned unexpected supplementary content. Raw reply: ${raw}`);
-        if (textOnly) return body;
-        if (meta.resultType === "string") return body;
-        if (meta.resultType === "json") return JSON.parse(body);
-        try { return JSON.parse(body); } catch { return body; }
-    }
     private serverError(path: string | undefined, args: unknown, blocks: ContentBlock[], errorCode?: string): Error {
         // App-side errors of the sensitive members never echo values; the run redactor still scrubs any registered
         // state value from the text. Without a redactor a sensitive member's error text is withheld.
@@ -221,8 +193,7 @@ export class McpClient {
             errorText += "\nIf the member exists on the exposed model, add it to aiVision.members.";
         }
         const error = new Error(`${formatStep("call", path, args, this.redactor)}\n${errorText}${readableMetadata}`);
-        // The structured `persephone/error` code first; an older app's coded line reads `Error [<code>]: <message>`.
-        const code = errorCode ?? /^Error \[([^\]\s]+)\]: /m.exec(text)?.[1];
+        const code = errorCode;
         return code ? Object.assign(error, { code }) : error;
     }
     private readableBlocks(blocks: ContentBlock[]): string {
@@ -243,8 +214,4 @@ export class McpClient {
 type ContentBlock = { type: "text"; text: string; [key: string]: unknown } | { type: string; [key: string]: unknown };
 function isTextBlock(block: ContentBlock | undefined): block is { type: "text"; text: string; [key: string]: unknown } {
     return block?.type === "text" && typeof block.text === "string";
-}
-
-function startsWithText(block: ContentBlock | undefined, prefix: string): boolean {
-    return isTextBlock(block) && block.text.startsWith(prefix);
 }

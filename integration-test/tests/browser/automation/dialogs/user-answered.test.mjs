@@ -2,6 +2,8 @@ import { test } from "../../../../lib/context.mjs";
 import { mainProcessId, pressOk } from "../../../helpers/native-box.mjs";
 import { closeBrowserPage, fixturePage, openBrowserPage } from "../../helpers.mjs";
 
+export const alone = "native-dialog";
+
 const ARM_DELAY_MS = 3500; // longer than the 2 s automation window of the arming call
 const BOX_TIMEOUT_MS = 10000;
 const DIALOG = { dialog: true };
@@ -18,12 +20,6 @@ async function records(ctx, page) {
 
 const waitForRecords = (ctx, page, predicate) => ctx.waitFor(() => records(ctx, page), predicate, { timeout: BOX_TIMEOUT_MS });
 const resultText = (page) => page.editor.evaluate("document.querySelector('#result').textContent");
-
-async function captureError(operation) {
-    try { await operation(); }
-    catch (error) { return error; }
-    return undefined;
-}
 
 async function withFixturePage(ctx, run) {
     const page = await openBrowserPage(ctx, fixturePage(ctx, "automation", "dialogs-user.html"));
@@ -63,8 +59,7 @@ export default [
             ctx.expect(await resultText(page)).toBe("false");
             ctx.expect((await records(ctx, page)).at(-1).disposition).toBe("dismissed");
             ctx.expect(await page.editor.snapshot()).toContain("was dismissed");
-            const error = await captureError(() => page.editor.handleDialog(true));
-            ctx.expect(error?.message).toContain("No pending JavaScript dialog");
+            await ctx.expect.rejects(() => page.editor.handleDialog(true), { message: "No pending JavaScript dialog" });
         });
     }, options),
 

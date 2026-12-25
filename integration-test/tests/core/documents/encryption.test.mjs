@@ -1,6 +1,7 @@
 import { test } from "../../../lib/context.mjs";
 import { expectNoMarkersOnDisk, profileFolder } from "../../helpers/profile-scan.mjs";
 import { withSaveDialogAnswer } from "./helpers.mjs";
+import { closePage } from "../../helpers/shell-helpers.mjs";
 
 // US-2459: encryption is document state. Every test makes up its own files and passwords.
 const PASSWORD = "US-2459 first password";
@@ -28,15 +29,6 @@ async function withFolder(ctx, name, run) {
         await closePages(ctx, openedIds);
         await ctx.app.fs.removeDir(root, true).catch(() => {});
     }
-}
-
-async function closePage(ctx, pageId) {
-    const closed = await ctx.call("pages.closePage", [pageId], DIALOG);
-    if (closed?.pending) {
-        await ctx.waitFor("dialogs[0].title", (title) => String(title).includes("Unsaved Changes"), DIALOG);
-        await ctx.call("dialogs[0].click", ["Don't Save"], DIALOG);
-    }
-    await ctx.waitFor((active) => active.app.pages.all, (pages) => !pages.some((page) => page.id === pageId));
 }
 
 async function closePages(ctx, openedIds) {

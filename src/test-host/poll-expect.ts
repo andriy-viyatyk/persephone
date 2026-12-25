@@ -8,6 +8,7 @@ import type { Timeouts } from "./client.js";
 import type { TestLog } from "./test-log.js";
 import { scaleTimeout } from "./timeouts.js";
 import type { TestContext } from "./context.js";
+import { createExpectRejects, type RejectionExpectation } from "./expect-rejects.js";
 
 export interface PollOptions { timeout?: number; interval?: number; message?: string; }
 type MatcherMethods = Omit<ExpectMatchers, "not">;
@@ -16,6 +17,17 @@ export type PollMatchers = { [K in keyof MatcherMethods]: (...args: Parameters<M
 export interface Expect {
     (value: unknown, message?: string): ExpectMatchers;
     poll(callback: (ctx: TestContext) => unknown | Promise<unknown>, options?: PollOptions): PollMatchers;
+    /**
+     * `fn` must fail. Resolves with the caught error. Give `message` or `code`: without them any error passes, also a
+     * `TypeError` or `ReferenceError` that JavaScript throws because of a typo in `fn`.
+     *
+     * A throw, a rejected promise and a failed stand-in read or call count; a returned value fails, and a promise or
+     * stand-in given instead of a function is a `TypeError`. A stopped environment and an ended test are never the
+     * expected failure; an app exit or a request timeout is only one when `message` matches it.
+     *
+     * `await ctx.expect.rejects(() => ctx.app.pages.noSuchMember, { message: "noSuchMember" });`
+     */
+    rejects(fn: () => unknown, expected?: RejectionExpectation): Promise<Error & { code?: string }>;
 }
 
 export type PollStart = (callback: (ctx: TestContext) => unknown | Promise<unknown>, matcher: PreparedMatcher, options: PollOptions, stack: string) => Promise<void>;
@@ -31,12 +43,15 @@ export interface ContextExpectOptions {
     markFailure(error: unknown): void;
     setError(message: string): void;
     check(): void;
-    track(label: string, start: () => Promise<void>, stack: string): Promise<void>;
+    track<T>(label: string, start: () => Promise<T>, stack: string): Promise<T>;
 }
 
 export function createContextExpect(dependencies: ContextExpectOptions): Expect {
-    return Object.assign(dependencies.create, { poll: createPollExpect((callback, matcher, options, stack) =>
-        dependencies.track(`expect.poll ${matcher.expectedText}`, () => runPoll(dependencies, callback, matcher, options, stack), stack)) });
+    return Object.assign(dependencies.create, {
+        poll: createPollExpect((callback, matcher, options, stack) =>
+            dependencies.track(`expect.poll ${matcher.expectedText}`, () => runPoll(dependencies, callback, matcher, options, stack), stack)),
+        rejects: createExpectRejects(dependencies),
+    });
 }
 
 async function runPoll(dependencies: ContextExpectOptions, callback: (ctx: TestContext) => unknown | Promise<unknown>, matcher: PreparedMatcher, options: PollOptions, stack: string): Promise<void> {

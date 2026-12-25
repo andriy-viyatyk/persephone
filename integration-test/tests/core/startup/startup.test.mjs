@@ -2,6 +2,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { PROFILE_NAME } from "../../../lib/config.mjs";
 import { test } from "../../../lib/context.mjs";
 import { inMain } from "../../helpers/main-script.mjs";
 import { isWindows } from "../../../../src/shared/platform.ts";
@@ -9,8 +10,8 @@ import { profileSocketName } from "../../../../src/shared/profile-socket.ts";
 import { cutInsideCharacters, writeSplit } from "../../helpers/split-write.mjs";
 
 const testPipePath = () => isWindows
-    ? `\\\\.\\pipe\\persephone-${os.userInfo().username}-uitest`
-    : path.join(process.env.XDG_RUNTIME_DIR, profileSocketName("uitest"));
+    ? `\\\\.\\pipe\\persephone-${os.userInfo().username}-${PROFILE_NAME}`
+    : path.join(process.env.XDG_RUNTIME_DIR, profileSocketName(PROFILE_NAME));
 
 export default [
     test("fresh profile opens a ready window with one default page", async (ctx) => {
@@ -21,9 +22,9 @@ export default [
         ctx.expect(pages[0].editor).toBe("monaco");
 
         const title = await ctx.app.window.screen.evaluate("() => document.title");
-        ctx.expect(title).toBe("Persephone — uitest");
+        ctx.expect(title).toBe(`Persephone — ${PROFILE_NAME}`);
         const snapshot = await ctx.callText("window.screen.snapshot", []);
-        ctx.expect(snapshot).toContain('StaticText "— uitest"');
+        ctx.expect(snapshot).toContain(`StaticText "— ${PROFILE_NAME}"`);
         ctx.expect(snapshot).toContain('textbox "Editor content"');
     }, { requires: ["launch"] }),
 

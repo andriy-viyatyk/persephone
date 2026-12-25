@@ -5,12 +5,6 @@ const BUTTON_REF = /button "Key button" \[ref=(f\d+-e\d+)\]/;
 
 const FIRST_PAINT = "new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))); setTimeout(() => resolve(false), 3000); })";
 
-async function captureError(operation) {
-    try { await operation(); }
-    catch (error) { return error; }
-    return undefined;
-}
-
 async function withPage(ctx, run, file = "keys.html") {
     const page = await openBrowserPage(ctx, fixturePage(ctx, "automation", file));
     try {
@@ -200,8 +194,7 @@ export default [
                 [() => editor.keyDown("Control+a"), 'keyDown takes one key, not "Control+a"'],
             ];
             for (const [operation, text] of cases) {
-                const error = await captureError(operation);
-                ctx.expect(error?.message ?? "no error").toContain(text);
+                await ctx.expect.rejects(operation, { message: text });
             }
             ctx.expect((await readLog(editor)).length).toBe(0);
             ctx.expect(await readInput(editor)).toBe("");

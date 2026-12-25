@@ -1,12 +1,6 @@
 import { test } from "../../../../lib/context.mjs";
 import { closeBrowserPage, fixturePage, openBrowserPage } from "../../helpers.mjs";
 
-async function captureError(operation) {
-    try { await operation(); }
-    catch (error) { return error; }
-    return undefined;
-}
-
 export default [
     test("runner reads whole browser values without truncation by default", async (ctx) => {
         const page = await openBrowserPage(ctx, fixturePage(ctx, "automation", "observe-network.html"));
@@ -18,12 +12,11 @@ export default [
             ctx.expect(origin?.localStorage.find((entry) => entry.name === "observe-large-state")?.value).toBe(storageValue);
 
             const storagePath = `pages[${JSON.stringify(page.id)}].editor.storageState`;
-            const cappedStorageError = await captureError(() => ctx.call(storagePath, [], { maxLength: 100 }));
-            ctx.expect(cappedStorageError?.message).toContain("maxLength 100");
-            ctx.expect(cappedStorageError?.message).toContain("raise it");
-            ctx.expect(cappedStorageError?.message).not.toContain("observe-sensitive-token");
-            ctx.expect(cappedStorageError?.message).not.toContain("[truncated:");
-            ctx.expect(cappedStorageError?.message).not.toContain("Raw reply:");
+            const cappedStorageError = await ctx.expect.rejects(() => ctx.call(storagePath, [], { maxLength: 100 }), { message: "maxLength 100" });
+            ctx.expect(cappedStorageError.message).toContain("raise it");
+            ctx.expect(cappedStorageError.message).not.toContain("observe-sensitive-token");
+            ctx.expect(cappedStorageError.message).not.toContain("[truncated:");
+            ctx.expect(cappedStorageError.message).not.toContain("Raw reply:");
 
             const evaluatePath = `pages[${JSON.stringify(page.id)}].editor.evaluate`;
             const cappedText = await ctx.callText(evaluatePath, [`"ordinary-" + "c".repeat(25000)`], { maxLength: 200 });
@@ -105,10 +98,8 @@ export default [
     test("waits reject after their timeout", async (ctx) => {
         const page = await openBrowserPage(ctx, fixturePage(ctx, "automation", "observe-waits.html"));
         try {
-            const waitForError = await captureError(() => page.editor.waitFor({ selector: "#never", timeout: 100 }));
-            ctx.expect(waitForError?.message).toContain("#never");
-            const selectorError = await captureError(() => page.editor.waitForSelector("#never", { timeout: 100 }));
-            ctx.expect(selectorError?.message).toContain("#never");
+            await ctx.expect.rejects(() => page.editor.waitFor({ selector: "#never", timeout: 100 }), { message: "#never" });
+            await ctx.expect.rejects(() => page.editor.waitForSelector("#never", { timeout: 100 }), { message: "#never" });
         } finally {
             await closeBrowserPage(ctx, page);
         }
@@ -127,8 +118,7 @@ export default [
             ctx.expect(regex.url).toBe(destinationUrl);
             ctx.expect(await page.editor.evaluate("document.querySelector('#destination').textContent")).toBe("observe-destination-loaded");
 
-            const invalidPattern = await captureError(() => page.editor.waitForURL({ regex: "(" }, { timeout: 1000 }));
-            ctx.expect(invalidPattern).toBeTruthy();
+            await ctx.expect.rejects(() => page.editor.waitForURL({ regex: "(" }, { timeout: 1000 }));
         } finally {
             await closeBrowserPage(ctx, page);
         }
@@ -208,8 +198,7 @@ export default [
             ctx.expect(response.status).toBe(200);
             ctx.expect(response.body).toContain("observe-fake-varying-request");
 
-            const invalidPattern = await captureError(() => page.editor.waitForResponse({ regex: "(" }, { timeout: 1000 }));
-            ctx.expect(invalidPattern).toBeTruthy();
+            await ctx.expect.rejects(() => page.editor.waitForResponse({ regex: "(" }, { timeout: 1000 }));
         } finally {
             await closeBrowserPage(ctx, page);
         }

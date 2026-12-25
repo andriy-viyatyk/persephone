@@ -2,14 +2,11 @@ import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { bestEffort } from "../../helpers/cleanup.mjs";
 
 const BOARD = "startup/startup-board";
 const BAD_BOARD = "startup/bad-values-board";
 const DIALOG = { dialog: true };
-
-async function bestEffort(action) {
-    try { await action(); } catch { /* Cleanup must not hide the test result. */ }
-}
 
 async function withBoard(ctx, board, run) {
     const root = fixtureBoard(ctx, board);

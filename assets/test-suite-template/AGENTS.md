@@ -18,6 +18,7 @@ This suite tests the local mock page in `site/index.html`. Keep its data synthet
 ## Waiting and assertions
 
 - Use `ctx.expect.poll()` or the browser editor's `waitFor()` for changing page state. Do not add fixed sleeps.
+- Use `await ctx.expect.rejects(() => call, { message })` when a call must fail; give `message` or `code`.
 - Use browser editor locator actions (`site.click`, `site.type`) for input; model methods return page state for assertions.
 
 ## Run and results

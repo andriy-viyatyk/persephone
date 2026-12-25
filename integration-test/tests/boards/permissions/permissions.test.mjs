@@ -3,6 +3,7 @@ import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { editRecord, readFromBoard, seedRemembered } from "../helpers.mjs";
+import { bestEffort } from "../../helpers/cleanup.mjs";
 
 const ALL_FALSE = {
     execute: false,
@@ -28,10 +29,6 @@ function manifest(name, permissions = ALL_FALSE) {
         minBridgeVersion: "1.30.0",
         permissions,
     }, null, 2)}\n`;
-}
-
-async function bestEffort(action) {
-    try { await action(); } catch { /* Cleanup must not hide the test result. */ }
 }
 
 async function waitForDialog(ctx, predicate) {

@@ -16,8 +16,8 @@ The contract of the UI suite in `integration-test/`. To write a first test and r
   to each context. These are suite members, not product context APIs. `test()` comes from
   `integration-test/lib/context.mjs`.
 
-The runner reads the `call` result's `_meta` (`persephone/blocks`, pending, attention, truncated, error code) and
-falls back to the agent-facing prose only for apps that do not send it. When a call answers "still running" with a
+The runner reads the `call` result's `_meta` (`persephone/blocks`, pending, attention, truncated, error code), so
+`--attach` needs Persephone 5.0.25 or newer. When a call answers "still running" with a
 `runId` and no attention, the runner follows it with `script.result` until the call's own timeout ends. It never
 repeats the call.
 
@@ -28,9 +28,16 @@ repeats the call.
 - A file imports `test()` from `lib/context.mjs` and default-exports one descriptor or an array.
 - Append a test to the module that owns its feature. Create a module folder when no owner exists, and add an area
   only with a new roadmap phase.
-- A module stays under about 50 tests and 3 minutes. Split a larger one into feature submodules, never numbered chunks.
-- Steps shared inside one area go in `tests/<area>/helpers.mjs`. They move to `tests/helpers/` only after another
-  area uses them.
+- A module stays under about 50 tests and 8 minutes. Each module starts its own app, and modules of up to about 8 to 10
+  minutes already balance well between two or three workers. Split a larger one into feature submodules, never numbered chunks.
+- A helper has one owner. Steps of one module go in `tests/<area>/<module>/helpers.mjs`; steps of several modules of
+  an area in `tests/<area>/helpers.mjs` (or in the module that owns the feature, which exports them); steps of several
+  areas in `tests/helpers/`. Extract on the second copy. `npm run lint` refuses a helper of 40 tokens or more that two
+  files write with the same name and body (`scripts/test-helpers-check.mjs`). It does not find a renamed or changed
+  copy: look for an owner before you write a helper.
+- A call that must fail uses `ctx.expect.rejects(fn, { message, code })`, not a `try` with a flag.
+- Common owners: `cleanup.mjs` (`bestEffort`, `removeFixtureDirectory`, `closePageQuietly`), `shell-helpers.mjs`
+  (`closePage`, `waitDialog`, `answerDialog`).
 - Browser tests are under `tests/browser/<module>/`; their pages and assets are under `fixtures/http/browser/<module>/`.
   `tests/browser/tor/fake-tor.mjs` is a loopback stand-in for the Tor executable and its SOCKS proxy.
 - Board tests are under `tests/boards/<module>/`; shared setup and trust helpers are in `tests/helpers/boards.mjs`.
@@ -89,8 +96,12 @@ async matchers mirror `ctx.expect(value)`, including `.not`. Matcher arguments a
 reports the matcher and a compact last value or error. Each polling assertion logs one `wait-start` and one
 `wait-result` or `wait-error` event.
 
+**Expected failures.** `ctx.expect.rejects(fn, { message?, code? })` passes when the call of `fn` fails and resolves
+with the error. A failure of the run is not the expected one: an environment stop and an ended test are always thrown
+again, an app exit and a request timeout unless `message` is given and matches.
+
 **Un-awaited work.** A body or hook that returns fails if a host operation it started (a context call, a stand-in
-call, `waitFor`, `expect.poll`, a setup-adapter call) was never awaited or is still running. Starting a call and
+call, `waitFor`, `expect.poll`, `expect.rejects`, a setup-adapter call) was never awaited or is still running. Starting a call and
 awaiting it later is allowed, and so is `Promise.all`. The host tracks this at the public context surface
 (`TestLifetime.track`), not its own reads. After such a failure, or a body that threw, it waits for the running
 operations for at most the request timeout, so they do not run into the next test; after a timeout it does not
@@ -132,8 +143,7 @@ selection; a test with a missing one is skipped with the reason.
 | `windows`, `linux`, `webgl` | the platform; skipped elsewhere before file hooks (Linux test machines have no GPU for Chromium, and only game boards need `webgl`) |
 | `desktop` | a live visibility check after window selection |
 
-Declare `launch` when a test restarts the app, launches another instance, uses media capture, playback or voice, or
-opens a board service. The Tor network test needs `network`, `tor` and `PERSEPHONE_TEST_TOR_EXE` (a compatible Tor
+Declare `launch` when a test restarts the app or starts a second instance. The Tor network test needs `network`, `tor` and `PERSEPHONE_TEST_TOR_EXE` (a compatible Tor
 executable, `tor.exe` on Windows). A test that uses a local `persephone-boards` checkout declares
 `published-board-checkout`: the wrapper looks at `../persephone-boards/boards`, or at `PERSEPHONE_BOARDS_DIR`, and
 the skip reason names the missing path and that variable.
@@ -143,9 +153,9 @@ the skip reason names the missing path and that variable.
 The suite never uses the user's app or data.
 
 - Profile `integration-test/.profile`, identity `uitest`. Ports: MCP 17865, video 17866, Mneme 17700, Tor 19052,
-  HTTP fixtures 17867, HTTPS fixtures 17868.
+  HTTP fixtures 17867, HTTPS fixtures 17868. These belong to worker 1; see [Workers](#workers) for the others.
 - Each module id, nested ones too, gets a new profile: `seed/` is copied over `.profile`, then `fixtures/` over
-  `.profile/work`. `seed/data/appSettings.json` turns MCP on, turns Mneme off and sets `link-open-behavior` to
+  `.profile/work`, and the worker's ports are written into the copied settings. `seed/data/appSettings.json` turns MCP on, turns Mneme off and sets `link-open-behavior` to
   `internal-browser`, so URL actions stay in the test app. `seed/config.json` marks the published-boards catalog as
   checked far in the future, so the app never fetches it from GitHub and starts with an empty catalog. The app imports
   it into `data/appState.json` at its first start.
@@ -153,7 +163,7 @@ The suite never uses the user's app or data.
   second run (`integration-test/.runner.lock`). A lock of a process that no longer runs is removed with a message;
   a lock that names a running process, or that cannot be read, is removed by hand. A refused run writes no report.
   The wrapper never stops the user's app.
-- Owned test instances start with fake media (`use-fake-device-for-media-stream`, `mute-audio`), so a test reaches no
+- Test instances start with fake media (`use-fake-device-for-media-stream`, `mute-audio`), so a test reaches no
   real microphone or speaker. After each profile reset the wrapper writes `.profile/test-audio-capture.wav`
   (4 seconds, 48 kHz, mono) and passes it as `PERSEPHONE_TEST_AUDIO_CAPTURE_FILE`; only a test instance uses it, and
   only for an existing WAV file.
@@ -168,8 +178,7 @@ The suite never uses the user's app or data.
   (only a `node.cmd` that forwards to the host's `node.exe`) plus `%SystemRoot%`, `System32`, `System32\Wbem` and
   `System32\WindowsPowerShell\v1.0`, so user-installed CLIs are unavailable. `CLAUDECODE` and `CLAUDE_CODE_*` are
   removed. App-level process startup keeps its usual environment.
-- `--open` and `--attach` instances are not test instances: no fake media, no redirects, the real `%LOCALAPPDATA%`,
-  the real Recycle Bin and the normal Save dialog.
+- The app that `--open` starts is a test instance with the same redirects. `--attach` uses it.
 - Deleted items go to `<userData>/test-trash/`. Names that start with `persephone-ui-test-bin-` use the real bin;
   only a test of the bin itself uses that prefix, with small files (or a sparse file that is refused before it
   reaches the bin).
@@ -186,7 +195,7 @@ The suite never uses the user's app or data.
   with one event. A new document can see a stale value in its first script. Each attached run reads the
   value, turns it on for setup, tests and cleanup, and restores it. A hard kill of the host skips that restore.
   Guest visibility is described in [Unseen mode and guest visibility](../architecture/browser/webviews-and-processes.md#unseen-mode-and-guest-visibility).
-  `tests/core/unseen-mode/minimized-page-visibility.test.mjs` covers the top page and a same-origin iframe;
+  `tests/core/desktop-state/minimized-page-visibility.test.mjs` covers the top page and a same-origin iframe;
   cross-origin and out-of-process iframe first-script behavior is a manual live check.
 
 ## Clipboard
@@ -207,31 +216,31 @@ The user is working on the same computer, so a test never reads their clipboard 
 UTF-8 without BOM, LF, with a final newline. `ctx.httpUrl(path)` and `ctx.httpsUrl(path)` take an absolute local
 path such as `/route?query=value`.
 
-The wrapper starts read-only servers on 17867 (HTTP) and 17868 (HTTPS), both serving `fixtures/http/`, once per run.
+The wrapper starts read-only servers on 17867 (HTTP) and 17868 (HTTPS), both serving `fixtures/http/`, once per run
+and worker, each with its own counters. A fixture page takes an origin from its own address, never a fixed port.
 The HTTPS server uses the committed test-only certificate in `lib/tls/`. Normal owned runs pass its exact SHA-256
-fingerprint to the test instance, which accepts only that certificate error. `--open` starts no servers and
-installs no trust, and `--attach` cannot change the trust of its running app, so HTTPS fixture tests need a normal
-owned run.
+fingerprint to the test instance, which accepts only that certificate error. `--open` trusts the fixture
+certificate. The fixture servers run only while `--attach` runs.
 
 Special routes:
 
 - `/refused` redirects to an unused loopback port, for transport failures.
 - `/boards-catalog/` is a fake published-board catalog with version manifests, screenshots and ZIP archives, built
   from `fixtures/boards-catalog/` at server start (with sizes and SHA-256 values, so no binary is committed). Owned
-  launches get `PERSEPHONE_TEST_BOARDS_CATALOG_URL`.
+  launches and `--open` get `PERSEPHONE_TEST_BOARDS_CATALOG_URL`.
 - `/update-release/latest` is a fake latest release for the update check. It answers 404 until
   `/update-release/control?mode=ok` (`mode=fail` restores it). Each control call resets the request count that
-  `/update-release/stats` returns. Owned launches get `PERSEPHONE_TEST_UPDATE_URL`; without it a test instance makes
+  `/update-release/stats` returns. Owned launches and `--open` get `PERSEPHONE_TEST_UPDATE_URL`; without it a test instance makes
   no update request.
 - `/guarded?m=<marker>` counts the requests of one marker, read by `/guarded/stats?m=<marker>`. `cookie=1` answers 403
   without the cookie `us2548=1`; `name=<file>` sends an attachment.
 
-The product reads both variables only in a test instance and accepts only an `http://127.0.0.1` URL; attach does not
-pass them. Catalog tests use the fake catalog and owned launches and never reach the published catalog or the
+The product reads both variables only in a test instance and accepts only an `http://127.0.0.1` URL; `--open` passes
+them at start, and an `--attach` run uses the values that the app already has. Catalog tests use the fake catalog and owned launches and never reach the published catalog or the
 network. A test may start its own HTTP server or proxy (CONNECT, SOCKS5) with `node:http` or `node:net`: bind an
 ephemeral loopback port, assert that requests went through it, and close every server and socket in `finally`.
 
-Owned launches also get `PERSEPHONE_TEST_GIT_SILENCE_MS` (10000): a catalog download that receives nothing ends after
+Owned launches and `--open` also get `PERSEPHONE_TEST_GIT_SILENCE_MS` (10000): a catalog download that receives nothing ends after
 that limit instead of the product's 180 s. Only a test instance reads it.
 
 **Git.** A test runs its own Git commands through `tests/helpers/git.mjs` (`git(args, options)`, `testGitEnv()`):
@@ -239,12 +248,13 @@ no global or system configuration, no inherited `GIT_*` variable, a made-up auth
 The app under test of an owned run uses `.profile/test-gitconfig` as its global configuration. The system file still
 applies to it, so the wrapper sets `commit.gpgsign=false`, `tag.gpgSign=false`, `core.hooksPath` to an empty folder
 and an empty `credential.helper` (no stored login is used). A repository's own values win; a test that needs a hook
-sets `core.hooksPath` in its repository. `--open` and `--attach` apps are not test instances and use the user's Git
-configuration.
+sets `core.hooksPath` in its repository. The `--open` app uses the test Git configuration and its push block.
 
 ### Published boards
 
-`tests/published-boards/<board-id>/<board-id>.test.mjs` holds one module per board.
+`tests/published-boards/<subject>/<board-id>.test.mjs` holds the tests of one board. The subjects are the modules:
+`documents`, `file-inspectors`, `editors-and-games`, `agents`, `speech` and `audio`. A new board's file goes into the
+module of its subject; a new module needs a new subject.
 `tests/published-boards/helpers.mjs` provides `openPublishedSample(ctx, boardId, sampleRel)` for file viewers and
 `openPublishedBoard(ctx, boardId)` for boards without a sample. `sampleRel` is relative to
 `fixtures/boards-samples/`, such as `audio-player/sample.wav`. Both register the local board copy, check that the
@@ -262,6 +272,60 @@ Keep samples small, synthetic and offline, under `fixtures/boards-samples/<board
 copied from another checkout for personal data and record its source. Tests use no network; do not open a torrent
 sample unless the test verifies that opening it starts no discovery.
 
+## Workers
+
+`--workers <n>` (1 to 4, default 1) runs modules in `n` test apps at the same time. The runner stays one process with
+one lock, one selection, one aggregate report and one saved list of failures.
+
+| Worker | Profile name | Folder | Ports |
+|---|---|---|---|
+| 1 | `uitest` | `.profile` | 17865, 17866, 17867, 17868, 17700, 19052 |
+| *n* | `uitest-<n>` | `.profile-<n>` | the same + 100 × (*n* − 1) |
+
+**Tests learn their worker from the environment.** The wrapper sets `PERSEPHONE_UITEST_WORKER` for the product
+runner, and `MCP_URL`, `PROFILE_ROOT`, `PROFILE_NAME`, `HTTP_FIXTURE_URL`, `HTTPS_FIXTURE_URL`, `HTTP_FIXTURE_PORT`,
+`HTTPS_FIXTURE_PORT` and `MNEME_PORT` of `lib/config.mjs` follow it. A test, helper or fixture page never writes a
+suite port, `uitest` or `.profile`: discovery (also `--list`) refuses it, comments included.
+
+**Two phases.** First the modules that may run together: each free worker takes the next one, the largest first (by
+runnable tests; one with the tag `git` counts for ten). Then everything that runs alone, one after another, on worker 1. A module with both kinds of
+file is split into `<module-id>` and `<module-id>.alone`, each with its own app start and report folder. With one
+worker there is no split and no reordering.
+
+**A file that uses what the whole computer shares exports `alone`.** Aloneness is per file, because the tests of a
+file depend on each other.
+
+```js
+export const alone = "clipboard";
+```
+
+| Value | Shared thing |
+|---|---|
+| `clipboard` | the system clipboard |
+| `foreground` | the focused or visible window |
+| `native-dialog` | real modal boxes of the operating system |
+| `port-80` | a fixed port |
+| `time` | a time limit that a busy computer breaks |
+| `virtual-desktop` | the user's virtual desktop |
+
+A test with the tag `desktop` makes its file `foreground` without an export. Discovery refuses a file that reaches
+`helpers/clipboard.mjs` or `helpers/native-box.mjs` through relative imports, or listens on port 80, without `alone`.
+It cannot find a `time` file: declare it yourself.
+
+**Memory.** Before the start the wrapper compares free memory (on Windows also the free commit limit) with what one
+test app needs (`lib/memory.mjs`) and lowers the number of workers with a message, never below 1. A worker above 1
+checks again before each module and takes no more when memory is low.
+
+**Output.** With more than one worker, a module prints one line when it starts, and when it ends one line with the
+counts followed by its whole output as one block. Without `--timeout-scale` the scale is then 2.
+
+**Failures and stops.** A failure, crash, launch error or timeout stays with its module; the other workers go on. An
+environment stop starts no new module, lets the running ones finish and reports the rest as not run. Ctrl+C stops the
+product runners that this run started, and their apps end with them.
+
+`--keep-open` with more workers moves the last selected module to the end, where it runs alone on worker 1, so
+`--open`, `--attach` and `test:ui:call` keep port 17865. `--attach` and `--open` accept no `--workers`.
+
 ## Targets and modes
 
 | Target | Command | Notes |
@@ -273,9 +337,9 @@ sample unless the test verifies that opening it starts no discovery.
 `--prod` and `--app` exclude each other. Paths are passed as separate arguments, so spaces work.
 
 - `--keep-open` leaves only the last selected owned module running after a failure.
-- `--open` resets and starts the target, records it in `reports/keep-open.json` and leaves reports unchanged. It
-  takes no selection options. Close it with `npm run test:ui:call -- --close` before a run that resets the profile.
-- `--attach` runs the selection against the retained app. It needs the live record and the profile pipe, copies
+- `--open` resets and starts the target as a test instance, records it in `reports/keep-open.json` and leaves reports
+  unchanged. It takes no selection options. Close it with `npm run test:ui:call -- --close` before a run that resets the profile.
+- `--attach` runs the selection against the retained test instance. It needs the live record and the profile pipe, copies
   fixtures over the existing work folder, verifies that `main.runtime.paths.userData` is the profile folder, and
   never resets or stops the app. It captures no test-mode app logs. It excludes `--keep-open`, `--prod`, `--app` and
   `--desktop`.
@@ -345,7 +409,8 @@ wrapper's own dev-server probe (3000 ms) and second-instance deadline.
 The test attempt bound covers `beforeEach` and the body; `afterEach` gets its own bound of the same length, file
 hooks use the run-level one, and each retry starts a new one. `--test-timeout <ms>` sets the run default and `timeout`
 on `test`, `test.skip`, `test.only` or `test.fails` overrides it; `0` turns it off. The wrapper does not forward
-`--test-timeout`. Explicit `waitFor` and `expect.poll` timeouts are scaled; an explicit `interval` is not. A
+`--test-timeout`. With more than one worker the wrapper's default scale is 2; a given `--timeout-scale` always wins. A
+proof that must end before a fixed limit of the product measures the time itself, unscaled. Explicit `waitFor` and `expect.poll` timeouts are scaled; an explicit `interval` is not. A
 dispatched MCP call or arbitrary JavaScript cannot be cancelled and may finish after expiry; later context and
 setup-adapter calls reject.
 
@@ -366,8 +431,8 @@ setup-adapter calls reject.
 | `--reporter <human\|json-lines>` | JSON Lines writes versioned run, test, hook-failure and run-end events to stdout and diagnostics to stderr. |
 | `--summary-only` | Drop the per-test detail block of human output; not with `json-lines`. |
 
-The wrapper passes its own options as separate arguments and `--keep-open` only to the last runnable module. It does
-not forward other product options.
+The wrapper passes its own options as separate arguments, `--mcp-port` with the worker's port, and `--keep-open` only
+to the last runnable module. It does not forward other product options.
 
 ## Page cleanup and attention
 
@@ -414,6 +479,8 @@ retry details. The console ends with a `Summary:` of non-passed tests.
 to `reports/runs/<run-id>/report.md` and `report.json`, which a later run does not replace. They keep the `tests/...`
 identities and skip reasons, list `failed`, `unexpected-pass` and `not-run` for rerun, keep hook failures, and record every selected
 test as failed when the product run cannot report it. A setup or launch failure links the module's `app-main.log`.
+`latest.md` also lists the waits of passed tests that ran to their limit (5 s and more): right in a test that proves
+that nothing happens, else wasted time.
 
 **Failure bundle.** A thrown test writes `failures/<...>.json` per failed attempt (not for cleanup-only failures, and
 not with `--log` alone, which writes no reports). `report.md` links the last one; `report.json` stores its path even

@@ -219,10 +219,10 @@ Example: `setAnnotationTool` of `image-view`
 
 ## A UI test
 
-Example: `integration-test/tests/shell/keep-screen-awake/keep-screen-awake.test.mjs`
+Example: `integration-test/tests/shell/feedback/keep-screen-awake.test.mjs`
 
 1. `integration-test/tests/<area>/<module>/<feature>.test.mjs`. **SILENT: another name never runs.**
 2. Import `test` from `../../../lib/context.mjs` and export a descriptor or an array.
-3. Select by `data-name`; make files with `ctx.fixture()`; add `requires: ["launch"]` for restarts. See the [test README](../../integration-test/README.md).
+3. Select by `data-name`; make files with `ctx.fixture()`; add `requires: ["launch"]` for restarts, and export `alone` when the file uses something the whole computer shares ([Workers](integration-tests.md#workers)). See the [test README](../../integration-test/README.md).
 4. Run the new test alone: `npm run test:ui -- --area <folder> --test "<name part>"`. Read "0 skipped" and record the result.
 5. The rule: [Smoke test, not UI tests](../agents-common.md#smoke-test-not-ui-tests).

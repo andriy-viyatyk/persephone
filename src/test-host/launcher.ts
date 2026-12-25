@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { McpClient, type Timeouts } from "./client.js";
-import { buildTestInstanceOptions, isTestInstanceOption, TEST_APP_LOG_FILE, type HostConfiguration } from "../ipc/test-host-protocol.js";
+import { buildTestInstanceOptions, CHROMIUM_SWITCHES, isTestInstanceOption, TEST_APP_LOG_FILE, type HostConfiguration } from "../ipc/test-host-protocol.js";
 import { errMessage } from "../shared/utils.js";
 import { isLinux, isWindows } from "../shared/platform.js";
 import { windowsSystemExecutable } from "../shared/windows-executable-lookup.js";
@@ -11,21 +11,6 @@ import { normalizeTestFile } from "./test-identity.js";
 import { describeExit, settlesWithin, type AppProcess } from "./app-exit.js";
 
 const MAX_MAIN_OUTPUT_LINE_CHARS = 8_192;
-
-/**
- * Chromium switches of an owned test instance. Both must be on the command line (`app.commandLine.appendSwitch` from
- * the main script is too late), and the app sets no other `--disable-features` (Chromium keeps only one).
- *
- * Keep the app's cookie encryption out of the desktop keyring (US-2429). On Linux Chromium gets its key from GNOME
- * Keyring, both directly (libsecret) and through the xdg Secret portal; a keyring locked by automatic login makes every
- * persistent session wait behind its unlock prompt, so navigations and fetches time out. The test profile is thrown
- * away, so a fixed key is enough: `--password-store=basic` turns off the libsecret route, and disabling the
- * `DbusSecretPortal` feature turns off the portal route, which ignores the password store. Windows and macOS ignore both.
- *
- * `CalculateNativeWinOcclusion` (Windows): with it, a window on another virtual desktop or behind the lock screen counts
- * as covered, and board frames, which run in their own process, get no animation frames, also in unseen mode.
- */
-const CHROMIUM_SWITCHES = ["--password-store=basic", "--disable-features=DbusSecretPortal,CalculateNativeWinOcclusion"];
 
 /** Force-kill a process and its descendants; best effort. */
 function killProcessTree(child: ChildProcess): void {
@@ -69,6 +54,8 @@ export class TestLauncher {
         if (this.configuration.attach) {
             this.client = new McpClient(`http://127.0.0.1:${this.configuration.port}/mcp`, this.timeouts);
             await this.client.connect();
+            try { await this.client.assertSupportedApp(); }
+            catch (error) { await this.client.close(); throw error; }
             if (this.configuration.profileDirectory) await this.verifyAttachedProfile(this.client);
             return this.client;
         }

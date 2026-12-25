@@ -21,6 +21,9 @@ export default [
     test("stray poll", async (ctx) => {
         ctx.expect.poll(() => 1, { timeout: 500 }).toBe(2);
     }),
+    test("stray rejects", async (ctx) => {
+        ctx.expect.rejects(() => { throw new Error("made-up"); });
+    }),
     test("stray waitFor", async (ctx) => {
         ctx.waitFor(() => 1, () => false, { timeout: 500 });
     }),

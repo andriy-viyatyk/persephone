@@ -7,11 +7,12 @@ import {
     openTabMenu,
     openTextPage,
     replacePageContent,
-    shellPagePath,
 } from "../../helpers/shell-helpers.mjs";
 import { clipboardTextIs, withUserClipboard } from "../../helpers/clipboard.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
+
+export const alone = "clipboard";
 
 const menuFixtureRoot = "us-2037/menus";
 

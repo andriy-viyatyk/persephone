@@ -479,11 +479,10 @@ export default [
             const userText = own(await newPage(ctx, known));
             const listed = (await ctx.app.pages.all).find((page) => page.id === userText.id);
             ctx.expect(listed.title).toBe("Private page");
-            const refusal = async (read) => { try { await read(); return ""; } catch (error) { return String(error.message); } };
-            ctx.expect(await refusal(() => ctx.call(`pages["${userText.id}"].content`))).toContain("Incognito or Tor page");
-            ctx.expect(await refusal(() => ctx.script(`return app.pages.findPage("${userText.id}").content;`))).toContain("Incognito or Tor page");
+            await ctx.expect.rejects(() => ctx.call(`pages["${userText.id}"].content`), { message: "Incognito or Tor page" });
+            await ctx.expect.rejects(() => ctx.script(`return app.pages.findPage("${userText.id}").content;`), { message: "Incognito or Tor page" });
             await ctx.app.pages.showPage(userText.id);
-            ctx.expect(await refusal(() => ctx.call("window.screen.snapshot", []))).toContain("private page");
+            await ctx.expect.rejects(() => ctx.call("window.screen.snapshot", []), { message: "private page" });
 
             // 4. Nothing private is on disk, before and after a restart.
             const privateIds = [sourceText.id, resources.id, image.id, userText.id];

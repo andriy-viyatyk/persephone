@@ -11,7 +11,7 @@ export default [
             "a.test.mjs": `export default [
     test("kills the app", async (ctx) => {
         await ctx.call("pages.all");
-        await ctx.script(${JSON.stringify(KILL_OWN_APP)});
+        await ctx.expect.rejects(() => ctx.script(${JSON.stringify(KILL_OWN_APP)}));
     }),
     test("waits", async (ctx) => { await ctx.waitFor("pages.all", () => true, { retryErrors: true, timeout: 60000 }); }),
 ];

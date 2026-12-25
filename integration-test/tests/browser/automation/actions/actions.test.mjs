@@ -12,12 +12,6 @@ async function withPage(ctx, file, run) {
     }
 }
 
-async function captureError(operation) {
-    try { await operation(); }
-    catch (error) { return error; }
-    return undefined;
-}
-
 /** Run JavaScript in the app with `page` bound to the browser page; returns the JSON of its last value. */
 async function inApp(ctx, page, code) {
     const run = await ctx.app.script.execute(code, page.id, "javascript");
@@ -93,8 +87,7 @@ export default [
 
     test("check fails and clicks nothing when an overlay covers the control and the label", (ctx) => withPage(ctx, "actions-check.html", async (editor) => {
         await editor.waitFor({ selector: "#overlay" });
-        const error = await captureError(() => editor.check("#covered-check-hidden", { timeout: 500 }));
-        ctx.expect(error?.message).toContain("Timed out after 500 ms");
+        await ctx.expect.rejects(() => editor.check("#covered-check-hidden", { timeout: 500 }), { message: "Timed out after 500 ms" });
         ctx.expect(await editor.evaluate("() => window.results.overlayClicks")).toBe(0);
     })),
 
@@ -102,8 +95,7 @@ export default [
         await editor.waitFor({ selector: "#locked" });
         await editor.check("#already");
         ctx.expect(await editor.evaluate("() => window.results.presses")).toBe(0);
-        const error = await captureError(() => editor.check("#locked", { timeout: 500 }));
-        ctx.expect(error?.message).toContain("disabled");
+        await ctx.expect.rejects(() => editor.check("#locked", { timeout: 500 }), { message: "disabled" });
     })),
 
     test("click and clickAt send the same button and modifier state", (ctx) => withPage(ctx, "actions-click.html", async (editor) => {
@@ -154,8 +146,7 @@ JSON.stringify({ type: shot?.type, ms: Date.now() - started });`);
 
     test("element screenshot of a missing element is a timeout error", (ctx) => withPage(ctx, "actions-shot.html", async (editor) => {
         await editor.waitFor({ selector: "#add" });
-        const error = await captureError(() => editor.screenshot({ target: "#never", timeout: 300 }));
-        ctx.expect(error?.message).toContain("Timed out after 300 ms");
+        await ctx.expect.rejects(() => editor.screenshot({ target: "#never", timeout: 300 }), { message: "Timed out after 300 ms" });
     })),
 
     test("closing the tab ends a waiting click at once", (ctx) => withPage(ctx, "actions-click.html", async (editor, page) => {

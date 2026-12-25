@@ -2,17 +2,14 @@
 import { closeOwnedPages } from "../../helpers/shell-helpers.mjs";
 import { activatePage, fixturePage } from "../helpers.mjs";
 import { startRecordingServer } from "../tor/fake-tor.mjs";
+import { mainScript } from "../../helpers/main-script.mjs";
 
 export const MARKER = "us2479-marker";
 export const HELD = "globalThis.__us2479";
 
-export async function mainScript(ctx, code) {
-    const result = await ctx.app.main.script.execute(code);
-    ctx.expect(result.isError ? result.text : "").toBe("");
-    return result.result;
-}
-
 /** `/page` sets a cookie and loads the machine's own address twice; every other path is an empty answer. */
+export { mainScript };
+
 export function pageHandler(state) {
     return (request, response) => {
         const url = new URL(request.url, "http://localhost");

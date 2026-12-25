@@ -1,11 +1,11 @@
 import { test } from '../../../lib/context.mjs';
 import { closePage } from '../helpers.mjs';
+import { cell, save, columnKeys } from "./helpers.mjs";
 
 const ROOT = 'us-2573-all-columns';
 const ROWS = 3000;
 // Column detection samples rows < 200, the last 200 and every 4th row; the others it used to skip.
 const unsampled = i => i >= 200 && i < ROWS - 200 && i % 4 !== 0;
-const cell = (row, key) => `[data-type="data-cell"][data-row="${row}"][data-column-key="${key}"]`;
 const lines = text => text.split(/\r?\n/).filter(Boolean);
 const jsonl = row => Array.from({ length: ROWS }, (_, i) => JSON.stringify(row(i))).join('\n') + '\n';
 
@@ -17,19 +17,6 @@ async function openDirect(ctx, file, content, editorId) {
     await ctx.waitFor(c => c.app.pages[page.id].editor.id, value => value === editorId);
     await ctx.waitFor(c => c.app.pages[page.id].editor.rowCount, count => count > 0);
     return { id: page.id, filePath };
-}
-
-async function save(ctx, page, focus) {
-    // Ctrl+S needs focus in the page; a facade edit does not give it.
-    if (focus) await ctx.app.window.screen.click(focus);
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === true);
-    await ctx.app.window.screen.pressKey('Control+s');
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === false);
-    return ctx.callText('fs.read', [page.filePath]);
-}
-
-async function columnKeys(ctx, id) {
-    return (await ctx.app.pages[id].editor.columns).map(column => column.key);
 }
 
 function scenario(name, file, content, editorId, run) {

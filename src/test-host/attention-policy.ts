@@ -19,7 +19,7 @@ export class UnexpectedAttentionError extends Error {
 
 export interface AttentionClassification { origin: "inside" | "outside" | "unknown"; cause: string; }
 
-/** What either attention source (structured items or the legacy text) says about where and what. */
+/** What the structured attention items say about where and what. */
 interface AttentionFacts { statedIndexes: number[]; popupMenu: boolean; title?: string }
 
 function routedWindowIndex(routedTarget: string | undefined): number | undefined {
@@ -54,14 +54,5 @@ export function classifyAttentionItems(items: readonly IAttentionItem[], routedT
         statedIndexes: items.flatMap((item) => item.windowIndex === undefined ? [] : [item.windowIndex]),
         popupMenu: items.some((item) => item.kind === "menu"),
         title: items.find((item) => item.title?.trim())?.title,
-    }, routedWindowIndex(routedTarget), testWindowIndex);
-}
-
-/** Legacy fallback for apps that send no structured attention: parses the agent-facing text. */
-export function classifyAttention(text: string, routedTarget: string | undefined, testWindowIndex: number | undefined): AttentionClassification {
-    return decideAttention({
-        statedIndexes: [...text.matchAll(/is open in window (\d+)/gi)].map((match) => Number(match[1])),
-        popupMenu: /popup menu/i.test(text),
-        title: /dialog\s+"([^"]+)"/i.exec(text)?.[1] ?? /\(title:\s*([^;)]+)\)/i.exec(text)?.[1],
     }, routedWindowIndex(routedTarget), testWindowIndex);
 }

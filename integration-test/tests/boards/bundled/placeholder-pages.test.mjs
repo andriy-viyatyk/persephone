@@ -143,9 +143,7 @@ export default [
         try {
             id = await openDrawing(ctx, drawing(ctx, "unregister"));
             const root = await ctx.app.pages[id].editor.boardRoot;
-            let message = "the call succeeded";
-            try { await ctx.call("boards.unregisterBoard", [root]); } catch (error) { message = String(error.message ?? error); }
-            ctx.expect(message.includes("bundled with Persephone") ? "refused" : message).toBe("refused");
+            await ctx.expect.rejects(() => ctx.call("boards.unregisterBoard", [root]), { message: "bundled with Persephone" });
         } finally {
             await closeBoardPage(ctx, id);
         }

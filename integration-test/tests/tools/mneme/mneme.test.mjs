@@ -6,18 +6,11 @@ import {
     CONFIG_PAGE_ID, MNEME_PORT, ROOT_EDITOR_ID, closeOwnedPages, enableMneme, findPageId, findTreeRowRef, openConfigPage,
     useTestConfig,
 } from "./helpers.mjs";
+import { removeFixtureDirectory } from "../../helpers/cleanup.mjs";
 
 const INSPECTOR_EDITOR_ID = "mcp-view";
 const ROOT_NAME = "us2075-fixture-root";
 const FIXTURE_MARKER = "mneme fixture marker";
-
-async function removeFixtureDirectory(ctx, folder) {
-    try {
-        await ctx.app.fs.removeDir(folder, true);
-    } catch {
-        // A missing fixture directory is already clean.
-    }
-}
 
 async function disconnectInspector(ctx, pageId) {
     if (!pageId) return;
@@ -30,7 +23,7 @@ async function disconnectInspector(ctx, pageId) {
 }
 
 export default [
-    test("Mneme Config opens stopped, starts on port 17700, and stops cleanly", async (ctx) => {
+    test("Mneme Config opens stopped, starts on its port, and stops cleanly", async (ctx) => {
         const fixtureFolder = ctx.fixture("us-2075/config-lifecycle");
         const initialPages = await ctx.app.pages.all;
         const initialPageIds = new Set(initialPages.map((page) => page.id));

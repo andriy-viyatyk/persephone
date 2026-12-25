@@ -1,18 +1,16 @@
-// Shared steps of the Mneme tests. Mneme of the test instance runs on port 17700 with its own config file in the test
+// Shared steps of the Mneme tests. Mneme of the test instance runs on its worker's Mneme port with its own config file in the test
 // profile; every root and every file a test touches is under `ctx.fixture(...)`.
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { MNEME_PORT, PROFILE_ROOT } from "../../../lib/config.mjs";
 import { closePage } from "../../editors/helpers.mjs";
 
 export const CONFIG_PAGE_ID = "mneme-config-page";
 export const CONFIG_EDITOR_ID = "mneme-config";
 export const ROOT_EDITOR_ID = "mneme-root";
-export const MNEME_PORT = 17700;
-
-const PROFILE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../.profile");
+export { MNEME_PORT };
 
 export async function openConfigPage(ctx) {
     await ctx.app.pages.showMnemeConfigPage();
@@ -79,7 +77,7 @@ export async function findTreeRowRef(ctx, name) {
     return ref;
 }
 
-/** The test profile's own Mneme data folder; refuses any profile outside `integration-test/.profile`. */
+/** The test profile's own Mneme data folder; refuses any folder outside the test profile. */
 export async function mnemeDataFolder(ctx) {
     const userData = path.resolve((await ctx.app.main.runtime.paths).userData);
     const relative = path.relative(PROFILE_ROOT, userData);

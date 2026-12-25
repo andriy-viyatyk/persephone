@@ -1,46 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
-import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard, waitUntilActionable, selectBoardSettings, closeSettingsIfNew, resetMode } from "../../helpers/boards.mjs";
 import { userData } from "../helpers.mjs";
 
 const BOARD = "bridge/bridge-board";
 const CONTENT_BOARD = "extensions/ext-board";
-const SETTING_SECTION = (namespace) => `[data-name="settings-section-board-${encodeURIComponent(namespace)}"]`;
-
-async function waitUntilActionable(ctx, selector) {
-    const expression = `() => {
-        const target = document.querySelector(${JSON.stringify(selector)});
-        if (!(target instanceof HTMLElement) || target.disabled || target.getClientRects().length === 0) return false;
-        const rect = target.getBoundingClientRect();
-        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-        return hit === target || target.contains(hit);
-    }`;
-    await ctx.waitFor((active) => active.app.window.screen.evaluate(expression), (value) => value === true);
-}
-
-async function selectBoardSettings(ctx, namespace) {
-    const settingsSelector = SETTING_SECTION(namespace);
-    await ctx.app.pages.showSettingsPage();
-    await ctx.waitFor((active) => active.app.pages.all, (pages) => pages.some((page) => page.editor === "settings-view"));
-    await ctx.app.window.screen.click(settingsSelector);
-    return settingsSelector;
-}
-
-async function resetMode(ctx, namespace) {
-    const section = await selectBoardSettings(ctx, namespace);
-    const resetSelector = `${section} button[data-type="button"]`;
-    await waitUntilActionable(ctx, resetSelector);
-    await ctx.app.window.screen.click(resetSelector);
-}
-
-async function closeSettingsIfNew(ctx, before) {
-    try {
-        const after = await ctx.app.pages.all;
-        const opened = after.filter((page) => page.editor === "settings-view" && !before.some((old) => old.id === page.id));
-        for (const page of opened) await ctx.app.pages.closePage(page.id);
-    } catch { /* Cleanup must not mask the test result. */ }
-}
 
 /** A trusted content-host board with one of its files open in it. */
 async function withContentBoardFile(ctx, folder, body) {

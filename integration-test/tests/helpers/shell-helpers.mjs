@@ -143,7 +143,8 @@ export async function closePagesCreatedSince(ctx, existingPageIds) {
     const pages = await ctx.app.pages.all;
     const createdIds = pages.filter((page) => !existingPageIds.has(page.id)).map((page) => page.id);
     await closeOwnedPages(ctx, createdIds);
-    await ctx.waitFor((activeContext) => activeContext.app.pages.all, (currentPages) => currentPages.every((page) => existingPageIds.has(page.id)));
+    // Not "only the old pages": an empty page of the start is gone once a file opened, and the last closed page leaves a new one.
+    await ctx.waitFor((activeContext) => activeContext.app.pages.all, (currentPages) => !currentPages.some((page) => createdIds.includes(page.id)));
 }
 
 export async function startDialogScript(ctx, source, title) {
@@ -197,4 +198,51 @@ export async function closeOrphanedUs2036Pages(ctx) {
     pages = await ctx.app.pages.all;
     const generatedOutputPages = pages.filter((entry) => entry.title === "untitled" && entry.modified);
     await closeOwnedPages(ctx, generatedOutputPages.map((page) => page.id));
+}
+
+/** Close a page; a changed one is closed without saving. */
+export async function closePage(ctx, pageId) {
+    if (!pageId) return;
+    const closed = await ctx.call("pages.closePage", [pageId], { dialog: true });
+    if (closed?.pending) {
+        await ctx.waitFor(
+            (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""),
+            (title) => title === "Unsaved Changes",
+        );
+        await ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
+    }
+    await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === pageId));
+}
+
+const DIALOG_WAIT = { timeout: 10000 };
+
+/** The title of the open dialog, or null. */
+export async function dialogTitle(ctx) {
+    try { return await ctx.callText("dialogs[0].title", undefined, { dialog: true }); }
+    catch { return null; }
+}
+
+export const waitDialog = (ctx, title) => ctx.waitFor(
+    dialogTitle, (value) => value === title, { ...DIALOG_WAIT, message: `Expected the "${title}" dialog.` },
+);
+
+/** Wait for the dialog with this title and click one of its buttons. */
+export async function answerDialog(ctx, title, button) {
+    await waitDialog(ctx, title);
+    await ctx.call("dialogs[0].click", [button], { dialog: true });
+}
+
+export async function createTextPage(ctx, title, content) {
+    const page = await ctx.app.pages.addEditorPage("monaco", "plaintext", title, content);
+    await ctx.app.pages.showPage(page.id);
+    await ctx.waitFor("pages.activePage.id", (id) => id === page.id);
+    return page.id;
+}
+
+export async function renameTab(ctx, id, name) {
+    await openTabMenu(ctx, id);
+    await clickTabMenuItem(ctx, "rename");
+    await ctx.waitFor(dialogTitle, (title) => title === "Rename File", DIALOG_WAIT);
+    await ctx.call("window.screen.type", ['[data-name="input-dialog-input"] input', name], { dialog: true });
+    await ctx.call("dialogs[0].click", ["Rename"], { dialog: true });
 }

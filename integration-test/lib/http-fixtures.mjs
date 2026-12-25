@@ -6,7 +6,7 @@ import https from "node:https";
 import net from "node:net";
 import path from "node:path";
 import JSZip from "jszip";
-import { FIXTURE_ROOT, HTTP_FIXTURE_PORT, HTTP_FIXTURE_ROOT, HTTPS_FIXTURE_PORT, TLS_FIXTURE_CERT_PATH, TLS_FIXTURE_KEY_PATH } from "./config.mjs";
+import { FIXTURE_ROOT, HTTP_FIXTURE_ROOT, TLS_FIXTURE_CERT_PATH, TLS_FIXTURE_KEY_PATH } from "./config.mjs";
 
 const MAX_ECHO_BYTES = 1024 * 1024;
 const BODYLESS_STATUSES = new Set([204, 205, 304]);
@@ -60,7 +60,7 @@ function localPath(value) {
     } catch { return false; }
 }
 
-async function buildBoardsCatalog() {
+async function buildBoardsCatalog(port) {
     const archives = new Map();
     const sources = new Map();
     async function collectFiles(directory, relative = "") {
@@ -95,7 +95,7 @@ async function buildBoardsCatalog() {
             const sha256 = createHash("sha256").update(archive).digest("hex");
             const archivePath = `/boards-catalog/archives/${id}/${version}.zip`;
             const archiveInfo = {
-                url: `http://127.0.0.1:${HTTP_FIXTURE_PORT}${archivePath}`,
+                url: `http://127.0.0.1:${port}${archivePath}`,
                 size: archive.length,
                 sha256: id === "us2095-bad-sha" ? "0".repeat(64) : sha256,
             };
@@ -142,9 +142,9 @@ export function fixtureCertificateFingerprint() {
 }
 
 /** Serve the fixture tree on HTTP (`port`) and HTTPS (`httpsPort`, test certificate) on 127.0.0.1. */
-export async function startHttpFixtures({ root = HTTP_FIXTURE_ROOT, port = HTTP_FIXTURE_PORT, httpsPort = HTTPS_FIXTURE_PORT, closeTimeout = 5000 } = {}) {
+export async function startHttpFixtures({ root = HTTP_FIXTURE_ROOT, port, httpsPort, closeTimeout = 5000 }) {
     const fixtureRoot = await realpath(root);
-    const boardsCatalog = await buildBoardsCatalog();
+    const boardsCatalog = await buildBoardsCatalog(port);
     const timers = new Set();
     const sockets = new Set();
     const refusedPortReservation = net.createServer();

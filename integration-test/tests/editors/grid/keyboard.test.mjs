@@ -3,10 +3,11 @@ import { open } from '../../helpers/pilot-helpers.mjs';
 // Discard-aware close: a page left modified by a failed step must not leave an Unsaved Changes dialog behind.
 import { closePage as close } from '../helpers.mjs';
 import { withUserClipboard, writeClipboardText } from "../../helpers/clipboard.mjs";
+import { cell } from "./helpers.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
-const cell = (row, key) => `[data-type="data-cell"][data-row="${row}"][data-column-key="${key}"]`;
+export const alone = "clipboard";
 
 export default [
     test('Arrow keys move the focused cell and report selection', async ctx => {

@@ -1,3 +1,4 @@
+import { HTTP_FIXTURE_URL } from "../../../lib/config.mjs";
 import { test } from "../../../lib/context.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../helpers.mjs";
 
@@ -138,7 +139,7 @@ export default [
             const origin = await ctx.app.window.screen.evaluate(
                 '() => document.querySelector("[data-name=permission-origin]")?.textContent?.trim()',
             );
-            ctx.expect(origin).toContain("127.0.0.1:17867");
+            ctx.expect(origin).toContain(new URL(HTTP_FIXTURE_URL).host);
             await clickScreen(ctx, page, '[data-name="permission-allow"]');
 
             await page.editor.waitFor({ text: "granted" });
@@ -169,7 +170,7 @@ export default [
             const origin = await ctx.app.window.screen.evaluate(
                 '() => document.querySelector("[data-name=permission-origin]")?.textContent?.trim()',
             );
-            ctx.expect(origin).toContain("127.0.0.1:17867");
+            ctx.expect(origin).toContain(new URL(HTTP_FIXTURE_URL).host);
             await clickScreen(ctx, page, '[data-name="permission-block"]');
 
             await page.editor.waitFor({ text: "denied" });

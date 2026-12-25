@@ -1,4 +1,7 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 /** Git for the tests' own commands: nothing of the user's or the system's configuration applies. */
 
@@ -29,4 +32,9 @@ export function testGitEnv(extra = {}) {
 /** Run git and return its output as written; `options.env` adds to the test environment. */
 export function git(args, options = {}) {
     return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options, env: testGitEnv(options.env) });
+}
+
+/** `git` without blocking the test host. Use it for a chain of commands. */
+export async function gitAsync(args, options = {}) {
+    return (await execFileAsync("git", args, { encoding: "utf8", ...options, env: testGitEnv(options.env) })).stdout;
 }

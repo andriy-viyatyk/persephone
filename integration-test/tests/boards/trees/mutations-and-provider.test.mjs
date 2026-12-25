@@ -1,18 +1,10 @@
 import { test } from "../../../lib/context.mjs";
 import { answerInputDialog, chooseTreeMenuItem, dialogText, openTreeContextMenu } from "../../helpers/sidebar-helpers.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { treePageIds } from "./helpers.mjs";
 
 const BOARD = "trees/tree-board";
 const FOREIGN = "trees/foreign-tree-board";
-
-async function treePageIds(ctx, type = "test/tree") {
-    const result = [];
-    for (const page of await ctx.app.pages.all) {
-        try { if (await ctx.app.pages[page.id].panels.explorer.providerType === type) result.push(page.id); }
-        catch { /* Not a tree page. */ }
-    }
-    return result;
-}
 
 async function openTreePage(ctx, board, conn = "a") {
     await board.editor.evaluate(`async () => await window.persephone.openTree({ type: "test/tree", config: { conn: ${JSON.stringify(conn)} }, rootPath: "/" })`);

@@ -4,6 +4,8 @@ import { withUserClipboard } from "../../helpers/clipboard.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
+export const alone = "clipboard";
+
 const HUB_ID = "tools-hub-page";
 const HUB_EDITOR = "tools-hub-view";
 const CLIPBOARD_PAGE_ID = "clipboard-page";

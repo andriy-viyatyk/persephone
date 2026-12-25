@@ -28,8 +28,16 @@ export default test("open fixture text", async (ctx) => {
 - `ctx.waitFor` polls until the predicate is true. Never sleep for a fixed time.
 - The host closes the pages that the test opened.
 
-Put a test in the module that owns its feature. Add `requires: ["launch"]` when it restarts the app, starts a
-second instance, uses audio or voice, or opens a board service.
+Put a test in the module that owns its feature. Add `requires: ["launch"]` when it restarts the app or starts a
+second instance.
+
+**Declare `alone`.** Modules can run at the same time (`--workers`). A file that uses something the whole computer
+shares exports what it is, and then runs on its own: `export const alone = "clipboard";` (also `foreground`,
+`native-dialog`, `port-80`, `time`, `virtual-desktop`; see [Workers](../doc/standards/integration-tests.md#workers)).
+
+**Never write a port, `uitest` or `.profile`** in a test, helper or fixture page. Use the constants of
+`lib/config.mjs` (`MCP_URL`, `PROFILE_ROOT`, `PROFILE_NAME`, `HTTP_FIXTURE_URL`, `MNEME_PORT`, …); in a fixture page
+take the origin from `location`. Discovery refuses the literal.
 
 ## Helpers
 
@@ -42,7 +50,7 @@ second instance, uses audio or voice, or opens a board service.
 | `callText(path, args, options)` | The exact text of a reply. |
 | `set(path, value)` | Assign a writable property. |
 | `waitFor(pathOrFn, predicate, options)` | Poll until the predicate matches. |
-| `expect(value)`, `expect.poll(fn)` | Assertions. |
+| `expect(value)`, `expect.poll(fn)`, `expect.rejects(fn, { message, code })` | Assertions. |
 | `script(code)` | Run JavaScript in the app. |
 | `openBrowser(url, options)` | Open a browser page that is closed after the test. |
 | `usePage({ url, title })` | Adopt an existing signed-in browser page. |
@@ -70,12 +78,13 @@ npm run test:ui -- --area core/smoke --test "open fixture"
 | `--list` | Print the modules and test counts without starting the app. |
 | `--area <prefix,...>` | Modules under these paths. |
 | `--test <text>` | Tests whose name holds the text. |
+| `--workers <n>` | Run modules in up to `n` (1 to 4) test apps at the same time. |
 | `--with <tag,...>` | Enable `network`, `mic`, `tor`, `git` or `mneme` tests. |
 | `--rerun-failed` | The saved failures: tests that failed or did not run. A saved failure stays until it passes or no longer exists. |
 | `--keep-open` | Leave the test app open after a failure. |
-| `--open`, `--attach` | Start a retained test app, then run against it without a reset. |
+| `--open`, `--attach` | Start a retained test instance, then run against it without a reset. |
 | `--prod`, `--app <exe>` | Test a production build or an installed app. |
-| `--timeout-scale <n>` | Scale all timeouts on a slow machine. |
+| `--timeout-scale <n>` | Scale all timeouts on a slow machine. The default is 2 with more than one worker. |
 
 A skipped test proves nothing. Add what it requires, such as `--with git`, until the summary shows `0 skipped`.
 

@@ -183,3 +183,10 @@ export async function readSidebarRows(ctx, selector) {
 export async function closePages(ctx, pageIds) {
     await closeOwnedPages(ctx, pageIds);
 }
+
+export function rowLine(snapshot, name) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+    // Tile mode names a row by its full path, so a name right after a path separator also matches.
+    const pattern = new RegExp(`(?:treeitem "${escaped}"|generic "(?:[^"\\s]+ )?${escaped}"|"[^"]*[\\\\/]${escaped}")`, "u");
+    return snapshot.split("\n").find((entry) => pattern.test(entry) && /\bref=e\d+\b/u.test(entry));
+}

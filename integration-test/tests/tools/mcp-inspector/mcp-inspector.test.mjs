@@ -1,13 +1,14 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
+import { HTTP_FIXTURE_URL, MCP_URL, PROFILE_ROOT } from "../../../lib/config.mjs";
 import { test } from "../../../lib/context.mjs";
 import { closePage } from "../../editors/helpers.mjs";
 import { dataPath } from "../../helpers/catalog-items.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
 
 const INSPECTOR_EDITOR_ID = "mcp-view";
-const SELF_ENDPOINT = "http://127.0.0.1:17865/mcp";
+const SELF_ENDPOINT = MCP_URL;
 
 async function resetFixtureDirectory(ctx, relativePath) {
     try {
@@ -40,7 +41,7 @@ const UNTRUSTED_MARKDOWN = [
     "",
     "![p](//persephone.invalid/share/x.png)",
     "",
-    "![web](http://127.0.0.1:17867/image.png)",
+    `![web](${HTTP_FIXTURE_URL}/image.png)`,
     "",
 ].join("\n");
 
@@ -283,9 +284,9 @@ export default [
             await ctx.app.window.screen.click('[data-name="mcp-call-tool"]');
             const toolResult = await ctx.waitFor(
                 (activeContext) => activeContext.app.pages[pageId].editor.toolResult,
-                (result) => result?.content?.some((item) => item.type === "text" && item.text.includes(".profile")),
+                (result) => result?.content?.some((item) => item.type === "text" && item.text.includes(path.basename(PROFILE_ROOT))),
             );
-            ctx.expect(toolResult.content.some((item) => item.type === "text" && item.text.includes(".profile"))).toBe(true);
+            ctx.expect(toolResult.content.some((item) => item.type === "text" && item.text.includes(path.basename(PROFILE_ROOT)))).toBe(true);
 
             await ctx.app.window.screen.click('text="Resources"');
             await ctx.app.window.screen.click('[data-name="mcp-read-resource"]');
@@ -337,7 +338,7 @@ export default [
             );
             ctx.expect(html.includes("file:")).toBe(false);
             ctx.expect(html.includes("persephone.invalid/share")).toBe(false);
-            ctx.expect(html).toContain('src="http://127.0.0.1:17867/image.png"');
+            ctx.expect(html).toContain(`src="${HTTP_FIXTURE_URL}/image.png"`);
         } finally {
             await disconnectIfNeeded(ctx, pageId);
             await closeInspector(ctx, pageId);

@@ -4,17 +4,20 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { PROFILE_NAME } from "../../../lib/config.mjs";
 import { test } from "../../../lib/context.mjs";
 import { inMain } from "../../helpers/main-script.mjs";
+
+export const alone = "time";
 
 // Safety: the launcher is only ever run as a copy in a fixture folder, next to no persephone.exe or a stub,
 // and every call names a throwaway or the test profile. Nothing here reaches the default profile.
 
 const builtLauncher = fileURLToPath(new URL("../../../../launcher/target/release/persephone-launcher.exe", import.meta.url));
 const folder = "us-2634-launcher";
-const otherProfile = `uitest-l${process.pid}`;
+const otherProfile = `${PROFILE_NAME}-l${process.pid}`;
 const requires = { requires: ["windows", "launch"] };
-const alone = { requires: ["windows"] };
+const windowsOnly = { requires: ["windows"] };
 
 const pipePath = (profile) => `\\\\.\\pipe\\persephone-${os.userInfo().username}-${profile}`;
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -44,14 +47,14 @@ function copyLauncher(dir) {
 
 /** The profile options of a call: the running test app, or a throwaway profile inside the work folder. */
 async function testAppOptions(ctx) {
-    return ["--profile", "uitest", "--profile-dir", (await ctx.app.main.runtime.paths).userData];
+    return ["--profile", PROFILE_NAME, "--profile-dir", (await ctx.app.main.runtime.paths).userData];
 }
 
 const throwawayOptions = (dir) => ["--profile", otherProfile, "--profile-dir", path.join(dir, "profile")];
 
 /** The only way the launcher is started: a profile is always named. */
 function runLauncher(exe, profileOptions, args, cwd) {
-    if (profileOptions[0] !== "--profile" || !/^uitest(-l\d+)?$/.test(profileOptions[1])) throw new Error("No test profile.");
+    if (profileOptions[0] !== "--profile" || !new RegExp(`^${PROFILE_NAME}(-l\\d+)?$`).test(profileOptions[1])) throw new Error("No test profile.");
     return new Promise((resolve, reject) => {
         const started = Date.now();
         const child = spawn(exe, [...profileOptions, ...args], { cwd, stdio: "ignore" });
@@ -125,7 +128,7 @@ async function closingNewPages(ctx, run) {
 
 /** Write one request to the test app's pipe and collect what comes back until the connection ends. */
 async function pipeRequest(text) {
-    const socket = net.connect(pipePath("uitest"));
+    const socket = net.connect(pipePath(PROFILE_NAME));
     const chunks = [];
     socket.on("data", (data) => chunks.push(data));
     await new Promise((resolve, reject) => { socket.once("connect", resolve); socket.once("error", reject); });
@@ -257,7 +260,7 @@ export default [
             ctx.expect(started.args).toEqual(["notes.txt", "--board=x", ".\\-dash", "\\docs/a", name,
                 `--profile=${otherProfile}`, `--profile-dir=${options[3]}`]);
         });
-    }, alone),
+    }, windowsOnly),
 
     test("launcher: a busy app is not started a second time", async (ctx) => {
         const dir = workFolder(ctx, "busy");
@@ -277,7 +280,7 @@ export default [
             ctx.expect(line.startsWith("ARGS ")).toBe(true);
             ctx.expect(JSON.parse(line.slice(5))).toEqual({ cwd: dir, args: [name] });
         });
-    }, alone),
+    }, windowsOnly),
 
     test("launcher: without an app the arguments are passed as typed", async (ctx) => {
         const dir = workFolder(ctx, "no-app");
@@ -287,5 +290,5 @@ export default [
         await runLauncher(exe, options, ["sub/../typed.txt"], dir);
         const started = await readStarted(ctx, marker);
         ctx.expect(started.args).toEqual(["sub/../typed.txt", `--profile=${otherProfile}`, `--profile-dir=${options[3]}`]);
-    }, alone),
+    }, windowsOnly),
 ];

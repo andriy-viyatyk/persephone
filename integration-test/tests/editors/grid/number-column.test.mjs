@@ -1,9 +1,9 @@
 import { test } from '../../../lib/context.mjs';
 import { open } from '../../helpers/pilot-helpers.mjs';
 import { closePage } from '../helpers.mjs';
+import { cell, editCell } from "./helpers.mjs";
 
 const ROOT = 'us-2542';
-const cell = (row, key) => `[data-type="data-cell"][data-row="${row}"][data-column-key="${key}"]`;
 const json = rows => `${JSON.stringify(rows, null, 4)}\n`;
 
 /** Edit Columns > Type > number for the column listed in popover row `row`, then Apply. */
@@ -45,18 +45,6 @@ async function save(ctx, page) {
     await screen.pressKey('Control+s');
     await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === false);
     return ctx.callText('fs.read', [page.filePath]);
-}
-
-/** Click a cell, F2, select all, type, Enter. */
-async function editCell(ctx, selector, value) {
-    const screen = ctx.app.window.screen;
-    await screen.click(selector);
-    await screen.pressKey('F2');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'visible' });
-    await screen.pressKey('Control+a');
-    for (const character of value) await screen.pressKey(character);
-    await screen.pressKey('Enter');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'detached' });
 }
 
 /** One test body; the question, the popover and the page are closed afterwards. */

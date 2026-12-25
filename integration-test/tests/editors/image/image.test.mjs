@@ -1,18 +1,13 @@
 import { test } from "../../../lib/context.mjs";
-import { closePage, makePng, openImagePage } from "../helpers.mjs";
+import { closePage, makePng, openImagePage, readPngSummary } from "../helpers.mjs";
 import { withUserClipboard } from "../../helpers/clipboard.mjs";
 import { openTextPage } from "../../helpers/shell-helpers.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
-const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+export const alone = "clipboard";
 
-async function readPngSummary(ctx, path) {
-    return JSON.parse(await ctx.script(`
-        const bytes = await app.fs.readBinary(${JSON.stringify(path)});
-        return JSON.stringify({ size: bytes.length, signature: Array.from(bytes.subarray(0, 8)) });
-    `));
-}
+const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
 
 async function zoomText(ctx, page) {
     return ctx.app.window.screen.evaluate(`() => document.querySelector('[data-page-id="${page.id}"] [data-type="image-view"] [data-part="zoom-indicator"]')?.textContent ?? ""`);

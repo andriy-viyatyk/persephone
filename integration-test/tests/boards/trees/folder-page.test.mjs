@@ -1,15 +1,9 @@
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
-import { answerInputDialog, dismissAlerts } from "../../helpers/sidebar-helpers.mjs";
+import { answerInputDialog, dismissAlerts, rowLine } from "../../helpers/sidebar-helpers.mjs";
 
 const BOARD = "trees/tree-board";
 const VIEW = '[data-type="category-view"]';
-
-function rowLine(snapshot, name) {
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-    const pattern = new RegExp(`(?:treeitem "${escaped}"|generic "(?:[^"\\s]+ )?${escaped}"|"[^"]*[\\\\/]${escaped}")`, "u");
-    return snapshot.split("\n").find((entry) => pattern.test(entry) && /\bref=e\d+\b/u.test(entry));
-}
 
 const viewSnapshot = (ctx) => ctx.callText("window.screen.snapshot", [{ interactive: true, root: VIEW }], { dialog: true });
 

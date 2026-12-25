@@ -5,37 +5,13 @@ import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard, waitForBoardDialog } from "../../helpers/boards.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
 import { samePath } from "../../helpers/path-comparison.mjs";
+import { keptCopies, removeKeptCopies, settle, dataFolder, alertMessages } from "./helpers.mjs";
 
 const BOARD = "bridge/bridge-board";
 /** Cut-off JSON, as a killed in-place write leaves it. */
 const CUT = '{"cut';
 /** For calls that the unfixed trust service may never answer. */
 const BOUNDED = { dialog: true, timeout: 15000 };
-
-async function dataFolder(ctx) {
-    return path.join((await ctx.app.main.runtime.paths).userData, "data");
-}
-
-/** Names of the kept copies of `fileName` in `folder`. */
-function keptCopies(folder, fileName) {
-    if (!fs.existsSync(folder)) return [];
-    return fs.readdirSync(folder).filter((name) => name.startsWith(`${fileName}.`) && name.endsWith(".bad"));
-}
-
-function removeKeptCopies(folder, fileName) {
-    for (const name of keptCopies(folder, fileName)) fs.rmSync(path.join(folder, name), { force: true });
-}
-
-/** `ctx.waitFor` that returns the last value instead of throwing, so one assertion can report every difference. */
-async function settle(ctx, read, done, timeout = 8000) {
-    let last;
-    try {
-        await ctx.waitFor(async (active) => { last = await read(active); return last; }, done, { timeout });
-    } catch { /* The caller asserts on the last value. */ }
-    return last;
-}
-
-const alertMessages = async (ctx) => (await ctx.app.ui.alerts.list()).map((alert) => alert.message);
 
 const isTrusted = (boards, root) => boards.some((board) => samePath(board.root, root) && board.trusted);
 

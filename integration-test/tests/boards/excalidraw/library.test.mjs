@@ -9,17 +9,14 @@ import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, closeSettingsIfNew, selectBoardSettings, settingsFilePath } from "../../helpers/boards.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
 import { inMain } from "../../helpers/main-script.mjs";
-import { closeBrowserPage, openBrowserPage } from "../../browser/helpers.mjs";
+import { openBrowserPage } from "../../browser/helpers.mjs";
+import { bestEffort } from "../../helpers/cleanup.mjs";
 
 const NAMESPACE = "Persephone/Excalidraw";
 const LIBRARY_FILE = "library.excalidrawlib";
 const RETRY_MS = 5000;
 const HOST = "us2556.invalid";
 const DIALOG = { dialog: true };
-
-async function bestEffort(action) {
-    try { await action(); } catch { /* Cleanup must not hide the test result. */ }
-}
 
 function settle(ctx, ms) {
     const started = Date.now();

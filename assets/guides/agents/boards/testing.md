@@ -46,7 +46,7 @@ progress. Its result's `frameReady` is true once the main frame has loaded. A bo
 ### Testing a published board with a sample file
 
 The repository's published-board tests live in
-`integration-test/tests/published-boards/<board-id>/`. Their shared helpers register a local board
+`integration-test/tests/published-boards/<subject>/<board-id>.test.mjs`. Their shared helpers register a local board
 checkout. Use `openPublishedSample(ctx, boardId, sampleRel)` for a board opened from a synthetic
 fixture through the app's normal file-open path, or `openPublishedBoard(ctx, boardId)` for a board
 opened directly without a sample file. Both activate the page and wait for `frameReady`. The returned

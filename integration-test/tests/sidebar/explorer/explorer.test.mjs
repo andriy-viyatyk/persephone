@@ -33,6 +33,8 @@ import { withUserClipboard } from "../../helpers/clipboard.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
+export const alone = "clipboard";
+
 // US-2447. Items named `persephone-ui-test-bin-*` skip the test trash folder and meet the real Recycle Bin.
 const BIN_PREFIX = "persephone-ui-test-bin-";
 const press = (ctx, key) => ctx.call("window.screen.pressKey", [key], { dialog: true });

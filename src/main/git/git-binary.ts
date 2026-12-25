@@ -53,7 +53,9 @@ function bundledRoot(): string | undefined {
 function bundledExecutable(): string | undefined {
     const root = bundledRoot();
     if (!root) return undefined;
-    return path.join(root, isWindows ? "cmd" : "bin", isWindows ? "git.exe" : "git");
+    // Not `cmd\git.exe`: that wrapper starts this program as a second process (about 50 ms for each command). This program adds
+    // `usr\bin` (sh, ssh) to PATH itself; `bundledEnvironment` adds the rest.
+    return isWindows ? path.join(root, "ucrt64", "bin", "git.exe") : path.join(root, "bin", "git");
 }
 
 function parseVersion(output: string): GitVersion | undefined {

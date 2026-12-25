@@ -1,28 +1,9 @@
 import { test } from '../../../lib/context.mjs';
 import { open } from '../../helpers/pilot-helpers.mjs';
 import { closePage } from '../helpers.mjs';
+import { cell, editCell, save } from "./helpers.mjs";
 
 const ROOT = 'us-2464-live-rows';
-const cell = (row, key) => `[data-type="data-cell"][data-row="${row}"][data-column-key="${key}"]`;
-
-/** Click a cell, F2, select all, type, Enter. */
-async function editCell(ctx, selector, value) {
-    const screen = ctx.app.window.screen;
-    await screen.click(selector);
-    await screen.pressKey('F2');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'visible' });
-    await screen.pressKey('Control+a');
-    for (const character of value) await screen.pressKey(character);
-    await screen.pressKey('Enter');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'detached' });
-}
-
-async function save(ctx, page) {
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === true);
-    await ctx.app.window.screen.pressKey('Control+s');
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === false);
-    return ctx.callText('fs.read', [page.filePath]);
-}
 
 const lines = text => text.split(/\r?\n/).filter(Boolean);
 const content = (ctx, id) => ctx.callText(`pages[${JSON.stringify(id)}].content`);

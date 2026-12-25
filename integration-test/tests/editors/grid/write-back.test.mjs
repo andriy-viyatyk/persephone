@@ -2,9 +2,9 @@ import { test } from '../../../lib/context.mjs';
 import { open } from '../../helpers/pilot-helpers.mjs';
 import { closePage } from '../helpers.mjs';
 import { encryptText } from '../../core/documents/helpers.mjs';
+import { cell, editCell, save, headerOn, switchTo, applyColumns } from "./helpers.mjs";
 
 const ROOT = 'us-2463-write-back';
-const cell = (row, key) => `[data-type="data-cell"][data-row="${row}"][data-column-key="${key}"]`;
 
 /** For pages that show no rows: `open` of pilot-helpers waits for rows. */
 async function openByName(ctx, file, content, editorId) {
@@ -13,53 +13,6 @@ async function openByName(ctx, file, content, editorId) {
     const page = await ctx.app.pages.openFile(filePath);
     await ctx.waitFor(c => c.app.pages[page.id].editor.id, value => value === editorId);
     return { id: page.id, filePath };
-}
-
-async function refusal(action) {
-    try { await action(); } catch (error) { return String(error.message); }
-    return 'not refused';
-}
-
-async function switchTo(ctx, id, editorId) {
-    await ctx.app.pages[id].editorSwitches.switchTo(editorId);
-    await ctx.waitFor(c => c.callText(`pages[${JSON.stringify(id)}].editor.id`), value => value === editorId);
-}
-
-/** Click a cell, F2, select all, type, Enter. */
-async function editCell(ctx, selector, value) {
-    const screen = ctx.app.window.screen;
-    await screen.click(selector);
-    await screen.pressKey('F2');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'visible' });
-    await screen.pressKey('Control+a');
-    for (const character of value) await screen.pressKey(character);
-    await screen.pressKey('Enter');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'detached' });
-}
-
-async function save(ctx, page) {
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === true);
-    await ctx.app.window.screen.pressKey('Control+s');
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === false);
-    return ctx.callText('fs.read', [page.filePath]);
-}
-
-async function headerOn(ctx, id) {
-    const screen = ctx.app.window.screen;
-    await screen.click('[data-name="grid-csv-options"]');
-    await screen.click('[data-name="csv-options-header"]');
-    await ctx.waitFor(c => c.app.pages[id].editor.csvWithColumns, value => value === true);
-    await screen.pressKey('Escape');
-    await screen.waitFor({ selector: '[data-name="csv-options"]', state: 'detached' });
-}
-
-/** Apply Edit Columns and put the keyboard back into the Grid, as a user does before Ctrl+S. */
-async function applyColumns(ctx, gridId) {
-    const screen = ctx.app.window.screen;
-    await screen.click('[data-name="columns-options-apply"]');
-    await screen.waitFor({ selector: '[data-name="columns-options"]', state: 'detached' });
-    await screen.click(`[data-name="grid-editor-${gridId}"] [data-type="data-cell"][data-row="0"]`, { nth: 0 });
-    await screen.pressKey('Escape'); // the click may open the cell editor, which keeps Ctrl+S to itself
 }
 
 const columns = (ctx, id) => ctx.app.pages[id].editor.columns;
@@ -233,9 +186,8 @@ export default [
                 deleteRows: () => editor.deleteRows(['0']),
                 deleteColumns: () => editor.deleteColumns(['a']),
             };
-            for (const [name, action] of Object.entries(actions)) {
-                const message = await refusal(action);
-                if (!message.includes('The grid is read-only')) problems.push(`${file} ${name}: ${message.slice(0, 120)}`);
+            for (const action of Object.values(actions)) {
+                await ctx.expect.rejects(action, { message: 'The grid is read-only' });
             }
             const after = await content(ctx, page.id);
             if (after !== text) problems.push(`${file} content: ${JSON.stringify(after.slice(0, 60))}`);
@@ -249,7 +201,7 @@ export default [
         ctx.expect(await ctx.app.pages[page.id].editor.rowCount).toBe(0);
         await ctx.waitFor(c => c.app.window.screen.evaluate(`() => document.querySelector('[data-page-id="${page.id}"] [data-name="grid-editor-root"]')?.innerText ?? ''`),
             text => text.includes('This JSON is a single value'));
-        ctx.expect(await refusal(() => ctx.app.pages[page.id].editor.addRows(1)) === 'not refused').toBe(false);
+        await ctx.expect.rejects(() => ctx.app.pages[page.id].editor.addRows(1));
         ctx.expect(await content(ctx, page.id)).toBe('5\n');
         ctx.expect(await ctx.app.pages[page.id].modified).toBe(false);
     }),

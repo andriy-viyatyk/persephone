@@ -1,4 +1,5 @@
 import path from "node:path";
+import { HTTPS_FIXTURE_URL } from "../../../lib/config.mjs";
 import { test } from "../../../lib/context.mjs";
 import { activatePage, closeBrowserPage, openBrowserPage } from "../helpers.mjs";
 
@@ -273,7 +274,7 @@ runtime.setActions([
         const openedIds = new Set();
         try {
             const extension = await create(ctx, state, "video-choice");
-            await writeScript(ctx, extension, 'window.__persephoneSiteRuntime.setActions([{ id: "videos", label: "Videos", run: () => ({ kind: "video", items: [{ label: "First", url: "https://127.0.0.1:17868/browser/site-extensions/trust.html?video=first" }, { label: "Chosen", url: "https://127.0.0.1:17868/browser/site-extensions/trust.html?video=chosen" }] }) }]);');
+            await writeScript(ctx, extension, `window.__persephoneSiteRuntime.setActions([{ id: "videos", label: "Videos", run: () => ({ kind: "video", items: [{ label: "First", url: "${HTTPS_FIXTURE_URL}/browser/site-extensions/trust.html?video=first" }, { label: "Chosen", url: "${HTTPS_FIXTURE_URL}/browser/site-extensions/trust.html?video=chosen" }] }) }]);`);
             page = await openFixture(ctx, "video-choice.html");
             await trust(ctx, page.id);
             await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.siteActions, (items) => items.length === 1);

@@ -1,13 +1,6 @@
 import { test } from "../../../lib/context.mjs";
-import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
-
-async function removeFixtureTrust(ctx, root) {
-    try {
-        await untrustBoard(ctx, root);
-    } catch {
-        // Cleanup must not hide the test result.
-    }
-}
+import { fixtureBoard, trustFixtureBoard } from "../../helpers/boards.mjs";
+import { removeFixtureTrust } from "./helpers.mjs";
 
 export default [
     test("capability discovery lists the fixture provider", async (ctx) => {

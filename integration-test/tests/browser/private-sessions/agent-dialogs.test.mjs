@@ -37,11 +37,6 @@ async function agentReply(path, args) {
 
 const leaked = (reply, secrets) => secrets.filter((secret) => reply.includes(secret));
 
-async function refusal(operation) {
-    try { await operation(); return ""; }
-    catch (error) { return String(error.message); }
-}
-
 /** A toast that names no page, sent the way the main process sends one. */
 async function notify(ctx, message) {
     const payload = JSON.stringify({ message, type: "warning", persistent: true });
@@ -186,8 +181,7 @@ async function checkPrivatePageMenu(ctx, url) {
         ctx.expect(leaked(listed, ["Inspect", url])).toEqual([]);
         ctx.expect(listed).toContain("private page");
         ctx.expect(await ctx.call("menus[0].items", undefined, DIALOG)).toEqual([]);
-        ctx.expect(await refusal(() => ctx.call("menus[0].click", ["inspect-element"], DIALOG)))
-            .toContain("private page");
+        await ctx.expect.rejects(() => ctx.call("menus[0].click", ["inspect-element"], DIALOG), { message: "private page" });
     } finally {
         await ctx.call("menus[0].close", [], DIALOG);
     }
@@ -212,11 +206,10 @@ export default [
                         ctx.expect(dialog).toContain("private page");
                         ctx.expect(leaked(await agentReply("dialogs[0].href"), [links.urlA])).toEqual([]);
                         ctx.expect(leaked(await agentReply("dialogs[0].linkTitle"), [FIXTURE_TITLE])).toEqual([]);
-                        ctx.expect(Boolean(await refusal(() => ctx.call("dialogs[0].click", ["Save"], DIALOG)))).toBe(true);
+                        await ctx.expect.rejects(() => ctx.call("dialogs[0].click", ["Save"], DIALOG));
 
                         await ctx.app.withOptions(DIALOG).pages.showPage(links.mdId);
-                        ctx.expect(await refusal(() => ctx.call("window.screen.snapshot", [], DIALOG)))
-                            .toContain("private page");
+                        await ctx.expect.rejects(() => ctx.call("window.screen.snapshot", [], DIALOG), { message: "private page" });
                         await ctx.call("dialogs[0].cancel", [], DIALOG);
                         await waitForDialogs(ctx, 0);
                         ctx.expect(await ctx.app.fs.read(file)).toBe(EMPTY_BOOKMARKS);
@@ -242,7 +235,7 @@ export default [
 
                     ctx.expect(leaked(await agentReply("pages.all"), secrets)).toEqual([]);
                     ctx.expect(leaked(await agentReply("dialogs[0]"), secrets)).toEqual([]);
-                    ctx.expect(Boolean(await refusal(() => ctx.call("dialogs[0].click", ["Don't Save"], DIALOG)))).toBe(true);
+                    await ctx.expect.rejects(() => ctx.call("dialogs[0].click", ["Don't Save"], DIALOG));
                     await ctx.call("dialogs[0].cancel", [], DIALOG);
                     await waitForDialogs(ctx, 0);
                     ctx.expect((await ctx.app.pages.all).some((page) => page.id === textId)).toBe(true);
@@ -270,7 +263,7 @@ export default [
                         ["return JSON.stringify(app.ui.alerts.list());"]), [marker])).toEqual([]);
                     ctx.expect(leaked(await agentReply("events.recent", [50]), [marker])).toEqual([]);
                     ctx.expect(list.map((alert) => alert.hidden)).toEqual([true]);
-                    ctx.expect(await refusal(() => ctx.call("window.screen.snapshot", []))).toContain("private page");
+                    await ctx.expect.rejects(() => ctx.call("window.screen.snapshot", []), { message: "private page" });
                     await ctx.call("ui.alerts.closeAll", []);
                     ctx.expect((await alertList(ctx)).length).toBe(1);
                     await ctx.call("ui.alerts.close", [list[0].key]);

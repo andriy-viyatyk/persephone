@@ -1,14 +1,14 @@
 import { test } from '../../../lib/context.mjs';
 import { closeOwnedPages } from '../../helpers/shell-helpers.mjs';
+import { cell } from "../grid/helpers.mjs";
+import { dismissAlerts } from "../helpers.mjs";
+import { BAD, breakLogViewLoad, repairLogViewLoad } from "./helpers.mjs";
 
 const ROOT = 'us-2462';
-/** A Log View line whose id cannot become a primitive: the load hook throws after it took the host. */
-const BAD = '{"type":"log.info","id":{"toString":0,"valueOf":0},"text":"boom"}\n';
 // Scoped to the page: a page broken by the unfixed code can leave hidden controls that an unscoped selector hits.
 const slot = id => `[data-name="page-slot"][data-page-id="${id}"]`;
 const segment = id => `${slot(id)} [data-name="page-editor-switch"] [role="radio"]`;
 const monaco = id => `${slot(id)} .monaco-editor-host-root .view-lines`;
-const cell = (row, key) => `[data-type="data-cell"][data-row="${row}"][data-column-key="${key}"]`;
 
 const failures = async ctx => (await ctx.app.ui.alerts.list())
     .filter(alert => alert.message.includes('Failed to switch editor')).length;
@@ -22,8 +22,13 @@ async function clickSwitch(ctx, id, editorId) {
 
 async function failSwitch(ctx, id, editorId) {
     const before = await failures(ctx);
-    await clickSwitch(ctx, id, editorId);
-    await ctx.waitFor(c => failures(c), count => count > before);
+    await breakLogViewLoad(ctx);
+    try {
+        await clickSwitch(ctx, id, editorId);
+        await ctx.waitFor(c => failures(c), count => count > before);
+    } finally {
+        await repairLogViewLoad(ctx);
+    }
 }
 
 const content = (ctx, id) => ctx.callText(`pages[${JSON.stringify(id)}].content`);
@@ -59,13 +64,6 @@ async function editCell(ctx, selector, value) {
     await type(ctx, value);
     await screen.pressKey('Enter');
     await screen.waitFor({ selector: '.avg-cell-editor', state: 'detached' });
-}
-
-/** A toast left on screen covers the toolbar's editor switch for the next test. */
-async function dismissAlerts(ctx) {
-    const close = `document.querySelectorAll('[role="alert"] [data-part="close"] button')`;
-    await ctx.waitFor(c => c.app.window.screen.evaluate(`() => { const buttons = ${close}; buttons.forEach(b => b.click()); return buttons.length; }`),
-        count => count === 0);
 }
 
 /** One test body; every page it tracks is closed afterwards. */
@@ -125,14 +123,7 @@ export default [
         await ctx.waitFor(c => c.app.pages[page.id].editor.rowCount, count => count === 2);
         await editCell(ctx, cell(0, 'text'), 'one');
         await waitForModified(ctx, page.id, true);
-        try {
-            await ctx.script(`const real = window.parseInt; window.__us2462Restore = () => { window.parseInt = real; };
-                window.parseInt = (value, radix) => { if (value === 'us2462-fail') throw new Error('us2462 forced failure');
-                return real(value, radix); }; return true;`);
-            await failSwitch(ctx, page.id, 'log-view');
-        } finally {
-            await ctx.script('window.__us2462Restore?.(); delete window.__us2462Restore; return true;');
-        }
+        await failSwitch(ctx, page.id, 'log-view');
         ctx.expect(await ctx.app.pages[page.id].editor.id).toBe('grid-jsonl');
         ctx.expect(await ctx.app.pages[page.id].modified).toBe(true);
         ctx.expect((await ctx.app.pages[page.id].editor.rows).map(row => row.text)).toEqual(['one', 'b']);

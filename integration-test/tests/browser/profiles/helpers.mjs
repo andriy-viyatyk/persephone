@@ -2,6 +2,7 @@
 import { createServer } from "node:http";
 import { closeOwnedPages } from "../../helpers/shell-helpers.mjs";
 import { startRecordingServer } from "../tor/fake-tor.mjs";
+import { mainScript } from "../../helpers/main-script.mjs";
 
 const SECTION = '[data-name="settings-section-browser-profiles"]';
 
@@ -42,13 +43,9 @@ export function clearProfileData(ctx, name) {
     return askProfile(ctx, name, `(buttons) => buttons.find((button) => button.textContent === "clear data")`, "Clear");
 }
 
-export async function mainScript(ctx, code) {
-    const result = await ctx.app.main.script.execute(code);
-    ctx.expect(result.isError ? result.text : "").toBe("");
-    return result.result;
-}
-
 /** Evaluate `js` in the app window. Used where `window.screen` is refused (a private page is visible). */
+export { mainScript };
+
 export function inApp(ctx, js) {
     return mainScript(ctx, `let target = electron.BrowserWindow.getAllWindows()[0];
         for (const window of electron.BrowserWindow.getAllWindows()) {

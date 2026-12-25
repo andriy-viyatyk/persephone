@@ -29,6 +29,7 @@ export interface TestContext {
     file(relative: string): string;
     /** Note a line in `tests.log` and the console, for context a later reader needs. */
     log(message: string): void;
+    /** `stepOf(error)` names the step that threw `error`; `step` moves on while a test's own `finally` runs. */
     _state: { step: string; error?: string; stepOf(error: unknown): string; ownedPages: Set<string>; sessionPages: Set<string>; attachments: DownloadAttachment[]; pagesUnderTest(): ReadonlySet<string> };
 }
 

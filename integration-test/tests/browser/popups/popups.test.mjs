@@ -137,12 +137,6 @@ async function cleanup(ctx, server, ...pages) {
     if (cleanupError) throw cleanupError;
 }
 
-async function captureError(operation) {
-    try { await operation(); }
-    catch (error) { return error; }
-    return undefined;
-}
-
 export default [
     test("lists live popups with opener metadata and tracks URL, title, loading, and close", async (ctx) => {
         const server = await startServer();
@@ -480,10 +474,8 @@ export default [
             page = await openBrowser(ctx, server, "id-errors-primary");
             otherPage = await openSeparateBrowser(ctx, server, "id-errors-foreign");
             const popup = await openPopup(ctx, page);
-            const unknown = await captureError(() => ctx.app.pages[page.id].editor.evaluate("document.title", { tabId: "unknown-us2055-popup" }));
-            ctx.expect(unknown?.message.includes("unknown-us2055-popup")).toBe(true);
-            const foreign = await captureError(() => ctx.app.pages[otherPage.id].evaluate("document.title", { tabId: popup.id }));
-            ctx.expect(foreign?.message.includes(popup.id)).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.pages[page.id].editor.evaluate("document.title", { tabId: "unknown-us2055-popup" }), { message: "unknown-us2055-popup" });
+            await ctx.expect.rejects(() => ctx.app.pages[otherPage.id].evaluate("document.title", { tabId: popup.id }), { message: popup.id });
 
             for (const [method, args] of [
                 ["closeTab", [popup.id]],
@@ -493,15 +485,12 @@ export default [
                 ["forward", [{ tabId: popup.id }]],
                 ["navigateAndWait", [`${server.url}/destination`, { tabId: popup.id }]],
             ]) {
-                const error = await captureError(() => page.node[method](...args));
-                ctx.expect(error).toBeTruthy();
+                await ctx.expect.rejects(() => page.node[method](...args));
             }
-            const activeOnly = await captureError(() => ctx.app.pages[page.id].editor.navigateAndWait(`${server.url}/destination`, { tabId: popup.id }));
-            ctx.expect(activeOnly?.message.includes("active tab only")).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.pages[page.id].editor.navigateAndWait(`${server.url}/destination`, { tabId: popup.id }), { message: "active tab only" });
             await ctx.app.pages[page.id].editor.closePopup(popup.id);
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.popups, (items) => items.length === 0)).toEqual([]);
-            const closed = await captureError(() => ctx.app.pages[page.id].editor.evaluate("document.title", { tabId: popup.id }));
-            ctx.expect(closed?.message.includes(popup.id)).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.pages[page.id].editor.evaluate("document.title", { tabId: popup.id }), { message: popup.id });
         } finally {
             await cleanup(ctx, server, otherPage, page);
         }
@@ -527,9 +516,7 @@ export default [
             page = await openBrowser(ctx, server, "beforeunload-refusal");
             const popup = await openPopup(ctx, page);
             await ctx.app.pages[page.id].editor.evaluate("window.onbeforeunload = () => 'Stay here'", { tabId: popup.id });
-            const error = await captureError(() => ctx.app.pages[page.id].editor.closePopup(popup.id));
-            ctx.expect(error).toBeTruthy();
-            ctx.expect(error.message).toContain("refused to close");
+            await ctx.expect.rejects(() => ctx.app.pages[page.id].editor.closePopup(popup.id), { message: "refused to close" });
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.popups, (items) => items.some((item) => item.id === popup.id))).toBeTruthy();
         } finally {
             await cleanup(ctx, server, page);

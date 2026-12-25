@@ -2,6 +2,7 @@ import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { bestEffort } from "../../helpers/cleanup.mjs";
 
 const BOARD = "flush/two-view-board";
 const SIDE = "board-secondary:side";
@@ -13,10 +14,6 @@ const text = (changes = {}, eol = "\n") =>
     SEED_LINES.map((line, index) => changes[index + 1] ?? line).join(eol) + eol;
 
 const pagePath = (id, member) => `pages[${JSON.stringify(id)}]${member ? `.${member}` : ""}`;
-
-async function bestEffort(action) {
-    try { await action(); } catch { /* Cleanup must not hide the test result. */ }
-}
 
 /** A document open in the fixture board, with its main view and its sidebar view loaded. */
 async function withViews(ctx, name, seed, run) {

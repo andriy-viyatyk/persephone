@@ -58,3 +58,50 @@ export async function closePublishedSample(ctx, handle) {
         try { await ctx.app.boards.unregisterBoard(handle.root); } catch { /* already unregistered or cleanup is partial */ }
     }
 }
+
+export { selectBoardSettings } from "../helpers/boards.mjs";
+
+export async function waitForDom(ctx, editor, expression, predicate) {
+    return ctx.waitFor(async () => {
+        try {
+            return await editor.evaluate(expression);
+        } catch {
+            return null;
+        }
+    }, predicate);
+}
+
+export async function waitForModel(ctx, id, member, predicate) {
+    return ctx.waitFor(
+        async (active) => {
+            try {
+                return await active.app.pages[id].editor.app[member];
+            } catch {
+                return null;
+            }
+        },
+        predicate,
+    );
+}
+
+export async function closeNewSettingsPages(ctx, before) {
+    try {
+        const after = await ctx.app.pages.all;
+        for (const page of after) {
+            if (page.editor === "settings-view" && !before.some((old) => old.id === page.id)) {
+                await ctx.app.pages.closePage(page.id);
+            }
+        }
+    } catch { /* Cleanup must not hide the test result. */ }
+}
+
+export async function readChannel(ctx, editor, open) {
+    return editor.evaluate(`async () => {
+        const channel = await window.persephone.service.openChannel(${JSON.stringify(open)});
+        return await new Promise(resolve => {
+            let message = null;
+            channel.onMessage(value => { message = value; });
+            channel.onClose(reason => resolve({ message, closed: true, closeCode: reason?.code ?? null }));
+        });
+    }`);
+}

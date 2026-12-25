@@ -2,23 +2,15 @@ import { test } from "../../../lib/context.mjs";
 import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { withUserClipboard } from "../../helpers/clipboard.mjs";
 import { installClipboardStandIn, removeClipboardStandIn } from "../../helpers/clipboard-stand-in.mjs";
+import { closePageQuietly as closePage } from "../../helpers/cleanup.mjs";
+import { createTextPage } from "../../helpers/shell-helpers.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
+export const alone = "clipboard";
+
 const FIXTURE_TEXT = "hello from the fixture";
 const EDITOR_SELECTOR = ".monaco-editor-host-root .monaco-editor";
-
-async function createTextPage(ctx, title, content) {
-    const page = await ctx.app.pages.addEditorPage("monaco", "plaintext", title, content);
-    await ctx.app.pages.showPage(page.id);
-    await ctx.waitFor("pages.activePage.id", (pageId) => pageId === page.id);
-    return page.id;
-}
-
-async function closePage(ctx, id) {
-    if (!id) return;
-    try { await ctx.app.pages.closePage(id); } catch { /* cleanup must not hide the test result */ }
-}
 
 // Inactive pages stay mounted, so every toolbar selector is scoped to the test page's slot.
 function inPage(pageId, name) {

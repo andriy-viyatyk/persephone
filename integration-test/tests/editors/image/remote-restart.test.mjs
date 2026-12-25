@@ -3,6 +3,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { test } from "../../../lib/context.mjs";
 import { closeOwnedPages } from "../../helpers/shell-helpers.mjs";
 import { chooseMenuItem, linkRow, openLinksPage, rightClick } from "../links/helpers.mjs";
+import { dismissAlerts } from "../helpers.mjs";
 
 // US-2575: an image page of a web address shows the cached copy when the address no longer loads after a restart.
 // The suite's HTTP fixtures cannot be switched off, so each test serves the image from its own server.
@@ -38,13 +39,6 @@ const shown = (ctx, pageId) => ctx.app.window.screen.evaluate(`() => {
 }`);
 const editorOf = (pageId) => `app.pages.findPage(${JSON.stringify(pageId)}).page.mainEditor`;
 const alerts = async (ctx) => (await ctx.app.ui.alerts.list()).map((alert) => alert.message);
-
-/** A toast left on screen stays for the next test. */
-async function dismissAlerts(ctx) {
-    const close = `document.querySelectorAll('[role="alert"] [data-part="close"] button')`;
-    await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => { const buttons = ${close}; buttons.forEach((b) => b.click()); return buttons.length; }`),
-        (count) => count === 0);
-}
 
 /** Open the server's image from a link collection, as a user does, and wait for its copy in the cache. */
 function scenario(title, folder, name, body, run) {

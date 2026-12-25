@@ -3,6 +3,7 @@ import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { inMain } from "../../helpers/main-script.mjs";
+import { bestEffort } from "../../helpers/cleanup.mjs";
 
 const BOARD = "flush/delay-board";
 const DOC = "boards/flush/doc.us2554";
@@ -10,10 +11,6 @@ const SEED = "seed text\n";
 const EDIT = "typed in the board";
 const DIALOG = { dialog: true };
 const LAUNCH = { requires: ["launch"] };
-
-async function bestEffort(action) {
-    try { await action(); } catch { /* Cleanup must not hide the test result. */ }
-}
 
 const pagePath = (id, member) => `pages[${JSON.stringify(id)}]${member ? `.${member}` : ""}`;
 

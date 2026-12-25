@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import JSZip from "jszip";
 import { test } from "../../../lib/context.mjs";
-import { clickTabMenuItem, openTabMenu, pressWindowShortcut, replacePageContent } from "../../helpers/shell-helpers.mjs";
+import { clickTabMenuItem, openTabMenu, pressWindowShortcut, replacePageContent, renameTab } from "../../helpers/shell-helpers.mjs";
 import {
     closeOwnedPages, content, dialogTitle, openBytes, pressSave, savedState, tabDeleted, withSaveDialogAnswer,
 } from "./helpers.mjs";
@@ -48,14 +48,6 @@ async function type(ctx, id, text) {
 async function goBack(ctx, id) {
     await ctx.app.pages.showPage(id);
     await pressWindowShortcut(ctx, "Alt+ArrowLeft");
-}
-
-async function renameTab(ctx, id, name) {
-    await openTabMenu(ctx, id);
-    await clickTabMenuItem(ctx, "rename");
-    await ctx.waitFor(dialogTitle, (title) => title === "Rename File", WAIT);
-    await ctx.call("window.screen.type", ['[data-name="input-dialog-input"] input', name], { dialog: true });
-    await ctx.call("dialogs[0].click", ["Rename"], { dialog: true });
 }
 
 async function saveAndWait(ctx, id, file, text) {

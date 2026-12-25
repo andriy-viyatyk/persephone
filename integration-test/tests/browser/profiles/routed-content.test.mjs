@@ -7,7 +7,7 @@ import {
 import { openBrowserPage } from "../helpers.mjs";
 import { clickSwitch } from "../../editors/switching/helpers.mjs";
 import { fixtureBoard, trustFixtureBoard, untrustBoard, waitForBoardDialog } from "../../helpers/boards.mjs";
-import { inApp, mainScript, settle, VISIBLE, withProfile, withServers } from "./helpers.mjs";
+import { inApp, settle, VISIBLE, withProfile, withServers } from "./helpers.mjs";
 
 const PROXIED = "http://route-test.invalid";
 const NOT_SHOWN = "Not shown: this content came from a Tor or proxied page";
@@ -356,9 +356,7 @@ export default [
                 await setContent(ctx, source, "US2599-ROUTED\n");
                 const viewer = await switchOption(ctx, source, isViewer);
                 await ctx.app.pages.showPage(source);
-                let refusal = "";
-                try { await ctx.app.pages[source].editorSwitches.switchTo(viewer); } catch (error) { refusal = String(error.message); }
-                ctx.expect(refusal).toContain("routed-page");
+                await ctx.expect.rejects(() => ctx.app.pages[source].editorSwitches.switchTo(viewer), { message: "routed-page" });
                 ctx.expect(await editorOf(ctx, source)).toBe("monaco");
                 ctx.expect(await dialogTitle(ctx)).toBe(null);
             });

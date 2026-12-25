@@ -16,27 +16,17 @@ import {
     explorerTreeRows,
     focusedButton,
     moveToTrashLabel,
-    openExplorerFixture,
+    rowLine,
+    waitForExplorerEntry,
 } from "../../helpers/sidebar-helpers.mjs";
 import { closePage } from "../helpers.mjs";
 import { withUserClipboard } from "../../helpers/clipboard.mjs";
+import { removeFixtureDirectory } from "../../helpers/cleanup.mjs";
+import { makeJunction, removeJunction } from "../../helpers/linked-items.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
-async function removeFixtureDirectory(ctx, folder) {
-    try {
-        await ctx.app.fs.removeDir(folder, true);
-    } catch {
-        // A missing fixture directory is already clean.
-    }
-}
-
-function rowLine(snapshot, name) {
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-    // Tile mode names a row by its full path, so a name right after a path separator also matches.
-    const pattern = new RegExp(`(?:treeitem "${escaped}"|generic "(?:[^"\\s]+ )?${escaped}"|"[^"]*[\\\\/]${escaped}")`, "u");
-    return snapshot.split("\n").find((entry) => pattern.test(entry) && /\bref=e\d+\b/u.test(entry));
-}
+export const alone = "clipboard";
 
 function rowRef(snapshot, name) {
     const ref = rowLine(snapshot, name)?.match(/\bref=(e\d+)\b/u)?.[1];
@@ -481,18 +471,27 @@ export default [
 
     test("a folder that cannot be read says so in the tree and on its page", async (ctx) => {
         const folder = "us-2471/denied-folder";
-        const lockedPath = ctx.fixture(`${folder}/locked`);
+        const target = ctx.fixture("us-2471/denied-target");   // outside the root, so no event reaches the watcher
+        const link = ctx.fixture(`${folder}/locked`);
         let fixture;
         let restore;
         try {
-            fixture = await openExplorerFixture(ctx, folder, {
-                "locked/secret.txt": "Secret.\n",
-                "open.txt": "Open.\n",
-            });
-            const pageId = fixture.pageId;
-            restore = await denyRead(lockedPath);
+            removeJunction(link);
+            await removeFixtureDirectory(ctx, target);
+            await nodeFs.mkdir(target, { recursive: true });
+            await nodeFs.writeFile(path.join(target, "secret.txt"), "Secret.\n");
+            // The junction is made before the page opens: a tree that is still reading a new entry can drop an expand.
+            await removeFixtureDirectory(ctx, ctx.fixture(folder));
+            await nodeFs.mkdir(ctx.fixture(folder), { recursive: true });
+            await nodeFs.writeFile(ctx.fixture(`${folder}/open.txt`), "Open.\n");
+            makeJunction(ctx, target, link);
+            const pageId = (await ctx.app.pages.openFile(ctx.fixture(folder))).id;
+            fixture = { pageId, pageRoot: ctx.handle(ctx.app.pages[pageId]) };
+            await ctx.waitFor((activeContext) => activeContext.app.pages[pageId].panels.explorer, Boolean);
+            await waitForExplorerEntry(ctx, pageId, "locked");
+            restore = await denyRead(target);
 
-            await fixture.pageRoot.panels.explorer.expand(lockedPath);
+            await fixture.pageRoot.panels.explorer.expand(link);
             await ctx.waitFor(() => elementShown(ctx, '[data-name="tree-provider-folder-retry"]'), Boolean,
                 { timeout: 10000, message: "the tree row of the denied folder offers Retry" });
 
@@ -505,19 +504,20 @@ export default [
 
             await restore();
             restore = undefined;
-            // Restoring the rights may refresh the page by itself, which takes the button away.
-            await ctx.app.window.screen.click('[data-name="folder-view-retry"]', { timeout: 1000 }).catch(() => undefined);
-            await ctx.waitFor(
-                (activeContext) => activeContext.app.pages[pageId].editor.items,
-                (items) => items.some((item) => item.title === "secret.txt"),
-            );
-            await ctx.app.window.screen.click('[data-name="tree-provider-folder-retry"]', { timeout: 1000 }).catch(() => undefined);
+            // The folder is a junction to outside the watched root: no file event, so only Retry brings the listing.
+            await ctx.app.window.screen.click('[data-name="folder-view-retry"]');
+            // The page itself, not `editor.items`, which lists the folder anew on every read.
+            await ctx.waitFor(() => elementText(ctx, '[data-type="category-view"]'), (text) => text?.includes("secret.txt"),
+                { message: "the folder page lists the folder after Retry" });
+            await ctx.app.window.screen.click('[data-name="tree-provider-folder-retry"]');
             await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("secret.txt"));
             await ctx.waitFor(() => elementShown(ctx, '[data-name="tree-provider-folder-retry"]'), (shown) => !shown);
         } finally {
             if (restore) await restore();
             await closePage(ctx, fixture?.pageId);
+            removeJunction(link);   // before any recursive delete
             await removeFixtureDirectory(ctx, ctx.fixture(folder));
+            await removeFixtureDirectory(ctx, target);
         }
     }),
 

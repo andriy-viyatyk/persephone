@@ -1,6 +1,6 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { closeOwnedPages, openTabMenu, clickTabMenuItem } from "../../helpers/shell-helpers.mjs";
+import { closeOwnedPages, openTabMenu, clickTabMenuItem, dialogTitle, waitDialog } from "../../helpers/shell-helpers.mjs";
 import { profileFolder } from "../../helpers/profile-scan.mjs";
 
 export { closeOwnedPages };
@@ -208,15 +208,7 @@ export async function pressSave(ctx, id) {
     await ctx.call("window.screen.pressKey", ["Control+S"], { dialog: true });
 }
 
-/** The title of the open dialog, or null. */
-export async function dialogTitle(ctx) {
-    try { return await ctx.callText("dialogs[0].title", undefined, { dialog: true }); }
-    catch { return null; }
-}
-
-export const waitDialog = (ctx, title) => ctx.waitFor(
-    dialogTitle, (value) => value === title, { ...DIALOG_WAIT, message: `Expected the "${title}" dialog.` },
-);
+export { dialogTitle, waitDialog };
 
 export const click = (ctx, button) => ctx.call("dialogs[0].click", [button], { dialog: true });
 

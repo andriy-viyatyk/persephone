@@ -1,8 +1,10 @@
 import path from "node:path";
+import { MNEME_PORT } from "../../../lib/config.mjs";
 import { test } from "../../../lib/context.mjs";
 import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { samePath } from "../../helpers/path-comparison.mjs";
 import { closePage } from "../../editors/helpers.mjs";
+import { bestEffort } from "../../helpers/cleanup.mjs";
 
 // No character of this name fits in Latin-1, so `btoa` alone cannot encode a path that holds it.
 const U = "Тест Ω 漢字";
@@ -10,14 +12,9 @@ const E = "café";
 const BOARD_FILES = ["app.js", "board-base.css", "board-manifest.json", "index.html"];
 const TOOLSET_NAME = "PathLinkProbe";
 const CONFIG_PAGE_ID = "mneme-config-page";
-const MNEME_PORT = 17700;
 
 const oldLink = (scheme, value, encoding = "latin1") =>
     `${scheme}://${Buffer.from(JSON.stringify(value), encoding).toString("base64")}`;
-
-async function bestEffort(run) {
-    try { await run(); } catch { /* cleanup must not hide the test failure */ }
-}
 
 /** Run a case in its own folder, then close its pages and restore the recent list and settings. */
 async function withCase(ctx, name, run) {

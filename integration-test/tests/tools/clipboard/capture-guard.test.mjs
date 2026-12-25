@@ -7,6 +7,8 @@ import { withUserClipboard, writeClipboardText } from "../../helpers/clipboard.m
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
+export const alone = "clipboard";
+
 // The clipboard helper keeps the OS clipboard content in the main process of the test app and writes it back.
 // The content is never returned to the test, and failure messages carry booleans only.
 

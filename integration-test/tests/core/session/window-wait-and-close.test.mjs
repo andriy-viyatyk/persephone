@@ -115,10 +115,7 @@ export default [
                 contents.forcefullyCrashRenderer();
                 await gone;
                 return data.index;`);
-            let message = "";
-            try { await ctx.call(`windows[${index}].pages.all`, undefined, { timeout: 10000 }); }
-            catch (error) { message = String(error.message ?? error); }
-            ctx.expect(message).toContain("renderer is gone");
+            await ctx.expect.rejects(() => ctx.call(`windows[${index}].pages.all`, undefined, { timeout: 10000 }), { message: "renderer is gone" });
         } finally {
             try {
                 await inMain(ctx, `openWindows.findWindowDataByIndex(${JSON.stringify(index)})?.window?.close(); return true;`);

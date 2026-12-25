@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { test } from "../../../lib/context.mjs";
 import { closePages, pagePath } from "./helpers.mjs";
+import { dialogTitle } from "../../helpers/shell-helpers.mjs";
 
 // US-2545: the script panel never runs an old copy of a library script and never overwrites a newer file without a question.
 
@@ -64,11 +65,6 @@ const waitDirty = (ctx, id, expected) => ctx.waitFor(
     (active) => dirty(active, id), (value) => value === expected,
     { ...WAIT, message: `Expected scriptDirty to be ${expected}.` },
 );
-
-async function dialogTitle(ctx) {
-    try { return await ctx.callText("dialogs[0].title", undefined, { dialog: true }); }
-    catch { return null; }
-}
 
 /** Run the panel's script and wait for its result on the source page. */
 async function runPanel(ctx, id, opened, expected) {

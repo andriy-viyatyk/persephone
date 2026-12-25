@@ -188,19 +188,13 @@ export default [
             ctx.expect(missing.count).toBe(0);
 
             for (const invalid of ["", "  ", "bad/name", "x".repeat(65)]) {
-                let failure;
-                try { await ctx.set("windows[0].name", invalid); } catch (error) { failure = error; }
-                ctx.expect(Boolean(failure)).toBe(true);
+                await ctx.expect.rejects(() => ctx.set("windows[0].name", invalid));
             }
 
             created = await ctx.call("windows.createTestWindow", []);
             await ctx.set(`windows[${created.index}].name`, duplicateName);
-            let duplicateFailure;
-            try { await ctx.set(`windows[${created.index}].name`, firstName.toUpperCase()); } catch (error) { duplicateFailure = error; }
-            ctx.expect(duplicateFailure.message).toContain("already in use");
-            let malformedFailure;
-            try { await ctx.call("windows.selectTestWindow", ["name:bad/name"]); } catch (error) { malformedFailure = error; }
-            ctx.expect(malformedFailure.message).toContain("Window name");
+            await ctx.expect.rejects(() => ctx.set(`windows[${created.index}].name`, firstName.toUpperCase()), { message: "already in use" });
+            await ctx.expect.rejects(() => ctx.call("windows.selectTestWindow", ["name:bad/name"]), { message: "Window name" });
         } finally {
             await ctx.set("windows[0].name", null);
             if (created) {
@@ -240,9 +234,7 @@ export default [
             await ctx.app.boards.openBoardWindow(root);
             const current = await ctx.waitFor("windows", (summary) => summary.open.some((index) => !priorOpen.has(index)));
             boardWindowIndex = current.open.find((index) => !priorOpen.has(index));
-            let failure;
-            try { await ctx.set(`windows[${boardWindowIndex}].name`, "us2189-board"); } catch (error) { failure = error; }
-            ctx.expect(failure.message).toContain("normal window");
+            await ctx.expect.rejects(() => ctx.set(`windows[${boardWindowIndex}].name`, "us2189-board"), { message: "normal window" });
         } finally {
             if (boardWindowIndex !== undefined) {
                 try { await ctx.call(`windows[${boardWindowIndex}].window.close`, []); } catch { /* Already closed. */ }
@@ -253,25 +245,15 @@ export default [
     }),
 
     test("method calls require an argument array and assertion helpers cover comparisons", async (ctx) => {
-        let failure;
-        try { await ctx.call("ui.alerts.list"); } catch (error) { failure = error; }
-        ctx.expect(failure).toBeTruthy();
-        ctx.expect(failure.message).toContain('ctx.call("ui.alerts.list", [])');
+        await ctx.expect.rejects(() => ctx.call("ui.alerts.list"), { message: 'ctx.call("ui.alerts.list", [])' });
         ctx.expect(5).toBeGreaterThan(4);
         ctx.expect(5).toBeLessThanOrEqual(5);
         ctx.expect("US-2125").toMatch(/^US-\d+$/);
     }),
 
     test("a bounded automation wait returns a timeout error", async (ctx) => {
-        let failure;
-        try {
-            await ctx.app.window.screen.waitFor({ selector: "[data-us2032-never-present]", timeout: 150 });
-        } catch (error) {
-            failure = error;
-        }
-
-        ctx.expect(Boolean(failure)).toBe(true);
-        ctx.expect(/timed?\s*out|timeout/i.test(failure.message)).toBe(true);
+        await ctx.expect.rejects(() => ctx.app.window.screen.waitFor({ selector: "[data-us2032-never-present]", timeout: 150 }),
+            { message: /timed?\s*out|timeout/i });
     }),
 
     test("waitFor retries read errors only when opted in and reports the last read error", async (ctx) => {
@@ -285,23 +267,16 @@ export default [
         ctx.expect(reads).toBe(2);
 
         let defaultReads = 0;
-        let defaultError;
-        try {
-            await ctx.waitFor(() => { defaultReads += 1; throw new Error("immediate read failure"); }, () => true);
-        } catch (error) { defaultError = error; }
-        ctx.expect(defaultError.message).toContain("immediate read failure");
+        await ctx.expect.rejects(() => ctx.waitFor(() => { defaultReads += 1; throw new Error("immediate read failure"); }, () => true),
+            { message: "immediate read failure" });
         ctx.expect(defaultReads).toBe(1);
 
-        let predicateError;
-        try { await ctx.waitFor(() => "value", () => { throw new Error("predicate failure"); }, { retryErrors: true }); }
-        catch (error) { predicateError = error; }
-        ctx.expect(predicateError.message).toContain("predicate failure");
+        await ctx.expect.rejects(() => ctx.waitFor(() => "value", () => { throw new Error("predicate failure"); }, { retryErrors: true }),
+            { message: "predicate failure" });
 
-        let timeoutError;
-        try {
-            await ctx.waitFor(() => { throw new Error("last read failure"); }, () => false, { retryErrors: true, timeout: 100 });
-        } catch (error) { timeoutError = error; }
-        ctx.expect(timeoutError.message).toContain("Last error:");
+        const timeoutError = await ctx.expect.rejects(
+            () => ctx.waitFor(() => { throw new Error("last read failure"); }, () => false, { retryErrors: true, timeout: 100 }),
+            { message: "Last error:" });
         ctx.expect(timeoutError.message).toContain("last read failure");
 
         const page = await openBrowserPage(ctx, fixturePage(ctx, "page-models", "page-model.html"));
@@ -309,12 +284,10 @@ export default [
         try {
             await page.editor.evaluate(`() => localStorage.setItem("redaction", ${JSON.stringify(secret)})`);
             await ctx.call(`pages[${JSON.stringify(page.id)}].editor.storageState`, []);
-            let redactedTimeout;
-            try {
-                await ctx.waitFor(() => { throw new Error(secret); }, () => false, { retryErrors: true, timeout: 100 });
-            } catch (error) { redactedTimeout = error; }
+            const redactedTimeout = await ctx.expect.rejects(
+                () => ctx.waitFor(() => { throw new Error(secret); }, () => false, { retryErrors: true, timeout: 100 }),
+                { message: "[redacted]" });
             ctx.expect(redactedTimeout.message).not.toContain(secret);
-            ctx.expect(redactedTimeout.message).toContain("[redacted]");
         } finally { await closeBrowserPage(ctx, page); }
     }),
 

@@ -311,7 +311,7 @@ const platformChecks = {
     "src/main/board/board-process-environment.ts": { max: 1, reason: "Board data root is under LOCALAPPDATA on Windows (existing installs) and userData/board-data on Linux." },
     "src/main/windows/window-platform-policy.ts": { max: 3, reason: "The policy table itself: Linux compositors restrict window positioning and ready-to-show." },
     "src/main/app/main-setup.ts": { max: 1, reason: "window-all-closed quits except on macOS (Electron convention)." },
-    "src/main/git/git-binary.ts": { max: 11, reason: "One owner of the bundled Git layout: cmd/git.exe plus MSYS ucrt64 PATH on Windows, bin/git plus GIT_CONFIG_SYSTEM / GIT_TEMPLATE_DIR on Linux, x64 win32 or linux bundles only." },
+    "src/main/git/git-binary.ts": { max: 10, reason: "One owner of the bundled Git layout: ucrt64/bin/git.exe with the MSYS PATH on Windows, bin/git plus GIT_CONFIG_SYSTEM / GIT_TEMPLATE_DIR on Linux, x64 win32 or linux bundles only." },
     "src/renderer/api/settings/external-executable-settings.ts": { max: 1, reason: "The renderer's platform-keyed text table for the Tor, VLC and terminal settings (platformKey): the one ternary for them (US-2385)." },
     "src/renderer/editors/board/board-shortcut.ts": { max: 1, reason: "Linux uses a custom save dialog (linux-board-shortcut-options.ts) because .desktop files need a name and location choice; Windows uses the native save dialog." },
     "src/renderer/editors/browser/BrowserEditor.ts": { max: 1, reason: "Windows needs a configured tor.exe (existence check); Linux resolves Tor from PATH." },

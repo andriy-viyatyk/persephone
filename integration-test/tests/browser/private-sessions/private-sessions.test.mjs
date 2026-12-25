@@ -84,9 +84,7 @@ export default [
                 ctx.expect(await agentTabs()).toBe(1);
                 const userPage = await newBrowserPage(before);
                 // The new page is the user's: an agent may not read it.
-                let refused = false;
-                try { await ctx.app.pages[userPage].editor.tabs; } catch { refused = true; }
-                ctx.expect(refused).toBe(true);
+                await ctx.expect.rejects(() => ctx.app.pages[userPage].editor.tabs);
 
                 await userOpen(urlB);
                 const sessions = await ctx.waitFor(() => mainScript(ctx, `const guests = electron.webContents

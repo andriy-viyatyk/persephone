@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { access, constants, cp, lstat, mkdir, readFile, rm, stat } from "node:fs/promises";
+import { access, constants, cp, lstat, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import net from "node:net";
 import os from "node:os";
@@ -7,9 +7,10 @@ import electronPath from "electron";
 import { isLinux, isWindows } from "../../src/shared/platform.ts";
 import { profileSocketName } from "../../src/shared/profile-socket.ts";
 import { describeDevServer, findRunningDevServer } from "../../scripts/lib/dev-build-guard.mjs";
+import { buildTestInstanceOptions, CHROMIUM_SWITCHES } from "../../src/ipc/test-host-protocol.ts";
 import {
-    DEV_MAIN_PATH, DEV_MARKER_PATH, FIXTURE_ROOT, MCP_URL, PROFILE_ROOT, REPOSITORY_ROOT,
-    RUNNER_ROOT, SEED_ROOT, TEST_PORTS, HTTP_FIXTURE_PORT, HTTPS_FIXTURE_PORT, PROD_BUILD_BLOCKED_MESSAGE, RESTART_DEV_NOTICE,
+    createWorker, DEV_MAIN_PATH, DEV_MARKER_PATH, FIXTURE_ROOT, mcpUrl, REPOSITORY_ROOT,
+    RUNNER_ROOT, SEED_ROOT, PROD_BUILD_BLOCKED_MESSAGE, RESTART_DEV_NOTICE,
 } from "./config.mjs";
 import { McpClient, raceTimeout } from "./client.mjs";
 
@@ -25,7 +26,7 @@ function listenProbe(port) {
     });
 }
 
-export async function assertPortsFree(ports = TEST_PORTS) {
+export async function assertPortsFree(ports) {
     for (const port of ports) {
         try {
             await listenProbe(port);
@@ -35,24 +36,28 @@ export async function assertPortsFree(ports = TEST_PORTS) {
     }
 }
 
-export const APP_PORTS = Object.freeze(TEST_PORTS.filter((port) => port !== HTTP_FIXTURE_PORT && port !== HTTPS_FIXTURE_PORT));
+/** The ports that a worker's app listens on: all of the worker's ports without those of its fixture server. */
+export function appPorts(worker) {
+    const { mcp, video, mneme, tor } = worker.ports;
+    return [mcp, video, mneme, tor];
+}
 
-function probePipe(pipePath, timeout) {
+function probePipe(pipePath, timeout, profileName, profileRoot) {
     return new Promise((resolve, reject) => {
         const socket = net.createConnection(pipePath);
         const timer = setTimeout(() => {
             socket.destroy();
-            reject(new Error(`The uitest profile endpoint probe timed out: ${pipePath}`));
+            reject(new Error(`The ${profileName} profile endpoint probe timed out: ${pipePath}`));
         }, timeout);
         socket.once("connect", () => {
             clearTimeout(timer);
             socket.end();
-            reject(new Error(`An existing uitest instance owns the profile. Close it before resetting ${PROFILE_ROOT}.`));
+            reject(new Error(`An existing ${profileName} instance owns the profile. Close it before resetting ${profileRoot}.`));
         });
         socket.once("error", (error) => {
             clearTimeout(timer);
             if (error.code === "ENOENT" || error.code === "ECONNREFUSED") resolve();
-            else reject(new Error(`Could not safely probe the uitest profile endpoint: ${error.message}`));
+            else reject(new Error(`Could not safely probe the ${profileName} profile endpoint: ${error.message}`));
         });
     });
 }
@@ -152,10 +157,11 @@ export async function buildProduction({ signal } = {}) {
     }
 }
 
-/** `ports`: what must be free before the reset. A between-modules reset passes the app ports only,
- *  because the runner's own fixture HTTP server is still listening. */
-export async function prepareProfile(timeouts, { ports = TEST_PORTS } = {}) {
-    const resolved = path.resolve(PROFILE_ROOT);
+/** Reset the worker's profile. `ports`: what must be free before the reset. A between-modules reset passes the app
+ *  ports only, because the runner's own fixture HTTP server is still listening. */
+export async function prepareProfile(timeouts, { worker, ports = Object.values(worker.ports) }) {
+    const { profileName } = worker;
+    const resolved = path.resolve(worker.profileRoot);
     if (!resolved.startsWith(`${RUNNER_ROOT}${path.sep}`)) throw new Error("Resolved test profile escaped integration-test.");
     try {
         const info = await lstat(resolved);
@@ -165,18 +171,27 @@ export async function prepareProfile(timeouts, { ports = TEST_PORTS } = {}) {
     }
     await assertPortsFree(ports);
     if (isWindows) {
-        const pipePath = `\\\\.\\pipe\\persephone-${os.userInfo().username}-uitest`;
-        await probePipe(pipePath, timeouts.devProbe);
+        const pipePath = `\\\\.\\pipe\\persephone-${os.userInfo().username}-${profileName}`;
+        await probePipe(pipePath, timeouts.devProbe, profileName, resolved);
     } else if (isLinux) {
         const runtimeDirectory = process.env.XDG_RUNTIME_DIR;
         if (!runtimeDirectory?.trim()) throw new Error("XDG_RUNTIME_DIR must be set to a non-empty directory before resetting the integration test profile.");
-        await probePipe(path.join(runtimeDirectory, profileSocketName("uitest")), timeouts.devProbe);
+        await probePipe(path.join(runtimeDirectory, profileSocketName(profileName)), timeouts.devProbe, profileName, resolved);
     }
     await rm(resolved, { recursive: true, force: true });
     await cp(SEED_ROOT, resolved, { recursive: true });
+    await writeWorkerPorts(resolved, worker);
     await mkdir(path.join(resolved, "work"), { recursive: true });
     await refreshFixtures(resolved);
     return resolved;
+}
+
+/** The seed names the ports of worker 1; the copy gets the ports of its worker. */
+async function writeWorkerPorts(profilePath, { ports }) {
+    const file = path.join(profilePath, "data", "appSettings.json");
+    const settings = JSON.parse(await readFile(file, "utf8"));
+    Object.assign(settings, { "mcp.port": ports.mcp, "video-stream.port": ports.video, "mneme.port": ports.mneme, "tor.socks-port": ports.tor });
+    await writeFile(file, `${JSON.stringify(settings, null, 2)}\n`, "utf8");
 }
 
 export async function refreshFixtures(profilePath) {
@@ -191,93 +206,39 @@ function waitForExit(child, timeout) {
         `Timed out waiting for owned Electron child ${child.pid} to exit.`);
 }
 
-export function createLauncher({ profilePath, timeouts, target = "dev", appPath }) {
-    let child = null;
-    let client = null;
-    let childState = null;
-
-    function targetCommand(args = []) {
-        if (target === "exe" && !isWindows && !isLinux) throw new Error(`Packaged integration runs are not supported on ${process.platform}.`);
-        const executable = target === "exe" ? appPath : electronPath;
-        const profileArgs = ["--profile", "uitest", "--profile-dir", profilePath];
-        const appArgs = target === "exe" ? profileArgs : [".", ...profileArgs];
-        return { executable, args: [...appArgs, ...args] };
-    }
-
-    async function start() {
-        if (child) throw new Error("The owned integration-test app is already running.");
-        await assertPortsFree(APP_PORTS);
-        const mcpClient = new McpClient(MCP_URL, timeouts);
-        const { executable, args } = targetCommand();
-        const launched = spawn(executable, args, {
-            cwd: REPOSITORY_ROOT,
-            stdio: "ignore",
-            windowsHide: false,
-            // Own process group: --keep-open must outlive the runner (and npm). The runner still
-            // stops this child itself on a normal exit and on SIGINT/SIGTERM.
-            detached: true,
-        });
-        const state = { exited: null };
-        let resolveExit;
-        state.exitPromise = new Promise((resolve) => { resolveExit = resolve; });
-        let spawnError = null;
-        launched.once("error", (error) => { spawnError = error; state.exited = error.message; resolveExit(state.exited); });
-        launched.once("exit", (code, signal) => { state.exited = `code ${code ?? "null"}, signal ${signal ?? "none"}`; resolveExit(state.exited); });
-        child = launched;
-        childState = state;
-        try {
-            await new Promise((resolve, reject) => {
-                if (spawnError) reject(spawnError);
-                else launched.once("spawn", resolve);
-                launched.once("error", reject);
-            });
-            client = await mcpClient.connect({ deadline: Date.now() + timeouts.startup, childState: state });
-            return client;
-        } catch (error) {
-            await mcpClient.close();
-            if (child && state.exited === null) await stop();
-            throw error;
-        }
-    }
-
-    async function launchSecondInstance(args = []) {
-        if (!Array.isArray(args) || args.some((argument) => typeof argument !== "string")) {
-            throw new TypeError("launchSecondInstance(args) requires an array of strings.");
-        }
-        if (args.some((argument) => argument === "--profile" || argument === "--profile-dir" || argument.startsWith("--profile=") || argument.startsWith("--profile-dir="))) {
-            throw new Error("launchSecondInstance does not allow profile override flags.");
-        }
-        for (const argument of args) {
-            const looksLikePath = path.isAbsolute(argument) || argument.startsWith(".") || argument.includes("/") || argument.includes("\\");
-            if (!looksLikePath) continue;
-            try { await stat(argument); }
-            catch { throw new Error(`Second-instance path does not exist: ${argument}`); }
-        }
-        const command = targetCommand(args);
-        const launched = spawn(command.executable, command.args, { cwd: REPOSITORY_ROOT, stdio: "ignore", windowsHide: true });
-        let spawned = false;
-        try {
-            await new Promise((resolve, reject) => {
-                launched.once("spawn", () => { spawned = true; resolve(); });
-                launched.once("error", reject);
-            });
-            const result = await waitForExit(launched, timeouts.secondInstance);
-            if (result.signal) throw new Error(`Second instance exited from signal ${result.signal}.`);
-            if (!Number.isInteger(result.code)) throw new Error("Second instance did not return an exit code.");
-            return result.code;
-        } catch (error) {
-            if (spawned && launched.exitCode === null && launched.signalCode === null) {
-                launched.kill();
-                await raceTimeout(waitForExit(launched, timeouts.shutdown), timeouts.shutdown, "Timed out cleaning up the second instance child.").catch(() => {});
-            }
-            throw error;
-        }
-    }
+/**
+ * Start the app that `--open` leaves running: a test instance with the arguments of an owned run (`TestLauncher`),
+ * on the port of worker 1, which `--attach` and `test:ui:call` use. `writeRecord` saves the keep-open record; any failure before
+ * that ends stops the app.
+ */
+export async function startRetainedApp({ timeouts, target = "dev", appPath, profilePath, env, writeRecord, isInterrupted }) {
+    const worker = createWorker(1);
+    const url = mcpUrl(worker);
+    await assertPortsFree(appPorts(worker));
+    const executable = target === "exe" ? appPath : electronPath;
+    const args = [
+        ...(target === "exe" ? [] : [DEV_MAIN_PATH]),
+        "--profile", worker.profileName, "--profile-dir", profilePath,
+        ...buildTestInstanceOptions({ port: worker.ports.mcp }),
+        ...CHROMIUM_SWITCHES,
+    ];
+    const child = spawn(executable, args, {
+        cwd: REPOSITORY_ROOT,
+        env,
+        stdio: "ignore",
+        windowsHide: false,
+        // Own process group: the app must outlive the runner (and npm).
+        detached: true,
+    });
+    const state = { exited: null };
+    let resolveExit;
+    state.exitPromise = new Promise((resolve) => { resolveExit = resolve; });
+    child.once("error", (error) => { state.exited = error.message; resolveExit(state.exited); });
+    child.once("exit", (code, signal) => { state.exited = `code ${code ?? "null"}, signal ${signal ?? "none"}`; resolveExit(state.exited); });
+    const client = new McpClient(url, timeouts);
 
     async function stop() {
-        if (!child) return;
-        const owned = child;
-        if (client?.healthy) {
+        if (client.client) {
             try {
                 await client.call("window.close", [], { timeout: Math.min(timeouts.shutdown, timeouts.request) });
             } catch {
@@ -285,36 +246,28 @@ export function createLauncher({ profilePath, timeouts, target = "dev", appPath 
             }
         }
         try {
-            await waitForExit(owned, timeouts.shutdown);
+            await waitForExit(child, timeouts.shutdown);
         } catch {
-            owned.kill();
-            await waitForExit(owned, timeouts.shutdown);
+            child.kill();
+            await waitForExit(child, timeouts.shutdown);
         }
-        await client?.close();
-        client = null;
-        child = null;
-        childState = null;
+        await client.close();
     }
 
-    async function restart() {
-        await stop();
-        return start();
+    try {
+        await new Promise((resolve, reject) => {
+            child.once("spawn", resolve);
+            child.once("error", reject);
+        });
+        await client.connect({ deadline: Date.now() + timeouts.startup, childState: state });
+        if (isInterrupted()) throw new Error("Open run interrupted.");
+        await writeRecord({ pid: child.pid, url, profileDir: path.resolve(profilePath), startedAt: new Date().toISOString() });
+    } catch (error) {
+        if (child.pid && state.exited === null) await stop();
+        await client.close();
+        throw error;
     }
-
-    function detach() {
-        if (child) child.unref();
-        return { url: MCP_URL, pid: child?.pid };
-    }
-
-    function healthy() {
-        return Boolean(child && childState?.exited === null && client?.healthy);
-    }
-
-    async function reconnect() {
-        if (!child || childState?.exited) throw new Error("The owned app is not running.");
-        client = await new McpClient(MCP_URL, timeouts).connect({ deadline: Date.now() + timeouts.startup, childState });
-        return client;
-    }
-
-    return { start, stop, restart, detach, healthy, reconnect, launchSecondInstance, get client() { return client; }, get child() { return child; } };
+    child.unref();
+    await client.close();
+    return { url, pid: child.pid };
 }

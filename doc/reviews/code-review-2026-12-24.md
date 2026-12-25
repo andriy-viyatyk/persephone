@@ -7,7 +7,8 @@
 > [EPIC-278](../epics/EPIC-278.md), 1.6 in [EPIC-279](../epics/EPIC-279.md), 1.7 in [EPIC-280](../epics/EPIC-280.md), 1.8 in
 > [EPIC-281](../epics/EPIC-281.md), 1.9 in [EPIC-282](../epics/EPIC-282.md), 1.10 in
 > [EPIC-283](../epics/EPIC-283.md), 1.11 in [EPIC-284](../epics/EPIC-284.md) and 1.12 in
-> [EPIC-285](../epics/EPIC-285.md): Phase 1 is complete. From Phase 2: 2.1 in [EPIC-286](../epics/EPIC-286.md).
+> [EPIC-285](../epics/EPIC-285.md): Phase 1 is complete. From Phase 2: 2.1 in [EPIC-286](../epics/EPIC-286.md) and
+> 2.2 in [EPIC-287](../epics/EPIC-287.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -150,7 +151,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
 
 - **2.1 Documents for agents: done** in [EPIC-286](../epics/EPIC-286.md): NAV2-1, NAV2-3, NAV2-4, NAT-7, BRD-5, with the key-files rows that report 11 names. NAV2-2, NAV2-6 to NAV2-8, the rest of NAV2-5
   and the other small items of that report are in the backlog.
-- **2.2 A shorter UI test run:** AUT2-1 to AUT2-3. Worth doing before the next full run.
+- **2.2 A shorter UI test run: done** in [EPIC-287](../epics/EPIC-287.md): AUT2-1 to AUT2-3, with AUT-10, AUT-11, the tests that accept two behaviors and one cause of slow Git commands. AUT2-5 (old
+  reports), AUT-3, AUT-4 and AUT-8 are in the backlog. The full run with two workers has not been timed yet.
 - **2.3 File encryption with its own salt:** UI2-B5, a new version `ENC-v002` that still reads `v001`.
 
 ### 5.4 What I would not do now
@@ -396,7 +398,7 @@ in the order of section 5.
 | [CAT2-4](code-review-2026-12-24/03-catalogs-tools.md) | P1 | S | A catalog checkout step that prepares, then applies - **done (EPIC-282)** |
 | [CORE2-1](code-review-2026-12-24/04-renderer-core.md) | P1 | S | One place that changes the source of a text document - **done (EPIC-270)** |
 | [BRW2-1](code-review-2026-12-24/05-browser.md) | P1 | M | One record for what a page inherits: privacy and route - **done (EPIC-278)** |
-| [AUT2-1](code-review-2026-12-24/06-automation-testing.md) | P1 | M | Make the suite shorter |
+| [AUT2-1](code-review-2026-12-24/06-automation-testing.md) | P1 | M | Make the suite shorter - **done (EPIC-287)** |
 | [SCR2-1](code-review-2026-12-24/07-scripting-agent-surface.md) | P1 | M | Give scripts the same members as the `call` tree, and let the compiler check it - **done (EPIC-284)** |
 | [EDT2-1](code-review-2026-12-24/09-editors-tools.md) | P1 | M | One owner for local copy and move - **done (EPIC-270)** |
 | [NAV2-1](code-review-2026-12-24/11-navigability.md) | P1 | S | Five more recipes in `how-to-add.md` - **done (EPIC-286)** |
@@ -416,8 +418,8 @@ in the order of section 5.
 | [BRW2-2](code-review-2026-12-24/05-browser.md) | P2 | S | One "document left" signal per tab - **done (EPIC-278)** |
 | [BRW2-3](code-review-2026-12-24/05-browser.md) | P2 | S | The end of a private session also ends its downloads and handles - **done (EPIC-278)** |
 | [BRW2-4](code-review-2026-12-24/05-browser.md) | P2 | S | Split the permission policy (BRW-4, still open) - **rules of web pages done (EPIC-278)**; the split is in the backlog |
-| [AUT2-2](code-review-2026-12-24/06-automation-testing.md) | P2 | S | One way to start a test app |
-| [AUT2-3](code-review-2026-12-24/06-automation-testing.md) | P2 | M | Shared test helpers, and a matcher for a rejected call |
+| [AUT2-2](code-review-2026-12-24/06-automation-testing.md) | P2 | S | One way to start a test app - **done (EPIC-287)** |
+| [AUT2-3](code-review-2026-12-24/06-automation-testing.md) | P2 | M | Shared test helpers, and a matcher for a rejected call - **done (EPIC-287)** |
 | [AUT2-4](code-review-2026-12-24/06-automation-testing.md) | P2 | S | `type` and `pressKey` go through the action pipeline - **done (EPIC-284)** |
 | [SCR2-2](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | S | The library script of the panel gets one owner - **done (EPIC-270)** |
 | [SCR2-3](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | S | `JsonlLogDocument` compares text, not line counts - **done (EPIC-284)** |

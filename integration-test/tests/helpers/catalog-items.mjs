@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { git, repoPathFor } from "./git-catalog.mjs";
+import { answerDialog } from "./shell-helpers.mjs";
 
 /** Shared steps for tests of installed, published and released toolsets and site extensions. */
 
@@ -29,10 +30,7 @@ export function setTestGitIdentity(ctx) {
     git(["config", "--file", config, "user.email", "catalog-fixture@example.invalid"]);
 }
 
-export async function answerDialog(ctx, title, answer) {
-    await ctx.waitFor((active) => active.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (value) => value === title, { dialog: true });
-    await ctx.call("dialogs[0].click", [answer], { dialog: true });
-}
+export { answerDialog };
 
 export async function confirmedCall(ctx, member, args, title, answer) {
     const pending = await ctx.call(member, args, { dialog: true });

@@ -1,6 +1,9 @@
 import http from "node:http";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { bestEffort } from "../../helpers/cleanup.mjs";
+
+export const alone = "port-80";
 
 // A session host matches the default port only (no host:port can be declared), so the fixture server takes
 // port 80 on the loopback address. Binding port 80 needs privileges outside Windows.
@@ -8,10 +11,6 @@ const OPTIONS = { requires: ["windows"] };
 const DECLARED = "http://127.0.0.1";
 const UNDECLARED = "http://localhost";
 const QUIET_MS = 1500;
-
-async function bestEffort(action) {
-    try { await action(); } catch { /* Cleanup must not hide the test result. */ }
-}
 
 async function startServer() {
     const seen = [];

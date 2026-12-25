@@ -4,16 +4,15 @@ import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { inMain } from "../../helpers/main-script.mjs";
+import { bestEffort } from "../../helpers/cleanup.mjs";
+
+export const alone = "port-80";
 
 const BOARD = "window-reload/reload-board";
 const PROVIDER = "window-reload/echo-provider";
 const DECLARED = "http://127.0.0.1";
 const QUIET_MS = 1500;
 const LAUNCH = { requires: ["launch"] };
-
-async function bestEffort(action) {
-    try { await action(); } catch { /* Cleanup must not hide the test result. */ }
-}
 
 async function withReloadBoard(ctx, run, { provider = false } = {}) {
     const root = fixtureBoard(ctx, BOARD);

@@ -10,12 +10,10 @@ import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "..
 import { installFakeTor, startFakeSocks } from "../../browser/tor/fake-tor.mjs";
 import { startHttpConnectProxy, startSocks5Proxy } from "../../capabilities/proxy/helpers.mjs";
 import { MCP_URL } from "../../../lib/config.mjs";
+import { bestEffort } from "../../helpers/cleanup.mjs";
+import { mainScript } from "../../helpers/main-script.mjs";
 
 const ROUTED = "http://us2548.invalid";
-
-async function bestEffort(action) {
-    try { await action(); } catch { /* Cleanup must not hide the test result. */ }
-}
 
 /** Trust the named fixture boards, run `body` with their roots, close the pages they opened and untrust them. */
 async function withBoards(ctx, names, body) {
@@ -73,12 +71,6 @@ function fetchInBoard(editor, url, init) {
 
 async function guardedStats(ctx, marker) {
     return (await fetch(ctx.httpUrl(`/guarded/stats?m=${marker}`))).json();
-}
-
-async function mainScript(ctx, code) {
-    const result = await ctx.app.main.script.execute(code);
-    ctx.expect(result.isError ? result.text : "").toBe("");
-    return result.result;
 }
 
 /** Evaluate `js` in every app window, from main; the values in window order. */

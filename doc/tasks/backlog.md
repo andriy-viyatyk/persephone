@@ -229,6 +229,16 @@ written; the doc carries the research notes.
 
 ## Architecture Improvements
 
+### Follow-ups from EPIC-287 (a shorter UI test run)
+
+- [ ] **Fewer Git commands for one Publish or Release click** (see "One Publish or Release click" under EPIC-282) is also the largest saving left in the UI suite: the catalog modules take about half of its test time, and
+  almost all of that is Git.
+- [ ] **After a junction was made under an open Explorer, the first `expand` showed an expanded row without content and without an error;** collapse and expand again showed it. Seen while a test was written, not
+  investigated. (US-2651)
+- [ ] **`US-2622 The filter of the new page list highlights the first match` failed once** (Arrow Down without effect) in a run with two workers, and passed in 360 repetitions. Look at it when it fails again. (US-2652)
+- [ ] **With `--workers`, a test app that starts can take the focus** from the app of another worker on the main desktop. No test failed for it so far; `--desktop 2` avoids it. (US-2649)
+- [ ] **The files that run alone** (`alone`, about 25) run one after another. A file with one clipboard test keeps all of its tests there; `sidebar/explorer` and `editors/folder` are the largest. (US-2649)
+
 ### Follow-ups from EPIC-286 (documents for agents)
 
 Details of the NAV2 items: [11-navigability.md](../reviews/code-review-2026-12-24/11-navigability.md).
@@ -280,8 +290,6 @@ open task takes. The SCR and AUT numbers without a 2 are described in the first 
 - [ ] **AUT-3: the test runner takes its request limit from the call policy,** so `site.waitFor({ timeout: 40_000 })` does not fail at 30 s. Effort S.
 - [ ] **AUT-4: the CDP waits use `PendingRequests`, and the navigation wait is a class.** Take it with the next navigation bug. Effort M.
 - [ ] **AUT-8: one bundle table** for `dev.mjs` and `build-prod.mjs`, one runner for the three check scripts. Effort S.
-- [ ] **AUT-10: delete the paths for older apps** in the test host (`client.ts`, `browser-helpers.ts`). Effort S.
-- [ ] **AUT-11: `TestContext` is declared twice** (`context.ts`, `context-operations.ts`). Effort S.
 - [ ] **AUT2-5: delete old test reports:** `integration-test/reports/runs/` is never cleaned (more than 1 GB). Keep 14 days and the newest full run. Effort S.
 - [ ] **Some automation waits have no limit while a frame or page is blocked;** each ends only at the bridge timeout: `waitFor`, `waitForSelector`, `waitFor({ text })` (`renderer/automation/queries.ts`)
   and the actionability retry (`locator.ts`) check the deadline between polls; `pageEventsForSender` (`cdp-page-events.ts`) waits for `Page.enable` / `Runtime.enable`; `AutomationSurface`
@@ -299,9 +307,7 @@ open task takes. The SCR and AUT numbers without a 2 are described in the first 
 - [ ] **Synthetic `type`** writes read-only and disabled fields; with `slowly` or into `contenteditable` of a cross-site iframe it acts on the top document. (US-2631)
 - [ ] **`waitForNavigation({ waitUntil: "networkidle" })` that joins a running load** relies on Chromium's own idle signal, which a page with an open event stream never gives. (US-2632)
 - [ ] **`wheel()` without a target needs a last pointer point,** but `click` and `hover` do not record it (`pointer-actions.ts`). (AUT2 small items)
-- [ ] **`ctx.waitFor` checks its deadline only between two reads** (`src/test-host/poll.ts`): one slow read can hold it for 30 s. (US-2633)
-- [ ] **`test:ui --open` and `--attach` use the user's Git configuration** and have no block for a push. (US-2633)
-- [ ] **Tests that accept two behaviors:** `editors/folder/folder-view` (both Retry clicks optional), `core/settings/settings`, `editors/svg/svg`. (AUT2 small items)
+- [ ] **`ctx.waitFor` checks its deadline only between two reads** (`src/test-host/poll.ts`): one slow read can hold it for 30 s. A cut at the deadline changes behavior for tests whose read is slower than the poll's timeout, so it needs a decision. (US-2633)
 - [ ] **`vmp-sign.mjs` puts the EVS password into a command line** that a failing `execSync` prints. (AUT2 small items)
 - [ ] **The test trash uses `rename`** (`trash.ts`), which fails when the file is on another drive than the profile. (AUT2 small items)
 - [ ] **Leftovers in the automation code:** `formatAccessibilityTree`, `CdpSession.detach` with its channel, `IPageDialogSnapshot`, `IConsoleMessageOptions`; `isRecord` written twice more; the
@@ -340,6 +346,8 @@ Details of the UI2 items: [10-uikit-shell.md](../reviews/code-review-2026-12-24/
 - [ ] **"New category" from the Editors tree starts the rename without `isNew`,** so Escape leaves a category without a name.
 - [ ] **The Publish, Push and Release dialogs show each file name twice** (`CatalogPublishDialogView`: the text of the checkbox and the label beside it).
 - [ ] **`git fsck` runs on every use of a catalog clone** (`assertHealthy`).
+- [ ] **One Publish or Release click starts about 66 Git commands, one after another,** and runs `fsck`, `fetch` and `maintenance` four times
+  each (`publishCatalog` / `preparePublishTip`, `linkCatalogCheckout`, the refresh after the outcome).
 - [ ] **The published-boards `net.fetch` calls have no time limit;** offline, each `load()` waits again.
 - [ ] **A change of the repository list drops the on-demand catalog cache,** so moving one up fetches all again.
 - [ ] **Many catalog errors a user can see are fixed English texts** (most of `catalog-publish-kind-service.ts`).
@@ -583,9 +591,6 @@ The larger ones are in the [review's roadmap](../reviews/code-review-2026-12-24.
 - ai-vision resolver: give `No item ... in ...` a `no-item` code so the test runner can drop `isNoItemError`'s text
   match (needs an ai-vision release; Persephone keeps the single text predicate until then). Also `restricted()` text
   cannot carry a code.
-- `integration-test/lib/client.mjs` keeps its own prose decoder (`Pending:` / `Attention:` / `--- events ---`
-  prefixes); it should read the `call` result `_meta` (`persephone/blocks`, via the shared reader's key names) like
-  `src/test-host/client.ts`.
 
 ### Automation timeout follow-ups (found in EPIC-249, US-2400)
 

@@ -524,9 +524,7 @@ export default [
         ctx.expect(result).toContain("error: Not saved:");
         ctx.expect(result).toContain("changed on disk");
         ctx.expect(result).toContain("app.fs.write");
-        let failure = "";
-        try { await dcall(ctx, pagePath(id, "save"), []); } catch (error) { failure = String(error.message ?? error); }
-        ctx.expect(failure).toContain("changed on disk");
+        await ctx.expect.rejects(() => dcall(ctx, pagePath(id, "save"), []), { message: "changed on disk" });
         ctx.expect(await dialogTitle(ctx)).toBe(null);
         ctx.expect(await disk(file)).toBe(theirs);
         ctx.expect(await modified(ctx, id)).toBe(true);

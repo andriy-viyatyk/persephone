@@ -1,25 +1,12 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from '../../../lib/context.mjs';
 import { closePage } from '../helpers.mjs';
+import { cell, header, editCell, saved } from "./helpers.mjs";
 
 // The file is written and read with node: the bytes, a BOM included, are what is compared.
 const ROOT = 'us-2572-csv-source-text';
-const cell = (row, key) => `[data-type="data-cell"][data-row="${row}"][data-column-key="${key}"]`;
-const header = key => `.avg-header-cell[data-column-key="${key}"]`;
 const RADIO = '[data-name="csv-options-delimiter"] [data-type="radio"]';
-
-/** Click a cell, F2, select all, type, Enter. */
-async function editCell(ctx, selector, value) {
-    const screen = ctx.app.window.screen;
-    await screen.click(selector);
-    await screen.pressKey('F2');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'visible' });
-    await screen.pressKey('Control+a');
-    for (const character of value) await screen.pressKey(character);
-    await screen.pressKey('Enter');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'detached' });
-}
 
 /** Focus a cell without editing it. */
 async function focusCell(ctx, selector) {
@@ -27,14 +14,6 @@ async function focusCell(ctx, selector) {
     await screen.click(selector);
     const editing = await screen.evaluate(`() => document.querySelector('.avg-cell-editor') ? 'open' : 'closed'`);
     if (editing === 'open') await screen.pressKey('Escape');
-}
-
-/** Save and compare the file on disk. */
-async function saved(ctx, page, expected) {
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === true);
-    await ctx.app.window.screen.pressKey('Control+s');
-    await ctx.waitFor(c => c.app.pages[page.id].modified, value => value === false);
-    ctx.expect(readFileSync(page.filePath, 'utf8')).toBe(expected);
 }
 
 const waitRows = (ctx, page, expected) => ctx.waitFor(c => c.app.pages[page.id].editor.rowCount, count => count === expected);

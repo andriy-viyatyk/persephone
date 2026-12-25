@@ -14,7 +14,7 @@ const TARGETS = {
     "win32-x64": {
         sha256: "e9fa2c78952aa2c2154c26dbd4999f93269896e9fc902fa9fe840412d4ffdb04",
         archive: "dugite-native-v2.56.1-238326e-windows-x64.tar.gz",
-        executable: ["cmd", "git.exe"],
+        executable: ["ucrt64", "bin", "git.exe"],
     },
     "linux-x64": {
         sha256: "e5bc3e8e80b57a5bcd8da18d59b23f5b39533d19019ac1d50b0bd34f051d111d",

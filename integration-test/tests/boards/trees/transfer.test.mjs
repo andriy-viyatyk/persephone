@@ -4,20 +4,14 @@ import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { chooseTreeMenuItem, dismissAlerts } from "../../helpers/sidebar-helpers.mjs";
 import { withUserClipboard } from "../../helpers/clipboard.mjs";
+import { treePageIds } from "./helpers.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
+export const alone = "clipboard";
+
 const BOARD = "trees/tree-board";
 const WORK = "us-2256-transfer";
-
-async function treePageIds(ctx) {
-    const ids = [];
-    for (const page of await ctx.app.pages.all) {
-        try { if (await ctx.app.pages[page.id].panels.explorer.providerType === "test/tree") ids.push(page.id); }
-        catch { /* Pages without a mounted tree are not board-tree pages. */ }
-    }
-    return ids;
-}
 
 async function openTree(ctx, board, connection = "a", rootPath = "/") {
     const before = new Set(await treePageIds(ctx));

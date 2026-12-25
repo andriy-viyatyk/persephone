@@ -8,6 +8,8 @@ import {
     setContent, uniqueMarker, unlockPage, waitForAlert, waitForDraft, waitForSavedModified, windowHolding,
 } from "./helpers.mjs";
 
+export const alone = "time";
+
 const require = createRequire(import.meta.url);
 const iconv = require("iconv-lite");
 const JSZip = require("jszip");

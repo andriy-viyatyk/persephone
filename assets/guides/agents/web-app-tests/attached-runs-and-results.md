@@ -19,12 +19,12 @@ For an HTTPS page served by the integration runner, use `ctx.httpsUrl(path)`. It
 certificate is accepted only by an app instance owned by that run. Set
 `PERSEPHONE_TEST_TRUSTED_CERTIFICATES` to a comma-separated list of exact Electron fingerprints
 in `sha256/<base64>` form. The runner supplies its fixture fingerprint; ordinary app instances do
-not use this trust setting, and `--open`/`--attach` runs do not accept the runner certificate.
+not use this trust setting, so attaching to an app that is not a test instance gives no trust in the runner certificate.
 
 For repository board-catalog tests, an owned suite launch also sets
 `PERSEPHONE_TEST_BOARDS_CATALOG_URL` to the loopback fake catalog. The product honors this value
-only in a test instance and only for an `http://127.0.0.1` URL; attached and ordinary app instances
-do not use it.
+only in a test instance and only for an `http://127.0.0.1` URL. Attaching to an app that is not a test instance
+gives no fake catalog, and ordinary app instances do not use it.
 
 Downloads in an app launched by the runner do not open the Save dialog. They are saved to the
 profile's `test-downloads` folder (a ` (1)` suffix keeps names unique). Find the file's path in
@@ -101,7 +101,7 @@ keyboard paste sends an untrusted synthetic event and uses `insertText` for an u
 into an editable field. After `arm()` copy, cut, paste (keyboard and menus) and `navigator.clipboard`
 never touch the OS clipboard; a paste with nothing staged delivers the page's own last copy.
 Adopted-page cleanup resets the clipboard recorder the run armed, then releases test access.
-The `tests.log` cleanup entry per adopted page is one `test-run-released` event with removal counts and per-item errors (older apps log five actions). Clipboard arguments, values and errors are left out of step logs. Clipboard text and storage-state values that appear elsewhere in logs and reports are redacted when they are 8 characters or longer; shorter ones stay. Event names, statuses, files, test names, times and report paths are never redacted.
+The `tests.log` cleanup entry per adopted page is one `test-run-released` event with removal counts and per-item errors. Clipboard arguments, values and errors are left out of step logs. Clipboard text and storage-state values that appear elsewhere in logs and reports are redacted when they are 8 characters or longer; shorter ones stay. Event names, statuses, files, test names, times and report paths are never redacted.
 
 The runner snapshots pages and pop-ups before each file's `beforeAll` and before each test. File
 pages remain available through every attempt and are cleaned after `afterAll`; per-test cleanup

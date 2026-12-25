@@ -1,5 +1,7 @@
 // Shared by the tests that hold the request a new editor's restore() awaits, so a switch stays in its load.
 
+import { dismissAlerts } from "../helpers.mjs";
+
 export const slot = id => `[data-name="page-slot"][data-page-id="${id}"]`;
 export const segment = id => `${slot(id)} [data-name="page-editor-switch"] [role="radio"]`;
 export const monaco = id => `${slot(id)} .monaco-editor-host-root .view-lines`;
@@ -35,6 +37,18 @@ export async function hold(ctx, channel) {
         return true;`);
 }
 
+/** A Log View text that the Log View cannot load while `breakLogViewLoad` is in force. */
+export const BAD = '{"type":"log.info","id":"us2462-bad","text":"boom"}\n';
+
+/** The load hook of the Log View throws for a text with "us2462-" in it: its reader asks for the last line break outside its own `try`. */
+export const breakLogViewLoad = ctx => ctx.script(`const real = String.prototype.endsWith;
+    window.__us2462Repair = () => { String.prototype.endsWith = real; delete window.__us2462Repair; };
+    String.prototype.endsWith = function (search, end) {
+        if (search === "\\n" && this.includes("us2462-")) throw new Error("us2462 forced failure");
+        return real.call(this, search, end); };
+    return true;`);
+export const repairLogViewLoad = ctx => ctx.script('window.__us2462Repair?.(); return true;');
+
 export const waitForHeld = ctx => ctx.waitFor(c => c.script('return window.__us2467.count();'), count => Number(count) > 0,
     { message: 'the new editor waits for its held request' });
 export const release = ctx => ctx.script('window.__us2467.release(); return true;');
@@ -47,9 +61,4 @@ export async function typeAtEnd(ctx, id, value) {
     for (const character of value) await screen.pressKey(character);
 }
 
-/** A toast left on screen covers the toolbar's editor switch for the next test. */
-export async function dismissAlerts(ctx) {
-    const close = `document.querySelectorAll('[role="alert"] [data-part="close"] button')`;
-    await ctx.waitFor(c => c.app.window.screen.evaluate(`() => { const buttons = ${close}; buttons.forEach(b => b.click()); return buttons.length; }`),
-        count => count === 0);
-}
+export { dismissAlerts };
