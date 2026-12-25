@@ -319,11 +319,12 @@ export interface IBoards {
     installPublished(id: string, opts?: { dir?: string; version?: string; sourceKey?: string }): Promise<string | undefined>;
 
     /**
-     * Uninstall a catalog-installed board: shows the **delete confirmation** (it removes files),
-     * then deletes the board folder and clears its trust, pin, and install-registry entry.
+     * Uninstall a catalog-installed board: shows a confirmation that says whether the board folder is
+     * **deleted** or **kept** (a folder published from this computer stays), then clears its trust, pin,
+     * and install-registry entry.
      *
      * @param id - Catalog board id.
-     * @returns `true` if the board was removed, `false` if the user cancelled (or the board is
+     * @returns `true` if the board was uninstalled (with or without its folder), `false` if the user cancelled (or the board is
      *   busy / the delete failed).
      * @throws If the id is not installed.
      */

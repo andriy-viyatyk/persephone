@@ -7,6 +7,7 @@ import { runGit, type GitTarget } from "../git/git-runner";
 import {
     catalogGitTarget as sharedCatalogGitTarget,
     catalogIndexLocation,
+    clearAbandonedLocks,
     installCatalogIndex,
     refreshCatalogIndex,
     resolveCatalogIndexPin,
@@ -31,6 +32,35 @@ export function boardIndexLocation(repo: string, root: BoardRoot): { index: stri
 
 export function resolveBoardIndexPin(target: BoardIndexTarget, boardPath: string, fallback: { commit: string; treeHash: string }): Promise<{ commit: string; treeHash: string }> {
     return resolveCatalogIndexPin(target, boardPath, fallback);
+}
+
+/**
+ * The mark of an install: a catalog install made this folder. Publishing and releasing link a pin and an index
+ * for an author's folder too, so those prove nothing. Call these under the board's root and source lock.
+ */
+export async function markBoardCreated(target: BoardIndexTarget, commit: string): Promise<void> {
+    await runGit({ repo: target.repo }, ["update-ref", await unlockedCreatedRef(target), commit], { noLazyFetch: true });
+}
+
+/** The commit a catalog install made the folder from; empty without a mark. */
+export async function readBoardCreated(target: BoardIndexTarget): Promise<string> {
+    return (await runGit({ repo: target.repo }, ["for-each-ref", "--format=%(objectname)", createdRef(target)],
+        { noLazyFetch: true })).trim();
+}
+
+export async function clearBoardCreated(target: BoardIndexTarget): Promise<void> {
+    await runGit({ repo: target.repo }, ["update-ref", "-d", await unlockedCreatedRef(target)], { noLazyFetch: true });
+}
+
+function createdRef(target: BoardIndexTarget): string {
+    return `refs/persephone/created/${target.pin.slice(target.pin.lastIndexOf("/") + 1)}`;
+}
+
+/** The ref of the mark, without a lock that a killed Git left on it. */
+async function unlockedCreatedRef(target: BoardIndexTarget): Promise<string> {
+    const ref = createdRef(target);
+    await clearAbandonedLocks({ ...target, pin: ref });
+    return ref;
 }
 
 /** Mark only absent, already tracked ZIP omission paths as skip-worktree entries. */

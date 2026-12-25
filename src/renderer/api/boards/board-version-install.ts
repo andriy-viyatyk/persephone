@@ -19,7 +19,7 @@ import { fs } from "../fs";
 import type { PublishedVersionResult } from "../types/boards";
 import { adoptDefaultSource } from "./board-git-adoption";
 import { boardGitCatalog } from "./board-git-catalog";
-import { installGitBoardRelease } from "./board-git-install";
+import { findUnrecordedGitInstall, installGitBoardRelease } from "./board-git-install";
 import { assertContained } from "./board-install-path";
 import { boardInstallRegistry, sameInstalledBoardEntry, type InstalledBoardEntry } from "./board-install-registry";
 import { downloadZipBoard, replaceFolder } from "./board-install";
@@ -115,7 +115,12 @@ class BoardVersionInstaller {
         const offer = selectBoardOffer(entry, boardGitCatalog.get(entry.sourceKey), undefined, true);
         if (!offer) throw new Error(t("board.gitVersionUnavailableInSource"));
         let replace: (<T>(work: () => Promise<T>) => Promise<T>) | undefined;
-        if (options.confirmReplaceFolder && await fs.exists(root)) {          // an untracked folder (a tracked id is a conflict above)
+        // An install that was interrupted before its record is finished, not replaced.
+        const unrecorded = async () => offer.target.kind === "git" && await findUnrecordedGitInstall({
+            sourceKey: offer.target.sourceKey, boardId: entry.id, root, version: offer.target.release.version,
+            expectedCommit: offer.target.release.commit });
+        // An untracked folder (a tracked id is a conflict above).
+        if (options.confirmReplaceFolder && await fs.exists(root) && !await unrecorded()) {
             // Another board's recorded folder (a renamed board) is never replaced.
             if (boardInstallRegistry.getByRoot(root)) throw new Error(t("board.gitTargetFolderExists", { path: root }));
             if (!await options.confirmReplaceFolder(root)) return undefined;

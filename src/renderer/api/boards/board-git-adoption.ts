@@ -32,6 +32,7 @@ export async function adoptDefaultSource(result: CatalogRefreshResult, options: 
         if (!sameInstalledBoardEntry(current, candidate, { ignoreInstalledAt: true })) continue;
         if (!await isAdoptable(result.sourceKey)) return;
         await boardInstallRegistry.recordUpdate({ ...candidate, source: result.sourceKey, tag: adopted.tag,
-            commit: adopted.commit, treeHash: adopted.treeHash, path: adopted.path }, candidate);
+            commit: adopted.commit, treeHash: adopted.treeHash, path: adopted.path,
+            origin: candidate.origin ?? "installed" }, candidate);
     }
 }

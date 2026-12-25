@@ -3,6 +3,9 @@ import { StringDecoder } from "node:string_decoder";
 import type { SimpleGit } from "simple-git";
 import { redactConnectionValues } from "./connection-environment";
 import { catalogGit, workingCopyGit } from "./git-binary";
+import { outputText } from "./git-output";
+import { runGitTransfer } from "./git-transfer";
+import { getTestGitSilenceMs } from "../test-mode/git-config";
 import { errMessage } from "../../shared/utils";
 
 export interface GitTarget {
@@ -18,15 +21,31 @@ export interface GitRunOptions {
     noLazyFetch: boolean;
     input?: string | Buffer;
     deadlineMs?: number;
+    /** Cancels the command and everything it started. */
+    signal?: AbortSignal;
+    /** Ends the command when Git reports nothing for this long. */
+    silenceMs?: number;
+    /** With `silenceMs`: a Git folder whose growing download also counts as progress. */
+    watchDirectory?: string;
     /** Output cap in bytes; defaults to `MAX_GIT_OUTPUT_BYTES`. */
     maxOutputBytes?: number;
 }
 
 const MAX_GIT_OUTPUT_BYTES = 64 * 1024 * 1024;
 const MAX_ERROR_OUTPUT_BYTES = 256 * 1024;
-export const GIT_FETCH_DEADLINE_MS = 120_000;
 export const GIT_PUSH_DEADLINE_MS = 300_000;
 export const GIT_NETWORK_DEADLINE_MS = 30 * 60_000;
+/** No data for this long means a dead line; it also covers the connection and a sign-in window. */
+export const GIT_SILENCE_LIMIT_MS = 180_000;
+
+/** The limits of a download into the Git folder `watchDirectory`. A total limit is for one without Cancel. */
+export function gitTransferLimits(watchDirectory: string, total = false): Pick<GitRunOptions, "silenceMs" | "watchDirectory" | "deadlineMs"> {
+    return {
+        silenceMs: getTestGitSilenceMs() ?? GIT_SILENCE_LIMIT_MS,
+        watchDirectory,
+        ...(total ? { deadlineMs: GIT_NETWORK_DEADLINE_MS } : {}),
+    };
+}
 
 /** Deadline, abort, output cap (only a finite one) and error wrapping around one Git call. */
 async function execute<T>(
@@ -80,15 +99,34 @@ function catalog(cwd: string, indexFile: string | undefined, options: GitRunOpti
     });
 }
 
+/** A command with a limit or a signal must be able to kill its whole process tree, which simple-git cannot. */
+function run(cwd: string, indexFile: string | undefined, args: string[], options: GitRunOptions): Promise<string> {
+    if (options.deadlineMs === undefined && options.silenceMs === undefined && !options.signal) {
+        return execute(catalog(cwd, indexFile, options), options, false, (git) => git.raw(args));
+    }
+    return runGitTransfer(cwd, args, {
+        ...options,
+        ...(indexFile === undefined ? {} : { indexFile }),
+        maxOutputBytes: options.maxOutputBytes ?? MAX_GIT_OUTPUT_BYTES,
+    });
+}
+
 /** Bounded Git against a repository; the mapped (work tree + index) and bare (repo only) cases are one function. */
-export function runGit(target: GitTarget, args: string[], options: GitRunOptions): Promise<string> {
+export async function runGit(target: GitTarget, args: string[], options: GitRunOptions): Promise<string> {
     const globals = [`--git-dir=${target.repo}`, ...(target.root === undefined ? [] : [`--work-tree=${target.root}`])];
-    return execute(catalog(target.repo, target.index, options), options, false, (git) => git.raw([...globals, ...args]));
+    if (commandName(args) !== "fetch") return run(target.repo, target.index, [...globals, ...args], options);
+    // Maintenance is local work that a download's limit or Cancel must not end, so it is a command of its own.
+    const output = await run(target.repo, target.index, ["-c", "maintenance.auto=false", ...globals, ...args], options);
+    // Named objects (`--stdin`) always follow a fetch of refs, which has just looked.
+    if (args.includes("--stdin")) return output;
+    await run(target.repo, target.index, [...globals, "maintenance", "run", "--auto"], { noLazyFetch: true })
+        .catch((error: unknown) => console.warn(`[git] maintenance failed: ${errMessage(error)}`));
+    return output;
 }
 
 /** Bounded Git with no --git-dir: `clone` from the parent folder, `config --global`, `init --bare`. `directory` is the cwd and must exist. */
 export function runGitInDirectory(directory: string, args: string[], options: GitRunOptions): Promise<string> {
-    return execute(catalog(directory, undefined, options), options, false, (git) => git.raw(args));
+    return run(directory, undefined, args, options);
 }
 
 /**
@@ -124,21 +162,6 @@ export interface WorkingCopyOptions {
 const MAX_FAILURE_TEXT = 64 * 1024;
 /** The user's display settings that would change what the parsers read. */
 const FIXED_OUTPUT = ["-c", "log.showSignature=false", "-c", "log.showRoot=true", "-c", "i18n.logOutputEncoding=UTF-8"];
-
-/** stderr then stdout, with the progress text before each `\r` dropped. */
-function outputText(...streams: Buffer[][]): string {
-    return streams
-        .map((chunks) => Buffer.concat(chunks).toString("utf8"))
-        .join("\n")
-        .split("\n")
-        .map((line) => {
-            const complete = line.replace(/\r$/, "");
-            return complete.slice(complete.lastIndexOf("\r") + 1);
-        })
-        .join("\n")
-        .trim()
-        .slice(-MAX_FAILURE_TEXT);
-}
 
 /** The Git command in `args`, after the global options. */
 function commandName(args: string[]): string {
@@ -186,7 +209,7 @@ export async function runWorkingCopy(dir: string, args: string[], options: Worki
         }
         const exitCode = typeof result?.exitCode === "number" ? result.exitCode : undefined;
         const silent = exitCode === undefined ? `${command} failed.` : `${command} failed with exit code ${exitCode}.`;
-        const output = result ? outputText(result.stdErr, result.stdOut) : "";
+        const output = result ? outputText(MAX_FAILURE_TEXT, result.stdErr, result.stdOut) : "";
         throw new GitFailure(redactConnectionValues(output || (result ? silent : errMessage(error))), exitCode);
     }
 }

@@ -1,17 +1,31 @@
+import { GIT_CANCELLED, GIT_STALLED, GIT_TIMED_OUT } from "../git-transfer-error";
+
 /**
  * `repository-empty`: the remote has no commits (a new GitHub repository is created without any branch).
  */
-export const CATALOG_ERROR_CODES = ["sign-in-failed", "repository-not-found", "repository-empty", "branch-not-found", "invalid-catalog", "network", "other"] as const;
+export const CATALOG_ERROR_CODES = ["sign-in-failed", "repository-not-found", "repository-empty", "branch-not-found", "invalid-catalog", "network", "timeout", "other"] as const;
 export type CatalogErrorCode = (typeof CATALOG_ERROR_CODES)[number];
 
 export function isCatalogErrorCode(value: unknown): value is CatalogErrorCode {
     return typeof value === "string" && (CATALOG_ERROR_CODES as readonly string[]).includes(value);
 }
 
+/** Codes of a failed change of an item's files. */
+export const CATALOG_LOCKED = "catalog-locked";
+export const CATALOG_CHECKOUT_REFUSED = "catalog-checkout-refused";
+export const CATALOG_DOWNLOAD_STALLED = GIT_STALLED;
+export const CATALOG_TIMEOUT = GIT_TIMED_OUT;
+export const CATALOG_OBJECT_MISSING = "catalog-object-missing";
+/** The message is the list of the files that could not be put back. */
+export const CATALOG_FILES_PARTIAL = "catalog-files-partial";
+export const CATALOG_CANCELLED = GIT_CANCELLED;
+
 /** The code an error object carries (`catalogErrorCode`), else the classification of its sanitized detail. */
 export function catalogErrorCodeOf(error: unknown, detail: string): CatalogErrorCode {
     const carried = typeof error === "object" && error !== null && "catalogErrorCode" in error ? error.catalogErrorCode : undefined;
-    return isCatalogErrorCode(carried) ? carried : classifyCatalogError(detail);
+    if (isCatalogErrorCode(carried)) return carried;
+    const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    return code === CATALOG_DOWNLOAD_STALLED || code === CATALOG_TIMEOUT ? "timeout" : classifyCatalogError(detail);
 }
 
 /** Remove URL credentials from diagnostics before they are shown, logged, or persisted. */

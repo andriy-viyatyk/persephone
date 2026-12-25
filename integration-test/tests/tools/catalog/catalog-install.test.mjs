@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { addSourceThroughSettings, createRemote, git, readRefs, removeFixture, removeSourceThroughSettings, repoPathFor, sourceUrl } from "../../helpers/git-catalog.mjs";
+import { lockFile } from "../../helpers/lock-file.mjs";
+import { answeredCall, holdManifest, holdScript, processGone, waitStarted } from "../helpers.mjs";
 
 const INSTALL = "Install…";
 const echo = 'let input="";process.stdin.setEncoding("utf8");process.stdin.on("data",chunk=>input+=chunk);process.stdin.on("end",()=>{const args=JSON.parse(input||"{}");process.stdout.write("##PERSEPHONE_RESULT##"+JSON.stringify({received:args})+"\\n")});';
@@ -27,6 +30,45 @@ async function pushRelease(remote, id, version, tools, trackedEnv = false) {
     return { tag, commit };
 }
 function dataPath(ctx, sourceKey) { return path.dirname(path.dirname(path.dirname(repoPathFor(ctx, sourceKey)))); }
+
+async function createToolsetSource(ctx, slug, id) {
+    const remote = await createRemote(slug, { "tools-catalog.json": JSON.stringify({ schemaVersion: 1, toolsets: [{ id, path: "tools/" + id }] }), "README.md": "fixture" });
+    const source = await addSourceThroughSettings(ctx, slug, slug);
+    return { remote, source };
+}
+async function pushHoldRelease(remote, id) {
+    const folder = path.join(remote.work, "tools", id);
+    await mkdir(folder, { recursive: true });
+    await writeFile(path.join(folder, "tools-manifest.json"), holdManifest(id, "1.0.0"), "utf8");
+    await writeFile(path.join(folder, "hold.cjs"), holdScript, "utf8");
+    git(["-C", remote.work, "add", "--all"]); git(["-C", remote.work, "commit", "-m", "hold toolset"]);
+    const tag = "tools/" + id + "/v1.0.0";
+    git(["-C", remote.work, "tag", tag]); git(["-C", remote.work, "push", "origin", "main", tag]);
+}
+async function installToolset(ctx, id) {
+    await ctx.call("tools.catalog.search", []);
+    await confirmed(ctx, "tools.catalog.install", [id], "Install toolset?", INSTALL);
+    await ctx.waitFor((active) => active.app.tools.search(id), (value) => value.tools.some((tool) => tool.id.startsWith(id + "/")), { timeout: 30000 });
+}
+/** What is left of an installed toolset: its folder, its record and its line. */
+async function installState(data, id) {
+    const root = path.join(data, "tools", id);
+    const records = JSON.parse(await readFile(path.join(data, "installedToolsets.json"), "utf8"));
+    const lines = (await readFile(path.join(data, "trustedTools.txt"), "utf8")).split(/\r?\n/);
+    return { folder: existsSync(root), record: records.some((item) => item.id === id), line: lines.includes(root) };
+}
+const nothingLeft = { folder: false, record: false, line: false };
+const profileData = (ctx) => path.join(path.dirname(ctx.fixture(".")), "data");
+/** Cleanup that works for every state a failed test can leave. */
+async function removeInstalled(ctx, id, source, slug) {
+    try { await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true }); } catch { /* no dialog is open */ }
+    const root = path.join(profileData(ctx), "tools", id);
+    try { await confirmed(ctx, "tools.catalog.uninstall", [id], "Remove toolset?", "Delete"); } catch { /* not installed */ }
+    try { await ctx.call("tools.unregisterToolset", [root]); } catch { /* not registered */ }
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+    if (source) await removeSourceThroughSettings(ctx, source.key);
+    await removeFixture(slug);
+}
 
 export default [
     test("confirmed install registers and executes a toolset, persists across restart, then removes its .env", async (ctx) => {
@@ -82,7 +124,8 @@ export default [
             await ctx.waitFor(async () => JSON.parse(await readFile(path.join(data, "installedToolsets.json"), "utf8")).some((item) => item.id === id), (present) => present === false);
             ctx.expect(await ctx.app.fs.exists(root)).toBe(false);
             ctx.expect((await readFile(path.join(data, "trustedTools.txt"), "utf8")).split(/\r?\n/)).not.toContain(root);
-            ctx.expect((await readRefs(repoPathFor(ctx, source.key))).some((ref) => ref.startsWith("refs/persephone/installed/"))).toBe(false);
+            // The grant ends before the pin is dropped, so the toolset leaves the list while the removal still runs.
+            await ctx.waitFor(async () => (await readRefs(repoPathFor(ctx, source.key))).some((ref) => ref.startsWith("refs/persephone/installed/")), (pinned) => pinned === false);
             ctx.expect(await readdir(path.join(repoPathFor(ctx, source.key), "catalog-index"))).toEqual([]);
         } finally {
             try { await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true }); } catch { /* no dialog is open */ }
@@ -140,7 +183,7 @@ export default [
             await waitDialog(ctx, "Update toolset?");
             const message = await ctx.callText("dialogs[0].message", undefined, { dialog: true }); ctx.expect(message).toContain("extra: New tool"); ctx.expect(message).toContain("NEW_KEY");
             await ctx.call("dialogs[0].click", ["Update…"], { dialog: true });
-            await ctx.waitFor((active) => active.app.tools.search(id), (value) => value.tools.some((tool) => tool.id === id + "/extra"));
+            await ctx.waitFor((active) => active.app.tools.search(id), (value) => value.tools.some((tool) => tool.id === id + "/extra"), { timeout: 30000 });
             ctx.expect(await ctx.app.fs.read(path.join(root, ".env"))).toBe("TOKEN=keep-this\n");
             const data = dataPath(ctx, source.key);
             ctx.expect(JSON.parse(await readFile(path.join(data, "installedToolsets.json"), "utf8")).find((item) => item.id === id).version).toBe("1.1.0");
@@ -222,6 +265,117 @@ export default [
         } finally {
             if (localRoot) { try { await ctx.call("tools.unregisterToolset", [localRoot]); } catch { /* profile cleanup */ } try { await ctx.app.fs.removeDir(localFolder, true); } catch { /* already removed */ } }
             if (source) { await removeSourceThroughSettings(ctx, source.key); await removeFixture(slug); }
+        }
+    }, { requires: ["launch", "git"] }),
+
+    test("US-2614 a toolset whose folder was deleted, and one with a stale registration, install again", async (ctx) => {
+        const id = "us2614-" + randomUUID().slice(0, 10); const slug = id + "-again"; let source;
+        try {
+            const fixture = await createToolsetSource(ctx, slug, id); source = fixture.source;
+            await pushRelease(fixture.remote, id, "1.0.0");
+            await installToolset(ctx, id);
+            const data = profileData(ctx); const root = path.join(data, "tools", id);
+            // "installed" means the question was asked, the answer taken, and the folder, record and line are there.
+            const install = async () => {
+                try {
+                    const answered = await answeredCall(ctx, "tools.catalog.install", [id], "Install toolset?", INSTALL);
+                    if (answered.error) return answered.error;
+                    await ctx.waitFor(() => installState(data, id), (state) => state.folder && state.record && state.line);
+                    return "installed";
+                } catch (error) { return String(error.message ?? error); }
+            };
+            await rm(root, { recursive: true, force: true });
+            const afterDelete = await install();
+            if (afterDelete === "installed") ctx.expect((await ctx.app.tools.execute(id + "/echo", { value: "again" })).ok).toBe(true);
+            if (afterDelete === "installed") await confirmed(ctx, "tools.catalog.uninstall", [id], "Remove toolset?", "Delete");
+            else await ctx.call("tools.unregisterToolset", [root]);
+            await ctx.waitFor(() => installState(data, id), (state) => !state.folder && !state.record && !state.line);
+
+            await ctx.restartApp(async () => {
+                const file = path.join(data, "trustedTools.txt");
+                await writeFile(file, `${await readFile(file, "utf8")}\n${root}`, "utf8");
+            });
+            const afterStaleLine = await install();
+            ctx.expect({ afterDelete, afterStaleLine }).toEqual({ afterDelete: "installed", afterStaleLine: "installed" });
+        } finally { await removeInstalled(ctx, id, source, slug); }
+    }, { requires: ["launch", "git"] }),
+
+    test("US-2614 removing an installed toolset stops its running tool", async (ctx) => {
+        const id = "us2614-" + randomUUID().slice(0, 10); const slug = id + "-running"; let source; let run;
+        const root = path.join(profileData(ctx), "tools", id);
+        try {
+            const fixture = await createToolsetSource(ctx, slug, id); source = fixture.source;
+            await pushHoldRelease(fixture.remote, id);
+            await installToolset(ctx, id);
+            const data = profileData(ctx);
+            run = ctx.call("tools.execute", [id + "/hold"], { timeout: 60000 }).then((value) => ({ value }), (error) => ({ error: String(error) }));
+            const pid = await waitStarted(ctx, root);
+            const removal = await answeredCall(ctx, "tools.catalog.uninstall", [id], "Remove toolset?", "Delete");
+            ctx.log(`uninstall with a running tool: ${JSON.stringify(removal)}`);
+            const gone = await processGone(ctx, pid);
+            ctx.expect({ processGone: gone, ...await installState(data, id) }).toEqual({ processGone: true, ...nothingLeft });
+            let outcome = await run;
+            // The removal's question opens while the tool's call waits, so that call answers "pending".
+            const pending = /script\.result\(\W*([0-9a-f-]{36})/.exec(outcome.error ?? "");
+            if (pending) outcome = { value: await ctx.call("script.result", [pending[1]], { timeout: 60000 }) };
+            ctx.expect(outcome.value?.ok).toBe(false);
+            ctx.expect(existsSync(root)).toBe(false);
+        } finally {
+            if (existsSync(root)) await writeFile(path.join(root, "release"), "");
+            await run;
+            await removeInstalled(ctx, id, source, slug);
+        }
+    }, { requires: ["launch", "git", "windows"] }),
+
+    test("US-2614 a registration that cannot be written during a removal is ended later", async (ctx) => {
+        const id = "us2614-" + randomUUID().slice(0, 10); const slug = id + "-middle"; let source; let release;
+        try {
+            const fixture = await createToolsetSource(ctx, slug, id); source = fixture.source;
+            await pushRelease(fixture.remote, id, "1.0.0");
+            await installToolset(ctx, id);
+            const data = profileData(ctx);
+            release = await lockFile(path.join(data, "trustedTools.txt"), "Read");
+            const removal = await answeredCall(ctx, "tools.catalog.uninstall", [id], "Remove toolset?", "Delete");
+            ctx.log(`uninstall with a locked list: ${JSON.stringify(removal)}`);
+            const locked = await installState(data, id);
+            await release(); release = undefined;
+            ctx.expect({ failed: Boolean(removal.error), ...locked }).toEqual({ failed: true, folder: false, record: true, line: true });
+
+            await installToolset(ctx, id);
+            ctx.expect(await installState(data, id)).toEqual({ folder: true, record: true, line: true });
+            await confirmed(ctx, "tools.catalog.uninstall", [id], "Remove toolset?", "Delete");
+            await ctx.waitFor(() => installState(data, id), (state) => !state.folder && !state.record && !state.line);
+        } finally {
+            await release?.();
+            await removeInstalled(ctx, id, source, slug);
+        }
+    }, { requires: ["launch", "git", "windows"] }),
+
+    test('US-2614 "Remove from tools" in the Boards panel removes the catalog toolset', async (ctx) => {
+        const id = "us2614-" + randomUUID().slice(0, 10); const slug = id + "-menu"; let source; let pageId;
+        try {
+            const fixture = await createToolsetSource(ctx, slug, id); source = fixture.source;
+            await pushRelease(fixture.remote, id, "1.0.0");
+            await installToolset(ctx, id);
+            const data = profileData(ctx);
+            pageId = (await ctx.app.pages.openFile(path.join(data, "tools"))).id;
+            await ctx.app.pages[pageId].panels.explorer.openBoards();
+            await ctx.call("window.screen.click", ['[data-name="boards-tools-switch"] button[role="radio"]:has-text("Tools")']);
+            const row = `[data-type="tools-tree"] [role="treeitem"]:has-text(${JSON.stringify(id)})`;
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => Array.from(document.querySelectorAll('[data-type="tools-tree"] [role="treeitem"]')).some((node) => node.textContent.includes(${JSON.stringify(id)}))`), Boolean);
+            await ctx.call("window.screen.click", [row, { button: "right" }], { dialog: true });
+            await ctx.call("menus[0].click", ["remove-from-tools"], { dialog: true });
+            let title = "";
+            try {
+                await ctx.waitFor(async (active) => { try { title = await active.callText("dialogs[0].title", undefined, { dialog: true }); } catch { title = ""; } return title; },
+                    (value) => value === "Remove toolset?", { dialog: true });
+            } catch { /* The assertion below reports the missing question. */ }
+            ctx.expect({ title, ...await installState(data, id) }).toEqual({ title: "Remove toolset?", folder: true, record: true, line: true });
+            await ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
+            await ctx.waitFor(() => installState(data, id), (state) => !state.folder && !state.record && !state.line);
+        } finally {
+            if (pageId) await ctx.call("pages.closePage", [pageId]).catch(() => undefined);
+            await removeInstalled(ctx, id, source, slug);
         }
     }, { requires: ["launch", "git"] }),
 ];

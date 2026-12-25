@@ -20,6 +20,9 @@ export function helperExecutableName(baseName: "persephone-snip" | "mneme"): str
 /** Board shortcut file extension: a `.desktop` launcher on Linux, a `.lnk` shortcut elsewhere. */
 export const boardShortcutExtension: ".desktop" | ".lnk" = isLinux ? ".desktop" : ".lnk";
 
+/** Whether a file on disk says that it is executable; Windows has no such bit. */
+export const hasExecutableFileMode = !isWindows;
+
 /** Windows path identity follows its case-insensitive filesystem behavior. */
 export const pathsAreCaseInsensitive = isWindows;
 

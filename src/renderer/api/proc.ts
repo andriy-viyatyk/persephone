@@ -66,29 +66,36 @@ const INBOUND = [
 /** API handle name used in diagnostics; not UI text. */
 const EXECUTE_HANDLE_LABEL = "proc.execute";
 
-export const proc: IProc = {
-    execute(command: string, options?: IExecuteOptions): IExecuteHandle {
-        const jobId = `p_${++idCounter}_${Date.now()}`;
-        return createExecuteHandle(
-            {
-                jobId,
-                label: EXECUTE_HANDLE_LABEL,
-                send: (channel, msg) =>
-                    ipcRenderer.sendMessage(channel as unknown as never, msg as never),
-                subscribe: (deliver) => {
-                    // Each execute handle owns these IPC listeners until its job settles
-                    // or the handle is released; no view/model owns the stream transport.
-                    const offs = INBOUND.map((channel) =>
-                        ipcRenderer.on(channel as unknown as never, (msg: RunnerInboundMsg) => {
-                            if (msg.jobId === jobId) deliver(channel, msg);
-                        }),
-                    );
-                    return () => {
-                        for (const off of offs) off();
-                    };
-                },
+function startProcess(command: string, options?: IExecuteOptions, toolsetRoot?: string): IExecuteHandle {
+    const jobId = `p_${++idCounter}_${Date.now()}`;
+    return createExecuteHandle(
+        {
+            jobId,
+            label: EXECUTE_HANDLE_LABEL,
+            send: (channel, msg) =>
+                ipcRenderer.sendMessage(channel as unknown as never, msg as never),
+            subscribe: (deliver) => {
+                // Each execute handle owns these IPC listeners until its job settles
+                // or the handle is released; no view/model owns the stream transport.
+                const offs = INBOUND.map((channel) =>
+                    ipcRenderer.on(channel as unknown as never, (msg: RunnerInboundMsg) => {
+                        if (msg.jobId === jobId) deliver(channel, msg);
+                    }),
+                );
+                return () => {
+                    for (const off of offs) off();
+                };
             },
-            { command, opts: options },
-        );
-    },
+        },
+        { command, opts: options, toolsetRoot },
+    );
+}
+
+export const proc: IProc = {
+    execute: (command: string, options?: IExecuteOptions): IExecuteHandle => startProcess(command, options),
 };
+
+/** Run a toolset's tool: main starts and keeps it only while the toolset is registered. Not a member of `proc`. */
+export function executeToolsetProcess(command: string, toolsetRoot: string, options: IExecuteOptions): IExecuteHandle {
+    return startProcess(command, options, toolsetRoot);
+}

@@ -1,120 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { cp, rm, writeFile } from "node:fs/promises";
+import { readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
-import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { closePublishDialog, configureTestIdentity, createOwnedBoard, makeBoardReady, openBoardInfo, openPublish, openRelease, openPush, pushAndWait, readChangedRows, releaseAndWait, ROWS, submitPublish, typeReleaseVersion, waitForPublishMessage, waitForPublishReady, withPublishedBoard } from "../../helpers/board-publish.mjs";
+import { closeBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { addSourceThroughSettings, createRemote, git, readPublishReview, removeFixture, removeSourceThroughSettings, sourceKeyFor, sourceUrl, togglePublishFile } from "../../helpers/git-catalog.mjs";
-
-const MANIFEST_PATH = "board-manifest.json";
-const ROWS = '[data-name="board-publish-file-row"]';
-
-async function openBoardInfo(ctx, root) {
-    const page = await openBoardPage(ctx, root);
-    await ctx.app.window.screen.click("[data-name=\"board-toolbar-more\"]");
-    await ctx.app.window.screen.click('text="Board properties"');
-    await ctx.waitFor((active) => active.app.pages[page.id].editor.id, (id) => id === "board-info");
-    return page;
-}
-
-async function openPublish(ctx, sourceSlug) {
-    await ctx.call("window.screen.click", ['[data-name="board-info-publish"]'], { dialog: true });
-    await waitForPublishReady(ctx);
-    // Always publish to the test fixture source: the first registered source is the real
-    // default GitHub catalog, and a publish test must never target it (incident 2026-12-12).
-    await ctx.call("window.screen.click", ['[data-name="board-publish-source"]'], { dialog: true });
-    await ctx.call("window.screen.click", [`[role="option"]:has-text(${JSON.stringify(sourceSlug)})`], { dialog: true });
-    const selected = await ctx.waitFor(
-        (active) => active.call("window.screen.evaluate", ["() => document.querySelector('[data-name=\\\"board-publish-source\\\"] input')?.value ?? ''"], { dialog: true }),
-        (text) => text.includes(sourceSlug),
-        { timeout: 15000, dialog: true },
-    );
-    if (!selected.includes(sourceSlug)) throw new Error(`Publish source is not the fixture source: ${selected}`);
-    await waitForPublishReady(ctx);
-}
-
-async function submitPublish(ctx) {
-    return submitDialog(ctx, "board-info-publish");
-}
-
-async function submitDialog(ctx, button) {
-    await ctx.call("window.screen.click", [`[data-name="board-publish-dialog"] [data-name="${button}"]`], { dialog: true });
-    const result = await ctx.waitFor(
-        (active) => active.call("window.screen.evaluate", ["() => ({ outcome: document.querySelector('[data-name=\\\"board-publish-outcome\\\"]')?.textContent ?? '', error: document.querySelector('[data-name=\\\"board-publish-error\\\"]')?.textContent ?? '' })"], { dialog: true }),
-        (value) => Boolean(value.outcome.trim() || value.error.trim()),
-        { timeout: 30000, dialog: true },
-    ).catch(async (error) => {
-        const text = await ctx.call("window.screen.evaluate", ["() => document.querySelector('[data-name=\\\"board-publish-dialog\\\"]')?.innerText ?? 'NO DIALOG'"], { dialog: true }).catch(() => "unreadable");
-        throw new Error(`${error.message}\nPublish dialog: ${text}`);
-    });
-    return result.outcome.trim() ? result.outcome : `ERROR: ${result.error}`;
-}
-
-async function configureTestIdentity(ctx) {
-    const profile = path.dirname(ctx.fixture("."));
-    const gitConfig = path.join(profile, "test-gitconfig");
-    git(["config", "--file", gitConfig, "user.name", "Catalog Fixture"]);
-    git(["config", "--file", gitConfig, "user.email", "catalog-fixture@example.invalid"]);
-}
-
-async function makeBoardReady(ctx, root) {
-    const manifest = JSON.parse(await ctx.app.fs.read(path.join(root, MANIFEST_PATH)));
-    manifest.version = "1.0.0";
-    await resetBoardFile(ctx, root, MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`);
-    await resetBoardFile(ctx, root, "publish.txt", "publish fixture\n");
-    await resetBoardFile(ctx, root, ".ENV", "secret=must-not-publish\n");
-    // The only file of its folder: the folder row is selected, the secret inside is not published.
-    await resetBoardFile(ctx, root, "config/.Env.local", "secret=must-not-publish\n");
-    await resetBoardFile(ctx, root, "notes.LOG", "local log\n");
-    await resetBoardFile(ctx, root, "Data/private.txt", "local data\n");
-}
-
-async function createOwnedBoard(ctx, slug) {
-    const root = ctx.fixture(`boards/publish-release/${slug}`);
-    await cp(fixtureBoard(ctx, "trees/tree-board"), root, { recursive: true });
-    return root;
-}
-
-async function openRelease(ctx) {
-    await ctx.call("window.screen.click", ['[data-name="board-info-release"]'], { dialog: true });
-    await waitForPublishReady(ctx);
-}
-
-async function waitForPublishReady(ctx) {
-    return ctx.waitFor(
-        (active) => active.call("window.screen.evaluate", ["() => document.querySelector('[data-name=\\\"board-publish-dialog\\\"]')?.textContent ?? ''"], { dialog: true }),
-        (text) => Boolean(text) && !text.includes("Loading reviewed files"),
-        { timeout: 30000, dialog: true },
-    ).catch(async (error) => {
-        const state = await ctx.call("window.screen.evaluate", ["() => JSON.stringify({ dialog: document.querySelector('[data-name=\\\"board-publish-dialog\\\"]')?.innerText ?? null, release: Array.from(document.querySelectorAll('[data-name=\\\"board-info-release\\\"]')).map((button) => ({ disabled: button.hasAttribute('disabled') || button.hasAttribute('data-disabled'), text: button.innerText })) })"], { dialog: true }).catch(() => "unreadable");
-        throw new Error(`${error.message}\nDialog state: ${state}`);
-    });
-}
-
-async function typeReleaseVersion(ctx, version) {
-    await ctx.call("window.screen.type", ['[data-name="board-release-version"] input', version], { dialog: true });
-    const typed = await ctx.waitFor(
-        (active) => active.call("window.screen.evaluate", ["() => document.querySelector('[data-name=\\\"board-release-version\\\"] input')?.value ?? ''"], { dialog: true }),
-        (value) => value === version,
-        { timeout: 5000, dialog: true },
-    ).catch(async () => ctx.call("window.screen.evaluate", ["() => document.querySelector('[data-name=\\\"board-release-version\\\"] input')?.value ?? 'NO INPUT'"], { dialog: true }));
-    if (typed !== version) throw new Error(`Release version input holds "${typed}", expected "${version}".`);
-}
-
-async function releaseAndWait(ctx) {
-    return submitDialog(ctx, "board-info-release");
-}
-
-async function waitForPublishMessage(ctx, selector) {
-    return ctx.waitFor(
-        (active) => active.call("window.screen.evaluate", [`() => document.querySelector(${JSON.stringify(selector)})?.textContent ?? ''`], { dialog: true }),
-        (value) => Boolean(value.trim()),
-        { timeout: 30000, dialog: true },
-    );
-}
-
-async function closePublishDialog(ctx) {
-    await ctx.call("window.screen.click", ['[data-name="board-publish-cancel"]'], { dialog: true });
-}
 
 export default [
     test("Board Info publish and release preserve catalog behavior", async (ctx) => {
@@ -289,5 +179,68 @@ export default [
             await removeFixture(slug);
             await rm(root, { recursive: true, force: true });
         }
+    }, { requires: ["launch", "git"] }),
+
+    test("US-2616 Push shows changed, deleted and kept files", async (ctx) => {
+        const files = { "obsolete.txt": "old fixture\n", "versions-manifest.json": "{ \"versions\": [] }\n" };
+        await withPublishedBoard(ctx, "us2616-changed", { files }, async ({ root, repo, tree, show }) => {
+            ctx.expect(tree()).toContain(`boards/${path.basename(root)}/versions-manifest.json`);
+            // The state a ZIP adoption leaves: the file is absent and its index entry is marked skip-worktree.
+            const indexFolder = path.join(repo, "board-index");
+            const [index] = (await readdir(indexFolder)).filter((name) => /^[0-9a-f]{64}$/.test(name));
+            await rm(path.join(root, "versions-manifest.json"));
+            git(["--git-dir", repo, "--work-tree", root, "update-index", "--skip-worktree", "versions-manifest.json"],
+                { cwd: root, env: { ...process.env, GIT_INDEX_FILE: path.join(indexFolder, index) } });
+            await rm(path.join(root, "obsolete.txt"));
+            await resetBoardFile(ctx, root, "publish.txt", "edited fixture\n");
+
+            await openPush(ctx);
+            const rows = (await readChangedRows(ctx)).sort((left, right) => left.text.localeCompare(right.text));
+            ctx.expect(rows.map((row) => row.change)).toEqual(["deleted", "modified", "kept"]);
+            for (const [position, file] of ["obsolete.txt", "publish.txt", "versions-manifest.json"].entries()) {
+                ctx.expect(rows[position].text).toContain(file);
+            }
+            const review = await readPublishReview(ctx, ROWS);
+            ctx.expect(review.some((row) => row.path === "publish.txt" || row.path === "obsolete.txt")).toBe(false);
+            ctx.expect(await pushAndWait(ctx)).toContain("Completed successfully.");
+            const pushed = tree();
+            ctx.expect(pushed.some((file) => file.endsWith("/versions-manifest.json"))).toBe(true);
+            ctx.expect(pushed.some((file) => file.endsWith("/obsolete.txt"))).toBe(false);
+            ctx.expect(show("refs/heads/main", "publish.txt")).toBe("edited fixture");
+        });
+    }, { requires: ["launch", "git"] }),
+
+    test("US-2616 Push refuses a change made after the review", async (ctx) => {
+        await withPublishedBoard(ctx, "us2616-stale", {}, async ({ root, rev, show }) => {
+            const before = rev();
+            await openPush(ctx);
+            // Node writes: the test app refuses its own calls while a dialog is open.
+            await writeFile(path.join(root, "publish.txt"), "changed after the review\n", "utf8");
+            const refused = await pushAndWait(ctx);
+            ctx.expect(refused).toContain("The files changed after this list was made");
+            ctx.expect(rev()).toBe(before);
+            await waitForPublishReady(ctx);
+            const rows = await readChangedRows(ctx);
+            ctx.expect(rows.some((row) => row.text.includes("publish.txt"))).toBe(true);
+            ctx.expect(await pushAndWait(ctx)).toContain("Completed successfully.");
+            ctx.expect(show("refs/heads/main", "publish.txt")).toBe("changed after the review");
+        });
+    }, { requires: ["launch", "git"] }),
+
+    test("US-2616 listPushFiles returns untracked rows only and listPushChanges the tracked changes", async (ctx) => {
+        await withPublishedBoard(ctx, "us2616-facade", {}, async ({ root, page, show }) => {
+            await resetBoardFile(ctx, root, "publish.txt", "edited for the facade\n");
+            const editor = ctx.app.withOptions({ timeout: 60000 }).pages[page.id].editor;
+            const files = await editor.listPushFiles();
+            ctx.expect(Array.isArray(files)).toBe(true);
+            ctx.expect(files.some((file) => file.path === ".ENV")).toBe(true);
+            ctx.expect(files.some((file) => file.path === "publish.txt")).toBe(false);
+            const changes = await editor.listPushChanges();
+            ctx.expect(changes).toEqual([{ path: "publish.txt", change: "modified" }]);
+            // Without a dialog no list was reviewed: tracked changes go.
+            const result = await editor.push({ include: [] });
+            ctx.expect(result.kind).toBe("done");
+            ctx.expect(show("refs/heads/main", "publish.txt")).toBe("edited for the facade");
+        });
     }, { requires: ["launch", "git"] }),
 ];

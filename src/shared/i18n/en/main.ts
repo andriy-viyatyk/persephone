@@ -23,6 +23,9 @@ export const mainCatalog = {
     dataOldAppStateUnreadable: { message: "The window sizes and dialog folders saved by an earlier version could not be read, so the defaults are used. The file was not changed: {copy}" },
     dataResetRecentDownloads: { message: "The list of recent downloads could not be read and was reset. The old file was kept as {copy}" },
     dataResetCatalogSources: { message: "The list of board catalog sources could not be read and was reset to the default. The old file was kept as {copy}" },
+    dataCatalogRepositoriesUnreadable: { message: "Entries in the repository list could not be read: {count} ({repositories}). They are not used and stay in the file {copy}" },
+    dataCatalogEntriesUnreadable: { message: "Entries in the repository list could not be read: {count}. They are not used and stay in the file {copy}" },
     dataResetCatalogInstalls: { message: "The list of installed catalog items could not be read and was reset. The old file was kept as {copy}" },
+    dataResetTrustedToolsets: { message: "The list of registered toolsets could not be read and was reset; toolsets must be registered again. The old file was kept as {copy}" },
     dataResetBoardStorage: { message: "The stored data of board \"{board}\" could not be read; the board starts with empty data. The old file was kept as {copy}" },
 } satisfies Record<string, EnglishCatalogEntry>;

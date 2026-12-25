@@ -119,8 +119,8 @@ async function requestBoardTrustOnce(boardRoot: string, isWanted: () => boolean)
     }
 }
 
-/** "Unregister board" from the permission-change dialog: a catalog install is uninstalled (its
- *  folder deleted, after its own confirmation); a local board is untrusted and its folder kept.
+/** "Unregister board" from the permission-change dialog: a catalog install is uninstalled (after its own
+ *  confirmation, which says whether the folder is deleted); a local board is untrusted and its folder kept.
  *  Returns false when the user backs out, so the change dialog is shown again. */
 async function removeBoard(boardRoot: string, boardName: string): Promise<boolean> {
     await boardInstallRegistry.load();

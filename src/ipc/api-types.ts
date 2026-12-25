@@ -15,6 +15,7 @@ import type { ModuleServicesApi, ModuleServicesEvents } from "./contracts/module
 import type { VoiceTypingApi, VoiceTypingEvents } from "./contracts/voice-typing";
 import type { BoardPipesApi } from "./contracts/board-pipes";
 import type { SiteExtensionsApi, SiteExtensionsEvents } from "./contracts/site-extensions";
+import type { ToolsetsApi, ToolsetsEvents } from "./contracts/toolsets";
 import type { PathWatchApi, PathWatchEvents } from "./contracts/path-watch";
 import type { BrowserApi, BrowserEvents } from "./contracts/browser";
 import type { BrowserSessionsApi, BrowserSessionsEvents } from "./contracts/browser-sessions";
@@ -33,11 +34,11 @@ export const APP_WINDOW_CDP_KEY = "__app-window__";
 export type Api =
     WindowApi & AppApi & FilesApi & DownloadsApi & CapabilitiesApi & McpMnemeApi & AudioApi &
     ClipboardApi & RecordingApi & MediaApi & ShellApi & GitApi & BoardsApi & ModuleServicesApi &
-    VoiceTypingApi & BoardPipesApi & SiteExtensionsApi & PathWatchApi & BrowserApi & BrowserSessionsApi;
+    VoiceTypingApi & BoardPipesApi & SiteExtensionsApi & ToolsetsApi & PathWatchApi & BrowserApi & BrowserSessionsApi;
 export type EventApi =
     WindowEvents & AppEvents & FilesEvents & DownloadsEvents & CapabilitiesEvents & McpMnemeEvents &
     AudioEvents & ClipboardEvents & BoardsEvents & ModuleServicesEvents & VoiceTypingEvents &
-    SiteExtensionsEvents & PathWatchEvents & BrowserEvents & BrowserSessionsEvents;
+    SiteExtensionsEvents & ToolsetsEvents & PathWatchEvents & BrowserEvents & BrowserSessionsEvents;
 export type { EventObject };
 export type { HostServiceChannelRequest } from "./contracts/module-services";
 export type { CreateBoardShortcutRequest } from "./contracts/window";
@@ -56,6 +57,7 @@ export type { MnemeStatus } from "./contracts/mcp-mneme";
 export type { WindowCloseResolution } from "./contracts/window";
 export type { SiteExtensionTrustGrant } from "./contracts/site-extensions";
 export type { SiteExtensionTrustSnapshot } from "./contracts/site-extensions";
+export type { ToolsetTrustSnapshot } from "./contracts/toolsets";
 export type { ModuleServicePortPayload } from "./contracts/module-services";
 
 export enum RendererEvent { fileDropped = "file-dropped" }

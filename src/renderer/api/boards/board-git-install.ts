@@ -5,12 +5,15 @@ import { boardGitCatalog } from "./board-git-catalog";
 import { boardInstallRegistry, requireGitCheckout, sameInstalledBoardEntry, type InstalledBoardEntry } from "./board-install-registry";
 import { afterInstalledBoardChanged } from "./installed-board-refresh";
 import { readBoardManifest } from "./board-manifest-io";
+import { boardRegistry } from "./board-registry";
+import { invalidateBoardDisplayText } from "./board-display-text";
 import { fpDirname } from "../../core/utils/file-path";
 import { assertContained } from "./board-install-path";
 import { fs } from "../fs";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
 import { installedBoardConflictMessage } from "./installed-board-conflict";
+import { runCancellableDownload } from "../catalog/catalog-download-progress";
 
 function releaseTag(sourceKey: string, boardId: string, version: string, commit: string): string | undefined {
     const result = boardGitCatalog.get(sourceKey)?.result;
@@ -22,16 +25,35 @@ function releaseTag(sourceKey: string, boardId: string, version: string, commit:
         && parseCatalogReleaseTag(release.tag, [boardId]))?.tag;
 }
 
-export async function installGitBoardRelease(args: {
+export interface GitBoardInstallArgs {
     sourceKey: string; boardId: string; root: string; version: string; expectedCommit: string; tag?: string;
-}): Promise<InstalledBoardEntry> {
+}
+
+const releaseRef = (args: GitBoardInstallArgs): BoardCheckoutRef =>
+    ({ kind: "release", version: args.version, expectedCommit: args.expectedCommit });
+
+/**
+ * The checkout of an install that ended before its record was written: the folder at `root` is the unchanged
+ * release and carries the mark of a catalog install. Undefined for every other folder.
+ */
+export async function findUnrecordedGitInstall(args: GitBoardInstallArgs) {
+    await boardInstallRegistry.load();
+    if (boardInstallRegistry.getByRoot(args.root)) return undefined;
+    return api.findUnrecordedGitBoard({ sourceKey: args.sourceKey, boardId: args.boardId, root: args.root,
+        ref: releaseRef(args) });
+}
+
+export async function installGitBoardRelease(args: GitBoardInstallArgs): Promise<InstalledBoardEntry> {
     const conflict = await installedBoardConflictMessage(args.boardId);
     if (conflict) throw new Error(conflict);
     await boardInstallRegistry.load();
     assertContained(fpDirname(args.root), args.root);
-    if (await fs.exists(args.root)) throw new Error(t("board.gitTargetFolderExists", { path: args.root }));
-    const result = await api.installGitBoard({ sourceKey: args.sourceKey, boardId: args.boardId,
-        root: args.root, ref: { kind: "release", version: args.version, expectedCommit: args.expectedCommit } });
+    const resumed = await fs.exists(args.root);
+    const result = resumed ? await findUnrecordedGitInstall(args)
+        : await runCancellableDownload(t("board.installingGitBoard", { version: args.version }),
+            (operationId) => api.installGitBoard({ sourceKey: args.sourceKey, boardId: args.boardId,
+                root: args.root, ref: releaseRef(args), operationId }));
+    if (!result) throw new Error(t("board.gitTargetFolderExists", { path: args.root }));
     let entry: InstalledBoardEntry;
     try {
         if (result.commit !== args.expectedCommit) throw new Error(t("board.gitInstallTargetMismatch"));
@@ -43,13 +65,20 @@ export async function installGitBoardRelease(args: {
             ? args.tag : releaseTag(args.sourceKey, args.boardId, result.version, result.commit);
         if (!tag) throw new Error(t("board.gitReleaseUnavailable"));
         entry = { id: args.boardId, root: args.root, version: result.version, installedAt: Date.now(),
-            source: args.sourceKey, tag, commit: result.commit, treeHash: result.treeHash, path: result.path };
+            source: args.sourceKey, tag, commit: result.commit, treeHash: result.treeHash, path: result.path,
+            origin: "installed" };
         const lateConflict = await installedBoardConflictMessage(args.boardId);
         if (lateConflict) throw new Error(lateConflict);
+        if (resumed) {
+            // An install trusts nothing; a replace that was cut off leaves the old folder's trust on the path.
+            await boardRegistry.load();
+            await boardRegistry.untrust(args.root);
+            invalidateBoardDisplayText(args.root);
+        }
         await boardInstallRegistry.load();
         await boardInstallRegistry.record(entry);
     } catch (error) {
-        await removeFailedCheckout(args);
+        if (!resumed) await removeFailedCheckout(args); // never remove a folder this call did not make
         throw error;
     }
     // The install has happened: a failed refresh does not undo it.
@@ -72,7 +101,8 @@ export async function reconcileGitBoard(entry: InstalledBoardEntry): Promise<Ins
     if (!status.commit || !status.treeHash) throw new Error(t("board.gitMetadataInvalid"));
     const checkedOutCommit = status.commit;
     const checkedOutTree = status.treeHash;
-    if (status.commit === entry.commit && status.treeHash === entry.treeHash) return entry;
+    const path = status.path ?? entry.path;
+    if (status.commit === entry.commit && status.treeHash === entry.treeHash && path === entry.path) return entry;
     await boardInstallRegistry.load();
     const current = boardInstallRegistry.getById(entry.id);
     if (!sameInstalledBoardEntry(current, entry, { ignoreInstalledAt: true })) throw new Error(t("board.gitBoardChangedDuringReconciliation"));
@@ -84,7 +114,7 @@ export async function reconcileGitBoard(entry: InstalledBoardEntry): Promise<Ins
     catch (error) { console.warn(`Could not refresh Git catalog metadata during reconciliation: ${errMessage(error)}`); }
     const tag = releaseTag(sourceKey, entry.id, manifestVersion, checkedOutCommit);
     const next: InstalledBoardEntry = {
-        ...entry, version: manifestVersion, commit: checkedOutCommit, treeHash: checkedOutTree,
+        ...entry, ...(path ? { path } : {}), version: manifestVersion, commit: checkedOutCommit, treeHash: checkedOutTree,
         ...(tag ? { tag, branch: undefined } : {}),
     };
     if (!tag && !entry.branch) {
@@ -95,11 +125,11 @@ export async function reconcileGitBoard(entry: InstalledBoardEntry): Promise<Ins
     return next;
 }
 
-export async function switchGitBoardFiles(entry: InstalledBoardEntry, ref: BoardCheckoutRef): Promise<InstalledBoardEntry> {
+export async function switchGitBoardFiles(entry: InstalledBoardEntry, ref: BoardCheckoutRef, label: string): Promise<InstalledBoardEntry> {
     const reconciled = await reconcileGitBoard(entry);
     const { source, commit, treeHash } = requireGitCheckout(reconciled);
-    const result = await api.switchGitBoard({ sourceKey: source, boardId: reconciled.id,
-        root: reconciled.root, path: reconciled.path, commit, treeHash, ref });
+    const result = await runCancellableDownload(label, (operationId) => api.switchGitBoard({ sourceKey: source, boardId: reconciled.id,
+        root: reconciled.root, path: reconciled.path, commit, treeHash, ref, operationId }));
     const manifest = await readBoardManifest(reconciled.root);
     if (!manifest || manifest.version !== result.version) throw new Error(t("board.gitManifestMismatch"));
     try { await boardGitCatalog.sync(); }
@@ -107,7 +137,8 @@ export async function switchGitBoardFiles(entry: InstalledBoardEntry, ref: Board
     const tag = ref.kind === "release" ? releaseTag(source, reconciled.id, result.version, result.commit) : undefined;
     const next: InstalledBoardEntry = { id: reconciled.id, root: reconciled.root, version: result.version,
         installedAt: Date.now(), source, commit: result.commit, treeHash: result.treeHash, path: result.path,
-        ...(tag ? { tag } : ref.kind === "branch" ? { branch: ref.name } : {}) };
+        ...(tag ? { tag } : ref.kind === "branch" ? { branch: ref.name } : {}),
+        ...(reconciled.origin ? { origin: reconciled.origin } : {}) };
     await boardInstallRegistry.recordUpdate(next, reconciled);
     return next;
 }

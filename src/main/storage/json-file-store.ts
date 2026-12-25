@@ -19,13 +19,15 @@ export interface JsonFileStoreOptions<T> {
     onSaveError?: "throw" | "warn";
     /** The message shown when an unreadable file is kept aside; `null` keeps it silently (a cache). */
     notice: DataFileNoticeKey | null;
+    /** The format of a file that is not JSON. `parse` throws for a file that is not of this format. */
+    format?: { parse(content: Buffer): unknown; serialize(value: T): string };
 }
 
 /** Saves that have been asked for and have not finished, over all stores. */
 const pendingSaves = new Set<Promise<void>>();
 
 /**
- * Persists one JSON file in the data folder. A store must use only one write mode:
+ * Persists one JSON file in the data folder (or, with `format`, one file of another format). A store must use only one write mode:
  * sync stores must never call save(), and async stores must never call saveSync().
  * Validation runs only after an existing file has been read successfully.
  * A file that was not read is never overwritten: it is kept aside before the write, or the save fails.
@@ -114,7 +116,9 @@ export class JsonFileStore<T> {
     }
 
     private parse(content: Buffer, markDirty: () => void): T {
-        const raw: unknown = JSON.parse(content.toString("utf8"));
+        const raw: unknown = this.options.format
+            ? this.options.format.parse(content)
+            : JSON.parse(content.toString("utf8"));
         const value = this.options.validate(raw, { markDirty });
         if (value === null) throw new Error("JSON file validation failed.");
         return value;
@@ -156,7 +160,7 @@ export class JsonFileStore<T> {
     }
 
     private serialize(value: T): string {
-        return JSON.stringify(value, null, this.options.indent ?? 2);
+        return this.options.format?.serialize(value) ?? JSON.stringify(value, null, this.options.indent ?? 2);
     }
 
     private filePath(): string {

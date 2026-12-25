@@ -22,16 +22,24 @@ export interface CatalogInstallRecord {
 
 export type CatalogFolderRemoval = "delete" | "keep-published" | "keep-unknown";
 
+/** What a known origin says; undefined for a record written before the field existed. */
+export function originFolderRemoval(origin: CatalogInstallOrigin | undefined): CatalogFolderRemoval | undefined {
+    if (origin === "installed") return "delete";
+    if (origin === "published") return "keep-published";
+    return origin === undefined ? undefined : "keep-unknown";
+}
+
 /** What removing an item does with its folder. `toolsFolder` is where toolset installs go. */
 export function catalogFolderRemoval(record: CatalogInstallRecord, toolsFolder: string): CatalogFolderRemoval {
-    if (record.origin === "installed") return "delete";
-    if (record.origin === "published") return "keep-published";
-    if (record.origin !== undefined) return "keep-unknown";
+    const root = resolvedPathCompareKey(record.root);
+    const inTools = root.slice(0, root.lastIndexOf("/")) === resolvedPathCompareKey(toolsFolder);
+    // A toolset is installed into the tools folder only: a record that says otherwise proves nothing.
+    const known = originFolderRemoval(record.origin);
+    if (known) return known === "delete" && record.kind === "toolset" && !inTools ? "keep-unknown" : known;
     // Only publishing in place writes a branch ref.
     if (record.ref.kind === "branch") return "keep-published";
     if (record.kind !== "toolset") return "keep-unknown";
-    const root = resolvedPathCompareKey(record.root);
-    return root.slice(0, root.lastIndexOf("/")) === resolvedPathCompareKey(toolsFolder) ? "delete" : "keep-published";
+    return inTools ? "delete" : "keep-published";
 }
 
 export interface CatalogInstallSnapshot {
@@ -53,6 +61,9 @@ export const CATALOG_INSTALLS_CHANGED = "CATALOG_INSTALLS_CHANGED";
 export const CATALOG_FOLDER_EXISTS = "CATALOG_FOLDER_EXISTS";
 export const CATALOG_ID_IN_USE = "CATALOG_ID_IN_USE";
 export const CATALOG_SOURCE_UNAVAILABLE = "CATALOG_SOURCE_UNAVAILABLE";
+export const CATALOG_ITEM_LINKED = "CATALOG_ITEM_LINKED";
+export const CATALOG_LINKED_PATH = "CATALOG_LINKED_PATH";
+export const CATALOG_ITEM_MOVED = "CATALOG_ITEM_MOVED";
 
 export function sameCatalogInstall(a?: CatalogInstallRecord, b?: CatalogInstallRecord): boolean {
     if (!a || !b) return a === b;

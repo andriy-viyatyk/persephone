@@ -79,7 +79,7 @@ Settings page live; toggle trust off and on or restart Persephone to refresh it.
 | Discover & install a board published by the project | Open a matching file and click **+** in the editor switch, or open **Tools & Editors → Search → Boards** — see [Published boards catalog](published-boards.md#published-boards-catalog--discover-install-update) |
 | Update an installed catalog board | **Editors** tree → **Update** chip / context menu, or the dot on the board's **…** button |
 | Roll back an installed catalog board to an older version | Board's **Properties** screen → **Versions** list → **Install** on the older version |
-| Remove an installed catalog board (deletes its folder) | Board's **Properties** screen → **Uninstall** |
+| Uninstall a catalog board ([what happens to its folder](published-boards.md#board-properties-updates-and-rollback)) | Board's **Properties** screen → **Uninstall** |
 
 ---
 

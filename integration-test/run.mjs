@@ -556,9 +556,12 @@ async function runProduct(executable, args, onChild, owned, testAudioCaptureFile
         ...(owned ? { PERSEPHONE_TEST_BOARDS_CATALOG_URL: `${HTTP_FIXTURE_URL}/boards-catalog` } : {}),
         ...(owned ? { PERSEPHONE_TEST_UPDATE_URL: `${HTTP_FIXTURE_URL}/update-release/latest` } : {}),
         ...(owned && testAudioCaptureFile ? { PERSEPHONE_TEST_AUDIO_CAPTURE_FILE: testAudioCaptureFile } : {}),
+        // A download that receives nothing ends after this limit instead of the product's 180 s.
+        ...(owned ? { PERSEPHONE_TEST_GIT_SILENCE_MS: "10000" } : {}),
     };
     if (!owned) delete env.PERSEPHONE_TEST_AUDIO_CAPTURE_FILE;
     if (!owned) delete env.PERSEPHONE_TEST_UPDATE_URL;
+    if (!owned) delete env.PERSEPHONE_TEST_GIT_SILENCE_MS;
     if (owned && testGitConfigFile) env[TEST_GIT_CONFIG_GLOBAL_ENV] = testGitConfigFile;
     else delete env[TEST_GIT_CONFIG_GLOBAL_ENV];
     const child = spawn(executable, args, { cwd: REPOSITORY_ROOT, stdio: "inherit", windowsHide: true, env });

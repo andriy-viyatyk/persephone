@@ -5,10 +5,10 @@ import {
     DEFAULT_CATALOG_PUBLISH_EXCLUDES, assertNotSecretPath, isDefaultCatalogPublishExcluded, isGitMetadataPath, isSecretPath,
     type CatalogPublishFile,
 } from "../../shared/catalog/catalog-publish";
-import { errMessage } from "../../shared/utils";
 import { parseNulList } from "../git/git-output";
 import { runGit, runGitInDirectory } from "../git/git-runner";
 import { isPathInside } from "../core/utils";
+import { findItemLink } from "./catalog-item-links";
 
 export interface CatalogReviewLocation { repo: string; sourceKey: string; index: string; root: { path: string }; }
 /** Reviews untracked files and safely expands selected directories for a catalog folder. */
@@ -20,12 +20,18 @@ export class CatalogPublishFileReview {
         const index = path.join(temporary, "index");
         try {
             const output = await this.readReviewRows(location, index, temporary);
-            return parseNulList(output).flatMap((value): CatalogPublishFile[] => {
+            const rows = parseNulList(output).flatMap((value): CatalogPublishFile[] => {
                 const directory = value.endsWith("/");
                 const relativePath = directory ? value.slice(0, -1) : value;
                 if (!relativePath || isGitMetadataPath(relativePath)) return [];
                 return [{ path: relativePath, kind: directory ? "directory" : "file", included: !isDefaultCatalogPublishExcluded(relativePath) }];
-            }).sort((left, right) => left.path.localeCompare(right.path));
+            });
+            // Git lists what a junction points to as files of the folder: those are never offered.
+            const offered: CatalogPublishFile[] = [];
+            for (const row of rows) {
+                if (await findItemLink(location.root.path, [{ path: row.path, symlink: false }]) === undefined) offered.push(row);
+            }
+            return offered.sort((left, right) => left.path.localeCompare(right.path));
         } finally { await fs.rm(temporary, { recursive: true, force: true }); }
     }
 
@@ -68,10 +74,7 @@ export class CatalogPublishFileReview {
         const output = await runGit({ repo: gitDirectory, root: location.root.path, index }, [
             "-c", `core.excludesFile=${path.join(temporary, "empty-excludes")}`,
             "check-ignore", "--no-index", "-z", "--stdin",
-        ], { noLazyFetch: true, input: Buffer.from(`${paths.join("\0")}\0`) }).catch((error: unknown) => {
-            if (/exit code 1|code 1/i.test(errMessage(error))) return "";
-            throw error;
-        });
+        ], { noLazyFetch: true, input: Buffer.from(`${paths.join("\0")}\0`) }); // Exit 1 (nothing ignored) writes no stderr, so the run resolves.
         return new Set(parseNulList(output));
     }
 

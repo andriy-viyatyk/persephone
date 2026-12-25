@@ -35,12 +35,12 @@ export class BoardCatalogRepository {
         return engine.prepareBranchTip(key, source, branch);
     }
 
-    fetchObjectBlobs(key: string, objectIds: string[], worktreePath?: string): Promise<void> {
-        return engine.fetchObjectBlobs(key, objectIds, worktreePath);
+    fetchObjectBlobs(key: string, objectIds: string[], signal?: AbortSignal): Promise<void> {
+        return engine.fetchObjectBlobs(key, objectIds, signal);
     }
 
-    async refresh(key: string, source: CatalogSource, options: { deadlineMs?: number } = {}): Promise<BoardCatalogRepositoryData> {
-        const snapshot = await engine.refresh(key, source, options);
+    async refresh(key: string, source: CatalogSource): Promise<BoardCatalogRepositoryData> {
+        const snapshot = await engine.refresh(key, source);
         return { ...snapshot, catalog: { schemaVersion: 1, boards: snapshot.catalog.entries } };
     }
 

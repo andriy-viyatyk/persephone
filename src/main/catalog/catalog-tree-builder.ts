@@ -1,16 +1,21 @@
+import type { Stats } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isGitObjectId } from "../../shared/git-object-id";
-import { assertNotSecretPath, isGitMetadataPath, type CatalogPublishFile } from "../../shared/catalog/catalog-publish";
+import {
+    assertNotSecretPath, isGitMetadataPath, type CatalogChangedFile, type CatalogPublishFile, type CatalogReleaseReview,
+} from "../../shared/catalog/catalog-publish";
+import { hasExecutableFileMode } from "../../shared/platform";
 import { isPathInside } from "../core/utils";
 import { parseNulList, parseTreeEntry } from "../git/git-output";
 import { runGit } from "../git/git-runner";
 import { withTempIndex } from "../git/git-temp-index";
 import { catalogGitTarget } from "./catalog-index-store";
+import { assertNoItemLinks } from "./catalog-item-links";
 import type { CatalogReviewLocation } from "./catalog-publish-review";
 
 export interface CatalogTreeLocation extends CatalogReviewLocation { pin: string; id: string; }
-export interface FolderSnapshot { tree: string; local: string[]; version: string; }
+export interface FolderSnapshot { tree: string; local: string[]; version: string; changed: CatalogChangedFile[]; }
 export interface CatalogCommitRequest { tip: string; folderPath: string; folderTree: string; catalogText?: string; message: string; }
 
 export interface CatalogTreeBuilderPolicy {
@@ -35,7 +40,9 @@ export interface CatalogTreeBuilderPolicy {
 export class CatalogTreeBuilder {
     constructor(private readonly policy: CatalogTreeBuilderPolicy) {}
 
-    async buildFolderTree(location: CatalogTreeLocation, files: string[], overrides: ReadonlyMap<string, string> = new Map(), preserved: ReadonlyMap<string, { mode: string; object: string }> = new Map()): Promise<string> {
+    /** `modeTree` is the folder tree that the result is compared with: where the disk has no executable bit, modes come from it. */
+    async buildFolderTree(location: CatalogTreeLocation, files: string[], overrides: ReadonlyMap<string, string> = new Map(), preserved: ReadonlyMap<string, { mode: string; object: string }> = new Map(), modeTree?: string): Promise<string> {
+        const modes = modeTree ? await this.treeModes(location, modeTree) : new Map<string, string>();
         return withTempIndex(location.index, "publish", async (index) => {
             const temporary = { ...location, index };
             const records: string[] = [];
@@ -56,7 +63,7 @@ export class CatalogTreeBuilder {
                 const stat = await fs.lstat(fullPath);
                 if (!stat.isFile() || stat.isSymbolicLink()) throw new TypeError(`Selected path "${relative}" is no longer a regular file.`);
                 if (/[\r\n]/.test(fullPath)) throw new TypeError(`Unsupported publish path "${relative}".`);
-                checked.push({ relative, fullPath, mode: stat.mode & 0o111 ? "100755" : "100644" });
+                checked.push({ relative, fullPath, mode: await this.fileMode(fullPath, stat, modes.get(relative)) });
             }
             const diskFiles = checked.filter(({ relative }) => !overrides.has(relative));
             const oids = diskFiles.length
@@ -108,10 +115,27 @@ export class CatalogTreeBuilder {
     }
 
     async snapshotFolder(location: CatalogTreeLocation, include: string[], folderPath: string, base: string, overrides = new Map<string, string>()): Promise<FolderSnapshot> {
-        const reviewed = await this.policy.review.list(location);
-        const selected = await this.policy.review.expandSelection(location, reviewed, include);
+        const { baseTree, deleted, diskTree, changed } = await this.diskSnapshot(location, include, folderPath, base, [...overrides.keys()]);
+        const tree = overrides.size ? await this.withTextFiles(location, diskTree, overrides) : diskTree;
+        const local = await this.treeChanges(location, baseTree, tree);
+        const manifestText = overrides.get(this.policy.manifestFile) ?? await fs.readFile(path.join(location.root.path, this.policy.manifestFile), "utf8");
+        return { tree, local: [...new Set([...local, ...deleted])].sort(), version: this.policy.readVersion(manifestText), changed };
+    }
+
+    /** What a Push or Release shows: the untracked files to choose from, and the tracked changes that go along. */
+    async reviewFolder(location: CatalogTreeLocation, folderPath: string, base: string): Promise<CatalogReleaseReview> {
+        const { rows, tracked, changed } = await this.diskSnapshot(location, [], folderPath, base, []);
+        return { files: rows.filter((row) => row.kind !== "file" || !tracked.has(row.path)), changed };
+    }
+
+    /** The folder as it is on disk: every tracked file of the base, plus the selected and the overridden ones. */
+    private async diskSnapshot(location: CatalogTreeLocation, include: string[], folderPath: string, base: string, overrideKeys: string[]) {
+        const rows = await this.policy.review.list(location);
+        const selected = await this.policy.review.expandSelection(location, rows, include);
         const baseTree = await this.pathTree(location, base, folderPath);
         if (!baseTree) throw new Error(`The installed ${this.policy.folderLabel} path is missing from its pinned commit.`);
+        // A file behind a link would look deleted, or changed by what lies outside the folder.
+        await assertNoItemLinks(location.root.path, location.repo, [baseTree]);
         const trackedEntries = parseNulList(await this.run(location, ["ls-tree", "-r", "-z", baseTree])).map(parseTreeEntry)
             .filter((entry): entry is NonNullable<typeof entry> => !!entry && entry.type === "blob");
         const skipWorktree = new Set(parseNulList(await this.run(location, ["ls-files", "-t", "-z"]))
@@ -134,13 +158,54 @@ export class CatalogTreeBuilder {
             }
         }
         for (const relative of selected) files.add(relative);
-        for (const key of overrides.keys()) files.add(key);
+        for (const key of overrideKeys) files.add(key);
         const present = [...files].filter((file) => !deleted.includes(file));
-        const tree = await this.buildFolderTree(location, present, overrides, preserved);
-        const currentBaseTree = await this.pathTree(location, base, folderPath).catch((_error: unknown): undefined => undefined);
-        const local = currentBaseTree ? await this.treeChanges(location, currentBaseTree, tree) : [...present, ...deleted];
-        const manifestText = overrides.get(this.policy.manifestFile) ?? await fs.readFile(path.join(location.root.path, this.policy.manifestFile), "utf8");
-        return { tree, local: [...new Set([...local, ...deleted])].sort(), version: this.policy.readVersion(manifestText) };
+        const diskTree = await this.buildFolderTree(location, present, new Map(), preserved, baseTree);
+        const changed: CatalogChangedFile[] = [...preserved.keys()].map((file) => ({ path: file, change: "kept" }));
+        const diff = parseNulList(await this.run(location, ["diff-tree", "-r", "--no-renames", "--name-status", "-z", baseTree, diskTree]));
+        for (let index = 0; index + 1 < diff.length; index += 2) {
+            // "A" is a ticked untracked file.
+            if (diff[index] === "M" || diff[index] === "T") changed.push({ path: diff[index + 1], change: "modified" });
+            else if (diff[index] === "D") changed.push({ path: diff[index + 1], change: "deleted" });
+        }
+        changed.sort((left, right) => left.path.localeCompare(right.path));
+        return { rows, tracked: new Set(trackedEntries.map((entry) => entry.name)), baseTree, deleted, diskTree, changed };
+    }
+
+    /** A copy of `tree` in which each named file holds the given text and keeps its mode. */
+    private async withTextFiles(location: CatalogTreeLocation, tree: string, texts: ReadonlyMap<string, string>): Promise<string> {
+        const modes = await this.treeModes(location, tree);
+        return withTempIndex(location.index, "publish", async (index) => {
+            const temporary = { ...location, index };
+            await this.run(temporary, ["read-tree", tree]);
+            for (const [relative, text] of texts) {
+                const oid = (await this.run(temporary, ["hash-object", "-w", "--no-filters", "--stdin"], false, text)).trim();
+                await this.run(temporary, ["update-index", "--add", "--cacheinfo", `${modes.get(relative) ?? "100644"},${oid},${relative}`]);
+            }
+            const result = (await this.run(temporary, ["write-tree", "--missing-ok"])).trim();
+            if (!isGitObjectId(result)) throw new Error(`Git did not return a valid ${this.policy.folderLabel} tree.`);
+            return result;
+        });
+    }
+
+    private async treeModes(location: CatalogTreeLocation, tree: string): Promise<Map<string, string>> {
+        const modes = new Map<string, string>();
+        for (const record of parseNulList(await this.run(location, ["ls-tree", "-r", "-z", tree]))) {
+            const entry = parseTreeEntry(record);
+            if (entry) modes.set(entry.name, entry.mode);
+        }
+        return modes;
+    }
+
+    /** Without an executable bit on disk, a known file keeps its mode and a new script (`#!`) is executable. */
+    private async fileMode(fullPath: string, stat: Stats, treeMode: string | undefined): Promise<string> {
+        if (hasExecutableFileMode) return stat.mode & 0o111 ? "100755" : "100644";
+        if (treeMode === "100755" || treeMode === "100644") return treeMode;
+        const handle = await fs.open(fullPath, "r");
+        try {
+            const { bytesRead, buffer } = await handle.read(Buffer.alloc(2), 0, 2, 0);
+            return bytesRead === 2 && buffer.toString("latin1") === "#!" ? "100755" : "100644";
+        } finally { await handle.close(); }
     }
 
     async pathTree(location: CatalogTreeLocation, commit: string, folderPath: string): Promise<string | undefined> {
@@ -178,10 +243,6 @@ export class CatalogTreeBuilder {
             if (length === segments.length || entry.type !== "tree") return prefix;
         }
         return undefined;
-    }
-
-    async trackedPaths(location: CatalogTreeLocation, treeHash: string): Promise<string[]> {
-        return parseNulList(await this.run(location, ["ls-tree", "-r", "-z", "--name-only", treeHash]));
     }
 
     async requireIdentity(location: CatalogTreeLocation): Promise<void> {

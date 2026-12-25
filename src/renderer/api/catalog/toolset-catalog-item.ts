@@ -120,12 +120,8 @@ export const toolsetCatalogItem: CatalogItemKind<void> = {
     grantTrust: (record) => toolsTrust.trust(record.root),
     confirmUpdate,
     confirmRemove,
-    revokeTrust: async (record) => {
-        await toolsTrust.load();
-        const trusted = toolsTrust.isTrusted(record.root);
-        await toolsTrust.untrust(record.root);
-        return trusted;
-    },
+    isUnlisted: (record) => !toolsTrust.isTrusted(record.root),
+    subscribeListing: (listener) => toolsTrust.subscribePaths(listener),
     refresh: () => registeredTools.refresh(),
     findLocal: async (id) => {
         await registeredTools.ensureInitialized();
@@ -133,9 +129,5 @@ export const toolsetCatalogItem: CatalogItemKind<void> = {
         if (!toolset?.valid || toolset.shadowed) throw new Error(`A valid registered toolset named "${id}" was not found.`);
         return { id: fpBasename(toolset.root), root: toolset.root };
     },
-    registerPublished: async (record) => {
-        await toolsTrust.load();
-        if (!toolsTrust.isTrusted(record.root)) await toolsTrust.trust(record.root);
-        await registeredTools.refresh();
-    },
+    registerPublished: () => registeredTools.refresh(),
 };

@@ -17,10 +17,12 @@ export interface CatalogSearchCardProps {
     sourceName: string;
     duplicateCount: number;
     action: { label: string; disabled: boolean; detail?: string; onClick: () => Promise<void> };
+    onRemove?: () => Promise<void>;
 }
 
 export class CatalogSearchCardView extends VanillaView<CatalogSearchCardProps> {
     private actionButton: ButtonView | undefined;
+    private removeButton: ButtonView | undefined;
     public constructor(props: CatalogSearchCardProps) {
         const root = createPanelElement({ direction: "column", gap: "sm", padding: "md", rounded: "xl", background: "light", border: true });
         root.dataset.type = "catalog-search-card";
@@ -35,7 +37,9 @@ export class CatalogSearchCardView extends VanillaView<CatalogSearchCardProps> {
     private render(): void {
         if (this.actionButton) this.releaseChild(this.actionButton);
         this.actionButton = undefined;
-        const { kind, entry, sourceName, duplicateCount, action } = this.props;
+        if (this.removeButton) this.releaseChild(this.removeButton);
+        this.removeButton = undefined;
+        const { kind, entry, sourceName, duplicateCount, action, onRemove } = this.props;
         const release = releaseFor(entry);
         const heading = createPanelElement({ direction: "row", align: "center", gap: "sm" });
         const icon = catalogKindUi[kind].icon.createElement({ width: 18, height: 18 });
@@ -59,6 +63,13 @@ export class CatalogSearchCardView extends VanillaView<CatalogSearchCardProps> {
         if (action.detail) footer.append(createTextElement(action.detail, { color: "light", size: "xs" }));
         const button = this.child(new ButtonView({ name: `catalog-search-${kind}-${entry.id}`, variant: "link", background: "light", size: "sm", disabled: action.disabled, children: action.label, onClick: () => { void action.onClick(); } }));
         this.actionButton = button;
-        footer.append(button.root); this.root.append(footer); button.mount();
+        const buttons = createPanelElement({ direction: "row", align: "center", gap: "sm" });
+        if (onRemove) {
+            const remove = this.child(new ButtonView({ name: `catalog-search-${kind}-${entry.id}-remove`, variant: "link", background: "light", size: "sm", children: t("common.remove"), onClick: () => { void onRemove(); } }));
+            this.removeButton = remove;
+            buttons.append(remove.root); remove.mount();
+        }
+        buttons.append(button.root);
+        footer.append(buttons); this.root.append(footer); button.mount();
     }
 }

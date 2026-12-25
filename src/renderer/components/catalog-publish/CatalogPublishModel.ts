@@ -1,4 +1,4 @@
-import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseResult, CatalogPublishFile } from "../../../shared/catalog/catalog-publish";
+import type { CatalogChangedFile, CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseResult, CatalogPublishFile } from "../../../shared/catalog/catalog-publish";
 import type { CatalogInstallRecord } from "../../../shared/catalog/catalog-install";
 import type { OnDemandCatalogKind } from "../../../shared/catalog/catalog-result";
 export type CatalogPublishAction = "publish" | "release";
@@ -6,8 +6,9 @@ export type CatalogPublishAction = "publish" | "release";
 export interface CatalogPublishHost {
     readonly kind: OnDemandCatalogKind;
     publishItem(request: CatalogKindPublishRequest): Promise<CatalogKindPublishResult>;
-    releaseItem(record: CatalogInstallRecord, input: { include: string[]; version: string; pullRequest: boolean; notes: string }): Promise<CatalogKindReleaseResult>;
-    afterPublish(): Promise<void>;
+    releaseItem(record: CatalogInstallRecord, input: { include: string[]; reviewed: CatalogChangedFile[]; version: string; pullRequest: boolean; notes: string }): Promise<CatalogKindReleaseResult>;
+    /** `sourceKey`: the repository that was published or released to. */
+    afterPublish(sourceKey: string): Promise<void>;
 }
 export interface CatalogPublishSurfaceOptions {
     host: CatalogPublishHost;
@@ -23,6 +24,8 @@ export interface CatalogPublishState {
     sources: { key: string; label: string }[];
     sourceKey: string;
     files: CatalogPublishFile[];
+    /** Tracked changes that go along; empty for Publish. */
+    changed?: CatalogChangedFile[];
     selected: string[];
     version: string;
     notes: string;

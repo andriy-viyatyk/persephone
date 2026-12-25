@@ -1,6 +1,5 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { createHash } from "node:crypto";
 import type { CatalogCheckoutStatus } from "../../shared/catalog/catalog-checkout";
 import { isGitObjectId } from "../../shared/git-object-id";
 import { hasTrackedCatalogChanges } from "../../shared/catalog/catalog-checkout";
@@ -8,11 +7,15 @@ import { CATALOG_FOLDER_EXISTS } from "../../shared/catalog/catalog-install";
 import type { OnDemandCatalogKind } from "../../shared/catalog/catalog-result";
 import { codedError } from "../../shared/coded-error";
 import { isPathInside } from "../core/utils";
+import { originalFs } from "../os/original-fs";
 import { errMessage } from "../../shared/utils";
 import { parseBatchCheck, parseNulList, type GitObjectCheck } from "../git/git-output";
 import { runGit, type GitTarget } from "../git/git-runner";
 import { catalogOperationQueue } from "./catalog-operation-queue";
-import { installCatalogIndex, isNotFound, resolveCatalogIndexPin, type CatalogIndexTarget } from "./catalog-index-store";
+import { clearAbandonedLocks, installCatalogIndex, isNotFound, resolveCatalogIndexPin, type CatalogIndexTarget } from "./catalog-index-store";
+import { blobIdOnDisk, materializeCheckout, type MaterializeRequest } from "./catalog-materialize";
+import { lookUpItemPath } from "./catalog-item-links";
+import type { CatalogOperation } from "./catalog-operations";
 
 export interface MappedCatalogCheckout extends CatalogIndexTarget {
     catalogKind?: OnDemandCatalogKind;
@@ -34,37 +37,37 @@ export class CatalogCheckoutService {
         return catalogOperationQueue.runRootAndSource(target.rootKey ?? target.root, target.sourceKey, operation);
     }
 
-    async install(target: MappedCatalogCheckout, release: CatalogResolvedRelease, recordInstall?: () => Promise<void>): Promise<CatalogResolvedRelease> {
-        const exists = () => codedError(CATALOG_FOLDER_EXISTS, "The target catalog folder already exists.");
-        try { await fs.access(target.root); throw exists(); }
-        catch (error) { if (!isNotFound(error)) throw error; }
-        await fs.mkdir(path.dirname(target.root), { recursive: true });
-        // Recorded before the folder is made: a crash never leaves a folder that nothing owns.
-        await recordInstall?.();
-        await fs.mkdir(target.root);
-        try {
-            await fs.mkdir(path.dirname(target.index), { recursive: true });
-            await this.raw(target, false, ["read-tree", "-u", "--reset", `${release.commit}:${target.itemPath}`]);
-            await this.raw(target, true, ["update-ref", target.pin, release.commit]);
-            return release;
-        } catch (error) {
-            const failures: string[] = [];
-            let hasIndex = true;
-            try { await fs.access(target.index); }
-            catch (indexError) {
-                if (isNotFound(indexError)) hasIndex = false;
-                else failures.push(errMessage(indexError));
+    /** The one way the files of an item change; see `materializeCheckout`. */
+    materialize(target: MappedCatalogCheckout, request: MaterializeRequest): Promise<void> {
+        return materializeCheckout(target, request, () => this.dropIndex(target));
+    }
+
+    async install(target: MappedCatalogCheckout, release: CatalogResolvedRelease, recordInstall?: () => Promise<void>,
+        operation?: CatalogOperation): Promise<CatalogResolvedRelease> {
+        const assertAbsent = async () => {
+            try { await fs.access(target.root); }
+            catch (error) {
+                if (isNotFound(error)) return;
+                throw error;
             }
-            try {
-                if (hasIndex) await this.cleanupCreatedInstall(target, true);
-                else await fs.rmdir(target.root);
-            }
-            catch (cleanupError) { failures.push(errMessage(cleanupError)); }
-            try { await this.dropIndex(target); }
-            catch (cleanupError) { failures.push(errMessage(cleanupError)); }
-            if (failures.length) throw new Error(`${errMessage(error)} Cleanup also failed: ${failures.join("; ")}`, { cause: error });
-            throw error;
-        }
+            throw codedError(CATALOG_FOLDER_EXISTS, "The target catalog folder already exists.");
+        };
+        await assertAbsent();
+        await this.materialize(target, {
+            to: release.treeHash,
+            mode: "install",
+            operation,
+            beforeApply: async () => {
+                await assertAbsent();
+                await fs.mkdir(path.dirname(target.root), { recursive: true });
+                // Recorded before the folder is made: a crash never leaves a folder that nothing owns.
+                await recordInstall?.();
+                await fs.mkdir(target.root);
+                return true;
+            },
+            afterApply: async () => { await this.raw(target, true, ["update-ref", target.pin, release.commit]); },
+        });
+        return release;
     }
 
     async currentCheckout(
@@ -72,6 +75,7 @@ export class CatalogCheckoutService {
         fallback: { commit: string; treeHash: string },
         ensureIndex: (commit: string, treeHash: string) => Promise<void>,
     ): Promise<{ commit: string; treeHash: string }> {
+        await clearAbandonedLocks(target);
         const checkout = await resolveCatalogIndexPin(target, target.itemPath, fallback);
         await ensureIndex(checkout.commit, checkout.treeHash);
         return checkout;
@@ -116,18 +120,19 @@ export class CatalogCheckoutService {
         fetchMissingCommit: (() => Promise<void>) | undefined,
         label: string,
     ): Promise<string> {
+        // Object reads need no work tree, and Git refuses one that is missing two levels deep.
+        const read = (args: string[]) => runGit({ repo: target.repo }, args, { noLazyFetch: true });
         try {
-            const treeHash = (await this.raw(target, true, ["rev-parse", "--verify", `${commit}:${itemPath}`])).trim();
-            if (!isGitObjectId(treeHash)
-                || (await this.raw(target, true, ["cat-file", "-t", treeHash])).trim() !== "tree") {
+            const treeHash = (await read(["rev-parse", "--verify", `${commit}:${itemPath}`])).trim();
+            if (!isGitObjectId(treeHash) || (await read(["cat-file", "-t", treeHash])).trim() !== "tree") {
                 throw new Error(`${label} path does not resolve to a tree.`);
             }
             return treeHash;
         } catch (error) {
             if (!fetchMissingCommit) throw error;
             await fetchMissingCommit();
-            const treeHash = (await this.raw(target, true, ["rev-parse", "--verify", `${commit}:${itemPath}`])).trim();
-            if (!isGitObjectId(treeHash) || (await this.raw(target, true, ["cat-file", "-t", treeHash])).trim() !== "tree") throw error;
+            const treeHash = (await read(["rev-parse", "--verify", `${commit}:${itemPath}`])).trim();
+            if (!isGitObjectId(treeHash) || (await read(["cat-file", "-t", treeHash])).trim() !== "tree") throw error;
             return treeHash;
         }
     }
@@ -140,8 +145,9 @@ export class CatalogCheckoutService {
         fetchMissing?: () => Promise<void>,
         tooLargeMessage?: string,
     ): Promise<string | undefined> {
+        const repo = { repo: target.repo };
         const blobSize = async (): Promise<number | undefined> => {
-            const check: GitObjectCheck | undefined = parseBatchCheck(await this.rawInput(target, true, ["cat-file", "--batch-check"], `${objectId}\n`)).get(objectId);
+            const check: GitObjectCheck | undefined = parseBatchCheck(await runGit(repo, ["cat-file", "--batch-check"], { noLazyFetch: true, input: `${objectId}\n` })).get(objectId);
             return check?.type === "blob" ? check.size : undefined;
         };
         let size = await blobSize();
@@ -151,7 +157,7 @@ export class CatalogCheckoutService {
         }
         if (size === undefined) return undefined;
         if (size > maxBytes) throw new Error(tooLargeMessage ?? `${label} exceeds the ${maxBytes} byte size limit.`);
-        return this.raw(target, true, ["cat-file", "blob", objectId]);
+        return runGit(repo, ["cat-file", "blob", objectId], { noLazyFetch: true });
     }
 
     async status(
@@ -161,6 +167,7 @@ export class CatalogCheckoutService {
         refreshIndex: (target: Required<GitTarget>) => Promise<void>,
     ): Promise<CatalogCheckoutStatus> {
         const gitTarget = this.gitTarget(target);
+        await clearAbandonedLocks(target);
         await refreshIndex(gitTarget);
         const diff = parseNulList(await runGit(gitTarget, ["diff-files", "--name-status", "-z"], { noLazyFetch: true }));
         const modified: string[] = [];
@@ -180,37 +187,39 @@ export class CatalogCheckoutService {
         current: { commit: string; treeHash: string },
         next: CatalogResolvedRelease,
         status: CatalogCheckoutStatus,
-        rollbackErrorLabel = "Checkout",
         /** `localOnly` never fetches a missing blob. */
-        options: { localOnly?: boolean } = {},
+        options: { localOnly?: boolean; operation?: CatalogOperation } = {},
     ): Promise<void> {
-        const noLazyFetch = options.localOnly === true;
         if (hasTrackedCatalogChanges(status)) throw new Error("Tracked catalog files have local changes.");
-        const gitTarget = this.gitTarget(target);
-        try { await runGit(gitTarget, ["read-tree", "-u", "-m", current.treeHash, next.treeHash], { noLazyFetch }); }
-        catch (error) {
-            try { await runGit(gitTarget, ["read-tree", "-u", "--reset", current.treeHash], { noLazyFetch }); }
-            catch (rollbackError) {
-                throw new Error(`${rollbackErrorLabel} failed: ${errMessage(error)} Rollback failed: ${errMessage(rollbackError)}`, { cause: rollbackError });
+        let pinning = false;
+        try {
+            await this.materialize(target, {
+                from: current.treeHash,
+                to: next.treeHash,
+                mode: "switch",
+                ...options,
+                afterApply: async () => {
+                    pinning = true;
+                    try { await this.raw(target, true, ["update-ref", target.pin, next.commit]); }
+                    catch (error) { throw new Error(`Could not pin selected catalog commit: ${errMessage(error)}`, { cause: error }); }
+                },
+            });
+        } catch (error) {
+            if (pinning) {
+                await this.raw(target, true, ["update-ref", target.pin, current.commit])
+                    .catch((pinError: unknown) => console.warn(`[catalog checkout] pin not restored: ${errMessage(pinError)}`));
             }
             throw error;
-        }
-        try { await runGit(gitTarget, ["update-ref", target.pin, next.commit], { noLazyFetch: true }); }
-        catch (error) {
-            const failures: string[] = [];
-            try { await runGit(gitTarget, ["read-tree", "-u", "--reset", current.treeHash], { noLazyFetch }); }
-            catch (rollbackError) { failures.push(`tree rollback: ${errMessage(rollbackError)}`); }
-            try { await runGit(gitTarget, ["update-ref", target.pin, current.commit], { noLazyFetch: true }); }
-            catch (pinError) { failures.push(`pin restore: ${errMessage(pinError)}`); }
-            throw new Error(`Could not pin selected catalog commit: ${errMessage(error)}${failures.length ? `; ${failures.join("; ")}` : ""}`, { cause: error });
         }
     }
 
     async dropIndex(target: MappedCatalogCheckout): Promise<void> {
+        await clearAbandonedLocks(target);
         await fs.rm(target.index, { force: true });
         try { await fs.access(target.repo); } catch { return; }
-        await runGit(target, ["update-ref", "-d", target.pin], { noLazyFetch: true }).catch((error: unknown) => {
-            if (!/could not lock|not found|cannot lock ref|reference does not exist/i.test(errMessage(error))) throw error;
+        // Without the work tree: the folder may be gone.
+        await runGit({ repo: target.repo }, ["update-ref", "-d", target.pin], { noLazyFetch: true }).catch((error: unknown) => {
+            if (!/not found|reference does not exist/i.test(errMessage(error))) throw error;
         });
     }
 
@@ -228,17 +237,12 @@ export class CatalogCheckoutService {
             const relativePath = record.slice(tab + 1);
             const filePath = path.resolve(target.root, relativePath);
             if (!isPathInside(target.root, filePath, { allowSame: false })) continue;
-            const status = await fs.lstat(filePath).catch((): undefined => undefined);
-            if (!status) continue;
             const [mode, objectId] = record.slice(0, tab).split(" ");
-            let content: Buffer;
-            if (status.isSymbolicLink()) content = Buffer.from(await fs.readlink(filePath), "utf8");
-            else if (status.isFile()) content = await fs.readFile(filePath);
-            else continue;
-            const algorithm = objectId.length === 64 ? "sha256" : "sha1";
-            const actualObjectId = createHash(algorithm).update(`blob ${content.length}\0`).update(content).digest("hex");
-            if (actualObjectId !== objectId || !/^(100644|100755|120000)$/.test(mode)) continue;
-            await fs.rm(filePath, { force: true });
+            const found = await lookUpItemPath(target.root, relativePath).catch((): undefined => undefined);
+            // Never a file behind a link, nor a link that the release does not have.
+            if (found?.kind !== "present" || (found.stats.isSymbolicLink() && mode !== "120000")) continue;
+            if (await blobIdOnDisk(filePath, found.stats, objectId) !== objectId || !/^(100644|100755|120000)$/.test(mode)) continue;
+            await originalFs.promises.rm(filePath, { force: true });
             let parent = path.dirname(filePath);
             while (isPathInside(target.root, parent, { allowSame: false })) {
                 directories.add(parent);
@@ -246,7 +250,7 @@ export class CatalogCheckoutService {
             }
         }
         for (const directory of [...directories].sort((left, right) => right.length - left.length)) {
-            await fs.rmdir(directory).catch((): undefined => undefined);
+            await originalFs.promises.rmdir(directory).catch((): undefined => undefined);
         }
     }
 

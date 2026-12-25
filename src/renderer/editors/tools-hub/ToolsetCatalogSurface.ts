@@ -13,7 +13,7 @@ import { guard } from "../../core/utils/guard";
 
 /** Owns the mounted Tools tab's catalog metadata and per-root update actions. */
 export class ToolsetCatalogSurface {
-    private state: CatalogItemSurface = { records: [], updates: new Map(), sourceNames: new Map() };
+    private state: CatalogItemSurface = { records: [], updates: new Map(), unlisted: new Set(), sourceNames: new Map() };
     private readonly unsubscribers: (() => void)[];
     private readonly detailViews = new Map<string, CatalogInstalledDetailsView>();
     private readonly publishButtons = new Map<string, ButtonView>();
@@ -64,7 +64,7 @@ export class ToolsetCatalogSurface {
             const disabled = this.publishSurface.isBusy(root);
             const props = { name: `catalog-publish-toolset-${id}`, variant: "ghost" as const, size: "sm" as const, disabled,
                 children: t("tools.catalogPublishToolset"), onClick: (event: MouseEvent): void => { event.stopPropagation(); void this.publishSurface.open(root,
-                    () => this.lifecycle.openPublish({ id, root }, async () => { await this.load(); })).catch((error: unknown) => {
+                    () => this.lifecycle.openPublish({ id, root }, () => this.render())).catch((error: unknown) => {
                     ui.notify(errMessage(error, t("tools.catalogActionFailed")), "error");
                 }); } };
             let publish = this.publishButtons.get(root);
@@ -80,7 +80,7 @@ export class ToolsetCatalogSurface {
         const props = { kind: "toolset" as const, id: row.id, source: row.source, installedVersion: row.installedVersion,
             updateVersion: row.updateVersion, onUpdate: row.update, onRemove: row.remove,
             onRelease: record ? () => this.publishSurface.open(record.root,
-                () => this.lifecycle.openRelease(record, async () => { await this.load(); })) : undefined };
+                () => this.lifecycle.openRelease(record, () => this.render())) : undefined };
         if (!view) { view = new CatalogInstalledDetailsView(props); this.detailViews.set(root, view); view.mount(); }
         else view.update(props);
         return view.root;

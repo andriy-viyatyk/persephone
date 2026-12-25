@@ -91,7 +91,7 @@ export function createExecuteHandle(
     let mode: Mode = "idle";
     let finished = false;
     let exitInfo: IExitInfo | null = null;
-    let errorMessage: string | null = null;
+    let failure: IExecuteError | null = null;
 
     // Buffered (idle/buffered mode) — accumulate until consumed or streamed.
     const stdoutChunks: Uint8Array[] = [];
@@ -158,9 +158,10 @@ export function createExecuteHandle(
             notify(exitCbs, "exit", exitInfo);
         } else if (channel === RunnerChannel.error) {
             if (finished) return;
-            errorMessage = (msg as RunnerErrorMsg).message;
+            const { message, code } = msg as RunnerErrorMsg;
+            failure = { message, code };
             finish();
-            notify(errorCbs, "error", { message: errorMessage });
+            notify(errorCbs, "error", failure);
         }
     });
 
@@ -208,7 +209,7 @@ export function createExecuteHandle(
             // event === "error"
             const errorCb = cb as unknown as (err: IExecuteError) => void;
             if (finished) {
-                if (errorMessage !== null) errorCb({ message: errorMessage });
+                if (failure) errorCb(failure);
                 return () => {};
             }
             errorCbs.push(errorCb);
@@ -223,7 +224,7 @@ export function createExecuteHandle(
         async getBytes(): Promise<Uint8Array> {
             ensureBufferable();
             await waitDone();
-            if (errorMessage !== null) throw new Error(errorMessage);
+            if (failure) throw new Error(failure.message);
             return concatChunks(stdoutChunks);
         },
 
@@ -236,8 +237,8 @@ export function createExecuteHandle(
             ensureBufferable();
             await waitDone();
             const code = exitInfo?.code ?? null;
-            if (errorMessage !== null) {
-                throw new RunnerError(errorMessage, code, stderrText());
+            if (failure) {
+                throw new RunnerError(failure.message, code, stderrText());
             }
             if (code !== null && code !== 0) {
                 throw new RunnerError(`Command exited with code ${code}`, code, stderrText());

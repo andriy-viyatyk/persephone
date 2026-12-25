@@ -1,3 +1,22 @@
+## EPIC-282 — Catalogs (code review round two)
+
+Completed 2026-12-25. Roadmap item 1.9 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): CAT2-2 and CAT2-4 with CAT2-B1 to B5, B7 to B9, B11 to B16 and the board
+side of CAT2-B10. Main owns the list of registered toolsets (`ToolsetTrustService`), checks it in the message that starts a tool, and unregistering stops running tools in every window. The
+files of a catalog item change in one place (`CatalogCheckoutService.materialize`): download and dry run first, then a short offline step that is taken back file by file. Downloads end after
+180 s without data instead of a total time, can be cancelled, and leave no Git process; a lock file is removed only when it is provably left over. A release shows the tracked changes it
+sends and keeps executable marks; Push and Release link the right commit, on every branch and from a disabled repository. Git follows junctions inside an item, so the app refuses them; an
+item behind a linked folder or mapped drive works, and an item that moved in its repository gets updates. Uninstall of a board that was published in place keeps the folder, and interrupted
+installs, switches and version swaps are repaired. A bad repository entry costs only itself. 31 messages in every pack; the bridge did not change. Epic, plan review and checks by
+Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and rewritten UI tests run by name; the full suite has not run on this code. [Epic doc](EPIC-282.md).
+
+- [x] US-2614: main owns the list of registered toolsets.
+- [x] US-2615: a catalog checkout prepares, then applies.
+- [x] US-2616: a release shows what it sends and keeps the executable mark.
+- [x] US-2617: push and release end in one consistent state.
+- [x] US-2618: items behind links, and items moved in their repository.
+- [x] US-2619: board uninstall keeps an author's folder; interrupted board installs.
+- [x] US-2620: a bad repository entry costs only itself.
+
 ## EPIC-281 — REST Client and Excalidraw (code review round two)
 
 Completed 2026-12-24. Roadmap item 1.8 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): the views of BRD-2, BRD-3, BRD-4 and BRD-6 with BRD-B6 to B8 and B10 to B15,

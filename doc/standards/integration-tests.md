@@ -35,8 +35,9 @@ repeats the call.
   `tests/browser/tor/fake-tor.mjs` is a loopback stand-in for the Tor executable and its SOCKS proxy.
 - Board tests are under `tests/boards/<module>/`; shared setup and trust helpers are in `tests/helpers/boards.mjs`.
 - Capability tests are under `tests/capabilities/<module>/`.
-- Other shared helpers in `tests/helpers/`: `published-boards.mjs`, `catalog-items.mjs` (toolset and site-extension
-  steps), `deny-access.mjs` (makes a write fail on Windows), `native-box.mjs` (Win32 input to native windows of
+- Other shared helpers in `tests/helpers/`: `git-http.mjs` (a loopback Git server with modes for a bad line),
+  `board-publish.mjs` (Board Info Publish, Push and Release steps), `linked-items.mjs` (junctions inside the fixture
+  folder), `published-boards.mjs`, `catalog-items.mjs` (toolset and site-extension steps), `deny-access.mjs` (makes a write fail on Windows), `native-box.mjs` (Win32 input to native windows of
   the test instance), `terminal-board.mjs` (opens a terminal session from a fixture board) and `share-stand-in.mjs` (a network share
   that can go away and come back).
 - Board fixtures go under `fixtures/boards/<module>/`, each board in its own folder. Offline provider boards go
@@ -227,6 +228,9 @@ The product reads both variables only in a test instance and accepts only an `ht
 pass them. Catalog tests use the fake catalog and owned launches and never reach the published catalog or the
 network. A test may start its own HTTP server or proxy (CONNECT, SOCKS5) with `node:http` or `node:net`: bind an
 ephemeral loopback port, assert that requests went through it, and close every server and socket in `finally`.
+
+Owned launches also get `PERSEPHONE_TEST_GIT_SILENCE_MS` (10000): a catalog download that receives nothing ends after
+that limit instead of the product's 180 s. Only a test instance reads it.
 
 ### Published boards
 

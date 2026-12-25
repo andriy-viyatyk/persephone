@@ -118,6 +118,8 @@ function formatEntry(entry: ToolLogEntry): string {
  *  is older than 1 day. Never throws. */
 export async function appendToolLog(toolsetRoot: string, entry: ToolLogEntry): Promise<void> {
     try {
+        // A removed toolset folder must not be created again by its log.
+        if (!await fs.exists(toolsetRoot)) return;
         const now = Date.now();
         await ensureFreshLog(toolsetRoot, now);
         await fs.append(logPath(toolsetRoot), formatEntry(entry));

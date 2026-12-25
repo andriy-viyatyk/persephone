@@ -27,10 +27,10 @@ const TOOLS_UNREGISTER_ARGUMENTS = (registeredRoots: readonly string[]) => [
 const TOOLS_MEMBERS: readonly IAiMember[] = [
     { name: "catalog", kind: "property", node: true, summary: "Search toolsets available from enabled catalog sources.", help: "Open catalog.search to list releases; catalog.refresh reloads sources. This does not install or trust a toolset." },
     { name: "search", kind: "method", signature: "search(query?, maxResults?)", summary: "List or keyword-search registered tools; \"select:<toolset>/<tool>\" returns one full definition.", help: "A full definition has id, toolset, description, inputSchema?, requirements, env (variable NAMES only), timeoutMs and toolsetRoot." },
-    { name: "execute", kind: "method", signature: "execute(toolId, args?) -> ToolRunResult", summary: "Run one registered tool; a failing process is reported in the result, not thrown.", help: "ToolRunResult: ok, error, result | resultText, logs, stderr, exitCode, timedOut, argWarnings, toolsetRoot. The last ##PERSEPHONE_RESULT##<json> stdout line becomes result; without a marker, stdout becomes resultText. inputSchema checks give advisory argWarnings only; the script validates its input. args may be recorded in local tool logs: keep credentials in the toolset's .env, whose values reach only the child process.", caution: "runs a script with the user's privileges" },
+    { name: "execute", kind: "method", signature: "execute(toolId, args?) -> ToolRunResult", summary: "Run one registered tool; a failing process is reported in the result, not thrown.", help: "ToolRunResult: ok, error, result | resultText, logs, stderr, exitCode, timedOut, argWarnings, toolsetRoot. The last ##PERSEPHONE_RESULT##<json> stdout line becomes result; without a marker, stdout becomes resultText. ok is false when the toolset is unregistered or removed before or during the run; a running tool is then stopped. inputSchema checks give advisory argWarnings only; the script validates its input. args may be recorded in local tool logs: keep credentials in the toolset's .env, whose values reach only the child process.", caution: "runs a script with the user's privileges" },
     { name: "toolsets", kind: "property", node: true, summary: "Registered toolsets, including invalid and shadowed ones." },
     { name: "createToolset", kind: "method", signature: "createToolset(name, dir)", summary: "Scaffold a toolset and offer registration; only the user's confirmation registers it.", help: "Never grants trust itself and never click the prompt for the user. registered:false means the user declined; the same call can offer it again. registered:true means the user approved and the registry was refreshed.", caution: "writes files; blocks on the user" },
-    { name: "unregisterToolset", kind: "method", signature: "unregisterToolset(root)", summary: "Unregister a toolset (root from tools.toolsets); the folder stays.", help: "No confirmation: it only reduces privilege. Resolves after the registry rebuild. An unknown or already-unregistered root is rejected with the registered roots listed.", caution: "persists the registration change" },
+    { name: "unregisterToolset", kind: "method", signature: "unregisterToolset(root)", summary: "Unregister a toolset (root from tools.toolsets); the folder stays.", help: "No confirmation: it only reduces privilege. Its running tools are stopped, in every window. Resolves after the registry rebuild. An unknown or already-unregistered root is rejected with the registered roots listed.", caution: "persists the registration change" },
 ];
 
 const TOOLSETS_MEMBERS: readonly IAiMember[] = [
@@ -192,7 +192,7 @@ export class ToolsNode {
 
     async search(query?: unknown, maxResults?: unknown): Promise<unknown> {
         const [validQuery] = validateCallArguments("tools.search", [query], TOOLS_SEARCH_ARGUMENTS);
-        requireInitialized();
+        await registeredTools.ensureInitialized();
         const normalizedQuery = validQuery?.trim() ?? "";
         if (normalizedQuery.toLowerCase().startsWith("select:")) {
             const wanted = normalizedQuery.slice("select:".length).trim();
@@ -207,7 +207,7 @@ export class ToolsNode {
     }
 
     async execute(toolId: string, args?: unknown): Promise<ToolRunResult> {
-        requireInitialized();
+        await registeredTools.ensureInitialized();
         const tool = registeredTools.tools.find((candidate) => candidate.id === toolId);
         if (!tool) {
             const validIds = registeredTools.tools.map((candidate) => candidate.id);
@@ -218,7 +218,7 @@ export class ToolsNode {
     }
 
     async unregisterToolset(root: unknown): Promise<void> {
-        requireInitialized();
+        await registeredTools.ensureInitialized();
         const registeredRoots = registeredTools.toolsets.map((toolset) => toolset.root);
         const [validRoot] = validateCallArguments(
             "tools.unregisterToolset",

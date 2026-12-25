@@ -38,7 +38,8 @@ Renderer APIs of boards and user tools, and the shared board rules. Design: [boa
 | Toolset scaffold (`createToolset` call path — copy `tool-template`; trust-gated) | `/src/renderer/api/tools/tool-scaffold.ts` |
 | Agent Tools call-tree node and typed search/toolset operations | `/src/renderer/api/tools/tool-search.ts`, `/src/renderer/api/tools/toolset-operations.ts` |
 | Toolset manifest module (`tools-manifest.json` read/validate/write; `isToolsetFolder`; `defaultToolsManifest`) | `/src/renderer/api/tools/tools-manifest.ts` |
-| Toolset trust/registry (`toolsTrust`; `trustedTools.txt`; exact-path match; registration ≡ trust; NOT on `app`/scripts) | `/src/renderer/api/tools/tools-trust.ts` |
+| Toolset trust/registry (`toolsTrust`, each window's mirror of the list main owns in `trustedTools.txt`; exact-path match; registration ≡ trust; NOT on `app`/scripts) | `/src/renderer/api/tools/tools-trust.ts`, `/src/main/toolsets/toolset-trust-service.ts` |
+| Start and stop of tool processes: only for a registered toolset that is not being removed | `/src/main/toolsets/toolset-runs.ts`, `/src/ipc/main/toolset-handlers.ts`, `/src/ipc/contracts/toolsets.ts` |
 | Shared board network address policy and DNS-pinned lookup callback | `/src/shared/board-network-guard.ts` |
 | Whether routed content (Tor or proxied page) may go to a board without asking: bundled boards only | `/src/renderer/api/boards/routed-content.ts` |
 | Which `data:` images a board's `openRawLink` may open (`isBoardDataImageLink`) | `/src/shared/board/board-link-target.ts` |

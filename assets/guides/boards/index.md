@@ -49,7 +49,7 @@ Boards let you build fully custom HTML-page applications that can live anywhere 
 - Discard local changes → `board-info-source-discard` (Git source action row when tracked changes exist)
 - Publish a local board → `board-info-publish` (local Board Info source area)
 - Push Git changes / Release a version → `board-info-push`, `board-info-release` (Git source action row)
-- Publish/Push/Release dialogs: source → `board-publish-source`; reviewed file rows → `board-publish-file` (scope checkboxes to `board-publish-file-row`); pull-request option → `board-publish-pull-request`; release version → `board-release-version`; message/notes → `board-push-message`, `board-release-notes`; missing identity fields → `board-git-name`, `board-git-email`; outcome, error and progress → `board-publish-outcome`, `board-publish-error`, `board-publish-progress`; pull-request actions → `board-publish-open-pull-request`, `board-publish-retry-pull-request`.
+- Publish/Push/Release dialogs: source → `board-publish-source`; reviewed file rows → `board-publish-file` (scope checkboxes to `board-publish-file-row`); changed files sent automatically → `board-publish-changed-row`; pull-request option → `board-publish-pull-request`; release version → `board-release-version`; message/notes → `board-push-message`, `board-release-notes`; missing identity fields → `board-git-name`, `board-git-email`; outcome, error and progress → `board-publish-outcome`, `board-publish-error`, `board-publish-progress`; pull-request actions → `board-publish-open-pull-request`, `board-publish-retry-pull-request`.
 
 ### When Board Info asks for trust confirmation
 

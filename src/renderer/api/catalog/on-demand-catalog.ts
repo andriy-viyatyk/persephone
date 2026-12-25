@@ -1,5 +1,6 @@
 import { api } from "../../../ipc/renderer/api";
 import type { OnDemandCatalogEntry, OnDemandCatalogKind, OnDemandCatalogSourceResult } from "../../../shared/catalog/catalog-result";
+import { annotateCatalogDuplicates } from "../../../shared/catalog/catalog-result";
 import { stringRule, validateCallArguments } from "ai-vision";
 import { errMessage } from "../../../shared/utils";
 import { TGlobalState } from "../../core/state/state";
@@ -22,11 +23,14 @@ export class OnDemandCatalog {
     private cachedRevision = -1;
     private loadingGeneration = -1;
     private loading?: Promise<void>;
+    /** Single repositories read while a full load ran; they are newer than what that load returns. */
+    private readonly newer = new Map<string, OnDemandCatalogSourceResult>();
 
     constructor(readonly kind: OnDemandCatalogKind) {
         catalogSources.subscribe(() => {
             this.generation += 1;
             this.cachedRevision = -1;
+            this.newer.clear();
             this.state.set({ loaded: false, loading: false, sources: [] });
         });
     }
@@ -55,6 +59,17 @@ export class OnDemandCatalog {
         return this.state.get().sources;
     }
 
+    /** Read one repository again, for a caller that changed it: no other repository can hold it up. */
+    async refreshSource(sourceKey: string): Promise<void> {
+        await catalogSources.load();
+        if (!catalogSources.getSources().some((source) => source.key === sourceKey && source.enabled)) return;
+        const revision = catalogSources.getRevision();
+        const result = await api.loadOnDemandCatalogSource(this.kind, sourceKey);
+        if (revision !== catalogSources.getRevision()) return;
+        if (this.loading) this.newer.set(sourceKey, result);
+        this.state.update((state) => { state.sources = withSources(state.sources, [result]); });
+    }
+
     async search(query?: unknown): Promise<OnDemandCatalogSourceResult[]> {
         const [validQuery] = validateCallArguments("catalog.search", [query], SEARCH_ARGUMENTS);
         await this.load();
@@ -79,7 +94,8 @@ export class OnDemandCatalog {
             this.state.update((state) => { state.loading = true; state.error = undefined; });
             const sources = await api.loadOnDemandCatalog(this.kind);
             if (generation !== this.generation || revision !== catalogSources.getRevision()) return this.load();
-            this.state.set({ loaded: true, loading: true, sources });
+            this.state.set({ loaded: true, loading: true, sources: withSources(sources, [...this.newer.values()]) });
+            this.newer.clear();
             this.cachedRevision = revision;
         } catch (error) {
             if (generation === this.generation) {
@@ -88,6 +104,14 @@ export class OnDemandCatalog {
             throw error;
         }
     }
+}
+
+/** Replace or insert these repositories, keeping the source order. */
+function withSources(current: OnDemandCatalogSourceResult[], results: OnDemandCatalogSourceResult[]): OnDemandCatalogSourceResult[] {
+    if (!results.length) return current;
+    const byKey = new Map([...current, ...results].map((source) => [source.sourceKey, source]));
+    const order = catalogSources.getSources().map((source) => source.key);
+    return annotateCatalogDuplicates([...byKey.values()].sort((left, right) => order.indexOf(left.sourceKey) - order.indexOf(right.sourceKey)));
 }
 
 export function filterCatalogSources(sources: OnDemandCatalogSourceResult[], query?: string): OnDemandCatalogSourceResult[] {

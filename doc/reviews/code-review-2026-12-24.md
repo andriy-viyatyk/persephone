@@ -4,8 +4,8 @@
 > [EPIC-270](../epics/EPIC-270.md), 0.2 in [EPIC-271](../epics/EPIC-271.md), 0.3 in [EPIC-272](../epics/EPIC-272.md) and 0.4 in
 > [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md), 1.2 in
 > [EPIC-275](../epics/EPIC-275.md), 1.3 in [EPIC-276](../epics/EPIC-276.md), 1.4 in [EPIC-277](../epics/EPIC-277.md), 1.5 in
-> [EPIC-278](../epics/EPIC-278.md), 1.6 in [EPIC-279](../epics/EPIC-279.md), 1.7 in [EPIC-280](../epics/EPIC-280.md) and 1.8 in
-> [EPIC-281](../epics/EPIC-281.md).
+> [EPIC-278](../epics/EPIC-278.md), 1.6 in [EPIC-279](../epics/EPIC-279.md), 1.7 in [EPIC-280](../epics/EPIC-280.md), 1.8 in
+> [EPIC-281](../epics/EPIC-281.md) and 1.9 in [EPIC-282](../epics/EPIC-282.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -135,8 +135,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
   and B7 to B10, and BRD-B16 to B20. Also small items of the three reports. PLAT2-3 and MAIN2-3 are in the backlog.
 - **1.8 REST Client and Excalidraw: done** in [EPIC-281](../epics/EPIC-281.md): the views of BRD-2, BRD-3, BRD-4 and BRD-6, with BRD-B6 to B8 and B10 to
   B15, what EPIC-272 left, and the small items about the two boards. The small items about samples and `boards-assets` are in the backlog.
-- **1.9 Catalogs:** CAT2-2 and CAT2-4, with the open CAT2 bugs. Also the board side of CAT2-B10: Uninstall of a board that was published in place
-  deletes the author's folder (found in EPIC-270; decision D2 fits).
+- **1.9 Catalogs: done** in [EPIC-282](../epics/EPIC-282.md): CAT2-2 and CAT2-4, with CAT2-B1 to B5, B7 to B9 and B11 to B16, and the board side of
+  CAT2-B10. Also two backlog rows about catalogs and the small items of the report that touch the same code; the others are in the backlog.
 - **1.10 Keyboard, dropdowns, popovers:** UI2-1 and UI2-2, with all UI2 bugs except B5.
 - **1.11 Scripts and automation:** SCR2-1, SCR2-3, AUT2-4, with the open SCR2 and AUT2 bugs (of SCR2-B7 the privacy part is done).
 - **1.12 Snip tool and launcher:** NAT-4 and NAT-5, with NAT-B21 to B24, B26 and B28 to B31.
@@ -223,15 +223,15 @@ in the order of section 5.
 | [PLAT2-B1](code-review-2026-12-24/02-board-platform.md) | Medium | Fixed (EPIC-280) | older | Heavy output while a terminal re-attaches ends the shell |
 | [PLAT2-B2](code-review-2026-12-24/02-board-platform.md) | Medium | Fixed (EPIC-280) | older | A flooding detached terminal can crash the terminal host, and with it every terminal |
 | [PLAT2-B3](code-review-2026-12-24/02-board-platform.md) | Medium | Fixed (EPIC-279) | older | Links of a board go to a tab that no longer shows the board |
-| [CAT2-B1](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | One failed refresh blocks Push and Release of every board of that repository, with a wrong message |
-| [CAT2-B2](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | The Release review of a toolset or extension offers tracked files, but unticking one has no effect |
-| [CAT2-B3](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | A killed install or update leaves a lock file, and the item can then never be installed again |
-| [CAT2-B4](code-review-2026-12-24/03-catalogs-tools.md) | Medium | PLAUSIBLE | older | The download of an install, update or discard has no time limit and holds the repository |
-| [CAT2-B5](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | A toolset whose folder the user deleted cannot be installed again |
+| [CAT2-B1](code-review-2026-12-24/03-catalogs-tools.md) | Medium | Fixed (EPIC-282) | older | One failed refresh blocks Push and Release of every board of that repository, with a wrong message |
+| [CAT2-B2](code-review-2026-12-24/03-catalogs-tools.md) | Medium | Fixed (EPIC-282) | older | The Release review of a toolset or extension offers tracked files, but unticking one has no effect |
+| [CAT2-B3](code-review-2026-12-24/03-catalogs-tools.md) | Medium | Fixed (EPIC-282) | older | A killed install or update leaves a lock file, and the item can then never be installed again |
+| [CAT2-B4](code-review-2026-12-24/03-catalogs-tools.md) | Medium | Fixed (EPIC-282) | older | The download of an install, update or discard has no time limit and holds the repository |
+| [CAT2-B5](code-review-2026-12-24/03-catalogs-tools.md) | Medium | Fixed (EPIC-282) | older | A toolset whose folder the user deleted cannot be installed again |
 | [CAT2-B6](code-review-2026-12-24/03-catalogs-tools.md) | Medium | Fixed (EPIC-270) | older | "Delete and continue" in Board Info deletes the old folder before the new board is downloaded |
-| [CAT2-B7](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | An item in a folder that is reached through a link or a mapped drive can be installed, but not updated or removed |
-| [CAT2-B8](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | A toolset that is unregistered in one window still runs in the others, and Refresh does not help |
-| [CAT2-B9](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | Publishing from Windows removes the "executable" mark of every file |
+| [CAT2-B7](code-review-2026-12-24/03-catalogs-tools.md) | Medium | Fixed (EPIC-282) | older | An item in a folder that is reached through a link or a mapped drive can be installed, but not updated or removed |
+| [CAT2-B8](code-review-2026-12-24/03-catalogs-tools.md) | Medium | Fixed (EPIC-282) | older | A toolset that is unregistered in one window still runs in the others, and Refresh does not help |
+| [CAT2-B9](code-review-2026-12-24/03-catalogs-tools.md) | Medium | Fixed (EPIC-282) | older | Publishing from Windows removes the "executable" mark of every file |
 | [CAT2-B10](code-review-2026-12-24/03-catalogs-tools.md) | Medium | Fixed (EPIC-270) | older | Removing an item that was published in place deletes the author's working folder for good |
 | [CORE2-B2](code-review-2026-12-24/04-renderer-core.md) | Medium | Fixed (EPIC-275) | older | Saving two entries of one archive close together loses one edit, also from the open tab |
 | [CORE2-B3](code-review-2026-12-24/04-renderer-core.md) | Medium | Fixed (EPIC-270) | older | Editing a large file that is not UTF-8 destroys every non-ASCII character in it |
@@ -322,12 +322,12 @@ in the order of section 5.
 | [PLAT2-B7](code-review-2026-12-24/02-board-platform.md) | Low | Fixed (EPIC-280) | older | A raw microphone capture never ends when the device is unplugged |
 | [PLAT2-B8](code-review-2026-12-24/02-board-platform.md) | Low | Fixed (EPIC-280) | older | Dictation stops without a word when the microphone is lost |
 | [PLAT2-B9](code-review-2026-12-24/02-board-platform.md) | Low | Fixed (EPIC-280) | new | One slow service stop holds up every other board |
-| [CAT2-B11](code-review-2026-12-24/03-catalogs-tools.md) | Low | CONFIRMED | older | A failure after main installed or switched a Git board leaves a state that the app does not repair |
-| [CAT2-B12](code-review-2026-12-24/03-catalogs-tools.md) | Low | CONFIRMED | older | One bad entry in the repository list resets the list and deletes the other clones |
-| [CAT2-B13](code-review-2026-12-24/03-catalogs-tools.md) | Low | CONFIRMED | older | A toolset or extension whose folder moved inside its repository never gets an update again |
-| [CAT2-B14](code-review-2026-12-24/03-catalogs-tools.md) | Low | CONFIRMED | older | Publishing waits for all other repositories before the dialog can be closed |
-| [CAT2-B15](code-review-2026-12-24/03-catalogs-tools.md) | Low | CONFIRMED | new | Retrying a release of a board on another branch can link the wrong commit or never link |
-| [CAT2-B16](code-review-2026-12-24/03-catalogs-tools.md) | Low | CONFIRMED | older | Push and Release from a disabled repository change the remote and then always fail to link |
+| [CAT2-B11](code-review-2026-12-24/03-catalogs-tools.md) | Low | Fixed (EPIC-282) | older | A failure after main installed or switched a Git board leaves a state that the app does not repair |
+| [CAT2-B12](code-review-2026-12-24/03-catalogs-tools.md) | Low | Fixed (EPIC-282) | older | One bad entry in the repository list resets the list and deletes the other clones |
+| [CAT2-B13](code-review-2026-12-24/03-catalogs-tools.md) | Low | Fixed (EPIC-282) | older | A toolset or extension whose folder moved inside its repository never gets an update again |
+| [CAT2-B14](code-review-2026-12-24/03-catalogs-tools.md) | Low | Fixed (EPIC-282) | older | Publishing waits for all other repositories before the dialog can be closed |
+| [CAT2-B15](code-review-2026-12-24/03-catalogs-tools.md) | Low | Fixed (EPIC-282) | new | Retrying a release of a board on another branch can link the wrong commit or never link |
+| [CAT2-B16](code-review-2026-12-24/03-catalogs-tools.md) | Low | Fixed (EPIC-282) | older | Push and Release from a disabled repository change the remote and then always fail to link |
 | [CORE2-B7](code-review-2026-12-24/04-renderer-core.md) | Low | Fixed (EPIC-275) | older | Text that never pauses is never written to its draft |
 | [CORE2-B8](code-review-2026-12-24/04-renderer-core.md) | Low | Fixed (EPIC-275) | older | One large file stops the loading of a whole TypeScript project |
 | [CORE2-B9](code-review-2026-12-24/04-renderer-core.md) | Low | Fixed (EPIC-275) | older | A pasted cURL command with an option that takes a value opens the wrong address |
@@ -386,8 +386,8 @@ in the order of section 5.
 |---|---|---|---|
 | [PLAT2-1](code-review-2026-12-24/02-board-platform.md) | P1 | S | One place that decides whether the pty may run - **done (EPIC-280)** |
 | [PLAT2-2](code-review-2026-12-24/02-board-platform.md) | P1 | S | The page of a link handler is looked up, not remembered - **done (EPIC-279)** |
-| [CAT2-2](code-review-2026-12-24/03-catalogs-tools.md) | P1 | M | The list of registered toolsets moves to main |
-| [CAT2-4](code-review-2026-12-24/03-catalogs-tools.md) | P1 | S | A catalog checkout step that prepares, then applies |
+| [CAT2-2](code-review-2026-12-24/03-catalogs-tools.md) | P1 | M | The list of registered toolsets moves to main - **done (EPIC-282)** |
+| [CAT2-4](code-review-2026-12-24/03-catalogs-tools.md) | P1 | S | A catalog checkout step that prepares, then applies - **done (EPIC-282)** |
 | [CORE2-1](code-review-2026-12-24/04-renderer-core.md) | P1 | S | One place that changes the source of a text document - **done (EPIC-270)** |
 | [BRW2-1](code-review-2026-12-24/05-browser.md) | P1 | M | One record for what a page inherits: privacy and route - **done (EPIC-278)** |
 | [AUT2-1](code-review-2026-12-24/06-automation-testing.md) | P1 | M | Make the suite shorter |

@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
+import { closeBoardPage, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { assertFixtureJunction, hubAction, hubOutcome, makeJunction, removeJunction } from "../../helpers/linked-items.mjs";
 import {
     addSourceThroughSettings,
     createEmptyRemote,
@@ -166,6 +169,61 @@ export default [
             ctx.expect(await ctx.app.fs.exists(path.join(profileDirectory, "data", "board-sources", source.key))).toBe(false);
         } finally {
             await removeFixture(fixtureSlug);
+        }
+    }, { requires: ["launch", "git"] }),
+
+    test("US-2618 Discard does not empty a folder linked in place of a board file", async (ctx) => {
+        const suffix = randomUUID().slice(0, 8);
+        const slug = `us2618-discard-${suffix}`;
+        const id = `us2618-board-${suffix}`;
+        const dir = ctx.fixture(`boards/catalog-work/${slug}`);
+        const root = path.join(dir, id);
+        const outside = path.join(dir, "outside");
+        const file = path.join(root, "extra.txt");
+        let source; let page;
+        try {
+            await createRemote(slug, {
+                "catalog.json": JSON.stringify({ schemaVersion: 1, boards: [{ id, path: `boards/${id}` }] }),
+                [`boards/${id}/board-manifest.json`]: RELEASE_MANIFEST.replaceAll("fixture-board", id).replace("Fixture board", id),
+                [`boards/${id}/index.html`]: "fixture",
+                [`boards/${id}/extra.txt`]: "tracked\n",
+            }, [`${id}-v1.0.0`]);
+            source = await addSourceThroughSettings(ctx, slug, slug);
+            await ctx.app.boards.checkPublishedUpdates(true);
+            await ctx.waitFor((active) => active.app.boards.searchPublished(),
+                (entries) => entries.some((entry) => entry.id === id), { timeout: 30000 });
+            await mkdir(outside, { recursive: true });
+            await writeFile(path.join(outside, "keep.txt"), "kept", "utf8");
+            await ctx.app.boards.downloadPublished(id, { dir, sourceKey: source.key });
+            await rm(file);
+            makeJunction(ctx, outside, file);
+
+            await trustFixtureBoard(ctx, root);
+            page = await openBoardPage(ctx, root);
+            await ctx.app.window.screen.click('[data-name="board-toolbar-more"]');
+            await ctx.app.window.screen.click('text="Board properties"');
+            await ctx.waitFor((active) => active.app.pages[page.id].editor.id, (editor) => editor === "board-info");
+            assertFixtureJunction(ctx, file);
+            await hubAction(ctx, '[data-name="board-info-source-discard"]', "Discard tracked board changes?", "Yes");
+            const outcome = await hubOutcome(ctx, () => readFile(file, "utf8").then((text) => text === "tracked\n", () => false));
+            ctx.expect(await readFile(path.join(outside, "keep.txt"), "utf8").catch(() => "deleted")).toBe("kept");
+            ctx.expect(outcome.toast).toContain("extra.txt");
+        } finally {
+            removeJunction(file);
+            try { await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true }); } catch { /* no dialog is open */ }
+            if (page) await closeBoardPage(ctx, page.id);
+            try {
+                const pending = await ctx.call("boards.uninstallBoard", [id], { dialog: true });
+                if (pending?.pending) {
+                    await ctx.waitFor((active) => active.call("dialogs[0].buttons", undefined, { dialog: true }).catch(() => null),
+                        (buttons) => Array.isArray(buttons) && buttons.includes("Delete"), { timeout: 10000 });
+                    await ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
+                }
+            } catch { /* the profile reset is the final cleanup */ }
+            await untrustBoard(ctx, root);
+            if (source) await removeSourceThroughSettings(ctx, source.key);
+            await removeFixture(slug);
+            await rm(dir, { recursive: true, force: true }).catch(() => undefined);
         }
     }, { requires: ["launch", "git"] }),
 ];

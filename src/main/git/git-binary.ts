@@ -18,6 +18,8 @@ const MINIMUM_GIT_VERSION = "2.23.0";
 /** A probe can fail for a moment (a busy machine, a scanner), so its failure is not kept for the session. */
 const PROBE_RETRY_MS = 30_000;
 const BASE_ALLOWED_ENV = ["GIT_OPTIONAL_LOCKS", "GIT_TERMINAL_PROMPT"] as const;
+/** Maintenance stays in the foreground, so every Git process ends inside the lock that started it. */
+const CATALOG_CONFIG = ["core.hooksPath=", "core.autocrlf=false", "maintenance.autoDetach=false", "gc.autoDetach=false"];
 
 interface GitVersion {
     text: string;
@@ -218,6 +220,22 @@ async function selectedWorkingCopyBinary(): Promise<GitBinary> {
     throw new Error(`Bundled Git is unavailable: ${bundled.reason ?? "bundled-missing"}`);
 }
 
+/** The child environment both runners start Git with; `bundledRootDirectory` is set for the bundled Git. */
+function gitEnvironment(bundledRootDirectory: string | undefined): NodeJS.ProcessEnv {
+    const environment = bundledRootDirectory ? bundledEnvironment(bundledRootDirectory) : childEnvironment(process.env);
+    const testGlobalConfig = getTestGitConfigGlobal();
+    if (testGlobalConfig) environment.GIT_CONFIG_GLOBAL = testGlobalConfig;
+    return environment;
+}
+
+function catalogVariables(options: { noLazyFetch?: boolean; indexFile?: string }): Record<string, string> {
+    return {
+        GIT_TERMINAL_PROMPT: "0",
+        ...(options.noLazyFetch ? { GIT_NO_LAZY_FETCH: "1" } : {}),
+        ...(options.indexFile ? { GIT_INDEX_FILE: options.indexFile } : {}),
+    };
+}
+
 function createGit(
     dir: string,
     binary: GitBinary,
@@ -263,11 +281,10 @@ function createGit(
         binary: binary.path,
         allowEnvironment,
         unsafe,
-        ...(catalog ? { config: ["core.hooksPath=", "core.autocrlf=false"] } : {}),
+        ...(catalog ? { config: [...CATALOG_CONFIG] } : {}),
     });
     // A fresh object per instance: later `.env(name, value)` calls add to it.
-    const environment = root ? bundledEnvironment(root) : childEnvironment(process.env);
-    if (testGlobalConfig) environment.GIT_CONFIG_GLOBAL = testGlobalConfig;
+    const environment = gitEnvironment(root);
     if (connection) Object.assign(environment, connection.variables);
     git.env(environment);
     return git;
@@ -288,20 +305,30 @@ export interface CatalogGitOptions {
     input?: (args: readonly string[]) => string | Buffer | undefined;
 }
 
-export async function catalogGit(dir: string, options: CatalogGitOptions = {}): Promise<SimpleGit> {
+async function catalogBinary(): Promise<GitBinary> {
     const bundled = await getBundledDetection();
     if (!usable(bundled)) throw new Error(`Bundled Git is unavailable: ${bundled.reason ?? "bundled-missing"}`);
-    const git = createGit(dir, {
-        path: bundled.path,
-        version: bundled.version,
-        source: "bundled",
-    }, {
+    return { path: bundled.path, version: bundled.version, source: "bundled" };
+}
+
+/** What starts catalog Git without simple-git: the same program, environment and configuration as `catalogGit`. */
+export async function catalogGitLaunch(options: { noLazyFetch?: boolean; indexFile?: string }): Promise<{
+    executable: string; environment: NodeJS.ProcessEnv; config: string[];
+}> {
+    const binary = await catalogBinary();
+    return {
+        executable: binary.path,
+        environment: { ...gitEnvironment(bundledRoot()), ...catalogVariables(options) },
+        config: CATALOG_CONFIG.flatMap((entry) => ["-c", entry]),
+    };
+}
+
+export async function catalogGit(dir: string, options: CatalogGitOptions = {}): Promise<SimpleGit> {
+    const git = createGit(dir, await catalogBinary(), {
         trimmed: false,
         ...(options.abort ? { abort: options.abort } : {}),
         ...(options.input ? { input: options.input } : {}),
     }, true, options.noLazyFetch === true);
-    git.env("GIT_TERMINAL_PROMPT", "0");
-    if (options.noLazyFetch) git.env("GIT_NO_LAZY_FETCH", "1");
-    if (options.indexFile) git.env("GIT_INDEX_FILE", options.indexFile);
+    for (const [name, value] of Object.entries(catalogVariables(options))) git.env(name, value);
     return git;
 }

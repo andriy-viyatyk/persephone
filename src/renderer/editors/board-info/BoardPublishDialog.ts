@@ -37,7 +37,7 @@ function boardPolicy(coordinator: BoardPublishModel, action: BoardPublishAction)
         getState: () => {
             const current = state();
             return { action: current.action, sources: current.sources.map((source) => ({ key: source.key, label: source.label })),
-                sourceKey: current.sourceKey, files: current.files, selected: current.selected, version: current.version,
+                sourceKey: current.sourceKey, files: current.files, changed: current.changed, selected: current.selected, version: current.version,
                 notes: current.notes, message: current.message, pullRequest: current.pullRequest, loading: current.loading,
                 busy: current.busy, error: current.error, outcome: current.outcome, identityRequired: current.identityRequired,
                 identityName: current.identityName, identityEmail: current.identityEmail, versionSuggestionInvalid: current.versionSuggestionInvalid };
@@ -64,8 +64,12 @@ function boardPolicy(coordinator: BoardPublishModel, action: BoardPublishAction)
                     : result.kind === "refused" ? t("board.publishRefused")
                         : t("board.publishPullRequestCreated", { branch: result.branch, detail: result.url ?? result.reason ?? "" });
             const url = result.kind === "pull-request" ? result.url : undefined;
+            const notUpdated = result.kind === "pull-request" && result.manifestWarning
+                ? t("board.publishManifestNotUpdated", { detail: result.manifestWarning, version: state().version }) : undefined;
             const guidance = result.kind === "conflict" ? t("board.publishConflictGuidance")
-                : actionName() === "release" && result.kind === "pull-request" ? t("board.releasePullRequestGuidance", { version: state().version }) : undefined;
+                : actionName() === "release" && result.kind === "pull-request"
+                    ? [notUpdated, t("board.releasePullRequestGuidance", { version: state().version })].filter(Boolean).join(" ")
+                    : notUpdated;
             return { text: display, kind: result.kind, url, guidance };
         },
     };

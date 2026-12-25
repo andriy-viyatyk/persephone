@@ -6,8 +6,10 @@ import { validateCatalogEntryPath } from "../../shared/catalog/catalog-format";
 import { CATALOG_ID_IN_USE, CATALOG_LOCAL_CHANGES, CATALOG_TARGET_CHANGED, catalogFolderRemoval, sameCatalogInstall,
     type CatalogInstallRecord, type CatalogInstallSnapshot, type CatalogItemKey, type CatalogReleaseRef } from "../../shared/catalog/catalog-install";
 import { onDemandCatalogKinds } from "../../shared/catalog/catalog-kinds";
+import { catalogEntryOfItem } from "../../shared/catalog/catalog-update";
 import type { OnDemandCatalogKind } from "../../shared/catalog/catalog-result";
-import { codedError } from "../../shared/coded-error";
+import { CATALOG_FILES_PARTIAL } from "../../shared/catalog/catalog-error";
+import { codedError, isCoded } from "../../shared/coded-error";
 import { isGitObjectId } from "../../shared/git-object-id";
 import { resolvedPathCompareKey } from "../../shared/path-containment";
 import { SerialQueue } from "../../shared/serial-queue";
@@ -17,7 +19,9 @@ import { getDataFolder } from "../core/utils";
 import { runGit } from "../git/git-runner";
 import { siteExtensionTrustService } from "../site-extensions/site-extension-trust-service";
 import { catalogCheckoutService, type CatalogResolvedRelease, type MappedCatalogCheckout } from "./catalog-checkout";
-import { isNotFound, refreshCatalogIndex, resolveCatalogIndexPin } from "./catalog-index-store";
+import type { CatalogOperation } from "./catalog-operations";
+import { originalFs } from "../os/original-fs";
+import { clearAbandonedLocks, isNotFound, refreshCatalogIndex, resolveCatalogCheckout } from "./catalog-index-store";
 import { catalogInstallKinds } from "./catalog-install-kinds";
 import { catalogInstallStore, catalogInstallsChanged, catalogItemKey, isCatalogItemInFolder } from "./catalog-install-store";
 import { assertSafeItemRoot, locate } from "./catalog-item-root";
@@ -64,6 +68,16 @@ async function isRealDirectory(folder: string): Promise<boolean> {
     try { return (await fs.lstat(folder)).isDirectory(); }
     catch (error) {
         if (isNotFound(error)) return false;
+        throw error;
+    }
+}
+
+async function isMissing(file: string): Promise<boolean> {
+    try {
+        await fs.lstat(file);
+        return false;
+    } catch (error) {
+        if (isNotFound(error)) return true;
         throw error;
     }
 }
@@ -134,7 +148,8 @@ export class CatalogInstallService {
         this.undo.delete(catalogItemKey(kind, id));
     }
 
-    async install(request: CatalogItemKey & { sourceKey: string; root: string; ref: CatalogReleaseRef }): Promise<CatalogInstallRecord> {
+    async install(request: CatalogItemKey & { sourceKey: string; root: string; ref: CatalogReleaseRef },
+        operation?: CatalogOperation): Promise<CatalogInstallRecord> {
         assertItem(request);
         const { kind, id, sourceKey, root, ref } = request;
         if (!isCatalogSourceKey(sourceKey) || typeof root !== "string" || !path.isAbsolute(root)) {
@@ -150,6 +165,7 @@ export class CatalogInstallService {
                 origin: "installed" };
             const target = locate(record);
             return catalogCheckoutService.run(target, async () => {
+                operation?.signal.throwIfAborted();
                 await catalogSourceService.requireSource(sourceKey, { enabled: true });
                 const prior = await catalogInstallStore.get(kind, id);
                 if (prior && catalogInstallStore.isShown(prior)) {
@@ -157,15 +173,18 @@ export class CatalogInstallService {
                 }
                 await this.assertTargetCurrent(target, ref.tag, release);
                 await catalogInstallKinds[kind].assertTreesSafe?.(target, release.treeHash);
+                // A grant left for a folder that is gone must not pass to the new files.
+                if (await isMissing(target.root)) await catalogInstallKinds[kind].permission?.revoke(target.root);
                 const show = catalogInstallStore.hide(kind, id);
                 let recorded = false;
                 try {
                     await catalogCheckoutService.install(target, release, async () => {
                         await catalogInstallStore.replace(kind, id, prior, record);
                         recorded = true;
-                    });
+                    }, operation);
                 } catch (error) {
-                    if (recorded) {
+                    // Files that could not be removed stay recorded, so that Remove can delete the folder.
+                    if (recorded && !(isCoded(error) && error.code === CATALOG_FILES_PARTIAL)) {
                         await catalogInstallStore.replace(kind, id, record, prior).catch(logFailure(`record of ${id} not taken back`));
                     }
                     throw error;
@@ -190,23 +209,24 @@ export class CatalogInstallService {
         });
     }
 
-    async update(request: ItemRequest & { ref: CatalogReleaseRef }): Promise<CatalogInstallRecord> {
+    async update(request: ItemRequest & { ref: CatalogReleaseRef }, operation?: CatalogOperation): Promise<CatalogInstallRecord> {
         assertItem(request);
         const { kind, id, commit, ref } = request;
         assertCommit(commit);
         assertReleaseRef(kind, id, ref);
         return this.transaction(kind, id, async () => {
             const before = await this.currentRecord(kind, id, commit);
-            const { release } = await this.resolveRelease(kind, id, before.sourceKey, ref, before.path);
+            const { itemPath, release } = await this.resolveRelease(kind, id, before.sourceKey, ref);
             return this.onRecord({ kind, id, commit }, async (record, target) => {
+                operation?.signal.throwIfAborted();
                 await catalogSourceService.requireSource(record.sourceKey, { enabled: true });
                 await this.requirePresentRoot(target, id);
                 const current = await this.currentCheckout(target, record);
-                await this.assertTargetCurrent(target, ref.tag, release);
+                await this.assertTargetCurrent({ ...target, itemPath }, ref.tag, release);
                 await catalogInstallKinds[kind].assertTreesSafe?.(target, release.treeHash, current.treeHash);
                 const status = await this.assertNoLocalChanges(target, current);
-                await catalogCheckoutService.switch(target, current, release, status, "Update");
-                const next: CatalogInstallRecord = { ...record, version: release.version,
+                await catalogCheckoutService.switch(target, current, release, status, { operation });
+                const next: CatalogInstallRecord = { ...record, path: itemPath, version: release.version,
                     ref: { kind: "release", tag: ref.tag }, commit: release.commit, treeHash: release.treeHash };
                 try {
                     await catalogInstallStore.replace(kind, id, record, next);
@@ -214,7 +234,7 @@ export class CatalogInstallService {
                     try {
                         const switched = await catalogCheckoutService.status(target, release.commit, release.treeHash, refreshCatalogIndex);
                         await catalogCheckoutService.switch(target, release, { ...current, version: record.version }, switched,
-                            "Update rollback", { localOnly: true });
+                            { localOnly: true });
                     } catch (rollbackError) {
                         throw new Error(`${errMessage(error)} Rollback failed: ${errMessage(rollbackError)}`, { cause: rollbackError });
                     }
@@ -222,7 +242,7 @@ export class CatalogInstallService {
                 }
                 // `current` is what was checked out; an older version can leave a record behind its pin.
                 this.undo.set(catalogItemKey(kind, id), { action: "update", commit: next.commit,
-                    previous: { ...record, commit: current.commit, treeHash: current.treeHash } });
+                    previous: { ...record, path: current.path, commit: current.commit, treeHash: current.treeHash } });
                 return next;
             });
         });
@@ -238,10 +258,17 @@ export class CatalogInstallService {
             const entry = this.undo.get(key);
             if (!entry || entry.commit !== commit) throw catalogInstallsChanged();
             if (entry.action === "install") {
-                if (await assertSafeItemRoot(target.root, id) === "present") {
-                    await catalogCheckoutService.cleanupCreatedInstall(target, true);
+                const permission = catalogInstallKinds[kind].permission;
+                const release = await permission?.holdRuns(target.root);
+                try {
+                    if (await assertSafeItemRoot(target.root, id) === "present") {
+                        await catalogCheckoutService.cleanupCreatedInstall(target, true);
+                    }
+                    await permission?.revoke(target.root);
+                    await catalogInstallStore.replace(kind, id, record, entry.previous);
+                } finally {
+                    release?.();
                 }
-                await catalogInstallStore.replace(kind, id, record, entry.previous);
                 await catalogCheckoutService.dropIndex(target).catch(logFailure(`index of ${id} not removed`));
             } else {
                 const previous = entry.previous;
@@ -249,37 +276,55 @@ export class CatalogInstallService {
                 await this.requirePresentRoot(target, id);
                 const current = await this.currentCheckout(target, record);
                 const status = await this.assertNoLocalChanges(target, current);
-                await catalogCheckoutService.switch(target, current, previous, status, "Revert", { localOnly: true });
+                await catalogCheckoutService.switch(target, current, previous, status, { localOnly: true });
                 await catalogInstallStore.replace(kind, id, record, previous);
             }
             this.undo.delete(key);
         }));
     }
 
-    async uninstall(request: ItemRequest & { deleteFolder: boolean }): Promise<void> {
+    async uninstall(request: ItemRequest & { deleteFolder: boolean }): Promise<{ revokedRegistration: boolean }> {
         assertItem(request);
         const { kind, id, commit } = request;
         assertCommit(commit);
         return this.transaction(kind, id, async () => {
             // Deleted by hand: `reconcile` has dropped the record, and nothing is left to remove.
-            if (!await catalogInstallStore.get(kind, id)) return;
-            await this.removeRecorded({ kind, id, commit }, request.deleteFolder === true);
+            if (!await catalogInstallStore.get(kind, id)) return { revokedRegistration: false };
+            return this.removeRecorded({ kind, id, commit }, request.deleteFolder === true);
         });
     }
 
-    private removeRecorded(request: ItemRequest, deleteFolder: boolean): Promise<void> {
+    private removeRecorded(request: ItemRequest, deleteFolder: boolean): Promise<{ revokedRegistration: boolean }> {
         const { kind, id } = request;
         return this.onRecord(request, async (record, target) => {
             // The user's answer and main's own record must both say delete. Only ever the record's folder,
             // after the safety check.
             const remove = deleteFolder
                 && catalogFolderRemoval(record, path.join(getDataFolder(), "tools")) === "delete";
-            if (remove && await assertSafeItemRoot(target.root, id) === "present") {
-                await fs.rm(target.root, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+            const permission = catalogInstallKinds[kind].permission;
+            await permission?.assertWritable();
+            const release = await permission?.holdRuns(target.root);
+            let revoked: boolean | undefined;
+            try {
+                if (remove) {
+                    if (await assertSafeItemRoot(target.root, id) === "present") {
+                        await originalFs.promises.rm(target.root, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+                    }
+                    // The record goes last: it is the reminder to end the grant of a folder that is gone.
+                    revoked = await permission?.revoke(target.root);
+                    await catalogInstallStore.replace(kind, id, record, undefined);
+                } else {
+                    // A kept folder: the record goes first, so that a failure leaves the item visible.
+                    await catalogInstallStore.replace(kind, id, record, undefined);
+                    this.forgetUndo(kind, id);
+                    revoked = await permission?.revoke(target.root);
+                }
+            } finally {
+                release?.();
             }
-            await catalogInstallStore.replace(kind, id, record, undefined);
             await catalogCheckoutService.dropIndex(target).catch(logFailure(`index of ${id} not removed`));
             this.forgetUndo(kind, id);
+            return { revokedRegistration: revoked ?? false };
         });
     }
 
@@ -305,12 +350,15 @@ export class CatalogInstallService {
         if (await assertSafeItemRoot(target.root, id) !== "present") throw new TypeError("The installed catalog folder is missing.");
     }
 
-    private currentCheckout(target: MappedCatalogCheckout, record: CatalogInstallRecord): Promise<{ commit: string; treeHash: string }> {
-        const label = onDemandCatalogKinds[record.kind].label;
-        return catalogCheckoutService.currentCheckout(target, record, (commit, treeHash) =>
-            catalogCheckoutService.ensureIndex(target, commit, treeHash, async () => ({
-                treeHash: (await runGit({ repo: target.repo }, ["rev-parse", "--verify", `${commit}:${target.itemPath}`], { noLazyFetch: true })).trim(),
-            }), undefined, label));
+    private async currentCheckout(target: MappedCatalogCheckout, record: CatalogInstallRecord):
+        Promise<{ commit: string; treeHash: string; path: string }> {
+        await clearAbandonedLocks(target);
+        const current = await resolveCatalogCheckout(target, record.id, record);
+        const { commit, treeHash, path: itemPath } = current;
+        await catalogCheckoutService.ensureIndex({ ...target, itemPath }, commit, treeHash, async () => ({
+            treeHash: (await runGit({ repo: target.repo }, ["rev-parse", "--verify", `${commit}:${itemPath}`], { noLazyFetch: true })).trim(),
+        }), undefined, onDemandCatalogKinds[record.kind].label);
+        return current;
     }
 
     private async assertNoLocalChanges(target: MappedCatalogCheckout, current: { commit: string; treeHash: string }): Promise<CatalogCheckoutStatus> {
@@ -320,11 +368,11 @@ export class CatalogInstallService {
     }
 
     /** Fetches only the item's repository. It takes the source lock, so it runs before the root and source lock. */
-    private async resolveRelease(kind: OnDemandCatalogKind, id: string, sourceKey: string, ref: CatalogReleaseRef,
-        recordedPath?: string): Promise<{ itemPath: string; release: CatalogResolvedRelease }> {
+    private async resolveRelease(kind: OnDemandCatalogKind, id: string, sourceKey: string, ref: CatalogReleaseRef):
+        Promise<{ itemPath: string; release: CatalogResolvedRelease }> {
         const source = await onDemandCatalogService.loadSource(kind, sourceKey);
         if (source.error) throw new Error(source.error.message);
-        const entry = source.entries.find((item) => item.id === id && (recordedPath === undefined || item.path === recordedPath));
+        const entry = catalogEntryOfItem(source.entries, id);
         const release = entry?.releases.find((item) => item.tag === ref.tag && item.version === ref.version);
         if (!entry || !release || release.commit.toLowerCase() !== ref.expectedCommit.toLowerCase()) throw targetChanged();
         if (validateCatalogEntryPath(id, entry.path, onDemandCatalogKinds[kind].label) !== entry.path) {
@@ -373,9 +421,9 @@ export class CatalogInstallService {
             const current = await catalogInstallStore.get(record.kind, record.id);
             if (!current || !sameCatalogInstall(current, record) || !await isRealDirectory(root)) return;
             const old = locate(current);
-            const checkout = await resolveCatalogIndexPin(old, current.path, current).catch((): CatalogInstallRecord => current);
+            const checkout = await resolveCatalogCheckout(old, current.id, current).catch((): CatalogInstallRecord => current);
             await catalogInstallStore.replace(record.kind, record.id, current,
-                { ...current, root, commit: checkout.commit, treeHash: checkout.treeHash });
+                { ...current, root, path: checkout.path, commit: checkout.commit, treeHash: checkout.treeHash });
             // An index left by an earlier item of this folder must go, so that the next status builds it anew.
             await catalogCheckoutService.dropIndex(target)
                 .then(() => runGit(target, ["update-ref", target.pin, checkout.commit], { noLazyFetch: true }))
@@ -391,6 +439,11 @@ export class CatalogInstallService {
             const current = await catalogInstallStore.get(record.kind, record.id);
             if (!current || !sameCatalogInstall(current, record) || !catalogInstallStore.isShown(current)
                 || this.active.has(catalogItemKey(record.kind, record.id)) || !await isDeletedFolder(current.root)) return;
+            // The record goes last: while it is there, the next `reconcile` tries again. An author's own folder keeps
+            // the registration the author gave it: it can come back, for example after a change of branch.
+            if (catalogFolderRemoval(current, path.join(getDataFolder(), "tools")) === "delete") {
+                await catalogInstallKinds[record.kind].permission?.revoke(current.root);
+            }
             await catalogInstallStore.replace(record.kind, record.id, current, undefined);
             await catalogCheckoutService.dropIndex(target).catch(logFailure(`index of ${record.id} not removed`));
         });

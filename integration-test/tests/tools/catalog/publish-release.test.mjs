@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
+import { createLocalToolset, publishItem, readRecords, releaseItem, setTestGitIdentity } from "../../helpers/catalog-items.mjs";
+import { lockFile } from "../../helpers/lock-file.mjs";
 import { addSourceThroughSettings, createRemote, git, readRefs, removeFixture, removeSourceThroughSettings, repoPathFor, sourceUrl, togglePublishFile } from "../../helpers/git-catalog.mjs";
 
 const HUB = "tools-hub-page";
@@ -225,4 +227,61 @@ export default [
             if (hadHub) await ctx.app.pages[HUB].editor.setTab("tools").catch(() => undefined);
         }
     }, { requires: ["launch", "git"] }),
+
+    test("US-2615 a push that cannot take over a remote change keeps local edits", async (ctx) => {
+        const slug = `us2615-rebase-${randomUUID().slice(0, 8)}`;
+        const id = `fixture-${randomUUID().slice(0, 8)}`;
+        const parent = ctx.fixture(`us2615/${slug}`);
+        const root = path.join(parent, id);
+        const item = `tools/${id}`;
+        let source;
+        let remote;
+        let releaseLock;
+        try {
+            remote = await createRemote(slug, { "tools-catalog.json": JSON.stringify({ schemaVersion: 1, toolsets: [] }) });
+            setTestGitIdentity(ctx);
+            await createLocalToolset(ctx, id, parent);
+            await writeFile(path.join(root, "held.txt"), "held 1\n", "utf8");
+            source = await addSourceThroughSettings(ctx, slug, slug);
+            const published = await publishItem(ctx, "toolset", id, slug);
+            ctx.expect(published.error).toBe("");
+
+            // Somebody else changes one file and adds one; the user changes another.
+            git(["-C", remote.work, "pull", "--ff-only", "origin", "main"]);
+            await writeFile(path.join(remote.work, item, "held.txt"), "held 2\n", "utf8");
+            await writeFile(path.join(remote.work, item, "added.txt"), "added 2\n", "utf8");
+            git(["-C", remote.work, "add", "--all"]);
+            git(["-C", remote.work, "commit", "-m", "remote change"]);
+            git(["-C", remote.work, "push", "origin", "main"]);
+            const tip = git(["--git-dir", remote.bare, "rev-parse", "refs/heads/main"]);
+            const edit = "process.stdout.write('my edit');\n";
+            await writeFile(path.join(root, "fixture.js"), edit, "utf8");
+            const text = async (name) => (await readFile(path.join(root, name), "utf8").catch(() => null))?.replaceAll("\r\n", "\n") ?? null;
+
+            releaseLock = await lockFile(path.join(root, "held.txt"), "Read");
+            const first = await releaseItem(ctx, "toolset", id, "1.0.1");
+            await releaseLock();
+            releaseLock = undefined;
+            const after = {
+                held: await text("held.txt"), added: await text("added.txt"), edit: await text("fixture.js"),
+                remoteMain: git(["--git-dir", remote.bare, "rev-parse", "refs/heads/main"]),
+                recordVersion: (await readRecords(ctx, "installedToolsets.json")).find((record) => record.id === id).version,
+            };
+            const second = await releaseItem(ctx, "toolset", id, "1.0.1");
+            ctx.expect({ ...after, secondError: second.error }).toEqual({
+                held: "held 1\n", added: null, edit, remoteMain: tip, recordVersion: "1.0.0", secondError: "",
+            });
+            ctx.expect(first.outcome).not.toContain("Completed successfully.");
+            ctx.expect(await text("held.txt")).toBe("held 2\n");
+            ctx.expect(await text("added.txt")).toBe("added 2\n");
+            ctx.expect(git(["--git-dir", remote.bare, "show", `refs/tags/tools/${id}/v1.0.1:${item}/fixture.js`])).toContain("my edit");
+        } finally {
+            await releaseLock?.();
+            await closeAnyDialog(ctx).catch(() => undefined);
+            if (source) await removeSourceThroughSettings(ctx, source.key).catch(() => undefined);
+            await removeFixture(slug).catch(() => undefined);
+            try { await ctx.call("tools.unregisterToolset", [root]); } catch { /* The fixture may not have registered. */ }
+            try { await ctx.app.fs.removeDir(parent, true); } catch { /* Fixture cleanup. */ }
+        }
+    }, { requires: ["launch", "git", "windows"] }),
 ];

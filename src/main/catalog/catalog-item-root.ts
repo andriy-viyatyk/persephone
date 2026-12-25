@@ -1,11 +1,14 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { CatalogInstallRecord } from "../../shared/catalog/catalog-install";
+import { CATALOG_ITEM_LINKED, type CatalogInstallRecord } from "../../shared/catalog/catalog-install";
+import { codedError } from "../../shared/coded-error";
 import { resolvedPathCompareKey } from "../../shared/path-containment";
 import { getDataFolder, isPathInside } from "../core/utils";
 import type { MappedCatalogCheckout } from "./catalog-checkout";
 import { catalogIndexLocation, isNotFound } from "./catalog-index-store";
 import { catalogRepositoryDirectory } from "./catalog-repository";
+
+const NOT_ITEM_FOLDER = "Expected the real local item folder named by its catalog id.";
 
 /** The checkout of a known item. Reads no file, so it works for a folder that is gone. */
 export function locate(record: Pick<CatalogInstallRecord, "kind" | "id" | "sourceKey" | "root" | "path">): MappedCatalogCheckout {
@@ -24,12 +27,14 @@ export async function assertSafeItemRoot(root: string, id: string): Promise<"pre
     });
     if (!info) return "missing";
     const resolved = path.resolve(root);
-    const parent = path.dirname(resolved);
-    if (!info.isDirectory() || info.isSymbolicLink() || path.basename(resolved) !== id
-        || resolved === path.parse(resolved).root || isPathInside(resolved, getDataFolder())
-        || resolvedPathCompareKey(await fs.realpath(resolved)) !== resolvedPathCompareKey(resolved)
-        || resolvedPathCompareKey(await fs.realpath(parent)) !== resolvedPathCompareKey(parent)) {
-        throw new TypeError("Expected the real local item folder named by its catalog id.");
-    }
+    if (info.isSymbolicLink()) throw codedError(CATALOG_ITEM_LINKED, resolved);
+    if (!info.isDirectory()) throw new TypeError(NOT_ITEM_FOLDER);
+    // Real paths are compared, so that a junction, a mapped drive or `subst` above the item stays allowed.
+    const [real, realParent, realData] = await Promise.all(
+        [resolved, path.dirname(resolved), getDataFolder()].map((value) => fs.realpath(value)));
+    if (path.basename(resolved) !== id
+        || resolvedPathCompareKey(real) !== resolvedPathCompareKey(path.join(realParent, id))
+        || resolved === path.parse(resolved).root || real === path.parse(real).root
+        || isPathInside(resolved, getDataFolder()) || isPathInside(real, realData)) throw new TypeError(NOT_ITEM_FOLDER);
     return "present";
 }

@@ -9,7 +9,6 @@ import type { CatalogSource } from "../../shared/catalog/catalog-source";
 import { BoardCatalogRepository, type BoardCatalogRepositoryData } from "./board-catalog-repository";
 import { CatalogResultStore } from "./result-store";
 import { catalogErrorCodeOf, redactCatalogErrorDetail } from "../../shared/catalog/catalog-error";
-import { GIT_FETCH_DEADLINE_MS } from "../git/git-runner";
 
 function validateRelease(data: BoardCatalogRepositoryData, location: BoardCatalogRepositoryData["manifestLocations"][number]):
     { manifest: NormalizedBoardManifest } | { error: string } {
@@ -45,10 +44,10 @@ export class CatalogRefreshFlow {
         private readonly results: CatalogResultStore,
     ) {}
 
-    async refresh(sourceKey: string, source: CatalogSource, options: { deadlineMs?: number } = {}): Promise<CatalogRefreshState> {
+    async refresh(sourceKey: string, source: CatalogSource): Promise<CatalogRefreshState> {
         const previous = await this.results.load(sourceKey);
         try {
-            const data = await this.refreshRepository(sourceKey, source, options);
+            const data = await this.refreshRepository(sourceKey, source);
             const locationsByTag = new Map(data.manifestLocations.map((location) => [location.tag, location]));
             const releasesByBoard = new Map<string, CatalogRelease[]>();
             for (const tag of data.tags) {
@@ -116,13 +115,13 @@ export class CatalogRefreshFlow {
         return this.results.load(sourceKey);
     }
 
-    private async refreshRepository(sourceKey: string, source: CatalogSource, options: { deadlineMs?: number }): Promise<BoardCatalogRepositoryData> {
+    private async refreshRepository(sourceKey: string, source: CatalogSource): Promise<BoardCatalogRepositoryData> {
         try {
-            return await this.repository.refresh(sourceKey, source, { deadlineMs: options.deadlineMs ?? GIT_FETCH_DEADLINE_MS });
+            return await this.repository.refresh(sourceKey, source);
         } catch (error) {
             if (!(error instanceof Error) || error.name !== "CorruptCatalogRepositoryError") throw error;
             await this.repository.removeRepository(sourceKey);
-            return this.repository.refresh(sourceKey, source, { deadlineMs: options.deadlineMs ?? GIT_FETCH_DEADLINE_MS });
+            return this.repository.refresh(sourceKey, source);
         }
     }
 }

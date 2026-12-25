@@ -26,6 +26,7 @@ const CATALOG_ERROR_MESSAGES: Record<CatalogErrorCode, MessageKey> = {
     "branch-not-found": "settings.boardCatalogErrorBranch",
     "invalid-catalog": "settings.boardCatalogErrorCatalog",
     network: "settings.boardCatalogErrorNetwork",
+    timeout: "settings.boardCatalogErrorTimeout",
     other: "settings.boardCatalogErrorOther",
 };
 

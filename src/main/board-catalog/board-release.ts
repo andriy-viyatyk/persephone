@@ -2,28 +2,29 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { isValidCatalogBranch } from "../../shared/catalog/catalog-source";
 import { parseBoardCheckoutManifest } from "../../shared/board/board-checkout";
-import { assertCatalogPushRequestFields, CATALOG_RELEASE_TAG_CONFLICT } from "../../shared/catalog/catalog-publish";
+import { assertCatalogPushRequestFields, CATALOG_RELEASE_TAG_CONFLICT, type CatalogReleaseReview } from "../../shared/catalog/catalog-publish";
 import { codedError } from "../../shared/coded-error";
+import { CATALOG_ITEM_MOVED } from "../../shared/catalog/catalog-install";
 import {
     boardPullRequestBranch, replaceBoardManifestVersion, validateBoardReleaseVersion,
     type BoardPushRequest, type BoardPushResult,
     type BoardReleaseRequest, type BoardReleaseResult, type BoardPublishFile,
     type ListBoardPushFilesRequest,
 } from "../../shared/board/board-publish";
-import { errMessage } from "../../shared/utils";
+import { parseCatalog } from "../../shared/board/catalog-format";
 import {
-    listCatalogPushFiles, planCatalogFolderUpdate, pushCatalogFolderUpdate, releaseCatalogFolder, resolveCatalogBaseCommit,
+    planCatalogFolderUpdate, pushCatalogFolderUpdate, releaseCatalogFolder, resolveCatalogBaseCommit,
     runCatalogGit, updateCatalogFolderToTip, writeCatalogManifestIfUnchanged,
     type CatalogReleaseFlowPolicy,
 } from "../catalog/catalog-release";
-import { GIT_PUSH_DEADLINE_MS } from "../git/git-runner";
+import { resolveCatalogCheckout } from "../catalog/catalog-index-store";
+import { recordedPath } from "./board-checkout";
+import { requireListedEntry } from "../catalog/catalog-push-rules";
 import { formatCatalogReleaseTag } from "../../shared/board/catalog-release";
 import { catalogSourceService } from "../catalog/catalog-source-service";
-import { boardCatalogResults } from "./board-catalog-results";
 import { catalogOperationQueue } from "../catalog/catalog-operation-queue";
 import { boardCatalogRepository } from "./board-catalog-repository";
 import { boardIndexTarget, catalogGitTarget, refreshIndex, resolveBoardIndexPin } from "./board-index-store";
-import { boardPublishFileReview } from "./board-publish-review";
 import { catalogBoardLocation, type CatalogBoardLocation } from "./board-location";
 import { boardTreeBuilder, type FolderSnapshot } from "./board-tree-builder";
 import { boardRemoteUpdate, type LinkErrors } from "./board-remote-update";
@@ -33,10 +34,9 @@ import { createCatalogPullRequest } from "../catalog/host-pull-request";
 const PUSH_MOVED_AGAIN = "The target branch moved again while pushing. Try again.";
 const RELEASE_MOVED_AGAIN = "The target branch moved again while releasing. Try again.";
 const LINK_ERRORS: LinkErrors = {
-    refreshFailed: (detail) => new Error(`The remote operation succeeded, but catalog refresh failed: ${detail ?? "no result"}. Retry to reconcile.`),
-    boardAbsent: () => new Error("The remote operation succeeded, but the board is absent from the refreshed source catalog."),
-    treeChanged: (onDefaultBranch) => new Error(onDefaultBranch ? "The remote board changed after push; local linking needs reconciliation." : "The target branch changed after push; local linking needs reconciliation."),
-    installFailed: (error) => new Error(`The remote operation succeeded, but index/pin linking failed: ${errMessage(error)}. Retry to reconcile.`, { cause: error }),
+    refreshFailed: (detail) => new Error(`The catalog could not be refreshed: ${detail ?? "no result"}.`),
+    boardAbsent: () => new Error("The catalog does not list the item at its path."),
+    treeChanged: () => new Error("The item changed on the branch after the push."),
 };
 
 type PushFamilyRequest = ListBoardPushFilesRequest | BoardPushRequest | BoardReleaseRequest;
@@ -46,23 +46,26 @@ const done = (linked: { commit: string; treeHash: string; version: string }, bra
 
 export class BoardReleaseService {
     async listBoardPushFiles(request: ListBoardPushFilesRequest): Promise<BoardPublishFile[]> {
+        return (await this.reviewBoardPush(request)).files;
+    }
+
+    async reviewBoardPush(request: ListBoardPushFilesRequest): Promise<CatalogReleaseReview> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            const source = await catalogSourceService.requireSource(request.sourceKey, { enabled: false });
-            await boardCatalogRepository.preparePublishTip(request.sourceKey, source);
-            // Tracked files always go into a push; the review offers only the untracked ones.
-            return listCatalogPushFiles(location, request.treeHash, boardPublishFileReview,
-                (target, treeHash) => boardTreeBuilder.trackedPaths(target, treeHash));
+            const { boardPath } = await this.target(request, location);
+            const base = await resolveCatalogBaseCommit(boardIndexTarget(location), boardPath,
+                { commit: request.commit, treeHash: request.treeHash }, resolveBoardIndexPin);
+            return boardTreeBuilder.reviewFolder(location, boardPath, base);
         });
     }
 
     async push(request: BoardPushRequest): Promise<BoardPushResult> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            const { source, branch, boardPath } = await this.target(request);
+            const { source, branch, boardPath } = await this.target(request, location);
             // The pin is the truth for what is checked out (EPIC-227 Decision 10); a stale recorded commit is only a fallback.
             const state = { base: await resolveCatalogBaseCommit(boardIndexTarget(location), boardPath,
-                { commit: request.commit, treeHash: request.treeHash }, resolveBoardIndexPin), rebases: 0 };
+                { commit: request.commit, treeHash: request.treeHash }, resolveBoardIndexPin), rebases: 0, reviewed: request.reviewed };
             const result = await pushCatalogFolderUpdate(location, { source, branch, path: boardPath }, {
                 id: request.boardId, pullRequest: request.pullRequest, message: request.message,
             }, request.include, state, this.flowPolicy()) as Unplaced<BoardPushResult>;
@@ -73,14 +76,14 @@ export class BoardReleaseService {
     async release(request: BoardReleaseRequest): Promise<BoardReleaseResult> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            const { source, branch, boardPath } = await this.target(request);
+            const { source, branch, boardPath } = await this.target(request, location);
             const manifestPath = path.join(location.root.path, "board-manifest.json");
             const originalText = await fs.readFile(manifestPath, "utf8");
             const manifest = parseBoardCheckoutManifest(originalText);
             const version = validateBoardReleaseVersion(manifest.version, request.version);
             const updatedText = replaceBoardManifestVersion(originalText, version);
             const state = { base: await resolveCatalogBaseCommit(boardIndexTarget(location), boardPath,
-                { commit: request.commit, treeHash: request.treeHash }, resolveBoardIndexPin), rebases: 0 };
+                { commit: request.commit, treeHash: request.treeHash }, resolveBoardIndexPin), rebases: 0, reviewed: request.reviewed };
             const result = await releaseCatalogFolder(location, { source, branch, path: boardPath }, {
                 id: request.boardId, pullRequest: request.pullRequest, version, notes: request.notes,
             }, request.include, state, { version, originalManifest: originalText, updatedManifest: updatedText, manifestFile: "board-manifest.json" }, this.flowPolicy()) as Unplaced<BoardReleaseResult>;
@@ -95,18 +98,34 @@ export class BoardReleaseService {
         return location;
     }
 
-    private async target(request: { sourceKey: string; boardId: string; branch?: string }): Promise<{ source: RegisteredCatalogSource; branch: string; boardPath: string }> {
+    private async target(request: PushFamilyRequest & { branch?: string }, location: CatalogBoardLocation): Promise<{ source: RegisteredCatalogSource; branch: string; boardPath: string }> {
         const source = await catalogSourceService.requireSource(request.sourceKey, { enabled: false });
         const branch = request.branch ?? source.branch;
         if (!isValidCatalogBranch(branch)) throw new TypeError("Invalid target branch.");
-        return { source, branch, boardPath: (await this.requireBoardPath(request.sourceKey, request.boardId)).path };
+        const boardPath = await this.listedBoardPath(source, location);
+        await this.assertNotMoved(request, location, boardPath);
+        return { source, branch, boardPath };
     }
 
-    private async requireBoardPath(key: string, id: string): Promise<{ path: string }> {
-        const state = await boardCatalogResults.getLastResult(key);
-        const board = state.result?.boards.find((candidate) => candidate.id === id);
-        if (!board || state.lastError) throw new Error("The board is not present in the last successful catalog result.");
-        return { path: board.path };
+    /** The files of a moved board still come from the old folder. Refused before anything is pushed. */
+    private async assertNotMoved(request: PushFamilyRequest, location: CatalogBoardLocation, listed: string): Promise<void> {
+        const { commit, treeHash } = request as ListBoardPushFilesRequest;
+        // An older record has no path: the catalog of the checked-out commit tells it.
+        const recorded = recordedPath(request) ?? await this.catalogPathAt(location, commit) ?? listed;
+        const checkout = await resolveCatalogCheckout(boardIndexTarget(location), location.boardId, { commit, treeHash, path: recorded });
+        if (checkout.path !== listed) throw codedError(CATALOG_ITEM_MOVED, listed);
+    }
+
+    private async catalogPathAt(location: CatalogBoardLocation, commit: string): Promise<string | undefined> {
+        const text = await boardTreeBuilder.readCatalogAtTip(location, commit);
+        return text === undefined ? undefined : parseCatalog(text).boards.find((entry) => entry.id === location.boardId)?.path;
+    }
+
+    /** Where the catalog at the fetched default branch keeps the board. No stored result, so a failed refresh blocks nothing. */
+    private async listedBoardPath(source: RegisteredCatalogSource, location: CatalogBoardLocation): Promise<string> {
+        const tip = await boardCatalogRepository.preparePublishTip(location.sourceKey, source);
+        const text = await boardTreeBuilder.readCatalogAtTip(location, tip);
+        return requireListedEntry(text === undefined ? undefined : parseCatalog(text).boards.find((entry) => entry.id === location.boardId)).path;
     }
 
     private flowPolicy(): CatalogReleaseFlowPolicy<CatalogBoardLocation, RegisteredCatalogSource, FolderSnapshot, Unplaced<BoardPushResult | BoardReleaseResult>> {
@@ -121,7 +140,8 @@ export class BoardReleaseService {
                 repositoryUrl: source.url, gitDirectory: location.repo, branch, base, title: `${location.boardId} ${version}`,
             }),
             pullRequestResult: (branch, details) => ({ kind: "pull-request", branch, ...details }),
-            link: (location, source, branch, commit, tree, version) => boardRemoteUpdate.link(location, source, { branch, commit, tree, version }, LINK_ERRORS),
+            link: (location, source, branch, commit, tree, version, checkBranchTip) => boardRemoteUpdate.link(location, source,
+                { branch, commit, tree, version, checkBranchTip }, LINK_ERRORS),
             done,
             releaseDone: (linked, tag) => ({ kind: "done", ...linked, tag }),
             planFolderUpdate: (location, source, branch, pathValue, include, state, overrides) => planCatalogFolderUpdate(location, source, branch, pathValue, include, state, {
@@ -133,11 +153,8 @@ export class BoardReleaseService {
                 pathTree: (target, commit, folder) => boardTreeBuilder.pathTree(target, commit, folder),
                 pathChanges: (target, from, to, folder) => boardTreeBuilder.pathChanges(target, from, to, folder),
                 updateFolderToTip: (target, baseTree, tipTree, tip, remote, local) => updateCatalogFolderToTip(target, baseTree, tipTree, tip, remote, local, {
-                    target: catalogGitTarget,
-                    pin: () => location.pin,
+                    target: (value) => ({ ...boardIndexTarget(value), sourceKey: value.sourceKey, itemId: value.boardId, itemPath: pathValue }),
                     refresh: refreshIndex,
-                    run: (gitTarget, args, deadlineMs, noLazyFetch) => runCatalogGit(gitTarget, args, { deadlineMs, noLazyFetch }),
-                    deadlineMs: GIT_PUSH_DEADLINE_MS,
                 }),
                 conflict: (remote, local) => ({ kind: "conflict", remote, local }),
             }, overrides),
@@ -147,7 +164,7 @@ export class BoardReleaseService {
             remoteBranchContains: (location, branch, commit) => boardRemoteUpdate.remoteBranchContains(location, branch, commit),
             createTag: async (location, tag, commit, message) => { await runCatalogGit(catalogGitTarget(location), ["tag", "-a", "-f", tag, commit, "-m", message]); },
             formatTag: formatCatalogReleaseTag,
-            writeManifest: (location, original, updated, action) => writeCatalogManifestIfUnchanged(path.join(location.root.path, "board-manifest.json"), original, updated, "board-manifest.json", action),
+            writeManifest: (location, original, updated) => writeCatalogManifestIfUnchanged(path.join(location.root.path, "board-manifest.json"), original, updated, "board-manifest.json"),
             pushMovedAgain: PUSH_MOVED_AGAIN,
             releaseMovedAgain: RELEASE_MOVED_AGAIN,
             releaseTagConflict: () => codedError(CATALOG_RELEASE_TAG_CONFLICT),

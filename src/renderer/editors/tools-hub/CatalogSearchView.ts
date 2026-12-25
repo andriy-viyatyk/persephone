@@ -51,9 +51,12 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
     private surface: CatalogItemSurface = {
         records: [],
         updates: new Map(),
+        unlisted: new Set(),
         sourceNames: new Map(),
     };
     private readonly cards = new Map<string, CatalogSearchCardView>();
+    /** Items whose install or update this view runs: not registered yet, so no Remove for them. */
+    private readonly acting = new Set<string>();
     private toolbar: HTMLDivElement | undefined;
     private refreshButton: IconButtonView | undefined;
     private statusScope?: ToolsHubStatusScope;
@@ -103,6 +106,7 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
         this.spinner.mount();
         this.own(this.lifecycle.onDemand.subscribe(this.onCatalogChange));
         this.own(this.lifecycle.subscribeInstalls(this.syncSurface));
+        this.own(this.lifecycle.subscribeListing(this.syncSurface));
         this.sync();
         const show = (): void => { this.sync(); this.syncSurface(); };
         // A failure is kept in the catalog state, which `render` shows.
@@ -196,9 +200,22 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
 
     private async act(entry: OnDemandCatalogEntry, sourceKey: string): Promise<void> {
         const record = this.surface.records.find((item) => item.id === entry.id);
+        this.acting.add(entry.id);
         try {
             if (record) await this.lifecycle.update(entry.id);
             else await this.lifecycle.install(entry.id, { sourceKey });
+            await this.loadSurface();
+        } catch (error) {
+            await ui.notify(errMessage(error, t(catalogKindUi[this.lifecycle.kind].actionFailed)), "error");
+        } finally {
+            this.acting.delete(entry.id);
+            if (this.alive) this.render();
+        }
+    }
+
+    private async remove(id: string): Promise<void> {
+        try {
+            await this.lifecycle.uninstall(id);
             await this.loadSurface();
         } catch (error) {
             await ui.notify(errMessage(error, t(catalogKindUi[this.lifecycle.kind].actionFailed)), "error");
@@ -278,6 +295,8 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
                     detail,
                     onClick: () => this.act(entry, source.sourceKey),
                 },
+                onRemove: this.surface.unlisted.has(entry.id) && !this.acting.has(entry.id)
+                    ? () => this.remove(entry.id) : undefined,
             };
             let card = this.cards.get(entry.id);
             if (!card) {

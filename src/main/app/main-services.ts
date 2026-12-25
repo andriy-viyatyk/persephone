@@ -64,6 +64,7 @@ import { removeStaleDataTemporaries } from "../storage/data-temporaries";
 import { appPartition, fileAccessPersistPartition } from "../core/constants";
 import { dispatchStartupLaunch } from "./launch-dispatch";
 import { siteExtensionTrustService } from "../site-extensions/site-extension-trust-service";
+import { toolsetTrustService } from "../toolsets/toolset-trust-service";
 import { capabilityBackendRegistry, type CapabilityBackendRegistryStartDependencies } from "../capability/capability-backend-registry";
 import type { PermissionPolicyStartDependencies } from "../permissions/permission-policy-service";
 import { unseenMode } from "../windows/unseen-mode";
@@ -225,6 +226,17 @@ const mainServiceTable: readonly MainServiceRow[] = [
             start: () => {
                 void siteExtensionTrustService.init().catch((error: unknown) => {
                     console.error(`Site extension trust initialization failed: ${errMessage(error)}`);
+                });
+            },
+        },
+        startPhase: "setup-after-certificate-before-ipc",
+    },
+    {
+        name: "toolset trust initialization",
+        service: {
+            start: () => {
+                void toolsetTrustService.init().catch((error: unknown) => {
+                    console.error(`Toolset trust initialization failed: ${errMessage(error)}`);
                 });
             },
         },

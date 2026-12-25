@@ -107,7 +107,7 @@ export async function addSourceThroughSettings(ctx, slug, name) {
     if (failed) await ctx.call("window.screen.click", ['[data-name="repositories-add-cancel"]'], { dialog: true });
     const hasRow = await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="repositories-source-${key}"]'))`);
     if (hasRow) await waitForSourceRow(ctx, key);
-    return { key, url };
+    return { key, url, error: failed || undefined };
 }
 
 export async function waitForSourceRow(ctx, key) {

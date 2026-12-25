@@ -116,9 +116,9 @@ export class RepositoriesModel extends TComponentModel<RepositoriesState, Record
         this.say(t("settings.boardCatalogOperationProgress"));
         const errors: string[] = [];
         try { await refreshSource(key); } catch (error) { errors.push(errMessage(error)); }
-        // Each cache refresh is kind-wide across enabled sources; keep running if another kind fails.
+        // This repository only, so that another one cannot hold the refresh up; keep running if another kind fails.
         for (const cache of [toolsetOnDemandCatalog, siteExtensionOnDemandCatalog]) {
-            try { await cache.refresh(); } catch (error) { errors.push(errMessage(error)); }
+            try { await cache.refreshSource(key); } catch (error) { errors.push(errMessage(error)); }
         }
         if (this.isLive) this.state.update((s) => { s.refreshErrors[key] = errors; s.busy = false; });
         this.say(errors.join("\n") || t("settings.boardCatalogOperationComplete"), errors.length ? "error" : "info");

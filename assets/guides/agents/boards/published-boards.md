@@ -76,10 +76,11 @@ hide it from catalog search and file/folder install offers. This is not a runtim
 requirement, and does not remove the catalog record used by installed-board properties or version
 management. A cached record from before publication has no cutoff until refresh succeeds. Clients
 that predate the field ignore it.
-- **`boards.uninstallBoard(id)`** → `Promise<boolean>` — shows the **delete confirmation**,
-  then releases open board pages, stops the service, and removes the board folder, trust, category
-  membership, and install entry. Returns `true` if removed, `false` if cancelled. Throws if the
-  id is not installed.
+- **`boards.uninstallBoard(id)`** → `Promise<boolean>` — shows a confirmation that says whether the
+  board folder is **deleted** or **kept** (a folder published from this computer stays; for an unknown
+  origin the user chooses), then releases open board pages, stops the service, and removes trust,
+  category membership and the install entry. Returns `true` if uninstalled, with or without the
+  folder, `false` if cancelled. Throws if the id is not installed.
 - **`boards.checkPublishedUpdates(force?)`** → `Promise<BoardUpdateInfo[]>` — refresh the
   catalog (`force: true` bypasses the periodic-check gate) and list installed boards with a
   compatible newer version. **No dialog.**
@@ -98,8 +99,8 @@ complete result types and cautions.
 - Any path segment starting with `.env` (any letter case) is refused; a tracked one blocks `push` and
   `release` until the local file is deleted or renamed.
 - For a Git board, call `listPushFiles()` before `push({ include, message?, pullRequest? })` or
-  `release({ include, version, notes?, pullRequest? })`. Tracked edits are included automatically;
-  `include` selects untracked candidates. Release requires a new strict SemVer version.
+  `release({ include, version, notes?, pullRequest? })`. `listPushChanges()` lists the tracked files that
+  go along automatically (`modified`, `deleted`, `kept`); `include` selects untracked candidates. Release requires a new strict SemVer version.
 - Inspect `result.kind`: `done`, `conflict`, `refused`, and `pull-request` need different handling.
   A pull-request result leaves Publish unlinked; merge it, then publish the same content again. A
   Release pull request creates no tag; after merge, release the same version again to tag it.

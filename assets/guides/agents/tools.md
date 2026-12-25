@@ -193,13 +193,16 @@ is already registered).
 ## Unregistering a toolset
 
 Use `tools.unregisterToolset(root)` with the exact root folder path reported by `tools.toolsets`.
-It revokes the toolset's registration, waits until its tools have left search and execution, and
+It revokes the toolset's registration, stops its running tools in every window, waits until its tools have left search and execution, and
 does **not** delete the folder. No confirmation dialog is shown because this operation only reduces
 privilege. Delete the folder separately only when the user explicitly intends to remove its files.
 
 The root must still be registered when the call starts. An unknown, empty, non-string, or
 already-unregistered root is rejected with the current valid roots, so a repeated call is an error
 rather than a silent no-op.
+
+A `tools.execute` call whose toolset is unregistered or removed before or during the run returns `ok: false` with an
+`error` that says so.
 
 ## Self-repair — the core rule
 

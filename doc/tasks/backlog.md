@@ -229,6 +229,26 @@ written; the doc carries the research notes.
 
 ## Architecture Improvements
 
+### Follow-ups from EPIC-282 (catalogs)
+
+- [ ] **`runWorkingCopy` leaves Git processes on Windows when its limit ends it:** simple-git kills only the launcher. Use `processTree`, as
+  `git-transfer.ts` does.
+- [ ] **Publishing reads an `.asar` file with Electron's patched `fs`** (`catalog-tree-builder.ts`). Use `originalFs`.
+- [ ] **The Linux halves were not run on Linux:** the `/proc` lock check, the process group kill, and the disk modes of a release.
+- [ ] **An interrupted install of a ZIP board leaves an unrecorded folder;** only a Git install is finished by the next one. Left-over
+  `.<id>.staging-*` folders are never swept.
+- [ ] **A pull-request push whose answer is lost can leave a second branch** on retry.
+- [ ] **Old releases of an item that moved in its repository are not offered.**
+- [ ] **Board update and delete check open pages and busy state in this window only** (`board-lifecycle.ts`).
+- [ ] **A toolset update question lists new tool and env names only;** a changed command of an existing tool is not shown.
+- [ ] **"New category" from the Editors tree starts the rename without `isNew`,** so Escape leaves a category without a name.
+- [ ] **The Publish, Push and Release dialogs show each file name twice** (`CatalogPublishDialogView`: the text of the checkbox and the label beside it).
+- [ ] **`git fsck` runs on every use of a catalog clone** (`assertHealthy`).
+- [ ] **The published-boards `net.fetch` calls have no time limit;** offline, each `load()` waits again.
+- [ ] **A change of the repository list drops the on-demand catalog cache,** so moving one up fetches all again.
+- [ ] **Many catalog errors a user can see are fixed English texts** (most of `catalog-publish-kind-service.ts`).
+- [ ] **Leftovers:** `movedTags` / `deletedTags` are stored but never read; the comment on `CatalogInstallRegistry` says "per-kind", only boards use it.
+
 ### Follow-ups from EPIC-281 (REST Client and Excalidraw)
 
 - [ ] **The REST Client probably never shows `Set-Cookie`:** `persephone.fetch` returns a browser `Response`, and browsers drop this header there (read in
@@ -452,8 +472,6 @@ The larger ones are in the [review's roadmap](../reviews/code-review-2026-12-24.
 
 ### Follow-ups from EPIC-270 (files are not lost)
 
-- [ ] **Removing a catalog item or board folder that holds an `.asar` file can fail in main:** `catalog-install-service.ts` and others call the
-  asar-patched `fs.promises.rm`. The renderer's `fs.removeDir` uses `original-fs` now. (US-2538)
 - [ ] **A variables file on a drive that is not reachable answers "not configured"** instead of an error, because `fs.exists` is false. (US-2543)
 - [ ] **A library script that is not UTF-8 is read and saved as UTF-8** by the script panel, so its other characters are lost. (US-2545)
 - [ ] **Edit Columns, type "boolean":** any text but `false`, `no` and `0` becomes `true` without a question. (US-2542)
@@ -1049,8 +1067,6 @@ programme closed.
 | Orphaned duplicate webview repro hunt | Observed once during US-806: two live guest webContents for one browser tab (stale element stayed mounted after an abandoned view tree; pins a whole guest renderer process). Trigger unknown. A detector in `BrowserView.tsx` logs `[browser] duplicate webview mount…` when it recurs — investigate on first sighting. Evidence summary in the US-806 entry of `completed.md`. | Medium |
 | Browser editor selector split | Measure and narrow toolbar updates: `src/renderer/editors/browser/BrowserView.ts` binds the entire browser state and updates the toolbar on each change (rest done: the browser uses native views). | Medium |
 | Explorer tree keyboard actions (remainder) | Dim cut items (rest done: EPIC-049 added multi-selection and plural actions). | Medium |
-| Publish "pushed but not linked" message repeats | `board-publish.ts` wraps a post-push link failure three times (`link()` prefix, the inner `notLinked`, the outer `notLinked`), so "The board was pushed, but its catalog link could not be completed: …" appears twice in one message. Kept verbatim by EPIC-235 (US-2331, refactor only); wrap once in `publish()`. | Low |
-| Git board install into a folder with a missing parent | `board-checkout.ts` `install()` runs `assertLocationCurrent`/`resolve` with `--work-tree=<root>` before `mkdir`, so Git fails with `Invalid path '<parent>'` when more than the last path segment is missing. Pre-existing (seen in EPIC-235 live checks); the app installs under an existing boards folder, so only scripted installs hit it. Create the parent first or run the read-only steps without a work tree. | Low |
 | Board site-script calls wait for the abort when the page navigates | `webview.executeJavaScript` never settles if the guest navigates while the evaluated promise is pending (checked live in EPIC-247 / US-2392: no resolve or reject within 5 s on `loadURL` or `location.href` navigation). So a board session's site-script call (`site-model-call.ts`) on a navigating page ends only when its AbortSignal fires. Pre-existing. Race the call against the tab's navigation or document generation and reject with the context-loss error. | Low |
 | `BoardNotificationFocus` duplicates `BrowserNotificationFocus` | The board editor's notification-click focus handling is a near copy of the browser editor's (seen in EPIC-247 / US-2395). Give the rule one home that both editors use (guardrail 8). | Low |
 | `PageInitFeature.removeBestEffort` is a no-op after the tab goes | On tab release, `PageInitFeature` drops the tab and its best-effort CDP removal targets a tab that has already left `state.tabs` in the same tick, so the removal silently does nothing (the guest goes anyway, so nothing leaks). Pre-existing; seen in EPIC-247 / US-2394. Remove the scripts before the tab leaves the state, or drop the call. | Low |
@@ -1069,7 +1085,7 @@ programme closed.
 | Two links with one address in Next / Random and the panel highlight | `shared/source-context.ts` and `LinkEditor.selectByHref` match by href, so they use the first one. Seen in EPIC-258 (US-2470). | Low |
 | Copy and paste in the same folder makes a "name - Copy" | As Windows Explorer does. Today a message says that the items are already there. EPIC-258 (US-2471). | Low |
 | A drop on a board folder page does not refresh the Explorer tree | The page lists again, the tree beside it still shows the moved file until it is refreshed. Seen in EPIC-258 (US-2469). | Low |
-| Discard for toolsets and site extensions | A local change blocks an update, and the only way out is Remove, which deletes the folder and a toolset's `.env`. CAT-8 of the 2026-12-21 review: move `discard` from `BoardCheckoutService` to `CatalogCheckoutService`, with a question. Easier since EPIC-259 (main owns the record). | Low |
+| Discard for toolsets and site extensions | A local change blocks an update; the only way out is Remove. It is one `CatalogCheckoutService.materialize` call (mode `restore`) now, and still needs an IPC method, the question, buttons and a guide text. | Low |
 | Tools tab does not notice a manifest changed on disk | `registeredTools` reads manifests when a toolset is registered or an item changes; a manifest edited, deleted or restored outside Persephone keeps its old state (for example no Publish button) until then. Read again when the tab opens. Seen in EPIC-259. | Low |
 | Renaming an open Explorer root from outside is not noticed | Windows sends no event for the watched folder itself, so the tree shows old rows until a refresh (`path-watch-service`). Seen in EPIC-258 (US-2471). | Low |
 | `.asar` files outside path watching | `file-trash.ts`, `app.fs.stat` and `FileTreeProvider.stat` use Electron's patched `fs`: an `.asar` file looks like a folder and stays open, so moving it to the Recycle Bin or renaming it can fail. Seen in EPIC-264 (US-2508). | Low |

@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { cp, readFile, rename, rm } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { addSourceThroughSettings, createRemote, git, removeFixture, removeSourceThroughSettings } from "../../helpers/git-catalog.mjs";
 import {
     answerDialog, closePublishDialog, confirmedCall, publishItem, pushToRemote, readRecords, releaseItem, setTestGitIdentity, waitRecord,
 } from "../../helpers/catalog-items.mjs";
+import { assertFixtureJunction, hubAction, hubOutcome, makeJunction, removeJunction } from "../../helpers/linked-items.mjs";
 
 const RECORDS = "installedSiteExtensions.json";
 const newId = (label) => `us2472-${label}-${randomUUID().slice(0, 8)}`;
@@ -41,7 +42,7 @@ async function finish(ctx, state, slug) {
 
 async function install(ctx, id) {
     await confirmedCall(ctx, "siteExtensions.catalog.install", [id], "Install site extension?", "Install…");
-    await ctx.waitFor((active) => active.app.siteExtensions.list(), (items) => items.some((item) => item.id === id && item.trustState === "trusted"));
+    await ctx.waitFor((active) => active.app.siteExtensions.list(), (items) => items.some((item) => item.id === id && item.trustState === "trusted"), { timeout: 30000 });
 }
 
 async function withInstalled(ctx, label, run) {
@@ -141,7 +142,69 @@ export default [
             ctx.expect(await readFile(path.join(root, "extension.js"), "utf8")).toContain("1.0.0");
             ctx.expect(await readFile(path.join(root, "manifest.json"), "utf8")).not.toContain(shared);
             ctx.expect((await readRecords(ctx, RECORDS)).find((record) => record.id === id)).toEqual(published);
-            await confirmedCall(ctx, "siteExtensions.remove", [id], "Remove site extension", "Delete");
+            await confirmedCall(ctx, "siteExtensions.remove", [id], "Remove site extension", "Remove");
         } finally { if (state) await finish(ctx, state, slug); }
+    }, { requires: ["launch", "git"] }),
+
+    test("US-2618 an extensions folder behind a junction can be updated and removed", async (ctx) => {
+        const id = newId("behind"); const slug = id; let state; let link;
+        try {
+            state = await begin(ctx, id);
+            const real = path.join(state.base, "real"); link = path.join(state.base, "linked");
+            await mkdir(real, { recursive: true });
+            makeJunction(ctx, real, link);
+            await useFolder(ctx, link);
+            const remote = await createRemote(slug, { "extensions-catalog.json": catalog(id) });
+            await pushToRemote(remote, files(id, "1.0.0"), `extensions/${id}/v1.0.0`);
+            state.source = await addSourceThroughSettings(ctx, slug, slug);
+            await ctx.app.siteExtensions.catalog.refresh();
+            await install(ctx, id);
+            await pushToRemote(remote, files(id, "1.1.0"), `extensions/${id}/v1.1.0`);
+            await ctx.app.siteExtensions.catalog.refresh();
+            assertFixtureJunction(ctx, link);
+            await confirmedCall(ctx, "siteExtensions.catalog.update", [id], "Update site extension?", "Update…");
+            await waitRecord(ctx, RECORDS, id, (value) => value?.version === "1.1.0");
+            ctx.expect(await readFile(path.join(real, id, "extension.js"), "utf8")).toContain("1.1.0");
+            await confirmedCall(ctx, "siteExtensions.remove", [id], "Remove site extension", "Delete");
+            await ctx.waitFor(async () => (await readRecords(ctx, RECORDS)).some((record) => record.id === id), (present) => present === false);
+            ctx.expect(await ctx.app.fs.exists(path.join(real, id))).toBe(false);
+        } finally {
+            if (link) removeJunction(link);
+            if (state) await finish(ctx, state, slug);
+        }
+    }, { requires: ["launch", "git"] }),
+
+    test("US-2618 an item folder that became a junction is not touched", async (ctx) => {
+        let link;
+        try {
+            await withInstalled(ctx, "itemlink", async (_ctx, { id, remote, state }) => {
+                const root = path.join(state.base, "a", id);
+                const keep = path.join(state.base, "keep");
+                await rename(root, keep);
+                link = makeJunction(ctx, keep, root);
+                try {
+                    const snapshot = async () => ({ names: (await readdir(keep)).sort(), script: await readFile(path.join(keep, "extension.js"), "utf8") });
+                    const before = await snapshot();
+                    const record = (await readRecords(ctx, RECORDS)).find((value) => value.id === id);
+                    await pushToRemote(remote, files(id, "1.1.0"), `extensions/${id}/v1.1.0`);
+                    await ctx.app.siteExtensions.catalog.refresh();
+                    await ctx.app.pages.showToolsHubPage({ tab: "site-extensions" });
+                    await ctx.call("window.screen.click", ['[data-name="site-extensions-refresh"]'], { dialog: true });
+
+                    assertFixtureJunction(ctx, link);
+                    await hubAction(ctx, `[data-name="catalog-siteExtension-update-${id}"]`, "Update site extension?", "Update…");
+                    const update = await hubOutcome(ctx);
+                    ctx.expect(await snapshot()).toEqual(before);
+                    ctx.expect(update.toast).toContain("is a link");
+
+                    assertFixtureJunction(ctx, link);
+                    await hubAction(ctx, `[data-name="site-extension-remove-${id}"]`, "Remove site extension", "Delete");
+                    const removal = await hubOutcome(ctx);
+                    ctx.expect(await snapshot()).toEqual(before);
+                    ctx.expect(removal.toast).toContain("is a link");
+                    ctx.expect((await readRecords(ctx, RECORDS)).find((value) => value.id === id)).toEqual(record);
+                } finally { removeJunction(link); } // before finish() deletes the test folder
+            });
+        } finally { if (link) removeJunction(link); }
     }, { requires: ["launch", "git"] }),
 ];

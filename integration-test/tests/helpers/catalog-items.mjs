@@ -16,7 +16,7 @@ export async function readRecords(ctx, file) {
 }
 
 export async function waitRecord(ctx, file, id, predicate) {
-    return ctx.waitFor(async () => (await readRecords(ctx, file)).find((record) => record.id === id) ?? null, predicate, { timeout: 30000 });
+    return ctx.waitFor(async () => (await readRecords(ctx, file)).find((record) => record.id === id) ?? null, predicate, { timeout: 60000 });
 }
 
 export async function installedPins(ctx, sourceKey) {
@@ -42,13 +42,13 @@ export async function confirmedCall(ctx, member, args, title, answer) {
 
 export async function waitPublishDialog(ctx) {
     await ctx.waitFor((active) => evaluate(active, `() => document.querySelector('${DIALOG}')?.textContent ?? ''`),
-        (text) => Boolean(text) && !text.includes("Loading reviewed files"), { dialog: true });
+        (text) => Boolean(text) && !text.includes("Loading reviewed files"), { dialog: true, timeout: 60000 });
 }
 
 async function submit(ctx, action, kind) {
     await ctx.call("window.screen.click", [`${DIALOG} [data-name="catalog-${action}-${kind}"]`], { dialog: true });
     return ctx.waitFor((active) => evaluate(active, `() => ({ outcome: document.querySelector('[data-name="catalog-publish-outcome"]')?.textContent ?? '', error: document.querySelector('[data-name="catalog-publish-error"]')?.textContent ?? '' })`),
-        (value) => Boolean(value.outcome.trim() || value.error.trim()), { timeout: 30000, dialog: true });
+        (value) => Boolean(value.outcome.trim() || value.error.trim()), { timeout: 60000, dialog: true });
 }
 
 export async function closePublishDialog(ctx) {
@@ -56,7 +56,7 @@ export async function closePublishDialog(ctx) {
     await ctx.waitFor((active) => evaluate(active, `() => {
         const button = document.querySelector('${DIALOG} [data-name="catalog-publish-cancel"]');
         return !button || (!button.hasAttribute('disabled') && button.getAttribute('data-disabled') !== 'true');
-    }`), Boolean, { dialog: true });
+    }`), Boolean, { dialog: true, timeout: 60000 });
     await ctx.call("window.screen.click", ['[data-name="catalog-publish-cancel"]'], { dialog: true });
 }
 

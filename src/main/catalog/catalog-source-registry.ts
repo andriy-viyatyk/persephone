@@ -1,60 +1,39 @@
-import { createHash } from "node:crypto";
+import path from "node:path";
 import { SerialQueue } from "../../shared/serial-queue";
 import {
     catalogSourceIdentity,
     DEFAULT_CATALOG_SOURCE,
     isCatalogSourceKey,
-    normalizeCatalogSource,
     normalizeCatalogSourceInput,
     type CatalogSource,
     type CatalogSourceRecord,
 } from "../../shared/catalog/catalog-source";
+import { getDataFolder } from "../core/utils";
+import { dataFileNotices } from "../storage/data-file-notices";
 import { JsonFileStore } from "../storage/json-file-store";
+import { keepAllSourceFolders } from "./catalog-source-folder";
+import {
+    appendSource,
+    catalogSourceKey,
+    defaultSourceEntry,
+    listedSourceKeys,
+    parseSourceList,
+    patchSourceEntry,
+    readSourceEntries,
+    removeRepositoryEntries,
+    swapSourceEntries,
+    type SourceListDocument,
+} from "./catalog-source-list";
+
+export { catalogSourceKey };
 
 export type RegisteredCatalogSource = CatalogSourceRecord;
 
-interface RegistryData {
-    version: 2;
-    sources: RegisteredCatalogSource[];
-}
-
 const DEFAULT_IDENTITY = catalogSourceIdentity(DEFAULT_CATALOG_SOURCE);
+const LIST_FILE = "board-catalog-sources.json";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function catalogSourceKey(source: CatalogSource): string {
-    return createHash("sha256").update(catalogSourceIdentity(source), "utf8").digest("hex").slice(0, 16);
-}
-
-function validateRegistry(raw: unknown, ctx: { markDirty(): void }): RegistryData | null {
-    if (!isRecord(raw) || (raw.version !== 1 && raw.version !== 2) || !Array.isArray(raw.sources)) return null;
-    const wasV1 = raw.version === 1;
-    const sources: RegisteredCatalogSource[] = [];
-    const identities = new Set<string>();
-    const keys = new Set<string>();
-    for (const entry of raw.sources) {
-        if (!isRecord(entry) || typeof entry.key !== "string" || !isCatalogSourceKey(entry.key)) return null;
-        let source: CatalogSource;
-        try { source = normalizeCatalogSource(entry); } catch { return null; }
-        const identity = catalogSourceIdentity(source);
-        const expectedKey = catalogSourceKey(source);
-        if (entry.key !== expectedKey || identities.has(identity) || keys.has(entry.key)) return null;
-        if (!wasV1 && (typeof entry.enabled !== "boolean"
-            || (entry.name !== undefined && (typeof entry.name !== "string" || !entry.name || entry.name !== entry.name.trim())))) return null;
-        identities.add(identity);
-        keys.add(entry.key);
-        sources.push({ ...source, key: entry.key, enabled: wasV1 ? true : entry.enabled as boolean,
-            ...(!wasV1 && typeof entry.name === "string" ? { name: entry.name } : {}) });
-    }
-    if (!identities.has(DEFAULT_IDENTITY)) return null;
-    if (wasV1) ctx.markDirty();
-    return { version: 2, sources };
-}
-
-const store = new JsonFileStore<RegistryData>("board-catalog-sources.json", {
-    validate: (raw, ctx) => validateRegistry(raw, ctx),
+const store = new JsonFileStore<SourceListDocument>(LIST_FILE, {
+    validate: parseSourceList,
     defaultValue: () => ({ version: 2, sources: [] }),
     notice: "main.dataResetCatalogSources",
 });
@@ -62,11 +41,15 @@ const store = new JsonFileStore<RegistryData>("board-catalog-sources.json", {
 /** Validated persistent catalog source registry. */
 export class CatalogSourceRegistry {
     private readonly mutations = new SerialQueue();
-    private loaded?: Promise<RegistryData>;
+    private loaded?: Promise<SourceListDocument>;
 
     async listSources(): Promise<RegisteredCatalogSource[]> {
-        const data = await this.load();
-        return data.sources.map((source) => ({ ...source }));
+        return readSourceEntries(await this.load()).good.map(({ record }) => record);
+    }
+
+    /** The keys of every entry in the file, also of those that are skipped. */
+    async listedKeys(): Promise<Set<string>> {
+        return listedSourceKeys(await this.load());
     }
 
     /** Persist a source staged by CatalogSourceService after its first refresh succeeds. */
@@ -74,32 +57,28 @@ export class CatalogSourceRegistry {
         return this.mutations.run(async () => {
             const data = await this.load();
             const source = normalizeCatalogSourceInput(input);
-            this.assertUnique(data, source);
+            this.assertUnique(await this.listSources(), source);
             const key = catalogSourceKey(source);
             if (input.key !== key) throw new Error("Staged catalog source key is invalid.");
             const registered: RegisteredCatalogSource = { ...source, key, enabled: true };
-            const updated = { version: 2 as const, sources: [...data.sources, registered] };
-            await store.save(updated);
-            this.loaded = Promise.resolve(updated);
+            await this.save(appendSource(data, registered));
             return { ...registered };
         });
     }
 
     async getSource(key: string): Promise<RegisteredCatalogSource | undefined> {
         if (!isCatalogSourceKey(key)) return undefined;
-        const source = (await this.load()).sources.find((entry) => entry.key === key);
-        return source ? { ...source } : undefined;
+        return (await this.listSources()).find((entry) => entry.key === key);
     }
 
     async removeSource(key: string): Promise<void> {
         await this.mutations.run(async () => {
             const data = await this.load();
-            const source = data.sources.find((entry) => entry.key === key);
+            const source = (await this.listSources()).find((entry) => entry.key === key);
             if (!source) throw new Error(`Catalog source ${key} is not registered.`);
-            if (catalogSourceIdentity(source) === DEFAULT_IDENTITY) throw new Error("The default catalog source cannot be removed.");
-            const updated = { version: 2 as const, sources: data.sources.filter((entry) => entry.key !== key) };
-            await store.save(updated);
-            this.loaded = Promise.resolve(updated);
+            const identity = catalogSourceIdentity(source);
+            if (identity === DEFAULT_IDENTITY) throw new Error("The default catalog source cannot be removed.");
+            await this.save(removeRepositoryEntries(data, identity));
         });
     }
 
@@ -107,13 +86,10 @@ export class CatalogSourceRegistry {
         if (typeof enabled !== "boolean") throw new TypeError("Enabled state must be a boolean.");
         return this.mutations.run(async () => {
             const data = await this.load();
-            const index = data.sources.findIndex((entry) => entry.key === key);
-            if (index < 0) throw new Error(`Catalog source ${key} is not registered.`);
-            const sources = data.sources.map((entry, entryIndex) => entryIndex === index ? { ...entry, enabled } : entry);
-            const updated = { version: 2 as const, sources };
-            await store.save(updated);
-            this.loaded = Promise.resolve(updated);
-            return { ...sources[index] };
+            const entry = readSourceEntries(data).good.find(({ record }) => record.key === key);
+            if (!entry) throw new Error(`Catalog source ${key} is not registered.`);
+            await this.save(patchSourceEntry(data, entry.index, { enabled }));
+            return { ...entry.record, enabled };
         });
     }
 
@@ -121,29 +97,31 @@ export class CatalogSourceRegistry {
         if (direction !== "up" && direction !== "down") throw new TypeError("Move direction must be up or down.");
         await this.mutations.run(async () => {
             const data = await this.load();
-            const index = data.sources.findIndex((entry) => entry.key === key);
-            if (index < 0) throw new Error(`Catalog source ${key} is not registered.`);
-            const target = index + (direction === "up" ? -1 : 1);
-            if (target < 0 || target >= data.sources.length) throw new RangeError("Catalog source is already at that priority boundary.");
-            const sources = [...data.sources];
-            [sources[index], sources[target]] = [sources[target], sources[index]];
-            const updated = { version: 2 as const, sources };
-            await store.save(updated);
-            this.loaded = Promise.resolve(updated);
+            const { good } = readSourceEntries(data);
+            const position = good.findIndex(({ record }) => record.key === key);
+            if (position < 0) throw new Error(`Catalog source ${key} is not registered.`);
+            const target = position + (direction === "up" ? -1 : 1);
+            if (target < 0 || target >= good.length) throw new RangeError("Catalog source is already at that priority boundary.");
+            await this.save(swapSourceEntries(data, good[position].index, good[target].index));
         });
     }
 
-    private assertUnique(data: RegistryData, source: CatalogSource): void {
+    private assertUnique(sources: RegisteredCatalogSource[], source: CatalogSource): void {
         const identity = catalogSourceIdentity(source);
         if (identity === DEFAULT_IDENTITY) throw new Error("The default catalog source is already registered.");
-        if (data.sources.some((entry) => catalogSourceIdentity(entry) === identity)) {
+        if (sources.some((entry) => catalogSourceIdentity(entry) === identity)) {
             throw new Error("This catalog source is already registered.");
         }
         const key = catalogSourceKey(source);
-        if (data.sources.some((entry) => entry.key === key)) throw new Error(`Catalog source key collision for ${key}.`);
+        if (sources.some((entry) => entry.key === key)) throw new Error(`Catalog source key collision for ${key}.`);
     }
 
-    private load(): Promise<RegistryData> {
+    private async save(data: SourceListDocument): Promise<void> {
+        await store.save(data);
+        this.loaded = Promise.resolve(data);
+    }
+
+    private load(): Promise<SourceListDocument> {
         this.loaded ??= this.loadStore().catch((error: unknown) => {
             this.loaded = undefined; // a failed load is not cached
             throw error;
@@ -151,17 +129,34 @@ export class CatalogSourceRegistry {
         return this.loaded;
     }
 
-    private async loadStore(): Promise<RegistryData> {
+    private async loadStore(): Promise<SourceListDocument> {
         const loaded = await store.load();
         if (loaded.status === "locked") throw new Error("Catalog source registry could not be read.");
         if (loaded.status !== "ok") {
-            const source = normalizeCatalogSource(DEFAULT_CATALOG_SOURCE);
-            const seeded = { version: 2 as const, sources: [{ ...source, key: catalogSourceKey(source), enabled: true }] };
+            const seeded: SourceListDocument = { version: 2, sources: [defaultSourceEntry()] };
+            await keepAllSourceFolders(); // a reset list proves nothing about ownership
             await store.save(seeded);
             return seeded;
         }
         if (loaded.dirty) await store.save(loaded.value);
+        this.reportSkipped(loaded.value);
         return loaded.value;
+    }
+
+    private reportSkipped(data: SourceListDocument): void {
+        const { skipped } = readSourceEntries(data);
+        const lost = skipped.filter((entry) => !entry.shadowed);
+        if (skipped.length > lost.length) {
+            console.warn(`Skipped ${skipped.length - lost.length} duplicate entries of the repository list.`);
+        }
+        if (!lost.length) return;
+        const names = [...new Set(lost.flatMap((entry) => entry.name ? [entry.name] : []))];
+        const params = { copy: path.join(getDataFolder(), LIST_FILE), count: lost.length };
+        if (names.length) {
+            dataFileNotices.report("main.dataCatalogRepositoriesUnreadable", { ...params, repositories: names.join(", ") });
+        } else {
+            dataFileNotices.report("main.dataCatalogEntriesUnreadable", params);
+        }
     }
 }
 

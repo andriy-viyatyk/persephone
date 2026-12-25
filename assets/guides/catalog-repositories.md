@@ -105,11 +105,23 @@ repository: like one installed from Search, its row or card offers **Release too
 **Release site extension…**, and you can remove it.
 
 Release creates a Git tag in the format for that kind, in the repository the item belongs to.
-Choose a valid, newer semantic version; the dialog suggests the next patch version for a toolset or
-extension. You can add release notes. If you choose the pull-request option, merge the request before relying on the published
+Choose a valid, newer semantic version. The dialog suggests the manifest's version if it is higher
+than the installed one, otherwise the next patch version. You can add release notes. If you choose the pull-request option, merge the request before relying on the published
 change; a release requested through a pull request is tagged after you run Release again for the
 merged version. A direct push can be refused by the repository host; the dialog lets you retry as a
 pull request.
+
+Before anything is sent, the Push or Release dialog lists:
+
+- untracked files, with checkboxes;
+- changed files that are sent automatically, marked **modified**, **deleted**, or **not on this computer, stays as published**.
+
+If the files change after the list was made, nothing is sent: check the new list and submit again. A file keeps its
+executable mark. On Windows, a new file is marked executable when it starts with `#!`.
+
+You can push and release to a disabled repository; it stays disabled. If the catalog no longer lists the item, nothing
+is pushed. If the repository moved the item to another folder, update the item first. If a pull request is made but the
+version in your manifest could not be written, the dialog says so: set it yourself.
 
 ## Install on another computer
 
@@ -129,8 +141,7 @@ other computers; add the repository and install it on each computer separately.
 ## Update and remove
 
 When the repository has a newer stable release, an installed toolset or extension offers **Update**.
-Tracked files you have edited block the update. If an update fails, the previous version is put
-back, also when you are offline.
+Tracked files you have edited block the update. An item that the repository moved to another folder still gets its updates.
 
 **Remove** (on a toolset row) or **×** (on an extension card) asks first, and the question says what
 happens to the folder. An installed item's folder is deleted permanently, with its trust. An item you
@@ -138,6 +149,33 @@ published from this computer is only unregistered (its trust is removed) and its
 older site extension install whose origin is unknown also stays; its card then deletes it. A removed
 toolset must be registered again before you can publish it again, and publishing changed files over
 an already published entry is refused ("occupied").
+
+Removing a toolset also stops its running tools.
+
+### When a download or change fails
+
+This applies to installs, updates and version switches of boards, toolsets and site extensions.
+
+- While files download, the progress message offers **Cancel**. The item then stays as it was.
+- A download stops after three minutes without any data. A slow download goes on.
+- A failed install or switch puts the old files back, and your own files are left alone. A failed update does too, also
+  when you are offline.
+
+| Message says | What to do |
+|--------------|------------|
+| Another Git process is still working on this item | Try again when it has finished. |
+| Local files in the item folder are in the way | Nothing was changed. Move or rename those files. |
+| The server sent nothing, or took too long to answer | Check the connection and try again. |
+| The repository no longer has a file of this version | Refresh the catalog and try again. |
+| These files could not be put back | Check the listed files. |
+| The item folder is a link | Put the real folder there, or delete the link. |
+| A folder or file inside the item is a link | Remove the link and try again. |
+
+Persephone does not change a linked item folder, or an item with a link inside, because Git would write and delete files
+outside it. A linked folder or mapped drive *above* the item folder works.
+
+An entry in the repository list that cannot be read is skipped and kept in the file, and a message says so. Your other
+repositories keep working.
 
 If you delete the folder yourself, Persephone forgets the install, so you can install the item again.
 Removing a repository in **Search** keeps the installed folders and makes those items local.

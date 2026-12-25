@@ -26,6 +26,9 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### Bug Fixes
 
+- **Catalog installs and updates are safer.** You can cancel a download, a failed change puts the old files back, and items behind a linked folder or mapped drive work.
+- **Push and Release show what they send.** Changed files are listed before anything is pushed, and executable files stay executable.
+- **Removing keeps your work.** Uninstalling a board you published from this computer keeps its folder, and removing a toolset stops its running tools in all windows.
 - **A board page agrees with itself.** After Save As or a rename a board works on the new file only, and what you type in a board's toolbar or in another of its views is no longer lost. Links open in a tab that shows the board, and a disabled or missing board says why.
 - **Boards reach other computers only when allowed.** A board is refused a network path, proxy or content source outside its permissions before anything is contacted, and an installed board asks you before it takes content from a Tor or proxied page.
 - **Tor and proxy stay with what you take out of a page.** Source, DOM, resources and links of a Tor or proxied page no longer load over your direct connection.

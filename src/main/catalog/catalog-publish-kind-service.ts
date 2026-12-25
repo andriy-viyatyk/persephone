@@ -5,9 +5,12 @@ import { codedError } from "../../shared/coded-error";
 import { onDemandCatalogKinds } from "../../shared/catalog/catalog-kinds";
 import type { CatalogKindDescription, OnDemandCatalogKindDescription } from "../../shared/catalog/catalog-kind";
 import type { OnDemandCatalogKind } from "../../shared/catalog/catalog-result";
-import { CATALOG_ID_IN_USE, type CatalogInstallRecord } from "../../shared/catalog/catalog-install";
-import { CATALOG_GIT_IDENTITY_MISSING, CATALOG_RELEASE_TAG_CONFLICT, insertCatalogEntry, catalogPullRequestBranch, compareCatalogReleaseVersion } from "../../shared/catalog/catalog-publish";
-import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseRequest, CatalogKindReleaseResult } from "../../shared/catalog/catalog-publish";
+import { CATALOG_ID_IN_USE, CATALOG_ITEM_MOVED, type CatalogInstallRecord } from "../../shared/catalog/catalog-install";
+import {
+    CATALOG_GIT_IDENTITY_MISSING, CATALOG_RELEASE_TAG_CONFLICT, insertCatalogEntry, catalogPullRequestBranch, compareCatalogReleaseVersion,
+    isCatalogChangedList, type CatalogKindPublishRequest, type CatalogKindPublishResult, type CatalogKindReleaseRequest,
+    type CatalogKindReleaseResult, type CatalogReleaseReview,
+} from "../../shared/catalog/catalog-publish";
 import { isCatalogSourceKey, isValidCatalogBranch } from "../../shared/catalog/catalog-source";
 import { resolvedPathCompareKey } from "../../shared/path-containment";
 import { isGitObjectId } from "../../shared/git-object-id";
@@ -22,6 +25,7 @@ import { catalogIndexLocation, installCatalogIndex, catalogGitTarget, refreshCat
 import { catalogRepositoryDirectory } from "./catalog-repository";
 import { pushCatalogRefspecs, linkCatalogCheckout, readCatalogRemoteTag, fetchCatalogRemoteTag, catalogRemoteBranchContains } from "./catalog-remote-update";
 import { createCatalogPullRequest } from "./host-pull-request";
+import { pullRequestWarning, requireListedEntry } from "./catalog-push-rules";
 import { catalogInstallService } from "./catalog-install-service";
 import { catalogInstallStore } from "./catalog-install-store";
 import { assertSafeItemRoot } from "./catalog-item-root";
@@ -29,7 +33,6 @@ import { onDemandCatalogRepository } from "./on-demand-catalog-repository";
 import { publishCatalog, listCatalogPublishFiles, selectCatalogPublishFiles, type CatalogPublishPolicy, type CatalogPublishInput } from "./catalog-publish";
 import { PushMoved } from "../git/git-push";
 import { planCatalogFolderUpdate, releaseCatalogFolder, runCatalogGit, updateCatalogFolderToTip, writeCatalogManifestIfUnchanged, type CatalogReleaseFlowPolicy } from "./catalog-release";
-import { GIT_PUSH_DEADLINE_MS } from "../git/git-runner";
 import { catalogCheckoutService } from "./catalog-checkout";
 
 interface KindLocation extends CatalogTreeLocation { sourceKey: string; entryPath: string; }
@@ -154,7 +157,7 @@ export class CatalogPublishKindService {
                 insertEntry: (text, id, itemPath) => insertCatalogEntry(text, id, itemPath, kind),
                 manifestOverride: { file: kind.manifestFile, text: updatedManifest },
                 requireIdentity: (target) => builder.requireIdentity(target),
-                buildFolderTree: (target, files, overrides) => builder.buildFolderTree(target, files, overrides),
+                buildFolderTree: (target, files, overrides, modeTree) => builder.buildFolderTree(target, files, overrides, undefined, modeTree),
                 buildCommit: (target, commit) => builder.buildCommit(target, { tip: commit.tip, folderPath: commit.path, folderTree: commit.tree,
                     catalogText: commit.catalogText, message: commit.message }),
                 sourceBranch: (registered) => registered.branch,
@@ -166,13 +169,12 @@ export class CatalogPublishKindService {
                     return undefined;
                 },
                 link: async (target, registered, link, _identical) => {
-                    await writeCatalogManifestIfUnchanged(manifestPath, manifestText, updatedManifest, kind.manifestFile, "publish");
+                    await writeCatalogManifestIfUnchanged(manifestPath, manifestText, updatedManifest, kind.manifestFile);
                     const linked = await linkCatalogCheckout(target, { key: request.sourceKey, branch: registered.branch },
                         { branch: link.branch, commit: link.commit, tree: link.tree, version: link.version, expectedPath: link.path }, {
-                            refreshFailed: (detail) => new Error(detail ?? "Catalog refresh failed."),
-                            itemAbsent: () => new Error("The published item is absent from the refreshed catalog."),
-                            treeChanged: () => new Error("The published item changed before its local link could be installed."),
-                            installFailed: (error) => new Error(`The remote was updated, but this folder could not be linked. Retry to reconcile: ${String(error)}`, { cause: error }),
+                            refreshFailed: (detail) => new Error(`The catalog could not be refreshed: ${detail ?? "no result"}.`),
+                            itemAbsent: () => new Error("The catalog does not list the item at its path."),
+                            treeChanged: () => new Error("The item changed on the branch after the push."),
                         }, {
                             refresh: (value) => onDemandCatalogRepository.refresh(request.kind, value.key, registered),
                             refreshed: (state) => state.catalogPresent,
@@ -199,19 +201,38 @@ export class CatalogPublishKindService {
                     return result;
                 },
                 pullRequest: async (target, registered, branch, _commit, version) => {
-                    await writeCatalogManifestIfUnchanged(manifestPath, manifestText, updatedManifest, kind.manifestFile, "publish");
-                    return createCatalogPullRequest({ repositoryUrl: registered.url,
+                    const manifestWarning = await pullRequestWarning(() => writeCatalogManifestIfUnchanged(manifestPath, manifestText, updatedManifest, kind.manifestFile));
+                    const pull = await createCatalogPullRequest({ repositoryUrl: registered.url,
                         gitDirectory: target.repo, branch, base: registered.branch, title: `${request.id} ${version}` });
+                    return { ...pull, ...(manifestWarning ? { manifestWarning } : {}) };
                 },
                 resultPullRequest: (branch, details) => ({ kind: "pull-request", branch, ...details }),
                 sameIdAtOtherPath: (id, existingPath) => new Error(`Catalog id "${id}" is already published at "${existingPath}".`),
                 occupiedPath: (itemPath) => new Error(`Catalog path "${itemPath}" is occupied with different content.`),
                 obstructedPath: (itemPath, obstruction) => new Error(`Catalog path "${itemPath}" conflicts with "${obstruction}".`),
-                linkFailure: (detail) => new Error(`The remote was updated, but this folder could not be linked. Retry to reconcile. ${detail}`),
                 pullRequestFailure: (branch, detail) => new Error(`Pull request branch ${branch} was pushed, but pull request creation failed: ${detail}`),
             };
             return publishCatalog(location, source, publishInput, include, request.version, policy);
         }));
+    }
+
+    /** What a Release of an installed item shows. */
+    async reviewRelease(request: Pick<CatalogKindReleaseRequest, "kind" | "id" | "commit">): Promise<CatalogReleaseReview> {
+        if (!request || !Object.hasOwn(onDemandCatalogKinds, request.kind) || typeof request.id !== "string"
+            || !descriptor(request.kind).isValidId(request.id) || !isGitObjectId(request.commit)) {
+            throw new TypeError("Invalid catalog release request.");
+        }
+        const builder = treeBuilder(request.kind, reviewFor(request.kind));
+        return catalogInstallService.onRecord(request, async (record) => {
+            const location = makeLocation({ kind: record.kind, sourceKey: record.sourceKey, id: record.id, root: record.root,
+                path: record.path, include: [], version: "0.1.0" }, false);
+            const source = await catalogSourceService.requireSource(record.sourceKey, { enabled: false });
+            await requireItemFolder(location.root.path, request.id);
+            await onDemandCatalogRepository.preparePublishTip(request.kind, record.sourceKey, source);
+            const pin = await resolveCatalogIndexPin({ repo: location.repo, root: location.root.path, index: location.index, pin: location.pin },
+                location.entryPath, record);
+            return builder.reviewFolder(location, record.path, pin.commit);
+        });
     }
 
     async release(request: CatalogKindReleaseRequest): Promise<CatalogKindReleaseResult> {
@@ -219,6 +240,7 @@ export class CatalogPublishKindService {
             || !descriptor(request.kind).isValidId(request.id) || !isGitObjectId(request.commit)
             || !Array.isArray(request.include) || request.include.some((item) => typeof item !== "string")
             || typeof request.version !== "string" || !parseStrictSemVer(request.version)
+            || (request.reviewed !== undefined && !isCatalogChangedList(request.reviewed))
             || (request.pullRequest !== undefined && typeof request.pullRequest !== "boolean")
             || (request.notes !== undefined && (typeof request.notes !== "string" || request.notes.length > 32_000 || request.notes.includes("\0")))) {
             throw new TypeError("Invalid catalog release request.");
@@ -232,6 +254,11 @@ export class CatalogPublishKindService {
             const source = await catalogSourceService.requireSource(record.sourceKey, { enabled: false });
             const branch = record.ref.kind === "branch" && isValidCatalogBranch(record.ref.branch) ? record.ref.branch : source.branch;
             await requireItemFolder(location.root.path, request.id);
+            // Before any write: nothing is pushed for a removed item, and a release from the old folder of a moved one would push a
+            // tag the catalog cannot read.
+            const tip = await onDemandCatalogRepository.preparePublishTip(request.kind, record.sourceKey, source);
+            const listed = requireListedEntry(parseEntry(await builder.readCatalogAtTip(location, tip), request.id, kind));
+            if (listed.path !== record.path) throw codedError(CATALOG_ITEM_MOVED, listed.path);
             const manifestPath = path.join(location.root.path, kind.manifestFile);
             const manifestInfo = await fs.lstat(manifestPath);
             if (!manifestInfo.isFile() || manifestInfo.isSymbolicLink()) throw new TypeError("The catalog manifest must be a regular file.");
@@ -240,10 +267,9 @@ export class CatalogPublishKindService {
             const updatedManifest = setCatalogPublishManifestVersion(request.kind, request.id, originalManifest, request.version);
             const versionOrder = validation.version ? compareCatalogReleaseVersion(validation.version, request.version) : "invalid";
             if (versionOrder === "invalid" || versionOrder === "lower") throw new TypeError("Release version must be strict SemVer and cannot be lower than the current version.");
-            const include = await selectCatalogPublishFiles(location, request.include, kind.manifestFile, review);
             const pin = await resolveCatalogIndexPin({ repo: location.repo, root: location.root.path, index: location.index, pin: location.pin },
                 location.entryPath, record);
-            const state = { base: pin.commit, rebases: 0 };
+            const state = { base: pin.commit, rebases: 0, reviewed: request.reviewed };
             const policy: CatalogReleaseFlowPolicy<KindLocation, RegisteredCatalogSource, import("./catalog-tree-builder").FolderSnapshot, CatalogKindReleaseResult> = {
                 requireIdentity: (target) => builder.requireIdentity(target),
                 buildCommit: (target, commit) => builder.buildCommit(target, { tip: commit.tip, folderPath: commit.path, folderTree: commit.tree, message: commit.message }),
@@ -261,10 +287,9 @@ export class CatalogPublishKindService {
                 link: async (target, registered, targetBranch, commit, tree, version) => {
                     const linked = await linkCatalogCheckout(target, { key: record.sourceKey, branch: registered.branch },
                         { branch: targetBranch, commit, tree, version, expectedPath: record.path }, {
-                            refreshFailed: (detail) => new Error(detail ?? "Catalog refresh failed."),
-                            itemAbsent: () => new Error("The catalog entry is missing after release."),
-                            treeChanged: () => new Error("The catalog item changed before it could be linked."),
-                            installFailed: (error) => new Error(`The remote was updated, but this folder could not be linked. Retry to reconcile. ${String(error)}`, { cause: error }),
+                            refreshFailed: (detail) => new Error(`The catalog could not be refreshed: ${detail ?? "no result"}.`),
+                            itemAbsent: () => new Error("The catalog does not list the item at its path."),
+                            treeChanged: () => new Error("The item changed on the branch after the push."),
                         }, {
                             refresh: (value) => onDemandCatalogRepository.refresh(request.kind, value.key, registered),
                             refreshed: (snapshot) => snapshot.catalogPresent,
@@ -294,11 +319,9 @@ export class CatalogPublishKindService {
                     pathTree: (folderLocation, tip, itemPath) => builder.pathTree(folderLocation, tip, itemPath),
                     pathChanges: (folderLocation, from, to, itemPath) => builder.pathChanges(folderLocation, from, to, itemPath),
                     updateFolderToTip: (folderLocation, baseTree, tipTree, tip, remote, local) => updateCatalogFolderToTip(folderLocation, baseTree, tipTree, tip, remote, local, {
-                        target: (targetLocation) => catalogGitTarget({ repo: targetLocation.repo, root: targetLocation.root.path, index: targetLocation.index }),
-                        pin: (targetLocation) => targetLocation.pin,
+                        target: (targetLocation) => ({ repo: targetLocation.repo, root: targetLocation.root.path, index: targetLocation.index,
+                            pin: targetLocation.pin, sourceKey: targetLocation.sourceKey, itemId: request.id, itemPath: folderPath, catalogKind: request.kind }),
                         refresh: refreshCatalogIndex,
-                        run: (target, args, deadlineMs, noLazyFetch) => runCatalogGit(target, args, { deadlineMs, noLazyFetch }),
-                        deadlineMs: GIT_PUSH_DEADLINE_MS,
                     }),
                     conflict: (remote, local) => ({ kind: "conflict", remote, local }),
                 }, overrides),
@@ -308,7 +331,7 @@ export class CatalogPublishKindService {
                 remoteBranchContains: (target, branchName, commit) => catalogRemoteBranchContains(target, branchName, commit),
                 createTag: async (target, tag, commit, message) => { await runCatalogGit(catalogGitTarget({ repo: target.repo, root: target.root.path, index: target.index }), ["tag", "-a", "-f", tag, commit, "-m", message]); },
                 formatTag: (id, version) => kind.formatTag(id, version),
-                writeManifest: (target, original, updated, action) => writeCatalogManifestIfUnchanged(path.join(target.root.path, kind.manifestFile), original, updated, kind.manifestFile, action),
+                writeManifest: (target, original, updated) => writeCatalogManifestIfUnchanged(path.join(target.root.path, kind.manifestFile), original, updated, kind.manifestFile),
                 pushMovedAgain: "The target branch moved again while pushing. Try again.",
                 releaseMovedAgain: "The target branch moved again while releasing. Try again.",
                 releaseTagConflict: () => codedError(CATALOG_RELEASE_TAG_CONFLICT),
@@ -318,7 +341,7 @@ export class CatalogPublishKindService {
             };
             return releaseCatalogFolder(location, { source, branch, path: record.path }, {
                 id: request.id, pullRequest: request.pullRequest, version: request.version, notes: request.notes,
-            }, include, state, { version: request.version, originalManifest, updatedManifest, manifestFile: kind.manifestFile }, policy);
+            }, request.include, state, { version: request.version, originalManifest, updatedManifest, manifestFile: kind.manifestFile }, policy);
         }));
     }
 }

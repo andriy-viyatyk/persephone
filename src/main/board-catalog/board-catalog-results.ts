@@ -6,7 +6,6 @@ import { catalogOperationQueue } from "../catalog/catalog-operation-queue";
 import { catalogSourceKey, type RegisteredCatalogSource } from "../catalog/catalog-source-registry";
 import { catalogSourceService, type CatalogSourceContent, type CatalogSourceService, type CatalogSourceState } from "../catalog/catalog-source-service";
 import { coalescePendingCall } from "../core/coalesce-pending-call";
-import { GIT_PUSH_DEADLINE_MS } from "../git/git-runner";
 import { openWindows } from "../windows/open-windows";
 import { boardCatalogRepository } from "./board-catalog-repository";
 import { CatalogRefreshFlow } from "./refresh-flow";
@@ -44,9 +43,9 @@ export class BoardCatalogResults implements CatalogSourceContent {
     }
 
     /** Refresh a registered source when the caller already owns its source lock. */
-    async refreshWhileSourceLocked(key: string, source?: CatalogSource): Promise<CatalogRefreshState> {
+    async refreshWhileSourceLocked(key: string, source?: CatalogSource, options: { relink?: boolean } = {}): Promise<CatalogRefreshState> {
         const text = `Catalog source ${key} is disabled, being removed, or is not registered.`;
-        const current = await this.sources.requireSource(key, { enabled: true, messages: { busy: text, missing: text, disabled: text } });
+        const current = await this.sources.requireSource(key, { enabled: !options.relink, messages: { busy: text, missing: text, disabled: text } });
         if (source && !sameSource(source, current)) throw new Error(text);
         const state = await this.refreshFlow.refresh(key, current);
         this.broadcastRefreshed(key);
@@ -76,7 +75,7 @@ export class BoardCatalogResults implements CatalogSourceContent {
     }
 
     async refreshStaged(staged: RegisteredCatalogSource): Promise<CatalogSourceState> {
-        return sourceState(await this.refreshFlow.refresh(staged.key, staged, { deadlineMs: GIT_PUSH_DEADLINE_MS }));
+        return sourceState(await this.refreshFlow.refresh(staged.key, staged));
     }
 
     settled(key: string): Promise<void> | undefined {

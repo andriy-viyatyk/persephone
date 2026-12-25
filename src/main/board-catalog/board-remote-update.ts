@@ -58,7 +58,7 @@ export class BoardRemoteUpdate {
             treeChanged: errors.treeChanged,
             installFailed: errors.installFailed,
         }, {
-            refresh: (catalogSource) => boardCatalogResults.refreshWhileSourceLocked(catalogSource.key, source),
+            refresh: (catalogSource) => boardCatalogResults.refreshWhileSourceLocked(catalogSource.key, source, { relink: true }),
             refreshed: (state) => !!state.result,
             refreshError: (state) => state.lastError?.message,
             itemPath: (state, id) => state.result?.boards.find((entry) => entry.id === id)?.path,

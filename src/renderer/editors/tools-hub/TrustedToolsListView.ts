@@ -1,7 +1,6 @@
 import { t } from "../../../shared/i18n/t";
-import { ui } from "../../api/ui";
 import { registeredTools } from "../../api/tools/registered-tools";
-import { toolsTrust } from "../../api/tools/tools-trust";
+import { removeToolsetFromTools } from "../../api/catalog/toolset-removal";
 import { openToolset } from "../../content/persephone-toolset-link";
 import { ToolsTreeView } from "../tools/ToolsTreeView";
 import type { MenuItem } from "../../uikit/Menu";
@@ -72,20 +71,11 @@ export class TrustedToolsListView extends VanillaView<TrustedToolsListProps> {
         this.props.onClose?.();
     };
 
-    private readonly removeToolset = async (root: string): Promise<void> => {
-        await toolsTrust.untrust(root);
-        ui.notify(t("shell.removedFromTools"), "info");
-    };
-
     private readonly getContextMenu = (root: string): MenuItem[] => [
         {
             label: t("common.remove"),
             icon: createIconElement("remove", { width: 14, height: 14 }),
-            onClick: () => {
-                const catalogRow = this.catalogSurface.row(root);
-                if (catalogRow) void catalogRow.remove();
-                else void this.removeToolset(root);
-            },
+            onClick: () => { void removeToolsetFromTools(root); },
         },
     ];
 

@@ -9,7 +9,8 @@ Git in main and the renderer: binary, plumbing, panel, tree, diff and working-co
 | Git binary selection and simple-git factories: system or bundled, version floor, environment, working-copy and catalog roles | `/src/main/git/git-binary.ts` |
 | Working-copy Git's connection variables (`GIT_SSH*`, `GIT_ASKPASS`, `SSH_ASKPASS`): which are kept (none that runs a repository file) and their redaction in errors | `/src/main/git/connection-environment.ts` |
 | Generic main Git plumbing (`runGit`, `withTempIndex`, `pushRefspecs`, output parsers); no board or catalog rules | `/src/main/git/git-output.ts`, `/src/main/git/git-temp-index.ts`, `/src/main/git/git-push.ts` |
-| Working-copy Git runner (`runWorkingCopy`: only exit 0 is success, deadline for network commands only; `acceptExit` for a normal "no"; `withPaths` builds every path list) | `/src/main/git/git-runner.ts` |
+| Git runner: `runGit` for catalogs (limits, fetch maintenance apart) and `runWorkingCopy` (only exit 0 is success, `acceptExit` for a normal "no", `withPaths` for path lists) | `/src/main/git/git-runner.ts` |
+| Catalog Git command that a limit or signal can end, killing its process tree; its error codes | `/src/main/git/git-transfer.ts`, `/src/shared/git-transfer-error.ts` |
 | What "Reset" may destroy (the check before discard: unselected files under a folder that stands at a file, links and junctions, unmerged paths) | `/src/main/git/working-copy-discard-guard.ts` |
 | Git working-copy changes (stage, unstage, discard, commit, switch, branch, fetch, push, pull): none throws | `/src/main/git/working-copy-mutations.ts` |
 | Git working-copy reads (main; status, refs, ahead/behind, identity, repository detection, and history; NUL-based parsers, none throws; every command goes through `runWorkingCopy`) | `/src/main/git/working-copy-status.ts`, `/src/main/git/working-copy-log.ts` |

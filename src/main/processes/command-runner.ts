@@ -30,6 +30,7 @@ import {
     RunnerKillMsg,
     RunnerStartMsg,
     RunnerStdinMsg,
+    TOOLSET_NOT_REGISTERED,
 } from "../../ipc/runner-channels";
 import { errMessage } from "../../shared/utils";
 import { NODE_SCRIPT_END_STDIN_KIND, NODE_SCRIPT_MARKER, NODE_SCRIPT_STDIN_KIND, type NodeScriptHostMessage } from "../../ipc/node-script-host-protocol";
@@ -37,7 +38,7 @@ import { getNodeHostEntryPath } from "../core/utils";
 import { onWebContentsGone } from "../ipc/webcontents-lifetime";
 import { boardProcessEnvironment } from "../board/board-process-environment";
 import { isLinux } from "../../shared/platform";
-import { windowsSystemExecutable } from "../../shared/windows-executable-lookup";
+import { processTree } from "../os/process-tree";
 import { parseLinuxDirectCommand } from "./command-line-linux";
 
 /** Coalesce stdout/stderr bursts into one message per ~tick to cut message count. */
@@ -64,6 +65,12 @@ interface Job {
     stdoutBuf: Buffer[];
     stderrBuf: Buffer[];
     flushTimer: ReturnType<typeof setTimeout> | null;
+    /** Set for a tool of a toolset, so that it can be stopped with it. */
+    toolsetRoot?: string;
+    /** It was told to stop and has not ended yet. */
+    stopped?: boolean;
+    /** Run when the job is gone. */
+    closed?: Array<() => void>;
 }
 
 /** The process behind a job: a spawned child, or a board Node script in a utility process. */
@@ -99,38 +106,9 @@ function webContentsSink(sender: WebContents): JobSink {
     };
 }
 
-/**
- * Kill a child process and its entire descendant tree.
- *
- * Windows: `taskkill /PID <pid> /T /F` — /T walks the child tree, /F forces.
- *   Closes the gap: with `shell: true` the tracked child is cmd.exe
- *   and the real workload is a grandchild; a plain proc.kill() only ends
- *   cmd.exe and orphans the grandchild (which holds the stdio pipes open, so
- *   `close` never fires). taskkill /T kills the whole tree → pipes close →
- *   our existing proc.on("close") fires and the job settles.
- * POSIX: process.kill(-pid, signal) signals the child's process group (the
- *   child is the group leader via detached:true at spawn).
- */
+/** Kill a job and its whole process tree; with `shell: true` the tracked child is only the shell. */
 function treeKill(proc: JobProcess, signal?: string): void {
-    const pid = proc.pid;
-    if (pid == null) {
-        try { proc.kill(); } catch { /* already dead */ }
-        return;
-    }
-    if (process.platform === "win32") {
-        try {
-            // Fire-and-forget; taskkill is short-lived and self-cleaning.
-            spawn(windowsSystemExecutable("taskkill.exe"), ["/PID", String(pid), "/T", "/F"], { windowsHide: true });
-        } catch {
-            try { proc.kill(); } catch { /* already dead */ }
-        }
-    } else {
-        try {
-            process.kill(-pid, (signal as NodeJS.Signals) || "SIGTERM");
-        } catch {
-            try { proc.kill((signal as NodeJS.Signals) || undefined); } catch { /* already dead */ }
-        }
-    }
+    processTree.killTree(proc, (signal as NodeJS.Signals) || "SIGTERM");
 }
 
 function indexJob(jobId: string, sinkId: string): void {
@@ -213,6 +191,7 @@ function cleanup(jobId: string): void {
         }
     }
     activeJobs.delete(jobId);
+    for (const closed of job?.closed ?? []) closed();
 }
 
 /**
@@ -234,11 +213,8 @@ export function startJobTo(sink: JobSink, msg: RunnerStartMsg, boardRoot?: strin
             cwd: opts?.cwd,
             env: boardRoot ? boardProcessEnvironment(baseEnvironment, boardRoot) : baseEnvironment,
             windowsHide: true,
-            // POSIX: become a process-group leader so the whole group can be
-            // signalled via process.kill(-pid) in treeKill(). Windows uses
-            // taskkill /T instead, and detached there would spawn a console —
-            // so it is Windows-excluded. We never unref(): the job stays tracked.
-            detached: process.platform !== "win32",
+            // What treeKill() needs to reach every descendant. We never unref(): the job stays tracked.
+            ...processTree.spawnOptions(),
         });
     } catch (err) {
         // Synchronous spawn failure (e.g. bad cwd).
@@ -264,6 +240,7 @@ export function startJobTo(sink: JobSink, msg: RunnerStartMsg, boardRoot?: strin
         stdoutBuf: [],
         stderrBuf: [],
         flushTimer: null,
+        toolsetRoot: msg.toolsetRoot,
     };
     activeJobs.set(jobId, job);
     indexJob(jobId, sink.id);
@@ -414,6 +391,31 @@ export function killJob(jobId: string, signal?: string): void {
     treeKill(job.proc, signal);
     // Do not cleanup here — taskkill/group-kill closes the child's stdio,
     // so proc.on("close") fires and runs the normal exit + cleanup path.
+}
+
+/** The longest wait for stopped tools to end: one may ignore the signal or keep a pipe open. */
+const STOP_WAIT_MS = 5_000;
+
+/** Stop the tools of the matching toolsets, telling their callers why. Resolves when they are gone. */
+export async function stopToolsetJobs(matches: (root: string) => boolean, message: (root: string) => string): Promise<void> {
+    const ended: Promise<void>[] = [];
+    for (const [jobId, job] of activeJobs) {
+        const root = job.toolsetRoot;
+        if (root === undefined || !matches(root)) continue;
+        ended.push(new Promise<void>((resolve) => { (job.closed ??= []).push(resolve); }));
+        if (job.stopped) continue;
+        job.stopped = true;
+        flush(jobId);
+        job.sink.send(RunnerChannel.error, { jobId, message: message(root), code: TOOLSET_NOT_REGISTERED });
+        killJob(jobId);
+    }
+    if (!ended.length) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+        Promise.all(ended),
+        new Promise<void>((resolve) => { timer = setTimeout(resolve, STOP_WAIT_MS); }),
+    ]);
+    clearTimeout(timer);
 }
 
 /**

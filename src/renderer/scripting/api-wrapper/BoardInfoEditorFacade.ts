@@ -1,6 +1,7 @@
 import { EditorFacadeBase } from "./EditorFacadeBase";
 import type {
     IBoardInfoCatalogMatch,
+    IBoardInfoChangedFile,
     IBoardInfoEditor,
     IBoardInfoGitRef,
     IBoardInfoGitSource,
@@ -48,7 +49,7 @@ const BOARD_INFO_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "board-info-source-back-latest", purpose: "Return to newest valid stable release after confirmation.", where: "Git source action row" },
     { name: "board-info-source-discard", purpose: "Restore tracked files after confirmation; untracked files remain.", where: "Git source action row" },
     { name: "board-info-publish", purpose: "Review and publish a local board.", where: "local Board Info source area" },
-    { name: "board-info-push", purpose: "Review untracked files and push local Git changes.", where: "Git source action row" },
+    { name: "board-info-push", purpose: "Review untracked and changed tracked files, then push them.", where: "Git source action row" },
     { name: "board-info-release", purpose: "Review changes and create a versioned release.", where: "Git source action row" },
     { name: "board-publish-dialog", purpose: "Review files and configure Publish, Push or Release.", where: "modal dialog" },
     { name: "board-publish-source", purpose: "Select a registered catalog source for Publish.", where: "Publish dialog" },
@@ -56,6 +57,7 @@ const BOARD_INFO_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "board-publish-pull-request", purpose: "Request a pull request instead of updating the catalog branch.", where: "Publish, Push or Release dialog" },
     { name: "board-release-version", purpose: "Set the release version; strict SemVer is required.", where: "Release dialog" },
     { name: "board-publish-file-row", purpose: "Repeated review row; scope its board-publish-file checkbox to this row.", where: "Publish, Push or Release dialog" },
+    { name: "board-publish-changed-row", purpose: "Repeated tracked file that goes along; data-change says modified, deleted or kept.", where: "Push or Release dialog" },
     { name: "board-push-message", purpose: "Optional commit message for Push.", where: "Push dialog" },
     { name: "board-git-name", purpose: "Global Git identity name, revealed after a missing-identity response.", where: "Publish, Push or Release dialog" },
     { name: "board-git-email", purpose: "Global Git identity email, revealed after a missing-identity response.", where: "Publish, Push or Release dialog" },
@@ -88,8 +90,9 @@ const BOARD_INFO_MEMBERS: readonly IAiMember[] = [
     { name: "discardGitChanges", kind: "method", signature: "discardGitChanges()", summary: "Request confirmed restoration of tracked edits.", caution: "may overwrite user data", help: "Untracked files remain. A file at a deleted tracked path is overwritten." },
     { name: "listPublishFiles", kind: "method", signature: "listPublishFiles(sourceKey)", summary: "Review engine-selected files for a local board and a registered source.", help: "Returned rows are copies; excluded directories stay collapsed rows. Include only selected paths when calling publish." },
     { name: "publish", kind: "method", signature: "publish(options)", summary: "Publish reviewed local-board paths through the registry coordinator.", caution: "remote catalog write", help: "Pass sourceKey and reviewed include paths. pullRequest returns a branch/URL/reason and leaves this folder local; after merge, publish the same content again to link it." },
-    { name: "listPushFiles", kind: "method", signature: "listPushFiles()", summary: "Review untracked candidate files; tracked edits always go with Push and Release." },
-    { name: "push", kind: "method", signature: "push(options)", summary: "Push selected untracked paths and tracked edits.", caution: "remote catalog write", help: "Pass reviewed include paths. A result may be done, conflict, refused or pull-request; partial-success errors retain their diagnostics." },
+    { name: "listPushFiles", kind: "method", signature: "listPushFiles()", summary: "Review untracked candidate files; listPushChanges gives the tracked changes that go along." },
+    { name: "listPushChanges", kind: "method", signature: "listPushChanges()", summary: "Tracked files that a Push or Release sends or keeps." },
+    { name: "push", kind: "method", signature: "push(options)", summary: "Push selected untracked paths and all tracked changes (listPushChanges).", caution: "remote catalog write", help: "Pass reviewed include paths. A result may be done, conflict, refused or pull-request; partial-success errors retain their diagnostics." },
     { name: "release", kind: "method", signature: "release(options)", summary: "Create a strict-SemVer release from reviewed paths.", caution: "remote catalog write and manifest version change", help: "Pass include paths, version, optional notes and pullRequest. A release PR creates no tag; after merge, call release again with the same version to tag the merged commit." },
     { name: "changeInstallDir", kind: "method", signature: "changeInstallDir()", summary: "Open the native folder picker for installDir (not a dialogs[0] entry).", caution: "waits for the user" },
     { name: "setInstallDir", kind: "method", signature: "setInstallDir(dir)", summary: "Set installDir to a path without the picker." },
@@ -282,6 +285,12 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
         const publisher = this.editor.boardPublishModel;
         if (!publisher || publisher.mode !== "git") throw new Error("Push review is available only for a Git board.");
         return publisher.listPushFiles();
+    }
+
+    async listPushChanges(): Promise<readonly IBoardInfoChangedFile[]> {
+        const publisher = this.editor.boardPublishModel;
+        if (!publisher || publisher.mode !== "git") throw new Error("Push review is available only for a Git board.");
+        return publisher.listPushChanges();
     }
 
     async push(options: IBoardInfoPushOptions): Promise<IBoardInfoMutationResult | undefined> {

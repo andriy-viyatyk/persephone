@@ -1,3 +1,18 @@
+/** stderr then stdout, with the progress text before each `\r` dropped; the last `maxChars` of it. */
+export function outputText(maxChars: number, ...streams: Buffer[][]): string {
+    return streams
+        .map((chunks) => Buffer.concat(chunks).toString("utf8"))
+        .join("\n")
+        .split("\n")
+        .map((line) => {
+            const complete = line.replace(/\r$/, "");
+            return complete.slice(complete.lastIndexOf("\r") + 1);
+        })
+        .join("\n")
+        .trim()
+        .slice(-maxChars);
+}
+
 export interface GitTreeEntry {
     mode: string;
     type: string;

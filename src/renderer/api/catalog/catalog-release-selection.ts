@@ -1,4 +1,4 @@
-import { selectNewerStableCatalogRelease } from "../../../shared/catalog/catalog-update";
+import { catalogEntryOfItem, selectNewerStableCatalogRelease } from "../../../shared/catalog/catalog-update";
 import type { CatalogInstallRecord } from "../../../shared/catalog/catalog-install";
 import type { OnDemandCatalogEntry, OnDemandCatalogRelease, OnDemandCatalogSourceResult } from "../../../shared/catalog/catalog-result";
 import type { CatalogUpdateCandidate } from "./catalog-item-kind";
@@ -27,7 +27,7 @@ export function selectCatalogInstall(
 
 export function updateCandidate(record: CatalogInstallRecord, sources: readonly OnDemandCatalogSourceResult[]): CatalogUpdateCandidate | undefined {
     const source = sources.find((item) => item.sourceKey === record.sourceKey && !item.error);
-    const entry = source?.entries.find((item) => item.id === record.id && item.path === record.path);
+    const entry = source && catalogEntryOfItem(source.entries, record.id);
     if (!source || !entry?.stable) return undefined;
     const selected = selectNewerStableCatalogRelease(record.version,
         entry.releases.map((release) => ({ ...release, id: entry.id, manifest: { version: release.version } })), entry.stable.version, record.id);

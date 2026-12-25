@@ -300,7 +300,7 @@ const platformChecks = {
     "src/main/mcp/ai-vision/main-root.ts": { max: 3, reason: "Member descriptions for the native-dialog API state what works on this platform (Windows-only title and cancel)." },
     "src/main/module-service/record.ts": { max: 1, reason: "taskkill /T for the child tree is needed on Windows only; POSIX kills the process group." },
     "src/main/board/board-file-access.ts": { max: 1, reason: "normalizeWindowsComponents (trailing dots and spaces, 8.3 names) runs before realpath; POSIX uses path.normalize." },
-    "src/main/processes/command-runner.ts": { max: 3, reason: "taskkill tree kill and detached spawn mode on Windows vs POSIX process groups; Linux direct-command parsing when shell is false." },
+    "src/main/processes/command-runner.ts": { max: 1, reason: "Linux direct-command parsing when shell is false." },
 
     // Process, IPC and session model (different OS mechanism for the same job inside one small file, or a pick between existing modules).
     "src/main/app/pipe-server.ts": { max: 3, reason: "Named pipe on Windows, Unix socket with stale-file cleanup on Linux." },

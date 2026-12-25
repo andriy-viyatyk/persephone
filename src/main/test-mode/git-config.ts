@@ -16,3 +16,10 @@ export function getTestGitConfigGlobal(): string | undefined {
     try { return fs.lstatSync(resolved).isFile() ? resolved : undefined; }
     catch { return undefined; }
 }
+
+/** A shorter limit for a silent download, so that a test does not wait for minutes. */
+export function getTestGitSilenceMs(): number | undefined {
+    if (!isTestInstance()) return undefined;
+    const value = Number(process.env.PERSEPHONE_TEST_GIT_SILENCE_MS);
+    return Number.isInteger(value) && value > 0 ? value : undefined;
+}

@@ -18,7 +18,9 @@ export type PlatformFeatureId =
     | "desktop.fileDragOut"
     | "audio.computerCapture"
     | "audio.computerCancellation"
-    | "files.trash";
+    | "files.trash"
+    | "process.tree"
+    | "process.openFiles";
 export type PlatformReasonMessage =
     | { key: "common.notAvailableOnPlatform"; params: { platform: string } }
     | { key: "settings.cancellationUnverifiedLinux"; params?: undefined };
@@ -46,6 +48,8 @@ const featureAvailability: Record<PlatformFeatureId, Record<PlatformSlot, boolea
     "audio.computerCapture": { win32: true, linux: true, darwin: false, unsupported: false },
     "audio.computerCancellation": { win32: true, linux: false, darwin: false, unsupported: false },
     "files.trash": { win32: true, linux: true, darwin: true, unsupported: false },
+    "process.tree": { win32: true, linux: true, darwin: false, unsupported: false },
+    "process.openFiles": { win32: true, linux: true, darwin: false, unsupported: false },
 };
 
 const platformNames: Record<Exclude<PlatformSlot, "unsupported">, string> = {

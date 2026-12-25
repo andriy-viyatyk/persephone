@@ -130,6 +130,9 @@ export class McpClient {
         if (path !== undefined) request.path = path;
         if (maxLength !== undefined) request.maxLength = maxLength;
         this.lastCallPath = callPath ?? "<overview>";
+        // A synchronous fixture step can block this process longer than the app keeps an idle connection. One pass of the
+        // event loop lets the client see that it was closed, instead of sending on it ("fetch failed").
+        await new Promise((resolve) => setTimeout(() => setImmediate(resolve), 0));
         try {
             const requestCall = this.client.callTool({ name: "call", arguments: request }, undefined, { timeout });
             const childExit = this.childState?.exitPromise?.then((exit) => { throw new Error(`Owned app exited during MCP call: ${exit}`); });

@@ -30,8 +30,12 @@ export interface CatalogItemKind<Checked = unknown> {
     confirmUpdate(candidate: CatalogUpdateCandidate): Promise<boolean>;
     /** Asks and re-checks; false means cancelled. */
     confirmRemove(record: CatalogInstallRecord, removal: CatalogFolderRemoval): Promise<boolean>;
-    /** True when a grant was removed. */
-    revokeTrust(record: CatalogInstallRecord): Promise<boolean>;
+    /** True when a grant was removed. Only for a kind whose permission main does not end with the folder. */
+    revokeTrust?(record: CatalogInstallRecord): Promise<boolean>;
+    /** True when the kind's own list cannot show this installed item, so that Search has to offer Remove. */
+    isUnlisted?(record: CatalogInstallRecord): boolean;
+    /** Calls `listener` when what `isUnlisted` reads changes. */
+    subscribeListing?(listener: () => void): () => void;
     /** The kind's own list. */
     refresh(id?: string): Promise<void>;
     /** The local item to publish or review. */

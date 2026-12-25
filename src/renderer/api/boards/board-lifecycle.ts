@@ -1,5 +1,6 @@
 import { api } from "../../../ipc/renderer/api";
 import type { PublishedBoardArchive } from "../../../ipc/api-param-types";
+import { boardFolderRemoval } from "../../../shared/board/board-folder-removal";
 import { BoardRoot } from "../../../shared/board/board-root";
 import type { BoardCheckoutRef } from "../../../shared/board/board-checkout";
 import { createLinkData } from "../../../shared/link-data";
@@ -14,7 +15,9 @@ import { fs } from "../fs";
 import { pages } from "../pages";
 import type { PageModel } from "../pages/PageModel";
 import { ui } from "../ui";
-import { boardInstallRegistry, requireGitCheckout, sameInstalledBoardEntry } from "./board-install-registry";
+import { showConfirmationDialog } from "../dialogs/ConfirmationDialog";
+import { DialogButton } from "../dialogs/dialog-buttons";
+import { boardInstallRegistry, requireGitCheckout, sameInstalledBoardEntry, type InstalledBoardEntry } from "./board-install-registry";
 import { boardGitCatalog } from "./board-git-catalog";
 import { boardRegistry } from "./board-registry";
 import { asBoardHostEditor } from "./board-host-editor";
@@ -27,12 +30,11 @@ import { publishedBoards } from "./published-boards";
 import { reconcileGitBoard, switchGitBoardFiles } from "./board-git-install";
 import { afterInstalledBoardChanged } from "./installed-board-refresh";
 import { knownGitBoardErrorMessage } from "./board-git-errors";
+import { isCatalogCancel } from "../catalog/catalog-download-progress";
 
 type IdleAction = "updating" | "deleting" | "removing";
 
 const CLOSE_BOARD_AND_CONTINUE = "Close board & continue";
-const DELETE = "Delete";
-const CANCEL = "Cancel";
 
 const BUSY_KEY = { updating: "api.boardBusyUpdating", deleting: "api.boardBusyDeleting", removing: "api.boardBusyRemoving" } as const;
 const OPEN_KEY = { updating: "api.boardOpenUpdating", deleting: "api.boardOpenDeleting", removing: "api.boardOpenRemoving" } as const;
@@ -84,23 +86,26 @@ class BoardLifecycle {
         }
     }
 
-    /** Delete a board folder (Boards panel). The caller has confirmed. A folder that is already gone skips steps 1-4. */
-    async delete(root: string): Promise<boolean> {
+    /** Delete a board folder. The caller has confirmed. A folder that is already gone skips steps 1-4. With
+     *  `expected`, the answer was given for that record: another one refuses. */
+    async delete(root: string, options?: { expected?: InstalledBoardEntry }): Promise<boolean> {
         await boardRegistry.load();
         if (boardRegistry.isBundled(root)) return false;
         await boardInstallRegistry.load();
         const installedBeforeDelete = boardInstallRegistry.getByRoot(root);
+        if (options?.expected
+            && !sameInstalledBoardEntry(installedBeforeDelete, options.expected, { ignoreInstalledAt: true })) return false;
         if (await fs.exists(root)) {
             // Nothing may hold the folder open: on Windows a live handle inside it makes the files delete but the
             // folder itself fail with ENOTEMPTY (US-1407).
             if (!(await this.release(root, "deleting", false))) return false;
             try {
+                await api.stopModuleService(root);
                 await boardInstallRegistry.load();
                 const current = boardInstallRegistry.getByRoot(root);
                 if (installedBeforeDelete
                     ? !sameInstalledBoardEntry(current, installedBeforeDelete, { ignoreInstalledAt: true })
                     : current !== undefined) return false;
-                await api.stopModuleService(root);
                 await fs.removeDir(root, true);
             } catch (err) {
                 void ui.notify(errMessage(err, t("api.failedToDeleteBoardFolder")), "error");
@@ -112,17 +117,13 @@ class BoardLifecycle {
         const installed = boardInstallRegistry.getByRoot(root);
         if (installed) await boardInstallRegistry.remove(installed.id);
         // Last and best effort: the board is gone already, and a leftover index does no harm.
-        if (installedBeforeDelete?.source) {
-            try {
-                await api.dropGitBoardIndex({ sourceKey: installedBeforeDelete.source,
-                    boardId: installedBeforeDelete.id, root: installedBeforeDelete.root });
-            } catch (error) { console.warn(`Could not drop the Git index of a deleted board: ${errMessage(error)}`); }
-        }
+        await this.dropGitIndex(installedBeforeDelete);
         invalidateBoardDisplayText(root);
         return true;
     }
 
-    /** Catalog uninstall: shared delete confirmation, then the normal delete lifecycle. */
+    /** Catalog uninstall. `boardFolderRemoval` says whether the folder goes, and the question names it.
+     *  True means uninstalled, with or without the folder. */
     async uninstall(catalogId: string, fallbackName?: string): Promise<boolean> {
         await boardInstallRegistry.load();
         const installed = boardInstallRegistry.getById(catalogId);
@@ -132,12 +133,55 @@ class BoardLifecycle {
         const displayName = catalogEntry
             ? publishedBoardDisplayText(catalogEntry, getActiveLocale()).name
             : fallbackName ?? (manifest?.name?.trim() || fpBasename(installed.root));
-        const choice = await ui.confirm(t("api.deleteBoardConfirmation", { name: displayName }), {
-            title: t("api.deleteBoardTitle"),
-            buttons: [DELETE, CANCEL],
+        const removal = boardFolderRemoval(installed);
+        const params = { name: displayName, path: installed.root };
+        // Own words: "Remove" and "Delete" read alike, above all translated, and one of them deletes.
+        const keepFolderButton = { id: "Keep folder", label: t("api.uninstallBoardKeepFolderButton") };
+        const deleteFolderButton = { id: "Delete folder", label: t("api.uninstallBoardDeleteFolderButton") };
+        const question = removal === "delete"
+            ? { message: t("api.deleteBoardConfirmation", params), title: t("api.deleteBoardTitle"),
+                buttons: [DialogButton.delete] }
+            : removal === "keep-published"
+                ? { message: t("api.uninstallBoardKeepPublished", params), title: t("api.uninstallBoardTitle"),
+                    buttons: [DialogButton.remove] }
+                // Nothing proves an install: the app never picks deletion here, the user may.
+                : { message: t("api.uninstallBoardKeepUnknown", params), title: t("api.uninstallBoardTitle"),
+                    buttons: [keepFolderButton, deleteFolderButton] };
+        // Not `ui.confirm`: it takes no button with its own label.
+        const choice = await showConfirmationDialog({
+            message: question.message,
+            title: question.title,
+            buttons: [...question.buttons, DialogButton.cancel],
         });
-        if (choice !== DELETE) return false;
-        return this.delete(installed.root);
+        if (choice === DialogButton.delete || choice === deleteFolderButton.id) {
+            return this.delete(installed.root, { expected: installed });
+        }
+        if (choice === DialogButton.remove || choice === keepFolderButton.id) return this.keepFolder(installed);
+        return false;
+    }
+
+    /** Uninstall that leaves the folder: its pages, service, trust, record and Git index go. */
+    private async keepFolder(expected: InstalledBoardEntry): Promise<boolean> {
+        const { root } = expected;
+        await boardRegistry.load();
+        if (!(await this.release(root, "removing", false))) return false;
+        await api.stopModuleService(root);
+        await boardInstallRegistry.load();
+        if (!sameInstalledBoardEntry(boardInstallRegistry.getById(expected.id), expected,
+            { ignoreInstalledAt: true })) return false;
+        // Trust first: when the record write fails, the board is still recorded and Uninstall works again.
+        await boardRegistry.untrust(root);
+        await boardInstallRegistry.remove(expected.id);
+        await this.dropGitIndex(expected);
+        invalidateBoardDisplayText(root);
+        return true;
+    }
+
+    private async dropGitIndex(entry: InstalledBoardEntry | undefined): Promise<void> {
+        if (!entry?.source) return;
+        try {
+            await api.dropGitBoardIndex({ sourceKey: entry.source, boardId: entry.id, root: entry.root });
+        } catch (error) { console.warn(`Could not drop the Git index of an uninstalled board: ${errMessage(error)}`); }
     }
 
     /** Rename the folder in place, carrying trust, pin, install record and open pages. Returns the new root. */
@@ -256,16 +300,13 @@ class BoardLifecycle {
             const displayName = catalogEntry
                 ? publishedBoardDisplayText(catalogEntry, getActiveLocale()).name
                 : entry.id;
-            const installed = await ui.showProgress(
-                switchGitBoardFiles(entry, ref),
-                t("api.installingBoard", { name: displayName,
-                    version: ref.kind === "release" ? ref.version : t("board.unreleasedGitVersion") }),
-            );
+            const installed = await switchGitBoardFiles(entry, ref, t("api.installingBoard", { name: displayName,
+                version: ref.kind === "release" ? ref.version : t("board.unreleasedGitVersion") }));
             await afterInstalledBoardChanged(root);
             void ui.notify(t("api.boardInstalled", { name: displayName, version: installed.version }), "success");
             return true;
         } catch (error) {
-            this.notifyGitError(error);
+            if (!isCatalogCancel(error)) this.notifyGitError(error);
             return false;
         }
     }
@@ -312,7 +353,7 @@ class BoardLifecycle {
         if (matchingPages.length && !consented) {
             const choice = await ui.confirm(t(OPEN_KEY[action], { count: matchingPages.length }), {
                 title: t("api.boardOpenTitle"),
-                buttons: [CLOSE_BOARD_AND_CONTINUE, CANCEL],
+                buttons: [CLOSE_BOARD_AND_CONTINUE, DialogButton.cancel],
             });
             if (choice !== CLOSE_BOARD_AND_CONTINUE) return false;
         }

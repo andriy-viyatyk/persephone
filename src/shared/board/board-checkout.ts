@@ -16,7 +16,10 @@ export interface ResolvedBoardCheckout {
     pinned: boolean;
 }
 
-export interface BoardCheckoutStatus extends CatalogCheckoutStatus {}
+export interface BoardCheckoutStatus extends CatalogCheckoutStatus {
+    /** Catalog folder the checked-out files come from; differs from the record after a switch that was not recorded. */
+    path?: string;
+}
 
 export type BoardAdoptionResult =
     | { kind: "adopted"; tag: string; commit: string; treeHash: string; path: string; changes: BoardCheckoutStatus }

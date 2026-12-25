@@ -302,6 +302,7 @@ export const settingsCatalog = {
     boardCatalogErrorEmpty: { message: "The repository has no commits yet. Add a first commit (for example, a README) and try again." },
     boardCatalogErrorNetwork: { message: "Network error while refreshing the catalog." },
     boardCatalogErrorOther: { message: "Could not refresh the catalog." },
+    boardCatalogErrorTimeout: { message: "The repository took too long to answer while the catalog was refreshed." },
     boardCatalogErrorWithDetail: { message: "{message} Detail: {detail}", note: "Shows a translated catalog error sentence followed by the sanitized Git or credential-manager detail." },
     boardCatalogMoveUp: { message: "Move up" },
     boardCatalogMoveUpAria: { message: "Move {name} up" },

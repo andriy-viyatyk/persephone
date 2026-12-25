@@ -1,13 +1,9 @@
-import { createRequire } from "node:module";
 import path from "node:path";
-import type fs from "node:fs";
 import type { Stats } from "node:fs";
 import { errMessage } from "../../shared/utils";
 import { isWindows, pathsAreCaseInsensitive } from "../../shared/platform";
-
-// Disk facts come from the real disk: Electron's patched `fs` shows an `.asar` file as a folder, keeps it open
-// after a `stat`, and throws on one that is not a valid archive.
-const originalFs = createRequire(__filename)("original-fs") as typeof fs;
+// Disk facts come from the real disk, not from Electron's archive view.
+import { originalFs } from "./original-fs";
 
 export interface FileIdentity { dev: bigint; ino: bigint }
 

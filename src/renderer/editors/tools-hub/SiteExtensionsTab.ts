@@ -44,7 +44,7 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
     private openRootAction?: IconButtonView;
     private helpAction?: IconButtonView;
     private entries: SiteExtensionListingWithTrust[] = [];
-    private catalogSurface: CatalogItemSurface = { records: [], updates: new Map(), sourceNames: new Map() };
+    private catalogSurface: CatalogItemSurface = { records: [], updates: new Map(), unlisted: new Set(), sourceNames: new Map() };
     private readonly lifecycle = catalogLifecycles.siteExtension;
     private query = "";
     private reloadRequired = false;

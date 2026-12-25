@@ -23,6 +23,9 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | Which copy is private and stays out of clipboard histories (browser page, or the page in front of an app window) | `/src/main/clipboard/private-copy.ts` |
 | Linux direct command-line parser for process execution | `/src/main/processes/command-line-linux.ts` |
 | Command runner in main: spawn, tree kill, jobId registry, `JobProcess`, `startJobTo`, `startNodeJobTo`, `getJobsBySinkIds` | `/src/main/processes/command-runner.ts` |
+| Killing the whole process tree of a child this app started (`processTree`, Windows and Linux backends) | `/src/main/os/process-tree.ts`, `/src/main/os/process-tree-windows.ts`, `/src/main/os/process-tree-linux.ts` |
+| Removing a file only when no process has it open (`openFiles`, Windows and Linux backends) | `/src/main/os/open-file-holder.ts`, `/src/main/os/open-file-holder-windows.ts`, `/src/main/os/open-file-holder-linux.ts` |
+| Electron's unpatched `fs` (`originalFs`), for which an `.asar` file is a file | `/src/main/os/original-fs.ts` |
 | Main constants (session partitions), file icon cache and per-window state files | `/src/main/core/constants.ts`, `/src/main/os/fileIconCache.ts`, `/src/main/windows/window-states.ts` |
 | Messages about unreadable data files, and cleanup of temporary files at start | `/src/main/storage/data-file-notices.ts`, `/src/main/storage/data-temporaries.ts` |
 | Platform session-lock state and live per-window desktop visibility | `/src/main/windows/desktop-awareness.ts`, `/src/main/windows/desktop-awareness-linux.ts` |

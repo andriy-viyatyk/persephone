@@ -2,16 +2,15 @@ import { api } from "../../../ipc/renderer/api";
 import rendererEvents from "../../../ipc/renderer/renderer-events";
 import { publishedBoardIdentity } from "../../../shared/board/published-catalog-projection";
 import type { BoardOfferTarget } from "../../../shared/board/board-offer";
-import { errMessage } from "../../../shared/utils";
 import { boardGitCatalog } from "../../api/boards/board-git-catalog";
 import { boardInstallRegistry } from "../../api/boards/board-install-registry";
 import { boardRegistry } from "../../api/boards/board-registry";
+import { boardLifecycle } from "../../api/boards/board-lifecycle";
 import { gitBoardErrorMessage } from "../../api/boards/board-git-errors";
+import { isCatalogCancel } from "../../api/catalog/catalog-download-progress";
 import { boardVersionInstaller } from "../../api/boards/board-version-install";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
 import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";
-import { fs } from "../../api/fs";
-import { ui } from "../../api/ui";
 import type { TComponentState } from "../../core/state/state";
 import { t } from "../../../shared/i18n/t";
 import { installedIdConflictText } from "../../api/boards/installed-board-conflict";
@@ -87,7 +86,7 @@ export class BoardInfoInstallModel {
             });
             if (root !== undefined) this.clearInstallUi(entry);
         } catch (error) {
-            if (this.cancelled.has(installId)) this.clearInstallUi(entry);
+            if (this.cancelled.has(installId) || isCatalogCancel(error)) this.clearInstallUi(entry);
             else this.setInstallUi(entry, { phase: "error", error: gitBoardErrorMessage(error, "board.downloadFailed") });
         } finally {
             this.activeDownloads.delete(identity);
@@ -109,7 +108,7 @@ export class BoardInfoInstallModel {
         start: () => Promise<T>, target: BoardOfferTarget): Promise<T> {
         if (target.kind === "git") {
             this.setInstallUi(entry, { phase: "installing-git" });
-            return ui.showProgress(start(), t("board.installingGitBoard", { version: target.release.version }));
+            return start();
         }
         this.activeDownloads.set(identity, installId);
         this.setInstallUi(entry, { phase: "downloading", received: 0, total: entry.archive?.size });
@@ -133,15 +132,7 @@ export class BoardInfoInstallModel {
         await boardInstallRegistry.load();
         const installed = boardInstallRegistry.getById(entry.id);
         if (boardGitCatalog.owningSourceKey(installed) !== entry.sourceKey) return;
-        const root = installed?.root;
-        if (root && (await fs.exists(root))) {
-            await boardInstallRegistry.load();
-            const current = boardInstallRegistry.getById(entry.id);
-            if (current?.root !== root || boardGitCatalog.owningSourceKey(current) !== entry.sourceKey) return;
-            try { await fs.removeDir(root, true); }
-            catch (error) { ui.notify(errMessage(error, t("api.failedToDeleteBoardFolder")), "error"); return; }
-        }
-        await boardInstallRegistry.remove(entry.id);
+        if (!installed || !await boardLifecycle.uninstall(installed.id)) return;
         this.clearInstallUi(entry);
     }
 

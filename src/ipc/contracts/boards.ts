@@ -16,7 +16,7 @@ import type { OnDemandCatalogKind, OnDemandCatalogSourceResult } from "../../sha
 import type { AddCatalogSourceResult, CatalogSourceEntry, CatalogSourceInput } from "../../shared/catalog/catalog-source";
 import type { CatalogCheckoutStatus } from "../../shared/catalog/catalog-checkout";
 import type { CatalogInstallRecord, CatalogInstallSnapshot, CatalogItemKey, CatalogReleaseRef } from "../../shared/catalog/catalog-install";
-import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseRequest, CatalogKindReleaseResult, CatalogPublishFile } from "../../shared/catalog/catalog-publish";
+import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseRequest, CatalogKindReleaseResult, CatalogPublishFile, CatalogReleaseReview } from "../../shared/catalog/catalog-publish";
 import type { ListBoardPublishFilesRequest, PublishGitBoardRequest, PublishGitBoardResult, SetGitIdentityRequest, BoardPublishFile,
     ListBoardPushFilesRequest, BoardPushRequest, BoardPushResult, BoardReleaseRequest, BoardReleaseResult } from "../../shared/board/board-publish";
 
@@ -85,8 +85,11 @@ export interface BoardsApi {
     boardMayContact: (boardRoot: string, spelling: string, hostedPath?: string) => Promise<boolean>;
     bindBoardSessionSource: (handle: string, boardRoot: string) => Promise<string>;
     setDisabledBundledBoards: (ids: string[]) => Promise<void>;
-    installGitBoard: (request: GitBoardRequest & { ref: BoardCheckoutRef }) => Promise<{ commit: string; treeHash: string; version: string; path: string }>;
-    switchGitBoard: (request: GitBoardRecordedRequest & { ref: BoardCheckoutRef }) => Promise<{ commit: string; treeHash: string; version: string; path: string }>;
+    /** `operationId` names the call for `cancelCatalogOperation`. */
+    installGitBoard: (request: GitBoardRequest & { ref: BoardCheckoutRef; operationId?: string }) => Promise<{ commit: string; treeHash: string; version: string; path: string }>;
+    /** The checkout of an install of `ref` that ended before its record was written; undefined for any other folder. */
+    findUnrecordedGitBoard: (request: GitBoardRequest & { ref: BoardCheckoutRef }) => Promise<{ commit: string; treeHash: string; version: string; path: string } | undefined>;
+    switchGitBoard: (request: GitBoardRecordedRequest & { ref: BoardCheckoutRef; operationId?: string }) => Promise<{ commit: string; treeHash: string; version: string; path: string }>;
     getGitBoardStatus: (request: GitBoardRecordedRequest) => Promise<BoardCheckoutStatus>;
     discardGitBoardChanges: (request: GitBoardRecordedRequest) => Promise<BoardCheckoutStatus>;
     adoptGitBoard: (request: GitBoardRequest & { version: string }) => Promise<BoardAdoptionResult>;
@@ -97,12 +100,16 @@ export interface BoardsApi {
     getBoardCatalogLastResult: (sourceKey?: string) => Promise<CatalogRefreshState>;
     refreshBoardCatalog: (sourceKey?: string) => Promise<CatalogRefreshState>;
     loadOnDemandCatalog: (kind: OnDemandCatalogKind) => Promise<OnDemandCatalogSourceResult[]>;
+    /** One enabled repository only. Throws when it cannot be used. */
+    loadOnDemandCatalogSource: (kind: OnDemandCatalogKind, sourceKey: string) => Promise<OnDemandCatalogSourceResult>;
     listCatalogInstalls: () => Promise<CatalogInstallSnapshot>;
-    installCatalogItem: (request: CatalogItemKey & { sourceKey: string; root: string; ref: CatalogReleaseRef }) => Promise<CatalogInstallRecord>;
+    installCatalogItem: (request: CatalogItemKey & { sourceKey: string; root: string; ref: CatalogReleaseRef; operationId?: string }) => Promise<CatalogInstallRecord>;
     getCatalogItemStatus: (request: CatalogItemKey) => Promise<CatalogCheckoutStatus>;
-    updateCatalogItem: (request: CatalogItemKey & { commit: string; ref: CatalogReleaseRef }) => Promise<CatalogInstallRecord>;
+    updateCatalogItem: (request: CatalogItemKey & { commit: string; ref: CatalogReleaseRef; operationId?: string }) => Promise<CatalogInstallRecord>;
+    /** Cancel an install or update of this window that has not started to change files. */
+    cancelCatalogOperation: (operationId: string) => Promise<void>;
     revertCatalogItem: (request: CatalogItemKey & { commit: string }) => Promise<void>;
-    uninstallCatalogItem: (request: CatalogItemKey & { commit: string; deleteFolder: boolean }) => Promise<void>;
+    uninstallCatalogItem: (request: CatalogItemKey & { commit: string; deleteFolder: boolean }) => Promise<{ revokedRegistration: boolean }>;
     detachCatalogItems: (request: { kind: OnDemandCatalogKind; sourceKey: string; ids: string[] }) => Promise<void>;
     listCatalogSources: () => Promise<CatalogSourceEntry[]>;
     addCatalogSource: (input: CatalogSourceInput) => Promise<AddCatalogSourceResult>;
@@ -112,11 +119,12 @@ export interface BoardsApi {
     listBoardPublishFiles: (request: ListBoardPublishFilesRequest) => Promise<BoardPublishFile[]>;
     publishGitBoard: (request: PublishGitBoardRequest) => Promise<PublishGitBoardResult>;
     setGitIdentity: (request: SetGitIdentityRequest) => Promise<void>;
-    listBoardPushFiles: (request: ListBoardPushFilesRequest) => Promise<BoardPublishFile[]>;
+    reviewBoardPush: (request: ListBoardPushFilesRequest) => Promise<CatalogReleaseReview>;
     pushGitBoard: (request: BoardPushRequest) => Promise<BoardPushResult>;
     releaseGitBoard: (request: BoardReleaseRequest) => Promise<BoardReleaseResult>;
     listCatalogPublishFiles: (request: CatalogKindPublishRequest) => Promise<CatalogPublishFile[]>;
     publishCatalogItem: (request: CatalogKindPublishRequest) => Promise<CatalogKindPublishResult>;
+    reviewCatalogRelease: (request: Pick<CatalogKindReleaseRequest, "kind" | "id" | "commit">) => Promise<CatalogReleaseReview>;
     releaseCatalogItem: (request: CatalogKindReleaseRequest) => Promise<CatalogKindReleaseResult>;
 }
 
@@ -144,6 +152,7 @@ export const boardTimeoutExemptions = {
     grantBoardSourceReads: "Canonicalization, stats, and per-path checks are not request-bounded.",
     getBoardSnapshot: "Snapshot refresh reads manifests from disk.",
     installGitBoard: "Git checkout can include repository work and blob materialization.",
+    findUnrecordedGitBoard: "Queued check of a checked-out folder, which can fetch a manifest.",
     switchGitBoard: "Queued mapped-folder checkout can materialize Git blobs.",
     getGitBoardStatus: "Queued index rebuild can fetch a missing commit.",
     discardGitBoardChanges: "Queued discard can materialize Git blobs.",
@@ -153,6 +162,7 @@ export const boardTimeoutExemptions = {
     listGitBoardCommits: "Reads capped Git history for the selected board path.",
     refreshBoardCatalog: "Catalog refresh can fetch a remote repository.",
     loadOnDemandCatalog: "On-demand catalog loading can fetch enabled remote repositories.",
+    loadOnDemandCatalogSource: "Fetches one remote repository.",
     listCatalogInstalls: "Waits for the root and source lock of a moved or deleted item folder.",
     installCatalogItem: "Catalog checkout can materialize Git blobs and create an install folder.",
     getCatalogItemStatus: "Waits for queued catalog checkout and index refresh.",
@@ -164,10 +174,11 @@ export const boardTimeoutExemptions = {
     listBoardPublishFiles: "Queued file enumeration and ignore checks are not request-bounded.",
     publishGitBoard: "Publishing builds Git objects, pushes and refreshes the remote catalog.",
     setGitIdentity: "Writes the user's global Git identity configuration.",
-    listBoardPushFiles: "Queued push review and tracked-file snapshot are not request-bounded.",
+    reviewBoardPush: "Queued push review and tracked-file snapshot are not request-bounded.",
     pushGitBoard: "Queued Git snapshot, push and catalog refresh can take several minutes.",
     releaseGitBoard: "Queued atomic Git release push and catalog refresh can take several minutes.",
     listCatalogPublishFiles: "Queued local file review and catalog fetch are not request-bounded.",
     publishCatalogItem: "Publishing builds Git objects, pushes a catalog update, and reconciles the local mapped folder.",
+    reviewCatalogRelease: "Queued release review and catalog fetch are not request-bounded.",
     releaseCatalogItem: "Release reconciliation, atomic branch and tag push, and local manifest update can take several minutes.",
 } satisfies TimeoutExemptions<BoardsApi>;

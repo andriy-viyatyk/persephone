@@ -20,6 +20,7 @@ import { afterInstalledBoardChanged } from "./installed-board-refresh";
 import { assertContained } from "./board-install-path";
 import { t } from "../../../shared/i18n/t";
 import { installedBoardConflictMessage } from "./installed-board-conflict";
+import { boardBackupName, boardStagingName } from "./board-swap-recovery";
 
 function newInstallId(): string {
     return crypto.randomUUID();
@@ -52,7 +53,7 @@ export async function downloadZipBoard(
         size: entry.archive.size,
     });
     // Extract beside the target, so a failed or partial extract never leaves a folder at `root`.
-    const staging = fpJoin(targetParentDir, `.${entry.id}.staging-${installId}`);
+    const staging = fpJoin(targetParentDir, boardStagingName(entry.id, installId));
     try {
         const finalConflict = await installedBoardConflictMessage(entry.id);
         if (finalConflict) throw new Error(finalConflict);
@@ -71,6 +72,7 @@ export async function downloadZipBoard(
                     root,
                     version: entry.version,
                     installedAt: Date.now(),
+                    origin: "installed",
                 });
             } catch (error) {
                 await fs.removeDir(root, true); // the folder this call just created
@@ -199,8 +201,8 @@ export async function installVersion(
     const parent = fpDirname(root);
 
     const installId = newInstallId();
-    const stagingDir = fpJoin(parent, `.${id}.staging-${installId}`);
-    const backupDir = fpJoin(parent, `.${id}.old-${installId}`);
+    const stagingDir = fpJoin(parent, boardStagingName(id, installId));
+    const backupDir = fpJoin(parent, boardBackupName(id, installId));
     assertContained(parent, stagingDir);
     assertContained(parent, backupDir);
 
@@ -228,7 +230,8 @@ export async function installVersion(
 
         // The swap and the record are one step; the record is rechecked against `existing` first.
         let old: Awaited<ReturnType<typeof moveFolderAside>> | undefined;
-        await boardInstallRegistry.recordWithFiles({ id, root, version, installedAt: Date.now() }, existing, {
+        await boardInstallRegistry.recordWithFiles({ id, root, version, installedAt: Date.now(),
+            origin: existing.origin ?? "installed" }, existing, {
             // Swap: move old aside, move staging in; roll back on failure.
             apply: async () => {
                 // Stops a running module service first: it would hold the folder and refuse the rename.

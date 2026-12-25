@@ -2,7 +2,7 @@ import { api } from "../../../ipc/renderer/api";
 import { hasTrackedCatalogChanges } from "../../../shared/catalog/catalog-checkout";
 import { CATALOG_FOLDER_EXISTS, CATALOG_ID_IN_USE, CATALOG_LOCAL_CHANGES, CATALOG_TARGET_CHANGED, catalogFolderRemoval, type CatalogInstallRecord,
     type CatalogReleaseRef } from "../../../shared/catalog/catalog-install";
-import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseResult, CatalogPublishFile } from "../../../shared/catalog/catalog-publish";
+import type { CatalogChangedFile, CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseResult, CatalogPublishFile } from "../../../shared/catalog/catalog-publish";
 import type { OnDemandCatalogKind, OnDemandCatalogRelease } from "../../../shared/catalog/catalog-result";
 import { codedError, isCoded } from "../../../shared/coded-error";
 import { t } from "../../../shared/i18n/t";
@@ -10,6 +10,7 @@ import { errMessage } from "../../../shared/utils";
 import { showCatalogPublishDialog } from "../../components/catalog-publish/CatalogPublishDialog";
 import type { CatalogPublishHost } from "../../components/catalog-publish/CatalogPublishModel";
 import { fs } from "../fs";
+import { catalogChangeErrorMessage, isCatalogCancel, runCancellableDownload } from "./catalog-download-progress";
 import { catalogInstalls } from "./catalog-installs";
 import type { CatalogInstallResult, CatalogItemKind, CatalogRemoveResult, CatalogUpdateCandidate } from "./catalog-item-kind";
 import { selectCatalogInstall, updateCandidate } from "./catalog-release-selection";
@@ -19,6 +20,8 @@ import type { OnDemandCatalog } from "./on-demand-catalog";
 export interface CatalogItemSurface {
     records: CatalogInstallRecord[];
     updates: Map<string, CatalogUpdateCandidate>;
+    /** Ids of installed items that only Search can remove. */
+    unlisted: Set<string>;
     sourceNames: Map<string, string>;
 }
 
@@ -48,7 +51,8 @@ export class CatalogItemLifecycle implements CatalogPublishHost {
             const candidate = updateCandidate(record, sources);
             if (candidate) updates.set(record.id, candidate);
         }
-        return { records, updates, sourceNames: new Map(catalogSources.getSources().map((source) => [source.key, source.displayName])) };
+        const unlisted = new Set(records.filter((record) => this.policy.isUnlisted?.(record)).map((record) => record.id));
+        return { records, updates, unlisted, sourceNames: new Map(catalogSources.getSources().map((source) => [source.key, source.displayName])) };
     }
 
     /** Calls `listener` only when the records of this kind change. */
@@ -61,6 +65,10 @@ export class CatalogItemLifecycle implements CatalogPublishHost {
             last = next;
             listener();
         });
+    }
+
+    subscribeListing(listener: () => void): () => void {
+        return this.policy.subscribeListing?.(listener) ?? (() => {});
     }
 
     async install(id: string, options: { sourceKey?: string; version?: string } = {}): Promise<CatalogInstallResult> {
@@ -84,8 +92,9 @@ export class CatalogItemLifecycle implements CatalogPublishHost {
 
         const restoreTrust = policy.captureTrust(id, root);
         // Main takes everything back when this call fails.
-        const record = await api.installCatalogItem({ kind: this.kind, id, sourceKey: source.sourceKey, root, ref: releaseRef(release) })
-            .catch((error: unknown) => { throw this.translate(error, id, source.sourceKey); });
+        const record = await this.download(entry.name, id, source.sourceKey,
+            (operationId) => api.installCatalogItem({ kind: this.kind, id, sourceKey: source.sourceKey, root, ref: releaseRef(release), operationId }));
+        if (!record) return { installed: false, reason: "cancelled" };
         let trustTried = false;
         try {
             const checked = await policy.checkInstalled(record, release, "install");
@@ -103,11 +112,13 @@ export class CatalogItemLifecycle implements CatalogPublishHost {
         const record = await this.requireRecord(id);
         const candidate = updateCandidate(record, this.onDemand.state.get().sources);
         if (!candidate) throw new Error("No newer stable release is available from the installed source.");
-        const status = await api.getCatalogItemStatus({ kind: this.kind, id });
+        const status = await api.getCatalogItemStatus({ kind: this.kind, id })
+            .catch((error: unknown) => { throw this.translate(error, id, record.sourceKey); });
         if (hasTrackedCatalogChanges(status)) throw codedError(CATALOG_LOCAL_CHANGES, t("tools.catalogLocalChanges"));
         if (!(await this.policy.confirmUpdate(candidate))) return { installed: false, reason: "cancelled" };
-        const next = await api.updateCatalogItem({ kind: this.kind, id, commit: record.commit, ref: releaseRef(candidate.release) })
-            .catch((error: unknown) => { throw this.translate(error, id, record.sourceKey); });
+        const next = await this.download(id, id, record.sourceKey,
+            (operationId) => api.updateCatalogItem({ kind: this.kind, id, commit: record.commit, ref: releaseRef(candidate.release), operationId }));
+        if (!next) return { installed: false, reason: "cancelled" };
         try {
             await this.policy.checkInstalled(next, candidate.release, "update");
             await this.refreshAll(id);
@@ -121,16 +132,17 @@ export class CatalogItemLifecycle implements CatalogPublishHost {
         const record = await this.requireRecord(id);
         const removal = catalogFolderRemoval(record, await fs.resolveDataPath("tools"));
         if (!(await this.policy.confirmRemove(record, removal))) return { removed: false, reason: "cancelled" };
+        let removed: { revokedRegistration: boolean };
         try {
-            await api.uninstallCatalogItem({ kind: this.kind, id, commit: record.commit, deleteFolder: removal === "delete" });
+            removed = await api.uninstallCatalogItem({ kind: this.kind, id, commit: record.commit, deleteFolder: removal === "delete" });
         } catch (error) {
             const message = errMessage(this.translate(error, id, record.sourceKey));
             throw new Error(`${this.label} removal was incomplete and can be retried: ${message}`, { cause: error });
         }
         // Trust goes after the folder, so a failed removal keeps the item for a retry.
-        let revokedTrust = false;
+        let revokedTrust = removed.revokedRegistration;
         let failure: Error | undefined;
-        try { revokedTrust = await this.policy.revokeTrust(record); }
+        try { revokedTrust = await this.policy.revokeTrust?.(record) || revokedTrust; }
         catch (error) { failure = new Error(`${this.label} was removed, but its trust could not be revoked: ${errMessage(error)}`, { cause: error }); }
         await this.refreshAll(id);
         if (failure) throw failure;
@@ -140,7 +152,8 @@ export class CatalogItemLifecycle implements CatalogPublishHost {
     async review(id: string, sourceKey: string): Promise<CatalogPublishFile[]> {
         const item = await this.policy.findLocal(id);
         return api.listCatalogPublishFiles({ kind: this.kind, id: item.id, sourceKey, root: item.root,
-            path: this.policy.descriptor.defaultPath(item.id), include: [], version: "0.1.0" });
+            path: this.policy.descriptor.defaultPath(item.id), include: [], version: "0.1.0" })
+            .catch((error: unknown) => { throw this.translate(error, id, sourceKey); });
     }
 
     async publish(id: string): Promise<CatalogKindPublishResult | undefined> {
@@ -176,12 +189,13 @@ export class CatalogItemLifecycle implements CatalogPublishHost {
         return outcome;
     }
 
-    releaseItem(record: CatalogInstallRecord, input: { include: string[]; version: string; pullRequest: boolean; notes: string }): Promise<CatalogKindReleaseResult> {
+    releaseItem(record: CatalogInstallRecord, input: { include: string[]; reviewed: CatalogChangedFile[]; version: string; pullRequest: boolean; notes: string }): Promise<CatalogKindReleaseResult> {
         return api.releaseCatalogItem({ kind: this.kind, id: record.id, commit: record.commit, ...input });
     }
 
-    async afterPublish(): Promise<void> {
-        await this.onDemand.refresh();
+    async afterPublish(sourceKey: string): Promise<void> {
+        // That repository only: another one that does not answer must not hold the dialog. The publish itself is done.
+        await this.onDemand.refreshSource(sourceKey).catch((error: unknown) => console.error(`${this.label} catalog refresh failed:`, error));
         await this.policy.refresh();
     }
 
@@ -230,6 +244,17 @@ export class CatalogItemLifecycle implements CatalogPublishHost {
         throw new Error(`${errMessage(error)} Rollback failed: ${failures.join("; ")}`, { cause: error });
     }
 
+    /** An install or update in main, with progress and Cancel; `undefined` when the user cancelled. */
+    private async download(name: string, id: string, sourceKey: string,
+        run: (operationId: string) => Promise<CatalogInstallRecord>): Promise<CatalogInstallRecord | undefined> {
+        try {
+            return await runCancellableDownload(t("tools.catalogDownloading", { name }), run);
+        } catch (error) {
+            if (isCatalogCancel(error)) return undefined;
+            throw this.translate(error, id, sourceKey);
+        }
+    }
+
     /** Main's refusals in the user's language; other errors keep their text. */
     private translate(error: unknown, id: string, sourceKey: string): unknown {
         if (!isCoded(error)) return error;
@@ -238,7 +263,7 @@ export class CatalogItemLifecycle implements CatalogPublishHost {
             : error.code === CATALOG_LOCAL_CHANGES ? t("tools.catalogLocalChanges")
                 : error.code === CATALOG_FOLDER_EXISTS ? t("tools.catalogForeignFolder")
                     : error.code === CATALOG_ID_IN_USE ? t(this.policy.messages.idConflict, { id, source: catalogSourceName(installedFrom) })
-                        : undefined;
+                        : catalogChangeErrorMessage(error);
         return message === undefined ? error : codedError(error.code, message);
     }
 }

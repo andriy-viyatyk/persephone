@@ -13,9 +13,11 @@
  * are pruned on `load()`, unless the parent folder is missing.
  */
 import { BoardRoot } from "../../../shared/board/board-root";
+import type { CatalogInstallOrigin } from "../../../shared/catalog/catalog-install";
 import { t } from "../../../shared/i18n/t";
 import { TGlobalState } from "../../core/state/state";
 import { isBoardFolder } from "./board-manifest-io";
+import { recoverCutOffSwap } from "./board-swap-recovery";
 import { api } from "../../../ipc/renderer/api";
 import { fpDirname } from "../../core/utils/file-path";
 import { fs } from "../fs";
@@ -47,6 +49,8 @@ export interface InstalledBoardEntry {
     treeHash?: string;
     /** Catalog path of a Git install. Not validated here: main checks it, and a bad value must not drop the record. */
     path?: string;
+    /** Who made the folder. Not validated: an unknown value keeps the folder on uninstall. */
+    origin?: CatalogInstallOrigin;
 }
 
 export class BoardInstallRegistryChangedError extends Error {
@@ -86,7 +90,11 @@ const boardCatalogInstallRecords = new CatalogInstallRegistry<InstalledBoardEntr
     idOf: (entry) => entry.id,
     sourceKeyOf: (entry) => entry.source,
     /** Dead only when the folder is gone and its parent is there (a drive that is not connected keeps its records). */
-    isLive: async (entry) => await isBoardFolder(entry.root) || !(await fs.exists(fpDirname(entry.root))),
+    isLive: async (entry) => {
+        if (await isBoardFolder(entry.root) || !(await fs.exists(fpDirname(entry.root)))) return true;
+        // Runs inside the record lock, as the swap does: a swap seen here was cut off.
+        return await recoverCutOffSwap(entry.id, entry.root) !== "none";
+    },
     sameRecord: sameInstalledBoardEntry,
     onStale: async (entry) => {
         // Not awaited: main queues this behind running Git operations, and the registry lock is held here.
@@ -229,7 +237,8 @@ export function sameInstalledBoardEntry(left: InstalledBoardEntry | undefined, r
         && left.version === right.version
         && (options.ignoreInstalledAt || left.installedAt === right.installedAt)
         && left.source === right.source && (options.ignoreTag || left.tag === right.tag)
-        && left.branch === right.branch && left.commit === right.commit && left.treeHash === right.treeHash;
+        && left.branch === right.branch && left.commit === right.commit && left.treeHash === right.treeHash
+        && left.origin === right.origin;
 }
 
 export interface GitCheckoutFields { source: string; commit: string; treeHash: string }

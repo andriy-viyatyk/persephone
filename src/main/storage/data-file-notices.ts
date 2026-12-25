@@ -12,16 +12,20 @@ export type DataFileNoticeKey =
     | "main.dataResetUiPreferences"
     | "main.dataResetRecentDownloads"
     | "main.dataResetCatalogSources"
+    | "main.dataCatalogRepositoriesUnreadable"
+    | "main.dataCatalogEntriesUnreadable"
     | "main.dataResetCatalogInstalls"
+    | "main.dataResetTrustedToolsets"
     | "main.dataResetBoardStorage"
     | "main.dataResetAppState"
     | "main.dataOldAppStateUnreadable";
 
 /**
  * `copy` is the full path of the kept file (for `main.dataOldAppStateUnreadable` the old file, which stays where it is);
- * `board` names the board of `main.dataResetBoardStorage`.
+ * `board` names the board of `main.dataResetBoardStorage`; `count` and `repositories` belong to the skipped entries of
+ * the repository list.
  */
-export interface DataFileNoticeParams { copy: string; board?: string }
+export interface DataFileNoticeParams { copy: string; board?: string; count?: number; repositories?: string }
 
 interface DataFileNotice { key: DataFileNoticeKey; params: DataFileNoticeParams }
 

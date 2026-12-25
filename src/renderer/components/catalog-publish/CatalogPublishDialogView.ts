@@ -22,6 +22,12 @@ import "../../uikit/Select/Select.css";
 import "../../uikit/Textarea/Textarea.css";
 import "./CatalogPublishDialog.css";
 
+const CHANGE_LABEL_KEYS = {
+    modified: "board.publishFileModified",
+    deleted: "board.publishFileDeleted",
+    kept: "board.publishFileKept",
+} as const;
+
 /** One catalog review and operation dialog. Feature-specific behavior and copy come from its policy. */
 export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
     private readonly dialogModel: CatalogPublishDialogModel;
@@ -96,6 +102,23 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
             files.append(row);
         }
         if (state.files.length) body.append(files);
+        if (action !== "publish" && state.changed?.length) {
+            body.append(createTextElement(t("board.publishTrackedChanges", { count: state.changed.length }), { size: "sm" }));
+            const changes = createPanelElement({ direction: "column", gap: "xs" });
+            for (const entry of state.changed) {
+                const row = document.createElement("div");
+                row.dataset.name = `${policy.dataNamePrefix}changed-row`;
+                row.dataset.type = "catalog-publish-changed-row";
+                row.dataset.change = entry.change;
+                row.className = "catalog-publish-changed-row";
+                const label = document.createElement("span");
+                label.textContent = entry.path;
+                const change = createTextElement(t(CHANGE_LABEL_KEYS[entry.change]), { size: "sm", color: "light" });
+                row.append(label, change);
+                changes.append(row);
+            }
+            body.append(changes);
+        }
 
         if (action === "push") {
             const message = new InputView({ name: names.message, value: state.message ?? "", disabled: state.busy,
@@ -147,7 +170,9 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
             controls.append(progress);
         }
         const cancel = new ButtonView({ name: names.cancel, children: t("dialogs.buttonCancel"), disabled: state.busy, onClick: this.dialogModel.closeDialog });
-        const submit = new ButtonView({ name: names.submit, variant: "primary", disabled: state.busy || state.loading || (action === "publish" && !state.sourceKey),
+        // What was sent is not sent again; "refused" and "conflict" can be tried again.
+        const sent = state.outcome ? ["done", "pull-request"].includes(policy.outcomeText(state.outcome).kind) : false;
+        const submit = new ButtonView({ name: names.submit, variant: "primary", disabled: state.busy || state.loading || sent || (action === "publish" && !state.sourceKey),
             children: state.busy ? t("board.publishWorking") : policy.submitLabel, onClick: () => { void (state.identityRequired ? publisher.configureIdentityAndRetry() : publisher.submit()); } });
         controls.append(this.button(cancel).root, this.button(submit).root);
         body.append(controls);

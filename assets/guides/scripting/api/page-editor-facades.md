@@ -213,9 +213,11 @@ The catalog path is always `boards/<id>`, and the included files must contain
 URL or reason; it does not link the board. After the change is merged, publish the same content
 again to link it.
 
-For an installed Git board, `listPushFiles()` reviews untracked candidates. Then call
+For an installed Git board, `listPushFiles()` reviews untracked candidates and `listPushChanges()` returns the
+tracked files that a Push or Release sends or keeps (`{ path, change: "modified" | "deleted" | "kept" }`). Then call
 `push({ include, message?, pullRequest? })` or `release({ include, version, notes?, pullRequest? })`.
-Tracked edits are included automatically by both actions. Release requires a strict SemVer version
+Tracked edits are included automatically by both actions. A pull-request result may carry
+`manifestWarning`: the branch is pushed, but the local manifest keeps the old version. Release requires a strict SemVer version
 higher than the current version and updates `board-manifest.json`. A Release pull request creates
 no tag; after merge, call `release()` again with the same version to tag the merged commit. A
 pull-request option pushes a branch; Persephone opens the request automatically when GitHub

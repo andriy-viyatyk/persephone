@@ -15,7 +15,12 @@ Git and ZIP catalogs of boards, tools and site extensions: listing, install, upd
 | Catalog sources (repositories) of every kind in main: `CatalogSourceService` (list, add, remove, enable, move, `requireSource`), registry, operation queue | `/src/main/catalog/catalog-source-service.ts`, `/src/main/catalog/catalog-source-registry.ts`, `/src/main/catalog/catalog-operation-queue.ts` |
 | `BoardCatalogResults`: board catalog of each source in main (refresh, last result, release lookup) with release validation and stored results | `/src/main/board-catalog/board-catalog-results.ts`, `/src/main/board-catalog/board-catalog-repository.ts`, `/src/main/board-catalog/refresh-flow.ts`, `/src/main/board-catalog/result-store.ts` |
 | Board download service (main; streamed `net.fetch` → temp file + incremental sha256, throttled `eBoardInstallProgress`, digest check) | `/src/main/board/board-download-service.ts` |
-| Toolset and site-extension checkout (per-item index, verified install, switch and rollback) | `/src/main/catalog/catalog-checkout.ts`, `/src/main/catalog/catalog-index-store.ts`, `/src/main/catalog/toolset-checkout-policy.ts` |
+| `CatalogCheckoutService` (per-item index, verified install, switch, status) and the index, pin and left-over lock rules of every kind | `/src/main/catalog/catalog-checkout.ts`, `/src/main/catalog/catalog-index-store.ts`, `/src/main/catalog/toolset-checkout-policy.ts` |
+| `materializeCheckout`: the one way an item's files change (download and dry run first, offline apply, put-back) | `/src/main/catalog/catalog-materialize.ts` |
+| Cancellable catalog changes of a window (`catalogOperations`; Cancel works until files change) | `/src/main/catalog/catalog-operations.ts` |
+| Links inside an item: path look-up through real folders only, and the refusal before a change or review | `/src/main/catalog/catalog-item-links.ts` |
+| Repository list file (unreadable entries kept and skipped) and the clone folder's marker that allows its deletion | `/src/main/catalog/catalog-source-list.ts`, `/src/main/catalog/catalog-source-folder.ts` |
+| Rules around a push: the item must still be listed, one "pushed but not linked" message, pull-request warnings | `/src/main/catalog/catalog-push-rules.ts` |
 | `CatalogInstallService`: install, update, revert, uninstall and detach transactions; follows a moved extensions folder and drops records of deleted folders | `/src/main/catalog/catalog-install-service.ts`, `/src/main/catalog/catalog-install-kinds.ts` |
 | `CatalogInstallStore`: the one install record per kind and id (`installedToolsets.json`, `installedSiteExtensions.json`) | `/src/main/catalog/catalog-install-store.ts`, `/src/shared/catalog/catalog-install.ts` |
 | Folder of a recorded catalog item (`locate`) and the check that it is safe to write or delete (`assertSafeItemRoot`) | `/src/main/catalog/catalog-item-root.ts` |
@@ -24,8 +29,12 @@ Git and ZIP catalogs of boards, tools and site extensions: listing, install, upd
 | Main-process on-demand catalog loading (per-kind manifest reads and batched release summaries; no scheduled fetch) | `/src/main/catalog/on-demand-catalog-repository.ts`, `/src/main/catalog/on-demand-catalog-service.ts` |
 | Published-boards catalog service in main: manifest fetch, cache and offline copy, versions, safe ids and screenshot URLs | `/src/main/board/published-boards-service.ts` |
 | Catalog source management (add with trust confirmation, remove with installed-board handling, enable/disable, move, refresh) | `/src/renderer/api/catalog/catalog-source-actions.ts` |
+| Progress with Cancel and translated errors of a catalog file change | `/src/renderer/api/catalog/catalog-download-progress.ts` |
+| "Remove from tools": removes a catalog toolset as an item, unregisters any other | `/src/renderer/api/catalog/toolset-removal.ts` |
 | Board install registry (`installedBoards.json`): one entry per board id, source metadata, `recordWithFiles`, stale cleanup | `/src/renderer/api/boards/board-install-registry.ts` |
 | Board ZIP install workers (`downloadZipBoard`, `installVersion`) and folder replacement (`moveFolderAside`, `replaceFolder`); callers use the version installer | `/src/renderer/api/boards/board-install.ts` |
+| Folder names of a board version swap and the repair of a cut-off swap (`recoverCutOffSwap`) | `/src/renderer/api/boards/board-swap-recovery.ts` |
+| What board Uninstall does with the folder (`boardFolderRemoval`) | `/src/shared/board/board-folder-removal.ts` |
 | Board update detection and run (`getBoardUpdate`, `listBoardUpdates`, `runBoardUpdate`) | `/src/renderer/api/boards/board-updates.ts` |
 | Board version installer: the one owner of listing, installing and switching versions, from Git release or ZIP | `/src/renderer/api/boards/board-version-install.ts` |
 | Installed-board source conflict rule (one install per id across catalog sources, with the owning source display name) | `/src/renderer/api/boards/installed-board-conflict.ts` |

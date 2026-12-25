@@ -16,19 +16,18 @@ import { catalogOperationQueue } from "../catalog/catalog-operation-queue";
 import { boardCatalogRepository } from "./board-catalog-repository";
 import { boardPublishFileReview } from "./board-publish-review";
 import { catalogBoardLocation, type CatalogBoardLocation } from "./board-location";
+import { boardIndexTarget, clearBoardCreated } from "./board-index-store";
 import { boardTreeBuilder } from "./board-tree-builder";
 import { boardRemoteUpdate, type LinkErrors } from "./board-remote-update";
 import type { RegisteredCatalogSource } from "../catalog/catalog-source-registry";
 import { createCatalogPullRequest } from "../catalog/host-pull-request";
-import { linkCatalogPublish, listCatalogPublishFiles, publishCatalog, selectCatalogPublishFiles, setCatalogGitIdentity } from "../catalog/catalog-publish";
+import { listCatalogPublishFiles, publishCatalog, selectCatalogPublishFiles, setCatalogGitIdentity } from "../catalog/catalog-publish";
 
 const MOVED_AGAIN = "The catalog branch moved again. Refresh and try publishing once more.";
-/** Shown when the push landed but the catalog link did not. publish() applies it twice (inner and outer catch), so the final message repeats the sentence; this is today's text and is kept. */
-const notLinked = (detail: string): string => `The board was pushed, but its catalog link could not be completed: ${detail} Retry with the same content to link it.`;
 const LINK_ERRORS: LinkErrors = {
-    refreshFailed: (detail) => new Error(detail ?? "Catalog refresh did not produce a successful result."),
-    boardAbsent: () => codedError(BOARD_PUBLISH_CONFLICT, "The refreshed catalog does not contain this board at its published path."),
-    treeChanged: () => codedError(BOARD_PUBLISH_CONFLICT, "The published board changed again before its local link could be installed."),
+    refreshFailed: (detail) => new Error(`The catalog could not be refreshed: ${detail ?? "no result"}.`),
+    boardAbsent: () => codedError(BOARD_PUBLISH_CONFLICT, "The catalog does not list the item at its path."),
+    treeChanged: () => codedError(BOARD_PUBLISH_CONFLICT, "The item changed on the branch after the push."),
 };
 
 export class BoardPublishService {
@@ -60,6 +59,8 @@ export class BoardPublishService {
             const pathInCatalog = this.validatePublishRequest(request, location);
             // A source that was never refreshed has no clone yet; the review below runs git in it.
             await boardCatalogRepository.preparePublishTip(request.sourceKey, source);
+            // A folder the user publishes is theirs.
+            await clearBoardCreated(boardIndexTarget(location));
             const files = await selectCatalogPublishFiles(location, request.include, "board-manifest.json", boardPublishFileReview);
             const manifest = await this.readManifest(location);
             return publishCatalog(location, source, {
@@ -72,15 +73,15 @@ export class BoardPublishService {
                 pathObstruction: (targetLocation, tip, folder) => boardTreeBuilder.pathObstruction(targetLocation as CatalogBoardLocation, tip, folder),
                 insertEntry: insertBoardCatalogEntry,
                 requireIdentity: (targetLocation) => boardTreeBuilder.requireIdentity(targetLocation as CatalogBoardLocation),
-                buildFolderTree: (targetLocation, selected) => boardTreeBuilder.buildFolderTree(targetLocation as CatalogBoardLocation, selected),
+                buildFolderTree: (targetLocation, selected, overrides, modeTree) => boardTreeBuilder.buildFolderTree(targetLocation as CatalogBoardLocation, selected, overrides, undefined, modeTree),
                 buildCommit: (targetLocation, commit) => boardTreeBuilder.buildCommit(targetLocation as CatalogBoardLocation, {
                     tip: commit.tip, boardPath: commit.path, folderTree: commit.tree, catalogText: commit.catalogText, message: commit.message,
                 }),
                 sourceBranch: (registered) => registered.branch,
                 publishBranch: (_targetLocation, registered, commit) => request.pullRequest ? boardPullRequestBranch(request.boardId, commit) : registered.branch,
                 push: (targetLocation, refspec) => boardRemoteUpdate.push(targetLocation as CatalogBoardLocation, [refspec], { movedAgain: MOVED_AGAIN }),
-                link: (targetLocation, registered, target, identical) => this.link(targetLocation as CatalogBoardLocation, registered,
-                    target.commit, target.tree, target.version, identical),
+                link: (targetLocation, registered, target) => this.link(targetLocation as CatalogBoardLocation, registered,
+                    target.commit, target.tree, target.version),
                 pullRequest: (targetLocation, registered, branch, _commit, version) => createCatalogPullRequest({
                     repositoryUrl: registered.url, gitDirectory: (targetLocation as CatalogBoardLocation).repo,
                     branch, base: registered.branch, title: `${request.boardId} ${version}`,
@@ -89,7 +90,6 @@ export class BoardPublishService {
                 sameIdAtOtherPath: (id, existingPath) => codedError(BOARD_ID_TAKEN, `Board id "${id}" is already published at "${existingPath}".`),
                 occupiedPath: (folder) => codedError(BOARD_PUBLISH_CONFLICT, `Catalog path "${folder}" is already occupied with different content.`),
                 obstructedPath: (folder, obstruction) => codedError(BOARD_PUBLISH_CONFLICT, `Catalog path "${folder}" conflicts with existing path "${obstruction}".`),
-                linkFailure: (detail) => new Error(notLinked(detail)),
                 pullRequestFailure: (branch, detail) => new Error(`The publish commit was pushed to pull-request branch ${branch}, but pull-request creation failed: ${detail}.`),
             });
         });
@@ -119,14 +119,9 @@ export class BoardPublishService {
         return parseBoardCheckoutManifest(manifestText);
     }
 
-    private async link(location: CatalogBoardLocation, source: RegisteredCatalogSource, commit: string, tree: string, version: string, identicalLink: boolean): Promise<PublishGitBoardResult> {
-        return linkCatalogPublish(identicalLink, async () => {
-            const linked = await boardRemoteUpdate.link(location, source, { branch: source.branch, commit, tree, version, expectedPath: proposeBoardCatalogPath(location.boardId) }, LINK_ERRORS);
-            return { kind: "done", ...linked, branch: source.branch, path: proposeBoardCatalogPath(location.boardId) };
-        }, (identical, detail, cause) => {
-            const prefix = identical ? "The identical published content could not be linked" : "The pushed board could not be linked";
-            return new Error(`${prefix}: ${detail} Retry with the same content to recover.`, { cause });
-        });
+    private async link(location: CatalogBoardLocation, source: RegisteredCatalogSource, commit: string, tree: string, version: string): Promise<PublishGitBoardResult> {
+        const linked = await boardRemoteUpdate.link(location, source, { branch: source.branch, commit, tree, version, expectedPath: proposeBoardCatalogPath(location.boardId) }, LINK_ERRORS);
+        return { kind: "done", ...linked, branch: source.branch, path: proposeBoardCatalogPath(location.boardId) };
     }
 }
 

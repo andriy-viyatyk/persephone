@@ -1,10 +1,11 @@
 import { api } from "../../../ipc/renderer/api";
-import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseResult } from "../../../shared/catalog/catalog-publish";
-import { CATALOG_GIT_IDENTITY_MISSING, CATALOG_RELEASE_TAG_CONFLICT } from "../../../shared/catalog/catalog-publish";
+import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseResult, CatalogReleaseReview } from "../../../shared/catalog/catalog-publish";
+import { CATALOG_ENTRY_GONE, CATALOG_GIT_IDENTITY_MISSING, CATALOG_RELEASE_TAG_CONFLICT, CATALOG_REVIEW_STALE, keepUnticked, suggestedReleaseVersion } from "../../../shared/catalog/catalog-publish";
 import { parseStrictSemVer } from "../../../shared/version-utils";
 import { errMessage } from "../../../shared/utils";
 import { isCoded } from "../../../shared/coded-error";
 import { t } from "../../../shared/i18n/t";
+import { catalogChangeErrorMessage } from "../../api/catalog/catalog-download-progress";
 import { catalogSources } from "../../api/catalog/catalog-sources";
 import { catalogKindUi } from "../../api/catalog/catalog-kind-ui";
 import { fs } from "../../api/fs";
@@ -64,7 +65,9 @@ export class CatalogPublishCoordinator {
             configureIdentityAndRetry: this.configureIdentityAndRetry,
             outcomeText: (outcome: unknown) => {
                 const result = outcome as CatalogKindPublishResult | CatalogKindReleaseResult;
-                return { kind: result.kind, text: result.kind === "done" ? t("board.publishDone")
+                const guidance = result.kind === "pull-request" && result.manifestWarning
+                    ? t("board.publishManifestNotUpdated", { detail: result.manifestWarning, version: this.state.get().version }) : undefined;
+                return { guidance, kind: result.kind, text: result.kind === "done" ? t("board.publishDone")
                     : result.kind === "refused" ? t("board.publishRefused")
                         : result.kind === "pull-request" ? t("board.publishPullRequestCreated", { branch: result.branch, detail: result.url ?? result.reason ?? "" })
                             : t("board.publishConflict", { remote: result.remote.join(", ") || t("board.none"), local: result.local.join(", ") || t("board.none") }),
@@ -74,6 +77,7 @@ export class CatalogPublishCoordinator {
     }
 
     private get ui() { return catalogKindUi[this.options.host.kind]; }
+    private errorText(error: unknown): string { return catalogChangeErrorMessage(error) ?? errMessage(error, t(this.ui.actionFailed)); }
     get kindLabel(): string { return t(this.ui.kindLabel); }
     get sourceSelectName(): string { return `catalog-publish-${this.options.host.kind}-source`; }
 
@@ -86,18 +90,18 @@ export class CatalogPublishCoordinator {
             }));
             const selected = this.options.record?.sourceKey ?? sources[0]?.key ?? "";
             this.state.update((state) => { state.sources = sources; state.sourceKey = selected; });
-            if (selected) await this.loadFiles(selected);
+            const manifestVersion = selected ? await this.loadFiles(selected) : undefined;
             if (this.options.action === "release" && this.options.record) {
-                this.state.update((state) => { state.version = nextPatch(this.options.record?.version); });
+                this.state.update((state) => { state.version = suggestedReleaseVersion(manifestVersion, this.options.record?.version); });
             }
-        } catch (error) { this.state.update((state) => { state.error = errMessage(error, t(this.ui.actionFailed)); }); }
+        } catch (error) { this.state.update((state) => { state.error = this.errorText(error); }); }
         finally { this.state.update((state) => { state.loading = false; }); }
     }
 
     async selectSource(sourceKey: string): Promise<void> {
-        this.state.update((state) => { state.sourceKey = sourceKey; state.files = []; state.selected = []; state.error = undefined; state.loading = true; });
+        this.state.update((state) => { state.sourceKey = sourceKey; state.files = []; state.changed = []; state.selected = []; state.error = undefined; state.loading = true; });
         try { await this.loadFiles(sourceKey); }
-        catch (error) { this.state.update((state) => { state.error = errMessage(error, t(this.ui.actionFailed)); }); }
+        catch (error) { this.state.update((state) => { state.error = this.errorText(error); }); }
         finally { this.state.update((state) => { state.loading = false; }); }
     }
 
@@ -144,29 +148,53 @@ export class CatalogPublishCoordinator {
             } else {
                 const record = this.options.record;
                 if (!record) throw new Error(t("tools.catalogPublishRecordUnavailable"));
-                const outcome = await host.releaseItem(record, { include: [...current.selected], version: current.version,
+                const outcome = await host.releaseItem(record, { include: [...current.selected], reviewed: [...current.changed ?? []], version: current.version,
                     pullRequest: current.pullRequest, notes: current.notes });
                 this.state.update((state) => { state.outcome = outcome; });
             }
-            await host.afterPublish();
+            await host.afterPublish((this.options.action === "release" ? this.options.record?.sourceKey : undefined) ?? current.sourceKey);
             await this.options.onChanged();
-        } catch (error) { this.state.update((state) => {
-            state.error = isCoded(error) && error.code === CATALOG_GIT_IDENTITY_MISSING
-                ? t("board.publishIdentityMissing")
-                : isCoded(error) && error.code === CATALOG_RELEASE_TAG_CONFLICT
-                    ? t("tools.catalogPublishAlreadyReleased", { version: current.version })
-                    : errMessage(error, t(this.ui.actionFailed));
-            state.identityRequired = isCoded(error) && error.code === CATALOG_GIT_IDENTITY_MISSING;
-        }); }
+        } catch (error) {
+            if (isCoded(error) && error.code === CATALOG_REVIEW_STALE) await this.reloadStaleReview(current.sourceKey);
+            else this.state.update((state) => {
+                state.error = isCoded(error) && error.code === CATALOG_GIT_IDENTITY_MISSING
+                    ? t("board.publishIdentityMissing")
+                    : isCoded(error) && error.code === CATALOG_RELEASE_TAG_CONFLICT
+                        ? t("tools.catalogPublishAlreadyReleased", { version: current.version })
+                        : isCoded(error) && error.code === CATALOG_ENTRY_GONE ? t("tools.catalogPublishEntryGone")
+                            : this.errorText(error);
+                state.identityRequired = isCoded(error) && error.code === CATALOG_GIT_IDENTITY_MISSING;
+            });
+        }
         finally { this.state.update((state) => { state.busy = false; }); }
     }
 
-    private async loadFiles(sourceKey: string): Promise<void> {
+    /** Show the current files again; what the user had unticked stays unticked. */
+    private async reloadStaleReview(sourceKey: string): Promise<void> {
+        const before = this.state.get();
+        this.state.update((state) => { state.loading = true; });
+        try {
+            await this.loadFiles(sourceKey);
+            this.state.update((state) => {
+                state.selected = keepUnticked(before, state.selected);
+                state.error = t("board.publishReviewStale");
+            });
+        } catch (error) { this.state.update((state) => { state.error = this.errorText(error); }); }
+        finally { this.state.update((state) => { state.loading = false; }); }
+    }
+
+    /** Returns the version in the manifest, "" when it has none. */
+    private async loadFiles(sourceKey: string): Promise<string> {
         const { descriptor } = this.ui;
         const record = this.options.record;
         const request: CatalogKindPublishRequest = { kind: this.options.host.kind, id: this.options.id, sourceKey, root: this.options.root,
             path: this.options.path, include: [], version: record?.version ?? "0.1.0" };
-        const files = await api.listCatalogPublishFiles(request);
+        let review: CatalogReleaseReview;
+        if (this.options.action === "release") {
+            if (!record) throw new Error(t("tools.catalogPublishRecordUnavailable"));
+            review = await api.reviewCatalogRelease({ kind: this.options.host.kind, id: this.options.id, commit: record.commit });
+        } else review = { files: await api.listCatalogPublishFiles(request), changed: [] };
+        const { files, changed } = review;
         const manifest = await fs.readFile(fpJoin(this.options.root, descriptor.manifestFile));
         let manifestVersion = "";
         try {
@@ -175,13 +203,11 @@ export class CatalogPublishCoordinator {
         } catch { /* Main validates the manifest before returning review rows. */ }
         this.state.update((state) => {
             state.files = files;
+            state.changed = changed;
             state.selected = files.filter((file) => file.included).map((file) => file.path);
             if (this.options.action === "publish" && manifestVersion) state.version = manifestVersion;
         });
+        return manifestVersion;
     }
 }
 
-function nextPatch(version?: string): string {
-    const parsed = version ? parseStrictSemVer(version) : undefined;
-    return parsed ? `${parsed.major}.${parsed.minor}.${BigInt(parsed.patch) + 1n}` : "";
-}

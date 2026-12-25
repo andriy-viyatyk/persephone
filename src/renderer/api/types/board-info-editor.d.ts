@@ -10,6 +10,8 @@ import type { BoardEditorKind } from "./common";
 export type BoardInfoMode = "install" | "properties";
 
 export interface IBoardInfoPublishFile { readonly path: string; readonly kind: "file" | "directory"; readonly included: boolean; }
+/** A tracked file that a Push or Release sends; "kept" is not on this computer and stays as published. */
+export interface IBoardInfoChangedFile { readonly path: string; readonly change: "modified" | "deleted" | "kept"; }
 export interface IBoardInfoPublishOptions { readonly sourceKey: string; readonly include: readonly string[]; readonly pullRequest?: boolean; }
 export interface IBoardInfoPushOptions { readonly include: readonly string[]; readonly message?: string; readonly pullRequest?: boolean; }
 export interface IBoardInfoReleaseOptions { readonly include: readonly string[]; readonly version: string; readonly notes?: string; readonly pullRequest?: boolean; }
@@ -17,7 +19,7 @@ export type IBoardInfoMutationResult =
     | { readonly kind: "done"; readonly commit: string; readonly treeHash: string; readonly version: string; readonly branch?: string; readonly tag?: string }
     | { readonly kind: "conflict"; readonly remote: readonly string[]; readonly local: readonly string[] }
     | { readonly kind: "refused" }
-    | { readonly kind: "pull-request"; readonly branch: string; readonly url?: string; readonly reason?: string };
+    | { readonly kind: "pull-request"; readonly branch: string; readonly url?: string; readonly reason?: string; readonly manifestWarning?: string };
 
 export type BoardInfoInstallState =
     | "available"
@@ -188,6 +190,7 @@ export interface IBoardInfoEditor {
     listPublishFiles(sourceKey: string): Promise<readonly IBoardInfoPublishFile[]>;
     publish(options: IBoardInfoPublishOptions): Promise<IBoardInfoMutationResult | undefined>;
     listPushFiles(): Promise<readonly IBoardInfoPublishFile[]>;
+    listPushChanges(): Promise<readonly IBoardInfoChangedFile[]>;
     push(options: IBoardInfoPushOptions): Promise<IBoardInfoMutationResult | undefined>;
     release(options: IBoardInfoReleaseOptions): Promise<IBoardInfoMutationResult | undefined>;
     changeInstallDir(): Promise<void>;
