@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { closePage } from "../../editors/helpers.mjs";
 import { git } from "../../helpers/git.mjs";
@@ -27,6 +27,13 @@ export function writeIn(folder, name, text) {
     const file = path.join(folder, name);
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, text);
+    return file;
+}
+
+/** Install a hook. On Linux Git ignores one that is not executable. */
+export function writeHook(repository, name, text) {
+    const file = writeIn(repository, path.join(".git", "hooks", name), text);
+    chmodSync(file, 0o755);
     return file;
 }
 

@@ -45,18 +45,28 @@ repeats the call.
 - Other shared helpers in `tests/helpers/`: `git-http.mjs` (a loopback Git server with modes for a bad line),
   `board-publish.mjs` (Board Info Publish, Push and Release steps), `linked-items.mjs` (junctions inside the fixture
   folder), `published-boards.mjs`, `catalog-items.mjs` (toolset and site-extension steps), `deny-access.mjs` (makes a write fail on Windows), `native-box.mjs` (Win32 input to native windows of
-  the test instance), `terminal-board.mjs` (opens a terminal session from a fixture board) and `share-stand-in.mjs` (a network share
-  that can go away and come back).
+  the test instance), `terminal-board.mjs` (opens a terminal session from a fixture board), `share-stand-in.mjs` (a network share
+  that can go away and come back) and `pending-call.mjs` (a call that asks a question).
 - Board fixtures go under `fixtures/boards/<module>/`, each board in its own folder. Offline provider boards go
   there too.
 - `tests/core/data-files/` covers unreadable, locked and atomically written data files of both processes. It damages
   or locks files of the isolated profile with `ctx.restartApp(whileStopped)`; its `helpers.mjs` holds the shared steps.
 
 Tests run independently and leave committed fixtures unchanged. Each test closes the pages it opens: save changed
-pages and close them with `pages.closePage`. Reset each mutable fixture at the start of a test
+pages and close them with `pages.closePage`. Close an error notice that the test provokes (`ctx.app.ui.alerts.closeAll()`):
+it stays open and covers buttons of the next tests. Reset each mutable fixture at the start of a test
 (`ctx.call('fs.write', [ctx.fixture(rel), content])`). Put files that a test creates in a per-test folder under
 `ctx.fixture()`, above all for attach runs. Never add a fixed sleep; use `ctx.waitFor`. Do not weaken an assertion
 to make a test pass; repair the application.
+
+**A call that asks a question.** While its dialog is open, the app soon answers "pending" instead of the result, so
+awaiting that reply does not wait for the work. Start the call with `startCall(ctx, member, args)` of
+`helpers/pending-call.mjs`, answer the dialog, then await the function it returned. `{ dialog: true }` is enough when
+the test waits for a visible result.
+
+**Unlike your dev app:** with `--desktop` the test window never has the focus (`document.hasFocus()` is
+false; look at `document.activeElement`). In a production build main-process scripts are off until the test sets
+`main.scripting.enabled` (`inMain` of `helpers/main-script.mjs` does).
 
 ## Test context
 
@@ -242,6 +252,9 @@ ephemeral loopback port, assert that requests went through it, and close every s
 
 Owned launches and `--open` also get `PERSEPHONE_TEST_GIT_SILENCE_MS` (10000): a catalog download that receives nothing ends after
 that limit instead of the product's 180 s. Only a test instance reads it.
+
+The app reads its default catalog repository on every catalog load. Owned launches and `--open` route its GitHub address to
+`.profile/test-default-catalog.git`, which has an empty `catalog.json`.
 
 **Git.** A test runs its own Git commands through `tests/helpers/git.mjs` (`git(args, options)`, `testGitEnv()`):
 no global or system configuration, no inherited `GIT_*` variable, a made-up author and `main` as the default branch.

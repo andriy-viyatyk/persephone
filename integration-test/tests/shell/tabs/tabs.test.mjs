@@ -334,6 +334,32 @@ export default [
         }
     }),
 
+    test("The new page list keeps the highlighted row when its data changes", async (ctx) => {
+        const popover = '[data-name="editor-categories-popover"]';
+        const press = (key) => ctx.call("window.screen.pressKey", [key], { dialog: true });
+        const list = () => ctx.call("window.screen.evaluate", [`() => {
+            const rows = Array.from(document.querySelectorAll('${popover} [data-part=row]'));
+            const active = rows.findIndex((row) => row.hasAttribute("data-active"));
+            return { count: rows.length, active, ref: rows[active]?.dataset.itemRef ?? "", focused: active >= 0 && rows[active] === document.activeElement };
+        }`], { dialog: true });
+        const profiles = await ctx.app.settings.get("browser-profiles");
+        try {
+            await ctx.call("window.screen.click", ['[data-name="page-tabs-add"] [data-name="split-caret"]'], { dialog: true });
+            await ctx.waitFor(list, ({ count }) => count > 3);
+            for (let step = 0; step < 3; step++) await press("ArrowDown");
+            const before = await ctx.waitFor(list, ({ active }) => active === 2, { timeout: 5000 });
+            // A new browser profile is a new row, as a board that loads in the background is.
+            await ctx.call("settings.set", ["browser-profiles", [...profiles, { name: "us2655", color: "Dodger Blue" }]], { dialog: true });
+            const after = await ctx.waitFor(list, ({ count }) => count === before.count + 1, { timeout: 5000 });
+            ctx.expect({ ref: after.ref, focused: after.focused }).toEqual({ ref: before.ref, focused: true });
+            await press("ArrowDown");
+            await ctx.waitFor(list, ({ active }) => active === after.active + 1, { timeout: 5000, message: "Arrow Down goes on from the kept row" });
+        } finally {
+            if ((await list()).count > 0) await press("Escape");
+            await ctx.app.settings.set("browser-profiles", profiles);
+        }
+    }),
+
     test("a sideways swipe scrolls the tab strip", async (ctx) => {
         const owned = new Set();
         try {

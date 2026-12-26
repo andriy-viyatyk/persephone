@@ -71,7 +71,7 @@ export default [
             await ctx.app.settings.set("script-library.path", folder);
             await ctx.app.settings.set("script-library.path", "");
             await ctx.app.window.menuBar.open("script-library");
-            await ctx.app.window.screen.click('[data-name="menu-bar-content"] [data-name="script-library-setup"]');
+            await ctx.call("window.screen.click", ['[data-name="menu-bar-content"] [data-name="script-library-setup"]'], { dialog: true });
             await waitForDialog(ctx, "dialogs[0].buttons", (buttons) => buttons?.includes("Link"), { timeout: 5000 });
             await type(ctx, '[data-name="library-setup-folder"] input', `${folder}/file.txt/library`);
             await ctx.call("window.screen.click", ['[data-name="library-setup-link"]'], { dialog: true });
@@ -114,7 +114,7 @@ export default [
             await ctx.app.fs.write(`${folder}/file.txt`, "a file, not a folder\n");
             await ctx.app.settings.set("script-library.path", "");
             await ctx.app.window.menuBar.open("script-library");
-            await ctx.app.window.screen.click('[data-name="menu-bar-content"] [data-name="script-library-setup"]');
+            await ctx.call("window.screen.click", ['[data-name="menu-bar-content"] [data-name="script-library-setup"]'], { dialog: true });
             await waitForDialog(ctx, "dialogs[0].buttons", (buttons) => buttons?.includes("Link"), { timeout: 5000 });
             await ctx.call("window.screen.click", ['[data-name="library-setup-copy-examples"]'], { dialog: true });
             await link(`${folder}/bad|name`);

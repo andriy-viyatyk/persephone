@@ -11,6 +11,7 @@ const RUN_TIMEOUT_MS = 120_000;
 
 // The app under the nested run dies from inside: the script kills only its own ancestor, the nested main process.
 // On Linux a renderer's parent is a zygote, so climb to the first ancestor that is not a Chromium child process.
+// SIGKILL, because the default signal is a request there: the app answers the call and then quits in order.
 export const KILL_OWN_APP = `
 if (process.type !== "renderer") throw new Error("expected to run in the renderer");
 const fs = require("fs");
@@ -20,7 +21,7 @@ if (process.platform === "linux") {
         pid = Number(fs.readFileSync("/proc/" + pid + "/stat", "utf8").replace(/^.*\\) /s, "").split(" ")[1]);
     }
 }
-process.kill(pid);
+process.kill(pid, "SIGKILL");
 `;
 
 /**

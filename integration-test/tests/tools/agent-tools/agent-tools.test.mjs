@@ -4,6 +4,7 @@ import { test } from "../../../lib/context.mjs";
 import { closePage } from "../../editors/helpers.mjs";
 import { confirmedCall, createLocalToolset, dataPath } from "../../helpers/catalog-items.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
+import { startCall } from "../../helpers/pending-call.mjs";
 import { answeredCall, closeSecondWindow, holdManifest, holdScript, openSecondWindow, processGone, startedPid, waitStarted } from "../helpers.mjs";
 import { removeFixtureDirectory } from "../../helpers/cleanup.mjs";
 import { closePendingDialog as cancelPendingDialog } from "../../helpers/shell-helpers.mjs";
@@ -94,8 +95,7 @@ process.exitCode = 7;
 `;
 
 async function registerToolset(ctx, name, folder) {
-    const pending = await ctx.call("tools.createToolset", [name, folder], { dialog: true });
-    ctx.expect(pending.pending).toBe(true);
+    const registered = startCall(ctx, "tools.createToolset", [name, folder]);
     const title = await ctx.waitFor(
         (activeContext) => activeContext.call("dialogs[0].title", [], { dialog: true }).catch(() => ""),
         (value) => value === "Register this toolset?",
@@ -106,6 +106,7 @@ async function registerToolset(ctx, name, folder) {
     ctx.expect(await ctx.call("dialogs[0].toolsetRoot", [], { dialog: true })).toBe(expectedRoot);
     ctx.expect(await ctx.call("dialogs[0].buttons", [], { dialog: true })).toEqual(["Cancel", "Register toolset"]);
     await ctx.call("dialogs[0].click", ["Register toolset"], { dialog: true });
+    await registered();
     return expectedRoot;
 }
 

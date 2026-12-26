@@ -24,6 +24,10 @@ import "./EditorCategoriesPopoverView.css";
 const MIN_WIDTH = 280;
 const MIN_HEIGHT = 200;
 
+/** The same item in the same category; an item can be listed in more than one. */
+const sameRow = (left: HTMLElement, right: HTMLElement): boolean => left.dataset.itemRef === right.dataset.itemRef
+    && left.dataset.categoryId === right.dataset.categoryId;
+
 export interface EditorCategoriesPopoverProps { host: HTMLElement; onClose: () => void }
 
 export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPopoverProps> {
@@ -38,6 +42,7 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
     public constructor(props: EditorCategoriesPopoverProps) {
         super(props, props.host as HTMLDivElement);
         this.root.dataset.name = "editor-categories-popover";
+        this.root.dataset.keepsKeyboard = ""; // see `isFocusInKeyboardPopover`
         this.root.setAttribute("aria-label", t("shell.editorCategoryPopoverLabel"));
     }
 
@@ -63,11 +68,10 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
         this.listen(this.root, "keydown", this.onKeyDown);
         this.root.append(this.header, this.resizeHandle);
         this.own(boardRegistry.subscribeMembership(this.refreshBoards));
-        this.own(boardIdentity.onChanged(() => this.renderList()));
+        this.own(boardIdentity.onChanged(() => this.refreshList()));
         const settingsKeys = ["editor-categories", "browser-profiles"] as const satisfies readonly AppSettingsKey[];
-        for (const key of settingsKeys) this.own(settings.watch(key, () => this.renderList()));
+        for (const key of settingsKeys) this.own(settings.watch(key, () => this.refreshList()));
         this.refreshBoards();
-        this.renderList();
         queueMicrotask(() => filterView.inputElement.focus());
     }
 
@@ -145,8 +149,22 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
     /** Every trusted board is eligible, whatever file types it declares. */
     private readonly refreshBoards = (): void => {
         this.eligibleBoards = boardRegistry.roots("trusted");
-        this.renderList();
+        this.refreshList();
     };
+
+    /** The data changed while the list is open: the highlighted row stays, and so does the keyboard in the list. */
+    private refreshList(): void {
+        const rows = this.rows();
+        const focused = rows.find((row) => row === document.activeElement);
+        const kept = focused ?? rows[this.activeIndex];
+        const highlighted = this.activeIndex >= 0;
+        this.renderList();
+        if (!kept) return;
+        const current = this.rows();
+        const same = current.findIndex((row) => sameRow(row, kept));
+        if (highlighted) this.setActiveRow(same >= 0 ? same : highlightAfterQuery(current.length, () => false));
+        if (focused) (current[same] ?? this.filterView?.inputElement)?.focus();
+    }
 
     private renderList(): void {
         this.activeIndex = -1; // the rows are new
@@ -200,8 +218,8 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
             onDrop: () => {},
             onActivate: (row) => {
                 const item = allRows.find((candidate) => candidate.ref === row.ref);
+                this.props.onClose(); // first: the new page takes the keyboard
                 item?.create();
-                this.props.onClose();
             },
             rowDataName: "editor-category-popover-item",
         });

@@ -130,7 +130,8 @@ export default [
             await waitForModifiedSide(ctx, locked.slice(0, 20));
 
             const screen = ctx.app.window.screen;
-            await screen.click(`${MODIFIED_SIDE} .view-lines`);
+            // The locked text is one long line that can be scrolled sideways: click the part of it that shows.
+            await screen.click(`${MODIFIED_SIDE} .editor-scrollable`, { position: { x: 60, y: 8 } });
             await screen.pressKey("Control+Home");
             await screen.pressKey("x");
             await screen.pressKey("Control+z");

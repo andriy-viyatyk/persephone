@@ -2,6 +2,7 @@ import path from "node:path";
 import { HTTP_FIXTURE_URL } from "../../../../lib/config.mjs";
 import { test } from "../../../../lib/context.mjs";
 import { closeBoardPage, openBoardPage, trustFixtureBoard, untrustBoard, waitForBoardDialog } from "../../../helpers/boards.mjs";
+import { startCall } from "../../../helpers/pending-call.mjs";
 
 const CATALOG_BASE = `${HTTP_FIXTURE_URL}/boards-catalog`;
 const VERSIONED_ID = "us2095-versioned";
@@ -163,14 +164,12 @@ export default [
 
     test("installs through Board Info and exposes its published versions and screenshot", async (ctx) => {
         const dir = ctx.fixture("boards/catalog-work/board-info-install");
-        let install;
         let infoPageId;
         let boardPageId;
         let root;
         try {
             await refreshCatalog(ctx);
-            install = ctx.app.boards.installPublished(VERSIONED_ID, { dir });
-            install.then(undefined, () => {});
+            const installed = startCall(ctx, "boards.installPublished", [VERSIONED_ID, { dir }]);
             const pageIdFound = await ctx.waitFor(
                 async (active) => {
                     const pages = await active.app.pages.all;
@@ -208,7 +207,8 @@ export default [
             await ctx.call("window.screen.click", ['[data-name="board-info-register"]'], { dialog: true });
             await waitForBoardDialog(ctx, "Trust this board?");
             await ctx.call("dialogs[0].click", ["Trust Board"], { dialog: true });
-            root = await install;
+            root = await installed();
+            ctx.expect(root).toBe(path.join(dir, VERSIONED_ID));
             await ctx.waitFor(
                 `pages[${JSON.stringify(infoPageId)}].editor.versionsState`,
                 (state) => state === "idle",

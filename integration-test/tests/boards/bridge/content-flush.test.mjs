@@ -4,6 +4,7 @@ import { test } from "../../../lib/context.mjs";
 import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { inMain } from "../../helpers/main-script.mjs";
 import { bestEffort } from "../../helpers/cleanup.mjs";
+import { startCall } from "../../helpers/pending-call.mjs";
 
 const BOARD = "flush/delay-board";
 const DOC = "boards/flush/doc.us2554";
@@ -118,11 +119,10 @@ export default [
     test("flush: Reload asks before the frame goes", async (ctx) => {
         await withDocument(ctx, async ({ id, boxText, type }) => {
             await type();
-            const reload = ctx.call(pagePath(id, "editor.reload"), [], DIALOG).catch((error) => error);
+            const reloaded = startCall(ctx, pagePath(id, "editor.reload"));
             await dialogButtons(ctx);
             await answer(ctx, "Don't Save");
-            await reload;
-            await ctx.waitFor(pagePath(id, "editor.frameReady"), (value) => value === true, { timeout: 15000 });
+            ctx.expect(JSON.parse(await reloaded()).frameReady).toBe(true);
             await ctx.waitFor(boxText, (value) => value === EDIT, { timeout: 10000 });
         });
     }),

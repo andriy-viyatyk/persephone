@@ -1,10 +1,10 @@
-import fs from "node:fs";
 import path from "node:path";
 import type { FSWatcher } from "node:fs";
 import { errMessage } from "../../shared/utils";
 import { isPathInside } from "../core/utils";
 import type { PathWatchBatch, PathWatchChange, PathWatchOwner } from "../../ipc/api-types";
 import { isWindows } from "../../shared/platform";
+import { originalFs } from "./original-fs";
 import { PathWatchRecovery, type RecoveryOutcome } from "./path-watch-recovery";
 import {
     assertLocalPath, assertWatchTarget, canonicalPath, isMissingPathError, isSymbolicLink, pathKey, probePath,
@@ -171,7 +171,9 @@ function openWatcher(rootPath: string, recursive: boolean): WatcherRecord {
 
 function openWatcherHandle(record: WatcherRecord): void {
     if (record.watcher || record.suspensionOwners.size > 0 || watchers.get(record.id) !== record) return;
-    const watcher = fs.watch(record.root, record.recursive ? { recursive: true } : {}, (eventType, filename) => {
+    // Unpatched: on Linux Node walks a watched tree itself, and an `.asar` that is not an archive made that walk throw
+    // in main, outside any handler.
+    const watcher = originalFs.watch(record.root, record.recursive ? { recursive: true } : {}, (eventType, filename) => {
         if (watchers.get(record.id) === record && record.watcher === watcher) {
             report(handleRawEvent(record, eventType, filename === null ? null : filename.toString()));
         }

@@ -77,12 +77,13 @@ function downloadTempDirectory(): string {
     return path.join(app.getPath("temp"), TEMP_DOWNLOAD_FOLDER + (profile ? `-${profile}` : ""));
 }
 
-/** The text a failed save shows. A refused write is said in plain words, without the temp path. */
+/** The text a failed save shows: a refused write in plain words, any other system error without its paths (one is the temp file). */
 function saveFailureMessage(error: unknown): string {
     const code = (error as NodeJS.ErrnoException).code;
     return "Failed to save download: " + (code === "EPERM" || code === "EACCES" || code === "EBUSY"
         ? "the file is read-only or open in another program, or the folder does not allow writing."
-        : errMessage(error));
+        : code === "EISDIR" ? "a folder with this name is in the way."
+        : errMessage(error).replace(/, \w+ '.*$/s, ""));
 }
 
 function sendToRenderer<K extends keyof EventApi>(contents: WebContents | undefined, endpoint: K, data: EventPayload<K>): void {

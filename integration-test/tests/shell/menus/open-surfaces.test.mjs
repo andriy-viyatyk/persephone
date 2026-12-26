@@ -72,6 +72,8 @@ async function sendKeys(ctx, events) {
         for (const event of ${JSON.stringify(events)}) entry.window.window.webContents.sendInputEvent(event);
         return true;
     })()`;
+    // On by default only in dev builds; the profile is reset for every module.
+    await ctx.call("settings.set", ["main.scripting.enabled", true], { dialog: true });
     const result = await ctx.call("main.script.execute", [script], { dialog: true });
     ctx.expect(result.isError).toBe(false);
     await pause(ctx, 200);

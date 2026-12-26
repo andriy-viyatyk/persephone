@@ -213,6 +213,8 @@ export default [
                 }).toEqual({ hits: "", newPages: 0, told: true });
             }));
         } finally {
+            // An error notice stays until it is closed, and covers the buttons of the next tests.
+            await ctx.app.ui.alerts.closeAll();
             await server.close();
         }
     }, { requires: ["launch"] }),

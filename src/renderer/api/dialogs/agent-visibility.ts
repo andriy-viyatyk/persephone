@@ -7,8 +7,11 @@
 import { EditorId } from "../../../shared/editor-ids";
 import { pageSourceSession, type ISourcePage } from "../pages/page-source-session";
 
-/** Who raised a dialog, menu or toast: a page (or a value captured from it), an agent's own script, or nobody. */
-export type DialogRaiser = ISourcePage | "agent-script" | null | undefined;
+/**
+ * Who raised a dialog, menu or toast: a page (or a value captured from it), an agent's own script, the app itself
+ * about its own files (no page content, and maybe before the pages exist), or nobody.
+ */
+export type DialogRaiser = ISourcePage | "agent-script" | "app" | null | undefined;
 
 let frontPages: (() => readonly ISourcePage[]) | undefined;
 
@@ -21,7 +24,7 @@ export function isPrivateToUser(page: ISourcePage): boolean {
 }
 
 export function isHiddenFromAgents(raiser: DialogRaiser): boolean {
-    if (raiser === "agent-script") return false;
+    if (raiser === "agent-script" || raiser === "app") return false;
     if (raiser) return isPrivateToUser(raiser);
     // Unknown raiser: the page in front decides, and without a provider the thing stays private.
     return frontPages ? frontPages().some(isPrivateToUser) : true;

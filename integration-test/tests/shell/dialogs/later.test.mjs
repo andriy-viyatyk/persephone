@@ -43,7 +43,7 @@ export default [
             await ctx.app.settings.set("script-library.path", ctx.fixture("us-2036/library-precondition"));
             await ctx.app.settings.set("script-library.path", "");
             await ctx.app.window.menuBar.open("script-library");
-            await ctx.app.window.screen.click('[data-name="menu-bar-content"] [data-name="script-library-setup"]');
+            await ctx.call("window.screen.click", ['[data-name="menu-bar-content"] [data-name="script-library-setup"]'], { dialog: true });
             await waitForDialog(ctx, "dialogs[0].buttons", (buttons) => buttons.includes("Link"));
             ctx.expect(await ctx.callText("dialogs[0].folderPath", undefined, { dialog: true })).toBe("");
             ctx.expect(await ctx.call("dialogs[0].copyExamples", undefined, { dialog: true })).toBe(true);

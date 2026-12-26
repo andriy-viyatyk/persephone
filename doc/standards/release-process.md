@@ -48,17 +48,22 @@ When the user says **"let's publish new build"** (or similar), follow the steps 
    run the full suite now, or release without it. Never start the run without the user's word. After a full
    run, update the record.
 
-   The command is `npm run test:ui -- --workers 2 --with virtual-desktop,git,mneme --desktop 2`. No full run with two workers has been
-   timed yet; the estimate is 85 to 100 minutes for about 1,770 tests (2026-12-25), against almost 3 hours with one worker. In the first such run
-   look at failures that a run of the test alone does not show, at the list "Waits that ran to their limit in passed tests" in `latest.md`, and at
-   modules over about 10 minutes. Keep Windows unlocked for all of it: a locked session cannot open the
-   clipboard, so copy and paste tests fail, and tests that need a visible window are skipped. With `--desktop 2` the
-   user can keep working; run the skipped `desktop` tests on the main desktop afterwards.
+   The command is `npm run test:ui -- --prod --workers 2 --with virtual-desktop,git,mneme --desktop 2`. It takes about
+   90 minutes for 1,780 tests; the catalog modules are the longest. `--prod` tests one frozen build, so fixes can be
+   written meanwhile, but it needs `npm start` stopped. Look at failures that a run of the test alone does not show and
+   at the list "Waits that ran to their limit in passed tests" in `latest.md`. Keep Windows unlocked for all of it: a
+   locked session cannot open the clipboard, so copy and paste tests fail, and tests that need a visible window are
+   skipped. With `--desktop 2` the user can keep working; run the skipped `desktop` tests on the main desktop afterwards.
 
-   **Last full UI test run:** 2026-12-23, prod build, code of commit `403a2a86b` plus most fixes of `11a83158d` (US-2535)
-   (`--with virtual-desktop,git,mneme --desktop 2`, Windows locked): 1124 passed, 27 failed, 25 skipped. All 27 passed in
-   targeted runs after the last fixes and with Windows unlocked, and the 21 skipped tests that need a visible window
-   passed on the main desktop (dev build of `11a83158d`). Not run: 4 tests that need Tor or Linux.
+   **Last full UI test run:** 2026-12-25, prod build of commit `e61b163b2` (US-2655): 1766 passed, 16 failed,
+   26 skipped. All 16, and 5 that failed in later runs, passed with the fixes of US-2655 in runs of their modules.
+   The 21 skipped `desktop` tests passed on the main desktop (dev build with those fixes). Not run: 2 tests that need
+   Tor.
+
+   **Last full run on Ubuntu** (`persephone-vm`, `--with git,mneme`): 2026-12-26, prod build of `e61b163b2` with the
+   first fixes of US-2655: 1541 passed, 93 failed, 179 skipped. All passed with the later fixes in runs of their modules.
+   Run it before a release too: it finds what Windows hides
+   ([how](../linux-development.md#ubuntu-vm-desktop-checks)).
 
 1. **Check for uncommitted changes** on the working branch.
    - If there are any, stage and commit them with an appropriate message.

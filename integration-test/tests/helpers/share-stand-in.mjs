@@ -218,10 +218,15 @@ export async function withShareStandIn(ctx, body, { mapped = {}, cleanUp } = {})
                 ];
             },
             forget,
-            /** Every mapped name stops answering (`true`) or answers again (`false`). */
+            /**
+             * Every mapped name stops answering (`true`) or answers again (`false`). Main tells the windows that a share
+             * is back, so it is the last one that sees it again: a window must not read a share that is still away for it.
+             */
             async setAway(value) {
-                await inMain(ctx, `globalThis.__us2596.setAway(${JSON.stringify(value)}); return true;`);
-                await inWindows(ctx, `globalThis.__us2596.setAway(${JSON.stringify(value)}); true`);
+                const set = `globalThis.__us2596.setAway(${JSON.stringify(value)});`;
+                if (!value) await inWindows(ctx, `${set} true`);
+                await inMain(ctx, `${set} return true;`);
+                if (value) await inWindows(ctx, `${set} true`);
             },
             /** The folder or file that the next file dialogs answer with. */
             answerDialog: (value) => inMain(ctx, `globalThis.__us2596.dialogResult = ${JSON.stringify(value)}; return true;`),

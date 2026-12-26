@@ -229,13 +229,21 @@ written; the doc carries the research notes.
 
 ## Architecture Improvements
 
+### Cache clean-up of a closed page reaches the new page with the same id
+
+`mcp-ui-log` and `mcp-server-log` have fixed page ids. When the page is closed and opened again at once,
+`editorCache.deleteFiles(id)` of the old page can delete the draft, or its temporary file, that `EditorDraftStore` of the
+new page is writing: "Unsaved changes of MCP Log.log.jsonl could not be written to disk: ENOENT … rename". The write is
+tried again after 5 seconds. Seen once on 2026-12-26 (US-2655), where the message covered the button of the test "Log
+View button dialog records the selected button". The clean-up has to belong to the page instance, not to the id; the
+rules for "session only" pages and queued writes must stay.
+
 ### Follow-ups from EPIC-287 (a shorter UI test run)
 
 - [ ] **Fewer Git commands for one Publish or Release click** (see "One Publish or Release click" under EPIC-282) is also the largest saving left in the UI suite: the catalog modules take about half of its test time, and
   almost all of that is Git.
 - [ ] **After a junction was made under an open Explorer, the first `expand` showed an expanded row without content and without an error;** collapse and expand again showed it. Seen while a test was written, not
   investigated. (US-2651)
-- [ ] **`US-2622 The filter of the new page list highlights the first match` failed once** (Arrow Down without effect) in a run with two workers, and passed in 360 repetitions. Look at it when it fails again. (US-2652)
 - [ ] **With `--workers`, a test app that starts can take the focus** from the app of another worker on the main desktop. No test failed for it so far; `--desktop 2` avoids it. (US-2649)
 - [ ] **The files that run alone** (`alone`, about 25) run one after another. A file with one clipboard test keeps all of its tests there; `sidebar/explorer` and `editors/folder` are the largest. (US-2649)
 

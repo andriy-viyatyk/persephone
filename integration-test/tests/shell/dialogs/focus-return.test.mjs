@@ -48,9 +48,14 @@ export default [
             pageId = browser.pageId;
             const moreButton = `[data-name="page-slot"][data-page-id=${JSON.stringify(pageId)}] [data-name="browser-toolbar-content"] [data-name="toolbar-more"]`;
             // The keyboard way: with the mouse, Escape returns to where the press came from.
-            await dom(ctx, `() => { document.querySelector(${JSON.stringify(moreButton)}).focus(); return true; }`);
-            await press(ctx, "Enter");
-            await waitForMenuFocus(ctx);
+            // A new browser page can still move the focus to its address field, so try until the menu has it.
+            await ctx.waitFor(async () => {
+                const { menus, inMenu } = await focusState(ctx);
+                if (menus) return inMenu;
+                await dom(ctx, `() => { document.querySelector(${JSON.stringify(moreButton)}).focus(); return true; }`);
+                await press(ctx, "Enter");
+                return false;
+            }, Boolean, { timeout: 5000, message: "focus in the menu" });
             await press(ctx, "Escape");
             await waitForNoMenu(ctx);
             await waitForFocus(ctx, (state) => state.inMoreButton, "focus back on the page menu button");

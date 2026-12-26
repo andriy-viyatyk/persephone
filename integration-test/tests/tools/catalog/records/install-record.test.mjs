@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../../lib/context.mjs";
+import { isWindows } from "../../../../../src/shared/platform.ts";
 import { addSourceThroughSettings, createRemote, git, removeFixture, removeSourceThroughSettings, repoPathFor } from "../../../helpers/git-catalog.mjs";
 import { closePublishDialog, confirmedCall, createLocalToolset, dataPath, installedPins, publishItem, pushToRemote,
     readRecords, registerToolset, releaseItem, setTestGitIdentity, toolsetCatalog, toolsetFiles, toolsetManifest, waitRecord,
@@ -324,8 +325,9 @@ export default [
             const refused = await hubOutcome(ctx, async () => await version() === "1.1.0");
             ctx.expect(await readFile(path.join(outside, "a.js"), "utf8")).toBe(original);
             ctx.expect(await readFile(path.join(outside, "mine.txt"), "utf8")).toBe("the user's own file");
-            ctx.expect(refused.toast).toContain("lib");
-            ctx.expect(refused.toast).toContain("is a link");
+            // Git for Windows follows the junction. Elsewhere Git itself sees that the folder was replaced.
+            ctx.expect(refused.toast).toContain(isWindows ? "is a link" : "local changes");
+            if (isWindows) ctx.expect(refused.toast).toContain("lib");
             ctx.expect(await version()).toBe("1.0.0");
 
             removeJunction(lib);

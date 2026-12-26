@@ -4,6 +4,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import JSZip from "jszip";
+import { isWindows } from "../../../../src/shared/platform.ts";
 import { test } from "../../../lib/context.mjs";
 import { makePng } from "../../editors/helpers.mjs";
 import { closePagesCreatedSince } from "../../helpers/shell-helpers.mjs";
@@ -19,15 +20,17 @@ const uncUrl = (local) => `file://${HOST}/${local[0]}$/${segments(local)}`;
 /** A fresh folder of this test on the system drive; its pages are closed and the recent list is put back. */
 async function withCase(ctx, name, body) {
     const base = path.resolve(ctx.fixture(`us-2568/${name}`));
-    ctx.expect(base.slice(0, 3).toUpperCase()).toBe("C:\\");
+    if (isWindows) ctx.expect(base.slice(0, 3).toUpperCase()).toBe("C:\\");
     const known = new Set((await ctx.app.pages.all).map((item) => item.id));
     await ctx.app.recent.load();
     const recent = await ctx.app.recent.files;
     await rm(base, { recursive: true, force: true });
     await mkdir(base, { recursive: true });
-    // A machine without the share fails here rather than passing a test that reads nothing.
-    await writeFile(path.join(base, "share.txt"), "share");
-    ctx.expect(await readFile(uncPath(path.join(base, "share.txt")), "utf8")).toBe("share");
+    if (isWindows) {
+        // A machine without the share fails here rather than passing a test that reads nothing.
+        await writeFile(path.join(base, "share.txt"), "share");
+        ctx.expect(await readFile(uncPath(path.join(base, "share.txt")), "utf8")).toBe("share");
+    }
     try {
         await body(base, known);
     } finally {

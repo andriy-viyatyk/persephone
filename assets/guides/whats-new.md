@@ -72,7 +72,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Dialogs work from the keyboard.** A dialog takes focus when it opens, confirmations start on **Cancel** or **No** (unsaved changes on **Save**), Enter on **Cancel** cancels, app shortcuts wait until the dialog closes, and dialogs that had empty titles now show them. Scripts can choose the focused button with `defaultButton` in `app.ui.confirm`, and retry or drop a failed download with `app.downloads.saveAgain` and `discardDownload`.
 - **Focus returns after menus and dialogs,** to where you were typing, and Escape keeps working in a dialog after an action in it fails.
 - **A tab drops onto another window where the windows overlap,** and board and browser-session windows with many tabs show both scroll buttons.
-- **Menus and lists give the keyboard back.** Closing a menu, popup, dropdown or the Menu Bar returns the caret to where you were typing, a second click on the button closes what it opened, and one `Escape` closes one thing, innermost first.
+- **Menus and lists give the keyboard back.** Closing a menu, popup, dropdown or the Menu Bar returns the caret to where you were typing, a second click on the button closes what it opened, one `Escape` closes one thing, innermost first, and the new page list keeps the highlighted row while its items load.
 - **Dropdown, tag and category lists open when you ask:** by click, typing or the arrow keys (dropdowns also by `Enter` or `Space`), no longer by `Tab`.
 - **More works from the keyboard.** `Space` toggles checkboxes, buttons show where the keyboard is, and `Arrow Right` / `Arrow Left` open and close submenus.
 - **Long dialogs scroll** and keep their title and buttons, and **Cancel** works while a rename or new file is running.
@@ -86,6 +86,12 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **The window close button's × is easy to see on hover.** It is now white on red in every theme, like Windows' own title bar; it used to be gray and faded into the red.
 - **Moving a tab to another window keeps its latest changes.** Unsaved text or image annotations made just before the move could be missing in the new window.
 - **Boards can capture computer audio on Linux under Wayland.** The capture used to fail to start. It still needs at least one Persephone window that is shown, not minimized or hidden in the tray.
+- **A damaged archive no longer closes the window on Linux.** An error inside a WebAssembly program, such as the archive reader or a board's library, ended the whole window. It is now reported like any other error.
+- **An open folder with an unusual `.asar` file no longer freezes the app on Linux.** A file with this ending that is not a real archive stopped Persephone as soon as it appeared in a watched folder.
+- **A page that follows a moved file shows its current text,** also when another program changed the file right after the move.
+- **A page you just switched to no longer takes the keyboard from the open new page list,** so what you type stays in its filter.
+- **No error message for a missing file icon.** On Linux, a file type without a system icon could show "Failed to get file icon". The default icon is used.
+- **A failed download names the reason only.** The message no longer shows the path of a temporary file, and says when a folder with that name is in the way.
 - **Boards record again after a quick cancel.** Starting a capture right after cancelling one that was still opening could leave it silent, with no error.
 - **Pages opened from Incognito or Tor pages are not saved.** Source, images, links and other pages taken out of a private page now last only until Persephone closes.
 - **Agents can't see private pages in the network log.** Incognito and Tor requests are no longer listed there.

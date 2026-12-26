@@ -28,6 +28,18 @@ export default [
         ctx.expect(snapshot).toContain('textbox "Editor content"');
     }, { requires: ["launch"] }),
 
+    test("a WebAssembly read outside its memory is an error, not the end of the window", async (ctx) => {
+        // A module with one page of memory and `f(address)`, which reads a byte there.
+        ctx.expect(await ctx.app.window.screen.evaluate(`() => {
+            const code = new Uint8Array([
+                0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 6, 1, 0x60, 1, 0x7f, 1, 0x7f, 3, 2, 1, 0, 5, 3, 1, 0, 1,
+                7, 5, 1, 1, 0x66, 0, 0, 0x0a, 9, 1, 7, 0, 0x20, 0, 0x2d, 0, 0, 0x0b,
+            ]);
+            const { f } = new WebAssembly.Instance(new WebAssembly.Module(code)).exports;
+            try { return "read " + f(0x7ffffff0); } catch (error) { return error.name; }
+        }`)).toBe("RuntimeError");
+    }),
+
     test("second launch with a file opens it in the existing window", async (ctx) => {
         const filePath = ctx.fixture("us-2028/second-instance/file.txt");
         await ctx.app.fs.write(filePath, "Opened by the second launch.\n");

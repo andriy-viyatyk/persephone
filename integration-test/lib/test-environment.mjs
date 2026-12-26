@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { isLinux } from "../../src/shared/platform.ts";
@@ -10,6 +10,8 @@ import { fixtureCertificateFingerprint } from "./http-fixtures.mjs";
 // environment. Owned runs and `--open` use the same functions.
 
 const TEST_GIT_CONFIG_GLOBAL_ENV = "PERSEPHONE_TEST_GIT_CONFIG_GLOBAL";
+/** `DEFAULT_CATALOG_SOURCE` of `src/shared/catalog/catalog-source.ts`. */
+const DEFAULT_CATALOG_URL = "https://github.com/andriy-viyatyk/persephone-boards";
 
 async function writeTestAudioCaptureWav(profilePath) {
     const sampleRate = 48000;
@@ -47,6 +49,20 @@ async function writeTestAudioCaptureWav(profilePath) {
     return filePath;
 }
 
+/** A bare repository that offers no boards and, like the real one, has no toolset and site extension catalog. */
+async function writeDefaultCatalog(profilePath) {
+    const bare = path.join(profilePath, "test-default-catalog.git");
+    const env = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
+    const git = (args, input) => execFileSync("git", args, { env, input, stdio: ["pipe", "ignore", "ignore"] });
+    git(["init", "--bare", "--template=", "--initial-branch=main", bare]);
+    await appendFile(path.join(bare, "config"), "[uploadpack]\n\tallowFilter = true\n\tallowAnySHA1InWant = true\n", "utf8");
+    const data = (text) => `data ${Buffer.byteLength(text)}\n${text}\n`;
+    git(["--git-dir", bare, "fast-import", "--quiet"], "commit refs/heads/main\n"
+        + `committer Persephone UI Test <uitest@example.invalid> 1700000000 +0000\n${data("default catalog")}`
+        + `M 100644 inline catalog.json\n${data(JSON.stringify({ schemaVersion: 1, boards: [] }))}`);
+    return bare;
+}
+
 async function prepareTestGitConfig(profilePath) {
     const configPath = path.join(profilePath, "test-gitconfig");
     const fixtureDirectory = path.resolve(profilePath, "git-catalogs");
@@ -57,6 +73,8 @@ async function prepareTestGitConfig(profilePath) {
     const fixtureUrl = pathToFileURL(`${fixtureDirectory}${path.sep}`).href;
     const setUrl = (key, value) => execFileSync("git", ["config", "--file", configPath, "--add", key, value], { stdio: "ignore" });
     setUrl(`url.${fixtureUrl}.insteadOf`, "https://catalog.test/");
+    // The app reads its default repository on every catalog load: a local stand-in, not GitHub.
+    setUrl(`url.${pathToFileURL(await writeDefaultCatalog(profilePath)).href}.insteadOf`, DEFAULT_CATALOG_URL);
     // Safety net (2026-12-12): a test once published boards to the real default catalog on GitHub with the user's
     // stored credentials. A test app may push only to the local fixtures: pushInsteadOf takes the longest matching
     // prefix, so catalog.test pushes keep the fixture route and every other remote push goes to a path that does not

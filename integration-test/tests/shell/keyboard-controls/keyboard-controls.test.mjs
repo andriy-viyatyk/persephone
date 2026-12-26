@@ -63,7 +63,8 @@ async function withSetupDialog(ctx, body) {
         await closePendingDialog(ctx);
         await ctx.app.settings.set("script-library.path", "");
         await ctx.app.window.menuBar.open("script-library");
-        await ctx.app.window.screen.click('[data-name="menu-bar-content"] [data-name="script-library-setup"]');
+        // The dialog can open before the click has answered.
+        await ctx.call("window.screen.click", ['[data-name="menu-bar-content"] [data-name="script-library-setup"]'], { dialog: true });
         await waitForDialog(ctx, "dialogs[0].buttons", (buttons) => buttons?.includes("Link"), { timeout: 5000 });
         await waitDom(ctx, `() => Boolean(document.activeElement?.closest('[data-name="library-setup-folder"]'))`);
         await body();

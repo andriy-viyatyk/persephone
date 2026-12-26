@@ -50,6 +50,7 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | Main-to-renderer RPC request lifecycle (readiness, pending requests, cancellation, timeout selection, renderer lifetime) | `/src/main/ipc/renderer-rpc.ts` |
 | Ordered main-process service startup table, required rows and the disposer list | `/src/main/app/main-services.ts` |
 | Main-process lifecycle composition root (setup/ready boundaries, Electron listeners, failed start) | `/src/main/app/main-setup.ts` |
+| WebAssembly memory errors on Linux: V8 checks the bounds itself, because Electron passes the memory fault on only while `crashReporter` runs | `/src/main/os/linux-wasm-bounds.ts` |
 | One-shot app media grants and frame-bound hidden audio-window grants | `/src/main/media/media-grants.ts` |
 | Mneme knowledge-base sidecar in main (`mneme.exe` on the shared `SidecarProcess` lifecycle) | `/src/main/processes/mneme-service.ts` |
 | Per-window native dialog tracking, attention snapshots, and cancellation through the native dialog helper | `/src/main/windows/native-dialog-tracker.ts` |

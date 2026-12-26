@@ -95,7 +95,10 @@ export class TextFileIOModel {
             // from inside this callback.
             onRecovered: this.model.source.onSourceChanged,
             onMoved: (newPath) => {
-                if (newPath !== pipe.provider.sourceUrl) void this.moveTo(pipe.cloneForMovedSource(newPath));
+                if (newPath === pipe.provider.sourceUrl) return;
+                void this.moveTo(pipe.cloneForMovedSource(newPath));
+                // The old watch ended with the move: a change made around it is reported by no one.
+                this.model.source.onSourceChanged();
             },
         }, "text editor"));
     }

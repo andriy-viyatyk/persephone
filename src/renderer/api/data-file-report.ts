@@ -33,7 +33,7 @@ export async function readOrKeepAside<T>(filePath: string, parse: (content: Buff
 }
 
 export function warnDataFile(message: string): void {
-    void ui.notify(message, "warning", { persistent: true });
+    void ui.notify(message, "warning", { persistent: true }, "app");
 }
 
 export function reportDamaged(filePath: string, copy: string): void {
@@ -49,6 +49,7 @@ export function reportSaveFailed(filePath: string, error: unknown): void {
         t("api.dataFileSaveFailed", { file: fpBasename(filePath), error: errMessage(error) }),
         "error",
         { persistent: true },
+        "app",
     );
 }
 

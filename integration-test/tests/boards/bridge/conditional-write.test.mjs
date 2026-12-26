@@ -2,6 +2,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
+import { isWindows } from "../../../../src/shared/platform.ts";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 
 const BOARD = "bridge/bridge-board";
@@ -27,6 +28,8 @@ async function withBoard(ctx, slug, body) {
     }
 }
 
+/** Another spelling of the same file, where the system has one: names on Linux are case-sensitive. */
+const respelled = (file) => isWindows ? file.toUpperCase() : file;
 const read = (file) => readFile(file, "utf8").catch(() => null);
 
 export default [
@@ -55,12 +58,11 @@ export default [
     test("conditional write: of two writes with one expected text, one conflicts", async (ctx) => {
         await withBoard(ctx, "two", async ({ folder, write }) => {
             const file = path.join(folder, "a.txt");
-            const upper = file.toUpperCase();
             await writeFile(file, "one");
-            const replaced = await write([file, "left", { expected: "one" }], [upper, "right", { expected: "one" }]);
+            const replaced = await write([file, "left", { expected: "one" }], [respelled(file), "right", { expected: "one" }]);
             ctx.expect([...replaced].sort()).toEqual(["conflict", "ok"]);
             const created = path.join(folder, "b.txt");
-            const results = await write([created, "left", { expected: null }], [created.toUpperCase(), "right", { expected: null }]);
+            const results = await write([created, "left", { expected: null }], [respelled(created), "right", { expected: null }]);
             ctx.expect([...results].sort()).toEqual(["conflict", "ok"]);
         });
     }),

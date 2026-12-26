@@ -1,6 +1,7 @@
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, waitForBoardDialog } from "../../helpers/boards.mjs";
+import { startCall } from "../../helpers/pending-call.mjs";
 
 const fixtureRoot = "boards/bundled/us2432-terminal-copy";
 
@@ -104,11 +105,10 @@ export default [
             await ctx.app.fs.mkdir(root);
             await ctx.app.fs.write(path.join(root, "board-manifest.json"), JSON.stringify(manifest, null, 2));
             await ctx.app.fs.write(path.join(root, "index.html"), "<!doctype html><title>Terminal copy</title>");
-            const pending = ctx.app.boards.registerBoard(root);
-            pending.then(undefined, () => {});
+            const registered = startCall(ctx, "boards.registerBoard", [root]);
             await waitForBoardDialog(ctx, "Trust this board?");
             await ctx.call("dialogs[0].click", ["Trust Board"], { dialog: true });
-            trusted = await pending;
+            trusted = await registered() === "true";
             ctx.expect(trusted).toBe(true);
             ctx.expect((await ctx.app.boards.list()).some((board) => board.root === root)).toBe(false);
             const pagesBefore = new Set((await ctx.app.pages.all).map((entry) => entry.id));

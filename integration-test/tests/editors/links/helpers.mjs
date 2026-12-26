@@ -64,7 +64,16 @@ export async function waitForElement(ctx, target) {
     await ctx.waitFor((active) => evaluate(active, `() => Boolean(${target.find})`), Boolean, { message: `No ${target.label}` });
 }
 
+/** A view that draws its content again after the mark loses the marked element, which is then marked once more. */
 export async function clickElement(ctx, target, options = {}) {
+    try { await markAndClick(ctx, target, options); }
+    catch (error) {
+        if (!/Element not found/.test(error.message) || await evaluate(ctx, `() => Boolean(document.querySelector("[data-test-target]"))`)) throw error;
+        await markAndClick(ctx, target, options);
+    }
+}
+
+async function markAndClick(ctx, target, options) {
     await waitForElement(ctx, target);
     // `nth` of a screen click does not follow querySelectorAll, so the element is marked and clicked by the mark.
     await evaluate(ctx, `() => {

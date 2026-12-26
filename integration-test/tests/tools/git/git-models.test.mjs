@@ -3,7 +3,7 @@ import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { git as runGit } from "../../helpers/git.mjs";
 import {
-    createRepository, fillCommit, gitIn, openCommitDialog, pressCommit, waitForToast, withGitTree, writeIn,
+    createRepository, fillCommit, gitIn, openCommitDialog, pressCommit, waitForToast, withGitTree, writeHook, writeIn,
 } from "./helpers.mjs";
 
 const evaluate = (ctx, script) => ctx.call("window.screen.evaluate", [script], { dialog: true });
@@ -164,8 +164,7 @@ export default [
     test("A commit on a new branch can be retried after a failed hook", async (ctx) => {
         const repository = stagedRepository(ctx, "us-2513/hook");
         const git = gitIn(repository);
-        const hook = path.join(repository, ".git", "hooks", "pre-commit");
-        writeIn(repository, path.join(".git", "hooks", "pre-commit"), '#!/bin/sh\necho "the hook refuses" >&2\nexit 1\n');
+        const hook = writeHook(repository, "pre-commit", '#!/bin/sh\necho "the hook refuses" >&2\nexit 1\n');
         const main = git("rev-parse", "main").trim();
 
         await withGitTree(ctx, repository, async () => {

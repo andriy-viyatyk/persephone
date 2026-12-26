@@ -100,7 +100,7 @@ rejection it fails and shows what the call returned. It is a product feature: ty
   (caused by US-2650 in this epic); an error notification of one test covered the toolbar of the next one; five waits for Git work had only 10 s.
 - **Six tests had been broken since EPIC-284, and nobody had run them:** `US-2615 a partly removed install ...` (the test commands lost the system Git configuration) and five in `editors/switching` ("Failed load", "Failed switch": the
   Log View now reads the line that was meant to make it fail). They are repaired. The first full run can show more of this kind.
-- **Not explained:** `US-2622 The filter of the new page list highlights the first match` failed once in the run with two workers and never again (360 repetitions). It is in the backlog.
+- **Not explained:** `US-2622 The filter of the new page list highlights the first match` failed once in the run with two workers and never again (360 repetitions). Explained and fixed in US-2655.
 - **Old run folders:** nothing in `integration-test/reports/runs/` was deleted or moved. Three planning agents read reports there before they were told not to open them (read only); the times in US-2653 come partly from there.
 - **Decisions made in the owner's place:** the change of the Git program (a few lines, same configuration and environment, measured); `--attach` refuses an app before 5.0.25; `expect.rejects` never accepts an environment stop; the limit of a
   module is 8 minutes instead of 3; lint refuses a test helper that is written twice.

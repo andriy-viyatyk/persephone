@@ -5,6 +5,7 @@ import { test } from "../../../lib/context.mjs";
 import { samePath } from "../../helpers/path-comparison.mjs";
 import { bestEffort, editRecord, editTrustFile, readFromBoard, seedRemembered, trustRecord } from "../helpers.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard, waitForBoardDialog } from "../../helpers/boards.mjs";
+import { startCall } from "../../helpers/pending-call.mjs";
 
 const NAME = "US-2505 Widen Board";
 const CHANGE_TITLE = "Board permissions changed";
@@ -55,20 +56,19 @@ async function trustedBoard(ctx, permissions, remember = true) {
 async function reloadWithChange(ctx, state, root, permissions) {
     state.page = await openBoardPage(ctx, root);
     await setManifest(ctx, root, permissions);
-    state.reload = ctx.call(`pages["${state.page.id}"].editor.reload`, [], { dialog: true });
-    state.reload.catch(() => undefined);
+    state.reloaded = startCall(ctx, `pages["${state.page.id}"].editor.reload`);
     await waitForBoardDialog(ctx, CHANGE_TITLE);
 }
 
 async function accept(ctx, state) {
     await ctx.call("dialogs[0].click", ["Accept"], { dialog: true });
-    await state.reload;
-    await ctx.waitFor(`pages[${JSON.stringify(state.page.id)}].editor.frameReady`, (value) => value === true, { timeout: 15000 });
+    ctx.expect(JSON.parse(await state.reloaded()).frameReady).toBe(true);
 }
 
 async function cleanup(ctx, root, state) {
     await bestEffort(() => ctx.call("dialogs[0].cancel", [], { dialog: true }));
-    await bestEffort(() => state.reload);
+    await bestEffort(() => state.reloaded?.());
+    await bestEffort(() => state.reopen);
     await bestEffort(() => closeBoardPage(ctx, state.page?.id));
     await bestEffort(() => untrustBoard(ctx, root));
     await bestEffort(() => setManifest(ctx, root, ALL_FALSE));
@@ -111,15 +111,15 @@ export default [
         try {
             await reloadWithChange(ctx, state, root, { ...BOARD_FILES, themes: true });
             await ctx.call("dialogs[0].cancel", [], { dialog: true });
-            await bestEffort(() => state.reload);
+            await bestEffort(() => state.reloaded());
             const record = trustRecord(data, root);
             ctx.expect(record.folderGrants).toEqual([folder]);
             ctx.expect(record.fileGrants).toEqual([file]);
             ctx.expect(record.permissions.flags.themes).toBe(false);
             await bestEffort(() => closeBoardPage(ctx, state.page?.id));
             state.page = undefined;
-            state.reload = ctx.call("boards.openBoard", [root], { dialog: true });
-            state.reload.catch(() => undefined);
+            state.reopen = ctx.call("boards.openBoard", [root], { dialog: true });
+            state.reopen.catch(() => undefined);
             await waitForBoardDialog(ctx, CHANGE_TITLE);
         } finally {
             await cleanup(ctx, root, state);
@@ -210,8 +210,8 @@ export default [
                 delete record.permissions.flags.computerAudio;
             });
             await setManifest(ctx, root, { ...ALL_FALSE, themes: true });
-            state.reload = ctx.call("boards.openBoard", [root], { dialog: true });
-            state.reload.catch(() => undefined);
+            state.reopen = ctx.call("boards.openBoard", [root], { dialog: true });
+            state.reopen.catch(() => undefined);
             await waitForBoardDialog(ctx, CHANGE_TITLE);
             const change = await ctx.call("dialogs[0].change", undefined, { dialog: true });
             ctx.expect(change.changes).toEqual([{ flag: "themes", kind: "added", from: false, to: true }]);
@@ -232,17 +232,19 @@ export default [
                     if (batch.ended) sessionStorage.setItem("us2608-ended", batch.ended);
                 });
             }`);
+            ctx.expect((await ctx.call("main.watchers.subscriptions")).some(({ owner }) => owner.kind === "board")).toBe(true);
             await resetBoardFile(ctx, root, "board-manifest.json", "{ broken");
             // Running a program rechecks the board, which rebuilds the trust snapshot. The program itself is denied.
             await state.page.editor.evaluate(`async () => {
                 try { await window.persephone.execute('node -v').getText(); } catch { /* denied */ }
             }`);
-            const ended = await ctx.waitFor(
-                () => state.page.editor.evaluate("() => sessionStorage.getItem('us2608-ended')"),
-                (value) => value !== null,
-                { timeout: 10000 },
-            );
-            ctx.expect(ended).toBe("revoked");
+            // No watch of the board may be left. A frame that reloaded first is no longer there to be told.
+            const ownWatches = async () => (await ctx.call("main.watchers.subscriptions"))
+                .filter(({ owner }) => owner.kind === "board" && path.relative(owner.boardRoot, root) === "");
+            await ctx.waitFor(ownWatches, (watches) => watches.length === 0,
+                { timeout: 10000, message: "the watch of the board did not end" });
+            const ended = await state.page.editor.evaluate("() => sessionStorage.getItem('us2608-ended')");
+            ctx.expect([null, "revoked"]).toContain(ended);
         } finally {
             await bestEffort(() => setManifest(ctx, root, BOARD_FILES));
             await cleanup(ctx, root, state);

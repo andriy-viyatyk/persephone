@@ -220,6 +220,14 @@ Setup notes:
   `-p RemainAfterExit=yes` for `--keep-open`: otherwise the unit's exit kills the retained app. Catalog features
   (and their `--with git` tests) use the bundled Git, which a dev checkout keeps in `.cache/dugite-git/linux-x64`:
   run `npm run git:fetch -- linux-x64` once in the Linux checkout (`vm.ps1 sync` copies only the Windows bundle).
+- **A full UI run in the VM** (`--workers 2`): start it with `systemd-run --user`, so a lost SSH
+  connection does not end it. `vm.ps1 sync` leaves files that were deleted on Windows: move them away first, or old tests
+  and sources take part. When `package-lock.json` changed, run `npm ci`, `node node_modules/electron/install.js`, the
+  `chrome-sandbox` commands above, and build both Rust helpers again. Two test apps need 6.5 GB available; the VM has it
+  after `sudo systemctl stop docker.socket docker containerd snapd.socket snapd kdump-tools` and
+  `echo 0 | sudo tee /sys/kernel/kexec_crash_size` (512 MB kept for crash dumps), until its next start. A test app that
+  stops answering may wait behind a native error box that another window covers: `gdb -p <main pid>` shows
+  `gtk_dialog_run`.
 - **GitHub Linux CI** (`.github/workflows/linux-ci.yml`) runs only on demand: the Actions tab, or
   `gh workflow run linux-ci.yml --ref <branch>`. The VM is the usual Linux check.
 

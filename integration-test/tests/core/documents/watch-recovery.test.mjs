@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { isLinux } from "../../../../src/shared/platform.ts";
 import { test } from "../../../lib/context.mjs";
 import { profileFolder } from "../../helpers/profile-scan.mjs";
 import { HOST, withShareStandIn } from "../../helpers/share-stand-in.mjs";
@@ -141,10 +142,15 @@ export default [
             const id = await openText(ctx, file, "first text\n", opened);
             await waitSubscription(ctx, file, (item) => normalized(item.servedBy ?? "") === normalized(root));
 
+            const waitPath = (expected) => ctx.waitFor(() => ctx.call(member(id, "filePath")),
+                (value) => normalized(value ?? "") === normalized(expected), { ...WAIT, message: `Expected the page to be at ${expected}.` });
             await moveFolder(ctx, sub, away);
-            await waitDeleted(ctx, id, true);
+            // Linux also names the file inside the moved folder, so the page knows it again and follows it.
+            if (isLinux) await waitPath(path.join(away, "notes.txt"));
+            else await waitDeleted(ctx, id, true);
             await writeFile(path.join(away, "notes.txt"), "new text\n");
             await moveFolder(ctx, away, sub);
+            await waitPath(file);
             await expectReloaded(ctx, id, "new text\n");
 
             await closeOwnedPages(ctx, opened);

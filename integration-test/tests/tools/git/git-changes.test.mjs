@@ -3,7 +3,7 @@ import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import {
     changeRowAction, confirmReset, createRepository, fillCommit, gitIn, openCommitDialog, pressCommit,
-    showChanges, waitForChanges, waitForToast, withGitTree, writeIn,
+    showChanges, waitForChanges, waitForToast, withGitTree, writeHook, writeIn,
 } from "./helpers.mjs";
 
 const PULL_BUTTON = '[data-name="git-tree-pull"] button >> nth=0';
@@ -174,7 +174,7 @@ export default [
         commitAll(git, "unpushed");
         writeIn(repository, "notes.txt", "three\n");
         git("add", "notes.txt");
-        writeIn(repository, ".git/hooks/pre-commit", "#!/bin/sh\nexit 1\n");
+        writeHook(repository, "pre-commit", "#!/bin/sh\nexit 1\n");
         const bareHead = () => gitIn(bare)("rev-parse", "main").trim();
         const headBefore = bareHead();
 

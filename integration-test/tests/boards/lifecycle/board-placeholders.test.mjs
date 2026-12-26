@@ -43,7 +43,8 @@ async function switchToText(ctx, state) {
         `() => document.querySelectorAll(${JSON.stringify(segment(id))}).length >= 2`), Boolean,
         { timeout: 10000, message: "the page offers the editor switch" });
     await ctx.app.window.screen.click(`${segment(id)}:not([aria-checked="true"])`);
-    await ctx.waitFor((active) => active.app.pages[id].editor.id, (editor) => editor === "monaco");
+    // Reading the editor of an untrusted board fails until the page has switched.
+    await ctx.waitFor((active) => active.app.pages[id].editor.id, (editor) => editor === "monaco", { retryErrors: true });
     ctx.expect(await ctx.callText(`pages[${JSON.stringify(id)}].content`)).toBe("unsaved text");
     ctx.expect(await ctx.app.pages[id].modified).toBe(true);
     ctx.expect(fs.readFileSync(state.file, "utf8")).toBe("saved text");

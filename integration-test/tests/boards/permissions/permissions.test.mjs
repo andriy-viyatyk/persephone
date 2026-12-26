@@ -4,6 +4,7 @@ import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { editRecord, readFromBoard, seedRemembered } from "../helpers.mjs";
 import { bestEffort } from "../../helpers/cleanup.mjs";
+import { startCall } from "../../helpers/pending-call.mjs";
 
 const ALL_FALSE = {
     execute: false,
@@ -62,13 +63,12 @@ function removeJunction(link) {
 
 /** Trust the same board under a second spelling: the app then asks about the shared variables namespace. */
 async function trustSecondSpelling(ctx, root) {
-    const registered = ctx.call("boards.registerBoard", [root], { dialog: true });
-    registered.catch(() => undefined);
+    const registered = startCall(ctx, "boards.registerBoard", [root]);
     await waitForDialog(ctx, (title) => title === "Trust this board?");
     await ctx.call("dialogs[0].click", ["Trust Board"], { dialog: true });
     await waitForDialog(ctx, (title) => title === "Environment variables namespace already registered");
     await ctx.call("dialogs[0].click", ["Register Anyway"], { dialog: true });
-    await registered;
+    await registered();
 }
 
 async function resetWidenBoard(ctx, fileSystem) {
@@ -290,13 +290,13 @@ export default [
         const root = fixtureBoard(ctx, "permissions/widen-board");
         const widenedManifest = manifest("US-2092 Widen Board", { ...ALL_FALSE, themes: true });
         let page;
-        let reloadPromise;
+        let reloaded;
         try {
             await resetBoardFile(ctx, root, "board-manifest.json", manifest("US-2092 Widen Board"));
             await trustFixtureBoard(ctx, root);
             page = await openBoardPage(ctx, root);
             await resetBoardFile(ctx, root, "board-manifest.json", widenedManifest);
-            reloadPromise = ctx.call(`pages["${page.id}"].editor.reload`, [], { dialog: true });
+            reloaded = startCall(ctx, `pages["${page.id}"].editor.reload`);
             await waitForDialog(ctx, (title) => title === "Board permissions changed");
             const change = await ctx.call("dialogs[0].change", undefined, { dialog: true });
             ctx.expect(change.granted).toEqual({ kind: "flags", flags: ALL_FALSE });
@@ -307,7 +307,7 @@ export default [
             ]);
             ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Unregister board", "Accept"]);
             await ctx.call("dialogs[0].click", ["Accept"], { dialog: true });
-            await reloadPromise;
+            ctx.expect(JSON.parse(await reloaded()).frameReady).toBe(true);
             const outcome = await page.editor.evaluate(`async () => {
                 try { await window.persephone.themes.current(); return { error: null }; }
                 catch (error) { return { error: String(error) }; }
@@ -315,7 +315,7 @@ export default [
             ctx.expect(outcome.error).toBe(null);
         } finally {
             await bestEffort(() => ctx.call("dialogs[0].cancel", [], { dialog: true }));
-            await bestEffort(() => reloadPromise);
+            await bestEffort(() => reloaded?.());
             await bestEffort(() => resetBoardFile(ctx, root, "board-manifest.json", manifest("US-2092 Widen Board")));
             await bestEffort(() => closeBoardPage(ctx, page?.id));
             await bestEffort(() => untrustBoard(ctx, root));

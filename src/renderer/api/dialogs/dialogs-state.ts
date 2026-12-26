@@ -1,6 +1,6 @@
 import { Subscription } from "../../core/state/events";
 import { TGlobalState } from "../../core/state/state";
-import { isFocusInSidebar } from "../../core/utils/focus-utils";
+import { isFocusInKeyboardPopover, isFocusInSidebar } from "../../core/utils/focus-utils";
 import type { TDialogModel } from "../../core/state/model";
 import { isHiddenFromAgents } from "./agent-visibility";
 import type { IDialogViewData, IPopperViewData, TPopperModel } from "./dialog-types";
@@ -14,8 +14,11 @@ export const onDialogClosed = new Subscription<void>();
 /** A modal dialog is open: page and window shortcuts and page autofocus stand down. */
 export function isModalOpen(): boolean { return dialogsState.get().length > 0; }
 
-/** The one rule for editor autofocus: not while the sidebar or a modal owns the keyboard. */
-export function isPageAutoFocusBlocked(): boolean { return isModalOpen() || isFocusInSidebar(); }
+/** A modal, or a popover that keeps it, owns the keyboard: a page the user just switched to must not take it either. */
+export function isKeyboardHeldByOverlay(): boolean { return isModalOpen() || isFocusInKeyboardPopover(); }
+
+/** The one rule for editor autofocus: not while an overlay or the sidebar owns the keyboard. */
+export function isPageAutoFocusBlocked(): boolean { return isKeyboardHeldByOverlay() || isFocusInSidebar(); }
 
 // The state type `any` is load-bearing: model classes are invariant in it (see `IDialogViewData`).
 /* eslint-disable @typescript-eslint/no-explicit-any */

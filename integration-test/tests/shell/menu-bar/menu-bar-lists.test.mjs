@@ -116,12 +116,12 @@ export default [
             await ctx.app.settings.set("script-library.path", "");
             await ctx.app.window.menuBar.open("open-tabs");
             await ctx.app.window.menuBar.open("script-library");
-            await ctx.app.window.screen.click('[data-name="menu-bar-content"] [data-name="script-library-setup"]');
+            await ctx.call("window.screen.click", ['[data-name="menu-bar-content"] [data-name="script-library-setup"]'], { dialog: true });
             await waitForDialog(ctx, "dialogs[0].buttons", (buttons) => buttons?.includes("Cancel"), { timeout: 5000 });
             await ctx.call("window.screen.click", ['[data-name="library-setup-cancel"]'], { dialog: true });
             await ctx.waitFor(() => dom(ctx, `() => document.activeElement?.getAttribute('data-name')`),
                 (name) => name === "script-library-setup", { timeout: 5000, message: "Cancel returns the focus to the button" });
-            await ctx.app.window.screen.click('[data-name="menu-bar-content"] [data-name="script-library-setup"]');
+            await ctx.call("window.screen.click", ['[data-name="menu-bar-content"] [data-name="script-library-setup"]'], { dialog: true });
             await waitForDialog(ctx, "dialogs[0].buttons", (buttons) => buttons?.includes("Link"), { timeout: 5000 });
             await ctx.call("window.screen.click", ['[data-name="library-setup-copy-examples"]'], { dialog: true });
             await ctx.call("window.screen.type", ['[data-name="library-setup-folder"] input', folder], { dialog: true });

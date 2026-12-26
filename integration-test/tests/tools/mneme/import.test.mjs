@@ -7,7 +7,9 @@ import { findTreeRowRef, freshFolder, openRootPage, removeFolder, withRoot, writ
 // A drop on a Mneme tree imports into the folder it lands on and replaces no document that the question did not name.
 
 const read = (file) => fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined;
-const alertTexts = async (ctx) => (await ctx.call("ui.alerts.list", [], { dialog: true })).map((alert) => alert.message);
+/** The notices of an import. "Mneme started" of the test's own start may still come while the test runs. */
+const alertTexts = async (ctx) => (await ctx.call("ui.alerts.list", [], { dialog: true }))
+    .map((alert) => alert.message).filter((message) => message !== "Mneme started");
 const clickButton = (ctx, label) => ctx.call("window.screen.click", [`text=${JSON.stringify(label)}`], { dialog: true });
 const waitDialogClosed = (ctx) => ctx.waitFor(() => dialogText(ctx), (text) => text === "", { timeout: 10000 });
 

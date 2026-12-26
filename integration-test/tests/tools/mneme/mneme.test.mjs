@@ -214,6 +214,9 @@ export default [
             } finally {
                 await enableMneme(ctx);
             }
+            // The test profile has no embedding model, so each start of Mneme soon shows its settings page.
+            await ctx.waitFor("pages.activePage.id", (id) => id === CONFIG_PAGE_ID, { timeout: 15000, message: "Mneme shows its settings page" });
+            await ctx.app.pages.showPage(rootPageId);
             await ctx.app.window.screen.click('[data-name="tree-provider-folder-retry"]');
             await ctx.waitFor(folderRetry, (shown) => !shown, { timeout: 10000 });
 

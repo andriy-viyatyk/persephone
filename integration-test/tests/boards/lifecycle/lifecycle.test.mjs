@@ -45,6 +45,22 @@ async function findBoardPage(ctx, root) {
     return null;
 }
 
+/** The numbers of the open windows. A window that was closed leaves a gap. */
+async function openWindowIndexes(ctx) {
+    const indexes = [];
+    const count = await ctx.call("windows.count");
+    for (let index = 0; index < count + 8 && indexes.length < count; index++) {
+        const status = await ctx.call(`windows[${index}].status`).catch(() => undefined);
+        if (status === "open") indexes.push(index);
+    }
+    return indexes;
+}
+
+/** The number of the window that opened after `before` was read. */
+const newWindowIndex = (ctx, before) => ctx.waitFor(
+    async () => (await openWindowIndexes(ctx)).find((index) => !before.includes(index)) ?? null,
+    (index) => index !== null, { timeout: 15000, message: "a new window opened" });
+
 export default [
     test("createBoard scaffolds and auto-trusts an all-false blank board", async (ctx) => {
         const dir = await prepareWork(ctx, "create-board");
@@ -293,10 +309,10 @@ export default [
         let windowIndex;
         try {
             root = await ctx.app.boards.createBoard("Blank", dir);
-            const beforeCount = await ctx.call("windows.count");
+            const before = await openWindowIndexes(ctx);
             await ctx.app.boards.openBoardWindow(root);
-            const count = await ctx.waitFor("windows.count", (value) => value > beforeCount, { timeout: 15000 });
-            windowIndex = count - 1;
+            windowIndex = await newWindowIndex(ctx, before);
+            const count = await ctx.call("windows.count");
             const pages = await ctx.call(`windows[${windowIndex}].pages.all`);
             const boardPage = pages.find((candidate) => candidate.editor === "board-view" || candidate.editor?.startsWith("board-editor:"));
             ctx.expect(boardPage !== undefined).toBe(true);
@@ -308,7 +324,7 @@ export default [
             ctx.expect(sameRoot(await ctx.call(`windows[${windowIndex}].pages[${JSON.stringify(boardPage.id)}].editor.boardRoot`), root)).toBe(true);
         } finally {
             if (windowIndex !== undefined) {
-                try { await ctx.call(`windows[${windowIndex}].window.close`); } catch { /* window may already be closed */ }
+                try { await ctx.call(`windows[${windowIndex}].window.close`, []); } catch { /* window may already be closed */ }
             }
             await untrustBoard(ctx, root);
             await removeWork(ctx, dir);
@@ -354,10 +370,9 @@ export default [
         let windowIndex;
         try {
             root = await ctx.app.boards.createBoard("Blank", dir);
-            const before = await ctx.call("windows.count");
+            const before = await openWindowIndexes(ctx);
             await ctx.app.boards.openBoardWindow(root);
-            const count = await ctx.waitFor("windows.count", (value) => value > before, { timeout: 15000 });
-            windowIndex = count - 1;
+            windowIndex = await newWindowIndex(ctx, before);
             const inWindow = (path, args = []) => ctx.call(`windows[${windowIndex}].${path}`, args);
             const overflows = () => inWindow("window.screen.evaluate", ["() => { const w = document.querySelector('[data-name=\"page-tabs-wrapper\"]'); return w.scrollWidth > w.clientWidth; }"]);
             for (let added = 0; added < 60 && !(await overflows()); added++) await inWindow("pages.addEmptyPage");
@@ -367,7 +382,7 @@ export default [
             ]), (name) => name === "page-tabs-wrapper");
         } finally {
             if (windowIndex !== undefined) {
-                try { await ctx.call(`windows[${windowIndex}].window.close`); } catch { /* already closed */ }
+                try { await ctx.call(`windows[${windowIndex}].window.close`, []); } catch { /* already closed */ }
             }
             await untrustBoard(ctx, root);
             await removeWork(ctx, dir);

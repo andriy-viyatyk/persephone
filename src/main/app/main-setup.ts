@@ -17,6 +17,7 @@ import { installTestCertificateTrust } from "../test-mode/certificates";
 import { installTestModeMediaCapture } from "../test-mode/media-capture";
 import { redirectTestInstanceLocalAppData } from "../test-mode/local-app-data";
 import { installClientCertificatePolicy } from "../network/client-certificate-policy";
+import { enforceWasmBoundsOnLinux } from "../os/linux-wasm-bounds";
 
 /**
  * A SIGTERM sent to the whole process group (`systemctl stop`, session logout, `pkill`) kills the
@@ -68,6 +69,7 @@ export function setupMainProcess(): void {
     try { testInstance = testInstanceOptions(); }
     catch (error) { console.error(error); app.exit(1); return; }
     disableDnsPrefetch();
+    enforceWasmBoundsOnLinux();
     installTestModeMediaCapture();
     redirectTestInstanceLocalAppData();
     configureTestModeMcp(testInstance);

@@ -298,7 +298,7 @@ export default [
             if (windowIndex !== undefined) {
                 // Without marks the moved page is unmodified, so closing the window forgets it.
                 try { await ctx.call(inWindow(windowIndex, "editor.clearAnnotations"), []); } catch { /* the move did not arrive */ }
-                try { await ctx.call(`windows[${windowIndex}].window.close`); } catch { /* window may already be closed */ }
+                try { await ctx.call(`windows[${windowIndex}].window.close`, []); } catch { /* window may already be closed */ }
             }
             await closeAnnotatedPage(ctx, page?.id);
             await closeAnnotatedPage(ctx, anchor?.id);

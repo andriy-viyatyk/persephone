@@ -251,7 +251,8 @@ export default [
             ctx.expect(await waitShell(ctx, id)).toContain("not available");
             ctx.expect(await tabDeleted(ctx, id)).toBe(false);
             map();
-            await retry(ctx, id);
+            // The page watches its file, so it may load by itself before the click. The text proves the end either way.
+            await ctx.app.window.screen.click(retrySelector(id), { timeout: 1000 }).catch(() => undefined);
             await waitContent(ctx, id, "on the drive\n");
         }, ["windows", "launch"]),
 

@@ -234,7 +234,7 @@ export default [
             await ctx.waitFor(() => contentOf(ctx, first.id, 1), (text) => text === first.text, { retryErrors: true });
         } finally {
             if (!restored) {
-                await ctx.call("windows[1].window.close").catch(() => {});
+                await ctx.call("windows[1].window.close", []).catch(() => {});
                 await ctx.restartApp(() => {
                     for (const [name, content] of original) {
                         if (content) fs.writeFileSync(file(name), content);

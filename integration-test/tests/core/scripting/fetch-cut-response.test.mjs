@@ -82,7 +82,7 @@ export default [
             await ctx.script(`void app.pages.openUrl(${JSON.stringify(`${source.origin}/cut/gzip/page.txt`)}); return true;`);
             const failed = await ctx.waitFor(
                 () => ctx.app.window.screen.evaluate(
-                    `() => [...document.querySelectorAll('[data-name="page-pipe-status-root"]')].some((root) => root.dataset.status === "error")`),
+                    `() => Boolean(document.querySelector('[data-name="page-loading-shell"][data-state="error"]'))`),
                 Boolean,
                 { timeout: 8000 },
             );

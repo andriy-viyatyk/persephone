@@ -157,9 +157,10 @@ export default [
         await ctx.waitFor(c => c.app.pages[page.id].editor.id, value => value === 'grid-csv');
         await delimiterIs(',');
         // The start of the app moves the focus until the restored page is shown: a key pressed earlier is lost.
+        // The window itself has no focus in a run with `--desktop`.
         await ctx.app.pages.showPage(page.id);
-        await ctx.waitFor(c => c.app.window.screen.evaluate(`() => document.hasFocus()
-            && !!document.activeElement?.closest('[data-name="grid-editor-grid-csv"]')`), Boolean);
+        await ctx.waitFor(c => c.app.window.screen.evaluate(
+            `() => !!document.activeElement?.closest('[data-name="grid-editor-grid-csv"]')`), Boolean);
         await editCell(ctx, cell(1, 'k;v'), 'z');
         await saved(ctx, page, 'k;v\nx;"a, b"\nz,d\n');
     }, { requires: ['launch'] }),
