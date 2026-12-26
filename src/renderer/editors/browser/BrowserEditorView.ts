@@ -1,4 +1,5 @@
 import { EditorToolbarView } from "../base/EditorToolbarView";
+import { isDrawnBehind } from "../../core/utils/offstage";
 import type { BrowserEditor } from "./BrowserEditor";
 import type { BrowserEditorState } from "./browser-state";
 import { t } from "../../../shared/i18n/t";
@@ -166,6 +167,8 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
                 // the late focus took the caret from that page, and typed text went to the URL bar.
                 this.focusTimer = setTimeout(() => {
                     const url = this.model.activeTab?.url || "";
+                    // A page mounted behind the visible one must not take the user's focus.
+                    if (isDrawnBehind(this.root)) return;
                     if (!url || url === "about:blank") this.model.urlBar.focusUrlInput();
                 }, 100);
             }

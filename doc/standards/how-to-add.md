@@ -26,7 +26,7 @@ Example: `app.languages`
 1. `renderer/api/types/<name>.d.ts`: the interface. `types/app.d.ts`: the member on `IApp`.
 2. `renderer/api/<name>.ts`, or in its subsystem folder of `renderer/api/`: the implementation.
 3. `renderer/api/app-service-registry.ts`: `defineService({ key, load, initialize? })`. Missing: compile. `app` and scripts need no other edit.
-4. `renderer/scripting/ai-vision/namespaces/<name>.ts`: `describeX` and its rows.
+4. `renderer/scripting/ai-vision/namespaces/<name>.ts`: `describeX` and its rows. A method with options: see the options step of [A script facade member](#a-script-facade-member).
 5. `namespaces/index.ts`: `registerAiVisionFor`. **SILENT.**
 6. `ai-vision/root.ts`: row in `ROOT_MEMBERS` and getter on `AiRoot`. **SILENT: agents cannot reach it.**
 7. `scripts/describe-tables-check.mjs`: pair in `NAMESPACE_PAIRS`. Missing for a new namespace file: lint.
@@ -42,7 +42,7 @@ Example: `app.window.keepScreenAwake`
 2. `renderer/api/window/window.ts`: implement it. A class that `implements` the interface: compile.
 3. `renderer/scripting/ai-vision/namespaces/window.ts`: row in `WINDOW_MEMBERS`. Missing row: lint.
 4. A destructive member gets a `caution` on its row. **SILENT.**
-5. A member that waits or carries secrets: see the call-policy step of [A script facade member](#a-script-facade-member).
+5. A member that waits, carries secrets or takes options: see the call-policy and options steps of [A script facade member](#a-script-facade-member).
 6. Commit the `assets/editor-types/` copy and add the line in `assets/guides/scripting/api/`. **SILENT.**
 
 ## A member of `pages` or `page`
@@ -56,7 +56,8 @@ Example: `pages.openFolder`, `page.save()`. There is no namespace file.
 5. `page`: read through `this.page` (`guardedPage()` to keep agents off every private page), not `rawPage`. A member that acts on many pages leaves out those that `pageAgentRefusal` refuses. **SILENT: an agent reads a private page.**
 6. `pages`: a member that opens something passes `sourceSession: this.sourceRequest`. **SILENT: the opened page may keep the wrong privacy and route.**
 7. A destructive member gets a `caution` on its row. **SILENT.**
-8. Commit the `assets/editor-types/` copy. `assets/guides/scripting/api/pages.md` or `page.md`. **SILENT.**
+8. A method with options: see the options step of [A script facade member](#a-script-facade-member).
+9. Commit the `assets/editor-types/` copy. `assets/guides/scripting/api/pages.md` or `page.md`. **SILENT.**
 
 ## An IPC method (renderer to main)
 
@@ -214,8 +215,9 @@ Example: `setAnnotationTool` of `image-view`
 3. Same file: descriptor row. Missing row: lint.
 4. `renderer/api/types/<name>-editor.d.ts`: the member. Missing for a visible row: lint. Commit the `assets/editor-types/` copy. **SILENT.**
 5. Waits or secrets (`browser`, `board`, `screen`): `CALL_MEMBER_POLICY` in `shared/ai-vision-call-policy.ts`, and `callWaitPolicy` or `callSensitivePolicy` on the row. **SILENT if both are missing;** one alone: lint.
-6. `assets/guides/scripting/api/page-editor-facades.md`. **SILENT.**
-7. A new facade: see [An editor](#an-editor).
+6. A method with options: an entry in `renderer/scripting/ai-vision/call-options.ts`, its names typed from the `.d.ts` method. No entry: lint; other names: typecheck ([the lint check](ai-vision-descriptors.md#9-the-lint-check)).
+7. `assets/guides/scripting/api/page-editor-facades.md`. **SILENT.**
+8. A new facade: see [An editor](#an-editor).
 
 ## A UI test
 

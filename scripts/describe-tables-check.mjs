@@ -4,7 +4,8 @@
 // automation members are not class members of BrowserEditorFacade/BoardEditorFacade (applyAutomationMethods adds them)
 // nor members of IWindowScreen (it extends Omit<IAutomationMethods, ...>): both are read from their one declaration
 // (US-2365). The page nodes are compared the same way, `elements` / `highlight` come from a base class on both sides, and a
-// name that only `provide` serves needs a reason here (US-2627). Every visible row is also in the class's `.d.ts` interface. See doc/standards/ai-vision-descriptors.md.
+// name that only `provide` serves needs a reason here (US-2627). Every visible row is also in the class's `.d.ts` interface. A method
+// with an options parameter has an entry in the option-name table of the `call` warning (US-2660). See doc/standards/ai-vision-descriptors.md.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import ts from "typescript";
@@ -71,32 +72,32 @@ const ALIAS_PROVIDERS = [
 
 // Namespace descriptor <-> `.d.ts` interface pairs. To cover another namespace, add one line here together with
 // its descriptor (`{ const: "NAME" }` for a member array constant, `{ fn: "describeX" }` for the first `members:`
-// inside an exported function). `host` marks the pair as a call-policy host.
+// inside an exported function). `host` marks the pair as a call-policy host, `path` is where the call tree has it.
 const NAMESPACE_PAIRS = [
-    { interface: "IBoards", types: `${TYPES}/boards.d.ts`, file: `${NAMESPACES}/boards.ts`, members: { const: "BOARDS_MEMBERS" } },
-    { interface: "IFileSystem", types: `${TYPES}/fs.d.ts`, file: `${NAMESPACES}/fs.ts`, members: { const: "FILE_SYSTEM_MEMBERS" } },
-    { interface: "IShell", types: `${TYPES}/shell.d.ts`, file: `${NAMESPACES}/shell.ts`, members: { const: "SHELL_MEMBERS" } },
-    { interface: "IVersionService", types: `${TYPES}/shell.d.ts`, file: `${NAMESPACES}/shell.ts`, members: { const: "VERSION_SERVICE_MEMBERS" } },
-    { interface: "IEncryptionService", types: `${TYPES}/shell.d.ts`, file: `${NAMESPACES}/shell.ts`, members: { const: "ENCRYPTION_SERVICE_MEMBERS" } },
-    { interface: "IWindow", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/window.ts`, members: { const: "WINDOW_MEMBERS" } },
-    { interface: "IWindowScreen", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/window-screen.ts`, members: { fn: "describeWindowScreen" }, host: "screen" },
-    { interface: "IWindowRecording", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/window-screen.ts`, members: { fn: "describeWindowRecording" } },
-    { interface: "IMenuBar", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/menu-bar.ts`, members: { fn: "describeMenuBar" } },
-    { interface: "IMenuFolders", types: `${TYPES}/menu-folders.d.ts`, file: `${NAMESPACES}/menu-folders.ts`, members: { fn: "describeMenuFolders" } },
-    { interface: "IBoardVars", types: `${TYPES}/board-vars.d.ts`, file: `${NAMESPACES}/board-vars.ts`, members: { fn: "describeBoardVars" } },
-    { interface: "IDownloads", types: `${TYPES}/downloads.d.ts`, file: `${NAMESPACES}/downloads.ts`, members: { fn: "describeDownloads" } },
-    { interface: "IEditorRegistry", types: `${TYPES}/editors.d.ts`, file: `${NAMESPACES}/editors.ts`, members: { fn: "describeEditorRegistry" } },
-    { interface: "ILanguages", types: `${TYPES}/languages.d.ts`, file: `${NAMESPACES}/languages.ts`, members: { fn: "describeLanguages" } },
-    { interface: "IRecentFiles", types: `${TYPES}/recent.d.ts`, file: `${NAMESPACES}/recent.ts`, members: { fn: "describeRecentFiles" } },
-    { interface: "IThemes", types: `${TYPES}/themes.d.ts`, file: `${NAMESPACES}/themes.ts`, members: { fn: "describeThemes" } },
-    { interface: "ISiteExtensions", types: `${TYPES}/site-extensions.d.ts`, file: `${NAMESPACES}/site-extensions.ts`, members: { fn: "describeSiteExtensions" } },
-    { interface: "IProc", types: `${TYPES}/proc.d.ts`, file: `${NAMESPACES}/proc.ts`, members: { fn: "describeProcess" } },
-    { interface: "IUserInterface", types: `${TYPES}/ui.d.ts`, file: `${NAMESPACES}/ui.ts`, members: { fn: "describeUserInterface" } },
-    { interface: "IAlerts", types: `${TYPES}/ui.d.ts`, file: `${NAMESPACES}/ui-alerts.ts`, members: { const: "ALERTS_MEMBERS" } },
-    { interface: "ISettings", types: `${TYPES}/settings.d.ts`, file: `${NAMESPACES}/settings.ts`, members: { const: "SETTINGS_MEMBERS" } },
-    { interface: "ICapabilities", types: `${TYPES}/capabilities.d.ts`, file: `${NAMESPACES}/capabilities.ts`, members: { const: "CAPABILITIES_MEMBERS" } },
-    { interface: "ITools", types: `${TYPES}/tools.d.ts`, file: `${NAMESPACES}/tools.ts`, members: { const: "TOOLS_MEMBERS" } },
-    { interface: "IToolsets", types: `${TYPES}/tools.d.ts`, file: `${NAMESPACES}/tools.ts`, members: { const: "TOOLSETS_MEMBERS" } },
+    { interface: "IBoards", path: "boards", types: `${TYPES}/boards.d.ts`, file: `${NAMESPACES}/boards.ts`, members: { const: "BOARDS_MEMBERS" } },
+    { interface: "IFileSystem", path: "fs", types: `${TYPES}/fs.d.ts`, file: `${NAMESPACES}/fs.ts`, members: { const: "FILE_SYSTEM_MEMBERS" } },
+    { interface: "IShell", path: "shell", types: `${TYPES}/shell.d.ts`, file: `${NAMESPACES}/shell.ts`, members: { const: "SHELL_MEMBERS" } },
+    { interface: "IVersionService", path: "shell.version", types: `${TYPES}/shell.d.ts`, file: `${NAMESPACES}/shell.ts`, members: { const: "VERSION_SERVICE_MEMBERS" } },
+    { interface: "IEncryptionService", path: "shell.encryption", types: `${TYPES}/shell.d.ts`, file: `${NAMESPACES}/shell.ts`, members: { const: "ENCRYPTION_SERVICE_MEMBERS" } },
+    { interface: "IWindow", path: "window", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/window.ts`, members: { const: "WINDOW_MEMBERS" } },
+    { interface: "IWindowScreen", path: "window.screen", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/window-screen.ts`, members: { fn: "describeWindowScreen" }, host: "screen" },
+    { interface: "IWindowRecording", path: "window.screen.recording", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/window-screen.ts`, members: { fn: "describeWindowRecording" } },
+    { interface: "IMenuBar", path: "window.menuBar", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/menu-bar.ts`, members: { fn: "describeMenuBar" } },
+    { interface: "IMenuFolders", path: "menuFolders", types: `${TYPES}/menu-folders.d.ts`, file: `${NAMESPACES}/menu-folders.ts`, members: { fn: "describeMenuFolders" } },
+    { interface: "IBoardVars", path: "boardVars", types: `${TYPES}/board-vars.d.ts`, file: `${NAMESPACES}/board-vars.ts`, members: { fn: "describeBoardVars" } },
+    { interface: "IDownloads", path: "downloads", types: `${TYPES}/downloads.d.ts`, file: `${NAMESPACES}/downloads.ts`, members: { fn: "describeDownloads" } },
+    { interface: "IEditorRegistry", path: "editors", types: `${TYPES}/editors.d.ts`, file: `${NAMESPACES}/editors.ts`, members: { fn: "describeEditorRegistry" } },
+    { interface: "ILanguages", path: "languages", types: `${TYPES}/languages.d.ts`, file: `${NAMESPACES}/languages.ts`, members: { fn: "describeLanguages" } },
+    { interface: "IRecentFiles", path: "recent", types: `${TYPES}/recent.d.ts`, file: `${NAMESPACES}/recent.ts`, members: { fn: "describeRecentFiles" } },
+    { interface: "IThemes", path: "themes", types: `${TYPES}/themes.d.ts`, file: `${NAMESPACES}/themes.ts`, members: { fn: "describeThemes" } },
+    { interface: "ISiteExtensions", path: "siteExtensions", types: `${TYPES}/site-extensions.d.ts`, file: `${NAMESPACES}/site-extensions.ts`, members: { fn: "describeSiteExtensions" } },
+    { interface: "IProc", path: "proc", types: `${TYPES}/proc.d.ts`, file: `${NAMESPACES}/proc.ts`, members: { fn: "describeProcess" } },
+    { interface: "IUserInterface", path: "ui", types: `${TYPES}/ui.d.ts`, file: `${NAMESPACES}/ui.ts`, members: { fn: "describeUserInterface" } },
+    { interface: "IAlerts", path: "ui.alerts", types: `${TYPES}/ui.d.ts`, file: `${NAMESPACES}/ui-alerts.ts`, members: { const: "ALERTS_MEMBERS" } },
+    { interface: "ISettings", path: "settings", types: `${TYPES}/settings.d.ts`, file: `${NAMESPACES}/settings.ts`, members: { const: "SETTINGS_MEMBERS" } },
+    { interface: "ICapabilities", path: "capabilities", types: `${TYPES}/capabilities.d.ts`, file: `${NAMESPACES}/capabilities.ts`, members: { const: "CAPABILITIES_MEMBERS" } },
+    { interface: "ITools", path: "tools", types: `${TYPES}/tools.d.ts`, file: `${NAMESPACES}/tools.ts`, members: { const: "TOOLS_MEMBERS" } },
+    { interface: "IToolsets", path: "tools.toolsets", types: `${TYPES}/tools.d.ts`, file: `${NAMESPACES}/tools.ts`, members: { const: "TOOLSETS_MEMBERS" } },
 ];
 
 // Files in the namespaces folder that no pair names, each with its reason (US-2409). Every other file must be named by
@@ -119,6 +120,39 @@ const POLICY_HELPERS = { wait: "callWaitPolicy", sensitive: "callSensitivePolicy
 const POLICY_HOST_OWNERS = { browser: "BrowserEditorFacade", board: "BoardEditorFacade", screen: "IWindowScreen" };
 // `<sub>.<member>` keys: the sub-facade class whose rows must carry `<member>` (reached through the browser host).
 const SUBHOST_CLASSES = { storage: "BrowserStorageFacade", clipboard: "BrowserClipboardFacade" };
+
+// Option-name table (US-2660): the `call` warning for an unknown option name. Table constant -> the paths its keys are under.
+const CALL_OPTIONS_MODULE = `${AI_VISION}/call-options.ts`;
+const OPTION_TABLES = { AUTOMATION_OPTIONS: ["editor.", "window.screen."], EDITOR_OPTIONS: ["editor."], SCREEN_OPTIONS: ["window.screen."], ROOT_OPTIONS: [""] };
+const ALIAS_OPTIONS_CONST = "ALIAS_OPTIONS";
+// A parameter carries options when it has one of these names, or its type is an object literal or an `…Options` / `…Filter`.
+const OPTION_PARAMETER_NAMES = /^(options|opts|filter|timing)$/;
+const OPTION_TYPE_NAMES = /(Options|Filter)$/;
+// Object parameters that are not options, as `"<call path>.<parameter>": "reason"`. A stale entry fails.
+const NOT_OPTION_PARAMETERS = {
+    "editor.clickAt.position": "required coordinates; a wrong key is the method's own error",
+    "window.screen.clickAt.position": "required coordinates; a wrong key is the method's own error",
+    "editor.dragTo.points": "required coordinates; a wrong key is the method's own error",
+    "window.screen.dragTo.points": "required coordinates; a wrong key is the method's own error",
+};
+// Entries with no `.d.ts` method, so their names are typed by hand.
+const HAND_TYPED_OPTIONS = {
+    "script.result": "ScriptNode (ai-vision/root.ts) is not on the script API",
+    "ui.guide.step": "GuideNode is agent-only",
+};
+// Rows of members whose descriptor no facade, page node or namespace pair above collects.
+const OPTION_ROW_TABLES = [
+    { path: "tools.catalog.", file: `${NAMESPACES}/catalog.ts`, const: "TOOLSET_CATALOG_MEMBERS" },
+    { path: "siteExtensions.catalog.", file: `${NAMESPACES}/catalog.ts`, const: "SITE_EXTENSION_CATALOG_MEMBERS" },
+    { path: "script.", file: `${AI_VISION}/root.ts`, const: "SCRIPT_MEMBERS" },
+    { path: "ui.guide.", file: `${NAMESPACES}/ui-guide.ts`, const: "GUIDE_MEMBERS" },
+];
+const PAGE_NODE_PATHS = {
+    PageWrapper: "page.", PageCollectionWrapper: "pages.", PageTabNode: "page.tab.", CompareModeNode: "pages.compare.",
+    PageEditorSwitchesNode: "page.editorSwitches.", PageHistoryNode: "page.history.", PagePanelsNode: "page.panels.",
+    PagePanelNode: "page.panels.", ExplorerPanelNode: "page.panels.explorer.", SearchPanelNode: "page.panels.search.",
+    BoardsPanelNode: "page.panels.boards.", GitPanelNode: "page.panels.git.",
+};
 
 const MEMBER_ALLOWLIST = {
     // Add intentional omissions as `"Owner.member": "one-line reason"` entries. A stale entry fails the check.
@@ -1015,6 +1049,281 @@ function checkNamespaceCoverage() {
     }
 }
 
+// ---- Option names (US-2660) ----
+
+/**
+ * The methods of an interface with everything it extends, `Omit` followed: name -> { declaring, overloads }. A method of
+ * a property typed by an object literal is `<property>.<method>`. A nearer declaration replaces an inherited one.
+ */
+function declaredSignatures(file, name) {
+    const methods = new Map();
+    const iface = findInterface(file, name);
+    if (!iface) return methods;
+    for (const clause of iface.heritageClauses ?? []) {
+        for (const base of clause.types) {
+            let reference = base.expression;
+            let omitted = [];
+            const args = base.typeArguments ?? [];
+            if (ts.isIdentifier(reference) && reference.text === "Omit" && args.length === 2 && ts.isTypeReferenceNode(args[0])) {
+                reference = args[0].typeName;
+                const keys = ts.isUnionTypeNode(args[1]) ? args[1].types : [args[1]];
+                omitted = keys.filter((key) => ts.isLiteralTypeNode(key) && ts.isStringLiteral(key.literal)).map((key) => key.literal.text);
+            }
+            const target = findInterface(file, reference.text) ? { file, name: reference.text } : typeModule(file, reference.text);
+            if (!target) continue;   // checkDeclared reports a base it cannot read
+            const inherited = declaredSignatures(target.file, target.name);
+            for (const key of omitted) inherited.delete(key);
+            for (const [key, value] of inherited) methods.set(key, value);
+        }
+    }
+    const own = new Map();
+    const add = (key, parameters) => {
+        if (!own.has(key)) own.set(key, { declaring: name, overloads: [] });
+        own.get(key).overloads.push(parameters);
+    };
+    for (const member of iface.members) {
+        const key = propertyName(member.name);
+        if (!key) continue;
+        if (ts.isMethodSignature(member)) add(key, member.parameters);
+        else if (ts.isPropertySignature(member) && member.type && ts.isTypeLiteralNode(member.type)) {
+            for (const nested of member.type.members) {
+                const nestedKey = propertyName(nested.name);
+                if (nestedKey && ts.isMethodSignature(nested)) add(`${key}.${nestedKey}`, nested.parameters);
+            }
+        }
+    }
+    for (const [key, value] of own) methods.set(key, value);
+    return methods;
+}
+
+function isOptionType(type) {
+    if (!type) return false;
+    if (ts.isTypeLiteralNode(type)) return true;
+    if (ts.isIntersectionTypeNode(type)) return type.types.some(isOptionType);
+    return ts.isTypeReferenceNode(type) && OPTION_TYPE_NAMES.test(type.typeName.getText());
+}
+
+/** Every owner of described methods: its call path, its visible rows and the signatures of its interfaces. */
+function optionOwners(facades) {
+    const owners = [];
+    const fromClass = ({ className, file }, declared, path) => {
+        const classDeclaration = findClass(file, className);
+        const rows = rowsByOwner.get(className);
+        if (!classDeclaration || !rows) return;
+        const targets = declared
+            ? [{ file: declared.types, name: declared.interface }]
+            : scriptInterfaces(classDeclaration).map((type) => typeModule(file, type.expression.getText())).filter(Boolean);
+        const signatures = new Map(targets.flatMap((target) => [...declaredSignatures(target.file, target.name)]));
+        owners.push({ path, rows, signatures, file });
+    };
+    const subFacades = new Set(describedSubFacades().map((facade) => facade.className));
+    for (const facade of facades) {
+        if (!subFacades.has(facade.className)) {
+            fromClass(facade, undefined, "editor.");
+            continue;
+        }
+        const base = facade.className.replace(/Facade$/, "");
+        const sub = base.replace(/^Browser/, "");
+        const declared = { interface: `I${base}`, types: `${TYPES}/browser-editor.d.ts` };
+        fromClass(facade, declared, `editor.${sub[0].toLowerCase()}${sub.slice(1)}.`);
+    }
+    for (const node of PAGE_NODE_CLASSES) {
+        const path = PAGE_NODE_PATHS[node.className];
+        if (path) fromClass(node, node.declared, path);
+        else diagnostics.push(`scripts/describe-tables-check.mjs: ${node.className}: no PAGE_NODE_PATHS entry`);
+    }
+    for (const pair of NAMESPACE_PAIRS) {
+        const rows = rowsByOwner.get(pair.interface);
+        if (!pair.path) diagnostics.push(`scripts/describe-tables-check.mjs: ${pair.interface}: namespace pair has no path`);
+        else if (rows) owners.push({ path: `${pair.path}.`, rows, signatures: declaredSignatures(pair.types, pair.interface), file: pair.file });
+    }
+    return owners;
+}
+
+/** `I["member"]` (or `I["property"]["member"]`) references inside a type: the interface and the member. */
+function memberReferences(type) {
+    const found = [];
+    (function visit(node) {
+        if (ts.isIndexedAccessTypeNode(node)) {
+            const names = [];
+            let current = node;
+            while (ts.isIndexedAccessTypeNode(current)) {
+                const index = current.indexType;
+                if (!ts.isLiteralTypeNode(index) || !ts.isStringLiteral(index.literal)) return;
+                names.unshift(index.literal.text);
+                current = current.objectType;
+            }
+            if (ts.isTypeReferenceNode(current)) found.push({ interface: current.typeName.getText(), member: names.join(".") });
+            return;
+        }
+        ts.forEachChild(node, visit);
+    })(type);
+    return found;
+}
+
+/** One table constant of call-options.ts: key -> { at, references, each, empty }. */
+function readOptionTable(constant) {
+    const literal = unwrap(declarationsByName(CALL_OPTIONS_MODULE).get(constant));
+    const entries = new Map();
+    if (!literal || !ts.isObjectLiteralExpression(literal)) {
+        diagnostics.push(`${CALL_OPTIONS_MODULE}: ${constant}: not a static object literal`);
+        return entries;
+    }
+    for (const item of literal.properties) {
+        const key = ts.isPropertyAssignment(item) ? propertyName(item.name) : undefined;
+        const value = ts.isPropertyAssignment(item) ? item.initializer : undefined;
+        const at = property(value, "at")?.initializer;
+        let names = property(value, "names")?.initializer;
+        if (!key || !at || !ts.isNumericLiteral(at) || !names) {
+            diagnostics.push(`${CALL_OPTIONS_MODULE}: ${constant}: dynamic option entry ${item.getText().slice(0, 60)}`);
+            continue;
+        }
+        let references = [];
+        let position;
+        if (ts.isSatisfiesExpression(names)) {
+            references = memberReferences(names.type);
+            if (ts.isTypeReferenceNode(names.type) && names.type.typeName.getText() === "OptionNames") {
+                const argument = names.type.typeArguments?.[1];
+                position = argument && ts.isLiteralTypeNode(argument) ? Number(argument.literal.getText()) : undefined;
+            }
+            names = names.expression;
+        }
+        entries.set(key, {
+            at: Number(at.text), position, references, each: !!property(value, "each"),
+            empty: ts.isObjectLiteralExpression(names) && names.properties.length === 0,
+        });
+    }
+    return entries;
+}
+
+/** Alias name -> { to, at } from the provider: the member it calls, and where its own `options` parameter is. */
+function aliasOptionCalls(provider) {
+    const calls = new Map();
+    const fn = source(provider.file).statements.find((statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === provider.fn);
+    if (!fn) return calls;   // aliasKeys reports it
+    (function visit(node) {
+        if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === "aliases") {
+            const literal = unwrap(node.initializer);
+            for (const item of literal && ts.isObjectLiteralExpression(literal) ? literal.properties : []) {
+                if (!ts.isPropertyAssignment(item) || !ts.isArrowFunction(item.initializer)) continue;
+                const at = item.initializer.parameters.findIndex((parameter) => parameter.name.getText() === "options");
+                let to;
+                (function find(child) {
+                    if (!to && ts.isPropertyAccessExpression(child) && child.expression.getText() === "host") to = child.name.text;
+                    ts.forEachChild(child, find);
+                })(item.initializer.body);
+                if (at >= 0 && to) calls.set(propertyName(item.name), { to, at });
+            }
+        }
+        ts.forEachChild(node, visit);
+    })(fn);
+    return calls;
+}
+
+function readAliasOptions() {
+    const literal = unwrap(declarationsByName(CALL_OPTIONS_MODULE).get(ALIAS_OPTIONS_CONST));
+    const aliases = new Map();
+    for (const item of literal && ts.isObjectLiteralExpression(literal) ? literal.properties : []) {
+        const value = ts.isPropertyAssignment(item) ? item.initializer : undefined;
+        const to = property(value, "to")?.initializer;
+        const at = property(value, "at")?.initializer;
+        if (to && ts.isStringLiteral(to) && at && ts.isNumericLiteral(at)) aliases.set(propertyName(item.name), { to: to.text, at: Number(at.text) });
+        else diagnostics.push(`${CALL_OPTIONS_MODULE}: ${ALIAS_OPTIONS_CONST}: dynamic alias entry ${item.getText().slice(0, 60)}`);
+    }
+    return aliases;
+}
+
+/** Every visible method with options has an entry at its position, and every entry still has its row. */
+function checkCallOptions(facades) {
+    // Composed as call-options.ts composes it: a later table replaces an earlier one for the same path.
+    const entries = new Map();
+    for (const [constant, prefixes] of Object.entries(OPTION_TABLES)) {
+        for (const [key, entry] of readOptionTable(constant)) for (const prefix of prefixes) entries.set(prefix + key, entry);
+    }
+    const owners = optionOwners(facades);
+    const rowKeys = new Set(owners.flatMap((owner) => [...owner.rows.keys()].map((name) => owner.path + name)));
+    for (const table of OPTION_ROW_TABLES) {
+        const rows = new Map();
+        const members = declarationsByName(table.file).get(table.const);
+        if (members) collectMembers(members, table.file, table.const, rows);
+        else diagnostics.push(`${table.file}: ${table.const}: member table not found`);
+        for (const name of rows.keys()) rowKeys.add(table.path + name);
+    }
+
+    const withOptions = new Set();
+    const usedExceptions = new Set();
+    const imports = (name) => typeModule(CALL_OPTIONS_MODULE, name);
+    for (const owner of owners) {
+        for (const [name, { declaring, overloads }] of owner.signatures) {
+            const row = owner.rows.get(name);
+            // A nested method (`catalog.install`) has its row in another table; the stale check below needs that row.
+            if (row ? row.hidden || row.kind !== "method" : !name.includes(".")) continue;
+            const key = owner.path + name;
+            const positions = new Set();
+            for (const parameters of overloads) {
+                parameters.forEach((parameter, position) => {
+                    const parameterName = parameter.name.getText();
+                    if (!OPTION_PARAMETER_NAMES.test(parameterName) && !isOptionType(parameter.type)) return;
+                    const exception = `${key}.${parameterName}`;
+                    if (NOT_OPTION_PARAMETERS[exception]) usedExceptions.add(exception);
+                    else positions.add(position);
+                });
+            }
+            if (positions.size === 0) continue;
+            withOptions.add(key);
+            const entry = entries.get(key);
+            const [position] = positions;
+            if (!entry) {
+                diagnostics.push(`${owner.file}: ${declaring}.${name}: takes options (argument ${position}) and has no entry for "${key}" in ${CALL_OPTIONS_MODULE}`);
+                continue;
+            }
+            if (positions.size > 1 || entry.at !== position) {
+                diagnostics.push(`${CALL_OPTIONS_MODULE}: ${key}: entry is at argument ${entry.at}, ${declaring} takes options at ${[...positions].join(", ")}`);
+            }
+            const covered = HAND_TYPED_OPTIONS[key] || entry.each || entry.references.some((reference) => {
+                const target = imports(reference.interface);
+                return target && declaredSignatures(target.file, target.name).get(reference.member)?.declaring === declaring;
+            });
+            if (!covered) diagnostics.push(`${CALL_OPTIONS_MODULE}: ${key}: names are not typed from ${declaring}["${name}"]`);
+        }
+    }
+
+    for (const [key, entry] of entries) {
+        if (!rowKeys.has(key)) diagnostics.push(`${CALL_OPTIONS_MODULE}: ${key}: stale entry, no descriptor row`);
+        if (entry.position !== undefined && entry.position !== entry.at) {
+            diagnostics.push(`${CALL_OPTIONS_MODULE}: ${key}: OptionNames reads argument ${entry.position}, the entry is at ${entry.at}`);
+        }
+        for (const reference of entry.references) {
+            if (key.split(".").pop() !== reference.member.split(".").pop()) {
+                diagnostics.push(`${CALL_OPTIONS_MODULE}: ${key}: names are typed from ${reference.interface}["${reference.member}"], a different member`);
+            }
+        }
+        if (!withOptions.has(key) && !HAND_TYPED_OPTIONS[key] && !entry.each && !entry.empty) {
+            diagnostics.push(`${CALL_OPTIONS_MODULE}: ${key}: stale entry, the member takes no options`);
+        }
+    }
+    for (const key of Object.keys(HAND_TYPED_OPTIONS)) {
+        if (!entries.has(key) || withOptions.has(key)) diagnostics.push(`scripts/describe-tables-check.mjs: ${key}: stale HAND_TYPED_OPTIONS entry`);
+    }
+    for (const key of Object.keys(NOT_OPTION_PARAMETERS)) {
+        if (!usedExceptions.has(key)) diagnostics.push(`scripts/describe-tables-check.mjs: ${key}: stale NOT_OPTION_PARAMETERS entry`);
+    }
+
+    const aliases = readAliasOptions();
+    const calls = new Map(ALIAS_PROVIDERS.flatMap((provider) => [...aliasOptionCalls(provider)]));
+    for (const [alias, call] of calls) {
+        if (!entries.has(`editor.${call.to}`)) continue;
+        const listed = aliases.get(alias);
+        if (!listed || listed.to !== call.to || listed.at !== call.at) {
+            diagnostics.push(`${CALL_OPTIONS_MODULE}: ${ALIAS_OPTIONS_CONST}.${alias}: must be { to: "${call.to}", at: ${call.at} }`);
+        }
+    }
+    for (const alias of aliases.keys()) {
+        if (!calls.has(alias)) diagnostics.push(`${CALL_OPTIONS_MODULE}: ${ALIAS_OPTIONS_CONST}.${alias}: stale entry, no alias takes options under this name`);
+    }
+    return entries.size;
+}
+
 // ---- Run ----
 
 const facades = [...registeredFacades(), ...describedSubFacades()];
@@ -1033,6 +1342,7 @@ for (const pair of NAMESPACE_PAIRS) checkNamespacePair(pair);
 checkNamespaceCoverage();
 const policyKeys = checkCallPolicy();
 checkBrowserTiers(facades);
+const optionKeys = checkCallOptions(facades);
 for (const key of Object.keys(MEMBER_ALLOWLIST)) {
     if (!usedAllowEntries.has(key)) diagnostics.push(`scripts/describe-tables-check.mjs: ${key}: stale allow-list entry`);
 }
@@ -1041,5 +1351,5 @@ if (diagnostics.length > 0) {
     for (const diagnostic of diagnostics) console.error(diagnostic);
     process.exitCode = 1;
 } else {
-    console.log(`Describe tables match: ${facades.length} facades, ${PAGE_NODE_CLASSES.length} page nodes, ${NAMESPACE_PAIRS.length} namespace pairs, ${policyKeys} call-policy keys.`);
+    console.log(`Describe tables match: ${facades.length} facades, ${PAGE_NODE_CLASSES.length} page nodes, ${NAMESPACE_PAIRS.length} namespace pairs, ${policyKeys} call-policy keys, ${optionKeys} option-name keys.`);
 }

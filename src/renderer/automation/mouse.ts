@@ -74,7 +74,12 @@ async function pressElement(
         const released = await pressAndRelease(target, action, action, {
             button, clickCount, modifiers, nativeMenu: options.nativeMenu, tabId: options.tabId,
         });
-        if (released && recorder) assertClickWasDispatched(await recorder.readAfterSettle());
+        if (released && recorder) {
+            await assertClickWasDispatched(await recorder.readAfterSettle(), {
+                cdp: action.cdp, sessionId: action.sessionId, ...(action.documentPoint ?? action),
+                inChildFrame: !!action.frameOffsets?.length,
+            });
+        }
     } finally {
         await recorder?.cleanup();
     }

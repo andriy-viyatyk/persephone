@@ -1,8 +1,11 @@
-import type { IAutomationCapabilities, IAutomationTarget, ISyntheticInputHost, ITabbedTarget, ITargetTab } from "../../automation/types";
+import type { IAutomationCapabilities, IAutomationTarget, IRenderLease, ISyntheticInputHost, ITabbedTarget, ITargetTab } from "../../automation/types";
 import { CdpSession } from "../../automation/CdpSession";
 import { createInputSession } from "../../automation/input-session";
 import { BOARD_CDP_TAB } from "../../../ipc/api-types";
 import { panelKey } from "../../api/pages/panel-key";
+import { pages } from "../../api/pages";
+import { offstageLeases } from "../../components/page-manager/offstage-leases";
+import { codedError } from "../../../shared/coded-error";
 import { boardFrameKey, boardSecondaryPanelId } from "../../../shared/board/board-ids";
 import { parseBoardSecondaryPanelId } from "./board-secondary";
 import type { BoardFrameRegistry } from "./model/BoardFrameRegistry";
@@ -36,6 +39,27 @@ export class BoardTargetModel implements IAutomationTarget, ISyntheticInputHost,
         verifiesClicks: true,
         guardsNativeDrag: false,
     };
+
+    get pageId(): string | undefined {
+        return this.model.page?.id;
+    }
+
+    /** Every frame of the board, its secondary views included, is inside the slot of its page. */
+    acquireRender(tabId?: string): IRenderLease {
+        const release = this.pageId ? offstageLeases.acquire(this.pageId) : (): void => undefined;
+        return { element: () => this.registry.getFrame(tabId ?? this.registry.activeTabId), release };
+    }
+
+    /**
+     * A board screenshot is cut out of the window, so it needs the board on screen. The page manager knows that: a
+     * board that another operation holds is drawn behind and has a size, but the window shows another page there.
+     */
+    assertCanCapture(): void {
+        const pageId = this.pageId;
+        if (pageId && pages.query.isPageVisible(pageId)) return;
+        throw codedError("page-not-visible", "A screenshot of a board is cut out of the window, and this board is not visible. "
+            + (pageId ? `Show it with pages.showPage("${pageId}"), then retry.` : "Show its page, then retry."));
+    }
 
     cdp(tabId?: string): CdpSession {
         // Route to the active tab's frame unless an explicit tab is given.

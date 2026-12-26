@@ -70,8 +70,8 @@ export const BROWSER_EDITOR_MEMBERS = [
     { name: "waitForNavigation", kind: "method", tier: "open", signature: "waitForNavigation(options?)", summary: "Wait for the next or in-progress main-frame navigation.", wait: callWaitPolicy("waitForNavigation") },
     { name: "waitForURL", kind: "method", tier: "open", signature: "waitForURL(pattern: string | { regex, flags? }, options?)", summary: "Wait for a main-frame URL equal to the string or matching the regex.", wait: callWaitPolicy("waitForURL") },
     { name: "wait", kind: "method", tier: "open", signature: "wait(ms)", summary: "Sleep.", wait: callWaitPolicy("wait") },
-    { name: "dialogs", kind: "method", tier: "open", signature: "dialogs(options?: { policy: 'accept' | 'dismiss' | 'manual' })", summary: "Recent page dialogs and the policy (default dismiss); pass policy to set it.", help: "Returns { policy, dialogs }. Dialogs that open while no agent call is running stay the user's. manual leaves an agent-triggered dialog open for handleDialog(). window.prompt() is unavailable in browser pages." },
-    { name: "handleDialog", kind: "method", tier: "open", signature: "handleDialog(accept, promptText?)", summary: "Accept or dismiss the pending page dialog." },
+    { name: "dialogs", kind: "method", tier: "open", signature: "dialogs(options?: { policy: 'accept' | 'dismiss' | 'manual' })", summary: "Recent page dialogs and the policy (default dismiss); pass policy to set it.", help: "Returns { policy, dialogs }. Dialogs that open while no agent call is running stay the user's. manual leaves an agent-triggered dialog open: the call that opened it returns at once with the dialog and a runId. window.prompt() is unavailable in browser pages." },
+    { name: "handleDialog", kind: "method", tier: "open", signature: "handleDialog(accept, promptText?, options?: { tabId })", summary: "Accept or dismiss the pending page dialog.", help: "Then read the interrupted call's end with script.result(runId)." },
     { name: "setViewport", kind: "method", tier: "open", signature: "setViewport({ width, height, deviceScaleFactor })", summary: "Emulate viewport metrics inside the webview box." },
     { name: "clearViewport", kind: "method", tier: "open", signature: "clearViewport()", summary: "Stop viewport emulation." },
 ] as const satisfies readonly IBrowserAiMember[];
@@ -144,9 +144,11 @@ the control that opens them. Coordinates (clickAt, dragTo, mouse*, wheel) are CS
 selected tab's or pop-up's main viewport, not iframe-local.
 
 Navigation: navigate() returns at once. navigateAndWait, back, forward, reload, waitForNavigation and
-waitForURL return { url, status }: HTTP 4xx/5xx resolve with that status, network failures reject,
-about:/data:/same-document results have status null. waitUntil is 'load' (default),
-'domcontentloaded' or 'networkidle' (no finite requests for 500 ms; WebSocket/EventSource ignored).
+waitForURL return { url, status }: HTTP 4xx/5xx resolve with that status; a network failure, a cancelled
+load, a 204 or a download rejects; about:/data:/same-document results have status null. navigateAndWait,
+back, forward and reload first drop a load that still waits for its response. waitUntil is 'load'
+(default), 'domcontentloaded' or 'networkidle' (load, then 500 ms without a request; WebSocket,
+EventSource and requests inside cross-site frames are not counted).
 
 Tabs and pop-ups: a pop-up opened as a tab becomes the active tab and members follow it; switchTab back
 when needed. Real pop-up windows are listed in popups: their ids work as { tabId } in content members,

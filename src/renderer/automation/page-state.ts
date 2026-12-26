@@ -3,8 +3,10 @@ import { BrowserChannel, type NetworkLogEntry } from "../../ipc/browser-ipc";
 import { parseRef } from "./ref";
 import { resolveElementLocator } from "./locator";
 import { actOn } from "./action-pipeline";
-import { SCREENSHOT_STABLE_WAIT_MS } from "../../shared/automation-timeouts";
+import { AUTOMATION_TIMEOUTS, clampAutomationTimeout, SCREENSHOT_STABLE_WAIT_MS } from "../../shared/automation-timeouts";
 import { errMessage } from "../../shared/utils";
+import { isCoded } from "../../shared/coded-error";
+import { answerFromDrawnPage } from "./render-lease";
 import type { IAutomationTarget, ISyntheticInputHost, ITabInfoTarget } from "./types";
 import type { LocatorInput } from "./locator";
 
@@ -32,6 +34,8 @@ export async function takeScreenshot(
     tabId?: string,
     options: ScreenshotOptions = {},
 ): Promise<ScreenshotResult | undefined> {
+    // Refused before anything is read, and checked again before the capture: the user can leave the page meanwhile.
+    target.assertCanCapture?.();
     // Errors of finding the element are the caller's answer, not an unavailable capture.
     let locating = false;
     try {
@@ -73,10 +77,14 @@ export async function takeScreenshot(
             });
             locating = false;
         }
-        const { data } = await cdp.send("Page.captureScreenshot", params);
+        target.assertCanCapture?.();
+        const { data } = await answerFromDrawnPage(cdp.send("Page.captureScreenshot", params),
+            clampAutomationTimeout("wait", options.timeout ?? AUTOMATION_TIMEOUTS.wait.defaultMs), "the screenshot");
         if (!data) return undefined;
         return { type: "image", data, mimeType: format === "jpeg" ? "image/jpeg" : "image/png" };
     } catch (error: unknown) {
+        // A coded refusal or limit is the answer, not an unavailable capture.
+        if (isCoded(error)) throw error;
         const message = errMessage(error, "Screenshot failed.");
         if (options.returnUndefinedIfUnavailable && /Protocol error|Debugger is not attached|WebContents not found|target closed while handling command/i.test(message)) return undefined;
         if (!locating && options.returnUndefinedIfUnavailable && !/fullPage|Screenshot|screenshot|quality|jpeg|png|cross-origin|mutually exclusive/i.test(message)) return undefined;

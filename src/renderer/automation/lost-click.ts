@@ -85,9 +85,26 @@ export async function armLostClickRecorder(cdp: CdpSession, sessionId?: string):
     };
 }
 
-export function assertClickWasDispatched(evidence: LostClickEvidence): void {
+/** Where the click was sent, in the coordinates of the document that holds the recorder. */
+export interface IClickPlace {
+    cdp: CdpSession;
+    sessionId?: string;
+    x: number;
+    y: number;
+    /** The element is in a child frame of that document, which the recorder cannot see. */
+    inChildFrame: boolean;
+}
+
+export async function assertClickWasDispatched(evidence: LostClickEvidence, place: IClickPlace): Promise<void> {
     const hasClick = evidence.events.some(event => event.type === "click");
     if (!evidence.complete || hasClick) return;
+    if (!evidence.events.length) {
+        if (await silenceMeansNoClick(place)) {
+            throw codedError("click-not-dispatched", "The page received no pointer event for this click, so nothing was clicked. "
+                + "Retry the click, or pass { checkClick: false } to skip this check.");
+        }
+        return;
+    }
     const down = evidence.events.find(event => event.type === "pointerdown");
     const up = evidence.events.find(event => event.type === "mouseup");
     // Certain evidence only: without both a recorded press and release the recorder may simply
@@ -98,6 +115,43 @@ export function assertClickWasDispatched(evidence: LostClickEvidence): void {
         ? `The element under the pointer changed between press and release (${down.description} → ${up.description}), so no click was dispatched.`
         : "The press and release reached the page but no click was dispatched.";
     throw codedError("click-not-dispatched", `${targetChange} If the page acts on mousedown, pass { checkClick: false }.`);
+}
+
+/** What is under the point when the recorder saw nothing at all. False: the silence proves nothing. */
+const SILENT_TARGET = `function() {
+    let element = this.nodeType === 1 ? this : this.parentElement;
+    // A child frame of the same process: its events stay in its own window.
+    if (window.frameElement) return true;
+    if (element && /^(IFRAME|FRAME|OBJECT|EMBED|WEBVIEW|FENCEDFRAME)$/.test(element.nodeName)) return true;
+    // A disabled control gets no mouse events.
+    for (; element; element = element.parentElement || element.getRootNode().host) {
+        if (element.matches(':disabled')) return true;
+    }
+    return false;
+}`;
+
+/** A false error is as bad as a false success: every way in which a delivered click stays unseen answers false. */
+async function silenceMeansNoClick({ cdp, sessionId, x, y, inChildFrame }: IClickPlace): Promise<boolean> {
+    if (inChildFrame) return false;
+    try {
+        // The page stops events at the window before the recorder, which is added after its listeners.
+        const root = await cdp.send("Runtime.evaluate", { expression: "window", returnByValue: false }, sessionId);
+        const { listeners } = await cdp.send("DOMDebugger.getEventListeners", { objectId: root.result.objectId }, sessionId);
+        const stops = (listeners as Array<{ type: string; useCapture: boolean }>)
+            .some(listener => listener.useCapture && /^(pointerdown|mousedown|mouseup|click)$/.test(listener.type));
+        if (stops) return false;
+        const [scrollX, scrollY] = await evaluateInFrame(cdp, "[scrollX, scrollY]", sessionId) as [number, number];
+        await cdp.send("DOM.getDocument", { depth: 0 }, sessionId);
+        // The hit test of the browser sees into child frames and closed shadow roots.
+        const { backendNodeId } = await cdp.send("DOM.getNodeForLocation",
+            { x: Math.round(x + scrollX), y: Math.round(y + scrollY) }, sessionId);
+        const { object } = await cdp.send("DOM.resolveNode", { backendNodeId }, sessionId);
+        const result = await cdp.send("Runtime.callFunctionOn",
+            { objectId: object.objectId, functionDeclaration: SILENT_TARGET, returnByValue: true }, sessionId);
+        return result.result?.value === false;
+    } catch {
+        return false;
+    }
 }
 
 async function evaluateInFrame(cdp: CdpSession, expression: string, sessionId?: string): Promise<unknown> {

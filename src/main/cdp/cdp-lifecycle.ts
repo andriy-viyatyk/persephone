@@ -3,6 +3,7 @@ import type { WebContents } from "electron";
 import type { CdpAttachOptions } from "../../ipc/browser-ipc";
 import { CdpTarget } from "./CdpTarget";
 import * as cdpAiVisionBinding from "./cdp-ai-vision-binding";
+import * as cdpNavigationWait from "./cdp-navigation-wait";
 import * as cdpNetworkCollector from "./cdp-network-collector";
 import * as cdpPageEvents from "./cdp-page-events";
 import * as cdpPageTestFeatures from "./cdp-page-test-features";
@@ -10,6 +11,7 @@ import * as cdpWaits from "./cdp-waits";
 
 export function clearTransientTargetState(key: string): void {
     cdpWaits.clearKey(key);
+    cdpNavigationWait.clearKey(key);
     cdpNetworkCollector.clearKey(key);
     cdpPageEvents.clearKey(key);
 }
@@ -17,6 +19,7 @@ export function clearTransientTargetState(key: string): void {
 /** A board frame went away. Its console history and page errors belong to the board editor and stay. */
 export function clearBoardFrameCdpState(key: string): void {
     cdpWaits.clearKey(key);
+    cdpNavigationWait.clearKey(key);
     cdpNetworkCollector.clearKey(key);
     cdpPageTestFeatures.clearBrowserTestCdpState(key);
 }
@@ -38,6 +41,7 @@ export function attachTarget(wc: WebContents): CdpTarget {
         cdpPageTestFeatures.onBrowserTestTargetDetached(wc);
         cdpNetworkCollector.onTargetDetached(wc);
         cdpWaits.onTargetDetached(wc);
+        cdpNavigationWait.onTargetDetached(wc);
         cdpPageEvents.onTargetDetached(wc);
     });
     return target;

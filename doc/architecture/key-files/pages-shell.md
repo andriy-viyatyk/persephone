@@ -35,6 +35,8 @@ Pages, tabs, the window shell, sidebar, dialogs views and icons. Design: [pages]
 | File/language icon resolver (language, compound-extension, system, board, and default precedence) | `/src/renderer/components/icons/language-icon-resolver.ts` |
 | Application page host and popover: lazy activation, grouping, compare mode, right-pinned popover geometry, focus and Escape | `/src/renderer/components/page-manager/AppPageManagerView.ts`, `/src/renderer/components/page-manager/AppPageManagerView.css` |
 | Application page-group splitter and absolute pane layout | `/src/renderer/components/page-manager/GroupContainer.ts`, `/src/renderer/components/page-manager/SplitLayout.ts`, `/src/renderer/uikit/Splitter/SplitterView.ts` |
+| Hidden page and inner-tab slots that are drawn behind the visible one (counted leases, the placement of such a slot) | `/src/renderer/components/page-manager/offstage-leases.ts` |
+| Whether an element is in a slot that is drawn behind, and the mark of such a slot | `/src/renderer/core/utils/offstage.ts`, `/src/shared/offstage-slot.ts` |
 | Browser internal-tab native host (append-only placeholders and retained per-tab native views) | `/src/renderer/components/page-manager/PageManagerView.ts` |
 | Page-manager placeholder ownership bridge (stable page slots with one native view arm and detach-before-dispose teardown) | `/src/renderer/components/page-manager/PageSlot.ts` |
 | What a page can show (restore, then document load): `pageLoadState`, `subscribePageLoadState`, `retryPageLoad` | `/src/renderer/api/pages/page-load-state.ts` |

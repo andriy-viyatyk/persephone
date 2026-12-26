@@ -1,5 +1,6 @@
 import { test } from "../../../../lib/context.mjs";
 import { closeBrowserPage, fixturePage, openBrowserPage } from "../../helpers.mjs";
+import { startCall } from "../../../helpers/pending-call.mjs";
 
 export default [
     test("runner reads whole browser values without truncation by default", async (ctx) => {
@@ -268,13 +269,14 @@ export default [
             ctx.expect(policyState.policy).toBe("manual");
             // window.prompt() is not available in Electron guest pages (it throws), so the manual
             // policy is checked with a confirm dialog; promptText stays uncovered.
-            const click = page.editor.click("#confirm");
+            // The click answers "pending" while the dialog waits (US-2659).
+            const click = startCall(ctx, `pages[${JSON.stringify(page.id)}].editor.click`, ["#confirm"]);
             await ctx.waitFor(
                 (activeContext) => activeContext.app.pages[page.id].editor.dialogs(),
                 (value) => value.dialogs.some((dialog) => dialog.type === "confirm" && dialog.disposition === "pending"),
             );
             await page.editor.handleDialog(true);
-            await click;
+            await click();
             ctx.expect(await page.editor.evaluate("document.querySelector('#result').textContent")).toBe("true");
             const finalState = await page.editor.dialogs();
             ctx.expect(finalState.dialogs.filter((dialog) => dialog.type === "confirm").at(-1).disposition).toBe("accepted");

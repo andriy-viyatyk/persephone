@@ -48,6 +48,8 @@ export const BrowserChannel = {
     /** Renderer → Main (invoke): mark a target automation operation active/inactive. */
     automationBegin: "browser:automation-begin",
     automationEnd: "browser:automation-end",
+    /** Main → Renderer: a dialog of this registration key waits for automation (policy "manual"). Args: (key) */
+    pageDialogWaiting: "browser:page-dialog-waiting",
     /** Arm a main-process CDP navigation wait. Args: (key, options) */
     armNavigationWait: "browser:arm-navigation-wait",
     /** Await and consume a previously armed navigation wait. Args: (token) */

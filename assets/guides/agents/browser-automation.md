@@ -16,6 +16,10 @@ Trusted CDP input is the default. Use `{ synthetic: true }` only when legacy DOM
 assignment are specifically needed. The synthetic path can choose the first matching element and
 sets the value of an element it does not know. It is not strict or trusted, and it ignores disabled
 and read-only. A synthetic key with `target` goes to that element.
+Input and reads also work on a page or tab that is not visible, and the user's active page stays; a board
+screenshot is the exception ([Testing boards](./boards/testing.md)). A `wheel`, `screenshot` or `role=` lookup
+that gets no drawn page (a minimized or covered window, or a busy page) fails with `page-not-rendered` instead
+of staying pending: restore the window, call `pages.showPage(pageId)`, then retry.
 
 Selector actions resolve visible matches strictly: multiple visible matches fail immediately.
 Narrow the selector, use a snapshot ref, or choose a zero-based `{ nth }` index among visible
@@ -37,8 +41,10 @@ Before a trusted click presses, automation moves to the target, waits one animat
 and checks again, up to three rounds. For browser and board left clicks, `checkClick` defaults to
 true: after release, automation checks that the page dispatched a `click`. If press and release
 landed on different elements, or both arrived but no click followed, the error code is
-`click-not-dispatched`; the error names the two elements when they changed. Pass
-`{ checkClick: false }` for pages that intentionally act on press without dispatching a click. The
+`click-not-dispatched`; the error names the two elements when they changed. The same code is given when
+the page certainly received no pointer event at all; where that cannot be told (for example a disabled
+control, a frame under the pointer, or a page with its own capture listeners on `window`) there is no error.
+Pass `{ checkClick: false }` for pages that intentionally act on press without dispatching a click. The
 check does not apply to `window.screen` or coordinate `clickAt()`.
 
 A click that closes its own popup while releasing counts as delivered.

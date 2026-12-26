@@ -80,7 +80,8 @@ export async function setDialogPolicy(target: IAutomationTarget, policy: PageDia
 }
 
 export async function handlePageDialog(target: IAutomationTarget, accept: boolean, promptText?: string, tabId?: string): Promise<void> {
-    await ipcRenderer.invoke(BrowserChannel.handleDialog, target.cdp(tabId).registrationKey, accept, promptText);
+    // A call's JSON arguments can only say `null` for "no prompt text".
+    await ipcRenderer.invoke(BrowserChannel.handleDialog, target.cdp(tabId).registrationKey, accept, promptText ?? undefined);
 }
 
 export async function consoleMessages(

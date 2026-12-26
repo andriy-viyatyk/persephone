@@ -2,6 +2,7 @@ import color from "../../theme/color";
 import { pages } from "../../api/pages";
 import { CapabilityError } from "../../api/capability-error";
 import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
+import { isDrawnBehind } from "../../core/utils/offstage";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Panel/Panel.css";
@@ -87,7 +88,10 @@ export class BoardWebview extends VanillaView<BoardWebviewProps> {
     }
 
     private focusFrame(): void {
-        if (!isPageAutoFocusBlocked()) this.session?.frame?.contentWindow?.focus();
+        const frame = this.session?.frame;
+        // A frame that loads in a page drawn behind must not take the user's focus.
+        if (!frame || isDrawnBehind(frame) || isPageAutoFocusBlocked()) return;
+        frame.contentWindow?.focus();
     }
 
     public sendToolbarControl(event: ToolbarAction): void {

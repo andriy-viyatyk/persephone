@@ -201,6 +201,8 @@ Open an MCP Inspector page for connecting to and testing MCP servers.
 
 Options:
 - `url?: string` — pre-fill the server URL
+- `name?: string` — pre-fill the connection name
+- `autoConnect?: boolean` — connect at once; needs `url`
 
 ```javascript
 await app.pages.showMcpInspectorPage({ url: "http://127.0.0.1:7865/mcp" });

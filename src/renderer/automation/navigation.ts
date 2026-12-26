@@ -76,9 +76,9 @@ export function navigateAndWait(
     options: NavigationWaitOptions = {},
 ): Promise<NavigationWaitResult> {
     // Navigating to the URL the tab already shows is a no-op in the browser editor (it only loads
-    // on a URL change), so the wait would time out. Reload instead, as Playwright's goto does.
-    const current = target.activeTab?.url;
-    const trigger = current !== undefined && current === url ? () => target.reload() : () => target.navigate(url);
+    // on a URL change), so the wait would time out. Reload instead, as Playwright's goto does. The choice is made
+    // when the trigger runs: the arm step drops a load that is still pending, and the tab may show another URL then.
+    const trigger = () => target.activeTab?.url === url ? target.reload() : target.navigate(url);
     return waitForNavigationEvents(target, trigger, options);
 }
 

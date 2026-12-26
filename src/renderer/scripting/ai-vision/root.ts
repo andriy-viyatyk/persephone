@@ -13,6 +13,7 @@ import { pendingScriptResult } from "../../../shared/ai-vision-script-result";
 import { codedError } from "../../../shared/coded-error";
 import { DEFAULT_PENDING_AFTER_MS } from "../../../shared/automation-timeouts";
 import { payloadOf, pendingCalls, settleCall } from "./pending-calls";
+import { PageDialogScope } from "../../automation/page-dialog-scope";
 import type { PendingPayload } from "./pending-calls";
 import { pages } from "../../api/pages";
 
@@ -51,6 +52,8 @@ export interface IAiCallContext {
     readonly allowNavigation?: boolean;
     readonly eventCursor?: number;
     readonly tipCollector?: AgentTipCollector;
+    /** Collects the browser tabs the run drives, so their dialogs end its wait. Only agent `call`s have one. */
+    readonly pageDialogs?: PageDialogScope;
     /** When a call of this request answers "pending"; absent (app.call, boards) means the default. */
     readonly pendingAfterMs?: number;
     /** Filled by script.result with another call's stored answer; only `aiCall` provides it. */
@@ -286,15 +289,17 @@ class ScriptNode implements IAiVisible {
         const tipCollector = this.callContext?.tipCollector;
         // A board's script stays a board's: its pages are not marked "opened by agent" (script-origin.ts).
         const origin = this.callContext?.origin === "board" ? "board" : "agent";
+        const pageDialogs = (this.callContext?.origin ?? "agent") === "agent" ? new PageDialogScope() : undefined;
         const { raced, work } = await pendingCalls.race(() => settleCall(async () => ({
             kind: "script",
-            result: await scriptRunner.runWithCapture(code, editor, language, { tipCollector, origin, pageId: editor ? undefined : pageId }),
-        })), this.waitMs);
+            result: await scriptRunner.runWithCapture(code, editor, language,
+                { tipCollector, pageDialogs, origin, pageId: editor ? undefined : pageId }),
+        })), this.waitMs, pageDialogs);
         if (raced.kind === "settled") return this.deliver(payloadOf(raced.outcome));
         tipCollector?.discard();
-        const runId = pendingCalls.keep("script", work);
+        const runId = pendingCalls.keep("script", work, pageDialogs);
         return raced.kind === "dialog"
-            ? pendingScriptResult(runId, "dialog", raced.attention)
+            ? pendingScriptResult(runId, "dialog", raced.attention, raced.fromPage)
             : pendingScriptResult(runId, "running");
     }
 
@@ -304,10 +309,10 @@ class ScriptNode implements IAiVisible {
             throw new Error(`No pending result exists for ${JSON.stringify(runId)}. Results are kept for five minutes after the call ends, only in the window that ran it.`);
         }
         const waitMs = Math.min(this.waitMs, Math.max(0, options?.timeoutMs ?? this.waitMs));
-        const { raced } = await pendingCalls.race(() => entry.outcome, waitMs);
+        const { raced } = await pendingCalls.race(() => entry.outcome, waitMs, entry.pageDialogs);
         if (raced.kind === "settled") return this.deliver(payloadOf(raced.outcome), runId);
         return raced.kind === "dialog"
-            ? pendingScriptResult(runId, "dialog", raced.attention)
+            ? pendingScriptResult(runId, "dialog", raced.attention, raced.fromPage)
             : pendingScriptResult(runId, "running", entry.subject);
     }
 

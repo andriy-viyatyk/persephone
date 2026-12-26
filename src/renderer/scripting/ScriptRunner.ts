@@ -1,4 +1,5 @@
 import type { AgentTipCollector } from "./ai-vision/agent-tip-collector";
+import type { PageDialogScope } from "../automation/page-dialog-scope";
 import type { ScriptOrigin } from "./script-origin";
 import type { EditorModelInstance as EditorModel } from "../editors/base";
 import { pages } from "../api/pages";
@@ -42,12 +43,12 @@ class ScriptRunner {
         script: string,
         page?: EditorModel,
         language?: string,
-        options: { tipCollector?: AgentTipCollector; origin?: ScriptOrigin; pageId?: string } = {},
+        options: { tipCollector?: AgentTipCollector; pageDialogs?: PageDialogScope; origin?: ScriptOrigin; pageId?: string } = {},
     ): Promise<McpScriptResult> => {
         await pages.startupRestore.waitForSettled();
         page = this.resolveCurrentEditor(page);
         const consoleLogs: ConsoleLogEntry[] = [];
-        const result = await this.executeWithContext(script, options.origin ?? "agent", page, consoleLogs, language, options.tipCollector, options.pageId);
+        const result = await this.executeWithContext(script, options.origin ?? "agent", page, consoleLogs, language, options.tipCollector, options.pageId, options.pageDialogs);
         const isError = result instanceof Error;
         const textAndLang = convertToText(result);
         return {
@@ -122,8 +123,9 @@ class ScriptRunner {
         language?: string,
         tipCollector?: AgentTipCollector,
         pageId?: string,
+        pageDialogs?: PageDialogScope,
     ): Promise<unknown> {
-        const { result } = await this.executeWithContextAndFlags(script, origin, page, consoleLogs, language, tipCollector, pageId);
+        const { result } = await this.executeWithContextAndFlags(script, origin, page, consoleLogs, language, tipCollector, pageId, pageDialogs);
         return result;
     }
 
@@ -139,6 +141,7 @@ class ScriptRunner {
         language?: string,
         tipCollector?: AgentTipCollector,
         pageId?: string,
+        pageDialogs?: PageDialogScope,
     ): Promise<{ result: unknown; outputFlags: ScriptOutputFlags }> {
         this.activeRunCount += 1;
         let scriptContext: import("./ScriptContext").ScriptContext | undefined;
@@ -146,7 +149,7 @@ class ScriptRunner {
             // Keep this dynamic: ScriptContext -> AppWrapper -> ai-vision/root -> ScriptRunner.
             const contextModule = await import("./ScriptContext");
             const libraryPath = settings.get("script-library.path") as string | undefined;
-            scriptContext = new contextModule.ScriptContext({ page, pageId, origin, consoleLogs, libraryPath, tipCollector });
+            scriptContext = new contextModule.ScriptContext({ page, pageId, origin, consoleLogs, libraryPath, tipCollector, pageDialogs });
 
             const prepared = await scriptLibrary.transpileIfNeeded(script, language);
             await scriptLibrary.prepare();

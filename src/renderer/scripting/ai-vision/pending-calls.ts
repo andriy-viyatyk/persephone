@@ -2,6 +2,7 @@ import type { ICallResult } from "ai-vision";
 import type { ICallAttention } from "../../../shared/mcp-result-type";
 import type { McpScriptResult } from "../ScriptRunner";
 import { watchForPendingDialog } from "./attention";
+import type { PageDialogScope } from "../../automation/page-dialog-scope";
 
 /** A finished result is freed this long after it finished. */
 const PENDING_RESULT_TTL_MS = 5 * 60_000;
@@ -21,7 +22,7 @@ export type PendingOutcome =
 
 export type RacedCall =
     | { readonly kind: "settled"; readonly outcome: PendingOutcome }
-    | { readonly kind: "dialog"; readonly attention: ICallAttention }
+    | { readonly kind: "dialog"; readonly attention: ICallAttention; readonly fromPage?: boolean }
     | { readonly kind: "running" };
 
 /** A promise that never rejects, so an abandoned call cannot raise `unhandledrejection`. */
@@ -40,6 +41,8 @@ export function payloadOf(outcome: PendingOutcome): PendingPayload {
 interface IPendingEntry {
     readonly subject: PendingSubject;
     readonly outcome: Promise<PendingOutcome>;
+    /** The browser tabs the run drives, for a later reader that waits for it. */
+    readonly pageDialogs?: PageDialogScope;
 }
 
 class PendingCallRegistry {
@@ -50,16 +53,21 @@ class PendingCallRegistry {
     /**
      * Waits for the work, a dialog it opens, or `waitMs`. Stores nothing: a caller that answers "pending" passes
      * `work` to `keep`, which still receives a result that settled in the same tick as the timer or the dialog.
+     * `pageDialogs` adds the dialogs of the web pages that the work drives.
      */
-    async race(start: () => Promise<PendingOutcome>, waitMs: number): Promise<{ raced: RacedCall; work: Promise<PendingOutcome> }> {
+    async race(
+        start: () => Promise<PendingOutcome>,
+        waitMs: number,
+        pageDialogs?: PageDialogScope,
+    ): Promise<{ raced: RacedCall; work: Promise<PendingOutcome> }> {
         // Before start(): only dialogs opened from here on count.
-        const watcher = watchForPendingDialog();
+        const watcher = watchForPendingDialog(pageDialogs);
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
             const work = start();
             const raced = await Promise.race<RacedCall>([
                 work.then((outcome): RacedCall => ({ kind: "settled", outcome })),
-                watcher.pending.then(({ attention }): RacedCall => ({ kind: "dialog", attention })),
+                watcher.pending.then(({ attention, fromPage }): RacedCall => ({ kind: "dialog", attention, fromPage })),
                 new Promise<RacedCall>((resolve) => { timer = setTimeout(() => resolve({ kind: "running" }), waitMs); }),
             ]);
             return { raced, work };
@@ -69,9 +77,9 @@ class PendingCallRegistry {
         }
     }
 
-    keep(subject: PendingSubject, outcome: Promise<PendingOutcome>): string {
+    keep(subject: PendingSubject, outcome: Promise<PendingOutcome>, pageDialogs?: PageDialogScope): string {
         const runId = globalThis.crypto.randomUUID();
-        this.entries.set(runId, { subject, outcome });
+        this.entries.set(runId, { subject, outcome, pageDialogs });
         void outcome.then(() => this.expireLater(runId));
         return runId;
     }

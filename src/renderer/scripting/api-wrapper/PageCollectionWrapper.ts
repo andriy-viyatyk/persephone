@@ -62,7 +62,7 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
     { name: "logView", kind: "property", node: true, summary: "The agent's output channel: show the user text, Markdown, grids, diagrams or progress, or ask a question, with pages.logView.push(...). Use it instead of building a page." },
     { name: "showAboutPage", kind: "method", signature: "showAboutPage()", summary: "Show the About page." },
     { name: "showSettingsPage", kind: "method", signature: "showSettingsPage()", summary: "Show Settings." },
-    { name: "showMcpInspectorPage", kind: "method", signature: "showMcpInspectorPage(options?: { url })", summary: "Show the MCP inspector page." },
+    { name: "showMcpInspectorPage", kind: "method", signature: "showMcpInspectorPage(options?: { url, name, autoConnect })", summary: "Show the MCP inspector page." },
     { name: "showMnemeConfigPage", kind: "method", signature: "showMnemeConfigPage()", summary: "Open the Mneme configuration page." },
     { name: "showToolsHubPage", kind: "method", signature: "showToolsHubPage(options?: { tab?: HubTabInput })", summary: "Show the Tools & Editors hub, optionally on a tab." },
     {
@@ -353,7 +353,7 @@ export class PageCollectionWrapper implements IAiVisible {
         return this.pages.standalonePages.show("settings-page").then((): undefined => undefined);
     }
 
-    showMcpInspectorPage(options?: { url?: string }): Promise<void> {
+    showMcpInspectorPage(options?: { url?: string; name?: string; autoConnect?: boolean }): Promise<void> {
         return this.pages.showMcpInspectorPage(options);
     }
 

@@ -1,5 +1,5 @@
 import type {
-    IBrowserActionOptions, IBrowserClickOptions, IBrowserConsoleLevel, IBrowserConsoleMessage,
+    IBrowserActionOptions, IBrowserCheckOptions, IBrowserClickOptions, IBrowserConsoleLevel, IBrowserConsoleMessage,
     IBrowserCoordinateOptions, IBrowserDragDestination, IBrowserDragOptions, IBrowserDragTimingOptions,
     IBrowserElementLocator, IBrowserEvaluateFunction, IBrowserEvaluateOptions, IBrowserFormField,
     IBrowserHoverOptions, IBrowserJsonValue, IBrowserKeyboardOptions, IBrowserLocatorReadOptions,
@@ -93,9 +93,9 @@ export interface IAutomationMethods {
     /** Select an option in a <select> element by value. Throws if not found. */
     select(locator: IBrowserElementLocator, values: string | string[], options?: IBrowserSelectOptions): Promise<void>;
     /** Check a checkbox or radio button. Throws if not found. */
-    check(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void>;
+    check(locator: IBrowserElementLocator, options?: IBrowserCheckOptions): Promise<void>;
     /** Uncheck a checkbox. Throws if not found. */
-    uncheck(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void>;
+    uncheck(locator: IBrowserElementLocator, options?: IBrowserCheckOptions): Promise<void>;
     /** Clear the value of an input/textarea. Throws if not found. */
     clear(locator: IBrowserElementLocator, options?: IBrowserTypeOptions): Promise<void>;
     /** Drag between actionable elements in the same frame. */

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Background input fixture: events stopped at the window</title>
+    <script>
+        // Registered before any other listener, so nothing after it sees the pointer.
+        window.swallowed = 0;
+        for (const type of ["pointerdown", "mousedown", "mouseup", "click"]) {
+            window.addEventListener(type, (event) => { window.swallowed++; event.stopImmediatePropagation(); }, true);
+        }
+    </script>
+</head>
+<body><button id="save" type="button">Save</button></body>
+</html>

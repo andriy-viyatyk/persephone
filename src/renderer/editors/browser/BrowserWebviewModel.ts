@@ -1,4 +1,5 @@
 import { PAGE_ZOOM_DEFAULT, PAGE_ZOOM_STEP, clampPageZoom, isValidPageZoom } from "../../../shared/browser-zoom";
+import { isDrawnBehind } from "../../core/utils/offstage";
 import { type BrowserEvent, type BrowserPermissionPromptData, type BrowserRegisterRequest } from "../../../ipc/browser-ipc";
 import { Subscription, browserUrlChanged, type BrowserUrlEvent } from "../../core/state/events";
 import { DEFAULT_URL } from "./browser-state";
@@ -114,7 +115,8 @@ export class BrowserWebviewModel {
     isRegistered = (tabId: string): boolean => this.registeredGuests.has(tabId);
     isVisible(tabId: string): boolean {
         const webview = this.get(tabId);
-        if (!webview?.isConnected || !webview.getClientRects().length || !webview.offsetWidth || !webview.offsetHeight) {
+        if (!webview?.isConnected || !webview.getClientRects().length || !webview.offsetWidth || !webview.offsetHeight
+            || isDrawnBehind(webview)) {
             return false;
         }
         return true;

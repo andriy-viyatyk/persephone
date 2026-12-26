@@ -5,6 +5,8 @@ import { buttonFlag, inputRouteState } from "./input-route-state";
 import type { PointerButton } from "./input-route-state";
 import { isAutomationContextLoss } from "./context-loss";
 import { clearForcedHover } from "./hover-pseudo-state";
+import { answerFromDrawnPage } from "./render-lease";
+import { AUTOMATION_TIMEOUTS, clampAutomationTimeout } from "../../shared/automation-timeouts";
 import type { ActionablePoint, ElementLocator, LocatorInput, MousePosition, MouseModifier, MouseActionOptions, PointerActionOptions, WheelActionOptions } from "./locator";
 import type { IAutomationTarget } from "./types";
 
@@ -195,10 +197,10 @@ export async function wheel(
         if (!previous?.point) throw new Error("No pointer position is tracked for this target.");
         action = { ...previous.point, cdp: previous.cdp, sessionId: previous.sessionId };
     } else action = await resolvePointerPoint(target, value, options);
-    await dispatchMouseEvent(action.cdp, action.sessionId, {
+    await answerFromDrawnPage(dispatchMouseEvent(action.cdp, action.sessionId, {
         type: "mouseWheel", x: action.x, y: action.y, deltaX: delta.deltaX, deltaY: delta.deltaY,
         modifiers: getModifierFlags(options.modifiers), buttons: inputRouteState.pointerButtonsMask(inputRouteState.getPointerState(action.cdp, action.sessionId)),
-    });
+    }), clampAutomationTimeout("action", options.timeout ?? AUTOMATION_TIMEOUTS.action.defaultMs), "the wheel (it may still arrive later)");
     inputRouteState.ensurePointerState(action.cdp, action.sessionId).point = { x: action.x, y: action.y };
 }
 

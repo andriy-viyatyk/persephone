@@ -47,7 +47,8 @@ model, answered dialogs, guide-card button presses, browser pop-ups opening and 
 (`popup-opened` / `popup-closed`, for pages you may access), and relevant active-page changes. When a page
 you have addressed becomes hidden, a `page-activated` event tells you which page is active now —
 re-activate yours before reading anything geometry-dependent, because a hidden page has no layout
-box. Switches you asked for yourself are not reported, and neither is moving between two pages
+box (browser and board automation is the exception: it works on a hidden page, except a board
+screenshot). Switches you asked for yourself are not reported, and neither is moving between two pages
 grouped side by side, since both stay on screen. It
 also records `notify(text)` from a trusted board or a participating page. Remote text is marked as
 board-written or page-written and shown with an attribution suffix. Text written by Persephone has

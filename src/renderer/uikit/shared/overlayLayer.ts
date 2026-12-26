@@ -1,3 +1,5 @@
+import { isDrawnBehind } from "../../core/utils/offstage";
+
 const OVERLAY_LAYER_ID = "persephone-overlay-layer";
 
 let overlayLayer: HTMLDivElement | undefined;
@@ -61,5 +63,7 @@ export function getOverlayLayer(): HTMLDivElement {
  * a browser, board, or HTML viewer frame never closed the page popover.
  */
 export function dismissOverlays(frame: Element): void {
+    // A frame drawn behind the visible page takes automation's input, not the user's.
+    if (isDrawnBehind(frame)) return;
     frame.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
 }

@@ -1,5 +1,6 @@
 import { test } from "../../../../lib/context.mjs";
 import { mainProcessId, pressOk } from "../../../helpers/native-box.mjs";
+import { startCall } from "../../../helpers/pending-call.mjs";
 import { closeBrowserPage, fixturePage, openBrowserPage } from "../../helpers.mjs";
 
 export const alone = "native-dialog";
@@ -71,10 +72,11 @@ export default [
                 ctx.expect(await resultText(page)).toBe(result);
             }
             await page.editor.dialogs({ policy: "manual" });
-            const click = page.editor.click("#confirm");
+            // The click answers "pending" while the dialog waits (US-2659).
+            const click = startCall(ctx, `pages[${JSON.stringify(page.id)}].editor.click`, ["#confirm"]);
             await waitForRecords(ctx, page, (value) => value.at(-1)?.disposition === "pending");
             await page.editor.handleDialog(true);
-            await click;
+            await click();
             ctx.expect(await resultText(page)).toBe("true");
             ctx.expect((await records(ctx, page)).at(-1).disposition).toBe("accepted");
         });

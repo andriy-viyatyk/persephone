@@ -103,7 +103,7 @@ export interface IWindowScreen extends Omit<IAutomationMethods, "snapshot" | "cl
     /** Drag one app-window element onto another. An HTML5 drag-and-drop (a draggable source, such as an Explorer row) is not supported in the app window and fails with an error; use the panel's own commands instead. */
     drag(source: IBrowserElementLocator, destination: IBrowserDragDestination, options?: IBrowserDragOptions): Promise<void>;
     /** Drag between app-window viewport CSS pixel coordinates using the shared drag dispatch. */
-    dragTo(options: { from: { x: number; y: number }; to: { x: number; y: number } }, timing?: { steps?: number; holdMs?: number }): Promise<void>;
+    dragTo(points: { from: { x: number; y: number }; to: { x: number; y: number } }, timing?: { steps?: number; holdMs?: number }): Promise<void>;
     /** Run JavaScript in the app window and return the result. */
     evaluate(expression: string | IBrowserEvaluateFunction, options?: IBrowserEvaluateOptions): Promise<unknown>;
     /** Capture the app window as a PNG; unavailable sessions return undefined. */

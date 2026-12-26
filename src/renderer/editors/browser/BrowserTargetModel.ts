@@ -1,8 +1,9 @@
 import type { BrowserEditor } from "./BrowserEditor";
 import { PAGE_CRASHED_MESSAGE } from "../../../shared/browser-page-globals";
 import { CdpSession } from "../../automation/CdpSession";
-import type { IAutomationCapabilities, IAutomationTarget, IMutableTabTarget, INavigableTarget, ISyntheticInputHost, ITargetTab } from "../../automation/types";
+import type { IAutomationCapabilities, IAutomationTarget, IMutableTabTarget, INavigableTarget, IRenderLease, ISyntheticInputHost, ITargetTab } from "../../automation/types";
 import { createInputSession } from "../../automation/input-session";
+import { offstageLeases } from "../../components/page-manager/offstage-leases";
 
 /**
  * Lightweight automation adapter for BrowserEditor.
@@ -31,6 +32,21 @@ export class BrowserTargetModel implements IAutomationTarget, ISyntheticInputHos
         const ready = this.model.webview.waitForLoaded(id);
         this.model.tabs.materialize(id);
         await ready;
+    }
+
+    get pageId(): string | undefined {
+        return this.model.page?.id;
+    }
+
+    /** The application page and the inner tab. A pop-up is a window of its own. */
+    acquireRender(tabId?: string): IRenderLease {
+        const id = tabId || this.model.state.get().activeTabId;
+        if (this.model.popups.has(id)) return { element: (): undefined => undefined, release: (): void => undefined };
+        const releases = [this.pageId, id].filter((key): key is string => !!key).map(key => offstageLeases.acquire(key));
+        return {
+            element: () => this.model.webview.get(id),
+            release: () => releases.forEach(release => release()),
+        };
     }
 
     cdp(tabId?: string): CdpSession {

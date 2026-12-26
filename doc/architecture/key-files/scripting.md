@@ -37,6 +37,7 @@ Script execution, script wrappers and facades, `call` nodes and the script type 
 | Real `elements` / `highlight` members: the helpers and the page-node base | `/src/renderer/scripting/ai-vision/element-highlights.ts`, `/src/renderer/scripting/api-wrapper/ElementEditorFacade.ts` |
 | Who may use a private page: the one rule behind `Page.restricted()` and the members a script reads directly | `/src/renderer/scripting/page-caller-access.ts` |
 | Pending `call` results (run ids, result/dialog/time race, expiry, `script.result`) | `/src/renderer/scripting/ai-vision/pending-calls.ts` |
+| Unknown option names of an agent's `call` (the table by member path, the near-name rule, the warning text) | `/src/renderer/scripting/ai-vision/call-options.ts` |
 | Remote `.app` call timeout and agent-visible timeout errors shared by the browser and board facades | `/src/renderer/scripting/ai-vision/remote-app-call.ts` |
 | Agent `app.window` view (guarded `screen` for agent callers) | `/src/renderer/scripting/api-wrapper/AgentWindowView.ts` |
 | Script-facing `app` wrapper: one getter per namespace of `IApp`; a type check in the file fails the build when one is missing | `/src/renderer/scripting/api-wrapper/AppWrapper.ts` |

@@ -94,6 +94,8 @@ export interface ActionablePoint {
     viaLabel?: true;
     /** The point in the element's own document, before the offsets of its frames. */
     documentPoint?: { x: number; y: number };
+    /** The offsets of the same-process frames around that document, nearest first. */
+    frameOffsets?: MousePosition[];
     /** `editable` only: how the element takes text. */
     field?: FieldKind;
 }

@@ -27,12 +27,16 @@ export function isPendingScriptResult(value: unknown): value is IPendingScriptRe
 
 /**
  * The one producer of script.execute / script.result's pending marker. `running` carries the "await
- * script.result(...)" message; `dialog` carries the attention the agent must answer.
+ * script.result(...)" message; `dialog` carries the attention the agent must answer. With `readAfterAnswer` (a dialog
+ * of a web page, whose attention does not say it) the message names the `script.result` call to make after the answer.
  */
 export function pendingScriptResult(runId: string, reason: "running", subject?: "script" | "call"): IPendingScriptResult;
-export function pendingScriptResult(runId: string, reason: "dialog", attention: NonNullable<IPendingScriptResult["attention"]>): IPendingScriptResult;
-export function pendingScriptResult(runId: string, reason: PendingScriptReason, extra?: IPendingScriptResult["attention"] | "script" | "call"): IPendingScriptResult {
-    if (reason === "dialog") return { pending: true, runId, pendingReason: reason, attention: extra as IPendingScriptResult["attention"] };
+export function pendingScriptResult(runId: string, reason: "dialog", attention: NonNullable<IPendingScriptResult["attention"]>, readAfterAnswer?: boolean): IPendingScriptResult;
+export function pendingScriptResult(runId: string, reason: PendingScriptReason, extra?: IPendingScriptResult["attention"] | "script" | "call", readAfterAnswer?: boolean): IPendingScriptResult {
+    if (reason === "dialog") return {
+        pending: true, runId, pendingReason: reason, attention: extra as IPendingScriptResult["attention"],
+        ...(readAfterAnswer ? { message: `Answer it, then read script.result(${JSON.stringify(runId)}).` } : {}),
+    };
     const isCall = extra === "call";
     return {
         pending: true, runId, pendingReason: reason,

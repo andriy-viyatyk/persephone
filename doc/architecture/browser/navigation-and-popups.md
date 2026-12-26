@@ -177,6 +177,8 @@ guard: when `automationAnswersPageDialog(contents)` (`cdp-service.ts` → `autom
 `cdp/cdp-page-events.ts`) reports that the page's events are observed and an agent call is running or
 ended under 2 s ago, the automation dialog policy (`accept`/`dismiss`, or the agent's `handleDialog`
 under `manual`) answers it over CDP; it neither takes the one-box slot nor counts toward the checkbox.
+A dialog left for `handleDialog` also ends the agent call that waits on that tab
+([automation](automation.md#page-events-waits-and-navigation)).
 Outside that window the dialog is the user's and gets the box. The guard installs itself only when Electron registered that internal listener;
 otherwise Electron's handler stays, with `safeDialogs` set on browser webviews by
 `applyPageDialogPreferences()` in `will-attach-webview` as the fallback. Re-check this on each Electron

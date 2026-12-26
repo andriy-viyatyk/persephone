@@ -101,12 +101,13 @@ function prefixHintPaths(text: string, relativeRoot: string, prefix: string): st
     }).join("\n");
 }
 
-const ATTENTION_PATH_ROOTS = ["dialogs", "menus"] as const;
+/** `pages["` with its quote: the quoted text of a web page's dialog has `\"` there, so it is not rewritten. */
+const ATTENTION_PATH_STARTS = ["dialogs[", "menus[", 'pages["'] as const;
 
 /** Attention paths use renderer roots, so restore the path spelling the agent sent. */
 function prefixAttentionPaths(text: string, prefix: string): string {
-    for (const root of ATTENTION_PATH_ROOTS) {
-        text = text.replaceAll(`${root}[`, `${prefix}${root}[`);
+    for (const start of ATTENTION_PATH_STARTS) {
+        text = text.replaceAll(start, `${prefix}${start}`);
     }
     return text;
 }
@@ -272,6 +273,7 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry, mcpStatus:
                             if (isPendingScriptResult(marker) && marker.subject === "call") {
                                 // Blocked by a native dialog: the same answer form as a renderer dialog.
                                 response.result = { path: result.path, pending: true, runId: marker.runId, attention,
+                                    ...(result.warning ? { warning: result.warning } : {}),
                                     ...(result.events ? { events: result.events } : {}) };
                             } else result.attention = attention;
                         }

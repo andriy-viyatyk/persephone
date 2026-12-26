@@ -1,4 +1,6 @@
 import { AgentTipCollector } from "./agent-tip-collector";
+import { unknownOptionsWarning } from "./call-options";
+import { PageDialogScope } from "../../automation/page-dialog-scope";
 import { ScriptContext } from "../ScriptContext";
 import { DEFAULT_MAX_LENGTH, ICallRequest, ICallResult, resolveCall, SeenKinds } from "ai-vision";
 import { AiRoot } from "./root";
@@ -21,6 +23,11 @@ function deliveredResult(path: string, delivery: ICallDelivery): IRendererCallRe
     return { path, ...kept, _sourcePath: delivery.sourcePath } as IRendererCallResult;
 }
 
+/** The answer with `text` added under its own warning, if it has one. */
+function withWarning(result: IRendererCallResult, text: string | undefined): IRendererCallResult {
+    return text ? { ...result, warning: result.warning ? `${result.warning}\n${text}` : text } : result;
+}
+
 /**
  * Renderer entry point for the `call` MCP tool: build the tree root inside a fresh script context
  * (the same lifecycle `script.execute` uses — wrappers are created per run and released after),
@@ -40,13 +47,18 @@ export async function aiCall(
     const tipCollector = collectTips ? new AgentTipCollector() : undefined;
     const context = new ScriptContext({ origin: "agent", consoleLogs: [] });
     const delivery: ICallDelivery = {};
+    const pageDialogs = new PageDialogScope();
+    // Agents only: scripts and boards reach `resolveAiCall` without it.
+    const optionWarning = unknownOptionsWarning(request.path ?? "", request.args);
     // The context lives as long as the call, not as long as the request: a pending call still uses its wrappers.
     const run = async (): Promise<IRendererCallResult> => {
         try {
             const resolved = await resolveAiCall(context, request, seenKinds, {
-                callContext: { eventCursor, tipCollector, pendingAfterMs, delivery },
+                callContext: { eventCursor, tipCollector, pendingAfterMs, delivery, pageDialogs },
             });
-            return delivery.envelope && !resolved.error ? deliveredResult(request.path, delivery) : resolved;
+            const answer = delivery.envelope && !resolved.error ? deliveredResult(request.path, delivery) : resolved;
+            // A path the library refused called nothing, so nothing is said about its arguments.
+            return resolved.reason ? answer : withWarning(answer, optionWarning);
         } finally {
             context.dispose();
         }
@@ -54,20 +66,26 @@ export async function aiCall(
 
     let result: IRendererCallResult;
     if (classifyCall(request.path ?? "").ownsPendingState) {
-        result = withAttentionAndEvents(await run(), eventCursor);
+        const answer = await run();
+        const marker = answer.result;
+        // A dialog marker already carries every open dialog.
+        result = isPendingScriptResult(marker) && marker.pendingReason === "dialog"
+            ? withEvents(answer, eventCursor)
+            : withAttentionAndEvents(answer, eventCursor);
     } else {
         const { raced, work } = await pendingCalls.race(
             () => settleCall(async () => ({ kind: "call", path: request.path, envelope: await run() })),
             pendingAfterMs,
+            pageDialogs,
         );
         if (raced.kind === "settled") {
             const payload = payloadOf(raced.outcome) as { envelope: IRendererCallResult };
             result = withAttentionAndEvents(payload.envelope, eventCursor);
         } else {
-            const runId = pendingCalls.keep("call", work);
+            const runId = pendingCalls.keep("call", work, pageDialogs);
             result = raced.kind === "dialog"
-                ? withEvents({ path: request.path, pending: true, attention: raced.attention, runId } as IRendererCallResult, eventCursor)
-                : withAttentionAndEvents({ path: request.path, result: pendingScriptResult(runId, "running", "call") }, eventCursor);
+                ? withEvents(withWarning({ path: request.path, pending: true, attention: raced.attention, runId }, optionWarning), eventCursor)
+                : withAttentionAndEvents(withWarning({ path: request.path, result: pendingScriptResult(runId, "running", "call") }, optionWarning), eventCursor);
         }
     }
 

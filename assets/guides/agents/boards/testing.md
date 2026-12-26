@@ -34,6 +34,8 @@ pages[pageId].editor.click({ ref: "e12" }) / .type(...) / .evaluate(...)  → in
 - **Verify UI visually.** The accessibility snapshot includes elements that are invisible on
   screen (zero-height, overridden `display`), so it can look right while the render is broken.
   After UI changes, check `pages[pageId].editor.screenshot()` before declaring the UI correct.
+  Input and reads also work on a board that is not visible. A screenshot does not: it fails with
+  `page-not-visible`, so call `pages.showPage(pageId)` first.
 
 Board automation waits, with a timeout, for a frame that is still loading. You can call
 `snapshot()`, `evaluate()`, and the other frame methods after opening a board or while it reloads;

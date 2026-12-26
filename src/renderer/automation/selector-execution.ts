@@ -2,6 +2,8 @@ import { cdpExceptionMessage, type CdpSession } from "./CdpSession";
 import { resolveCandidatesSource, selectorPreflightSource } from "./page-scripts";
 import { isLostNodeError } from "./context-loss";
 import { parseRef, resolveRef } from "./ref";
+import { answerFromDrawnPage } from "./render-lease";
+import { AUTOMATION_TIMEOUTS } from "../../shared/automation-timeouts";
 
 interface AXProperty {
     name: string;
@@ -83,10 +85,10 @@ async function executeWithCandidates(
         if (!documentObjectId) throw new Error("Could not acquire document object.");
 
         const uniqueRoles = [...new Set(hostFacts.roles)];
-        const roleResults = await mapBounded(uniqueRoles, CDP_CONCURRENCY, role => cdp.send("Accessibility.queryAXTree", {
+        const roleResults = await mapBounded(uniqueRoles, CDP_CONCURRENCY, role => answerFromDrawnPage(cdp.send("Accessibility.queryAXTree", {
             objectId: documentObjectId,
             role,
-        }));
+        }), AUTOMATION_TIMEOUTS.wait.defaultMs, "the role= query"));
         const nodesByBackendId = new Map<number, AXQueryNode>();
         for (const result of roleResults) {
             for (const node of (result.nodes || []) as AXQueryNode[]) {

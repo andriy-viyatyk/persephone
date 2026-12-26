@@ -1,5 +1,5 @@
 import type {
-    IBrowserActionOptions, IBrowserClickOptions, IBrowserConsoleLevel, IBrowserDragOptions,
+    IBrowserActionOptions, IBrowserCheckOptions, IBrowserClickOptions, IBrowserConsoleLevel, IBrowserDragOptions,
     IBrowserCoordinateOptions, IBrowserDragDestination, IBrowserDragTimingOptions,
     IBrowserElementLocator, IBrowserEvaluateFunction, IBrowserEvaluateOptions, IBrowserFormField,
     IBrowserHoverOptions, IBrowserKeyboardOptions, IBrowserNetworkRequest, IBrowserNetworkRequestsOptions,
@@ -19,6 +19,7 @@ import {
     dialogs, handlePageDialog, consoleMessages, pageErrors, setDialogPolicy, snapshot,
     ensureTargetReady, withAutomationActivity,
 } from "./page-events";
+import { runOnDrawnPage } from "./render-lease";
 import { networkRequests, takeScreenshot } from "./page-state";
 import { waitForResponse, type UrlPatternInput } from "./navigation";
 import { resolveElementLocator } from "./locator";
@@ -39,6 +40,8 @@ export interface AutomationSurfaceOptions {
     access?: () => void;
     tipUrl?: (tabId?: string) => string | undefined;
     recordTip?: (url: string | undefined, operation: string) => void;
+    /** Told the tab of each operation that holds the automation lease (run(), after access()). */
+    driving?: (tabId: string | undefined) => void;
 }
 
 /** Shared script-facing automation adapter for browser-like hosts. */
@@ -59,29 +62,45 @@ export class AutomationSurface {
             tipTabId?: string;
             useTipTabId?: boolean;
             readinessTabs?: Array<string | undefined>;
+            /** False: the operation reads nothing of the page, so a hidden page need not be drawn. */
+            render?: boolean;
+            /** False: a navigation or a wait that only listens to the page, so it does not wait for frames first. */
+            frames?: boolean;
+            /** The operation sends trusted keys (runOnDrawnPage guards where they go). */
+            sendsKeys?: boolean;
         },
     ): Promise<T> {
         this.options.access?.();
         const tabs = options.readinessTabs ?? [tabId];
-        if (!options.skipReadiness) {
+        const ready = async (): Promise<void> => {
+            if (options.skipReadiness) return;
             for (const id of new Set(tabs)) await ensureTargetReady(this.target, id);
-        }
+        };
         const invoke = async (): Promise<T> => {
             const tipUrl = options.tip ? this.options.tipUrl?.(options.useTipTabId ? options.tipTabId : tabId) : undefined;
             const result = await fn();
             if (options.tip) this.options.recordTip?.(tipUrl, operation);
             return result;
         };
-        return options.passive || options.policyChange
-            ? invoke()
-            : withAutomationActivity(this.target, tabId, invoke);
+        if (options.passive || options.policyChange) {
+            await ready();
+            return invoke();
+        }
+        const drawing = {
+            tabs, render: options.render !== false, frames: options.frames !== false, sendsKeys: !!options.sendsKeys,
+        };
+        return runOnDrawnPage(this.target, drawing, ready,
+            drawn => {
+                this.options.driving?.(tabId);
+                return withAutomationActivity(this.target, tabId, async () => { await drawn(); return invoke(); });
+            });
     }
 
     runHostOperation<T>(
         operation: string,
         tabId: string | undefined,
         fn: () => T | Promise<T>,
-        options: { passive: boolean; tip: boolean; skipReadiness?: boolean },
+        options: { passive: boolean; tip: boolean; skipReadiness?: boolean; render?: boolean; frames?: boolean },
     ): Promise<T> {
         return this.run(operation, tabId, fn, options);
     }
@@ -121,28 +140,28 @@ export class AutomationSurface {
         return this.run("hover", options?.tabId, () => hoverElement(this.target, resolveElementLocator(locator), options), { passive: false });
     }
     type(locator: IBrowserElementLocator, text: string, options?: IBrowserTypeOptions): Promise<void> {
-        return this.run("type", options?.tabId, () => typeTextInto(this.target, resolveElementLocator(locator), text, options), { passive: false, tip: true });
+        return this.run("type", options?.tabId, () => typeTextInto(this.target, resolveElementLocator(locator), text, options), { sendsKeys: true, passive: false, tip: true });
     }
     select(locator: IBrowserElementLocator, values: string | string[], options?: IBrowserSelectOptions): Promise<void> {
         return this.run("select", options?.tabId, () => selectOption(this.target, resolveElementLocator(locator), values, options), { passive: false, tip: true });
     }
-    check(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void> {
+    check(locator: IBrowserElementLocator, options?: IBrowserCheckOptions): Promise<void> {
         return this.run("check", options?.tabId, () => checkElement(this.target, resolveElementLocator(locator), options), { passive: false, tip: true });
     }
-    uncheck(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void> {
+    uncheck(locator: IBrowserElementLocator, options?: IBrowserCheckOptions): Promise<void> {
         return this.run("uncheck", options?.tabId, () => uncheckElement(this.target, resolveElementLocator(locator), options), { passive: false, tip: true });
     }
     clear(locator: IBrowserElementLocator, options?: IBrowserTypeOptions): Promise<void> {
-        return this.run("clear", options?.tabId, () => clearElement(this.target, resolveElementLocator(locator), options), { passive: false, tip: true });
+        return this.run("clear", options?.tabId, () => clearElement(this.target, resolveElementLocator(locator), options), { sendsKeys: true, passive: false, tip: true });
     }
     pressKey(key: string, options?: IBrowserKeyboardOptions): Promise<void> {
-        return this.run("pressKey", options?.tabId, () => pressKeyOnTarget(this.target, key, options), { passive: false, tip: true });
+        return this.run("pressKey", options?.tabId, () => pressKeyOnTarget(this.target, key, options), { sendsKeys: true, passive: false, tip: true });
     }
     keyDown(key: string, options?: IBrowserKeyboardOptions): Promise<void> {
-        return this.run("keyDown", options?.tabId, () => keyDownOnTarget(this.target, key, options), { passive: false });
+        return this.run("keyDown", options?.tabId, () => keyDownOnTarget(this.target, key, options), { sendsKeys: true, passive: false });
     }
     keyUp(key: string, options?: IBrowserKeyboardOptions): Promise<void> {
-        return this.run("keyUp", options?.tabId, () => keyUpOnTarget(this.target, key, options), { passive: false });
+        return this.run("keyUp", options?.tabId, () => keyUpOnTarget(this.target, key, options), { sendsKeys: true, passive: false });
     }
     drag(source: IBrowserElementLocator, destination: IBrowserDragDestination, options?: IBrowserDragOptions): Promise<void> {
         const resolvedDestination = typeof destination === "object" && destination !== null && "by" in destination
@@ -161,7 +180,7 @@ export class AutomationSurface {
         const leaseTab = fields.find(field => typeof field.options?.tabId === "string")?.options?.tabId;
         const tipTab = new Set(readinessTabs).size === 1 ? readinessTabs[0] : undefined;
         return this.run("fillForm", leaseTab, () => fillForm(this.target, fields), {
-            passive: false, tip: true, tipTabId: tipTab, useTipTabId: true,
+            passive: false, sendsKeys: true, tip: true, tipTabId: tipTab, useTipTabId: true,
             readinessTabs: readinessTabs.length ? readinessTabs : [undefined],
         });
     }
@@ -208,7 +227,7 @@ export class AutomationSurface {
         else if (options.selector !== undefined) mode = { kind: "selector", selector: options.selector, state: options.state ?? "attached" };
         else if (options.text !== undefined) mode = { kind: "text", text: options.text };
         else mode = { kind: "textGone", text: options.textGone! };
-        return this.run("waitFor", options.tabId, () => waitFor(this.target, { mode, timeout: options.timeout, tabId: options.tabId }), { passive: false });
+        return this.run("waitFor", options.tabId, () => waitFor(this.target, { mode, timeout: options.timeout, tabId: options.tabId }), { passive: false, render: mode.kind !== "time" });
     }
     screenshot(options?: IBrowserScreenshotOptions): Promise<IBrowserScreenshot | undefined> {
         return this.run("screenshot", options?.tabId, () => takeScreenshot(this.target, options?.tabId, {
@@ -220,7 +239,7 @@ export class AutomationSurface {
             options?.tabId, this.options.host === "browser" ? options : undefined), { passive: true });
     }
     waitForResponse(urlOrRegex: UrlPatternInput, options?: IBrowserResponseWaitOptions): Promise<IBrowserResponse> {
-        return this.run("waitForResponse", options?.tabId, () => waitForResponse(this.target, urlOrRegex, options), { passive: false });
+        return this.run("waitForResponse", options?.tabId, () => waitForResponse(this.target, urlOrRegex, options), { passive: false, render: false });
     }
     consoleMessages(options?: ITabOption & { since?: number; level?: IBrowserConsoleLevel }) {
         return this.run("consoleMessages", options?.tabId, () => consoleMessages(this.target, options), { passive: true });

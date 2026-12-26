@@ -20,8 +20,11 @@ import { createNetworkResponseBodyResolver } from "./cdp-network-response-bodies
 import { isDocumentReplaced, isSessionGone, SessionLostError } from "./cdp-child-sessions";
 import { CdpTarget, type CdpFeatureTarget } from "./CdpTarget";
 import * as cdpDragIntercept from "./cdp-drag-intercept";
+import { holdGuestRendering, releaseGuestRendering } from "./cdp-guest-rendering";
+import { OFFSTAGE_SELECTOR } from "../../shared/offstage-slot";
 import * as cdpNetworkCollector from "./cdp-network-collector";
 import * as cdpPageEvents from "./cdp-page-events";
+import * as cdpNavigationWait from "./cdp-navigation-wait";
 import * as cdpWaits from "./cdp-waits";
 import * as cdpPageTestFeatures from "./cdp-page-test-features";
 import { attachTarget, createCdpLifecycleMethods } from "./cdp-lifecycle";
@@ -109,34 +112,26 @@ async function boardSend(reg: BoardFrameRegistration, method: string, params: ob
     // board iframe's on-screen rect.
     if (method === "Page.captureScreenshot") {
         attachTarget(reg.host);
-        let boardRect: { x: number; y: number; width: number; height: number; scale: number } | undefined;
-        try {
-            // Select THIS tab's iframe by its ?v= nonce (multiple tabs of the same board
-            // share the board:// src prefix; only one is visible. Fall back to
-            // the origin-prefix selector when no nonce is known.
-            const selector = reg.frameSessionId
-                ? `iframe[src*="v=${reg.frameSessionId}"]`
-                : `iframe[src^="board://${reg.boardHost}"]`;
-            const rect = await reg.host.debugger.sendCommand("Runtime.evaluate", {
-                expression:
-                    `(() => { const f = document.querySelector('${selector}');` +
-                    ` if (!f) return ""; const r = f.getBoundingClientRect();` +
-                    ` return JSON.stringify({ x: r.x, y: r.y, width: r.width, height: r.height }); })()`,
-                returnByValue: true,
-            });
-            const json = rect?.result?.value;
-            if (json) {
-                const r = JSON.parse(json);
-                if (r.width > 0 && r.height > 0) {
-                    boardRect = { x: r.x, y: r.y, width: r.width, height: r.height, scale: 1 };
-                }
-            }
-        } catch {
-            // Couldn't resolve the rect — fall back to capturing the whole host page.
-        }
+        // Select THIS tab's iframe by its ?v= nonce (multiple tabs of the same board
+        // share the board:// src prefix; only one is visible. Fall back to
+        // the origin-prefix selector when no nonce is known.
+        const selector = reg.frameSessionId
+            ? `iframe[src*="v=${reg.frameSessionId}"]`
+            : `iframe[src^="board://${reg.boardHost}"]`;
+        const rect = await reg.host.debugger.sendCommand("Runtime.evaluate", {
+            expression:
+                `(() => { const f = document.querySelector('${selector}');` +
+                ` if (!f || f.closest("${OFFSTAGE_SELECTOR}")) return ""; const r = f.getBoundingClientRect();` +
+                ` return r.width > 0 && r.height > 0 ? JSON.stringify({ x: r.x, y: r.y, width: r.width, height: r.height }) : ""; })()`,
+            returnByValue: true,
+        });
+        // Without the board's own rectangle the capture would be the window, with the page that the user is on.
+        const json = rect?.result?.value;
+        if (!json) throw new Error("Board screenshot: the board is not on screen. Show its page with pages.showPage(), then retry.");
+        const boardRect: { x: number; y: number; width: number; height: number; scale: number } = { ...JSON.parse(json), scale: 1 };
         const incoming = (params as { clip?: { x: number; y: number; width: number; height: number; scale?: number } } | undefined)?.clip;
         let clip = boardRect;
-        if (boardRect && incoming) {
+        if (incoming) {
             const x = Math.max(boardRect.x, boardRect.x + incoming.x);
             const y = Math.max(boardRect.y, boardRect.y + incoming.y);
             const right = Math.min(boardRect.x + boardRect.width, boardRect.x + incoming.x + incoming.width);
@@ -144,10 +139,7 @@ async function boardSend(reg: BoardFrameRegistration, method: string, params: ob
             if (right <= x || bottom <= y) throw new Error("Board screenshot target is outside the board iframe.");
             clip = { x, y, width: right - x, height: bottom - y, scale: incoming.scale ?? 1 };
         }
-        return reg.host.debugger.sendCommand("Page.captureScreenshot", {
-            ...(params || {}),
-            ...(clip ? { clip } : {}),
-        });
+        return reg.host.debugger.sendCommand("Page.captureScreenshot", { ...(params || {}), clip });
     }
 
     const cdp = attachTarget(reg.host);
@@ -221,13 +213,18 @@ export const cdpService = {
         return cdpPageEvents.handleDialog(key, accept, promptText, resolveTarget(key, event.sender), resolveBoardSession);
     },
     async automationBegin(event: Electron.IpcMainInvokeEvent, key: string): Promise<void> {
-        return cdpPageEvents.automationBegin(key, resolveTarget(key, event.sender), resolveBoardSession);
+        const route = resolveTarget(key, event.sender);
+        await cdpPageEvents.automationBegin(key, route, resolveBoardSession, event.sender);
+        if (route.kind === "browser" && route.webContents) holdGuestRendering(key, route.webContents, event.sender);
     },
-    automationEnd(key: string): void { cdpPageEvents.automationEnd(key); },
-    armNavigationWait(key: string, request: cdpWaits.NavigationWaitRequest) {
-        return cdpWaits.armNavigationWait(key, request, () => resolveTarget(key, undefined, "browser-only"), resolveBoardSession);
+    automationEnd(key: string): void {
+        releaseGuestRendering(key);
+        cdpPageEvents.automationEnd(key);
     },
-    awaitNavigationWait(token: string) { return cdpWaits.awaitNavigationWait(token); },
+    armNavigationWait(key: string, request: cdpNavigationWait.NavigationWaitRequest) {
+        return cdpNavigationWait.armNavigationWait(key, request, () => resolveTarget(key, undefined, "browser-only"), resolveBoardSession);
+    },
+    awaitNavigationWait(token: string) { return cdpNavigationWait.awaitNavigationWait(token); },
     armResponseWait(event: Electron.IpcMainInvokeEvent, key: string, pattern: string | BrowserResponsePattern, options: BrowserResponseWaitOptions) {
         return cdpWaits.armResponseWait(key, pattern, options,
             () => resolveTarget(key, event.sender), resolveBoardSession);

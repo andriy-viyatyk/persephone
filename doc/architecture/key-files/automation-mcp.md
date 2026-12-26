@@ -10,10 +10,15 @@ Browser-like automation, CDP, the MCP server and shared `call` rules. Design: [M
 | CDP debugger attach/detach lifecycle (attach hooks, `cdpAttach` / `cdpDetach`) | `/src/main/cdp/cdp-lifecycle.ts` |
 | CDP network collection, drag interception, and AiVision binding | `/src/main/cdp/cdp-network-collector.ts`, `/src/main/cdp/cdp-drag-intercept.ts`, `/src/main/cdp/cdp-ai-vision-binding.ts` |
 | CDP page events and dialogs | `/src/main/cdp/cdp-page-events.ts` |
+| Page dialogs that end a waiting agent call: the tabs one run drove and their waiting dialog; the quoted form of a dialog's text | `/src/renderer/automation/page-dialog-scope.ts`, `/src/shared/page-dialog-text.ts` |
 | CDP page test features (init scripts, routes, storage state, downloads) and once-per-attach restore | `/src/main/cdp/cdp-page-test-features.ts` |
 | CDP page-scoped Fetch request routing, declarative matches, and outcome logging | `/src/main/cdp/cdp-request-routes.ts` |
 | CDP storage-state cookie capture and application | `/src/main/cdp/cdp-storage-state.ts` |
-| CDP navigation and response waits, including cancellation when a board frame is replaced | `/src/main/cdp/cdp-waits.ts` |
+| CDP response waits (`waitForResponse`), including cancellation when a board frame is replaced | `/src/main/cdp/cdp-waits.ts` |
+| CDP navigation waits: arm, attach, registry, the recovery wait of a crashed page | `/src/main/cdp/cdp-navigation-wait.ts` |
+| Which document a navigation wait returns and when it is ready (own navigation, status, errors) | `/src/main/cdp/cdp-navigation-tracker.ts` |
+| What a `networkidle` wait still waits for | `/src/main/cdp/cdp-in-flight-requests.ts` |
+| Plumbing of an automation wait: one result, one clock, its cleanups (`createWait`, `armWithin`) | `/src/main/cdp/cdp-pending-wait.ts` |
 | Per-WebContents CDP debugger lifecycle, domain state, and event dispatch | `/src/main/cdp/CdpTarget.ts` |
 | URL-pattern rules for waits and routes (`compileWirePattern`) | `/src/main/cdp/url-pattern.ts` |
 | MCP HTTP listener policy and lifecycle | `/src/main/mcp/mcp-http-server.ts` |
@@ -48,6 +53,8 @@ Browser-like automation, CDP, the MCP server and shared `call` rules. Design: [M
 | Locator read members and capped bulk capture | `/src/renderer/automation/locator-reads.ts` |
 | Browser-like automation operations: locators, mouse, keyboard, focus, forms, queries, events, navigation, screenshot, network | `/src/renderer/automation/locator.ts`, `/src/renderer/automation/mouse.ts`, `/src/renderer/automation/pointer-actions.ts`, `/src/renderer/automation/focus.ts`, `/src/renderer/automation/keyboard.ts`, `/src/renderer/automation/forms.ts`, `/src/renderer/automation/queries.ts`, `/src/renderer/automation/page-events.ts`, `/src/renderer/automation/navigation.ts`, `/src/renderer/automation/synthetic.ts`, `/src/renderer/automation/page-state.ts` |
 | Click event and target-change verification | `/src/renderer/automation/lost-click.ts` |
+| Automation on a hidden page: the render lease of an operation, the wait for frames, the user's focus, the limit of a command that only a drawn page answers | `/src/renderer/automation/render-lease.ts`, `/src/renderer/automation/user-focus.ts` |
+| A browser guest of a minimized window is not throttled during an automation operation | `/src/main/cdp/cdp-guest-rendering.ts` |
 | Shared in-page snippet library (element description, node identity, hit test) and CDP input session coordinate mapping | `/src/renderer/automation/page-scripts.ts`, `/src/renderer/automation/input-session.ts` |
 | Browser ref resolution and per-host iframe sessions: a snapshot ref is a `backendDOMNodeId` | `/src/renderer/automation/ref.ts` |
 | Selector execution and the one page-side selector grammar (`resolveCandidates`) with its target-selection rule | `/src/renderer/automation/selector-execution.ts` |

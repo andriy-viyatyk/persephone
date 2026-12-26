@@ -2,6 +2,7 @@ import type { VanillaViewCtor } from "../../uikit/shared/vanilla-view";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { DisposableStore } from "../../../shared/disposable-store";
 import { PageSlot, type PageSlotViewProps } from "./PageSlot";
+import { offstageLeases, setSlotPresence, slotNeedsPlacement, slotPresence } from "./offstage-leases";
 
 export interface PageManagerProps {
     /** Unique IDs for each page/tab — must be stable across renders. */
@@ -23,6 +24,10 @@ export class PageManagerView extends VanillaView<PageManagerProps> {
     }
 
     protected onMount(): void {
+        this.own(offstageLeases.subscribe((id) => {
+            const slot = this.slots.get(id);
+            if (slot && slotNeedsPlacement(slot.element, id)) this.reconcile(this.props);
+        }));
         this.reconcile(this.props);
     }
 
@@ -61,7 +66,7 @@ export class PageManagerView extends VanillaView<PageManagerProps> {
         }
 
         for (const [id, slot] of this.slots) {
-            slot.element.style.display = id === activeId ? "" : "none";
+            setSlotPresence(slot.element, slotPresence(id === activeId, id), "");
         }
     }
 }

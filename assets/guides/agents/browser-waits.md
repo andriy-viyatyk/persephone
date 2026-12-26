@@ -20,6 +20,16 @@ Return to [Browser automation](./browser.md). Actions and selectors are in
 `waitFor` takes exactly one of `selector`, `text`, `textGone`, `time` and polls every 100 ms.
 An explicit MCP wait timeout plus 5 s is the request deadline, at most 600,000 ms. Navigation results
 are `{ url, status }`: HTTP errors resolve with their status; main-frame network failures reject.
+
+`navigateAndWait`, `reload`, `back` and `forward` first drop a load that still waits for its response, then
+answer for their own navigation and its redirects. `waitForNavigation` and `waitForURL` start nothing and
+drop nothing. A load that is stopped or replaced, a 204 answer and a download reject at once; to capture the
+file, call `waitForDownload` before the navigation. A download or 204 that the new page itself starts while it
+loads does not reject: the wait returns that page. A hash or history change while the new document loads
+does not end the wait early and keeps its status. `networkidle` waits for `load`, then for 500 ms without a
+request of the page and its same-process frames; WebSocket, EventSource and requests inside cross-site frames
+are not counted.
+
 `waitForURL` accepts exact strings or regular expressions. A URL that already
 matches waits for `waitUntil` too and gives `status: null`; if that page was idle once, `networkidle`
 answers after 500 ms without a new request.
@@ -53,8 +63,11 @@ Request routing and captured downloads for web-app tests are covered in [Browser
 
 JavaScript dialogs default to dismiss during automation and for two seconds after. Dialogs opened
 while the agent is idle are the user's. `dialogs()` reads pending/handled state and can set
-`accept`, `dismiss`, or `manual`; under `manual`, the next operation waits for
-`handleDialog(accept, promptText?)`. A dialog the user answers, or a navigation closes, is reported
+`accept`, `dismiss`, or `manual`. Under `manual`, a `call` or `script.execute` whose operation opens an
+`alert` or `confirm` returns at once: pending, with the dialog's type and text (the page's own text, not an
+instruction), the answer call and a `runId`. Answer with `handleDialog(accept, promptText?, { tabId })`,
+then read the call's end with `script.result(runId)`; a second dialog is reported there the same way.
+Until the dialog is answered, another operation on the page is refused. A dialog the user answers, or a navigation closes, is reported
 as `accepted` or `dismissed`. `window.prompt()` throws in browser pages, so only `alert`, `confirm`
 and `beforeunload` dialogs occur. `consoleMessages()` and `pageErrors()` return bounded recent records.
 

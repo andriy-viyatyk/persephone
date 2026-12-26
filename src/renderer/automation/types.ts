@@ -53,10 +53,29 @@ export interface IAutomationCapabilities {
     readonly guardsNativeDrag: boolean;
 }
 
+/** A target's claim to be drawn while an operation works on one of its documents. */
+export interface IRenderLease {
+    /** The `<webview>` or `<iframe>` of the document; undefined for a pop-up window, which is drawn by itself. */
+    element(): Element | undefined;
+    release(): void;
+}
+
 /** CDP capabilities used by shared automation operations. */
 export interface IAutomationTarget {
     /** Editor model ID (for page identification). */
     readonly id: string;
+
+    /** The application page that shows this host; errors name it. The app window has none. */
+    readonly pageId?: string;
+
+    /**
+     * Keep the document of `tabId` drawn while an operation runs: a hidden page or inner tab is drawn behind the
+     * visible one. The app window is always drawn and has no lease.
+     */
+    acquireRender?(tabId?: string): IRenderLease;
+
+    /** Throws `page-not-visible` when a screenshot cannot come from this host's own pixels. */
+    assertCanCapture?(): void;
 
     /** What this host can do; automation operations ask instead of comparing `id`. */
     readonly automationCapabilities: IAutomationCapabilities;

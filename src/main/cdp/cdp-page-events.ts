@@ -1,7 +1,8 @@
 import type { WebContents } from "electron";
 import { APP_WINDOW_CDP_KEY } from "../../ipc/api-types";
 import { errMessage } from "../../shared/utils";
-import type { PageConsoleLevel, PageConsoleRecord, PageDialogPolicy, PageDialogRecord, PageErrorRecord, PageEventsSnapshot } from "../../ipc/browser-ipc";
+import { quotePageDialogText } from "../../shared/page-dialog-text";
+import { BrowserChannel, type PageConsoleLevel, type PageConsoleRecord, type PageDialogPolicy, type PageDialogRecord, type PageErrorRecord, type PageEventsSnapshot } from "../../ipc/browser-ipc";
 import { boardOwnerLifetime } from "../board-host/BoardOwnerLifetime";
 import type { BoardOwnerId } from "../../shared/board/board-ids";
 import { isDocumentReplaced, isSessionGone } from "./cdp-child-sessions";
@@ -30,7 +31,8 @@ interface PageEventState {
     cleanup?: () => void;
 }
 const pageEventStates = new Map<string, PageEventState>();
-const automationActivity = new Map<string, { count: number; graceUntil: number }>();
+/** `caller` is the window whose call drives the key. */
+const automationActivity = new Map<string, { count: number; graceUntil: number; caller?: WebContents }>();
 const dialogCommandPromises = new WeakMap<PageDialogRecord, Promise<boolean>>();
 /** Frame that opened each dialog. Kept outside the record, so `dialogs()` output does not change. */
 const dialogFrames = new WeakMap<PageDialogRecord, string>();
@@ -135,6 +137,12 @@ function eventTime(params: Record<string, unknown>): number {
     return Math.floor(typeof params.timestamp === "number" ? params.timestamp : Date.now());
 }
 
+/** A dialog stays for the agent: tell the window that drives the page, so its waiting call can end now. */
+function announceWaitingDialog(key: string): void {
+    const caller = automationActivity.get(key)?.caller;
+    if (caller && !caller.isDestroyed()) caller.send(BrowserChannel.pageDialogWaiting, key);
+}
+
 /** Listens on the state's current session; the dialogs of an earlier document are settled first. */
 function bindPageEventState(state: PageEventState, target: PageEventsTarget): void {
     const { webContents: wc, cdp, sessionId } = target;
@@ -170,7 +178,11 @@ function bindPageEventState(state: PageEventState, target: PageEventsTarget): vo
             if (typeof params.frameId === "string") dialogFrames.set(record, params.frameId);
             appendBounded(state.dialogs, record);
             if (type === "beforeunload" || key === APP_WINDOW_CDP_KEY) return;
-            if (!inAutomationWindow(key, timestamp) || state.policy === "manual") return;
+            if (!inAutomationWindow(key, timestamp)) return;
+            if (state.policy === "manual") {
+                announceWaitingDialog(key);
+                return;
+            }
             const accept = state.policy === "accept";
             void sendDialogCommand(state, accept, undefined, record).catch(() => { /* Keep the dialog pending if Chromium rejects CDP handling. */ });
             return;
@@ -360,15 +372,21 @@ export async function handleDialog(key: string, accept: boolean, promptText: str
     if (!pending || !await sendDialogCommand(state, accept, promptText, pending)) throw new Error(NO_PENDING_DIALOG);
 }
 
-export async function automationBegin(key: string, route: CdpFeatureTarget, resolveBoardSession: ResolveBoardSession): Promise<void> {
+export async function automationBegin(
+    key: string,
+    route: CdpFeatureTarget,
+    resolveBoardSession: ResolveBoardSession,
+    caller: WebContents,
+): Promise<void> {
     const state = await pageEventsForSender(key, route, resolveBoardSession);
     const pending = key === APP_WINDOW_CDP_KEY ? undefined : latestAnswerableDialog(state);
     if (pending) {
-        if (state.policy === "manual") throw new Error(`A ${pending.type}("${pending.message}") dialog is open on this page — call handleDialog(accept, promptText?) or set dialogs({ policy })`);
+        if (state.policy === "manual") throw new Error(`A ${pending.type}(${quotePageDialogText(pending.message)}) dialog is open on this page — call handleDialog(accept, promptText?) or set dialogs({ policy })`);
         await sendDialogCommand(state, state.policy === "accept", undefined, pending);
     }
     const activity = automationActivity.get(key) ?? { count: 0, graceUntil: 0 };
     activity.count++;
+    activity.caller = caller;
     automationActivity.set(key, activity);
 }
 

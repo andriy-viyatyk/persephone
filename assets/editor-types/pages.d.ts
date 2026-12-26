@@ -120,8 +120,8 @@ export interface IPageCollection {
     /** Show the Settings page. */
     showSettingsPage(): Promise<void>;
 
-    /** Show an MCP Inspector page, optionally with a pre-filled URL. */
-    showMcpInspectorPage(options?: { url?: string }): Promise<void>;
+    /** Show an MCP Inspector page, optionally with a pre-filled URL and connection name; `autoConnect` needs a URL. */
+    showMcpInspectorPage(options?: { url?: string; name?: string; autoConnect?: boolean }): Promise<void>;
 
     /** Show the Mneme configuration page. */
     showMnemeConfigPage(): Promise<void>;

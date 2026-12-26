@@ -1,3 +1,16 @@
+## EPIC-289 — A success is a success (ai-vision review)
+
+Completed 2026-12-26. Epic A of the [ai-vision review of 2026-12-26](../reviews/ai-vision-review-2026-12-26.md): B1, B2, B3, B5, B6.9 and M1. An operation on a page, inner tab or board that is not visible has it drawn behind the visible page,
+so input, a wheel, a screenshot and a `role=` read answer in about 0.1 s instead of 9 s or never; the user keeps the page and the focus, and keys no longer go to the page in which the user types. A click that the page never received is an error.
+`navigateAndWait`, `back`, `forward` and `reload` answer for their own navigation; `networkidle` ends on a page with a cross-site iframe. Under the dialog policy `manual` a call that opens a dialog returns at once with the dialog and
+a `runId`. A misspelled option gives a warning; its names are checked against the `.d.ts` files by typecheck and lint. Bridge unchanged, no new messages. Epic, plan review and checks by Opus 5.6; plans, code, tests, review and documents by
+Sonnet 5.6. New and rewritten UI tests run by name; the full suite has not run on this code. [Epic doc](EPIC-289.md).
+
+- [x] US-2657: trusted input on a page that is not visible.
+- [x] US-2658: a navigation wait follows its own navigation.
+- [x] US-2659: a page dialog ends the waiting call.
+- [x] US-2660: unknown options give a warning.
+
 ## EPIC-288 — File encryption with its own salt (code review round two)
 
 Completed 2026-12-25. Roadmap item 2.3, the last one, of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): UI2-B5, decision D4. New encryptions are `ENC-v002`: a random salt and IV for each one, 600,000 PBKDF2 rounds

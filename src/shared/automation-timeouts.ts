@@ -36,6 +36,8 @@ export const AUTOMATION_RAF_FALLBACK_MS = 100;
 export const SCREENSHOT_STABLE_WAIT_MS = 1_000;
 /** `networkidle` counts as idle after this long with no request in flight (Playwright's value). */
 export const NETWORK_IDLE_QUIET_MS = 500;
+/** A navigation whose answered document request was cancelled waits this long to be announced as a download. */
+export const DOWNLOAD_NOTICE_MS = 500;
 /** A frame that has not answered after this long is left out. A frame whose renderer is blocked (a long script, an
  *  open board dialog) answers nothing until it is free. */
 export const FRAME_ANSWER_LIMIT_MS = 1_500;
@@ -51,7 +53,7 @@ export const AUTOMATION_TIMEOUTS: Readonly<Record<AutomationTimeoutKind, IAutoma
     function:   { defaultMs: 10_000, minMs: 0, maxMs: AUTOMATION_SHORT_WAIT_MAX_MS },
     /** waitFor / waitForSelector; default: renderer (automation/queries.ts). */
     wait:       { defaultMs: 10_000, minMs: 0, maxMs: AUTOMATION_WAIT_MAX_MS },
-    /** navigateAndWait / waitForNavigation / waitForURL / back / forward / reload; default: main (cdp/cdp-waits.ts). */
+    /** navigateAndWait / waitForNavigation / waitForURL / back / forward / reload; default: main (cdp/cdp-navigation-wait.ts). */
     navigation: { defaultMs: 10_000, minMs: 1, maxMs: AUTOMATION_WAIT_MAX_MS },
     /** waitForResponse; default: main (cdp/cdp-waits.ts). */
     response:   { defaultMs: 10_000, minMs: 0, maxMs: AUTOMATION_WAIT_MAX_MS },

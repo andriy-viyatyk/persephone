@@ -1,4 +1,5 @@
 import { AppPageManagerView, type AppPageManagerProps } from "../../components/page-manager/AppPageManagerView";
+import { isDrawnBehind } from "../../core/utils/offstage";
 import { pages } from "../../api/pages";
 import type { OpenFilesState } from "../../api/pages/PagesModel";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -115,6 +116,8 @@ export class PagesView extends VanillaView<object> {
             : undefined;
         const rightPageTabs = appRoot.querySelector('[data-name="right-page-tabs"]');
         if (popoverSlot?.contains(target) || rightPageTabs?.contains(target)) return;
+        // Automation's input in a page drawn behind moves the focus there for a moment; the user did not.
+        if (target instanceof Element && isDrawnBehind(target)) return;
         pages.closePopover();
     }
 

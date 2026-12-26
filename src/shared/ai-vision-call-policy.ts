@@ -172,7 +172,7 @@ export interface IClassifiedCall {
     readonly ownsPendingState?: boolean;
 }
 
-interface ICallTarget {
+export interface ICallTarget {
     readonly segments: readonly PathSegment[];
     /** Name of the first segment after `windows[i]` / `app` are stripped. */
     readonly rootName?: string;
@@ -192,8 +192,8 @@ function parseCallSegments(path: string): PathSegment[] | undefined {
     return segments;
 }
 
-/** Parses a forwarded path once: names the root and locates the wait host anchor. */
-function parseCallTarget(path: string): ICallTarget | undefined {
+/** Parses a forwarded path once: names the root and locates the host anchor. */
+export function parseCallTarget(path: string): ICallTarget | undefined {
     const segments = parseCallSegments(path);
     if (!segments) return undefined;
     const first = segments[0];

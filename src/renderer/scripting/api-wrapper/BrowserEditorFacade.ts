@@ -68,6 +68,7 @@ export class BrowserEditorFacade extends ElementEditorFacade<BrowserEditor> impl
             access: () => this.model.agentGate.requireAgentCallerAccess(this.agentCaller),
             tipUrl: (tabId) => this.tipUrl(tabId),
             recordTip: (url, operation) => this.callContext?.tipCollector?.record(url, operation),
+            driving: (tabId) => this.driving(tabId),
         });
         this.initScripts = new BrowserInitScripts(model);
         this.storageStateWorkflow = new BrowserStorageState(model, this.initScripts);
@@ -118,6 +119,20 @@ export class BrowserEditorFacade extends ElementEditorFacade<BrowserEditor> impl
     async closePopup(id: string): Promise<void> {
         this.requireTier("closePopup");
         await this.model.popups.close(id);
+    }
+
+    /** Puts the tab into the run's page-dialog scope, so a dialog there ends the waiting call. */
+    private driving(tabId: string | undefined): void {
+        const scope = this.callContext?.pageDialogs;
+        const pageId = this.model.page?.id;
+        if (!scope || !pageId) return;
+        const id = tabId || this.model.state.get().activeTabId;
+        scope.add({
+            key: this.model.target.cdp(id).registrationKey,
+            pageId,
+            tabId: id,
+            isActiveTab: () => this.model.state.get().activeTabId === id,
+        });
     }
 
     /** Capture the live target before an operation; never use the navigation destination. */
@@ -217,7 +232,7 @@ export class BrowserEditorFacade extends ElementEditorFacade<BrowserEditor> impl
     navigate(url: string): Promise<void> {
         return this.automation.runHostOperation("navigate", undefined, () => {
             this.model.navigation.navigate(url);
-        }, { passive: false, tip: false });
+        }, { passive: false, tip: false, frames: false });
     }
 
     back(options?: BrowserNavigationOptions): Promise<NavigationWaitResult> {
@@ -226,7 +241,7 @@ export class BrowserEditorFacade extends ElementEditorFacade<BrowserEditor> impl
             const webview = this.model.webview.getActiveWebview();
             if (!webview?.canGoBack()) throw new Error("No back history");
             return navigateBackAndWait(this.model.target, () => webview.goBack(), options);
-        }, { passive: false, tip: false });
+        }, { passive: false, tip: false, frames: false });
     }
 
     forward(options?: BrowserNavigationOptions): Promise<NavigationWaitResult> {
@@ -235,13 +250,13 @@ export class BrowserEditorFacade extends ElementEditorFacade<BrowserEditor> impl
             const webview = this.model.webview.getActiveWebview();
             if (!webview?.canGoForward()) throw new Error("No forward history");
             return navigateBackAndWait(this.model.target, () => webview.goForward(), options);
-        }, { passive: false, tip: false });
+        }, { passive: false, tip: false, frames: false });
     }
 
     navigateAndWait(url: string, options?: BrowserNavigationOptions): Promise<NavigationWaitResult> {
         this.assertActiveTabOnly(options?.tabId, "navigateAndWait");
         return this.automation.runHostOperation("navigateAndWait", options?.tabId,
-            () => navigateAndWaitOperation(this.model.target, url, options), { passive: false, tip: false });
+            () => navigateAndWaitOperation(this.model.target, url, options), { passive: false, tip: false, frames: false });
     }
 
     reload(options?: BrowserNavigationOptions): Promise<NavigationWaitResult> {
@@ -249,7 +264,7 @@ export class BrowserEditorFacade extends ElementEditorFacade<BrowserEditor> impl
         return this.automation.runHostOperation("reload", options?.tabId, () => {
             if (!this.model.webview.getActiveWebview()) throw new Error("No active tab to reload");
             return navigateBackAndWait(this.model.target, () => this.model.webview.reload(), options);
-        }, { passive: false, tip: false });
+        }, { passive: false, tip: false, frames: false });
     }
 
     // =====================================================================
@@ -506,18 +521,18 @@ export class BrowserEditorFacade extends ElementEditorFacade<BrowserEditor> impl
     waitForNavigation(options?: BrowserNavigationOptions): Promise<NavigationWaitResult> {
         // No trigger: this waits for the next navigation OR one already loading.
         return this.automation.runHostOperation("waitForNavigation", options?.tabId,
-            () => waitForNavigationEvents(this.model.target, () => {}, { ...options, adoptInProgress: true }), { passive: false, tip: false });
+            () => waitForNavigationEvents(this.model.target, () => {}, { ...options, adoptInProgress: true }), { passive: false, tip: false, frames: false });
     }
 
     async waitForURL(pattern: UrlPatternInput, options?: BrowserNavigationOptions): Promise<NavigationWaitResult> {
         return this.automation.runHostOperation("waitForURL", options?.tabId,
-            () => waitForNavigationEvents(this.model.target, () => {}, { ...options, kind: "url", urlPattern: pattern }), { passive: false, tip: false });
+            () => waitForNavigationEvents(this.model.target, () => {}, { ...options, kind: "url", urlPattern: pattern }), { passive: false, tip: false, frames: false });
     }
 
     /** Wait for a specified number of milliseconds. */
     wait(ms: number): Promise<void> {
         return this.automation.runHostOperation("wait", undefined,
-            () => new Promise<void>((resolve) => setTimeout(resolve, ms)), { passive: false, tip: false });
+            () => new Promise<void>((resolve) => setTimeout(resolve, ms)), { passive: false, tip: false, render: false });
     }
 
 }

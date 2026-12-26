@@ -94,7 +94,7 @@ export class WindowScreen extends AutomationMethods implements IWindowScreen {
     wheel(delta: IBrowserWheelDelta, target?: IBrowserPointerTarget, options?: IBrowserWheelOptions): Promise<void> {
         return this.automation.runHostOperation("wheel", undefined, () => wheelOperation(appTarget, delta, target, options), { passive: false, tip: false });
     }
-    dragTo(options: { from: { x: number; y: number }; to: { x: number; y: number } }, timing?: { steps?: number; holdMs?: number }): Promise<void> {
-        return this.automation.runHostOperation("dragTo", undefined, () => dragCoordinates(appTarget, options.from, options.to, timing, { validateCoordinates: false, focusHost: false }), { passive: false, tip: false });
+    dragTo(points: { from: { x: number; y: number }; to: { x: number; y: number } }, timing?: { steps?: number; holdMs?: number }): Promise<void> {
+        return this.automation.runHostOperation("dragTo", undefined, () => dragCoordinates(appTarget, points.from, points.to, timing, { validateCoordinates: false, focusHost: false }), { passive: false, tip: false });
     }
 }

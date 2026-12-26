@@ -3,6 +3,7 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { DisposableStore } from "../../../shared/disposable-store";
 import { GroupContainer } from "./GroupContainer";
 import { PageSlot, type PageSlotViewProps, type PopoverResizeEdge } from "./PageSlot";
+import { offstageLeases, setSlotPresence, slotNeedsPlacement, slotPresence } from "./offstage-leases";
 import {
     POPOVER_FULL_HEIGHT_SNAP, POPOVER_MAX_HEIGHT, POPOVER_MAX_WIDTH, type PagePopoverSize,
 } from "../../api/pages/PageModel";
@@ -48,6 +49,8 @@ export class AppPageManagerView extends VanillaView<AppPageManagerProps> {
     private readonly groupContainers = new Map<string, GroupContainer>();
     private readonly hasBeenActive = new Set<string>();
     private resizeObserver: ResizeObserver | undefined;
+    /** Right-pinned slots that were given the popover's place to be drawn behind. */
+    private readonly pinnedBehind = new Set<string>();
     private styledPopoverId: string | undefined;
     private resizeSession: PopoverResizeSession | undefined;
 
@@ -62,6 +65,10 @@ export class AppPageManagerView extends VanillaView<AppPageManagerProps> {
     protected onMount(): void {
         this.resizeObserver = new ResizeObserver(() => this.applyPopoverGeometry(this.props));
         this.resizeObserver.observe(this.root);
+        this.own(offstageLeases.subscribe((id) => {
+            const slot = this.slots.get(id);
+            if (slot && slotNeedsPlacement(slot.element, id)) this.reconcile(this.props);
+        }));
         this.reconcile(this.props);
     }
 
@@ -106,6 +113,8 @@ export class AppPageManagerView extends VanillaView<AppPageManagerProps> {
         if (activeId) this.hasBeenActive.add(activeId);
         if (groupedActiveId) this.hasBeenActive.add(groupedActiveId);
         if (popoverId) this.hasBeenActive.add(popoverId);
+        // A page that was never shown gets its view when it is first drawn behind.
+        for (const id of pageIds) if (offstageLeases.has(id)) this.hasBeenActive.add(id);
 
         const currentIds = new Set(pageIds);
 
@@ -188,34 +197,29 @@ export class AppPageManagerView extends VanillaView<AppPageManagerProps> {
         const activeGroupId = findGroupId(activeId, validGrouping);
         for (const [id, slot] of this.slots) {
             if (id === popoverId) {
+                setSlotPresence(slot.element, "visible", "flex");
+                this.pinnedBehind.delete(id);
                 this.stylePopoverSlot(slot, props);
                 this.styledPopoverId = id;
                 continue;
             }
             if (rightPinnedIds.has(id)) {
-                slot.element.style.display = "none";
+                this.placePinnedSlot(slot, props);
                 continue;
             }
+            // Unpinned while it was drawn behind: it takes its own place again.
+            if (this.pinnedBehind.delete(id)) this.clearPopoverSlot(slot);
             const groupId = findGroupId(id, validGrouping);
             if (groupId === undefined) {
-                slot.element.style.display = id === activeId ? "flex" : "none";
+                setSlotPresence(slot.element, slotPresence(id === activeId, id), "flex");
                 continue;
             }
 
             const isActiveGroup = groupId === activeGroupId;
             const inCompareMode = compareModeIds?.has(groupId) ?? false;
-            if (!isActiveGroup) {
-                slot.element.style.display = "none";
-            } else if (inCompareMode) {
-                if (validGrouping.has(id)) {
-                    applyStandaloneStyle(slot.element);
-                    slot.element.style.display = "flex";
-                } else {
-                    slot.element.style.display = "none";
-                }
-            } else {
-                slot.element.style.display = "flex";
-            }
+            if (isActiveGroup && inCompareMode && validGrouping.has(id)) applyStandaloneStyle(slot.element);
+            const shown = isActiveGroup && (!inCompareMode || validGrouping.has(id));
+            setSlotPresence(slot.element, slotPresence(shown, id), "flex");
         }
 
         for (const [leftId, group] of this.groupContainers) {
@@ -228,9 +232,9 @@ export class AppPageManagerView extends VanillaView<AppPageManagerProps> {
                     const rightId = validGrouping.get(leftId);
                     const leftSlot = this.slots.get(leftId);
                     const rightSlot = rightId ? this.slots.get(rightId) : undefined;
-                    const display = isActive ? "flex" : "none";
-                    if (leftSlot) leftSlot.element.style.display = display;
-                    if (rightSlot) rightSlot.element.style.display = display;
+                    for (const slot of [leftSlot, rightSlot]) {
+                        if (slot) setSlotPresence(slot.element, slotPresence(isActive, slot.id), "flex");
+                    }
                 }
             }
             group.splitter.root.style.display = isActive && !inCompareMode ? "" : "none";
@@ -241,7 +245,22 @@ export class AppPageManagerView extends VanillaView<AppPageManagerProps> {
         }
     }
 
+    /** A right-pinned page shows only as the popover, so behind the visible page it takes the popover's place. */
+    private placePinnedSlot(slot: PageSlot, props: AppPageManagerProps): void {
+        if (offstageLeases.has(slot.id)) {
+            this.writePopoverGeometry(slot, props.getPopoverSize(slot.id));
+            // The popover's 1px border takes its width from the content; the content keeps that size here.
+            Object.assign(slot.element.style, { boxSizing: "border-box", border: "1px solid transparent" });
+            setSlotPresence(slot.element, "offstage", "flex");
+            this.pinnedBehind.add(slot.id);
+            return;
+        }
+        if (this.pinnedBehind.delete(slot.id)) this.clearPopoverSlot(slot);
+        setSlotPresence(slot.element, "hidden", "flex");
+    }
+
     private stylePopoverSlot(slot: PageSlot, props: AppPageManagerProps): void {
+        Object.assign(slot.element.style, { boxSizing: "", border: "" });
         slot.element.dataset.popover = "";
         slot.ensurePopoverResizeHandles((event) => this.startResize(event, slot.id));
         this.writePopoverGeometry(slot, props.getPopoverSize(slot.id));
@@ -251,7 +270,7 @@ export class AppPageManagerView extends VanillaView<AppPageManagerProps> {
         slot.removePopoverResizeHandles();
         delete slot.element.dataset.popover;
         slot.element.style.height = "";
-        slot.element.style.zIndex = "";
+        Object.assign(slot.element.style, { zIndex: "", boxSizing: "", border: "" });
         slot.element.style.removeProperty("overflow-clip-margin");
         applyStandaloneStyle(slot.element);
     }

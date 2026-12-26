@@ -200,8 +200,10 @@ second app-level confirmation protocol.
 **Native placeholder rendering:** Pages are hosted by `AppPageManagerView` in
 `src/renderer/components/page-manager/`. The native view owns one stable `data-name="page-slot"`
 placeholder per page and appends each placeholder directly to its manager root. A page view is
-constructed only after its page becomes active (or has been active before), then its root is
-mounted directly in the placeholder. `PageSlot` has one native arm, and `PageManagerView` uses the
+constructed only after its page becomes active (or has been active before), or is first drawn
+behind for automation, then its root is mounted directly in the placeholder. A hidden placeholder
+is `display: none`, except while an automation operation works on it
+([Pages that are not visible](../browser/automation.md#pages-that-are-not-visible)). `PageSlot` has one native arm, and `PageManagerView` uses the
 same native slot contract for browser internal tabs. Native
 page views dispose synchronously after the placeholder is detached. This prevents iframes,
 webviews, and canvas elements from reloading when pages are closed, reordered, grouped, or

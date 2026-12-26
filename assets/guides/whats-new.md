@@ -12,7 +12,12 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ## Version 5.0.27 (Upcoming)
 
-*No changes yet.*
+### Improvements
+
+- **Browser automation: input works on a page in the background.** A click, typing, wheel or screenshot on a page or tab that is not visible is answered at once and leaves your active page and focus alone; keys no longer go to the page in which you type. A screenshot of a hidden board is refused instead of showing another page, and a click that the page never received is now an error.
+- **Browser automation: a navigation wait follows its own navigation.** `navigateAndWait`, `back`, `forward` and `reload` no longer answer with a load that was still pending; a stopped load, a 204 answer and a download are reported at once; `networkidle` ends on pages with cross-site frames, and a hash change during a load no longer ends the wait early.
+- **Browser automation: a page dialog ends the waiting call.** Under the dialog policy `manual`, a call that opens an `alert` or `confirm` returns at once with the dialog, the call that answers it and a `runId`, instead of waiting 25 seconds. `handleDialog(true, null, { tabId })` no longer fails.
+- **Agents are told about a misspelled option.** A `call` with an option name that the method does not know still returns its result, now with a warning that names it.
 
 ---
 

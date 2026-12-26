@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Background input fixture</title>
+    <style>
+        body { font: 16px sans-serif; margin: 24px; }
+        #scroller { height: 100px; width: 200px; overflow: auto; border: 1px solid black; }
+        #tall { height: 2000px; }
+        #offscreen { position: fixed; left: -400px; top: 10px; }
+        #covered-wrap { position: relative; width: 220px; height: 60px; }
+        #covering-frame { position: absolute; inset: 0; width: 220px; height: 60px; border: 0; }
+        iframe { border: 0; width: 220px; height: 60px; display: block; }
+    </style>
+</head>
+<body>
+    <button id="save" type="button">Save</button>
+    <input id="input" aria-label="Name">
+    <div id="scroller"><div id="tall">tall</div></div>
+    <button id="offscreen" type="button">Outside</button>
+    <button id="disabled" type="button" disabled>Disabled</button>
+    <div id="covered-wrap"><button id="covered" type="button">Covered</button><iframe id="covering-frame" src="background-frame.html"></iframe></div>
+    <iframe id="child-frame" src="background-frame.html"></iframe>
+    <div id="shadow-host"></div>
+    <script>
+        window.ev = [];
+        for (const type of ["pointerdown", "click", "keydown", "input"]) {
+            // On the document: a capture listener on the window could be one that stops events.
+            document.addEventListener(type, (event) => window.ev.push(`${type}:${event.key || event.target.id || event.target.nodeName}`), true);
+        }
+        // A frame inside a closed shadow root: page scripts cannot see it under the host.
+        document.querySelector("#shadow-host").attachShadow({ mode: "closed" }).innerHTML =
+            '<iframe src="background-frame.html" style="width:220px;height:60px;border:0;display:block"></iframe>';
+        // The variant of the privacy checks: a page that is easy to find in a picture or a snapshot of the window.
+        if (location.search.includes("magenta")) {
+            document.documentElement.style.background = "#ff00ff";
+            document.querySelector("#save").textContent = "Secret button";
+        }
+    </script>
+</body>
+</html>

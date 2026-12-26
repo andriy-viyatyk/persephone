@@ -70,6 +70,12 @@ by the agent. Synchronous activation requested by the agent is suppressed, while
 and its attention state are reset when the renderer mount is disposed. The event points at the
 previous page and tells callers to reactivate it before geometry-dependent reads.
 
+An agent's call that passes an option name its member does not know keeps its result and gains the envelope's
+`warning` (`Unknown option "tiemout" for click. Did you mean "timeout"?`), also next to an error and on a pending answer.
+`ai-vision/call-options.ts` owns the names, a table by member path typed from the `.d.ts` methods; `aiCall` asks it once,
+from the path and the arguments only. It does not walk the tree (a second walk runs getters again) and never prints a
+value. A path the library refused (`reason`) gets no warning; `app.call` and boards use `resolveAiCall` and get none.
+
 ## Pending calls
 
 `PendingCallRegistry` (`ai-vision/pending-calls.ts`) owns the run ids, the race between result, dialog and
@@ -82,6 +88,13 @@ freed five minutes after completion, at most 32 finished entries are kept, readi
 stored error is thrown again. A call's `ScriptContext` is disposed when the call ends, not when the answer
 leaves. A script result cut at `maxLength` is kept too and returns its `runId`, so `script.result` with a larger
 `maxLength` reads the rest without running the script again. Results exist only in the window that ran the call.
+
+Two kinds of dialog end the wait with the reason `dialog`: a Persephone dialog in `dialogsState`, and a web page
+dialog left open by the browser dialog policy `manual`. For the second, `aiCall` and `script.execute` of an agent
+create a `PageDialogScope` per run; it travels in `IAiCallContext` to `BrowserEditorFacade`, which adds each driven
+tab, and the kept entry holds it so that `script.result` sees a second dialog. `attention.ts` words the section:
+the page's text is one quoted line (`shared/page-dialog-text.ts`), never in `_meta`. A dialog on a tab that the run
+did not drive ends nothing. The user's scripts, `app.call` of a user script and boards create no scope.
 
 ## Remote AiVision trees
 

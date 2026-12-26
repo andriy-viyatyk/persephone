@@ -67,6 +67,27 @@ turns screenshot payloads into native MCP image blocks with metadata. Before an 
 `ensureReady` makes its content available (a browser tab's webview is loaded, a board's secondary view
 panel is opened); it does not activate the page. `window.screen` targets the calling app window.
 
+### Pages that are not visible
+
+Chromium draws no frame for a webview or iframe inside `display: none`: input waits seconds for each step, and a
+wheel, a screenshot or a `role=` query is never answered. So an operation draws its page **behind** the visible one.
+The active page, what it shows and the user's focus stay as they are, and an operation on a visible page is not touched.
+
+| Rule | Owner |
+|---|---|
+| Which hidden slots are drawn behind (leases, counted per page and inner-tab id) and how such a slot is placed: its own place, `z-index: -1`, no pointer events, `aria-hidden`, `data-offstage` | `components/page-manager/offstage-leases.ts`; `AppPageManagerView` and `PageManagerView` apply it (a right-pinned page takes the popover's place) |
+| What a target needs to be drawn | `IAutomationTarget.acquireRender` (`BrowserTargetModel`: app page and inner tab; `BoardTargetModel`: app page; a pop-up window and the app window need none) |
+| Lease, readiness, focus guard and the wait for the first frames, for every operation of `AutomationSurface.run` except a timed wait, a response wait and the reads of recorded events (requests, console, errors, dialogs, `handleDialog`). Navigations, `waitForNavigation` and `waitForURL` do not wait for frames: a pending load would hold the frame check | `automation/render-lease.ts` |
+| The user's focus: keys take the focus from another guest first, and the focus goes back after the operation | `automation/user-focus.ts` |
+| A wheel, screenshot or `role=` query that gets no answer (a minimized or covered window, or a busy page) fails with `page-not-rendered` at the operation timeout, but not before 2 s | `answerFromDrawnPage` in `automation/render-lease.ts` |
+| A guest of a minimized window is not throttled while an operation runs | `main/cdp/cdp-guest-rendering.ts` |
+
+Code that reacts to a frame, such as `dismissOverlays`, the popover's close, the URL bar's first focus and a board
+frame's focus on load, ignores an element that is drawn behind (`isDrawnBehind`, `core/utils/offstage.ts`; the mark
+itself is in `shared/offstage-slot.ts`): automation's input is not the user's. A board screenshot is cut out of the window, so
+a board that is not visible is refused with `page-not-visible`, also while another operation draws it behind; main
+refuses a capture without the board's own rectangle.
+
 ### Frame sessions
 
 One `ChildSessions` (`src/main/cdp/cdp-child-sessions.ts`) per `CdpTarget` owns the flattened frame
@@ -156,7 +177,10 @@ A drag resolves the source and the destination, then checks that the source did 
 source and resolves the destination with the button held. A started HTML5 drag that is not dropped is
 cancelled. Browser and board left clicks also check that
 the trusted release dispatched a `click`; if press and release hit different elements, or the
-expected click does not arrive, the error identifies the change. A release that closes its own popup
+expected click does not arrive, the error identifies the change. A click for which the page got no event at all is
+also `click-not-dispatched`, unless the silence proves nothing: the target or the element under the point is in a child
+frame or is disabled, or the page has a capture listener on `window` that could stop the event before the recorder
+(`silenceMeansNoClick` in `lost-click.ts`). A release that closes its own popup
 counts as delivered when the guest context disappears at the release boundary. `checkClick: false`
 opts out for pages that intentionally act on press. This post-release check is not used for `clickAt()` or
 `window.screen`.
@@ -228,12 +252,33 @@ grace period, the configured policy (`dismiss` by default) handles dialogs and r
 the agent is idle stays user-controlled. `dialogs()` reports pending and handled records; a record
 closes as described in [JavaScript dialogs](navigation-and-popups.md#javascript-dialogs).
 
+Under `manual`, main sends the window that drives the page one notice with the registration key and no
+text (`BrowserChannel.pageDialogWaiting`). A forwarded agent `call` keeps a `PageDialogScope`
+(`automation/page-dialog-scope.ts`): `AutomationSurface.run` adds the browser tab of every operation that holds
+the activity lease, after the access check. The notice for a tab of the scope ends the call's wait
+([Pending calls](../scripting/agent-call.md#pending-calls)).
+
 Navigation waiters arm against main-process Page lifecycle events before triggering navigation. The wait's
-clock starts first, so arming is inside the timeout (`cdp-waits.ts`); a response wait does not wait longer than
-`FRAME_ANSWER_LIMIT_MS` for a frame that does not answer. After arming they
-await the selected `load`, `domcontentloaded`, or `networkidle` condition. `navigateAndWait`,
-`back`, `forward`, and `reload` return `{ url, status }`; HTTP errors resolve with status, main-frame
-network failures reject. `reload` always starts a reload, including while the page is loading, and
+clock starts first, so arming is inside the timeout (`cdp-pending-wait.ts`); a response wait (`cdp-waits.ts`) does
+not wait longer than `FRAME_ANSWER_LIMIT_MS` for a frame that does not answer. After arming they
+await the selected `load`, `domcontentloaded`, or `networkidle` condition.
+
+A navigation wait has three owners. `cdp-navigation-wait.ts` arms and attaches it and keeps the registry;
+`cdp-navigation-tracker.ts` reads the events and decides which document is the result and when it is ready;
+`cdp-in-flight-requests.ts` holds what `networkidle` still waits for. A caller that starts a navigation
+(`navigateAndWait`, `back`, `forward`, `reload`) first stops a load that still waits for its response
+(`webContents.stop()`; CDP holds commands to the page until such a load commits), and the tracker takes only the
+navigation with its own `loaderId`: the first `Page.frameStartedNavigating` after the arm step that the page did
+not announce with `Page.frameRequestedNavigation`. A cancelled document request ends the wait with the cause (204
+or 205, a download after `Page.downloadWillBegin`, or a stopped or replaced load); once the wait has its document, a
+cancelled later navigation of that page does not end it; Chromium then fires no `load` for the document, so
+`Page.frameStoppedLoading` counts as its load. The status belongs to the
+committed document, so a same-document change keeps it. `networkidle` needs `load`; the request of a child frame
+is dropped when the frame leaves the session (`Page.frameDetached`), and a response with all its `Content-Length`
+bytes is finished. Requests inside a cross-site frame are not counted.
+
+`navigateAndWait`, `back`, `forward`, and `reload` return `{ url, status }`; HTTP errors resolve with status,
+main-frame network failures reject. `reload` always starts a reload, including while the page is loading, and
 waits for the selected lifecycle event. `waitForNavigation` can adopt an in-progress navigation,
 and `waitForURL` accepts an exact string or regular expression. A URL that already matches, fragment
 included, still waits for `waitUntil`, and events of child frames do not count for the page. Selector and text waits use 100 ms

@@ -128,6 +128,7 @@ class AppWrapperImplementation {
     private readonly releaseList: Array<() => void>;
     /** `call()` keeps the caller's origin, so a board's script stays a board's. */
     private readonly callerOrigin: ScriptOrigin;
+    private readonly pageDialogs: IScriptCallContext["pageDialogs"];
 
     constructor(
         releaseList: Array<() => void>,
@@ -136,6 +137,7 @@ class AppWrapperImplementation {
     ) {
         this.releaseList = releaseList;
         this.callerOrigin = callContext.origin;
+        this.pageDialogs = callContext.pageDialogs;
         this._pages = new PageCollectionWrapper(app.pages, releaseList, callContext, contextPage?.id);
         const agentCaller = isAgentCaller(callContext.origin);
         for (const { key } of appServiceDescriptors) {
@@ -220,7 +222,9 @@ class AppWrapperImplementation {
             // so it does not get the agent-facing default. See UNBOUNDED_CALL_MAX_LENGTH.
             maxLength: options?.maxLength ?? UNBOUNDED_CALL_MAX_LENGTH,
         };
-        const callContext = { origin: this.callerOrigin, timeoutMs: options?.timeoutMs, maxLength: request.maxLength };
+        const callContext = {
+            origin: this.callerOrigin, timeoutMs: options?.timeoutMs, maxLength: request.maxLength, pageDialogs: this.pageDialogs,
+        };
         const result = await resolveCall(new AiRoot(this as unknown as AppWrapper, {
             page: this.contextPage,
             callContext,

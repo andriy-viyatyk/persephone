@@ -36,7 +36,9 @@ guide to read for which task. It is intentionally short — read it once per ses
   object model by path — `""` lists the top level, `pages` the open tabs, `page.content` the active
   text, `pages[0].editor.rowCount` a grid, `windows[1].pages` another window — and the first visit
   to each object kind includes a hint listing its members and live children. Unknown members return
-  the valid list. Call with an empty path again whenever you have lost the earlier hints (for
+  the valid list. An option name that a Persephone method does not know does not fail the call: the answer
+  also carries a `warning` that names it (`Unknown option "tiemout" for click. Did you mean "timeout"?`);
+  `.app` models and scripts get none. Call with an empty path again whenever you have lost the earlier hints (for
   example, after a context compaction): it returns the overview and resets that per-session hint
   memory. If a resolved member returns an image payload, MCP `call` emits its metadata as text plus
   a native image block; this applies to any object-model member, not just browser screenshots.

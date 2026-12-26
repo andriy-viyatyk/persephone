@@ -1,35 +1,72 @@
 import { createServer } from "node:http";
 import { test } from "../../../../lib/context.mjs";
+import { inMain } from "../../../helpers/main-script.mjs";
 import { closeBrowserPage, openBrowserPage } from "../../helpers.mjs";
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const WAIT = 20000;
 
-/** A loopback server that keeps `/held.png` open until the test releases it. */
+/** The documents of the navigation tests. `held` leaves the response open until the test releases it. */
+function route(path, port, request, response, held, html) {
+    const other = `http://localhost:${port}`;
+    const busy = `<script>addEventListener("message", (event) => {
+        const until = Date.now() + event.data; while (Date.now() < until) {} });</script>`;
+    if (path === "/held.png") return held(response, "image/png", "");
+    if (path === "/held-doc") return held(response, "text/html", "<!doctype html><title>held doc</title><body>held doc");
+    if (path === "/redirect") return response.writeHead(302, { location: "/two" }).end();
+    // `localhost` is another site than 127.0.0.1, so this redirect changes the process of the page.
+    if (path === "/redirect-cross") return response.writeHead(302, { location: `${other}/two` }).end();
+    if (path === "/nocontent") return response.writeHead(204).end();
+    if (path === "/attach") {
+        response.writeHead(200, { "content-type": "application/octet-stream", "content-disposition": 'attachment; filename="us-2658.bin"' });
+        return response.end("data");
+    }
+    if (path === "/data") {
+        response.writeHead(200, { "content-type": "text/plain", "content-length": "4", "cache-control": "no-store" });
+        return response.end("data");
+    }
+    if (path === "/never") return undefined;
+    if (path === "/two") return html("<title>two</title><body>page two");
+    // The script starts a navigation that gives no new page while this document still loads.
+    if (path === "/download-load") return html(`<title>dl</title><body><script>location.href = "/attach";</script><img src="/held.png">`);
+    if (path === "/nocontent-load") return html(`<title>nc</title><body><script>location.href = "/nocontent";</script><img src="/held.png">`);
+    if (path === "/client-redirect") return html(`<title>client</title><body><script>location.href = "/two";</script><img src="/held.png">`);
+    if (path === "/hash-load") return html(`<title>hash</title><body><script>location.hash = "x";</script><img src="/held.png">`);
+    if (path === "/cross") return html(`<title>cross</title><body>cross<iframe src="${other}/child"></iframe>`);
+    if (path === "/cross-removed") return html(`<title>removed</title><body>removed<iframe src="${other}/child"></iframe>
+        <script>setTimeout(() => document.querySelector("iframe").remove(), 500);</script>`);
+    if (path === "/cross-held") return html(`<title>cross held</title><body>cross held<iframe src="${other}/held-doc"></iframe>`);
+    if (path === "/unread") return html(`<title>unread</title><body>unread<script>fetch("/data");</script>`);
+    if (path === "/pending-fetch") return html(`<title>pending</title><body>pending<script>fetch("/never");</script>`);
+    if (path === "/child") return html("<body>child");
+    // This frame has its own process and can be blocked alone.
+    if (path === "/busy-child") return html(`<body>busy child${busy}`);
+    if (path === "/busy-top") return html(`<title>busy</title><body>busy page<iframe src="${other}/busy-child"></iframe>`);
+    if (path === "/held") return html(`<title>held</title><body>held page<iframe src="/child"></iframe><img src="/held.png${request.url.slice(path.length)}">`);
+    return html(`<title>plain</title><body>plain page<iframe src="/child"></iframe>`);
+}
+
+/** A loopback server that keeps `/held.png` and `/held-doc` open until the test releases them. */
 async function withServer(ctx, run) {
-    let held = [];
+    let waiting = [];
+    const counts = new Map();
     const release = () => {
-        for (const response of held) { response.writeHead(200, { "content-type": "image/png" }); response.end(); }
-        held = [];
+        for (const { response, type, body } of waiting) { response.writeHead(200, { "content-type": type, "cache-control": "no-store" }); response.end(body); }
+        waiting = [];
     };
     const server = createServer((request, response) => {
         const path = request.url.split("?")[0];
-        if (path === "/held.png") { held.push(response); return; }
-        response.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" });
-        if (path === "/child") response.end("<!doctype html><body>child");
-        // `localhost` is another site than 127.0.0.1, so this frame has its own process and can be blocked alone.
-        else if (path === "/busy-child") response.end(`<!doctype html><body>busy child<script>addEventListener("message", (event) => {
-            const until = Date.now() + event.data; while (Date.now() < until) {} });</script>`);
-        else if (path === "/busy-top") response.end(`<!doctype html><title>busy</title><body>busy page<iframe src="http://localhost:${server.address().port}/busy-child"></iframe>`);
-        else if (path === "/held") response.end(`<!doctype html><title>held</title><body>held page<iframe src="/child"></iframe><img src="/held.png${request.url.slice(path.length)}">`);
-        else response.end(`<!doctype html><title>plain</title><body>plain page<iframe src="/child"></iframe>`);
+        counts.set(path, (counts.get(path) ?? 0) + 1);
+        route(path, server.address().port, request, response,
+            (held, type, body) => waiting.push({ response: held, type, body }),
+            (body) => response.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" }).end(`<!doctype html>${body}`));
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
     let page;
     try {
         page = await openBrowserPage(ctx, `${base}/plain`);
-        await run(page.editor, { base, release, held: () => held.length });
+        await run(page.editor, { base, release, held: () => waiting.length, count: (path) => counts.get(path) ?? 0 });
     } finally {
         release();
         await closeBrowserPage(ctx, page);
@@ -72,6 +109,32 @@ async function openBusyPage(ctx, editor, base) {
     // The snapshot attached to the frame; a reload gives a frame that no wait or snapshot has used.
     await editor.navigateAndWait(`${base}/busy-top?again`);
     await ctx.waitFor(() => editor.evaluate("document.readyState"), (state) => state === "complete", { timeout: WAIT });
+}
+
+/** Start a navigation that the server holds and let its wait time out: the load stays pending. */
+async function leavePending(ctx, editor, server) {
+    await ctx.expect.rejects(() => editor.navigateAndWait(`${server.base}/held-doc`, { timeout: 700 }),
+        { message: "Timed out waiting for navigation after 700 ms" });
+}
+
+/** Run a call and answer the held responses 1.5 s later; a call that waits for the old load sees it commit. */
+async function releasedDuring(server, promise) {
+    const wait = track(promise);
+    await pause(1500);
+    server.release();
+    await wait.finished;
+    return [wait.error, wait.result?.url, wait.result?.status];
+}
+
+/** A call that rejects at once, with `text` in its error. */
+async function rejectsAtOnce(ctx, run, text) {
+    const started = Date.now();
+    await ctx.expect.rejects(run, { message: text });
+    ctx.expect(Date.now() - started).toBeLessThan(5000);
+}
+
+async function untilHeld(ctx, server) {
+    await ctx.waitFor(async () => server.held(), (held) => held > 0, { timeout: WAIT });
 }
 
 export default [
@@ -197,6 +260,194 @@ export default [
         await withServer(ctx, async (editor, server) => {
             const url = `${server.base}/plain?fragment#section`;
             ctx.expect((await editor.navigateAndWait(url)).url).toBe(url);
+        });
+    }),
+
+    test("own navigation: the next navigateAndWait after a timed-out one returns its own page", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            await leavePending(ctx, editor, server);
+            const url = `${server.base}/two`;
+            ctx.expect(await releasedDuring(server, editor.navigateAndWait(url, { timeout: WAIT }))).toEqual([undefined, url, 200]);
+            ctx.expect(await editor.evaluate("location.href")).toBe(url);
+        });
+    }),
+
+    test("own navigation: going back to the shown URL after a timed-out load does not reload the slow page", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const url = `${server.base}/two?x`;
+            await editor.navigateAndWait(url);
+            await leavePending(ctx, editor, server);
+            ctx.expect(await releasedDuring(server, editor.navigateAndWait(url, { timeout: WAIT }))).toEqual([undefined, url, 200]);
+            ctx.expect(await editor.evaluate("location.href")).toBe(url);
+            ctx.expect(server.count("/held-doc")).toBe(1);
+        });
+    }),
+
+    test("own navigation: a retry of the slow URL loads it again", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            await leavePending(ctx, editor, server);
+            const url = `${server.base}/held-doc`;
+            ctx.expect(await releasedDuring(server, editor.navigateAndWait(url, { timeout: WAIT }))).toEqual([undefined, url, 200]);
+            ctx.expect(server.count("/held-doc")).toBe(2);
+        });
+    }),
+
+    test("own navigation: back and reload drop a load that is still pending", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const url = `${server.base}/plain`;
+            await editor.navigateAndWait(`${server.base}/two`);
+            await leavePending(ctx, editor, server);
+            ctx.expect((await releasedDuring(server, editor.back({ timeout: WAIT }))).slice(0, 2)).toEqual([undefined, url]);
+            await leavePending(ctx, editor, server);
+            ctx.expect((await releasedDuring(server, editor.reload({ timeout: WAIT }))).slice(0, 2)).toEqual([undefined, url]);
+            ctx.expect(await editor.evaluate("location.href")).toBe(url);
+        });
+    }),
+
+    test("own navigation: server and client redirects are followed", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const two = `${server.base}/two`;
+            const expected = [
+                ["/redirect", two],
+                ["/redirect-cross", `${server.base.replace("127.0.0.1", "localhost")}/two`],
+                ["/client-redirect", two],
+            ];
+            for (const [path, url] of expected) {
+                const result = await editor.navigateAndWait(`${server.base}${path}`, { timeout: WAIT });
+                ctx.expect([path, result.url, result.status]).toEqual([path, url, 200]);
+            }
+        });
+    }),
+
+    test("own navigation: a 204 answer and a download are named at once", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            for (const [path, text] of [["/nocontent", "the server answered 204"], ["/attach", "started a download"]]) {
+                await rejectsAtOnce(ctx, () => editor.navigateAndWait(`${server.base}${path}`, { timeout: WAIT }), text);
+                ctx.expect(await editor.evaluate("location.href")).toBe(`${server.base}/plain`);
+            }
+        });
+    }),
+
+    test("own navigation: a download that the loaded page starts does not fail the wait", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            for (const [path, started] of [["/download-load", "/attach"], ["/nocontent-load", "/nocontent"]]) {
+                const url = `${server.base}${path}`;
+                const wait = track(editor.navigateAndWait(url, { timeout: WAIT }));
+                await ctx.waitFor(async () => server.count(started) > 0 && server.held() > 0, (ready) => ready, { timeout: WAIT });
+                // Longer than the time the wait gives a cancelled request to be announced as a download.
+                await pause(1500);
+                ctx.expect([path, wait.done, wait.error]).toEqual([path, false, undefined]);
+                server.release();
+                await wait.finished;
+                ctx.expect([path, wait.error, wait.result?.url, wait.result?.status]).toEqual([path, undefined, url, 200]);
+            }
+        });
+    }),
+
+    test("own navigation: a load that is stopped or replaced is answered at once", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const url = `${server.base}/held-doc`;
+            const replaced = track(editor.navigateAndWait(url, { timeout: WAIT }));
+            await untilHeld(ctx, server);
+            await editor.navigate(`${server.base}/two`);
+            await replaced.finished;
+            ctx.expect(replaced.error).toContain("Navigation was cancelled");
+
+            server.release();
+            await ctx.waitFor(() => editor.evaluate("location.href"), (href) => href === `${server.base}/two`, { timeout: WAIT });
+            const stopped = track(editor.navigateAndWait(url, { timeout: WAIT }));
+            await untilHeld(ctx, server);
+            await inMain(ctx, `electron.webContents.getAllWebContents()
+                .filter((wc) => wc.getType() === "webview" && wc.getURL().startsWith(${JSON.stringify(server.base)}))
+                .forEach((wc) => wc.stop()); return true;`);
+            await stopped.finished;
+            ctx.expect(stopped.error).toContain("Navigation was cancelled");
+        });
+    }),
+
+    test("own navigation: a history change of the old page does not end the wait", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            await editor.evaluate(`(setTimeout(() => history.pushState({}, "", "/pushed"), 1000), true)`);
+            const url = `${server.base}/held-doc`;
+            const wait = track(editor.navigateAndWait(url, { timeout: WAIT }));
+            await pause(2500);
+            ctx.expect([wait.done, wait.result?.url]).toEqual([false, undefined]);
+            server.release();
+            await wait.finished;
+            ctx.expect([wait.error, wait.result?.url, wait.result?.status]).toEqual([undefined, url, 200]);
+        });
+    }),
+
+    test("own navigation: an invalid URL fails at once", async (ctx) => {
+        await withServer(ctx, async (editor) => {
+            await rejectsAtOnce(ctx, () => editor.navigateAndWait("http://[bad", { timeout: WAIT }), "ERR_INVALID_URL");
+        });
+    }),
+
+    test("a hash change during load keeps the status and waits for load", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const url = `${server.base}/hash-load`;
+            const wait = track(editor.navigateAndWait(url, { timeout: WAIT }));
+            await untilHeld(ctx, server);
+            await pause(1000);
+            ctx.expect([wait.done, wait.result?.url]).toEqual([false, undefined]);
+            server.release();
+            await wait.finished;
+            ctx.expect([wait.error, wait.result?.url, wait.result?.status]).toEqual([undefined, `${url}#x`, 200]);
+        });
+    }),
+
+    test("a hash change during a load that waitForNavigation took over does not end it", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const url = `${server.base}/held?adopted`;
+            await openHeld(ctx, editor, server, url);
+            const wait = track(editor.waitForNavigation({ timeout: WAIT }));
+            await pause(1000);
+            await editor.evaluate(`location.hash = "y"`);
+            await pause(1000);
+            ctx.expect([wait.done, wait.result?.url]).toEqual([false, undefined]);
+            server.release();
+            await wait.finished;
+            ctx.expect([wait.error, wait.result?.url]).toEqual([undefined, `${url}#y`]);
+        });
+    }),
+
+    test("network idle: a page with a cross-site iframe becomes idle", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const url = `${server.base}/cross`;
+            const options = { waitUntil: "networkidle", timeout: 8000 };
+            ctx.expect((await editor.navigateAndWait(url, options)).status).toBe(200);
+            ctx.expect((await editor.reload(options)).status).toBe(200);
+        });
+    }),
+
+    test("network idle: a removed cross-site iframe does not stay counted", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const result = await editor.navigateAndWait(`${server.base}/cross-removed`, { waitUntil: "networkidle", timeout: 8000 });
+            ctx.expect(result.status).toBe(200);
+        });
+    }),
+
+    test("network idle: a response body that the page never reads is not in flight", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const result = await editor.navigateAndWait(`${server.base}/unread`, { waitUntil: "networkidle", timeout: 8000 });
+            ctx.expect(result.status).toBe(200);
+        });
+    }),
+
+    test("network idle: a loading frame and an unanswered request still keep the page busy", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const url = `${server.base}/cross-held`;
+            const wait = track(editor.navigateAndWait(url, { waitUntil: "networkidle", timeout: WAIT }));
+            await untilHeld(ctx, server);
+            await pause(1500);
+            ctx.expect(wait.done).toBe(false);
+            server.release();
+            await wait.finished;
+            ctx.expect([wait.error, wait.result?.url, wait.result?.status]).toEqual([undefined, url, 200]);
+            await ctx.expect.rejects(
+                () => editor.navigateAndWait(`${server.base}/pending-fetch`, { waitUntil: "networkidle", timeout: 3000 }),
+                { message: "Timed out waiting for navigation after 3000 ms" });
         });
     }),
 ];

@@ -169,5 +169,12 @@ sources with the TypeScript parser only (no program, no type checker) and fails 
   `requireTier("<name>")`; an `open` member calls it too or delegates through `this.automation.` (the `AutomationSurface`
   access hook gates an agent caller), or is named in `MEMBER_ALLOWLIST`. Shared automation rows and aliases carry no tier.
 - **Inherited automation members.** The shared automation members are not class members of `BrowserEditorFacade` / `BoardEditorFacade`: `applyAutomationMethods(<Class>)` adds them from `AUTOMATION_METHOD_NAMES`, and the check counts them as class members. `IWindowScreen` (and any interface) may extend `IAutomationMethods` or `Omit<IAutomationMethods, ...>`; the check follows exactly those bases. The list, `BROWSER_AUTOMATION_MEMBERS` and `IAutomationMethods` must name the same members.
+- **Option names.** `call-options.ts` (`scripting/ai-vision/`) names the options of each member for the `call`
+  warning. Every visible method whose `.d.ts` signature has a parameter named `options`, `opts`, `filter` or `timing`, or
+  typed by an object literal or an `…Options` / `…Filter`, needs an entry at that position, typed from the interface that
+  declares the method: `names: { … } satisfies OptionNames<IX["member"], N>`, so `npm run typecheck` fails on a missing
+  or extra name. A `window.screen` member with its own signature has a `SCREEN_OPTIONS` entry; a hidden alias that
+  passes options is in `ALIAS_OPTIONS`. A stale entry fails. Required object parameters that are not options are listed
+  in `NOT_OPTION_PARAMETERS`, entries without a `.d.ts` method in `HAND_TYPED_OPTIONS`, both with a reason.
 - **Allow-list.** `MEMBER_ALLOWLIST` holds `"Owner.member": "one-line reason"` entries for intentional omissions. An
   entry that no longer excuses a violation fails as stale.

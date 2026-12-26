@@ -129,6 +129,14 @@ export interface IBrowserTypeOptions {
 }
 export interface IBrowserSelectOptions { tabId?: string; nth?: number; timeout?: number; force?: boolean }
 export interface IBrowserActionOptions { tabId?: string; nth?: number; timeout?: number; force?: boolean }
+/** Options for check and uncheck, which click the control. */
+export interface IBrowserCheckOptions extends IBrowserActionOptions {
+    position?: IBrowserMousePosition;
+    modifiers?: IBrowserMouseModifier[];
+    /** Default true: reveal once after a not-visible result. */
+    hoverFirst?: boolean;
+    synthetic?: boolean;
+}
 export interface IBrowserKeyboardOptions {
     tabId?: string;
     target?: IBrowserElementLocator;
@@ -149,7 +157,7 @@ export interface IBrowserDragOptions {
 export type IBrowserFormField =
     | { name: string; locator: IBrowserElementLocator; action: "type"; value: string; options?: IBrowserTypeOptions }
     | { name: string; locator: IBrowserElementLocator; action: "select"; value: string | string[]; options?: IBrowserSelectOptions }
-    | { name: string; locator: IBrowserElementLocator; action: "check" | "uncheck"; options?: IBrowserActionOptions };
+    | { name: string; locator: IBrowserElementLocator; action: "check" | "uncheck"; options?: IBrowserCheckOptions };
 export type IBrowserScreenshotFormat = "png" | "jpeg";
 export interface IBrowserScreenshotOptions {
     tabId?: string; target?: IBrowserElementLocator; fullPage?: boolean; format?: IBrowserScreenshotFormat; quality?: number;

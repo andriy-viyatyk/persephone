@@ -11,6 +11,15 @@ Ideas and future tasks not yet planned for implementation.
 - [ ] **Remote trees (SSH / FTP / Kudu boards).** Boards supply Explorer trees; five phases in
   [remote-trees-roadmap.md](../reviews/archive/remote-trees-roadmap.md); phases 1–4 were EPIC-217..EPIC-220 (board trees, cross-tree copy/move, SSH and FTP boards; completed 2026-11-27/28); phase 5 was EPIC-223 (Kudu board, completed 2026-12-04). Remaining ideas: the roadmap's "Later / optional" list and a longer host deadline for `writeCommit` (uploads where the commit is the whole transfer, as in the Kudu board).
 
+## Follow-ups from EPIC-289 (ai-vision review, epic A)
+
+- [ ] **Automation in a minimized window is slow and has no screenshot.** Clicks took 0.1 to 18 s, and a screenshot fails with `page-not-rendered`. The final form was not measured.
+- [ ] **A click on a background page that opens a dialog under the policy `manual`** leaves the focus on that hidden page until the dialog is answered.
+- [ ] **A wheel in a script whose page handler opens a dialog under `manual`** ends with `page-not-rendered` (read in the code, not run).
+- [ ] **`waitForNavigation` right after a call that starts the navigation** timed out in 2 of 12 tries on a visible page, probably because the load was over before the wait was armed. Not proven.
+- [ ] **During an operation on a background page, `window.screen` with `evaluate` or a selector** can reach the toolbar and tab titles of that page; its snapshot and screenshot cannot.
+- [ ] **A board does not warn about an option that only a browser page knows** (`dialogs({ policy })`): the path does not say which of the two it is.
+
 ## Follow-ups from EPIC-130 (editors follow file and folder moves)
 
 - [ ] **Follow moved video sources.** Pipe-backed video sources currently recover only when a

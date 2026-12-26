@@ -83,7 +83,9 @@ Renderer `script.execute` returns before the 30-second bridge deadline. It waits
 a long-running script returns `{ pending: true, runId, pendingReason: "running" }`, while a script
 blocked by a renderer dialog returns `pendingReason: "dialog"` with attention instructions (without any
 text for a dialog of the user's private page, which only the user can answer). Answer
-the dialog through `dialogs[0]`, then call `script.result(runId, { timeoutMs })`. Polling waits at
+the dialog through `dialogs[0]`, then call `script.result(runId, { timeoutMs })`. A web page's dialog under the
+browser dialog policy `manual` does the same: answer it with the `handleDialog` call that the attention names
+([browser waits](../browser-waits.md)). Polling waits at
 most 25 seconds and returns the same run id while the script continues. Every other `call` that runs
 too long or is blocked by a dialog also gives a `runId`; read it with `script.result` and never repeat
 the call. A result can be read more than once. It is kept for five minutes after the call ends (at most
