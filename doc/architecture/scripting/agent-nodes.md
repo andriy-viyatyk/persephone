@@ -69,7 +69,11 @@ method, and `provide` keeps only agent-only values (checked by `describe-tables-
 exhaustive element inventory. `highlight` delegates to the existing overlay and resolves once the
 overlay is drawn; the user dismisses it afterward.
 
-The `guides` root is backed by the shared guide index in `/src/shared/guides/`. A page read through
+The `guides` root is backed by the shared guide index in `/src/shared/guides/`. The value of the root
+and of a folder is names only (`folders`, `pages` and a `read` line); titles and summaries are in the
+hint, which lists the live children. `guides.tree(folder?)` returns every page below as
+path → title, small enough to fit the default result length; it is a member of the root only, so a
+folder cannot hide a page named `tree`. A page read through
 `guides.<path>` returns Markdown with valid front matter removed; `guides.<path>.layout` returns
 the body of its `## Layout` section or an explicit no-schema message. `guides.search()` searches
 titles, summaries, headings, table rows, and body text independently of descriptor help search.

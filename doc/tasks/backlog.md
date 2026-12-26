@@ -11,6 +11,13 @@ Ideas and future tasks not yet planned for implementation.
 - [ ] **Remote trees (SSH / FTP / Kudu boards).** Boards supply Explorer trees; five phases in
   [remote-trees-roadmap.md](../reviews/archive/remote-trees-roadmap.md); phases 1–4 were EPIC-217..EPIC-220 (board trees, cross-tree copy/move, SSH and FTP boards; completed 2026-11-27/28); phase 5 was EPIC-223 (Kudu board, completed 2026-12-04). Remaining ideas: the roadmap's "Later / optional" list and a longer host deadline for `writeCommit` (uploads where the commit is the whole transfer, as in the Kudu board).
 
+## Follow-ups from EPIC-291 (ai-vision review, epic C)
+
+- [ ] **A window recording goes on when the user's private page comes to the front.** A recording that an agent started on a normal page keeps recording it, and a script can then stop it and read the file (`call` refuses `stop` only while the page is visible). Needs a choice: pause, stop or blank. Seen in US-2667.
+- [ ] **`pages[i].grouped.$help` creates the grouped page.** The library reads a property before it explains it, and reading `grouped` has a side effect. The refused form is safe since US-2667; the ordinary one is not. Confirmed live; the clean fix is in the library (explain a member with a `caution` from its row).
+- [ ] **`ui.addScreenLock()` over `call` cannot be released.** The handle with `release` does not survive the call, so the overlay stays until a reload. Found by reading in US-2666, not tried.
+- [ ] **`guides.agents["ai-vision"]` is close to the default answer length.** With CRLF line endings (a Windows checkout) the page is 20,121 characters and cut by 121; the limit is 20,000. Split it, or read guides with LF. Seen in US-2668.
+
 ## Follow-ups from EPIC-290 (ai-vision review, epic B)
 
 - [ ] **`evaluate`, `waitForFunction` and `waitFor({ text })` in a frame.** They read the main frame only (the help says so). A frame is read with a `frame=` selector.

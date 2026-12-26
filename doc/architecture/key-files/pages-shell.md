@@ -20,7 +20,7 @@ Pages, tabs, the window shell, sidebar, dialogs views and icons. Design: [pages]
 | Recovery page reconstruction and identity-checked replacement | `/src/renderer/api/pages/PageRecovery.ts` |
 | Deferred page restore attempts (status, cancellation, readiness, typed retry callback and after-ready hooks) | `/src/renderer/api/pages/PageRestore.ts` |
 | Page creation/opening (including assigning the Link editor as main for `openLinks`), generic open-interceptor registration and dispatch, close, deferred-open retry (`retryOpen`) | `/src/renderer/api/pages/PagesLifecycleModel.ts` |
-| Page/tab management (shared page arrays and state; mutation primitives; lazy-loading entrypoints; router and standalone-page composition) | `/src/renderer/api/pages/PagesModel.ts` |
+| Page/tab management (page arrays, mutation primitives, lazy entrypoints, router and standalone pages); `openPath` / `openHref` share `sendRawLink` | `/src/renderer/api/pages/PagesModel.ts` |
 | Page activation and next/previous visible-tab navigation (right-pinned pages are skipped) | `/src/renderer/api/pages/PagesNavigationModel.ts` |
 | Window session save and restore (`openFiles{windowIndex}.json`): restore save gate, persisted history and panels, `sessionOnly` pages are never written | `/src/renderer/api/pages/PagesPersistenceModel.ts` |
 | Both ends of a page move between windows (departing registry, restore of a failed move) and Duplicate | `/src/renderer/api/pages/PageTransfer.ts` |

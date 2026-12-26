@@ -23,7 +23,7 @@ export async function invokeCapabilityAction(
 
     if (action.id === "image.edit") {
         try {
-            await openImageForEdit(action.payload, { sourceSession: data.sourceSession });
+            data.openedPageId = (await openImageForEdit(action.payload, { sourceSession: data.sourceSession })).pageId;
         } catch (error) {
             notifyEditCapabilityFailure(error, "image.edit", t("api.failedToOpenImageForEditing"));
         }

@@ -10,6 +10,9 @@ import { payloadOf, pendingCalls, settleCall } from "./pending-calls";
 import { classifyCall } from "../../../shared/ai-vision-call-policy";
 import { DEFAULT_PENDING_AFTER_MS } from "../../../shared/automation-timeouts";
 import { isPendingScriptResult, pendingScriptResult } from "../../../shared/ai-vision-script-result";
+import { resolveHelpAlways } from "../../../shared/ai-vision-refused-help";
+import { ModelReads } from "./model-reads";
+import { stripIpcFraming } from "../../../shared/utils";
 
 /** `runId` names the kept result; `_sourcePath` tells the request log which member a delivered result came from. */
 type IRendererCallResult = ICallResult & { runId?: string; _sourcePath?: string };
@@ -43,20 +46,24 @@ export async function aiCall(
     eventCursor = 0,
     collectTips = false,
     pendingAfterMs = DEFAULT_PENDING_AFTER_MS,
+    knownModelPages: ReadonlySet<string> = new Set(),
 ): Promise<ICallResult> {
     const tipCollector = collectTips ? new AgentTipCollector() : undefined;
     const context = new ScriptContext({ origin: "agent", consoleLogs: [] });
     const delivery: ICallDelivery = {};
     const pageDialogs = new PageDialogScope();
+    const modelReads = new ModelReads(knownModelPages);
     // Agents only: scripts and boards reach `resolveAiCall` without it.
     const optionWarning = unknownOptionsWarning(request.path ?? "", request.args);
     // The context lives as long as the call, not as long as the request: a pending call still uses its wrappers.
     const run = async (): Promise<IRendererCallResult> => {
         try {
-            const resolved = await resolveAiCall(context, request, seenKinds, {
-                callContext: { eventCursor, tipCollector, pendingAfterMs, delivery, pageDialogs },
-            });
+            const resolved = await resolveHelpAlways(request, (next) => resolveAiCall(context, next, seenKinds, {
+                callContext: { eventCursor, tipCollector, pendingAfterMs, delivery, pageDialogs, modelReads },
+            }));
             const answer = delivery.envelope && !resolved.error ? deliveredResult(request.path, delivery) : resolved;
+            // An error that crossed Electron IPC reaches the agent in plain words.
+            if (answer.error) answer.error = stripIpcFraming(answer.error);
             // A path the library refused called nothing, so nothing is said about its arguments.
             return resolved.reason ? answer : withWarning(answer, optionWarning);
         } finally {
@@ -70,8 +77,8 @@ export async function aiCall(
         const marker = answer.result;
         // A dialog marker already carries every open dialog.
         result = isPendingScriptResult(marker) && marker.pendingReason === "dialog"
-            ? withEvents(answer, eventCursor)
-            : withAttentionAndEvents(answer, eventCursor);
+            ? withEvents(answer, eventCursor, modelReads)
+            : withAttentionAndEvents(answer, eventCursor, modelReads);
     } else {
         const { raced, work } = await pendingCalls.race(
             () => settleCall(async () => ({ kind: "call", path: request.path, envelope: await run() })),
@@ -80,12 +87,12 @@ export async function aiCall(
         );
         if (raced.kind === "settled") {
             const payload = payloadOf(raced.outcome) as { envelope: IRendererCallResult };
-            result = withAttentionAndEvents(payload.envelope, eventCursor);
+            result = withAttentionAndEvents(payload.envelope, eventCursor, modelReads);
         } else {
-            const runId = pendingCalls.keep("call", work, pageDialogs);
+            const runId = pendingCalls.keep("call", work, { pageDialogs, modelReads });
             result = raced.kind === "dialog"
-                ? withEvents(withWarning({ path: request.path, pending: true, attention: raced.attention, runId }, optionWarning), eventCursor)
-                : withAttentionAndEvents(withWarning({ path: request.path, result: pendingScriptResult(runId, "running", "call") }, optionWarning), eventCursor);
+                ? withEvents(withWarning({ path: request.path, pending: true, attention: raced.attention, runId }, optionWarning), eventCursor, modelReads)
+                : withAttentionAndEvents(withWarning({ path: request.path, result: pendingScriptResult(runId, "running", "call") }, optionWarning), eventCursor, modelReads);
         }
     }
 
@@ -94,6 +101,8 @@ export async function aiCall(
         if (result.error || result.pending || isPendingScriptResult(result.result) || script?.isError) tipCollector.discard();
         else Object.assign(result, { _tipObservations: await tipCollector.finish() });
     }
+    // Main remembers these for the session and takes the field off.
+    if (modelReads.ids.length) Object.assign(result, { _modelReads: modelReads.ids });
     return result;
 }
 

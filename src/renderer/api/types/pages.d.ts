@@ -66,8 +66,8 @@ export interface IPageCollection {
     /** Close a page by ID. Returns true if closed, false if cancelled (e.g. unsaved changes). */
     closePage(pageId: string): Promise<boolean>;
 
-    /** Show the Open File dialog and open the selected file. */
-    openFileWithDialog(): Promise<void>;
+    /** Show the Open File dialog and open the selected file; returns the page, or undefined when the user cancelled. */
+    openFileWithDialog(): Promise<IPage | undefined>;
 
     /**
      * Navigate an existing page to a different file. Resolves `false` when the page does not exist, the user
@@ -111,31 +111,34 @@ export interface IPageCollection {
      */
     openLinks(links: (ILink | string)[], title?: string): IPage;
 
-    /** Open a diff view for two files side by side. */
-    openDiff(params: { firstPath: string; secondPath: string }): Promise<void>;
+    /** Open a diff view for two files side by side; returns the left page, or undefined when it could not be opened. */
+    openDiff(params: { firstPath: string; secondPath: string }): Promise<IPage | undefined>;
 
-    /** Show the About page. */
-    showAboutPage(): Promise<void>;
+    /** Show the About page; returns the page. */
+    showAboutPage(): Promise<IPage | undefined>;
 
-    /** Show the Settings page. */
-    showSettingsPage(): Promise<void>;
+    /** Show the Settings page; returns the page. */
+    showSettingsPage(): Promise<IPage | undefined>;
 
-    /** Show an MCP Inspector page, optionally with a pre-filled URL and connection name; `autoConnect` needs a URL. */
-    showMcpInspectorPage(options?: { url?: string; name?: string; autoConnect?: boolean }): Promise<void>;
+    /** Show an MCP Inspector page, optionally with a pre-filled URL and connection name; `autoConnect` needs a URL. Returns the page. */
+    showMcpInspectorPage(options?: { url?: string; name?: string; autoConnect?: boolean }): Promise<IPage | undefined>;
 
-    /** Show the Mneme configuration page. */
-    showMnemeConfigPage(): Promise<void>;
+    /** Show the Mneme configuration page; returns the page. */
+    showMnemeConfigPage(): Promise<IPage | undefined>;
 
-    /** Show the Tools & Editors hub, optionally selecting a tab. The repositories alias is deprecated; use search. */
-    showToolsHubPage(options?: { tab?: HubTabInput }): Promise<void>;
+    /** Show the Tools & Editors hub, optionally selecting a tab; returns the page. The repositories alias is deprecated; use search. */
+    showToolsHubPage(options?: { tab?: HubTabInput }): Promise<IPage | undefined>;
 
-    /** Show a browser page, optionally with a profile, Tor mode, or URL. */
+    /**
+     * Open a new browser page, optionally with a profile, Tor mode, or URL; returns the page before the URL has
+     * loaded, or undefined when none could be opened (e.g. Tor misconfiguration).
+     */
     showBrowserPage(options?: {
         profileName?: string;
         incognito?: boolean;
         tor?: boolean;
         url?: string;
-    }): Promise<void>;
+    }): Promise<IPage | undefined>;
 
     /**
      * Open a plain web page or search query in a browser tab (internal or existing).
@@ -158,10 +161,10 @@ export interface IPageCollection {
      * Use this for a URL naming a file/content source; use `openUrlInBrowserTab`
      * for a plain web page or search query. The pipeline may choose an editor or
      * fall back to a browser, and an optional editor can request a specific one.
-     * Returns void because the pipeline cannot reliably report the opened page id;
-     * inspect `pages` after awaiting this method.
+     * Returns the page; undefined when the link opened no page here (the OS browser,
+     * a board's link handler, a cancelled question): then inspect `pages`.
      */
-    openUrl(url: string, options?: { editor?: string }): Promise<void>;
+    openUrl(url: string, options?: { editor?: string }): Promise<IPage | undefined>;
 
     // ── Navigation ───────────────────────────────────────────────────
 

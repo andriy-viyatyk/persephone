@@ -21,7 +21,7 @@ export async function openBrowserAction(
     if (data.browserPageId) {
         const page = pages.query.findPage(data.browserPageId);
         const editor = page?.mainEditor;
-        if (editor) {
+        if (page && editor) {
             const { BrowserEditor } = await import("../../editors/browser/BrowserEditor");
             if (editor instanceof BrowserEditor) {
                 // A script names the page itself, so it needs the same access as for the page's members.
@@ -30,6 +30,7 @@ export async function openBrowserAction(
                 // Browser actions are routed with a resolved URL.
                 if (tabMode === "navigate") editor.navigation.navigate(data.url!);
                 else editor.addTab(data.url);
+                data.openedPageId = page.id;
             }
         }
         return;
@@ -39,34 +40,39 @@ export async function openBrowserAction(
     // named another destination.
     const sourceSession = resolveSourceSession(data.sourceSession, false, pages.query.focusedPage);
     if (sourceSession && (browserMode === undefined || browserMode === "internal")) {
-        await pages.openUrlInBrowserTab(data.url!, { external: true, sourceSession });
+        await openInTab(data, { external: true, sourceSession });
         return;
     }
 
     if (browserMode === "os-default") {
         await launchExternal(data);
     } else if (browserMode === "incognito") {
-        await pages.openUrlInBrowserTab(data.url!, { incognito: true, openedByAgent: data.scriptCaller === "agent" });
+        await openInTab(data, { incognito: true, openedByAgent: data.scriptCaller === "agent" });
     } else if (browserMode?.startsWith("profile:")) {
-        await pages.openUrlInBrowserTab(data.url!, { profileName: browserMode.slice("profile:".length) });
+        await openInTab(data, { profileName: browserMode.slice("profile:".length) });
     } else if (browserMode === "internal") {
-        await pages.openUrlInBrowserTab(data.url!, { external: true });
+        await openInTab(data, { external: true });
     } else {
         const behavior = settings.get("link-open-behavior");
         if (behavior === "internal-browser" || openInBrowser) {
-            await pages.openUrlInBrowserTab(data.url!, { external: openInBrowser });
+            await openInTab(data, { external: openInBrowser });
         } else {
             await launchExternal(data);
         }
     }
 }
 
+/** Open the link in a browser tab of the app and report the page, so that the opener can return it. */
+async function openInTab(data: ILinkData, options: Parameters<typeof pages.openUrlInBrowserTab>[1]): Promise<void> {
+    // Browser actions are routed with a resolved URL.
+    data.openedPageId = await pages.openUrlInBrowserTab(data.url!, options);
+}
+
 async function launchExternal(data: ILinkData): Promise<void> {
     const decision = await externalLaunchDecision(data);
     if (decision === "deny") return;
     if (decision === "internal") {
-        // Browser actions are routed with a resolved URL.
-        await pages.openUrlInBrowserTab(data.url!, { external: true });
+        await openInTab(data, { external: true });
         return;
     }
     shell.openExternal(data.url!);

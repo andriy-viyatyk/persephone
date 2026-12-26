@@ -8,19 +8,28 @@ import { dragCoordinates } from "../../automation/drag";
 import { mouseDown as mouseDownOperation, mouseMove as mouseMoveOperation, mouseUp as mouseUpOperation, wheel as wheelOperation } from "../../automation/pointer-actions";
 import { AutomationMethods } from "../../automation/automation-methods";
 import { codedError } from "../../../shared/coded-error";
-import { EditorId } from "../../../shared/editor-ids";
-import { isPrivateBrowserSession, type IBrowserAccessFlags } from "../../../shared/browser-agent-access";
 import { pages } from "../pages";
+import type { IPageHost } from "../pages/IPageHost";
+import { pageAgentRefusal } from "../../scripting/page-caller-access";
 import { dialogsState } from "../dialogs/dialogs-state";
 import { getVisibleAppPopupMenu } from "../dialogs/showPopupMenu";
 import { alertsBarModel, visibleAlerts } from "../../uikit/Notification/AlertsBar";
 
-/**
- * Persephone's own window is stricter than a browser page: its snapshot and screenshots include the active private page,
- * so the `openedByAgent` exception of agentMayAccessBrowserPage does not apply. Any visible Incognito/Tor page refuses.
- * One rule: the AiVision descriptor (`restricted`) and the agent screen's access hook both call it.
- */
-export function windowScreenRefusal(): string | undefined {
+/** Why the window cannot be shown while this page is in it: a page that is private to the user. */
+function visiblePageRefusal(page: IPageHost): string | undefined {
+    if (!pageAgentRefusal(page)) return undefined;
+    if (page.sourceSession?.privacy === "user") {
+        return "Persephone's own window cannot be automated while a visible page was opened out of a private page. "
+            + "Whole-window snapshots and actions would expose it. Hide that page, then retry.";
+    }
+    const mode = (page.mainEditor?.state.get() as { isTor?: boolean }).isTor ? "Tor" : "incognito";
+    return `Persephone's own window cannot be automated while a visible page is a private page of the user (${mode} `
+        + "mode). Whole-window snapshots and actions would expose that private page. Hide it, including any open "
+        + "popover, then retry.";
+}
+
+/** What of a user's private page is drawn over the page in front: its dialog, menu, toast or popover. */
+export function privateOverlayRefusal(): string | undefined {
     const onScreen = dialogsState.get().some((dialog) => dialog.hiddenFromAgents)
         || getVisibleAppPopupMenu()?.hiddenFromAgents
         || visibleAlerts(alertsBarModel.state.get().alerts).some((alert) => alert.hiddenFromAgents);
@@ -29,21 +38,22 @@ export function windowScreenRefusal(): string | undefined {
             + "on screen. Ask the user to answer it (dialogs[i].cancel(), menus[0].close() or ui.alerts.close(key) "
             + "dismiss it), then retry.";
     }
-    const visiblePages = pages.state.get().pages.filter((page) => pages.query.isPageVisible(page.id));
-    for (const page of visiblePages) {
-        if (page.sourceSession?.privacy === "user") {
-            return "Persephone's own window cannot be automated while a visible page was opened out of a private page. "
-                + "Whole-window snapshots and actions would expose it. Hide that page, then retry.";
-        }
-        const editor = page.mainEditor;
-        if (!editor || editor.editorId !== EditorId.browserView) continue;
-        const state = editor.state.get() as IBrowserAccessFlags & { isTor?: boolean; isIncognito?: boolean };
-        if (isPrivateBrowserSession(state)) {
-            const mode = state.isTor ? "Tor" : "incognito";
-            return `Persephone's own window cannot be automated while a visible page is in ${mode} mode. `
-                + "Whole-window snapshots and actions would expose that private page. Hide the private "
-                + "page, including any open popover, then retry.";
-        }
+    const popover = pages.popoverPageId ? pages.query.findPage(pages.popoverPageId) : undefined;
+    return popover ? visiblePageRefusal(popover) : undefined;
+}
+
+/**
+ * The window follows the access rule of the pages that it shows: a private page that the agent opened may be read
+ * through its own editor, so a view of the window shows it nothing new. A visible page that is private to the user
+ * refuses the whole window. One rule: the AiVision descriptor (`restricted`) and the agent screen's access hook
+ * both call it.
+ */
+export function windowScreenRefusal(): string | undefined {
+    const overlay = privateOverlayRefusal();
+    if (overlay) return overlay;
+    for (const page of pages.state.get().pages) {
+        const refusal = pages.query.isPageVisible(page.id) ? visiblePageRefusal(page) : undefined;
+        if (refusal) return refusal;
     }
     return undefined;
 }
@@ -54,8 +64,14 @@ export function requireWindowScreenAccess(): void {
     if (refusal) throw codedError("private-page", refusal);
 }
 
+/** As `requireWindowScreenAccess`, for a capture of a part of the window: only what lies over it counts. */
+export function requireNoPrivateOverlay(): void {
+    const refusal = privateOverlayRefusal();
+    if (refusal) throw codedError("private-page", refusal);
+}
+
 export interface IWindowScreenOptions {
-    /** Agent callers: refuse every operation, and recording.start, while a visible page is private (windowScreenRefusal). */
+    /** Agent callers: refuse every operation, and recording.start, while something private of the user shows (windowScreenRefusal). */
     guardPrivatePages?: boolean;
 }
 

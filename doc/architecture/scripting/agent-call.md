@@ -70,6 +70,25 @@ by the agent. Synchronous activation requested by the agent is suppressed, while
 and its attention state are reset when the renderer mount is disposed. The event points at the
 previous page and tells callers to reactivate it before geometry-dependent reads.
 
+`shape-changed` and `board-reloaded` only say "your copy of `.app` is old", so they go to the sessions that have read
+that page's model. "Read" means a walk took `editor.app`: the two editor facades note the page in `provide("app")`, on
+`ModelReads` (`ai-vision/model-reads.ts`), which travels in `IAiCallContext` (also into `script.execute`, `app.call` and
+a kept pending call). Main holds one set of page ids per MCP session, sends it as `knownModelPages`, and takes
+`_modelReads` and `_eventCursor` off every answer. An event goes to a session when the page was known before the call,
+or was read in the call and the event is newer than its start. `_eventCursor` passes the filtered events too, so they do
+not come back. `events.wait()` follows the same rule; `events.recent()` and `events.since()` keep everything, and so do
+the user's scripts and boards, which have no `ModelReads`.
+
+## Help below a refused node
+
+A `restricted` node (the window, a private page, an untrusted board, main scripts that are off) refuses every step from
+it, `$help` and `$describe` included. `resolveHelpAlways` (`shared/ai-vision-refused-help.ts`), used by `aiCall` and by
+the main-process branch of the `call` tool, answers a path that only asks for help: it reads `$describe` of the refused
+node, keeps kind, summary, members, groups and help, and resolves the path over stand-in objects with those, adding
+`Refused now: <reason>`. No member of the refused node is read. A child node that may be explained is declared by its
+owner with `declareRefusedChild` (`window.screen.recording`, and `page.editor` of a browser page that lists it). A board
+that is not permitted to script stays refused (its gate is the root), as are `app.call` and `persephone.call`.
+
 An agent's call that passes an option name its member does not know keeps its result and gains the envelope's
 `warning` (`Unknown option "tiemout" for click. Did you mean "timeout"?`), also next to an error and on a pending answer.
 `ai-vision/call-options.ts` owns the names, a table by member path typed from the `.d.ts` methods; `aiCall` asks it once,
@@ -84,8 +103,8 @@ answer "pending" themselves; every other call is raced in `aiCall` and answers
 `pending` with a `runId` when it opens a dialog or runs past its limit. That limit is `pendingAfterFor`
 (`shared/automation-timeouts.ts`): 25 seconds under the default 30-second bridge window, or two seconds before a
 declared window ends; main sends it as `pendingAtMs`, an absolute time. A running entry is never removed. A finished one is
-freed five minutes after completion, at most 32 finished entries are kept, reading does not remove it, and a
-stored error is thrown again. A call's `ScriptContext` is disposed when the call ends, not when the answer
+freed five minutes after completion, at most 32 finished entries are kept per pool, reading does not remove it, and a
+stored error is thrown again. Toast answers have a pool of their own, so they push out no other result. A call's `ScriptContext` is disposed when the call ends, not when the answer
 leaves. A script result cut at `maxLength` is kept too and returns its `runId`, so `script.result` with a larger
 `maxLength` reads the rest without running the script again. Results exist only in the window that ran the call.
 
@@ -95,6 +114,16 @@ create a `PageDialogScope` per run; it travels in `IAiCallContext` to `BrowserEd
 tab, and the kept entry holds it so that `script.result` sees a second dialog. `attention.ts` words the section:
 the page's text is one quoted line (`shared/page-dialog-text.ts`), never in `_meta`. A dialog on a tab that the run
 did not drive ends nothing. The user's scripts, `app.call` of a user script and boards create no scope.
+
+An agent's own `call` reads `ui` through `ai-vision/call-ui-view.ts` (`AiRoot.ui`, chosen by the `delivery` slot
+that only `aiCall` sets): `ui.notify` raises the toast and answers `{ key, runId }` at once, and the toast's answer
+is kept as a pending call. Scripts, boards and `app.call` use the script view, whose promise settles when the toast
+closes.
+
+Two more rules of an agent's answer: `aiCall` removes Electron's IPC framing from the final `error`
+(`stripIpcFraming` in `shared/utils.ts`; `convertToText` does the same for a script's error text), so a new IPC
+method needs no line of its own. A writable member or text argument of the script API that takes a fixed type checks
+it with `assertValueType` (`shared/value-type.ts`), so `call` and scripts get the same message.
 
 ## Remote AiVision trees
 

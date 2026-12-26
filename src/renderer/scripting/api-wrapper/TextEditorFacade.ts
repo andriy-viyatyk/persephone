@@ -9,6 +9,7 @@ import type { IAiCallContext } from "../ai-vision/root";
 import { scriptRunOrigin } from "../script-origin";
 import { getAvailableScripts } from "../script-library-actions";
 import { scriptTabOpeners } from "../../editors/base/script-panel/script-tab-openers";
+import { assertValueType } from "../../../shared/value-type";
 
 const TEXT_ELEMENTS = [
     { name: "text-compare-left", purpose: "Compare with the left grouped page.", where: "left side of the text toolbar, when comparison is available" },
@@ -97,6 +98,7 @@ export class TextEditorFacade extends ElementEditorFacade<MonacoEditor> implemen
     }
 
     setHighlightText(text?: string): void {
+        assertValueType("text", text, "string", true);
         this.editor.traits.get(TEXT_NAVIGATION_TRAIT)?.setHighlightText(text);
     }
 
@@ -128,11 +130,13 @@ export class TextEditorFacade extends ElementEditorFacade<MonacoEditor> implemen
 
     async insertText(text: string): Promise<void> {
         this.requireTextHost();
+        assertValueType("text", text, "string");
         await this.editor.insertText(text);
     }
 
     async replaceSelection(text: string): Promise<void> {
         this.requireTextHost();
+        assertValueType("text", text, "string");
         await this.editor.replaceSelection(text);
     }
 

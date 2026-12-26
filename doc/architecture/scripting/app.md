@@ -68,7 +68,8 @@ built by `/src/shared/http-redirect.ts`: only `http`/`https` targets, a change o
 progress, and highlights. Its `alerts` child reads the same renderer-window alert state as the
 AiVision `ui.alerts` node: `list()` returns every held toast with its severity, message, creation
 time, and current visibility; `count()` filters by severity; and `close()` / `closeAll()` dismiss
-alerts and settle the corresponding `app.ui.notify()` promises. Alert dismissal is intentionally
+alerts and settle the corresponding `app.ui.notify()` promises. Over the agent's `call`, `ui.notify` does not return
+that promise but `{ key, runId }` ([Pending calls](agent-call.md#pending-calls)). Alert dismissal is intentionally
 explicit because it removes a notification the user may not have read. The implementation is
 `/src/renderer/api/ui.ts`; the AiVision projection is in
 `/src/renderer/scripting/ai-vision/namespaces/ui-alerts.ts`.

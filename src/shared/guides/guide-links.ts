@@ -1,3 +1,5 @@
+import { isPathIdentifier } from "../ai-vision-path";
+
 export const PERSEPHONE_GUIDE_PREFIX = "persephone-guide://";
 
 export interface ParsedGuideUrl {
@@ -22,6 +24,13 @@ export function isSafeGuidePath(path: string): boolean {
 /** Build the stable, fragment-free URL for a guide corpus path. */
 export function guideUrl(path: string): string {
     return `${PERSEPHONE_GUIDE_PREFIX}${path}`;
+}
+
+/** The `call` path that reads a guide page or folder. */
+export function guideCallPath(path: string): string {
+    return path.split("/").every(isPathIdentifier)
+        ? `guides.${path.split("/").join(".")}`
+        : `guides[${JSON.stringify(path)}]`;
 }
 
 /**

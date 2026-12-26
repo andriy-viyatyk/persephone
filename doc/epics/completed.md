@@ -1,3 +1,16 @@
+## EPIC-291 — Shorter and more useful answers (ai-vision review)
+
+Completed 2026-12-26. Epic C of the [ai-vision review of 2026-12-26](../reviews/ai-vision-review-2026-12-26.md): M2 to M6, B6.7, H2, H3, S3 and D4. A method of `pages` that opens a page returns it, and the page list shows host and path of a browser page,
+but nothing of the user's private pages. `ui.notify` over `call` returns `{ key, runId }` at once. A value of the wrong type is refused with the member and both types, and no error keeps Electron's IPC framing. `$help` and `$describe` are answered below a
+refused node from static text only; `window.screen` is allowed beside a private page of the agent and refused beside one of the user, and a board screenshot is refused under a private popover, dialog or toast of the user. Events about a changed model go to
+the sessions that have read it. The first read of `guides` is 3,144 characters instead of 22,394; `guides.tree()` lists all pages. A pinned provider has no `providers`, and every printed capability path can be used. Bridge unchanged, no new messages. Epic,
+plan review and checks by Opus 5.6; plans, code, tests, review and documents by Sonnet 5.6. New and rewritten UI tests run by name; the full suite has not run on this code. [Epic doc](EPIC-291.md).
+
+- [x] US-2665: page openers return the page, the page list tells pages apart.
+- [x] US-2666: a toast does not block, and errors in plain words.
+- [x] US-2667: help is never refused, and events reach the sessions that need them.
+- [x] US-2668: a short value for guides, and capability paths that end.
+
 ## EPIC-290 — Frames, shadow DOM, locators (ai-vision review)
 
 Completed 2026-12-26. Epic B of the [ai-vision review of 2026-12-26](../reviews/ai-vision-review-2026-12-26.md): B4, B6.1 to B6.6, B6.8 and D3. A snapshot prints the content of every frame below its own line, also nested, and names a frame that

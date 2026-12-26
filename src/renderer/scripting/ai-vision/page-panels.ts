@@ -4,6 +4,7 @@ import type { IAiChild, IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionD
 import type { IPagePanel, IPagePanels } from "../../api/types/page-panels";
 import { createElementSet, PageElementNode, type ElementSet } from "./element-highlights";
 import { activatePageAndWaitForLayout, pageScopeSelector } from "./page-elements";
+import { assertValueType } from "../../../shared/value-type";
 import type { BoardsPanelNode } from "./panels/boards-panel-node";
 import { createPanelNode } from "./panels/create-panel-node";
 import type { ExplorerPanelNode } from "./panels/explorer-panel-node";
@@ -53,6 +54,7 @@ export class PagePanelsNode extends PageElementNode implements IPagePanels, IAiV
     get isOpen(): boolean { return this.hostProvider()?.secondaryViewsModel?.state.get().open ?? false; }
     get width(): number | null { return this.hostProvider()?.secondaryViewsModel?.state.get().width ?? null; }
     set width(value: number | null) {
+        assertValueType("width", value, "number");
         if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) throw new Error("Sidebar width must be a positive finite number.");
         const host = this.hostProvider();
         if (!host) throw new Error("Page is no longer attached.");

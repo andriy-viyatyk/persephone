@@ -225,6 +225,10 @@ if (result === "clicked") {
 }
 ```
 
+Through the MCP `call` tool, `ui.notify` returns `{ key, runId }` as soon as the toast is on screen. `key` is the
+toast's key in `ui.alerts`; `script.result(runId)` gives `"clicked"`, or `null` when the toast closed without a
+click, and answers pending while the toast is up. Scripts, boards and `app.call` get the promise, as above.
+
 ## alerts
 
 Read and dismiss the toast notifications held by this renderer window. Scripts use

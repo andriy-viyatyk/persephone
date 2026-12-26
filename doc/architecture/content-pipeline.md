@@ -144,7 +144,8 @@ Registered in `resolvers.ts` via `registerResolvers()`. Each resolver uses `reso
 `open-actions/dispatch.ts` consumes each recorded non-content action once and marks it handled after
 execution. `browser.ts` owns browser-page routing, browser mode and OS-default policy; it also
 preserves board `openExternal` grant checks, board logging, unattributed-popup confirmation, and
-internal fallback behavior. `folder-page.ts` creates directory pages and reports `openedPageId`.
+internal fallback behavior. `folder-page.ts` creates directory pages. An executor that opens a page in this window
+(browser, folder, image edit) reports it in `openedPageId`, so the opener can return the page.
 `capability.ts` invokes `image.edit` and `http.request.open` with their existing feedback, and runs a board
 link handler (`capabilities.invokeLinkHandler`). `notice.ts`
 shows already-translated warning or error messages. The `content` action is a no-op marker; content

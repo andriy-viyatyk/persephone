@@ -7,6 +7,7 @@ import { load as loadUiPreferences } from "../ui-preferences";
 import { AppSettingsKey, AppSettingsState, defaultSettings, SETTINGS_SCHEMA } from "./settings-schema";
 import { parseSettingsFile, serializeSettings, type SettingsValues } from "./settings-file";
 import { WatchedDataFile, type DataOrigin, type DataParseProblem } from "../watched-data-file";
+import { assertValueType } from "../../../shared/value-type";
 // =============================================================================
 const settingsFileName = "appSettings.json";
 
@@ -77,6 +78,7 @@ class Settings implements ISettings {
     }
 
     set language(value: string) {
+        assertValueType("language", value, "string");
         this.set("language", value);
     }
 

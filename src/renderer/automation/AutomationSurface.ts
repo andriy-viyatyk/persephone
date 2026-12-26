@@ -38,6 +38,8 @@ export interface AutomationSurfaceOptions {
      *  The browser host passes the private-page gate for an agent caller, the agent window.screen the window-screen rule;
      *  a board or the user's own window passes none. */
     access?: () => void;
+    /** Throws to refuse a screenshot of a host whose capture is a clip of the app window (a board's frame). */
+    captureAccess?: () => void;
     tipUrl?: (tabId?: string) => string | undefined;
     recordTip?: (url: string | undefined, operation: string) => void;
     /** Told the tab of each operation that holds the automation lease (run(), after access()). */
@@ -231,7 +233,8 @@ export class AutomationSurface {
     }
     screenshot(options?: IBrowserScreenshotOptions): Promise<IBrowserScreenshot | undefined> {
         return this.run("screenshot", options?.tabId, () => takeScreenshot(this.target, options?.tabId, {
-            ...options, host: this.options.host, returnUndefinedIfUnavailable: true,
+            ...options, host: this.options.host, captureAccess: this.options.captureAccess,
+            returnUndefinedIfUnavailable: true,
         }), { passive: false });
     }
     networkRequests(options?: IBrowserNetworkRequestsOptions): Promise<IBrowserNetworkRequest[]> {

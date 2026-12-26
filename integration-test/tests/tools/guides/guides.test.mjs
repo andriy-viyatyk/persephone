@@ -4,6 +4,21 @@ import { closeOwnedPages, pressWindowShortcut } from "../../helpers/shell-helper
 const guideSourcePath = "../../../../assets/guides/editors/grid.md";
 const guideAnchor = 'a[href="persephone-guide://editors/grid"]';
 
+const LIMIT = { maxLength: 20000 };
+
+/** The reply as the agent gets it: `ctx.call` reads without the length limit. */
+async function raw(ctx, path, args) {
+    const reply = await ctx._getClient().rawCall(path, args, LIMIT);
+    const roles = reply._meta?.["persephone/blocks"] ?? [];
+    const block = (role) => reply.content[roles.indexOf(role)]?.text;
+    return {
+        isError: reply.isError === true,
+        truncated: roles.includes("truncated"),
+        body: block("body"),
+        error: block("error"),
+    };
+}
+
 async function waitForAbout(ctx) {
     return ctx.waitFor(
         (activeContext) => activeContext.app.pages.all,
@@ -171,5 +186,48 @@ export default [
         const guideText = await ctx.callText('guides["editors/grid"]');
         ctx.expect(guideText).toBe(shippedBody);
         ctx.expect(guideText.trimStart().startsWith("# Grid Editor")).toBe(true);
+    }),
+    test("guides value: a short list of names, not the tree", async (ctx) => {
+        const read = async (path) => {
+            const reply = await raw(ctx, path);
+            ctx.expect(reply.isError).toBe(false);
+            ctx.expect(reply.truncated).toBe(false);
+            ctx.expect(reply.body.length < 1500).toBe(true);
+            return JSON.parse(reply.body);
+        };
+
+        const root = await read("guides");
+        ctx.expect(root.folders).toContain("editors");
+        ctx.expect(root.pages).toContain("index");
+        ctx.expect(root.read).toContain("guides.tree()");
+
+        const editors = await read("guides.editors");
+        ctx.expect(editors.pages).toContain("grid");
+        ctx.expect(editors.read).toContain('guides.tree("editors")');
+
+        ctx.expect((await ctx.callText('guides["editors/grid"]')).trimStart().startsWith("# Grid Editor")).toBe(true);
+    }),
+
+    test("guides tree: every page within the default length", async (ctx) => {
+        const read = async (args) => {
+            const reply = await raw(ctx, "guides.tree", args);
+            ctx.expect(reply.isError).toBe(false);
+            ctx.expect(reply.truncated).toBe(false);
+            return JSON.parse(reply.body);
+        };
+
+        const all = await read([]);
+        ctx.expect(Object.keys(all)).toContain("agents/boards/bridge");
+        ctx.expect(Object.keys(all)).toContain("editors/grid");
+        ctx.expect(Object.keys(all).length > 100).toBe(true);
+        ctx.expect(Object.values(all).every((title) => typeof title === "string" && title.length > 0)).toBe(true);
+
+        const boards = await read(["agents/boards"]);
+        const keys = Object.keys(boards);
+        ctx.expect(keys.length > 0).toBe(true);
+        ctx.expect(keys.filter((key) => !key.startsWith("agents/boards/"))).toEqual([]);
+        ctx.expect((await ctx.callText(`guides[${JSON.stringify(keys[0])}]`)).length > 100).toBe(true);
+
+        await ctx.expect.rejects(() => ctx.call("guides.tree", ["nope"]), { message: "was not found" });
     }),
 ];

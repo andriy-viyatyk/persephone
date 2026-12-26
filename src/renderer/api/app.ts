@@ -1,7 +1,6 @@
 import "./core-bootstrap";
 import { api } from "../../ipc/renderer/api";
 import { AppEvents } from "./events/AppEvents";
-import { createLinkData } from "../../shared/link-data";
 import { t } from "../../shared/i18n/t";
 import type { IFetchOptions } from "./types/app";
 import type { LaunchInput } from "../../shared/launch-input";
@@ -74,9 +73,7 @@ class App {
         href: string,
         options?: { editor?: string; sourceSession?: SourceSessionRequest },
     ): Promise<void> => {
-        await this._events.openRawLink.sendAsync(
-            createLinkData(href, { sourceId: "app-api", target: options?.editor, sourceSession: options?.sourceSession }),
-        );
+        await this.pages.openHref(href, options);
     };
 
     async init(): Promise<void> {

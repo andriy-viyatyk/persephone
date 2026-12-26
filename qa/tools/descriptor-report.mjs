@@ -10,7 +10,8 @@
 //
 // Reads only: children are side-effect free by contract and only members flagged `node` are
 // followed. Board and web-page models (`.editor.app`) and board capability providers are out of
-// scope (their authors own that text). Open a browser page, a board, a grid and other editors first
+// scope (their authors own that text), and so is `.grouped`: a grouped page lists its partner, which
+// lists it again. Reaching the node limit, or any error, fails the run. Open a browser page, a board, a grid and other editors first
 // so their kinds are reached.
 import { writeFileSync } from "node:fs";
 
@@ -59,7 +60,7 @@ function memberLine(member) {
     return `  ${name} — ${member.summary}${flags.length ? ` [${flags.join("; ")}]` : ""}`;
 }
 
-const outOfScope = path => /\.app(\.|\[|$)/.test(path) || /\.providers\[/.test(path);
+const outOfScope = path => /\.app(\.|\[|$)/.test(path) || /\.providers\[/.test(path) || /\.grouped(?=\.|\[|$)/.test(path);
 
 const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "descriptor-report", version: "1" } });
 await rpc("notifications/initialized", {}, true);
@@ -131,6 +132,7 @@ while (queue.length && visited < MAX_NODES) {
     }
 }
 
+const notWalked = queue.length;
 const rows = [...kinds.values()];
 const lineOwners = new Map();
 for (const row of rows) {
@@ -175,6 +177,7 @@ const report = {
         .sort((a, b) => (b.memberChars + b.body) - (a.memberChars + a.body)),
     duplicates: duplicates.slice(0, 100),
     errors,
+    notWalked,
 };
 
 const dump = [
@@ -189,3 +192,6 @@ const dump = [
 writeFileSync(`${outBase}.json`, JSON.stringify(report, null, 2));
 writeFileSync(`${outBase}.txt`, dump);
 console.log(JSON.stringify({ visited, totals, entry, errors: errors.length, kinds: rows.map(row => row.kind).sort().join(" ") }, null, 1));
+if (notWalked) console.error(`STOPPED at ${MAX_NODES} nodes with ${notWalked} paths left, such as ${queue.slice(0, 3).join(" , ")}`);
+for (const error of errors) console.error(error);
+if (notWalked || errors.length) process.exitCode = 1;

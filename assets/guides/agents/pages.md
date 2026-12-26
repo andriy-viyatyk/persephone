@@ -140,7 +140,10 @@ Persephone's built-in browser groups pages by **profile** — each profile is an
 | `profileName` | Profile name. `""` = the built-in default profile. |
 | `isIncognito` | `true` for incognito sessions (no cookies/history). |
 | `isTor` | `true` for Tor browsing sessions. |
-| `url` | The **active tab's** URL. A browser page hosts multiple internal tabs — use `pages[i].editor.tabs` to enumerate them all. Omitted for incognito/Tor pages (privacy). `windows` does not include `url`. |
+| `url` | The **active tab's** URL. A browser page hosts multiple internal tabs — use `pages[i].editor.tabs` to enumerate them all. Omitted for a page private to the user. `windows` does not include `url`. |
+
+A `pages` method that opens a page (`show…Page` too) returns its page summary; `openUrlInBrowserTab` returns the id.
+The list shows `address=` (host and path) of a browser page that you may read.
 
 ### Discovering configured profiles
 
@@ -190,7 +193,7 @@ the document is ready, so wait before the first action.
 
 ### Privacy
 
-Incognito and Tor pages are **never automatable**: they are never matched by `profileName`, a direct `pageId` at one still gets a privacy-refusal error, and their `url` is never exposed.
+The user's Incognito and Tor pages are **never automatable**: never matched by `profileName`, a direct `pageId` gets a privacy refusal, `url` is never exposed. Those that you opened are yours to read and drive.
 That refusal happens before Persephone probes a page for a page-authored `.app` model; see the
 [Browser guide](./browser.md) for the optional model and its `page:` origin label.
 Scripts run through `script.execute`, `runScript()` or a board's `persephone.call` are bound by the same refusal; the user's own F5 scripts are not.
@@ -278,8 +281,8 @@ required `language` and title suffix):
 | `board-view` | A Board (your mini web-app) | `boards.openBoard(root)` |
 | REST Client board | HTTP request collections | Open a `.rest.json` file or the bundled REST Client board from the **+** menu |
 | `image-view` / `archive-view` / `video-view` | File viewers | `script.execute`: `await app.pages.openFile(path)` |
-| `mcp-view` | MCP Inspector | `script.execute`: `await app.pages.showMcpInspectorPage()` |
-| `about-view` / `settings-view` | App pages | `script.execute`: `app.pages.showAboutPage()` / `app.pages.showSettingsPage()`; pass `{ atContents: true }` to reset About to guide contents |
+| `mcp-view` | MCP Inspector | `pages.showMcpInspectorPage()` (returns the page) |
+| `about-view` / `settings-view` | App pages | `pages.showAboutPage()` / `pages.showSettingsPage()` (return the page) |
 | `category-view`, `tools-hub-view`, `toolset-view`, `board-info`, `file-diff`, `env-vars-view`, and other ids you may see in `pages` | Internal app views | Opened by the app itself — read them, don't create them |
 
 ### Creating Pages with Specialized Editors

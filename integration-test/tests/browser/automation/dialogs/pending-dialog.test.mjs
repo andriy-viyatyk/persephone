@@ -194,4 +194,30 @@ export default [
             await closeDialogPage(ctx, pageB);
         }
     }),
+
+    test("IPC framing: agent errors are plain", (ctx) => withManualPage(ctx, async (page) => {
+        const plain = (text) => {
+            ctx.expect(text).toContain("No pending JavaScript dialog");
+            ctx.expect(text.includes("remote method")).toBe(false);
+        };
+        const unanswered = await raw(ctx, member(page, "handleDialog"), [true]);
+        ctx.expect(unanswered.isError).toBe(true);
+        plain(unanswered.error);
+        const policy = await raw(ctx, member(page, "dialogs"), [{ policy: "bogus" }]);
+        ctx.expect(policy.isError).toBe(true);
+        ctx.expect(policy.error.includes("remote method")).toBe(false);
+
+        // The framing in the middle of a message that a script builds.
+        const code = `try { await app.pages.findPage(${JSON.stringify(page.id)}).editor.handleDialog(true); }
+            catch (error) { throw new Error("step failed: " + error.message); }`;
+        const thrown = JSON.parse((await raw(ctx, "script.execute", [code])).body);
+        ctx.expect(thrown.isError).toBe(true);
+        ctx.expect(thrown.text).toContain("step failed: No pending");
+        plain(thrown.text);
+
+        // A script's own value is data and stays as it is.
+        const data = "Error invoking remote method 'x': Error: kept";
+        const value = JSON.parse((await raw(ctx, "script.execute", [`return ${JSON.stringify(data)};`])).body);
+        ctx.expect(value.text).toBe(data);
+    })),
 ];

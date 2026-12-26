@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "name": "Capability Paths",
+  "description": "Harmless capability fixture for call paths; it only echoes a value.",
+  "author": "Persephone test fixture",
+  "minBridgeVersion": "1.51.0",
+  "permissions": {
+    "execute": false,
+    "service": true,
+    "fileSystem": false,
+    "openExternal": false,
+    "appScripting": false,
+    "network": false,
+    "clipboardRead": false,
+    "camera": false,
+    "microphone": false,
+    "computerAudio": false,
+    "geolocation": false,
+    "notifications": false,
+    "themes": false
+  },
+  "service": "scripts/service.mjs",
+  "serviceInterfaces": [
+    { "id": "agent.session", "version": 1, "title": "Capability Paths" }
+  ],
+  "capabilities": [
+    {
+      "id": "test.paths.echo",
+      "version": 1,
+      "title": "Fixture Echo",
+      "methods": {
+        "echo": {
+          "kind": "call",
+          "summary": "Return the value that was passed.",
+          "args": [{ "name": "value", "type": "string" }],
+          "returns": "{ value: string }"
+        }
+      }
+    }
+  ]
+}

@@ -8,7 +8,7 @@ import {
     type IAiVisionDescriptor,
 } from "ai-vision";
 
-const ALERT_TYPES: readonly NotificationType[] = ["info", "success", "warning", "error"];
+export const ALERT_TYPES: readonly NotificationType[] = ["info", "success", "warning", "error"];
 
 const LIST_ARGUMENTS = [] as const;
 const TYPE_ARGUMENTS = [

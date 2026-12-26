@@ -438,7 +438,8 @@ err instanceof Error ? err.message : String(err)   // verbose
 ```
 
 For a rejected `ipcRenderer.invoke` shown to the user, use `ipcErrorMessage(e)` from the same file: it also removes
-Electron's `Error invoking remote method` framing.
+Electron's `Error invoking remote method` framing. An agent's `call` answer and a script's error text are already
+stripped at the exit (`stripIpcFraming`); do not strip it again per method.
 
 `errMessage` lives in `shared/` because main, the renderer, and the board shim all need it.
 It deliberately checks for a string `.message` property **before** falling back to `String(e)`,
@@ -448,6 +449,12 @@ a real message, and `String()` would render them as `"[object Object]"`.
 
 One place it cannot be used: code inside a template literal that is *itself* worker source
 (`main/processes/worker-host.ts`'s `WORKER_CODE`). That string has no access to host imports.
+
+### A Value of the Wrong Type
+
+A writable member or a text argument of the script API that takes a fixed type checks it with `assertValueType`
+(`src/shared/value-type.ts`), in the setter or method, so a script and an agent's `call` get the same message. It checks
+the type only; a rule about the value (a range, a known name) stays with its owner.
 
 ### Decode Streamed Text Once
 

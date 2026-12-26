@@ -96,11 +96,11 @@ app.pages.ungroup(pageId)         // Remove from group
 app.pages.pinTab(pageId)          // Pin a tab
 app.pages.unpinTab(pageId)        // Unpin a tab
 app.pages.moveTab(fromId, toId)   // Reorder tabs
-await app.pages.openDiff({ firstPath, secondPath })  // Diff view
+await app.pages.openDiff({ firstPath, secondPath })  // Diff view — returns the left page
 app.pages.compare.pairs           // Active compare pairs with left/right page ids and paths
 app.pages.compare.enter(pageId)   // Enter compare mode for either member of a grouped pair
 app.pages.compare.exit(pageId)    // Leave compare mode for either member
-await app.pages.showBrowserPage({ url })              // Open browser tab
+await app.pages.showBrowserPage({ url })              // Open browser tab — returns the page
 await app.pages.openUrlInBrowserTab(url)              // Open URL in browser — returns the page id
 await app.pages.navigatePageTo(pageId, filePath, { revealLine, highlightText })
 ```
@@ -227,6 +227,7 @@ const pw = await app.ui.password({ mode: "encrypt" });  // "encrypt" shows confi
 // Toast notification — "info", "success", "warning", "error"
 app.ui.notify("Done!", "success");
 const clicked = await app.ui.notify("Click me", "info");  // Returns "clicked" or undefined
+// (through the call tool, ui.notify returns { key, runId } at once; script.result(runId) gives the answer)
 const alerts = app.ui.alerts.list();                      // Held toast data, including createdAt
 app.ui.alerts.closeAll("error");                          // Dismiss matching toasts
 ```

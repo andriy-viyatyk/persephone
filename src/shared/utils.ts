@@ -18,9 +18,14 @@ export function errMessage(e: unknown, fallback = "Unexpected error"): string {
     return text && text !== "[object Object]" ? text : fallback;
 }
 
-/** `errMessage` of a rejected `ipcRenderer.invoke`, without Electron's "Error invoking remote method '…': Error: " framing. */
+/** `text` without Electron's "Error invoking remote method '…': Error: " framing, wherever it stands. */
+export function stripIpcFraming(text: string): string {
+    return text.replace(/Error invoking remote method '[^']*': (?:Error: )?/g, "");
+}
+
+/** `errMessage` of a rejected `ipcRenderer.invoke`, without that framing. */
 export function ipcErrorMessage(e: unknown): string {
-    return errMessage(e).replace(/^Error invoking remote method '[^']*': (?:Error: )?/, "");
+    return stripIpcFraming(errMessage(e));
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

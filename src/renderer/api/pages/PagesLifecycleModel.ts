@@ -467,10 +467,10 @@ export class PagesLifecycleModel {
     openDiff = async (
         params: { firstPath: string; secondPath: string } | undefined,
         options?: PageSessionOptions,
-    ) => {
-        if (!params) return;
+    ): Promise<PageModel | undefined> => {
+        if (!params) return undefined;
         const { firstPath, secondPath } = params;
-        if (!firstPath || !secondPath) return;
+        if (!firstPath || !secondPath) return undefined;
         const source = this.sourceFor(
             options?.sourceSession,
             isOwnContent(firstPath) && isOwnContent(secondPath),
@@ -494,16 +494,17 @@ export class PagesLifecycleModel {
         // half-built comparison state.
         if (!existingFirst) {
             existingFirst = await addFile(firstPath);
-            if (!existingFirst) return;
+            if (!existingFirst) return undefined;
         }
         if (!existingSecond) {
             existingSecond = await addFile(secondPath);
-            if (!existingSecond) return;
+            if (!existingSecond) return undefined;
         }
 
         this.model.layout.groupTabs(existingFirst.id, existingSecond.id, true);
         this.model.layout.enterCompareMode(existingFirst.id);
         this.model.navigation.showPage(existingFirst.id);
+        return existingFirst;
     };
 
     // ── Navigation within a page ─────────────────────────────────────

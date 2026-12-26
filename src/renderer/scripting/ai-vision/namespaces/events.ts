@@ -26,7 +26,7 @@ const EVENTS_MEMBERS: readonly IAiMember[] = [
     { name: "wait", kind: "method", signature: "wait(timeoutMs?)", summary: "Wait for the next event (default 50 s, max 110 s); if it returns pending: true, call it again." },
 ];
 
-const EVENTS_HELP = "If `wait()` returns `pending: true`, call `events.wait()` again. Page switches you asked for yourself are not reported, nor are moves between two grouped pages. After a `page-activated` event the page you were working with is hidden: its `elements` report not visible and `window.screen.snapshot()` shows the active page, so call `pages.showPage(pageId)` before anything geometry-dependent.";
+const EVENTS_HELP = "If `wait()` returns `pending: true`, call `events.wait()` again. Page switches you asked for yourself are not reported, nor are moves between two grouped pages. After a `page-activated` event the page you were working with is hidden: its `elements` report not visible and `window.screen.snapshot()` shows the active page, so call `pages.showPage(pageId)` before anything geometry-dependent. `shape-changed` and `board-reloaded` reach a session only for a page whose `editor.app` it has read; `events.recent()` and `events.since()` list all.";
 
 interface EventsWaitResult {
     pending: boolean;
@@ -46,6 +46,8 @@ export class EventsNode {
     constructor(
         private readonly eventLog: EventLog,
         private readonly getCursor: () => number,
+        /** Which events concern the caller; `recent` and `since` list all. */
+        private readonly wants: (entry: IAiEvent) => boolean = () => true,
     ) {}
 
     recent(...args: unknown[]): readonly IAiEvent[] {
@@ -77,7 +79,7 @@ export class EventsNode {
         // be ahead of lastSeq and would otherwise make the restarted session permanently deaf.
         const cursor = this.getCursor();
         const effectiveCursor = cursor > this.eventLog.lastSeq ? 0 : cursor;
-        const immediate = this.eventLog.unseen(effectiveCursor).entries[0];
+        const immediate = this.eventLog.unseen(effectiveCursor).entries.find(this.wants);
         if (immediate) {
             return Promise.resolve({ pending: false, waitedMs: 0, event: immediate, ...metadata });
         }
@@ -98,7 +100,7 @@ export class EventsNode {
             };
 
             const onEvent = (entry: IAiEvent): void => {
-                if (entry.seq <= effectiveCursor) return;
+                if (entry.seq <= effectiveCursor || !this.wants(entry)) return;
                 finish({
                     pending: false,
                     waitedMs: Math.max(0, Date.now() - startedAt),
@@ -116,7 +118,7 @@ export class EventsNode {
                 });
             }, effectiveTimeoutMs);
 
-            const afterSubscribe = this.eventLog.unseen(effectiveCursor).entries[0];
+            const afterSubscribe = this.eventLog.unseen(effectiveCursor).entries.find(this.wants);
             if (afterSubscribe) {
                 finish({
                     pending: false,

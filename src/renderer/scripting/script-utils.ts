@@ -1,4 +1,4 @@
-import { errMessage } from "../../shared/utils";
+import { errMessage, stripIpcFraming } from "../../shared/utils";
 import { scriptValueReplacer } from "../../shared/script-values";
 import { SCRIPT_LINE_OFFSET, SCRIPT_SOURCE_NAME } from "./script-engine";
 import { MODULE_WRAPPER_NAME } from "./script-globals";
@@ -67,7 +67,7 @@ export function toScriptError(thrown: unknown): Error {
 export function convertToText(value: unknown): { text: string; language: string } {
     // Handle Error objects (including exceptions)
     if (value instanceof Error) {
-        let errorText = `${value.name || "Error"}: ${value.message}\n`;
+        let errorText = `${value.name || "Error"}: ${stripIpcFraming(value.message)}\n`;
         const userStack = userStackFrames(value.stack);
         if (userStack) {
             errorText += `\nStack trace:\n${userStack}`;

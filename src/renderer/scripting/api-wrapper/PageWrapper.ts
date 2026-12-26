@@ -26,6 +26,8 @@ import type { ExplorerEditor } from "../../editors/explorer/ExplorerEditorModel"
 import { editorlessPageTitle } from "../../editors/explorer/page-explorer";
 import { pageLoadState } from "../../api/pages/page-load-state";
 import { mayLoadDirectly } from "../../api/pages/page-source-session";
+import { shortPageAddress } from "../ai-vision/page-address";
+import { assertValueType } from "../../../shared/value-type";
 
 const PAGE_MEMBERS: readonly IAiMember[] = [
     { name: "id", kind: "property", summary: "Stable page id (pages[\"<id>\"])." },
@@ -210,6 +212,7 @@ export class PageWrapper implements IAiVisible, Omit<IPage, "editor" | "grouped"
     }
 
     set content(value: string) {
+        assertValueType("content", value, "string");
         this.contentEditor?.contentHost?.changeContent(value);
     }
 
@@ -219,6 +222,7 @@ export class PageWrapper implements IAiVisible, Omit<IPage, "editor" | "grouped"
     }
 
     set language(value: string) {
+        assertValueType("language", value, "string");
         editorRegistry.assertKnownLanguage(value);
         const e = this.contentEditor;
         if (!e) {
@@ -293,6 +297,21 @@ export class PageWrapper implements IAiVisible, Omit<IPage, "editor" | "grouped"
             : undefined;
     }
 
+    /** The `url` field of the summary: the active tab of a browser page that is not private to the user. */
+    private get summaryUrl(): string | undefined {
+        const state = this.browserState();
+        if (this.sessionRefused || !state || !agentMayAccessBrowserPage(state)) return undefined;
+        return (this.mainEditor as unknown as BrowserEditor).currentUrl || undefined;
+    }
+
+    /** Host and path of the summary's url, for a listing line. */
+    get listAddress(): string | undefined { return shortPageAddress(this.summaryUrl); }
+
+    /** What a script's printed result and JSON.stringify show: the page summary, not the wrapper's fields. */
+    toJSON(): Record<string, unknown> {
+        return this.rawPage ? this.aiSummary() : { kind: "Page", id: this.id, closed: true };
+    }
+
     private aiRestricted(): string | undefined {
         return pageAgentRefusal(this.rawPage);
     }
@@ -360,10 +379,8 @@ export class PageWrapper implements IAiVisible, Omit<IPage, "editor" | "grouped"
             summary.isIncognito = !!state.isIncognito;
             summary.isTor = !!state.isTor;
             if (state.openedByAgent) summary.openedByAgent = true;
-            if (agentMayAccessBrowserPage(state)) {
-                const url = (this.mainEditor as unknown as BrowserEditor).currentUrl;
-                if (url) summary.url = url;
-            }
+            const url = this.summaryUrl;
+            if (url) summary.url = url;
         }
         return summary;
     }

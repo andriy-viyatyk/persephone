@@ -111,7 +111,7 @@ export default [
             privatePage = await openBrowserPage(ctx, START_URL(ctx), { incognito: true });
             await privatePage.editor.route({ regex: "^https?://" }, STUB_PAGE);
             const typed = "myserver:8080/private-2455";
-            // The app window cannot be automated while a private page shows; `navigate` takes the URL bar's path.
+            // `navigate` takes the URL bar's path, without input into the app window.
             await privatePage.editor.navigate(typed);
             await waitForAddress(ctx, privatePage, typed, `http://${typed}`);
 

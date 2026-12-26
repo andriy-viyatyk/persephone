@@ -112,7 +112,7 @@ Return at once, for example `{ pending: true, pendingReason: "page-dialog", dial
 | B6.4 | A cut snapshot says "Pass … `interactive: true`" also when that option was already set. | Suggest only what is not in use (`snapshot.ts`, the "Shortened at" line). **Fixed (EPIC-290).** |
 | B6.5 | `snapshot({ root: { role: "list" } })` fails with "Cannot read properties of undefined (reading 'includes')". | Accept object locators, or give a real message. **Fixed (EPIC-290).** |
 | B6.6 | `evaluate("await fetch(…)")` is a syntax error, while `script.execute` accepts top-level `await`. | Support it, or say "wrap in `async () => {}`" in the help. **Fixed (EPIC-290).** |
-| B6.7 | `handleDialog` errors begin with "Error invoking remote method 'browser:handle-dialog'". | Strip the Electron prefix. |
+| B6.7 | `handleDialog` errors begin with "Error invoking remote method 'browser:handle-dialog'". | Strip the Electron prefix. **Fixed (EPIC-291).** |
 | B6.8 | `css=` is not a known engine. The error is a raw `querySelector` syntax error. | Accept `css=`; agents know it from Playwright. **Fixed (EPIC-290).** |
 | B6.9 | `status` is `null` when a page changes its hash while loading (TodoMVC). | Keep the document's status after a same-document change during load. **Fixed (EPIC-289).** |
 
@@ -121,11 +121,11 @@ Return at once, for example `{ pending: true, pendingReason: "page-dialog", dial
 | # | Finding | Severity | Suggested change |
 |---|---|---|---|
 | M1 | **Unknown options are ignored.** `click("#save", { tiemout: 5 })`, `snapshot({ interactve: true })` and `showBrowserPage({ bogusOption: 1 })` all succeed. The agent believes the option took effect. | High | Add a warning part to the result, as already done for `args` on a property: `Unknown option "tiemout". Did you mean "timeout"?` **Fixed (EPIC-289).** |
-| M2 | **`showBrowserPage` returns `null`,** while `openFile` and `addEditorPage` return a page summary. The agent must list the pages again to find its id. | Medium | Return the page summary. |
-| M3 | Browser pages opened by the agent are all titled "Browser (agent)" and the `pages` list prints no URL. With several open, only the id differs. | Medium | Print the URL or host of the active tab in the child line, for pages the agent may read. |
-| M4 | `ui.notify` returned only after the toast closed (5 s). The caution says so, but an agent never needs that wait. | Low | Return at once over `call`. |
-| M5 | Assigning a number to `page.content` fails with "e.match is not a function". | Low | Check the type: "content takes a string". |
-| M6 | `window.screen` is refused while an incognito page is visible, also one the agent opened. The browser guide says "user-owned" pages only. `window.screen.recording.$help` is refused too. | Low | Correct the guide or the rule. Never refuse `$help`. |
+| M2 | **`showBrowserPage` returns `null`,** while `openFile` and `addEditorPage` return a page summary. The agent must list the pages again to find its id. | Medium | Return the page summary. **Fixed (EPIC-291).** |
+| M3 | Browser pages opened by the agent are all titled "Browser (agent)" and the `pages` list prints no URL. With several open, only the id differs. | Medium | Print the URL or host of the active tab in the child line, for pages the agent may read. **Fixed (EPIC-291).** |
+| M4 | `ui.notify` returned only after the toast closed (5 s). The caution says so, but an agent never needs that wait. | Low | Return at once over `call`. **Fixed (EPIC-291).** |
+| M5 | Assigning a number to `page.content` fails with "e.match is not a function". | Low | Check the type: "content takes a string". **Fixed (EPIC-291).** |
+| M6 | `window.screen` is refused while an incognito page is visible, also one the agent opened. The browser guide says "user-owned" pages only. `window.screen.recording.$help` is refused too. | Low | Correct the guide or the rule. Never refuse `$help`. **Fixed (EPIC-291):** the rule was corrected; help of any refused node is answered. |
 
 Errors are otherwise a strong point. A wrong page id lists the valid ids, a wrong member suggests the right one, and a syntax error gives the offset.
 
@@ -139,7 +139,7 @@ The rules in [ai-vision-descriptors.md](../standards/ai-vision-descriptors.md) w
 | D1 | Some signatures name a type that no help text explains: `HubTabInput` (`showToolsHubPage`), `NotificationType` (`ui.notify`). Their `$help` only repeats the line. | Print the allowed values. Let `describe-tables-check.mjs` fail on a type name that neither the signature nor the help explains. |
 | D2 | `navigateAndWait.$help` and `waitForURL.$help` add nothing. The `waitUntil` values are only in the `BrowserEditor` body. | Put the options in the member's own help. |
 | D3 | Some calls use a different pattern form: `waitForResponse` and `waitForURL` take an exact URL, `route` takes a glob. | One rule for all three, or name the form in each member line. **Fixed (EPIC-290).** |
-| D4 | The page field `routed` is not in the field list of `pages.$help`. | Document or remove it. |
+| D4 | The page field `routed` is not in the field list of `pages.$help`. | Document or remove it. **Fixed (EPIC-291).** |
 | D5 | The guide `agents/browser` starts with cinema mode and TV fullscreen. The first snapshot example comes after them. | Move video to its own page. Start with: open, snapshot, act, wait. |
 | D6 | No `BrowserEditor` help exists until a browser page is open, so an agent cannot plan before it opens one. | Let help be read by kind, for example `editors["browser-view"].$help`. |
 
@@ -169,6 +169,8 @@ Keep them callable but unlisted, as the Playwright aliases (`fill`, `press`, `go
 while `innerText` is strict, so say which one to use.
 
 ### S3. `capabilities` contains itself
+
+**Fixed (EPIC-291).** The size report stopped for another reason: two grouped pages list each other. A name with a hyphen belongs to a channel, which an agent cannot call, so only the printed path was wrong.
 
 `capabilities["text.open"].providers["persephone"].providers["persephone"]…` never ends, because a pinned provider returns a full `CapabilityNode` that
 has `providers` again (`namespaces/capabilities.ts`). It fills `helpSearch` results with repeated paths, and the size report stopped at its limit of
@@ -200,8 +202,8 @@ The same node prints a path that cannot be called: `capabilities["agent.session"
 | # | Finding | Suggested change |
 |---|---|---|
 | H1 | **`$help` always repeats the full member list,** also right after the hint sent it, and with `hints: "never"`. `pages.$help` is 6,207 characters each time. Reading `$help` also does not count as sent: the next plain read sends the members again. | Leave out members that this session already has ("members: sent earlier; `hints: "always"` repeats them"), and count `$help` as sent. |
-| H2 | **Reading `guides` returns about 22,400 characters every time.** 19,900 are a cut JSON tree with entries such as `"…": "2 more fields"`. The hint below it (2,500 characters) already holds the useful list. | Return a short summary as the value, like other nodes. Keep the full tree behind a method. |
-| H3 | Every new session starts with an event about a changed board shape, for a page the agent never used. | Send this event only for pages the agent has read. |
+| H2 | **Reading `guides` returns about 22,400 characters every time.** 19,900 are a cut JSON tree with entries such as `"…": "2 more fields"`. The hint below it (2,500 characters) already holds the useful list. | Return a short summary as the value, like other nodes. Keep the full tree behind a method. **Fixed (EPIC-291).** |
+| H3 | Every new session starts with an event about a changed board shape, for a page the agent never used. | Send this event only for pages the agent has read. **Fixed (EPIC-291).** |
 
 ## 8. Roadmap
 
@@ -211,7 +213,7 @@ Four epics, one after another. A wrong success is worse than an error, so it com
 |---|---|---|---|
 | A. A success is a success | B1, B2, B3, B5, B6.9, M1 | No call reports something that did not happen, and no wait hangs on a page that is ready | [EPIC-289](../epics/EPIC-289.md) Done |
 | B. Frames, shadow DOM, locators | B4, B6.1 to B6.6, B6.8, D3 | What a snapshot shows can be addressed, and what cannot be shown is named | [EPIC-290](../epics/EPIC-290.md) Done |
-| C. Shorter and more useful answers | M2 to M6, B6.7, H2, H3, S3, D4 | Fewer calls and fewer characters for the same knowledge | |
+| C. Shorter and more useful answers | M2 to M6, B6.7, H2, H3, S3, D4 | Fewer calls and fewer characters for the same knowledge | [EPIC-291](../epics/EPIC-291.md) Done |
 | D. Help and structure | S1, S2, D1, D2, D5, D6 | Members are found faster; comprehension questions run before and after | |
 
 **Not in these epics:** H1 (`$help` repeats the member list) and S4 (`helpSearch` ranking) are code of the `ai-vision` library

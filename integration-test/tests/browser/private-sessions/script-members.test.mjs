@@ -1,7 +1,7 @@
 // US-2627: a script reads the page objects directly, so each new member asks who the caller is.
 import { test } from "../../../lib/context.mjs";
 import { closeOwnedPages } from "../../helpers/shell-helpers.mjs";
-import { withLinks, withServers } from "./helpers.mjs";
+import { viewSource, withLinks, withServers } from "./helpers.mjs";
 
 /** Script text: try each entry and keep the error code, or "allowed". */
 const probe = (setup, entries) => `${setup}
@@ -82,20 +82,3 @@ export default [
         });
     }, { requires: ["launch"] }),
 ];
-
-/** The page menu "View Source" of a browser page; returns the new session-only text page. */
-async function viewSource(ctx, owned, browserId) {
-    // Not activatePage: `pages.activePage` is refused while a user's private page is the active one.
-    await ctx.app.pages.showPage(browserId);
-    const before = new Set((await ctx.app.pages.all).map((page) => page.id));
-    // The rows are disabled until the browser tab knows its address, and an open menu keeps that state: reopen it.
-    await ctx.waitFor((active) => active.script(`
-        const row = document.querySelector('[data-name="page-menu"] [data-name="view-source"]');
-        const enabled = Boolean(row) && !row.hasAttribute("data-disabled");
-        (enabled ? row : document.querySelector('[data-name="page-slot"][data-page-id="${browserId}"] [data-name="toolbar-more"]'))?.click();
-        return enabled;`), (text) => text === "true");
-    const pages = await ctx.waitFor((active) => active.app.pages.all, (items) => items.some((page) => !before.has(page.id)));
-    const id = pages.find((page) => !before.has(page.id)).id;
-    owned.pages.push(id);
-    return id;
-}

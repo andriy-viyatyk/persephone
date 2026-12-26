@@ -34,6 +34,8 @@ export interface McpCallParams {
     seenKinds?: string[];
     eventCursor?: number;
     collectAgentTips?: boolean;
+    /** Pages whose `editor.app` this session has read: only it hears that their model changed. */
+    knownModelPages?: string[];
     /** Time (`Date.now()`) at which the renderer answers "pending". */
     pendingAtMs?: number;
 }

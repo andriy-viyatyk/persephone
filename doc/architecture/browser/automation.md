@@ -120,9 +120,12 @@ until restored. An Incognito page is reused only for links of the same owner (`B
 event that names a page (`browserPageId`) needs access to it. The rule lives in `editors/browser/agent-access.ts` (its pure predicates in
 `shared/browser-agent-access.ts`, which the test runner also uses on `pages.all` flags; a thrown page-tier refusal carries the
 code `private-page`; the test-power refusal stays uncoded) and also guards AiVision page
-summaries. The app window is refused to an agent while a visible page is in Incognito or Tor mode
-(also one the agent opened) or was opened out of a user's private page, or while a dialog, menu or
-notification of a private page is on screen, because its snapshot would include them. Inactive pages are hidden and absent from the AX tree. Agent-origin scripts (`script.execute`, a board's `persephone.call`, an agent-run `runScript()`) meet the same boundary: `ScriptContext` records the origin in `IAiCallContext`, `isAgentCaller` (`scripting/script-origin.ts`) names an agent caller, `BrowserAgentGate.require` enforces tier `open` as `page` for one, and `AutomationSurface.access` gates the shared automation members. `app.window.screen` for an agent caller is a guarded `WindowScreen` (`api/window/window-screen.ts`, rule `windowScreenRefusal`). A script still has full Node.js and the user's privileges; the gate covers the script API surface only.
+summaries. The app window follows the access rule of the pages that it shows (`pageAgentRefusal`): it is refused to an
+agent while a visible page is private to the user (their Incognito or Tor page, or one opened out of it), or while a
+dialog, menu or notification of a private page is on screen, because its snapshot would include them. A private page
+that the agent opened does not refuse it. `privateOverlayRefusal` (same file as `windowScreenRefusal`) names what lies
+over the page in front (dialog, menu, toast, a user's private popover); a board screenshot is a clip of the app window,
+so `BoardEditorFacade` gives its `AutomationSurface` that rule as `captureAccess` for an agent caller. Inactive pages are hidden and absent from the AX tree. Agent-origin scripts (`script.execute`, a board's `persephone.call`, an agent-run `runScript()`) meet the same boundary: `ScriptContext` records the origin in `IAiCallContext`, `isAgentCaller` (`scripting/script-origin.ts`) names an agent caller, `BrowserAgentGate.require` enforces tier `open` as `page` for one, and `AutomationSurface.access` gates the shared automation members. `app.window.screen` for an agent caller is a guarded `WindowScreen` (`api/window/window-screen.ts`, rule `windowScreenRefusal`). A script still has full Node.js and the user's privileges; the gate covers the script API surface only.
 
 ### Shared input and actionability
 

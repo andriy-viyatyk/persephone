@@ -101,6 +101,8 @@ page-level close action: individual panel header controls remain responsible for
 editor's hide-versus-dispose lifecycle. The node also exposes the curated sidebar `elements`
 and `highlight(name, message?)` surface.
 
+A script result or `JSON.stringify` that holds a `PageWrapper` shows the page summary (`toJSON`), not the wrapper's fields.
+
 ## AppWrapper
 
 Wraps the `app` singleton and mirrors `IApp`. Delegates most properties directly. Wraps `pages` in `PageCollectionWrapper`. `fetch` delegates directly to `app.fetch` (Node.js HTTP client with full header control — see `src/renderer/api/node-fetch.ts`).

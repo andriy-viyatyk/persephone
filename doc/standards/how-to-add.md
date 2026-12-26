@@ -41,7 +41,7 @@ Example: `app.window.keepScreenAwake`
 1. `renderer/api/types/window.d.ts`: declare the member on the interface.
 2. `renderer/api/window/window.ts`: implement it. A class that `implements` the interface: compile.
 3. `renderer/scripting/ai-vision/namespaces/window.ts`: row in `WINDOW_MEMBERS`. Missing row: lint.
-4. A destructive member gets a `caution` on its row. **SILENT.**
+4. A destructive member gets a `caution` on its row; a writable member with a fixed type checks it in its setter with `assertValueType` (`shared/value-type.ts`). **SILENT.**
 5. A member that waits, carries secrets or takes options: see the call-policy and options steps of [A script facade member](#a-script-facade-member).
 6. Commit the `assets/editor-types/` copy and add the line in `assets/guides/scripting/api/`. **SILENT.**
 
@@ -54,8 +54,8 @@ Example: `pages.openFolder`, `page.save()`. There is no namespace file.
 3. `renderer/scripting/api-wrapper/PageCollectionWrapper.ts` or `PageWrapper.ts`: a method or getter. `page`: compile (not for an optional `?` member). `pages` has no `implements`: **SILENT** if the row is missing too, and signatures are not compared.
 4. Same file: row in `PAGES_MEMBERS` or `PAGE_MEMBERS`. A missing row, a row without a member or without its `.d.ts` line: lint.
 5. `page`: read through `this.page` (`guardedPage()` to keep agents off every private page), not `rawPage`. A member that acts on many pages leaves out those that `pageAgentRefusal` refuses. **SILENT: an agent reads a private page.**
-6. `pages`: a member that opens something passes `sourceSession: this.sourceRequest`. **SILENT: the opened page may keep the wrong privacy and route.**
-7. A destructive member gets a `caution` on its row. **SILENT.**
+6. `pages`: a member that opens something passes `sourceSession: this.sourceRequest`. **SILENT: the opened page may keep the wrong privacy and route.** It returns `this.opened(…)`, the page summary. **SILENT: the agent must search `pages` for the page.**
+7. A destructive member gets a `caution` on its row. A writable member or a text argument with a fixed type calls `assertValueType` (`shared/value-type.ts`). **SILENT.**
 8. A method with options: see the options step of [A script facade member](#a-script-facade-member).
 9. Commit the `assets/editor-types/` copy. `assets/guides/scripting/api/pages.md` or `page.md`. **SILENT.**
 
@@ -211,7 +211,7 @@ Example: `shell.openTerminalHere`
 Example: `setAnnotationTool` of `image-view`
 
 1. The editor model owns the behavior.
-2. `renderer/scripting/api-wrapper/<Name>EditorFacade.ts`: a real getter or method that forwards to the model, not `provide`. On a private page, a member that reads it asks `page-caller-access.ts` first. **SILENT.**
+2. `renderer/scripting/api-wrapper/<Name>EditorFacade.ts`: a real getter or method that forwards to the model, not `provide`. On a private page, a member that reads it asks `page-caller-access.ts` first. A writable member or a text argument with a fixed type calls `assertValueType` (`shared/value-type.ts`). **SILENT.**
 3. Same file: descriptor row. Missing row: lint.
 4. `renderer/api/types/<name>-editor.d.ts`: the member. Missing for a visible row: lint. Commit the `assets/editor-types/` copy. **SILENT.**
 5. Waits or secrets (`browser`, `board`, `screen`): `CALL_MEMBER_POLICY` in `shared/ai-vision-call-policy.ts`, and `callWaitPolicy` or `callSensitivePolicy` on the row. **SILENT if both are missing;** one alone: lint.

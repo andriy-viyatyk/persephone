@@ -10,7 +10,11 @@ const USER_INTERFACE_MEMBERS: readonly IAiMember[] = [
     { name: "confirm", kind: "method", signature: "confirm(message, options?: IConfirmOptions)", summary: "Confirmation dialog; resolves with the user's choice.", caution: "blocks on the user" },
     { name: "input", kind: "method", signature: "input(message, options?: IInputOptions)", summary: "Input dialog; resolves with the user's response.", caution: "blocks on the user" },
     { name: "password", kind: "method", signature: "password(options?: IPasswordOptions)", summary: "Password dialog.", caution: "blocks on the user; returns secret text" },
-    { name: "notify", kind: "method", signature: "notify(message, type?: NotificationType)", summary: "Toast notification; its promise settles when it is closed.", caution: "may block until dismissed" },
+    {
+        name: "notify", kind: "method", signature: "notify(message, type?: NotificationType, options?: { persistent })",
+        summary: "Toast; over call returns { key, runId } at once, without waiting for the user.",
+        help: "type is info (default), success, warning or error. key is the toast's ui.alerts key. script.result(runId) gives \"clicked\", or null when it closed without a click; while the toast is up it answers pending ({ timeoutMs: 0 } only checks). In a script app.ui.notify resolves when the toast closes.",
+    },
     { name: "textDialog", kind: "method", signature: "textDialog(options: ITextDialogOptions)", summary: "Monaco text dialog.", caution: "blocks on the user" },
     { name: "showProgress", kind: "method", signature: "showProgress(promise, label?)", summary: "Progress overlay while a promise is pending." },
     { name: "createProgress", kind: "method", signature: "createProgress(label?)", summary: "A progress handle; its show() displays an overlay." },

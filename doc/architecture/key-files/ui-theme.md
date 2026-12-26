@@ -69,7 +69,7 @@ UIKit primitives, theme, translations and guide mounts. Design: [theming](../the
 | Tree keyboard interaction (arrow/Home/End/Page/Enter gestures and the transient multi-selection range anchor; selection itself remains controlled by the consumer) | `/src/renderer/uikit/Tree/TreeKeyboardHandler.ts` |
 | Tree multi-selection gestures (opt-in `multiSelect`); the Tree stores no selection, it reads `isSelected` and emits `onSelectionChange` | `/src/renderer/uikit/Tree/TreeModel.ts` |
 | Virtualized tree view: keyed DOM rows, controlled or local expansion, secondary and trailing slots, repaint signal, DnD, keyboard | `/src/renderer/uikit/Tree/TreeView.ts` |
-| Guide link resolution (`persephone-guide://` validation and relative guide href resolution) | `/src/shared/guides/guide-links.ts`, `/src/renderer/editors/markdown/markdown-nav.ts` |
+| Guide links: `guideUrl`, `guideCallPath`, `persephone-guide://` validation and relative href resolution | `/src/shared/guides/guide-links.ts`, `/src/renderer/editors/markdown/markdown-nav.ts` |
 | Shared guide corpus index (search, front matter, tree, and layout extraction) | `/src/shared/guides/index.ts`, `/src/shared/guides/` |
 | Mounted guide source (composes the packaged corpus with isolated, dynamically resolved trusted-board guide roots) | `/src/shared/guides/mounted-source.ts` |
 | Shared localization runtime (`t()`, English `englishMessage()`, deliberate-English `untranslated()`, pack validation/layering, pseudo-locale, and active locale) | `/src/shared/i18n/` |

@@ -30,6 +30,8 @@ import { AUTOMATION_MEMBER_GROUPS, BROWSER_AUTOMATION_MEMBERS } from "../ai-visi
 import { remoteAppTimeout } from "../ai-vision/remote-app-call";
 import { toBrowserTab } from "./browser-tab-projection";
 import type { IAiCallContext } from "../ai-vision/root";
+import { isAgentCaller } from "../script-origin";
+import { requireNoPrivateOverlay } from "../../api/window/window-screen";
 import {
     APP_MEMBER,
     BOARD_AUTOMATION_TAB_MEMBERS,
@@ -50,7 +52,11 @@ export class BoardEditorFacade extends ElementEditorFacade<BoardEditorModel> imp
     ) {
         super(id, name, () => [...BOARD_ELEMENTS, ...editor.chrome.getLiveToolbarElementDeclarations()], { all: true });
         this.setEditor(editor);
-        this.automation = new AutomationSurface({ target: editor.target, host: "board" });
+        this.automation = new AutomationSurface({
+            target: editor.target, host: "board",
+            // A board screenshot is a clip of the app window, so what is drawn over the board is in it.
+            ...(isAgentCaller(callContext?.origin) ? { captureAccess: requireNoPrivateOverlay } : {}),
+        });
     }
 
     get aiVision(): IAiVisionDescriptor {
@@ -71,7 +77,15 @@ export class BoardEditorFacade extends ElementEditorFacade<BoardEditorModel> imp
             },
             identityIndex: BROWSER_AUTOMATION_MEMBERS.length + BOARD_AUTOMATION_TAB_MEMBERS.length,
             help: BOARD_HELP,
-            provide: name => name === "app" && app ? { value: app } : undefined,
+            provide: name => {
+                if (name === "app" && app) {
+                    // The session now knows this model and hears when it changes.
+                    const pageId = this.editor.page?.id;
+                    if (pageId) this.callContext?.modelReads?.note(pageId);
+                    return { value: app };
+                }
+                return undefined;
+            },
             restricted: () => this.restricted(),
             summarize: () => ({
                 kind: "BoardEditor",

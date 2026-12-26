@@ -1,10 +1,42 @@
-import { EventLog } from "ai-vision";
+import { EventLog, parsePath } from "ai-vision";
 import type { IAiEvent } from "ai-vision";
+import type { ModelReads } from "./model-reads";
 import { onDialogClosed } from "../../api/dialogs/dialogs-state";
 import rendererEvents from "../../../ipc/renderer/renderer-events";
 
+/** Events that only say "read this page's model again": a session that has not read it need not hear them. */
+const MODEL_EVENT_KINDS = new Set(["shape-changed", "board-reloaded"]);
+
+/** Whether an event concerns a caller. Without `reads` (the user's own script, a board) every event does. */
+export function isEventFor(entry: IAiEvent, reads: ModelReads | undefined): boolean {
+    if (!reads || !MODEL_EVENT_KINDS.has(entry.kind) || !entry.path) return true;
+    // Read from the entry itself: subscribers are called from inside `push`, before it returns.
+    const page = parsePath(entry.path)[1];
+    return page?.type !== "index" || reads.wants(String(page.key), entry.seq);
+}
+
+/** `format` of the library over a filtered view; `since` and `recent` stay complete. */
+class SessionEventLog extends EventLog {
+    private reads?: ModelReads;
+
+    override unseen(cursor: number) {
+        const found = super.unseen(cursor);
+        return { ...found, entries: found.entries.filter((entry) => isEventFor(entry, this.reads)) };
+    }
+
+    /** The events block of one caller. */
+    formatFor(cursor: number, reads: ModelReads | undefined) {
+        this.reads = reads;
+        try {
+            return this.format(cursor);
+        } finally {
+            this.reads = undefined;
+        }
+    }
+}
+
 /** The event history shared by all AiVision calls in this renderer window. */
-export const eventLog = new EventLog({ cap: 200, hostOrigin: "persephone" });
+export const eventLog = new SessionEventLog({ cap: 200, hostOrigin: "persephone" });
 
 /** Record a Windows session lock transition in this renderer's MCP event history. */
 export function logSessionLockChanged(locked: boolean, text: string): void {

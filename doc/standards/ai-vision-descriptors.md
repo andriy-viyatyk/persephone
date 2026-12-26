@@ -117,7 +117,8 @@ A bare "full list: boards.list()" led one agent to read 76 children one by one.
 Measure with `node qa/tools/descriptor-report.mjs <outBase>` against a running instance (MCP on port 7865, or set
 `MCP_URL`). It walks the tree with `$describe` and writes per-kind sizes, duplicate member lines and caution counts to
 `<outBase>.json`, and the full agent-visible text to `<outBase>.txt`. Open a browser page, a board, a grid and other
-editors first so their kinds are reached.
+editors first so their kinds are reached. Board and web-page models, board capability providers and `.grouped` are not
+walked. The run fails on any error and when the node limit stops the walk.
 
 ## 8. Checking that agents still understand
 
@@ -178,3 +179,23 @@ sources with the TypeScript parser only (no program, no type checker) and fails 
   in `NOT_OPTION_PARAMETERS`, entries without a `.d.ts` method in `HAND_TYPED_OPTIONS`, both with a reason.
 - **Allow-list.** `MEMBER_ALLOWLIST` holds `"Owner.member": "one-line reason"` entries for intentional omissions. An
   entry that no longer excuses a violation fails as stale.
+
+## 10. Answers, names and refused nodes
+
+An answer holds what the agent needs for its next step, and nothing that it did not ask for.
+
+- **The value of a node is short.** The list of its entries is in the hint below it; a full listing is a method
+  (`guides.tree()`).
+- **A method that opens a page returns that page** (its summary). A method that moves between known pages returns
+  nothing.
+- **A call does not wait for the user** unless its member has a `caution` that says so. `ui.notify` answers with a
+  `runId` and the answer of the user is read with `script.result`.
+- **A name that a board, a user or a file chose** goes into a child segment through `childSegment`
+  (`src/shared/ai-vision-path.ts`). A member whose name is not an identifier is `hidden`, so no dotted path is
+  printed for it.
+- **Web text in a child summary** cannot end its own field: a title is written with `JSON.stringify`, and a URL only as
+  host and path (`shortPageAddress`), and not at all for a page that is private to the user.
+- **A node that can be `restricted` stays explainable.** Its `kind`, `summary`, `members`, `groups` and `help` are
+  shown while it is refused, so they hold no data of the node. A child node that may be explained then is declared with
+  `declareRefusedChild`
+  ([Help below a refused node](../architecture/scripting/agent-call.md#help-below-a-refused-node)).

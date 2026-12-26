@@ -22,6 +22,9 @@ registered tab; private pages require agent ownership. If iframe permissions blo
 the player's own control. For another window, use `windows[i]`; `getDisplays()` gives zero-based
 indexes, and `largest` / `smallest` compare DIP area while `other` is relative to that window.
 
+Open a browser page with `pages.showBrowserPage({ incognito: true, url })` (returns the page summary; use its `id`) or
+`pages.openUrlInBrowserTab(url)` (returns the id).
+
 Use `pages[i].editor` for browser pages and boards. Use `window.screen` for Persephone's own
 visible window. Start with a narrow snapshot, then act on its refs:
 
@@ -190,8 +193,12 @@ declarative request routing on those same test-power pages. Routes are page-scop
 wins. See [Browser request routing](./browser-request-routing.md) for filters, response formats,
 CORS, limits, cleanup, and target coverage.
 
-`window.screen` covers the complete visible app window, including the active page. It refuses to
-automate while that page is a user-owned incognito or Tor page, also from `script.execute`. Use `pages` to switch pages.
+`window.screen` covers the complete visible app window, including the active page. It follows the access rule of the
+pages that it shows: it refuses, also from `script.execute`, while a visible page is private to the user (their
+Incognito or Tor page, or one opened out of it) or such a page's dialog, menu or notification is on screen. A private
+page that you opened is allowed. A board screenshot is a part of the window, so it is refused while something private
+of the user is drawn over the board (a dialog, menu, notification or popover). `$help` and `$describe` are answered
+also below a refused node. Use `pages` to switch pages.
 
 A page opened out of a private page is session only (see [Pages](./pages.md#privacy)): refused when it
 comes from the user's private page, readable when it comes from yours. Dialogs, menus and notifications of the user's

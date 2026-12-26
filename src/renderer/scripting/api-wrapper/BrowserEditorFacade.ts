@@ -30,11 +30,37 @@ import { BrowserClipboardFacade } from "./browser/BrowserClipboardFacade";
 import { BrowserClockFacade } from "./browser/BrowserClockFacade";
 import { APP_MEMBER, BROWSER_EDITOR_HELP, BROWSER_EDITOR_MEMBERS, BROWSER_ELEMENTS, BROWSER_FACADE_TIERS, PAGE_ORIGIN_NOTE, type BrowserFacadeMemberName } from "./browser/browser-editor-facade-definitions";
 import { toBrowserAgentMember } from "./browser/browser-member-tier";
+import { assembleEditorDescriptor } from "./EditorFacadeBase";
+import { createElementSet } from "../ai-vision/element-highlights";
+import { declareRefusedChild } from "../../../shared/ai-vision-refused-help";
 
 
 interface BrowserNavigationOptions extends IWaitOptions, NavigationWaitOptions {}
 
 
+
+/** The rows every browser page has; the page's own model (`app`) comes on top. */
+const BROWSER_FACADE_ROWS = [
+    ...BROWSER_AUTOMATION_MEMBERS,
+    ...BROWSER_EDITOR_MEMBERS.map(toBrowserAgentMember),
+    ...BROWSER_PLAYWRIGHT_ALIAS_MEMBERS,
+];
+
+const BROWSER_DESCRIPTION = {
+    kind: "BrowserEditor",
+    summary: "Browser page: web automation, navigation, inner tabs, test tools.",
+    identitySummaries: { id: "Editor id: browser-view.", name: "Registry display name." },
+    identityAfter: "unrouteAll",
+    help: BROWSER_EDITOR_HELP,
+};
+
+// What may be said of a browser page's editor while the page is refused: the rows and elements, never a value. Only
+// for a page that lists this child: a session-only page lists none, and does not tell its editor kind.
+declareRefusedChild("Page.editor", (listedKind) => listedKind !== BROWSER_DESCRIPTION.kind ? undefined : {
+    ...assembleEditorDescriptor("browser-view", { ...BROWSER_DESCRIPTION, members: BROWSER_FACADE_ROWS },
+        createElementSet(BROWSER_ELEMENTS, { highlightOptions: { all: true } })),
+    groups: AUTOMATION_MEMBER_GROUPS,
+});
 
 /**
  * Safe facade around BrowserEditor for script access.
@@ -149,25 +175,15 @@ export class BrowserEditorFacade extends ElementEditorFacade<BrowserEditor> impl
 
     get aiVision(): IAiVisionDescriptor {
         const descriptor = this.describeEditor({
-            kind: "BrowserEditor",
-            summary: "Browser page: web automation, navigation, inner tabs, test tools.",
-            members: [
-                ...BROWSER_AUTOMATION_MEMBERS,
-                ...BROWSER_EDITOR_MEMBERS.map(toBrowserAgentMember),
-                // Listed while a probe is running too, so a read during a re-probe waits for it (bounded).
-                ...(this.model.pageRemote.mayHaveRegistration() ? [APP_MEMBER] : []),
-                ...BROWSER_PLAYWRIGHT_ALIAS_MEMBERS,
-            ],
-            identitySummaries: {
-                id: "Editor id: browser-view.",
-                name: "Registry display name.",
-            },
-            identityAfter: "unrouteAll",
-            help: BROWSER_EDITOR_HELP,
+            ...BROWSER_DESCRIPTION,
+            // `app` is listed while a probe is running too, so a read during a re-probe waits for it (bounded).
+            members: [...BROWSER_FACADE_ROWS, ...(this.model.pageRemote.mayHaveRegistration() ? [APP_MEMBER] : [])],
             provide: name => {
                 if (name === "app") return {
                     value: this.model.pageRemote.waitForRegistration().then(registration => {
                         if (!registration) throw new Error('"app" is not a member of BrowserEditor');
+                        const pageId = this.model.page?.id;
+                        if (pageId) this.callContext?.modelReads?.note(pageId);
                         return this.getAiVisionProxy(registration);
                     }),
                 };

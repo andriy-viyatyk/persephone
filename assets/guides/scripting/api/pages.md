@@ -65,12 +65,13 @@ const folderPage = await app.pages.openFolder("C:/projects/my-app/.git");
 console.log(folderPage?.editor.id, folderPage?.id);
 ```
 
-### openFileWithDialog() → `Promise<void>`
+### openFileWithDialog() → `Promise<IPage | undefined>`
 
-Show the native Open File dialog and open the selected file.
+Show the **Open** dialog (a path, URL or cURL command, or the native file dialog) and open the choice. Returns the page,
+or `undefined` when you cancel or the choice opened no page here (the OS browser, for example).
 
 ```javascript
-await app.pages.openFileWithDialog();
+const page = await app.pages.openFileWithDialog();
 ```
 
 ### navigatePageTo(pageId, newFilePath, options?) → `Promise<boolean>`
@@ -176,9 +177,10 @@ app.pages.openLinks([
 ], "My Links");
 ```
 
-### openDiff(params) → `Promise<void>`
+### openDiff(params) → `Promise<IPage | undefined>`
 
-Open a diff view for two files side by side.
+Open a diff view for two files side by side. Returns the left page, or `undefined` when one of the files could not be
+opened.
 
 ```javascript
 await app.pages.openDiff({
@@ -187,17 +189,17 @@ await app.pages.openDiff({
 });
 ```
 
-### showAboutPage() → `Promise<void>`
+### showAboutPage() → `Promise<IPage | undefined>`
 
-Open the About page.
+Open the About page and return it.
 
-### showSettingsPage() → `Promise<void>`
+### showSettingsPage() → `Promise<IPage | undefined>`
 
-Open the Settings page.
+Open the Settings page and return it.
 
-### showMcpInspectorPage(options?) → `Promise<void>`
+### showMcpInspectorPage(options?) → `Promise<IPage | undefined>`
 
-Open an MCP Inspector page for connecting to and testing MCP servers.
+Open an MCP Inspector page for connecting to and testing MCP servers, and return it.
 
 Options:
 - `url?: string` — pre-fill the server URL
@@ -208,26 +210,27 @@ Options:
 await app.pages.showMcpInspectorPage({ url: "http://127.0.0.1:7865/mcp" });
 ```
 
-### showMnemeConfigPage() → `Promise<void>`
+### showMnemeConfigPage() → `Promise<IPage | undefined>`
 
-Open the Mneme configuration and monitoring page.
+Open the Mneme configuration and monitoring page and return it.
 
 ```javascript
 await app.pages.showMnemeConfigPage();
 ```
 
-### showToolsHubPage(options?) → `Promise<void>`
+### showToolsHubPage(options?) → `Promise<IPage | undefined>`
 
 Open the **Tools & Editors** hub, optionally selecting its `editors`, `search`, `tools`, or
-`site-extensions` tab.
+`site-extensions` tab, and return it.
 
 ```javascript
 await app.pages.showToolsHubPage({ tab: "tools" });
 ```
 
-### showBrowserPage(options?) → `Promise<void>`
+### showBrowserPage(options?) → `Promise<IPage | undefined>`
 
-Open a browser page.
+Open a new browser page and return it. The page is returned before the URL has loaded, so wait for the content before
+you act. Returns `undefined` when no page could be opened.
 
 Options:
 - `profileName?: string` — browser profile to use
@@ -236,7 +239,8 @@ Options:
 - `url?: string` — initial URL
 
 ```javascript
-await app.pages.showBrowserPage({ url: "https://github.com" });
+const page = await app.pages.showBrowserPage({ url: "https://github.com" });
+await page?.editor.waitFor({ text: "Sign in" });
 ```
 
 ### openUrlInBrowserTab(url, options?) → `Promise<string | undefined>`
@@ -261,13 +265,14 @@ if (pageId) {
 ```
 
 Use `openUrlInBrowserTab` for a web page or search query. For a URL naming a file or other content
-source, use [`openUrl`](pages.md#openurlurl-options--promisevoid) so the normal content pipeline can choose the editor.
+source, use [`openUrl`](pages.md#openurlurl-options--promiseipage--undefined) so the normal content pipeline can choose the editor.
 
-### openUrl(url, options?) → `Promise<void>`
+### openUrl(url, options?) → `Promise<IPage | undefined>`
 
 Open a supported URL or file path through Persephone's content-delivery pipeline. The pipeline may
-choose an editor or fall back to a browser; pass `editor` to request a specific editor. The method
-does not return the opened page ID, so inspect `app.pages.all` after awaiting it. It also accepts
+choose an editor or fall back to a browser; pass `editor` to request a specific editor. It returns
+the page, or `undefined` when the link opened no page here (the OS browser, a board's link handler, a
+cancelled question): then inspect `app.pages.all`. It also accepts
 registered in-app links such as `tree-category://`, `git-tree://`, `mneme-folder://`, and
 `folder-editor://`; the Explorer creates the last form for a trusted board claiming a folder.
 

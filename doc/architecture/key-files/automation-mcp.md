@@ -42,7 +42,7 @@ Browser-like automation, CDP, the MCP server and shared `call` rules. Design: [M
 | Renderer RPC server and bootstrap | `/src/renderer/api/renderer-rpc.ts`, `/src/renderer/api/renderer-rpc-bootstrap.ts` |
 | The action steps shared by click, check, hover and element screenshots (`actOn`: wait, move, check, act) | `/src/renderer/automation/action-pipeline.ts` |
 | App-window automation target (`IAutomationTarget`, `APP_WINDOW_CDP_KEY` routes to the calling window) | `/src/renderer/automation/AppTargetModel.ts` |
-| Shared browser-like script automation surface (readiness, activity lease, tip recording, agent access hook, and operation dispatch) | `/src/renderer/automation/AutomationSurface.ts`, `/src/renderer/automation/automation-methods.ts`, `/src/renderer/api/types/automation.d.ts` |
+| Shared browser-like script automation surface (readiness, activity lease, tip recording, `access` / `captureAccess` hooks, operation dispatch) | `/src/renderer/automation/AutomationSurface.ts`, `/src/renderer/automation/automation-methods.ts`, `/src/renderer/api/types/automation.d.ts` |
 | CDP session wrapper | `/src/renderer/automation/CdpSession.ts` |
 | Locator and coordinate drag, HTML5 drag-and-drop, app-window native drag guard | `/src/renderer/automation/drag.ts` |
 | Best-effort browser CSS hover pseudo-state forcing | `/src/renderer/automation/hover-pseudo-state.ts` |
@@ -66,6 +66,7 @@ Browser-like automation, CDP, the MCP server and shared `call` rules. Design: [M
 | In-page predicate polling and navigation/context-loss mapping | `/src/renderer/automation/wait-for-function.ts`, `/src/renderer/automation/context-loss.ts` |
 | `call` member policy (`classifyCall`, `CALL_MEMBER_POLICY`): wait deadlines, sensitive members (`sensitiveKindOfPath`, `SENSITIVE_KIND_RULES`) | `/src/shared/ai-vision-call-policy.ts` |
 | Main-owned `call` roots (`windows`, `main`, `guides`): reach, routing and per-view wording for `routeCallPath` and root descriptors | `/src/shared/ai-vision-main-roots.ts` |
+| Writing a name into a `call` path: dot for an identifier, else brackets (`isPathIdentifier`, `childSegment`) | `/src/shared/ai-vision-path.ts` |
 | `pending` script-result shape and its producers and guard (`pendingScriptResult`, `pendingScriptMarker`, `isPendingScriptResult`) | `/src/shared/ai-vision-script-result.ts` |
 | Remote AiVision timeout precedence (per-call, remote-declared, session `boards.callTimeoutMs`, and built-in fallback) | `/src/shared/ai-vision-timeout.ts` |
 | Shared page-side visibility and native input-value primitives | `/src/shared/automation-page-primitives.ts` |

@@ -4,12 +4,15 @@ import type { GuideIndex, GuideTreeFolder, GuideTreeNode, GuideTreePage } from "
 import { selectReleaseNotes } from "../../../shared/guides/release-notes";
 import { ArgumentValidationError, IAiChild, IAiMember, IAiVisible, IAiVisionDescriptor, numberRule, stringRule, validateCallArguments } from "ai-vision";
 import type { GuideEntryKindProbe } from "../../../shared/guides/mounted-source";
+import { guideCallPath, guideUrl } from "../../../shared/guides/guide-links";
+import { childSegment } from "../../../shared/ai-vision-path";
 
 const NO_LAYOUT_MESSAGE = "This page is a catalogue or API/format reference rather than a screen layout, so it has no ## Layout schema. Screen and editor schemas live in the corresponding pages under guides/screens, guides/editors, or the top-level screen guides.";
 const GUIDE_NOT_FOUND_EXAMPLE = 'guides["editors/grid"]';
 
 const GUIDES_MEMBERS: readonly IAiMember[] = [
     { name: "search", kind: "method", signature: "search(query, limit = 10)", summary: "Search guide text; helpSearch searches the live object model instead." },
+    { name: "tree", kind: "method", signature: "tree(folder?)", summary: "Every page as path → title, of all guides or of one folder such as \"agents/boards\"." },
     { name: "whatsNew", kind: "property", summary: "Release notes for the running version (what's new); full history: guides[\"whats-new\"]." },
 ];
 
@@ -28,6 +31,8 @@ const SEARCH_ARGUMENTS = [
     stringRule("query", 'guides.search("grid")'),
     numberRule("limit", 'guides.search("grid", 10)', { required: false, minimum: 1 }),
 ] as const;
+
+const TREE_ARGUMENTS = [stringRule("folder", 'guides.tree("editors")', { required: false })] as const;
 
 export class GuidesNode implements IAiVisible {
     constructor(
@@ -51,9 +56,21 @@ export class GuidesNode implements IAiVisible {
         }
         return this.index.search(query, limit).then(hits => hits.map(hit => ({
             ...hit,
-            call: callPath(hit.pagePath),
+            call: guideCallPath(hit.pagePath),
             open: guideUrl(hit.pagePath),
         })));
+    }
+
+    /** Every page below `folder` (all pages without it) as path → title: small enough to read in one answer. */
+    async tree(...args: unknown[]): Promise<Record<string, string>> {
+        const [folder] = validateCallArguments("guides.tree", args, TREE_ARGUMENTS, { maxArgs: 1 });
+        let nodes = await this.index.getTree();
+        if (folder !== undefined) {
+            const found = findFolder(nodes, folder);
+            if (!found) throw guideNotFound(folder);
+            nodes = found.children;
+        }
+        return Object.fromEntries(pagesBelow(nodes).map(page => [page.path, page.title]));
     }
 
     get whatsNew(): Promise<string> {
@@ -63,15 +80,15 @@ export class GuidesNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "Guides",
-            summary: "How-to documentation tree. Reading a page returns its text for your own use; to SHOW the user a guide, open its \"open\" URL — pages.openUrl(\"persephone-guide://editors/grid\") (Markdown tab) or pages[\"about-page\"].editor.open(\"editors/grid\") (About guide browser) — never copy its text into a new page.",
+            summary: "How-to documentation tree. Reading a page returns its text for your own use; to SHOW the user a guide, open its guide URL — pages.openUrl(\"persephone-guide://editors/grid\") (Markdown tab) or pages[\"about-page\"].editor.open(\"editors/grid\") (About guide browser) — never copy its text into a new page.",
             members: GUIDES_MEMBERS,
-            help: "Tree entries and search hits carry \"call\" (the path that reads the page) and \"open\" (its guide URL).",
+            help: "Search hits carry \"call\" (the path that reads the page) and \"open\" (its guide URL). A tree() key is a page path: guides[\"<key>\"] reads it, persephone-guide://<key> shows it.",
             children: async () => toChildren(await this.index.getTree()),
             index: key => typeof key === "string" ? this.createNode(key) : undefined,
             provide: name => GUIDES_MEMBERS.some(member => member.name === name)
                 ? undefined
                 : { value: this.createNode(name) },
-            summarize: async () => projectTree(await this.index.getTree()),
+            summarize: async () => folderValue(undefined, await this.index.getTree()),
         };
     }
 
@@ -108,7 +125,7 @@ class GuideFolderNode implements IAiVisible {
             children: async () => toChildren(await this.getChildren()),
             index: key => typeof key === "string" ? this.createNode(joinPath(this.path, key)) : undefined,
             provide: name => ({ value: this.createNode(joinPath(this.path, name)) }),
-            summarize: async () => projectNodes(await this.getChildren()),
+            summarize: async () => folderValue(this.path, await this.getChildren()),
         };
     }
 
@@ -162,7 +179,7 @@ class GuidePageNode implements IAiVisible {
 
 function toChildren(nodes: readonly GuideTreeNode[]): readonly IAiChild[] {
     return nodes.map(node => ({
-        segment: childSegment(node),
+        segment: childSegment(node.name),
         kind: node.kind === "folder" ? "GuideFolder" : "GuidePage",
         summary: `${node.kind === "folder" ? `${node.children.length} entries` : `${node.title}: ${node.summary}`}${formatDiagnostics(node)}`,
     }));
@@ -182,23 +199,23 @@ function collectDiagnostics(nodes: readonly GuideTreeNode[]): readonly string[] 
         : collectDiagnostics(node.children));
 }
 
-function projectTree(nodes: readonly GuideTreeNode[]): readonly GuideTreeNode[] {
-    return nodes.map(projectNode);
+function pagesBelow(nodes: readonly GuideTreeNode[]): readonly GuideTreePage[] {
+    return nodes.flatMap(node => node.kind === "page" ? [node] : pagesBelow(node.children));
 }
 
-function projectNodes(nodes: readonly GuideTreeNode[]): readonly GuideTreeNode[] {
-    return nodes.map(projectNode);
-}
-
-function projectNode(node: GuideTreeNode): GuideTreeNode {
-    if (node.kind === "folder") {
-        return {
-            ...node,
-            call: callPath(node.path),
-            children: projectTree(node.children),
-        } as GuideTreeFolder & { readonly call: string };
-    }
-    return { ...node, call: callPath(node.path), open: guideUrl(node.path) } as GuideTreePage & { readonly call: string; readonly open: string };
+/** The value of `guides` (no path) and of a folder: names only; titles and summaries are in the hint. */
+function folderValue(path: string | undefined, nodes: readonly GuideTreeNode[]) {
+    const names = (kind: GuideTreeNode["kind"]) => nodes.filter(node => node.kind === kind).map(node => node.name);
+    const folders = names("folder");
+    return {
+        kind: path === undefined ? "Guides" : "GuideFolder",
+        ...(path === undefined ? {} : { path }),
+        ...(folders.length ? { folders } : {}),
+        pages: names("page"),
+        read: path === undefined
+            ? 'guides["<folder>/<page>"] or guides["<page>"] reads a page. guides.search(query) finds by text; guides.tree() lists every page with its title.'
+            : `guides["${path}/<name>"] reads one. guides.tree(${JSON.stringify(path)}) lists every page below with its title.`,
+    };
 }
 
 function findFolder(nodes: readonly GuideTreeNode[], path: string): GuideTreeFolder | undefined {
@@ -210,24 +227,6 @@ function findFolder(nodes: readonly GuideTreeNode[], path: string): GuideTreeFol
         }
     }
     return undefined;
-}
-
-function childSegment(node: GuideTreeNode): string {
-    return isIdentifier(node.name) ? `.${node.name}` : `[${JSON.stringify(node.name)}]`;
-}
-
-function callPath(path: string): string {
-    return path.split("/").every(isIdentifier)
-        ? `guides.${path.split("/").join(".")}`
-        : `guides[${JSON.stringify(path)}]`;
-}
-
-function guideUrl(path: string): string {
-    return `persephone-guide://${path}`;
-}
-
-function isIdentifier(value: string): boolean {
-    return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(value);
 }
 
 function joinPath(parent: string, child: string): string {

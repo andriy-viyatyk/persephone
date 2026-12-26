@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "name": "Shape Fixture",
+  "description": "A model whose shape changes on request.",
+  "author": "Persephone test fixture",
+  "minBridgeVersion": "1.70.0",
+  "permissions": {
+    "execute": false, "service": false, "fileSystem": false, "openExternal": false,
+    "appScripting": false, "network": false, "clipboardRead": false, "camera": false,
+    "microphone": false, "computerAudio": false, "geolocation": false, "notifications": false,
+    "themes": false
+  }
+}

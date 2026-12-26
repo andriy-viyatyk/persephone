@@ -51,7 +51,7 @@ agent-visible methods through this path tree:
 capabilities
 └── ["<capability-id>"]
     ├── .<method>(...args)
-    ├── .providers
+    ├── .providers                # Not on a pinned provider
     │   └── ["<provider-name>"]   # Pin one eligible provider for this invocation
     └── .$help                   # Methods, signatures, timeout and providers
 ```
@@ -59,7 +59,10 @@ capabilities
 The root `capabilities.$help` lists agent-visible ids. Each id node lists its selected provider,
 agent-enabled methods and eligible providers. A channel is discovery-only for agents; it is not
 invocable through the agent tree. Agent calls may pin a provider without changing the user's
-provider preference.
+provider preference. A pinned provider has the methods only: its `providers` member is hidden and
+reading it throws, so the path cannot repeat without end. A method name that is not an identifier
+(only legacy channel names are) is written in brackets by `childSegment`
+(`src/shared/ai-vision-path.ts`), and its member is hidden so that no member path is printed for it.
 
 ## Snapshot eligibility, trust and resolution
 

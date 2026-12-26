@@ -49,7 +49,8 @@ Shared code with no other area, preload, scripts, configuration, sidecar crates 
 | Automatic integration-test platform requirements | `/src/shared/test-requirements.ts` |
 | Tool definition of local toolsets and catalog summaries | `/src/shared/tools/tools-manifest.ts` |
 | Shared types (IEditorState) | `/src/shared/types.ts` |
-| Cross-process helpers: `debounce`, `concatChunks`, `errMessage` (caught value to message) and `ipcErrorMessage` (rejected IPC invoke) | `/src/shared/utils.ts` |
+| Cross-process helpers: `debounce`, `concatChunks`, `errMessage` (caught value to message), `ipcErrorMessage` (rejected IPC invoke), `stripIpcFraming` (framing inside a text) | `/src/shared/utils.ts` |
+| Type check of a writable member or text argument of the script API (`assertValueType`: member, expected type, type that arrived) | `/src/shared/value-type.ts` |
 | SemVer parsing and comparison (`parseVersion`, `compareVersions` returns 1 when the second argument is newer) | `/src/shared/version-utils.ts` |
 | Voice Typing shortcut normalization shared by settings and main-process key routing, including right Ctrl and Shift+right Ctrl tap bindings | `/src/shared/voice-typing-shortcut.ts` |
 | Departed-page rule for reading window-state files (`movingTo`) | `/src/shared/window-state.ts` |

@@ -16,6 +16,7 @@ import { capabilityRouter } from "../../capability/capability-router";
 import { CAPABILITY_AGENT_BRIDGE_ALLOWANCE_MS } from "../../../shared/capability-limits";
 import { classifyCall } from "../../../shared/ai-vision-call-policy";
 import { cutScriptRunId, isPendingScriptResult, pendingScriptMarker } from "../../../shared/ai-vision-script-result";
+import { isHelpOnlyPath, resolveHelpAlways } from "../../../shared/ai-vision-refused-help";
 import { pendingAfterFor } from "../../../shared/automation-timeouts";
 import type { CallBlockRole, ICallAttention } from "../../../shared/mcp-result-type";
 import { buildCallMeta, fillWindowIndex, mergeAttention } from "./call-result-meta";
@@ -166,10 +167,25 @@ function prefixEventPaths(text: string, prefix: string): string {
     return text.replaceAll("pages[", `${prefix}pages[`);
 }
 
+/**
+ * Takes the renderer's session bookkeeping off an answer: remembers the page models that the call read, and returns
+ * the event cursor (past the newest event, also past those left out for this session).
+ */
+function takeSessionState(envelope: ICallEnvelope | undefined, knownModelPages: Set<string>): number | undefined {
+    if (!envelope) return undefined;
+    const cursor = envelope._eventCursor ?? envelope.events?.cursor;
+    for (const pageId of envelope._modelReads ?? []) knownModelPages.add(pageId);
+    delete envelope._eventCursor;
+    delete envelope._modelReads;
+    return cursor;
+}
+
 export function callTools(ctx: IToolContext, tips: AgentTipsRegistry, mcpStatus: McpServerStatus): IMcpToolDef[] {
     const { z, windowIndex } = ctx;
     const seenKinds = new Set<string>();
     const eventCursors = new Map<number, number>();
+    // Page ids are unique across windows, so one set serves all of them, also after a page moved.
+    const knownModelPages = new Set<string>();
     const mainRoot = new MainAiRoot(mcpStatus, path => { if (path === "agents/site-extensions") tips.markGuideRead(); });
 
     return [
@@ -220,13 +236,15 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry, mcpStatus:
                     const result: ICallResult = { path, error: route.error };
                     response = { result };
                 } else if (route.local) {
-                    const result = await resolveCall(mainRoot, {
+                    // A refused help request is resolved twice; the hint of the dropped answer was not sent.
+                    const seen = () => isHelpOnlyPath(path) ? new Set(seenKinds) : seenKinds;
+                    const result = await resolveHelpAlways({
                         path,
                         args: Array.isArray(params.args) ? params.args as unknown[] : undefined,
                         hints: params.hints as HintMode | undefined,
                         maxLength: typeof params.maxLength === "number" ? params.maxLength : undefined,
                         ...("value" in params ? { value: params.value } : {}),
-                    }, seenKinds);
+                    }, (request) => resolveCall(mainRoot, request, seen()));
                     response = { result };
                 } else {
                     const forward = route.forward!;
@@ -244,10 +262,13 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry, mcpStatus:
                         ?? classified.bridgeTimeoutMs;
                     response = await callRendererForMcp(
                         { ...params, path: forward.path, seenKinds: [...seenKinds], eventCursor, collectAgentTips: true,
+                            knownModelPages: [...knownModelPages],
                             pendingAtMs: Date.now() + pendingAfterFor(bridgeTimeoutMs) } as McpCallParams,
                         forward.windowIndex,
                         bridgeTimeoutMs,
                     );
+                    // Before any branch passes the answer on: these fields never reach the agent.
+                    const returnedCursor = takeSessionState(response.result as ICallEnvelope | undefined, knownModelPages);
                     if (route.parseError && response.error) {
                         response = { result: { path, error: `Invalid path: ${route.parseError}` } };
                     }
@@ -260,7 +281,6 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry, mcpStatus:
                         response = { result: { path, pending: true, attention: nativeAttention } };
                     } else {
                         const result = response.result as ICallResult | undefined;
-                        const returnedCursor = result?.events?.cursor;
                         if (targetWindowIndex !== undefined
                             && typeof returnedCursor === "number"
                             && Number.isFinite(returnedCursor)
@@ -349,6 +369,8 @@ interface ICallEnvelope {
     _tipObservations?: AgentTipObservation[];
     runId?: string;
     _sourcePath?: string;
+    _eventCursor?: number;
+    _modelReads?: string[];
 }
 
 interface ICallImage {

@@ -3,11 +3,15 @@ import type { ICallAttention } from "../../../shared/mcp-result-type";
 import type { McpScriptResult } from "../ScriptRunner";
 import { watchForPendingDialog } from "./attention";
 import type { PageDialogScope } from "../../automation/page-dialog-scope";
+import type { ModelReads } from "./model-reads";
 
 /** A finished result is freed this long after it finished. */
 const PENDING_RESULT_TTL_MS = 5 * 60_000;
-/** At most this many finished results are kept; the oldest goes first. Running calls do not count. */
+/** At most this many finished results of one pool are kept; the oldest goes first. Running calls do not count. */
 const MAX_FINISHED_RESULTS = 32;
+
+/** A toast finishes after seconds, so toast answers are counted apart and push out no other result. */
+export type PendingPool = "calls" | "toasts";
 
 export type PendingSubject = "script" | "call";
 
@@ -38,17 +42,25 @@ export function payloadOf(outcome: PendingOutcome): PendingPayload {
     return outcome.value;
 }
 
-interface IPendingEntry {
-    readonly subject: PendingSubject;
-    readonly outcome: Promise<PendingOutcome>;
+/** What a later reader of a kept call needs from the run. */
+export interface IPendingRunState {
     /** The browser tabs the run drives, for a later reader that waits for it. */
     readonly pageDialogs?: PageDialogScope;
+    /** The page models the run has read; the reader of the result knows them too. */
+    readonly modelReads?: ModelReads;
+    /** Which finished results this one is counted with; "calls" by default. */
+    readonly pool?: PendingPool;
+}
+
+interface IPendingEntry extends IPendingRunState {
+    readonly subject: PendingSubject;
+    readonly outcome: Promise<PendingOutcome>;
 }
 
 class PendingCallRegistry {
     private readonly entries = new Map<string, IPendingEntry>();
     /** Expiry timers of finished entries, in completion order. */
-    private readonly finished = new Map<string, ReturnType<typeof setTimeout>>();
+    private readonly finished = new Map<string, { timer: ReturnType<typeof setTimeout>; pool: PendingPool }>();
 
     /**
      * Waits for the work, a dialog it opens, or `waitMs`. Stores nothing: a caller that answers "pending" passes
@@ -77,10 +89,10 @@ class PendingCallRegistry {
         }
     }
 
-    keep(subject: PendingSubject, outcome: Promise<PendingOutcome>, pageDialogs?: PageDialogScope): string {
+    keep(subject: PendingSubject, outcome: Promise<PendingOutcome>, state: IPendingRunState = {}): string {
         const runId = globalThis.crypto.randomUUID();
-        this.entries.set(runId, { subject, outcome, pageDialogs });
-        void outcome.then(() => this.expireLater(runId));
+        this.entries.set(runId, { ...state, subject, outcome });
+        void outcome.then(() => this.expireLater(runId, state.pool ?? "calls"));
         return runId;
     }
 
@@ -89,15 +101,14 @@ class PendingCallRegistry {
         return this.entries.get(runId);
     }
 
-    private expireLater(runId: string): void {
-        this.finished.set(runId, setTimeout(() => this.remove(runId), PENDING_RESULT_TTL_MS));
-        while (this.finished.size > MAX_FINISHED_RESULTS) {
-            this.remove(this.finished.keys().next().value as string);
-        }
+    private expireLater(runId: string, pool: PendingPool): void {
+        this.finished.set(runId, { pool, timer: setTimeout(() => this.remove(runId), PENDING_RESULT_TTL_MS) });
+        const ofPool = [...this.finished].filter(([, held]) => held.pool === pool);
+        for (const [oldest] of ofPool.slice(0, -MAX_FINISHED_RESULTS)) this.remove(oldest);
     }
 
     private remove(runId: string): void {
-        clearTimeout(this.finished.get(runId));
+        clearTimeout(this.finished.get(runId)?.timer);
         this.finished.delete(runId);
         this.entries.delete(runId);
     }

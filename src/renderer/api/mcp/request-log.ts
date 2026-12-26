@@ -13,6 +13,8 @@ import {
 type McpCallOutcome = { result: unknown } | { error: string };
 
 const MAX_REQUEST_LOG_ENTRIES = 200;
+/** What the renderer tells the main process beside an answer; the agent never gets it. */
+const INTERNAL_RESULT_KEYS = new Set(["_tipObservations", "_sourcePath", "_modelReads", "_eventCursor"]);
 const requestHistory: McpRequestEntry[] = [];
 
 export function logIncomingRequest(
@@ -26,7 +28,7 @@ export function logIncomingRequest(
     const sourcePath = (responseResult as { _sourcePath?: string } | undefined)?._sourcePath;
     const kind = sensitiveKindOfPath(pathOf(params)) ?? sensitiveKindOfPath(sourcePath);
     const projectedResult = responseResult && typeof responseResult === "object"
-        ? Object.fromEntries(Object.entries(responseResult).filter(([key]) => key !== "_tipObservations" && key !== "_sourcePath"))
+        ? Object.fromEntries(Object.entries(responseResult).filter(([key]) => !INTERNAL_RESULT_KEYS.has(key)))
         : responseResult;
     const result = kind && !SENSITIVE_KIND_RULES[kind].resultIsPublic
         ? summarizeSensitive(kind, "result", projectedResult)

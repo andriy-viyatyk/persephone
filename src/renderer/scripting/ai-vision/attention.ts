@@ -9,6 +9,7 @@ import { getVisibleAppPopupMenu } from "../../api/dialogs/showPopupMenu";
 import { DialogsNode, type DialogAdapter } from "./dialogs";
 import { MenusNode, type MenuItemInfo } from "./menus";
 import { eventLog } from "./event-log";
+import type { ModelReads } from "./model-reads";
 import type { IWaitingPageDialog, PageDialogScope } from "../../automation/page-dialog-scope";
 import { quotePageDialogText } from "../../../shared/page-dialog-text";
 
@@ -127,17 +128,19 @@ function formatPageDialog({ page, type, message }: IWaitingPageDialog): IAttenti
     };
 }
 
-export function withAttentionAndEvents(result: ICallResult, cursor: number): ICallResult {
+export function withAttentionAndEvents(result: ICallResult, cursor: number, reads?: ModelReads): ICallResult {
     const attention = collectAttention();
-    return withEvents(attention ? { ...result, attention } : result, cursor);
+    return withEvents(attention ? { ...result, attention } : result, cursor, reads);
 }
 
-export function withEvents(result: ICallResult, cursor: number): ICallResult {
+/** `_eventCursor` passes every unseen event, also the filtered ones, so none of them comes back. Main takes it off. */
+export function withEvents(result: ICallResult, cursor: number, reads?: ModelReads): ICallResult {
     // A renderer restart creates a fresh EventLog whose sequence starts at 1; an old main-side
     // cursor ahead of this log can otherwise suppress every new event forever.
     const effectiveCursor = cursor > eventLog.lastSeq ? 0 : cursor;
-    const events = eventLog.format(effectiveCursor);
-    return events ? { ...result, events } : result;
+    const events = eventLog.formatFor(effectiveCursor, reads);
+    const passed = eventLog.lastSeq > effectiveCursor ? { _eventCursor: eventLog.lastSeq } : {};
+    return { ...result, ...passed, ...(events ? { events } : {}) };
 }
 
 /** Collect a JSON-safe snapshot of blocking dialogs and the visible application popup. */

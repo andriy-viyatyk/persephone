@@ -129,6 +129,7 @@ class AppWrapperImplementation {
     /** `call()` keeps the caller's origin, so a board's script stays a board's. */
     private readonly callerOrigin: ScriptOrigin;
     private readonly pageDialogs: IScriptCallContext["pageDialogs"];
+    private readonly modelReads: IScriptCallContext["modelReads"];
 
     constructor(
         releaseList: Array<() => void>,
@@ -138,6 +139,7 @@ class AppWrapperImplementation {
         this.releaseList = releaseList;
         this.callerOrigin = callContext.origin;
         this.pageDialogs = callContext.pageDialogs;
+        this.modelReads = callContext.modelReads;
         this._pages = new PageCollectionWrapper(app.pages, releaseList, callContext, contextPage?.id);
         const agentCaller = isAgentCaller(callContext.origin);
         for (const { key } of appServiceDescriptors) {
@@ -224,6 +226,7 @@ class AppWrapperImplementation {
         };
         const callContext = {
             origin: this.callerOrigin, timeoutMs: options?.timeoutMs, maxLength: request.maxLength, pageDialogs: this.pageDialogs,
+            modelReads: this.modelReads,
         };
         const result = await resolveCall(new AiRoot(this as unknown as AppWrapper, {
             page: this.contextPage,

@@ -41,6 +41,8 @@ export async function handleCall(params: McpCallParams, signal?: AbortSignal): P
     const pendingAt = typeof params?.pendingAtMs === "number" && Number.isFinite(params.pendingAtMs)
         ? params.pendingAtMs
         : startedAt + DEFAULT_PENDING_AFTER_MS;
-    return aiCall(request, seenKinds, eventCursor, params?.collectAgentTips === true, Math.max(0, pendingAt - Date.now()));
+    const knownModelPages = new Set(Array.isArray(params?.knownModelPages) ? params.knownModelPages : []);
+    return aiCall(request, seenKinds, eventCursor, params?.collectAgentTips === true, Math.max(0, pendingAt - Date.now()),
+        knownModelPages);
 }
 

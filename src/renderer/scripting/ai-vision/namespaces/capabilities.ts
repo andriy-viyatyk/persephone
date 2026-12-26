@@ -3,6 +3,7 @@ import type { CapabilityClientOptions, CapabilityProvider } from "../../../../ip
 import { api } from "../../../../ipc/renderer/api";
 import { createCapabilityProxy } from "../../../../shared/capability-client";
 import { codedError } from "../../../../shared/coded-error";
+import { childSegment, isPathIdentifier } from "../../../../shared/ai-vision-path";
 
 const CAPABILITIES_MEMBERS: readonly IAiMember[] = [
     { name: "list", kind: "method", signature: "list()", summary: "All registrations (legacy discovery view)." },
@@ -108,6 +109,8 @@ class CapabilityNode {
         return Object.entries(this.selected.methods).map(([name, method]) => ({
             name,
             kind: "method" as const,
+            // ai-vision writes a member into a path after a dot; such a name is listed as a live child only.
+            ...(isPathIdentifier(name) ? {} : { hidden: true }),
             signature: methodSignature(name, method),
             summary: method.kind === "channel" ? `${method.summary} (channel: not callable by agents)` : method.summary,
             help: methodHelp(method),
@@ -116,14 +119,17 @@ class CapabilityNode {
 
     private children(): readonly IAiChild[] {
         return [
-            ...this.methodMembers().map((method) => ({ segment: `.${method.name}`, kind: method.kind === "method" ? "CapabilityMethod" : "CapabilityProperty", summary: method.summary })),
-            { segment: ".providers", kind: "CapabilityProviders", summary: "Pin one provider for a call." },
+            ...this.methodMembers().map((method) => ({ segment: childSegment(method.name), kind: method.kind === "method" ? "CapabilityMethod" : "CapabilityProperty", summary: method.summary })),
+            ...(this.pinnedProvider === undefined
+                ? [{ segment: ".providers", kind: "CapabilityProviders", summary: "Pin one provider for a call." }]
+                : []),
         ];
     }
 
     private help(): string {
         const entries = this.eligible.map((candidate) => `${candidate.name} (key ${candidate.provider}, v${candidate.version})`);
-        return `Providers: ${entries.join("; ") || "(none)"}. Return shape and timeout: <method>.$help.`;
+        const pinned = this.pinnedProvider === undefined ? "" : " Pinned for this call; preferences are unchanged.";
+        return `Providers: ${entries.join("; ") || "(none)"}. Return shape and timeout: <method>.$help.${pinned}`;
     }
 
     provide(name: string): { value: unknown } | undefined {
@@ -131,7 +137,13 @@ class CapabilityNode {
         return { value: (...args: unknown[]) => this.invoke(name, args) };
     }
 
+    /** Only the unpinned node has providers to choose from; a pinned one would repeat its path without end. */
     get providers(): CapabilityProvidersNode {
+        if (this.pinnedProvider !== undefined) {
+            throw new Error(`Provider ${JSON.stringify(this.pinnedProvider)} is already pinned, so it has no ".providers". `
+                + `Drop the second ".providers[…]" and call the method on this path; `
+                + `capabilities[${JSON.stringify(this.id)}].providers["<name>"] pins another one.`);
+        }
         return new CapabilityProvidersNode(this.id, this.eligible);
     }
 
@@ -139,7 +151,13 @@ class CapabilityNode {
         return {
             kind: "Capability",
             summary: `${this.id} v${this.selected.version}, selected ${providerLabel(this.selected)}.`,
-            members: this.methodMembers().concat({ name: "providers", kind: "property", node: true, summary: "Pin one eligible provider for a call; preferences are unchanged." }),
+            members: this.methodMembers().concat({
+                name: "providers",
+                kind: "property",
+                // Hidden, not absent, on a pinned node: the path still resolves and the getter says what to do.
+                ...(this.pinnedProvider === undefined ? { node: true } : { hidden: true }),
+                summary: "Pin one eligible provider for a call; preferences are unchanged.",
+            }),
             children: () => this.children(),
             provide: (name) => this.provide(name),
             help: (): string => this.help(),

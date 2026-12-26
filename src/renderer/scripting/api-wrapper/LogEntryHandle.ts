@@ -9,11 +9,15 @@ import type {
     TextOutputEntry,
 } from "../../editors/log-view/logTypes";
 import { guard } from "../../core/utils/guard";
+import { assertValueType, type ValueType } from "../../../shared/value-type";
 import type { InternalCapabilityInvokeOptions } from "../../api/capabilities/CapabilitiesClient";
 
 interface LogEntryFieldBinding<TEntry> {
     readonly property: keyof TEntry & string;
     readonly backingSlot: string;
+    /** What the setter takes; `optional` also accepts null and undefined. */
+    readonly type: ValueType;
+    readonly optional?: boolean;
 }
 
 export interface LogEntryOpenConfig {
@@ -104,6 +108,7 @@ function createHandleClass<TEntry extends object, TConfig extends LogEntryHandle
                 return (this as unknown as Record<string, unknown>)[binding.backingSlot];
             },
             set(this: LogEntryHandle<TEntry>, value: unknown) {
+                assertValueType(binding.property, value, binding.type, binding.optional);
                 (this as unknown as { update(property: string, value: unknown): void }).update(binding.property, value);
             },
             enumerable: false,
@@ -137,6 +142,8 @@ function createHandleClass<TEntry extends object, TConfig extends LogEntryHandle
     if (completionConfig) {
         Object.defineProperty(ConfiguredLogEntryHandle.prototype, "completeWithPromise", {
             value(this: LogEntryHandle<TEntry> & Record<string, unknown>, promise: Promise<unknown>, completeLabel?: StyledText) {
+                // Checked now: inside `then` the refusal would reach nobody.
+                assertValueType("completeLabel", completeLabel, "styled text", true);
                 const done = () => {
                     this[completionConfig.completedField] = true;
                     if (completeLabel !== undefined) this[completionConfig.labelField] = completeLabel;
@@ -153,35 +160,35 @@ function createHandleClass<TEntry extends object, TConfig extends LogEntryHandle
 }
 
 const PROGRESS_FIELDS = [
-    { property: "label", backingSlot: "_label" },
-    { property: "value", backingSlot: "_value" },
-    { property: "max", backingSlot: "_max" },
-    { property: "completed", backingSlot: "_completed" },
+    { property: "label", backingSlot: "_label", type: "styled text", optional: true },
+    { property: "value", backingSlot: "_value", type: "number", optional: true },
+    { property: "max", backingSlot: "_max", type: "number", optional: true },
+    { property: "completed", backingSlot: "_completed", type: "boolean", optional: true },
 ] as const satisfies readonly LogEntryFieldBinding<ProgressOutputEntry>[];
 
 const GRID_FIELDS = [
-    { property: "data", backingSlot: "_data" },
-    { property: "columns", backingSlot: "_columns" },
-    { property: "title", backingSlot: "_title" },
+    { property: "data", backingSlot: "_data", type: "array" },
+    { property: "columns", backingSlot: "_columns", type: "array", optional: true },
+    { property: "title", backingSlot: "_title", type: "styled text", optional: true },
 ] as const satisfies readonly LogEntryFieldBinding<GridOutputEntry>[];
 
 const TEXT_FIELDS = [
-    { property: "text", backingSlot: "_text" },
-    { property: "language", backingSlot: "_language" },
-    { property: "title", backingSlot: "_title" },
-    { property: "wordWrap", backingSlot: "_wordWrap" },
-    { property: "lineNumbers", backingSlot: "_lineNumbers" },
-    { property: "minimap", backingSlot: "_minimap" },
+    { property: "text", backingSlot: "_text", type: "string" },
+    { property: "language", backingSlot: "_language", type: "string", optional: true },
+    { property: "title", backingSlot: "_title", type: "styled text", optional: true },
+    { property: "wordWrap", backingSlot: "_wordWrap", type: "boolean", optional: true },
+    { property: "lineNumbers", backingSlot: "_lineNumbers", type: "boolean", optional: true },
+    { property: "minimap", backingSlot: "_minimap", type: "boolean", optional: true },
 ] as const satisfies readonly LogEntryFieldBinding<TextOutputEntry>[];
 
 const MARKDOWN_FIELDS = [
-    { property: "text", backingSlot: "_text" },
-    { property: "title", backingSlot: "_title" },
+    { property: "text", backingSlot: "_text", type: "string" },
+    { property: "title", backingSlot: "_title", type: "styled text", optional: true },
 ] as const satisfies readonly LogEntryFieldBinding<MarkdownOutputEntry>[];
 
 const MERMAID_FIELDS = [
-    { property: "text", backingSlot: "_text" },
-    { property: "title", backingSlot: "_title" },
+    { property: "text", backingSlot: "_text", type: "string" },
+    { property: "title", backingSlot: "_title", type: "styled text", optional: true },
 ] as const satisfies readonly LogEntryFieldBinding<MermaidOutputEntry>[];
 
 export const PROGRESS_HANDLE_CONFIG = {

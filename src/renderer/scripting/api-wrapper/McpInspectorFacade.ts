@@ -32,6 +32,7 @@ import type {
 } from "../../editors/mcp-inspector/McpToolsModel";
 import type { IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import { ElementEditorFacade } from "./ElementEditorFacade";
+import { assertValueType } from "../../../shared/value-type";
 
 const MCP_INSPECTOR_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "mcp-transport", purpose: "HTTP / stdio transport.", where: "connection bar" },
@@ -234,11 +235,14 @@ export class McpInspectorFacade extends ElementEditorFacade<McpInspectorEditorMo
 
     get transportType(): string { return this.model.state.get().transportType; }
     set transportType(value: string) {
+        assertValueType("transportType", value, "string");
+        if (value !== "http" && value !== "stdio") throw new TypeError('transportType takes "http" or "stdio".');
         this.model.setTransportType(value);
     }
 
     get url(): string { return this.model.state.get().url; }
     set url(value: string) {
+        assertValueType("url", value, "string");
         this.model.setUrl(value);
     }
 
@@ -249,6 +253,7 @@ export class McpInspectorFacade extends ElementEditorFacade<McpInspectorEditorMo
 
     get connectionName(): string { return this.model.state.get().connectionName; }
     set connectionName(value: string) {
+        assertValueType("connectionName", value, "string");
         this.model.setConnectionName(value);
     }
 

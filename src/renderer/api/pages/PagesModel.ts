@@ -2,7 +2,7 @@ import { Subscription } from "../../core/state/events";
 import { afterDispatch } from "../../core/state/dispatch";
 import { TModel } from "../../core/state/model";
 import { TGlobalState } from "../../core/state/state";
-import { createLinkData } from "../../../shared/link-data";
+import { createLinkData, type ILinkData } from "../../../shared/link-data";
 import { fpIsAbsolute, fpResolve, isPlainLocalPath } from "../../core/utils/file-path";
 import { PageModel } from "./PageModel";
 import type { PagePopoverSize } from "./PageModel";
@@ -287,24 +287,39 @@ export class PagesModel extends TModel<OpenFilesState> {
 
     // ── Lazy-loading entrypoints ─────────────────────────────────────
 
-    openPath = async (filePath?: string, options?: { sourceSession?: SourceSessionRequest }) => {
-        if (!filePath) return undefined;
+    /** Send a link through the pipeline; the page that it opened, restored. */
+    private sendRawLink = async (data: ILinkData, find?: () => PageModel | undefined): Promise<PageModel | undefined> => {
         const { app } = await import("../app");
-        const normalizedPath = isPlainLocalPath(filePath) && fpIsAbsolute(filePath) ? fpResolve(filePath) : filePath;
-        const data = createLinkData(normalizedPath, { sourceSession: options?.sourceSession });
         await app.events.openRawLink.sendAsync(data);
-        // A folder opens an empty page carrying an Explorer panel rooted at it, which is not
-        // bound to the folder as a file path — so the lookup below misses and this returned
-        // `undefined` for an open that had in fact succeeded. The handler hands that page's
-        // id back through `openedPageId`; prefer the path lookup, which is the normal case.
-        const page = this.query.findPageByFilePath(normalizedPath)
-            ?? (data.openedPageId
-                ? this.query.findPage(data.openedPageId)
-                : undefined);
+        const page = find?.() ?? (data.openedPageId ? this.query.findPage(data.openedPageId) : undefined);
         await page?.restore.ready;
         return page;
     };
-    openFileWithDialog = async () => (await import("../dialogs/OpenFileCommands")).openFileWithDialog();
+
+    openPath = async (filePath?: string, options?: { sourceSession?: SourceSessionRequest }) => {
+        if (!filePath) return undefined;
+        const normalizedPath = isPlainLocalPath(filePath) && fpIsAbsolute(filePath) ? fpResolve(filePath) : filePath;
+        // A folder opens an empty page carrying an Explorer panel rooted at it, which is not bound to the folder as a
+        // file path: the path lookup misses it, and the handler reports its id through `openedPageId`.
+        return this.sendRawLink(
+            createLinkData(normalizedPath, { sourceSession: options?.sourceSession }),
+            () => this.query.findPageByFilePath(normalizedPath),
+        );
+    };
+
+    /** An href from a script or an agent. */
+    openHref = (href: string, options?: { editor?: string; sourceSession?: SourceSessionRequest }) =>
+        this.sendRawLink(createLinkData(href, {
+            sourceId: "app-api", target: options?.editor, sourceSession: options?.sourceSession,
+        }));
+
+    /** The user's menu and shortcut call it without a `catch`: a failed restore (the page shows why) must not reject. */
+    openFileWithDialog = async () => {
+        const pageId = await (await import("../dialogs/OpenFileCommands")).openFileWithDialog();
+        const page = pageId ? this.query.findPage(pageId) : undefined;
+        await page?.restore.ready.catch((): void => {});
+        return page;
+    };
     openFileFromDialog = async () => (await import("../dialogs/OpenFileCommands")).openFileFromDialog();
     showBrowserPage = (options?: {
         profileName?: string;
@@ -313,7 +328,7 @@ export class PagesModel extends TModel<OpenFilesState> {
         url?: string;
         openedByAgent?: boolean;
     }) => import("../../editors/browser/browser-pages").then(({ showBrowserPage }) => showBrowserPage(this, options));
-    showMcpInspectorPage = (options?: { url?: string; name?: string; autoConnect?: boolean }) => import("../../editors/mcp-inspector/mcp-inspector-pages").then(({ showMcpInspectorPage }): Promise<void> => showMcpInspectorPage(this, options));
+    showMcpInspectorPage = (options?: { url?: string; name?: string; autoConnect?: boolean }) => import("../../editors/mcp-inspector/mcp-inspector-pages").then(({ showMcpInspectorPage }): Promise<PageModel> => showMcpInspectorPage(this, options));
     openSiteActionVideo = (request: import("../../core/utils/http-request").ParsedHttpRequest, isCurrent: () => boolean, options?: { sourceSession?: SourceSessionRequest }) => import("../../editors/video/video-pages").then(({ openSiteActionVideo }): Promise<boolean> => openSiteActionVideo(this, request, isCurrent, options));
     openImageInNewTab = (imageUrl: string, title?: string, sessionHandle?: string, options?: { sourceSession?: SourceSessionRequest }) => import("../../editors/image/image-pages").then(({ openImageInNewTab }): Promise<void> => openImageInNewTab(this, imageUrl, title, sessionHandle, options));
     openUrlInBrowserTab = (

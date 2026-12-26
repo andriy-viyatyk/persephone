@@ -19,6 +19,7 @@ import { isAgentCaller, originOpensAgentPages } from "../script-origin";
 import { FileTreeProvider } from "../../content/tree-providers/FileTreeProvider";
 import { fpDirname } from "../../core/utils/file-path";
 import { pageSourceSession, type SourceSessionRequest } from "../../api/pages/page-source-session";
+import { assertValueType } from "../../../shared/value-type";
 
 // AiVision: the kind-level description of this wrapper. Kept next to the members it
 // describes so a new method and its descriptor entry land in the same diff.
@@ -47,7 +48,7 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
         caution: "a discarded page's changes are lost",
         help: "A modified page, or a private browser page with unsaved downloads, raises a dialog, and the call returns dialog attention while it is open. Answer it with dialogs[i].click(button) or dialogs[i].cancel().",
     },
-    { name: "openFileWithDialog", kind: "method", signature: "openFileWithDialog()", summary: "Show the OS open-file dialog to the user." },
+    { name: "openFileWithDialog", kind: "method", signature: "openFileWithDialog()", summary: "Show the open dialog to the user; returns the chosen page, or nothing when cancelled." },
     { name: "navigatePageTo", kind: "method", signature: "navigatePageTo(pageId, newFilePath, options?: { revealLine, highlightText, forceTextEditor })", summary: "Point an existing page, editorless ones included, at another file. false when cancelled, closed or replaced by a newer navigation." },
     { name: "addEmptyPage", kind: "method", signature: "addEmptyPage()", summary: "New empty text page; returns its page summary." },
     {
@@ -57,7 +58,7 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
     },
     { name: "addDrawPage", kind: "method", signature: "addDrawPage(dataUrl, title?)", summary: "New drawing page from an image data URL." },
     { name: "openLinks", kind: "method", signature: "openLinks(links: (string | ILink)[], title?)", summary: "New links page listing the given URLs/paths." },
-    { name: "openDiff", kind: "method", signature: "openDiff({ firstPath, secondPath })", summary: "Open two files side by side in compare mode." },
+    { name: "openDiff", kind: "method", signature: "openDiff({ firstPath, secondPath })", summary: "Open two files side by side in compare mode; returns the left page." },
     { name: "compare", kind: "property", node: true, summary: "Compare pairs; enter or exit compare mode." },
     { name: "logView", kind: "property", node: true, summary: "The agent's output channel: show the user text, Markdown, grids, diagrams or progress, or ask a question, with pages.logView.push(...). Use it instead of building a page." },
     { name: "showAboutPage", kind: "method", signature: "showAboutPage()", summary: "Show the About page." },
@@ -66,9 +67,9 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
     { name: "showMnemeConfigPage", kind: "method", signature: "showMnemeConfigPage()", summary: "Open the Mneme configuration page." },
     { name: "showToolsHubPage", kind: "method", signature: "showToolsHubPage(options?: { tab?: HubTabInput })", summary: "Show the Tools & Editors hub, optionally on a tab." },
     {
-        name: "showBrowserPage", kind: "method", signature: "showBrowserPage(options?: { profileName, incognito, tor, url })",
-        summary: "Show or open a browser page.",
-        help: "profileName comes from settings.browserProfiles; an empty one selects the built-in default. Incognito and Tor pages you open this way are yours to read and drive; the user's own private pages stay blocked.",
+        name: "showBrowserPage", kind: "method", signature: "showBrowserPage(options?: { profileName, incognito, tor, url }) -> page summary",
+        summary: "Open a new browser page.",
+        help: "profileName comes from settings.browserProfiles; an empty one selects the built-in default. Incognito and Tor pages you open this way are yours to read and drive; the user's own private pages stay blocked. The page is returned before the url loads: wait with pages[\"<id>\"].editor.waitFor(…) before you act.",
     },
     {
         name: "openUrlInBrowserTab", kind: "method", signature: "openUrlInBrowserTab(url, options?: { incognito, profileName, external }) -> string | null",
@@ -76,9 +77,9 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
         help: "With a browser page active, the URL opens as a new inner tab of that page. An action taken straight away can land on the old document and still report success: first await pages[pageId].editor.waitFor({ selector }) or ({ text }) for content you expect; waitForNavigation() counts only a load that has not finished, so it can time out when the new document loaded before the call. Read pages[pageId].title after the wait. For a URL naming a file, use pages.openUrl.",
     },
     {
-        name: "openUrl", kind: "method", signature: "openUrl(url, options?: { editor })",
-        summary: "Open a file-like URL through the content pipeline; returns nothing, so find the page in pages afterwards.",
-        help: "Rejects empty, malformed, unsupported and non-string hrefs; the pipeline chooses the editor unless options.editor names one. A plain web page or search text goes to openUrlInBrowserTab.",
+        name: "openUrl", kind: "method", signature: "openUrl(url, options?: { editor }) -> page summary",
+        summary: "Open a file-like URL through the content pipeline.",
+        help: "Rejects empty, malformed, unsupported and non-string hrefs; the pipeline chooses the editor unless options.editor names one. A plain web page or search text goes to openUrlInBrowserTab. Returns nothing when the link opened no page here (the OS browser, a board's link handler): then look in pages.",
     },
     { name: "showPage", kind: "method", signature: "showPage(pageId)", summary: "Activate a page; a right-pinned page opens its popover instead." },
     { name: "openPopover", kind: "method", signature: "openPopover(pageId)", summary: "Show a right-pinned page in its popover." },
@@ -96,10 +97,13 @@ const PAGES_HELP = `
 Index by position (pages[0]) or id (pages["<id>"]); ids are stable while a page is open, positions
 change when tabs move.
 
-Page summary, returned by openFile, openFolder and addEditorPage: { kind, id, title, editor,
-language, filePath, modified, pinSide, pinned, active }, plus workspaceFolder on a workspace page,
-note on a workspace or editorless page, and profileName, isIncognito, isTor, openedByAgent and url
-on a browser page. Address the page afterwards as pages["<id>"].
+Page summary: { kind, id, title, editor, language, filePath, modified, pinSide, pinned, active }; when they
+apply also workspaceFolder, note (a tab with no editor), loadError, routed (content of a Tor or proxied page:
+loads nothing remote by itself) and, on a browser page, profileName, isIncognito, isTor, openedByAgent, url
+(not on a page private to the user). A user's session-only page gives kind, id, title, pinSide, pinned and
+active only. A method that opens a page, or one of Persephone's own pages (show...Page), returns this
+summary, or nothing when no page opened; openUrlInBrowserTab returns the page id. Address the page
+afterwards as pages["<id>"].
 
 pages.logView: push("text") adds one log.info line; push([...]) renders Markdown, Mermaid, grids,
 code and progress and raises the six input dialog types. push() returns at once with the ids of any
@@ -179,10 +183,12 @@ export class PageCollectionWrapper implements IAiVisible {
             const hidden = page.sessionRefused;
             const editorId = hidden ? "private" : page.editor.id || "no editor";
             const workspace = !hidden && page.workspaceFolder ? ` — workspace ${page.workspaceFolder}` : "";
+            const address = page.listAddress ? ` address=${page.listAddress}` : "";
             return {
                 segment: `[${i}]`,
                 kind: "Page",
-                summary: `"${hidden ? "Private page" : page.title}" id=${page.id} (${pinSide}${editorId}${page.modified ? ", modified" : ""})${workspace}${active}${popover}`,
+                // A browser page's title is web text: written so that it cannot end the line's title early.
+                summary: `${JSON.stringify(hidden ? "Private page" : page.title)} id=${page.id} (${pinSide}${editorId}${page.modified ? ", modified" : ""})${workspace}${address}${active}${popover}`,
                 ...(restricted ? { restricted } : {}),
             };
         }));
@@ -206,6 +212,11 @@ export class PageCollectionWrapper implements IAiVisible {
     private wrap(page: PageModel | null | undefined): PageWrapper | undefined {
         if (!page) return undefined;
         return new PageWrapper(page.id, this.releaseList, undefined, this.callContext);
+    }
+
+    /** What every opener returns: the wrapper of the page, never the internal model. */
+    private async opened(opening: Promise<PageModel | undefined>): Promise<PageWrapper | undefined> {
+        return this.wrap(await opening);
     }
 
     /** A per-call context never replaces the origin this collection was minted with. */
@@ -288,8 +299,8 @@ export class PageCollectionWrapper implements IAiVisible {
         return this.pages.lifecycle.closePage(pageId as string);
     }
 
-    openFileWithDialog(): Promise<void> {
-        return this.pages.openFileWithDialog();
+    openFileWithDialog(): Promise<PageWrapper | undefined> {
+        return this.opened(this.pages.openFileWithDialog());
     }
 
     navigatePageTo(
@@ -319,6 +330,8 @@ export class PageCollectionWrapper implements IAiVisible {
         title: string,
         content?: string,
     ): PageWrapper {
+        assertValueType("title", title, "string", true);
+        assertValueType("content", content, "string", true);
         const page = this.pages.lifecycle.addEditorPage(
             editor, language, title, content, undefined, { sourceSession: this.sourceRequest },
         );
@@ -341,28 +354,28 @@ export class PageCollectionWrapper implements IAiVisible {
     openDiff(params: {
         firstPath: string;
         secondPath: string;
-    }): Promise<void> {
-        return this.pages.lifecycle.openDiff(params, { sourceSession: this.sourceRequest });
+    }): Promise<PageWrapper | undefined> {
+        return this.opened(this.pages.lifecycle.openDiff(params, { sourceSession: this.sourceRequest }));
     }
 
-    showAboutPage(): Promise<void> {
-        return this.pages.standalonePages.show("about-page").then((): undefined => undefined);
+    showAboutPage(): Promise<PageWrapper | undefined> {
+        return this.opened(this.pages.standalonePages.show("about-page"));
     }
 
-    showSettingsPage(): Promise<void> {
-        return this.pages.standalonePages.show("settings-page").then((): undefined => undefined);
+    showSettingsPage(): Promise<PageWrapper | undefined> {
+        return this.opened(this.pages.standalonePages.show("settings-page"));
     }
 
-    showMcpInspectorPage(options?: { url?: string; name?: string; autoConnect?: boolean }): Promise<void> {
-        return this.pages.showMcpInspectorPage(options);
+    showMcpInspectorPage(options?: { url?: string; name?: string; autoConnect?: boolean }): Promise<PageWrapper | undefined> {
+        return this.opened(this.pages.showMcpInspectorPage(options));
     }
 
-    showMnemeConfigPage(): Promise<void> {
-        return this.pages.standalonePages.show("mneme-config-page").then((): undefined => undefined);
+    showMnemeConfigPage(): Promise<PageWrapper | undefined> {
+        return this.opened(this.pages.standalonePages.show("mneme-config-page"));
     }
 
-    showToolsHubPage(options?: { tab?: HubTabInput }): Promise<void> {
-        return this.pages.standalonePages.show("tools-hub-page", options).then((): undefined => undefined);
+    showToolsHubPage(options?: { tab?: HubTabInput }): Promise<PageWrapper | undefined> {
+        return this.opened(this.pages.standalonePages.show("tools-hub-page", options));
     }
 
     showBrowserPage(options?: {
@@ -370,10 +383,8 @@ export class PageCollectionWrapper implements IAiVisible {
         incognito?: boolean;
         tor?: boolean;
         url?: string;
-    }): Promise<void> {
-        // Internal showBrowserPage returns the PageModel; the script-facing API
-        // stays void — scripts must not receive internal model instances.
-        return this.pages.showBrowserPage({ ...options, openedByAgent: this.openedByAgent }).then((): void => undefined);
+    }): Promise<PageWrapper | undefined> {
+        return this.opened(this.pages.showBrowserPage({ ...options, openedByAgent: this.openedByAgent }));
     }
 
     openUrlInBrowserTab(
@@ -395,7 +406,7 @@ export class PageCollectionWrapper implements IAiVisible {
         return this.pages.openUrlInBrowserTab(href, internalOptions);
     }
 
-    async openUrl(url: string, options?: { editor?: string }): Promise<void> {
+    async openUrl(url: string, options?: { editor?: string }): Promise<PageWrapper | undefined> {
         const href = validatePipelineOpenInput(url);
         if (options !== undefined && (typeof options !== "object" || options === null || Array.isArray(options))) {
             throw new TypeError("pages.openUrl options must be an object with an optional string editor.");
@@ -404,11 +415,7 @@ export class PageCollectionWrapper implements IAiVisible {
             throw new TypeError("pages.openUrl options.editor must be a string when provided.");
         }
 
-        const { app } = await import("../../api/app");
-        await app.openRawLink(href, {
-            ...(options?.editor !== undefined ? { editor: options.editor } : {}),
-            sourceSession: this.sourceRequest,
-        });
+        return this.opened(this.pages.openHref(href, { editor: options?.editor, sourceSession: this.sourceRequest }));
     }
 
     // ── Navigation ────────────────────────────────────────────────────

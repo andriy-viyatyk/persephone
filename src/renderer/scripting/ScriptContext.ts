@@ -3,6 +3,7 @@ import type { ScriptOrigin } from "./script-origin";
 import { isAgentCaller } from "./script-origin";
 import type { AgentTipCollector } from "./ai-vision/agent-tip-collector";
 import type { PageDialogScope } from "../automation/page-dialog-scope";
+import type { ModelReads } from "./ai-vision/model-reads";
 import type { EditorModelInstance as EditorModel } from "../editors/base";
 import { ScriptUi } from "./script-ui";
 import { createScriptConsole } from "./script-console";
@@ -35,6 +36,7 @@ export interface ScriptContextOptions {
     libraryPath?: string;
     tipCollector?: AgentTipCollector;
     pageDialogs?: PageDialogScope;
+    modelReads?: ModelReads;
     /** The target page when it has no editor. */
     pageId?: string;
 }
@@ -78,7 +80,7 @@ export class ScriptContext {
         // Agent runs (MCP script.execute, `call`) mark browser pages they open as "opened by agent".
         // A board's script.execute logs the neutral header: the page title may be a private page's.
         const isMcp = isAgentCaller(origin);
-        const callContext: IScriptCallContext = { origin, tipCollector: options.tipCollector, pageDialogs: options.pageDialogs };
+        const callContext: IScriptCallContext = { origin, tipCollector: options.tipCollector, pageDialogs: options.pageDialogs, modelReads: options.modelReads };
         this.page = page?.page
             ? new PageWrapper(page.page.id, this.releaseList, this.outputFlags, callContext,
                 page.isMain ? undefined : page.id)

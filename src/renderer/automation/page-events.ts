@@ -9,7 +9,7 @@ import {
     type PageEventsSnapshot,
 } from "../../ipc/browser-ipc";
 import { buildSnapshot, detectOverlay, type SnapshotOptions as SnapshotBuildOptions } from "./snapshot";
-import { ipcErrorMessage } from "../../shared/utils";
+import { invokeUnwrapped } from "./CdpSession";
 import type { IAutomationTarget } from "./types";
 
 
@@ -52,13 +52,8 @@ export async function withAutomationActivity<T>(
     operation: () => Promise<T>,
 ): Promise<T> {
     const key = target.cdp(tabId).registrationKey;
-    try {
-        await ipcRenderer.invoke(BrowserChannel.automationBegin, key);
-    } catch (error: unknown) {
-        // The pending-dialog preflight rejects here; hand the agent its message without
-        // Electron's "Error invoking remote method '…': Error: " framing.
-        throw new Error(ipcErrorMessage(error), { cause: error });
-    }
+    // The pending-dialog preflight rejects here, with its message free of the IPC framing.
+    await invokeUnwrapped(BrowserChannel.automationBegin, key);
     try {
         return await operation();
     } finally {

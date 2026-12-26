@@ -3,7 +3,8 @@ import type { ScriptOrigin } from "../script-origin";
 import "./namespaces";
 import { DialogsNode } from "./dialogs";
 import { MenusNode } from "./menus";
-import { eventLog } from "./event-log";
+import { eventLog, isEventFor } from "./event-log";
+import type { ModelReads } from "./model-reads";
 import { isAgentCaller } from "../script-origin";
 import { EventsNode } from "./namespaces/events";
 import { toolsNode } from "./namespaces/tools";
@@ -14,6 +15,7 @@ import { codedError } from "../../../shared/coded-error";
 import { DEFAULT_PENDING_AFTER_MS } from "../../../shared/automation-timeouts";
 import { payloadOf, pendingCalls, settleCall } from "./pending-calls";
 import { PageDialogScope } from "../../automation/page-dialog-scope";
+import { callUiView } from "./call-ui-view";
 import type { PendingPayload } from "./pending-calls";
 import { pages } from "../../api/pages";
 
@@ -54,6 +56,8 @@ export interface IAiCallContext {
     readonly tipCollector?: AgentTipCollector;
     /** Collects the browser tabs the run drives, so their dialogs end its wait. Only agent `call`s have one. */
     readonly pageDialogs?: PageDialogScope;
+    /** The page models the caller knows; events about other page models are not for it. Only agent `call`s have one. */
+    readonly modelReads?: ModelReads;
     /** When a call of this request answers "pending"; absent (app.call, boards) means the default. */
     readonly pendingAfterMs?: number;
     /** Filled by script.result with another call's stored answer; only `aiCall` provides it. */
@@ -137,7 +141,7 @@ execute waits at most 25 s. A long run, or one blocked on a dialog, returns
 { pending: true, runId, pendingReason } (a dialog adds attention); answer the dialog, then call
 script.result(runId), which also waits at most 25 s. Any other call that runs too long or is blocked by a
 dialog answers pending with a runId too: read it with script.result(runId), never repeat the call. Results are
-kept five minutes after the call ends (at most 32), only in the window that ran it. Long text is cut at call's
+kept five minutes after the call ends (at most 32; toast answers are counted apart), only in the window that ran it. Long text is cut at call's
 maxLength (20,000); a cut script result carries runId, so read the rest with script.result(runId) and a larger
 maxLength instead of running the script again.
 io.registerProvider(type, factory) and io.registerScheme(scheme, hooks) last until the renderer
@@ -189,8 +193,10 @@ export class AiRoot implements IAiVisible {
     private readonly eventsNode = new EventsNode(
         eventLog,
         () => this.options.callContext?.eventCursor ?? 0,
+        (entry) => isEventFor(entry, this.options.callContext?.modelReads),
     );
     private readonly scriptNode: ScriptNode;
+    private callUi?: AppWrapper["ui"];
     get pages(): PageCollectionWrapper {
         return this.app.pages.withCallContext(this.options.callContext);
     }
@@ -218,7 +224,11 @@ export class AiRoot implements IAiVisible {
     get themes() { return this.app.themes; }
     get languages() { return this.app.languages; }
     get fs() { return this.app.fs; }
-    get ui() { return this.app.ui; }
+    get ui() {
+        // Only `aiCall` provides `delivery`: an agent's own call, not app.call, a script or a board.
+        if (!this.options.callContext?.delivery) return this.app.ui;
+        return this.callUi ??= callUiView(this.app.ui);
+    }
     get dialogs(): DialogsNode { return this.dialogsNode; }
     get menus(): MenusNode { return this.menusNode; }
     get events(): EventsNode { return this.eventsNode; }
@@ -260,7 +270,10 @@ export class AiRoot implements IAiVisible {
         const active = this.page;
         if (active) {
             const restricted = active.aiVision.restricted?.();
-            children.push({ segment: ".page", kind: "Page", summary: active.sessionRefused ? "active work page: \"Private page\"" : `active work page: "${active.title}" (${active.editor.id})`, ...(restricted ? { restricted } : {}) });
+            const address = active.listAddress;
+            const summary = active.sessionRefused ? "active work page: \"Private page\""
+                : `active work page: ${JSON.stringify(active.title)} (${active.editor.id})${address ? ` address=${address}` : ""}`;
+            children.push({ segment: ".page", kind: "Page", summary, ...(restricted ? { restricted } : {}) });
         }
         if (this.clipboardEnabled()) {
             children.push({ segment: ".clipboard", kind: "ClipboardHistory", summary: "stored clipboard history" });
@@ -290,14 +303,15 @@ class ScriptNode implements IAiVisible {
         // A board's script stays a board's: its pages are not marked "opened by agent" (script-origin.ts).
         const origin = this.callContext?.origin === "board" ? "board" : "agent";
         const pageDialogs = (this.callContext?.origin ?? "agent") === "agent" ? new PageDialogScope() : undefined;
+        const modelReads = this.callContext?.modelReads;
         const { raced, work } = await pendingCalls.race(() => settleCall(async () => ({
             kind: "script",
             result: await scriptRunner.runWithCapture(code, editor, language,
-                { tipCollector, pageDialogs, origin, pageId: editor ? undefined : pageId }),
+                { tipCollector, pageDialogs, modelReads, origin, pageId: editor ? undefined : pageId }),
         })), this.waitMs, pageDialogs);
         if (raced.kind === "settled") return this.deliver(payloadOf(raced.outcome));
         tipCollector?.discard();
-        const runId = pendingCalls.keep("script", work, pageDialogs);
+        const runId = pendingCalls.keep("script", work, { pageDialogs, modelReads });
         return raced.kind === "dialog"
             ? pendingScriptResult(runId, "dialog", raced.attention, raced.fromPage)
             : pendingScriptResult(runId, "running");
@@ -310,6 +324,8 @@ class ScriptNode implements IAiVisible {
         }
         const waitMs = Math.min(this.waitMs, Math.max(0, options?.timeoutMs ?? this.waitMs));
         const { raced } = await pendingCalls.race(() => entry.outcome, waitMs, entry.pageDialogs);
+        // What the run has read so far is known to the one who reads its result.
+        if (entry.modelReads) this.callContext?.modelReads?.merge(entry.modelReads);
         if (raced.kind === "settled") return this.deliver(payloadOf(raced.outcome), runId);
         return raced.kind === "dialog"
             ? pendingScriptResult(runId, "dialog", raced.attention, raced.fromPage)

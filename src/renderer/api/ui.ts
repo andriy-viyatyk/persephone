@@ -22,6 +22,7 @@ import { showInputDialog } from "./dialogs/InputDialog";
 import { showPasswordDialog } from "./dialogs/PasswordDialog";
 import { showTextDialog } from "./dialogs/TextDialog";
 import { isHiddenFromAgents, type DialogRaiser } from "./dialogs/agent-visibility";
+import { assertValueType } from "../../shared/value-type";
 
 export function listAlerts(): IAlert[] {
     const all = alertsBarModel.state.get().alerts;
@@ -54,6 +55,19 @@ export function closeAllAlerts(type?: NotificationType): number {
     const alerts = alertsBarModel.state.get().alerts.filter((alert) => type === undefined || alert.type === type);
     alerts.forEach((alert) => alert.onClose());
     return alerts.length;
+}
+
+/** A toast on screen: its `ui.alerts` key, and the answer that arrives when it closes. */
+export function raiseNotification(
+    message: string,
+    type?: NotificationType,
+    options?: INotifyOptions,
+    raiser?: DialogRaiser,
+): { key: number; closed: Promise<string | undefined> } {
+    const { key, closed } = alertsBarModel.raiseAlert(
+        message, type ?? "info", options?.persistent === true, isHiddenFromAgents(raiser),
+    );
+    return { key, closed: closed as Promise<string | undefined> };
 }
 
 const alerts: IAlerts = {
@@ -136,9 +150,7 @@ class UserInterface implements IUserInterface {
         options?: INotifyOptions,
         raiser?: DialogRaiser,
     ): Promise<string | undefined> {
-        return alertsBarModel.addAlert(
-            message, type ?? "info", options?.persistent === true, isHiddenFromAgents(raiser),
-        ) as Promise<string | undefined>;
+        return raiseNotification(message, type, options, raiser).closed;
     }
 
     async textDialog(options: ITextDialogOptions, raiser?: DialogRaiser): Promise<ITextDialogResult | null> {
@@ -153,7 +165,16 @@ class UserInterface implements IUserInterface {
 
     async createProgress(label?: string): Promise<import("../uikit/Progress/progressModel").ProgressHandle> {
         const { createProgress } = await import("../uikit/Progress/progressModel");
-        return createProgress(label ?? "Processing...");
+        const handle = createProgress(label ?? "Processing...");
+        // Checked here: the uikit model may not import the owner of value types.
+        return {
+            get label() { return handle.label; },
+            set label(value: string) {
+                assertValueType("label", value, "string");
+                handle.label = value;
+            },
+            show: <T>(promise: Promise<T>) => handle.show(promise),
+        };
     }
 
     notifyProgress(label: string, timeout?: number): void {

@@ -1,3 +1,5 @@
+import { isPathIdentifier } from "../shared/ai-vision-path.js";
+
 export interface CallOptions { timeout?: number; maxLength?: number; dialog?: boolean; allowNavigation?: boolean; }
 export interface HandleMetadata { pageId?: string; }
 type Call = (path?: string, args?: unknown, options?: CallOptions) => Promise<unknown>;
@@ -85,7 +87,7 @@ function createNode(call: Call, beforeCall: (path: string, args?: unknown) => vo
             beforeCall(apiPath, args);
             const last = segments[segments.length - 1];
             if (!last) throw new Error("The app root is not callable; await ctx.app to read its summary.");
-            if (last.key === "$help" || last.key === "$describe" || last.mode === "index" || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(last.key)) {
+            if (last.key === "$help" || last.key === "$describe" || last.mode === "index" || !isPathIdentifier(last.key)) {
                 const error = new Error(last.key === "$help" || last.key === "$describe"
                     ? `Terminal ${last.key} cannot be called; await it as a value or use ctx.call(path).`
                     : `Indexed or non-identifier member ${JSON.stringify(last.key)} cannot be called through the app stand-in; use ctx.call(path, args).`);
@@ -112,13 +114,13 @@ function encodePath(segments: PathSegment[]): string {
         if ((key.startsWith("$help") || key.startsWith("$describe")) && key !== "$help" && key !== "$describe") {
             throw new Error(`Member ${JSON.stringify(key)} is reserved by the call grammar; use ctx.call(path) when the grammar permits it.`);
         }
-        if (index === 0 && !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) && key !== "$help" && key !== "$describe") throw new Error(`Root member ${JSON.stringify(key)} cannot be represented by the call grammar; use ctx.call(path) when the grammar permits it.`);
+        if (index === 0 && !isPathIdentifier(key) && key !== "$help" && key !== "$describe") throw new Error(`Root member ${JSON.stringify(key)} cannot be represented by the call grammar; use ctx.call(path) when the grammar permits it.`);
         if (key === "then") throw new Error('The "then" member is consumed by JavaScript Promise handling; use ctx.call(path) to access it.');
         // The root segment is a bare name; later member segments take a leading dot.
         const dot = index === 0 ? "" : ".";
         if (key === "$help" || key === "$describe") return `${dot}${key}`;
         if (mode === "index") return `[${key}]`;
-        if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key)) return `${dot}${key}`;
+        if (isPathIdentifier(key)) return `${dot}${key}`;
         return `[${JSON.stringify(key)}]`;
     }).join("");
 }

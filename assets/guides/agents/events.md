@@ -75,5 +75,7 @@ Session unlocked; main.session.locked is false, desktopVisible still depends on 
 The mode placeholder is replaced with the value captured when the transition is published.
 
 When an event says that a shape changed, read the named `pages["<id>"].editor.app` path again
-before using that model. A guide-button event tells you which control the user skipped or advanced.
+before using that model. `shape-changed` and `board-reloaded` reach your replies and `events.wait()` only for a page
+whose `editor.app` your session has read; `events.recent()` and `events.since()` keep all events.
+A guide-button event tells you which control the user skipped or advanced.
 Dialog events do not include passwords, input text, or other dialog values.

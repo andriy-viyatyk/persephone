@@ -42,12 +42,14 @@ const defaultAlertsBarState = {
 type AlertsBarState = typeof defaultAlertsBarState;
 
 class AlertsBarModel extends TModel<AlertsBarState> {
-    addAlert = (message: string, type: TMessageType, persistent = false, hiddenFromAgents = false) => {
-        return new Promise((resolve) => {
+    /** Puts a toast on screen. `key` names it (`ui.alerts`); `closed` settles with what closed it. */
+    raiseAlert = (message: string, type: TMessageType, persistent = false, hiddenFromAgents = false) => {
+        const key = getAlertId();
+        const closed = new Promise<unknown>((resolve) => {
             const alertData: AlertData = {
                 message,
                 type,
-                key: getAlertId(),
+                key,
                 createdAt: Date.now(),
                 ...(persistent ? { persistent: true } : {}),
                 ...(hiddenFromAgents ? { hiddenFromAgents: true } : {}),
@@ -78,7 +80,11 @@ class AlertsBarModel extends TModel<AlertsBarState> {
                 console.error(message);
             }
         });
+        return { key, closed };
     };
+
+    addAlert = (message: string, type: TMessageType, persistent = false, hiddenFromAgents = false) =>
+        this.raiseAlert(message, type, persistent, hiddenFromAgents).closed;
 
     alertTop = (alert: AlertData) => this.stackTop(visibleAlerts(this.state.get().alerts).indexOf(alert));
 

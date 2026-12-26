@@ -331,6 +331,9 @@ The event feed reports these event kinds:
 | `alert-raised` | An error or warning toast appeared. |
 | `guide-button` | The user pressed a button in a guided overlay. |
 
+Replies and `events.wait()` give `shape-changed` and `board-reloaded` only to a session that has read that page's
+`editor.app`; `events.recent()` lists all.
+
 ## Checklist
 
 1. The object has an `aiVision` descriptor with `kind`, `summary`, `members`, and `summarize`.

@@ -73,24 +73,31 @@ export abstract class EditorFacadeBase<TEditor extends EditorModelInstance> {
     }
 
     protected describeEditor(description: EditorFacadeDescription): IAiVisionDescriptor {
-        const members = description.members.map(toAgentMember);
-        if (description.identitySummaries) {
-            members.splice(identityPosition(description, members), 0,
-                { name: "id", kind: "property", summary: description.identitySummaries.id },
-                { name: "name", kind: "property", summary: description.identitySummaries.name });
-        }
-        const set = this.elementSet();
-        const descriptor: IAiVisionDescriptor = {
-            kind: description.kind,
-            summary: description.summary,
-            members: set ? [...members, ...set.members] : members,
-            ...(set ? { elements: set.declarations } : {}),
-            ...(description.provide ? { provide: description.provide } : {}),
-            help: withEditorGuideHelp(this.id, description.help),
-            ...(description.summarize ? { summarize: description.summarize } : {}),
-            ...(description.restricted ? { restricted: description.restricted } : {}),
-            ...(description.suggest ? { suggest: description.suggest } : {}),
-        };
-        return descriptor;
+        return assembleEditorDescriptor(this.id, description, this.elementSet());
     }
+}
+
+/** A facade's descriptor from its description; without a facade instance it holds the static part only. */
+export function assembleEditorDescriptor(
+    editorId: string,
+    description: EditorFacadeDescription,
+    set?: ElementSet,
+): IAiVisionDescriptor {
+    const members = description.members.map(toAgentMember);
+    if (description.identitySummaries) {
+        members.splice(identityPosition(description, members), 0,
+            { name: "id", kind: "property", summary: description.identitySummaries.id },
+            { name: "name", kind: "property", summary: description.identitySummaries.name });
+    }
+    return {
+        kind: description.kind,
+        summary: description.summary,
+        members: set ? [...members, ...set.members] : members,
+        ...(set ? { elements: set.declarations } : {}),
+        ...(description.provide ? { provide: description.provide } : {}),
+        help: withEditorGuideHelp(editorId, description.help),
+        ...(description.summarize ? { summarize: description.summarize } : {}),
+        ...(description.restricted ? { restricted: description.restricted } : {}),
+        ...(description.suggest ? { suggest: description.suggest } : {}),
+    };
 }

@@ -11,6 +11,7 @@
   <script>
     let version = 1;
     let getterReads = 0;
+    let grown = 0;
     const remote = {
       get version() { return version; },
       describe() {
@@ -21,6 +22,7 @@
             summary: "A small page-published fixture model.",
             members: [
               { name: "greeting", kind: "method", signature: "greeting()", summary: "Return a fixture greeting." },
+              ...Array.from({ length: grown }, (_, index) => ({ name: `extra${index + 1}`, kind: "property", summary: "Added by __grow()." })),
             ],
           },
         };
@@ -43,6 +45,7 @@
     }));
     window.__fixtureGetterReads = () => getterReads;
     window.__aiVision = remote;
+    window.__grow = () => { grown += 1; remote.refresh(); return grown; };
 
     void document.modelContext.registerTool({
       name: "search-products",

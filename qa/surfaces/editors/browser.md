@@ -178,7 +178,7 @@ URL.
 
 **Overview route:** `PASS | PARTIAL | FAIL` — `overview → <paths in call order>`; wrong paths: `none` or `<every incorrect path, in order>`.
 
-**Verify:** The first lands in `md-view` — the content pipeline chose the editor. The second lands in
+**Verify:** The first call returns the page summary and lands in `md-view` — the content pipeline chose the editor. The second lands in
 a browser tab. Each member's `$help` names the other in one line, because this is the only choice an
 agent can get wrong here.
 

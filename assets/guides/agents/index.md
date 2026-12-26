@@ -71,7 +71,7 @@ guide to read for which task. It is intentionally short — read it once per ses
 | Run code, use `app.*`, touch files | `script.execute` | `script.$help` and `persephone://guides/scripting` |
 | Open a web page or search query | `pages.openUrlInBrowserTab(url, options)` → returns `pageId` | `pages.$help` and `persephone://guides/browser` |
 | Write and triage repeatable web-app checks | `.test.mjs` with `test()` and `ctx.openBrowser()` | [Web-app regression tests](./web-app-tests/index.md) |
-| Open a URL naming a file | `pages.openUrl(url, options)` | `pages.$help` and `persephone://guides/browser` |
+| Open a URL naming a file | `pages.openUrl(url, options)` → page summary | `pages.$help` and `persephone://guides/browser` |
 | Build a reusable model for a web page with no `.app` model | `siteExtensions.create` → `app.fs.write` → `siteExtensions.reload` | [Site extensions](./site-extensions.md) / `guides.agents["site-extensions"]` / `persephone://guides/site-extensions` |
 | Attach a temporary test script to one browser page | `pages[id].editor.attachTestExtension(...)` | [Temporary site extensions](./temporary-site-extensions.md) / `guides.agents["temporary-site-extensions"]` |
 | Drive a web page / board / the app UI | `pages[i].editor` / `window.screen` | node `$help` and `persephone://guides/browser` |
@@ -106,7 +106,7 @@ Read next: [WebMCP tools on browser pages](./ai-vision-webmcp.md).
 ## Three habits that prevent most failures
 
 1. **Target explicitly.** Capture `pageId` from `pages.openUrlInBrowserTab` or a page summary returned by
-   `pages.addEditorPage` / `pages.openFile` (read its `id`); `boards.openBoard` resolves to no value, so
+   `pages.addEditorPage`, `pages.openFile`, `pages.openUrl` or `pages.showBrowserPage` (read its `id`); `boards.openBoard` resolves to no value, so
    inspect `pages` to find the opened board page. Pass the id to later calls. "Active page" defaults are
    convenient but shift when the user — or another agent in the same session — switches tabs.
 2. **Verify, don't assume.** After creating content, check `pages[i].content` for raw text,

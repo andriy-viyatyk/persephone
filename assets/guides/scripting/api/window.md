@@ -145,8 +145,9 @@ Omit the `mouseUp()` target to release at the last pointer position, and omit th
 to scroll there. Unlike browser and board pages, `window.screen` does not force CSS `:hover` or
 check whether a left click dispatched a `click` event.
 
-The app-window host follows the browser privacy guard: it cannot automate a user-opened incognito or
-Tor page while that page is active. Agent-opened private pages remain available to that agent.
+For an agent, `window.screen` is refused while a visible page is private to you (your Incognito or Tor
+page, or one opened out of it), or such a page's dialog, menu or notification is on screen. A private
+page that the agent opened is allowed. Your own scripts are not restricted.
 
 ### `window.screen.recording`
 
@@ -169,8 +170,8 @@ await app.fs.copyFile(result.path, "C:/Videos/persephone-demo.mp4");
 Use `cancel()` to discard an unfinished capture. `state` is a read-only snapshot with `status`,
 `elapsedMs`, the active `region`, and the most recent finished result in `last`. `stop()` can retrieve
 that result if the user stopped an agent-started recording. Set `openPlayer: true` to open playback;
-temporary player pages offer **Save as…** and **Discard**. Capture is video-only at 30 fps and refuses
-to run while a user-opened incognito or Tor page is active.
+temporary player pages offer **Save as…** and **Discard**. Capture is video-only at 30 fps. An agent
+cannot record while something private of yours is on screen, as above.
 
 ## Zoom
 

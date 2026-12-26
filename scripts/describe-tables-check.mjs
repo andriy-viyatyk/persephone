@@ -156,6 +156,8 @@ const PAGE_NODE_PATHS = {
 
 const MEMBER_ALLOWLIST = {
     // Add intentional omissions as `"Owner.member": "one-line reason"` entries. A stale entry fails the check.
+    "PageWrapper.listAddress": "host fact for listings (host and path of a readable browser page)",
+    "PageWrapper.toJSON": "how a page prints as a script result",
     "BrowserClipboardFacade.clearClipboardForTestRun": "reached only through the hidden BrowserEditorFacade.clearClipboardForTestRun row; not an agent member of clipboard",
     "BrowserEditorFacade.releaseFromTestRun": "tier open, ungated on purpose: runner cleanup must always work; nothing to undo on a user-opened private page",
     "IBoards.assetsBaseUrl": "descriptor-provided constant (provide in namespaces/boards.ts); not on the runtime IBoards object",

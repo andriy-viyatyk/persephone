@@ -1,4 +1,5 @@
 import { toAgentMember } from "../../../../shared/ai-vision-call-policy";
+import { declareRefusedChild } from "../../../../shared/ai-vision-refused-help";
 import { windowScreenRefusal } from "../../../api/window/window-screen";
 import { AUTOMATION_MEMBER_GROUPS, BROWSER_AUTOMATION_MEMBERS } from "../browser-automation-members";
 import type { IAiMember, IAiVisionDescriptor } from "ai-vision";
@@ -17,12 +18,11 @@ whole app-window accessibility tree: the shell plus the active page's visible co
 - Coordinates (clickAt, dragTo, mouse*, wheel) are CSS pixels of the app window's renderer viewport.
 - No navigation, browser tabs, dialog policy, fullPage screenshot or network history; hover does not
   force CSS :hover. consoleMessages and pageErrors read Persephone's renderer records.
-- Refused while a visible page is private, or a private page's dialog, menu or toast is on screen.`;
+- Refused while a visible page is private to the user (their Incognito or Tor page, or one opened out of it), or
+  such a page's dialog, menu or toast is on screen. A private page you opened is allowed.`;
 
-/**
- * The app-window boundary is stricter than the adjacent browser-page boundary: see windowScreenRefusal
- * (api/window/window-screen.ts), which this descriptor's `restricted` and the agent screen's access hook share.
- */
+// The window follows the access rule of the pages that it shows: see windowScreenRefusal (api/window/window-screen.ts),
+// which this descriptor's `restricted` and the agent screen's access hook share.
 const recordingMembers: readonly IAiMember[] = [
     { name: "start", kind: "method", signature: "start({ region: 'window' | 'page' | 'editor', openPlayer?, hideStatusChrome? }) -> null", summary: "Start recording at once." },
     { name: "pause", kind: "method", signature: "pause()", summary: "Pause the recording." },
@@ -32,6 +32,9 @@ const recordingMembers: readonly IAiMember[] = [
     { name: "state", kind: "property", summary: "Status, elapsed time, region and latest result." },
 ];
 const recordingHelp = `Video only. The file stays in a temporary recordings folder for seven days: copy the returned path elsewhere to keep it. No player opens unless openPlayer: true; closing that player without Save as… deletes the file. hideStatusChrome: true hides the recording controls and the MCP indicator until stop, cancel or an error. A recording the user stopped is still returned by the next stop() until another recording starts. When writing fails the recording stops itself, the file is kept, and the result has \`warning\`.`;
+
+// Video recording has no page data of its own, so it is explained also while the window is refused.
+declareRefusedChild("WindowScreen.recording", () => describeWindowRecording(undefined));
 
 export function describeWindowScreen(_instance: unknown): IAiVisionDescriptor {
     const instance = _instance as IWindowScreen;

@@ -60,7 +60,8 @@ await capability.speak("Hello");
 ```
 
 The MCP call tree exposes each capability provider as `capabilities["<id>"]`, with declared
-methods and a `providers` collection:
+methods and a `providers` collection. A provider pinned from that collection has the methods only,
+no `providers` of its own:
 
 ```text
 call capabilities["speech.synthesize"].speak("Hello")

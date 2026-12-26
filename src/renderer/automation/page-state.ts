@@ -20,6 +20,8 @@ export interface ScreenshotOptions {
     timeout?: number;
     /** Facade supplied to enforce host-specific capture behavior. */
     host?: "browser" | "board" | "app";
+    /** Throws to refuse a capture that is a clip of the app window; asked together with `assertCanCapture`. */
+    captureAccess?: () => void;
     returnUndefinedIfUnavailable?: boolean;
 }
 export interface ViewportOptions { tabId?: string; width: number; height: number; deviceScaleFactor?: number }
@@ -34,8 +36,13 @@ export async function takeScreenshot(
     tabId?: string,
     options: ScreenshotOptions = {},
 ): Promise<ScreenshotResult | undefined> {
-    // Refused before anything is read, and checked again before the capture: the user can leave the page meanwhile.
-    target.assertCanCapture?.();
+    // Refused before anything is read, and checked again before the capture: meanwhile the user can leave the page,
+    // or put something private over it.
+    const assertCapture = (): void => {
+        options.captureAccess?.();
+        target.assertCanCapture?.();
+    };
+    assertCapture();
     // Errors of finding the element are the caller's answer, not an unavailable capture.
     let locating = false;
     try {
@@ -77,7 +84,7 @@ export async function takeScreenshot(
             });
             locating = false;
         }
-        target.assertCanCapture?.();
+        assertCapture();
         const { data } = await answerFromDrawnPage(cdp.send("Page.captureScreenshot", params),
             clampAutomationTimeout("wait", options.timeout ?? AUTOMATION_TIMEOUTS.wait.defaultMs), "the screenshot");
         if (!data) return undefined;

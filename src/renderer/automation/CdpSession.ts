@@ -124,7 +124,7 @@ export class CdpSession {
 }
 
 /** `ipcRenderer.invoke`, rethrowing without Electron's "Error invoking remote method '…': Error: " framing. */
-async function invokeUnwrapped<T>(channel: string, ...args: unknown[]): Promise<T> {
+export async function invokeUnwrapped<T>(channel: string, ...args: unknown[]): Promise<T> {
     try {
         return await ipcRenderer.invoke(channel, ...args);
     } catch (error: unknown) {

@@ -17,6 +17,8 @@ Script execution, script wrappers and facades, `call` nodes and the script type 
 | Renderer dialog AiVision adapters (safe fields, button actions, cancellation, password privacy) | `/src/renderer/scripting/ai-vision/dialogs/` |
 | Trust-dialog agent guidance (permission lines and when an agent may accept a board it is building) | `/src/renderer/scripting/ai-vision/dialogs/trust-board.ts` |
 | Renderer AiVision event log: a 200-entry ring per window with producers for navigation, activation, dialogs and alerts | `/src/renderer/scripting/ai-vision/event-log.ts` |
+| Which page models a call knows, so `shape-changed` / `board-reloaded` reach only their readers (`ModelReads`) | `/src/renderer/scripting/ai-vision/model-reads.ts` |
+| Help below a refused node (`resolveHelpAlways`, `declareRefusedChild`), renderer and main | `/src/shared/ai-vision-refused-help.ts` |
 | Renderer popup-menu AiVision adapter (`menus[0]`, nested item paths, click/close) | `/src/renderer/scripting/ai-vision/menus/` |
 | Agent board API method nodes (including board service request, start and stop operations) | `/src/renderer/scripting/ai-vision/namespaces/boards.ts` |
 | Toolset and site-extension catalog call-tree descriptors | `/src/renderer/scripting/ai-vision/namespaces/catalog.ts`, `/src/renderer/scripting/ai-vision/namespaces/site-extensions.ts` |
@@ -30,6 +32,7 @@ Script execution, script wrappers and facades, `call` nodes and the script type 
 | Curated element visibility and named highlight protocol | `/src/renderer/scripting/ai-vision/namespaces/ui.ts` |
 | Renderer AiVision page-activation observer (mount-scoped page-model subscription and `page-activated` producer) | `/src/renderer/scripting/ai-vision/page-activation.ts` |
 | Renderer AiVision page-attention state (agent-addressed page tracking, closed-page pruning, and synchronous activation suppression) | `/src/renderer/scripting/ai-vision/page-attention.ts` |
+| Short address (host and path, no query or fragment) of a browser page in the `pages` list and the root overview | `/src/renderer/scripting/ai-vision/page-address.ts` |
 | Page compare-mode AiVision node (active pairs, enter/exit actions, and page-scoped compare controls) | `/src/renderer/scripting/ai-vision/page-compare.ts` |
 | Page editor-switches AiVision node (current editor, toolbar-identical options, verified switching, and switch control elements) | `/src/renderer/scripting/ai-vision/page-editor-switches.ts` |
 | Sidebar panels AiVision node `page.panels`: live panels, bare ids, width, Explorer expand and collapse | `/src/renderer/scripting/ai-vision/page-panels.ts` |
@@ -37,6 +40,7 @@ Script execution, script wrappers and facades, `call` nodes and the script type 
 | Real `elements` / `highlight` members: the helpers and the page-node base | `/src/renderer/scripting/ai-vision/element-highlights.ts`, `/src/renderer/scripting/api-wrapper/ElementEditorFacade.ts` |
 | Who may use a private page: the one rule behind `Page.restricted()` and the members a script reads directly | `/src/renderer/scripting/page-caller-access.ts` |
 | Pending `call` results (run ids, result/dialog/time race, expiry, `script.result`) | `/src/renderer/scripting/ai-vision/pending-calls.ts` |
+| The agent's `call` view of `ui`: `notify` answers when the toast is on screen, the user's answer is kept for `script.result` | `/src/renderer/scripting/ai-vision/call-ui-view.ts` |
 | Unknown option names of an agent's `call` (the table by member path, the near-name rule, the warning text) | `/src/renderer/scripting/ai-vision/call-options.ts` |
 | Remote `.app` call timeout and agent-visible timeout errors shared by the browser and board facades | `/src/renderer/scripting/ai-vision/remote-app-call.ts` |
 | Agent `app.window` view (guarded `screen` for agent callers) | `/src/renderer/scripting/api-wrapper/AgentWindowView.ts` |
@@ -58,7 +62,7 @@ Script execution, script wrappers and facades, `call` nodes and the script type 
 | Mneme configuration facade (connection, roots, model, reindex state and model-backed actions) | `/src/renderer/scripting/api-wrapper/MnemeConfigEditorFacade.ts` |
 | Mneme root facade (root/search/filter state, result snapshots and search actions) | `/src/renderer/scripting/api-wrapper/MnemeRootEditorFacade.ts` |
 | Script-facing page collection wrapper (tab-ordered page projection and folder/workspace-aware page summaries) | `/src/renderer/scripting/api-wrapper/PageCollectionWrapper.ts` |
-| Script-facing page wrapper and current-editor facade factory (`workspaceFolder`, read-only facade union with `GenericEditorFacade` fallback) | `/src/renderer/scripting/api-wrapper/PageWrapper.ts`, `/src/renderer/scripting/api-wrapper/GenericEditorFacade.ts` |
+| Script-facing page wrapper and editor facade factory (`workspaceFolder`, `listAddress`, `toJSON` summary, `GenericEditorFacade` fallback) | `/src/renderer/scripting/api-wrapper/PageWrapper.ts`, `/src/renderer/scripting/api-wrapper/GenericEditorFacade.ts` |
 | Toolset editor facade (registered toolset identity/validation state and open/refresh actions) | `/src/renderer/scripting/api-wrapper/ToolsetEditorFacade.ts` |
 | Tools & Editors hub facade (active tab state and tab selection) | `/src/renderer/scripting/api-wrapper/ToolsHubEditorFacade.ts` |
 | Video/audio editor facade (model state, live media state, model-owned play/pause/seek and source actions) | `/src/renderer/scripting/api-wrapper/VideoEditorFacade.ts` |
