@@ -2,6 +2,7 @@
  * Help below a refused node. The library refuses every step from a `restricted` node, `$help` and `$describe` included.
  * A path that only asks for help is answered here from the static part of the descriptors (kind, summary, members,
  * groups, help): no member of the refused node is read, so nothing of a private page is said and nothing is created.
+ * The same answer serves a node that only exists to be read (`declareHelpOnlyNode`).
  */
 import {
     formatPath,
@@ -24,6 +25,26 @@ const refusedChildren = new Map<string, RefusedChild>();
 /** Declared by the owner of a node member (`"Kind.member"`): what may be said of it while its parent is refused. */
 export function declareRefusedChild(key: `${string}.${string}`, child: RefusedChild): void {
     refusedChildren.set(key, child);
+}
+
+/** A node that only ever exists to be read: its `restricted` text is `reason`. */
+export interface HelpOnlyNode {
+    reason: string;
+    /** The path where its methods are really called. */
+    callAt: string;
+    /** The whole static descriptor, hidden rows included (`$describe` of the node drops them). */
+    describe(): IAiVisionDescriptor;
+}
+
+const helpOnlyNodes = new Map<string, HelpOnlyNode>();
+
+/** Declared by the owner of the descriptor, under its kind. */
+export function declareHelpOnlyNode(kind: string, node: HelpOnlyNode): void {
+    helpOnlyNodes.set(kind, node);
+}
+
+export function helpOnlyNode(kind: string): HelpOnlyNode | undefined {
+    return helpOnlyNodes.get(kind);
 }
 
 /** True for a path that only asks for help: it ends in `$help` or `$describe` and calls nothing. */
@@ -51,7 +72,11 @@ export async function resolveHelpAlways(
     const described = await resolve({ path: `${refused.resolvedUpTo}.$describe`, maxLength: Number.MAX_SAFE_INTEGER });
     const node = described.result as IAiDescription | undefined;
     if (!node?.members) return refused;
-    const { root, standInPath } = buildStandIn(node, parsePath(path), parsePath(refused.resolvedUpTo).length, String(refused.error));
+    const reason = String(refused.error);
+    // Another refusal of a node of the same kind (a private page) is not the help-only one.
+    const declared = helpOnlyNodes.get(node.kind);
+    const { root, standInPath } = buildStandIn(node, parsePath(path), parsePath(refused.resolvedUpTo).length, reason,
+        declared?.reason === reason ? declared : undefined);
     return { ...await resolveCall(root, { ...request, path: standInPath }), path };
 }
 
@@ -70,10 +95,10 @@ function standIn(descriptor: IAiVisionDescriptor, values: Record<string, unknown
 }
 
 /** A chain of objects along the path that ends at the last thing that may be explained. */
-function buildStandIn(node: IAiDescription, steps: PathSegment[], refusedAt: number, reason: string) {
+function buildStandIn(node: IAiDescription, steps: PathSegment[], refusedAt: number, reason: string, helpOnly?: HelpOnlyNode) {
     const about = steps[steps.length - 1];
     const rest = steps.slice(refusedAt, -1);
-    const note = `Refused now: ${reason}`;
+    const note = helpOnly ? reason : `Refused now: ${reason}`;
     const withNote = (help: string | undefined) => [note, help].filter(Boolean).join("\n\n");
     const nodeAnswer = (leaf: StaticNode) => standIn({
         ...leaf,
@@ -81,7 +106,9 @@ function buildStandIn(node: IAiDescription, steps: PathSegment[], refusedAt: num
         restricted: () => reason, // read by `$describe` only: nothing steps from this object
     });
 
-    let leaf = staticPart(node);
+    let leaf = staticPart(helpOnly?.describe() ?? node);
+    /** The path of the refused node, as the answer spells it. */
+    let reachedAt = steps.slice(0, refusedAt);
     let listed = node.children;
     let depth = 0;
     let answer: object | undefined;
@@ -117,9 +144,11 @@ function buildStandIn(node: IAiDescription, steps: PathSegment[], refusedAt: num
             { ...leaf, members: leaf.members.map((candidate) => candidate === member ? { ...member, help: withNote(member.help) } : candidate) },
             { [name]: value });
         named = 1;
+        // A member of a help-only node is named where it can be called. An unknown name keeps the asked path.
+        if (helpOnly) reachedAt = parsePath(helpOnly.callAt);
     }
 
-    const before = steps.slice(0, refusedAt + depth);
+    const before = [...reachedAt, ...steps.slice(refusedAt, refusedAt + depth)];
     let root: object = answer ?? nodeAnswer(leaf);
     for (let at = before.length - 1; at >= 0; at -= 1) {
         const step = before[at];
@@ -128,5 +157,5 @@ function buildStandIn(node: IAiDescription, steps: PathSegment[], refusedAt: num
             ? standIn({ kind: "Path", summary: "", members: [{ name: step.name, kind: "property", summary: "" }] }, { [step.name]: next })
             : standIn({ kind: "Path", summary: "", members: [], index: () => next });
     }
-    return { root, standInPath: formatPath([...steps.slice(0, before.length + named), about]) };
+    return { root, standInPath: formatPath([...before, ...rest.slice(depth, depth + named), about]) };
 }

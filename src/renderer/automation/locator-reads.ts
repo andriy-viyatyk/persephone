@@ -43,7 +43,7 @@ function operationBody(operation: ScalarOperation): string {
     if (operation === "isVisible") return `${VISIBLE_FN} return visible(el);`;
     if (operation === "isEnabled") return `${STATE_FN} return enabledState(el);`;
     if (operation === "isChecked") return `${STATE_FN} return checkedState(el);`;
-    if (operation === "innerText") return "if (!(el instanceof HTMLElement)) throw new Error('innerText is only supported for HTML elements.'); return el.innerText;";
+    if (operation === "innerText") return "if (!(el instanceof HTMLElement)) throw new Error('innerText is only supported for HTML elements; read others with evaluate(), or getText() on a browser page.'); return el.innerText;";
     return `${VISIBLE_FN} ${FRAME_PLACE_SOURCE} const rect = el.getBoundingClientRect(); if (!visible(el) || !rect.width || !rect.height) return null; return { x: rect.left, y: rect.top, width: rect.width, height: rect.height, depth, view };`;
 }
 

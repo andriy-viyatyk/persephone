@@ -133,7 +133,7 @@ click. This check does not apply to `window.screen`. A click is treated as deliv
 closes during its release, such as when a click closes an owned popup.
 
 `waitFor()` accepts one selector, text, disappearing text, or time condition. Browser pages also
-provide `waitForSelector()`, `waitForNavigation()`, `waitForURL()`, and `navigateAndWait()` for
+provide `waitForNavigation()`, `waitForURL()`, and `navigateAndWait()` for
 navigation lifecycle and URL waits. `waitForResponse()` is available on all three surfaces; arm it
 before the action that sends the request. A string is the exact URL, a glob or a `/path`
 ([rule](../../agents/browser-waits.md)); a `RegExp` also works. It resolves when response headers arrive, or when the body finishes if

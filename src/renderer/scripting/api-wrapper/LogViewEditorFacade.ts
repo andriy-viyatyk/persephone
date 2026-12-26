@@ -39,7 +39,7 @@ Types: log.log, log.text, log.info, log.warn, log.error, log.success; output.tex
 An output.grid's content is always a STRING: a JSON array by default, or CSV text with contentType: "csv" beside it — without it CSV text is parsed as JSON and rejected.
 Exact entry shapes and examples: guides["formats/ui-push"].`,
     },
-    { name: "dialogResult", kind: "method", signature: "dialogResult(id): ILogDialogResult | undefined", summary: "Poll a question's answer by its dialog id." },
+    { name: "dialogResult", kind: "method", signature: "dialogResult(id)", summary: "Poll a question's answer by its dialog id: { id, status, entry? }." },
     { name: "clear", kind: "method", signature: "clear()", summary: "Remove all entries.", caution: "deletes all entries" },
     { name: "toggleTimestamps", kind: "method", signature: "toggleTimestamps()", summary: "Toggle timestamps.", caution: "persists a setting" },
 ];

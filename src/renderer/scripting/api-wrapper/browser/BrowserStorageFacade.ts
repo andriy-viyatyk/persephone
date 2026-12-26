@@ -1,6 +1,7 @@
 import type { BrowserEditor } from "../../../editors/browser/BrowserEditor";
 import type { IAiVisionDescriptor, IAiVisible } from "ai-vision";
 import { callSensitivePolicy } from "../../../../shared/ai-vision-call-policy";
+import { declareRefusedChild } from "../../../../shared/ai-vision-refused-help";
 import { browserTierTable, toBrowserAgentMember, type IBrowserAiMember } from "./browser-member-tier";
 
 export type StorageArea = "local" | "session";
@@ -12,11 +13,15 @@ const MEMBERS = [
 const TIERS = browserTierTable("BrowserStorageFacade", MEMBERS);
 type StorageMemberName = (typeof MEMBERS)[number]["name"];
 
+const DESCRIPTION = { kind: "BrowserStorage", summary: "The page's local and session storage.", help: "Acts on the current document only, like evaluate(); no test power needed." };
+// Readable while the page is refused, and below editors["browser-view"].
+declareRefusedChild("BrowserEditor.storage", () => ({ ...DESCRIPTION, members: MEMBERS.map(toBrowserAgentMember) }));
+
 export class BrowserStorageFacade implements IAiVisible {
     constructor(private readonly model: BrowserEditor) {}
 
     get aiVision(): IAiVisionDescriptor {
-        return { kind: "BrowserStorage", summary: "The page's local and session storage.", help: "Acts on the current document only, like evaluate(); no test power needed.", members: MEMBERS.map(toBrowserAgentMember), summarize: () => ({ kind: "BrowserStorage" }) };
+        return { ...DESCRIPTION, members: MEMBERS.map(toBrowserAgentMember), summarize: () => ({ kind: DESCRIPTION.kind }) };
     }
 
     async clear(options: { prefix?: string; area?: StorageArea } = {}): Promise<void> {

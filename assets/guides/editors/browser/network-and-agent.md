@@ -108,7 +108,8 @@ It can dismiss it; only you can answer a dialog.
 
 After narrowing `pages[i].editor.id` to `browser-view`, the `BrowserEditor` facade exposes browser
 tabs and the automation surface: snapshots, clicks, typing, key presses, evaluation, waiting,
-screenshots, network requests, and tab selection. The verified chrome elements include `url-input`,
+screenshots, network requests, and tab selection. Before a page is open, an agent can read the
+facade's members at `editors["browser-view"].$help`. The verified chrome elements include `url-input`,
 `url-navigate`, `url-bookmark-toggle`, `toolbar-back`, `toolbar-forward`, `toolbar-reload`,
 `toolbar-home`, `toolbar-translate`, `toolbar-page-zoom`, `toolbar-bookmarks`, `toolbar-tor-info`, `toolbar-downloads`, `toolbar-more`,
 `toolbar-site-actions` (when the active page has published actions), `toolbar-devtools`, `toolbar-close`, `tabs-panel-host`, `popup-blocked-bar`, and, on a proxied page,

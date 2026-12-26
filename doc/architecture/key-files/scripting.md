@@ -12,15 +12,17 @@ Script execution, script wrappers and facades, `call` nodes and the script type 
 | Renderer alert watcher (mount-time subscription that forwards each new error/warning toast into the AiVision event log) | `/src/renderer/scripting/ai-vision/alert-watch.ts` |
 | Renderer MCP call attention (blocking surfaces and inline Log View dialog notices) | `/src/renderer/scripting/ai-vision/attention.ts` |
 | Shared browser-like AiVision members (common automation descriptor for browser, board, and app-window hosts) | `/src/renderer/scripting/ai-vision/browser-automation-members.ts` |
+| Member groups of a descriptor table (rows in the order of the group list; a row without a known group fails at module load) | `/src/renderer/scripting/ai-vision/member-groups.ts` |
 | Programmatic call result-size policy (unbounded defaults for `app.call()` and board `persephone.call()`; explicit bounds remain honored) | `/src/shared/ai-vision-call-limits.ts` |
 | Page content-pipe AiVision status node (`stages` and `summary`) | `/src/renderer/scripting/ai-vision/content-pipe.ts` |
 | Renderer dialog AiVision adapters (safe fields, button actions, cancellation, password privacy) | `/src/renderer/scripting/ai-vision/dialogs/` |
 | Trust-dialog agent guidance (permission lines and when an agent may accept a board it is building) | `/src/renderer/scripting/ai-vision/dialogs/trust-board.ts` |
 | Renderer AiVision event log: a 200-entry ring per window with producers for navigation, activation, dialogs and alerts | `/src/renderer/scripting/ai-vision/event-log.ts` |
 | Which page models a call knows, so `shape-changed` / `board-reloaded` reach only their readers (`ModelReads`) | `/src/renderer/scripting/ai-vision/model-reads.ts` |
-| Help below a refused node (`resolveHelpAlways`, `declareRefusedChild`), renderer and main | `/src/shared/ai-vision-refused-help.ts` |
+| Help below a refused or help-only node (`resolveHelpAlways`, `declareRefusedChild`, `declareHelpOnlyNode`), renderer and main | `/src/shared/ai-vision-refused-help.ts` |
 | Renderer popup-menu AiVision adapter (`menus[0]`, nested item paths, click/close) | `/src/renderer/scripting/ai-vision/menus/` |
 | Agent board API method nodes (including board service request, start and stop operations) | `/src/renderer/scripting/ai-vision/namespaces/boards.ts` |
+| Editor-registry call-tree node (`editors`, `editors["<id>"]`), with the browser page's help before one is open | `/src/renderer/scripting/ai-vision/namespaces/editors.ts` |
 | Toolset and site-extension catalog call-tree descriptors | `/src/renderer/scripting/ai-vision/namespaces/catalog.ts`, `/src/renderer/scripting/ai-vision/namespaces/site-extensions.ts` |
 | Clipboard AiVision namespace (opt-in stored history discovery, paged previews, payload reads, and explicit destructive removal) | `/src/renderer/scripting/ai-vision/namespaces/clipboard.ts` |
 | Renderer AiVision `events` namespace (`recent`, `since`, `count`, and bounded cursor-based `wait`) | `/src/renderer/scripting/ai-vision/namespaces/events.ts` |

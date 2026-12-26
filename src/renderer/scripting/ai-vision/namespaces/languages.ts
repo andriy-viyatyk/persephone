@@ -4,7 +4,7 @@ import type { IAiMember, IAiVisionDescriptor } from "ai-vision";
 const LANGUAGE_MEMBERS: readonly IAiMember[] = [
     { name: "current", kind: "property", summary: "Effective locale and whether it is auto-detected or saved." },
     { name: "list", kind: "method", signature: "list()", summary: "Available packs with translation completeness." },
-    { name: "get", kind: "method", signature: "get(code) | get(code, area, options?)", summary: "Pack metadata and counts, or one page of an area's translated messages.", help: "Only translated messages; each entry's from field is user or built-in, and a user pack wins over a built-in one with the same code." },
+    { name: "get", kind: "method", signature: "get(code) | get(code, area, options?: { offset, limit })", summary: "Pack metadata and counts, or one page of an area's translated messages.", help: "Only translated messages; each entry's from field is user or built-in, and a user pack wins over a built-in one with the same code." },
     { name: "areas", kind: "method", signature: "areas()", summary: "English message areas with entry counts." },
     { name: "english", kind: "method", signature: "english(area, options?: { offset, limit })", summary: "One page of English source messages with placeholders, notes and hashes.", help: "Pages default to 100 entries, at most 200." },
     { name: "missing", kind: "method", signature: "missing(code, area?)", summary: "English keys absent from the effective merged pack." },

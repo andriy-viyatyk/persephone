@@ -37,7 +37,7 @@ frames, not OOPIFs. DevTools detaches CDP, pausing scripts until the next automa
 registrations. `waitForDownload()` is limited to agent-opened or test-adopted pages, waits up to
 595 seconds, and reports the page-supplied filename plus the captured file path and size. Request routes
 are declarative, page-scoped, and limited to test-power pages; the newest matching route wins. Since 1.74.0 the init-script members are test powers too. See
-[Browser automation](../browser.md) for lifecycle details.
+[Browser test tools](../browser-test-tools.md) for lifecycle details.
 The browser editor also exposes `storageState()` and page-scoped `storage.clear()` / `storage.set()`.
 Hidden `adoptForTestRun(runId?)` (answers `"adopted"` or `"waiting-for-user"` while the user decides),
 `releaseFromTestRun()`, and `applyStorageStateForTestRun(state)` members

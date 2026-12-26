@@ -7,7 +7,7 @@ import { childSegment, isPathIdentifier } from "../../../../shared/ai-vision-pat
 
 const CAPABILITIES_MEMBERS: readonly IAiMember[] = [
     { name: "list", kind: "method", signature: "list()", summary: "All registrations (legacy discovery view)." },
-    { name: "handlers", kind: "method", signature: "handlers(id, filter?: { mime })", summary: "Candidates for one capability id (legacy discovery view)." },
+    { name: "handlers", kind: "method", signature: "handlers(id, filter?: { mime, representation })", summary: "Candidates for one capability id (legacy discovery view)." },
 ];
 
 function unwrap<T>(result: import("../../../../ipc/capability-bus-channels").CapabilityClientResult<T>): T {

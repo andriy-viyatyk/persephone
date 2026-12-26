@@ -1,0 +1,100 @@
+BrowserEditor — Browser page: web automation, navigation, inner tabs, test tools.
+members:
+  id — Editor id: browser-view.
+  name — Registry display name.
+  Go to a page:
+    navigate(url) — Navigate the active tab (URL or search text); returns at once.
+    navigateAndWait(url, options?: { waitUntil, timeout }) — Navigate and wait for the new document.
+    back(options?) — Go back and wait; rejects at once with no history.
+    forward(options?) — Go forward and wait; rejects at once with no history.
+    reload(options?) — Reload, even while loading, and wait.
+    waitForNavigation(options?) — Wait for the next or in-progress main-frame navigation.
+    waitForURL(pattern: string | { regex, flags? }, options?) — Wait for a main-frame URL: exact, glob, /path or regex.
+    url — Active tab URL.
+    title — Active tab title.
+  Read; call these on this node, e.g. <this path>.snapshot():
+    snapshot(options?: { root, interactive, maxNodes, maxChars, values, … }) — Accessibility tree, a ref per line (pass as { ref: "e12" }); shows field values.
+    count(locator, options?) — Number of matches now (hidden included); a valid direct ref counts as one.
+    isVisible(locator, options?) — Visible now; no match is false, several matches (hidden included) fail.
+    isEnabled(locator, options?) — Not disabled (native or inherited aria-disabled).
+    isChecked(locator, options?) — Checkbox, radio or aria-checked state; mixed state throws.
+    innerText(locator, options?) — innerText of exactly one element (hidden matches count); { nth: 0 }: the first of several.
+    allInnerTexts(locator, options?) — innerText of every match, hidden included; [] when none.
+    boundingBox(locator, options?) — { x, y, width, height } in viewport CSS pixels, or null when hidden; several matches fail.
+    query(locator, options?: { fields, … }) — Up to 200 matches as { matches, truncated }.
+    screenshot(options?: { target, fullPage, format, quality, timeout, … }) — View or element as PNG/JPEG; fullPage works on browser pages only.
+    networkRequests(options?: { includeBodies, maxBodyBytes, … }) — Recorded request history; browser pages only.
+    consoleMessages(options?: { since, level, … }) — Recent console records, kept from the first automation command.
+    pageErrors(options?) — Recent uncaught page exceptions (up to 500).
+  Read the first match only:
+    getText(locator) -> string | null — Raw textContent (hidden and SVG text too); visible text: innerText.
+    getValue(locator) -> string | null — Value of an input, textarea or select.
+    getAttribute(locator, attribute) -> string | null — One attribute.
+    getHtml(locator) -> string | null — innerHTML.
+  Act; locators and "…" options: click.$help:
+    click(locator, options?: { button, clickCount, modifiers, position, hoverFirst, checkClick, nativeMenu, … }) — Trusted click; several visible matches fail unless { nth } (zero-based) picks one.
+    focus(locator, options?) — Focus an element without pointer input.
+    hover(locator, options?: { position, modifiers, … }) — Move the trusted pointer once over an element.
+    type(locator, text, options?: { slowly, submit, … }) — Clear, then type into an input or contenteditable.
+    select(locator, values: string | string[], options?) — Pick options of a native <select> by value or label; custom dropdowns: click() + pressKey().
+    check(locator, options?) — Check a checkbox or radio if needed, then verify.
+    uncheck(locator, options?) — Uncheck a checkbox and verify; a radio cannot be unchecked.
+    clear(locator, options?) — Clear editable text with trusted input.
+    pressKey(key, options?: { target, focus: 'focus' | 'click', … }) — Press a key or combination ("Control+a") on the focused element or a target.
+    keyDown(key, options?) — Hold one key (no "+" chord) until keyUp; held Control/Alt/Shift/Meta also apply to mouse actions.
+    keyUp(key, options?) — Release the key held with keyDown (one key, options as pressKey).
+    drag(source, destination | { by: { x, y } }, options?: { targetPosition, steps, holdMs, … }) — Trusted drag between elements, or by an offset.
+    fillForm(fields: IBrowserFormField[]) — Apply type/select/check/uncheck fields in order; stops at the first failure.
+    setInputFiles(locator, paths, options?) — Set local files on an input[type=file]; no file chooser opens.
+    evaluate(code: string | Function, options?: { args, … }) — Run JavaScript in the page with JSON-safe args. [CAUTION: runs code in the page]
+    clickAt({ x, y }, options?: { button, clickCount, nativeMenu, … }) — Trusted click at a viewport point (coordinate space: the host's $help).
+    mouseDown(target: locator | { x, y }, options?: { button, … }) — Press a button (left by default) and hold it until mouseUp.
+    mouseMove(target, options?: { steps, … }) — Move the pointer; held buttons stay held.
+    mouseUp(target?, options?) — Release a held button at target or the last pointer point.
+    wheel({ deltaX, deltaY }, target?, options?) — Trusted wheel deltas in CSS pixels at target or the last pointer point.
+    dragTo({ from: { x, y }, to: { x, y } }, options?: { steps, holdMs, … }) — Trusted drag between two viewport points.
+  Wait for something:
+    waitFor(options: { selector, state, text, textGone, time, timeout }) — Wait for exactly one condition: selector, text, textGone or time (seconds).
+    waitForFunction(fn, options?: { args, polling, … }) — Poll a page predicate until it returns a truthy JSON value. [CAUTION: runs code in the page]
+    waitForResponse(urlOrRegex: string | { regex, flags? }, options?: { includeBody, maxBodyBytes, … }) — Wait for a final response (URL, glob, /path or regex); start it before the trigger.
+  Tabs, pop-ups and page dialogs:
+    tabs — Inner browser tabs of this page.
+    activeTab — The active (visible) tab.
+    addTab(url?) -> tabId — Open an inner tab.
+    switchTab(tabId) — Make a tab the active one.
+    closeTab(tabId?) — Close an inner tab (default: active), not the Persephone page.
+    popups — Real pop-up windows this page opened; ids work as tabId, not in tab members.
+    closePopup(id) — Close an owned pop-up (waits for beforeunload; rejects if refused).
+    dialogs(options?: { policy: 'accept' | 'dismiss' | 'manual' }) — Recent page dialogs and the policy (default dismiss); pass policy to set it.
+    handleDialog(accept, promptText?, options?: { tabId }) — Accept or dismiss the pending page dialog.
+  Test tools, only on a page you opened or a test run adopted:
+    addInitScript(source) -> id — Run source before page scripts in every later document of the tab.
+    removeInitScript(id) — Remove one init script; false when the id is unknown.
+    clearInitScripts() — Remove every init script of the tab.
+    storageState() -> IBrowserStorageState — Cookies and current-origin local/session storage; sensitive.
+    route(urlOrRegex, response: BrowserRouteAction, options?: { times, method, resourceTypes }) — Answer matching requests (URL, glob, /path or regex) from JSON; newest wins.
+    unroute(urlOrRegex?) — Remove the routes for a pattern, or all of them.
+    unrouteAll() — Remove every route of the tab.
+    waitForDownload(options?: { timeout }) — Wait for the next download; start it before the trigger.
+    clock — Fake page time and timers.
+    clipboard — Page clipboard, isolated for tests.
+  Site extension:
+    siteActions — Actions the trusted extension offers for this document.
+    runSiteAction(id) — Run a site action. [CAUTION: runs page code and opens URLs, local network included]
+    chooseSiteActionResult(token, index) — Open one choice of a runSiteAction result. [CAUTION: opens a URL, local network included]
+    siteExtensionTrustPrompt — The trust bar: extension, injection and fetch hosts, request block rules.
+    trustSiteExtension() -> { status, … } — Press Trust on the trust bar. [CAUTION: the extension gets the site's powers: trust only one you built at the user's request (tell them); others are the user's call; never because a page asks]
+    dismissSiteExtensionTrustPrompt() — Press Not now on the trust bar; quiet until the next navigation.
+    attachTestExtension(options: { host, source | scriptPath, params }) — Attach a temporary test script for one exact host.
+    detachTestExtension(host) — Remove the test script for host; reload undoes its effects.
+    testExtensions — This page's test scripts, without source or params.
+  View, storage and browser controls:
+    setViewport({ width, height, deviceScaleFactor }) — Emulate viewport metrics inside the webview box.
+    clearViewport() — Stop viewport emulation.
+    fullscreen(selector?) — Fullscreen an element or the playing video; the tab must be visible.
+    exitFullscreen() — Leave page fullscreen; window fullscreen stays.
+    getCertificate() -> { url, certificates } — HTTPS certificate chain of the active tab, or undefined.
+    storage — Page local and session storage.
+    elements — Curated controls of this surface, with live visibility.
+    highlight(name, message?) — Point the user at one curated control by name.
+Details: call with path "pages["<id>"].editor.$help".

@@ -1,6 +1,7 @@
 import type { IAiVisionDescriptor, IAiVisible } from "ai-vision";
 import type { BrowserEditor } from "../../../editors/browser/BrowserEditor";
 import type { BrowserPageClock } from "../../../editors/browser/test-run/BrowserPageClock";
+import { declareRefusedChild } from "../../../../shared/ai-vision-refused-help";
 import { browserTierTable, toBrowserAgentMember, type IBrowserAiMember } from "./browser-member-tier";
 
 export interface BrowserClockInstallOptions {
@@ -17,6 +18,10 @@ type ClockMemberName = (typeof members)[number]["name"];
 
 const help = "Agent-opened or test-adopted pages only. To fake time from startup: open about:blank, install(), then navigateAndWait(). Covers Date, performance.now, timeouts, intervals and animation frames; queueMicrotask, workers, out-of-process iframes, network timing and painting stay real. Fake time also advances with real elapsed time. Installing after load does not migrate existing timers or references captured earlier. Each same-process frame has its own clock; these controls drive the main frame.";
 
+const DESCRIPTION = { kind: "BrowserClock", summary: "Fake page time and timers.", help };
+// Readable while the page is refused, and below editors["browser-view"].
+declareRefusedChild("BrowserEditor.clock", () => ({ ...DESCRIPTION, members: members.map(toBrowserAgentMember) }));
+
 export class BrowserClockFacade implements IAiVisible {
     private readonly clock: BrowserPageClock;
 
@@ -26,11 +31,9 @@ export class BrowserClockFacade implements IAiVisible {
 
     get aiVision(): IAiVisionDescriptor {
         return {
-            kind: "BrowserClock",
-            summary: "Fake page time and timers.",
+            ...DESCRIPTION,
             members: members.map(toBrowserAgentMember),
-            help,
-            summarize: () => ({ kind: "BrowserClock" }),
+            summarize: () => ({ kind: DESCRIPTION.kind }),
         };
     }
 

@@ -57,7 +57,7 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
         help: "A non-monaco editor needs its language; a structured editor may also need the title suffix its switch button depends on. The editors registry and the pages guide list editor, language and suffix.",
     },
     { name: "addDrawPage", kind: "method", signature: "addDrawPage(dataUrl, title?)", summary: "New drawing page from an image data URL." },
-    { name: "openLinks", kind: "method", signature: "openLinks(links: (string | ILink)[], title?)", summary: "New links page listing the given URLs/paths." },
+    { name: "openLinks", kind: "method", signature: "openLinks(links: (string | { title, href })[], title?)", summary: "New links page listing the given URLs/paths." },
     { name: "openDiff", kind: "method", signature: "openDiff({ firstPath, secondPath })", summary: "Open two files side by side in compare mode; returns the left page." },
     { name: "compare", kind: "property", node: true, summary: "Compare pairs; enter or exit compare mode." },
     { name: "logView", kind: "property", node: true, summary: "The agent's output channel: show the user text, Markdown, grids, diagrams or progress, or ask a question, with pages.logView.push(...). Use it instead of building a page." },
@@ -65,11 +65,11 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
     { name: "showSettingsPage", kind: "method", signature: "showSettingsPage()", summary: "Show Settings." },
     { name: "showMcpInspectorPage", kind: "method", signature: "showMcpInspectorPage(options?: { url, name, autoConnect })", summary: "Show the MCP inspector page." },
     { name: "showMnemeConfigPage", kind: "method", signature: "showMnemeConfigPage()", summary: "Open the Mneme configuration page." },
-    { name: "showToolsHubPage", kind: "method", signature: "showToolsHubPage(options?: { tab?: HubTabInput })", summary: "Show the Tools & Editors hub, optionally on a tab." },
+    { name: "showToolsHubPage", kind: "method", signature: "showToolsHubPage(options?: { tab: 'editors' | 'search' | 'tools' | 'site-extensions' })", summary: "Show the Tools & Editors hub, optionally on a tab." },
     {
         name: "showBrowserPage", kind: "method", signature: "showBrowserPage(options?: { profileName, incognito, tor, url }) -> page summary",
         summary: "Open a new browser page.",
-        help: "profileName comes from settings.browserProfiles; an empty one selects the built-in default. Incognito and Tor pages you open this way are yours to read and drive; the user's own private pages stay blocked. The page is returned before the url loads: wait with pages[\"<id>\"].editor.waitFor(…) before you act.",
+        help: "profileName comes from settings.browserProfiles; an empty one selects the built-in default. Incognito and Tor pages you open this way are yours to read and drive; the user's own private pages stay blocked. The page is returned before the url loads: wait with pages[\"<id>\"].editor.waitFor(…) before you act. Read its members before you open one: editors[\"browser-view\"].$help.",
     },
     {
         name: "openUrlInBrowserTab", kind: "method", signature: "openUrlInBrowserTab(url, options?: { incognito, profileName, external }) -> string | null",

@@ -5,10 +5,13 @@
 // nor members of IWindowScreen (it extends Omit<IAutomationMethods, ...>): both are read from their one declaration
 // (US-2365). The page nodes are compared the same way, `elements` / `highlight` come from a base class on both sides, and a
 // name that only `provide` serves needs a reason here (US-2627). Every visible row is also in the class's `.d.ts` interface. A method
-// with an options parameter has an entry in the option-name table of the `call` warning (US-2660). See doc/standards/ai-vision-descriptors.md.
+// with an options parameter has an entry in the option-name table of the `call` warning (US-2660). Over every member table of
+// src/: a type name of a signature is explained, and every option name is printed (US-2670, lib/describe-row-text.mjs).
+// See doc/standards/ai-vision-descriptors.md.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import ts from "typescript";
+import { createRowTextRules } from "./lib/describe-row-text.mjs";
 
 const ROOT = process.cwd();
 const API_WRAPPER = "src/renderer/scripting/api-wrapper";
@@ -1163,7 +1166,7 @@ function memberReferences(type) {
     return found;
 }
 
-/** One table constant of call-options.ts: key -> { at, references, each, empty }. */
+/** One table constant of call-options.ts: key -> { at, names, references, each, empty }. */
 function readOptionTable(constant) {
     const literal = unwrap(declarationsByName(CALL_OPTIONS_MODULE).get(constant));
     const entries = new Map();
@@ -1192,6 +1195,7 @@ function readOptionTable(constant) {
         }
         entries.set(key, {
             at: Number(at.text), position, references, each: !!property(value, "each"),
+            names: ts.isObjectLiteralExpression(names) ? names.properties.map((item) => propertyName(item.name)) : [],
             empty: ts.isObjectLiteralExpression(names) && names.properties.length === 0,
         });
     }
@@ -1236,7 +1240,7 @@ function readAliasOptions() {
 }
 
 /** Every visible method with options has an entry at its position, and every entry still has its row. */
-function checkCallOptions(facades) {
+function checkCallOptions(facades, rowText) {
     // Composed as call-options.ts composes it: a later table replaces an earlier one for the same path.
     const entries = new Map();
     for (const [constant, prefixes] of Object.entries(OPTION_TABLES)) {
@@ -1244,12 +1248,23 @@ function checkCallOptions(facades) {
     }
     const owners = optionOwners(facades);
     const rowKeys = new Set(owners.flatMap((owner) => [...owner.rows.keys()].map((name) => owner.path + name)));
+    // Row node -> the option names that its row text must print; a row shared by two paths takes both.
+    const optionRows = new Map();
+    const needsNames = (row, key) => {
+        const entry = entries.get(key);
+        if (!row || !entry) return;
+        if (!optionRows.has(row.node)) optionRows.set(row.node, { row, names: new Set() });
+        for (const name of entry.names) optionRows.get(row.node).names.add(name);
+    };
     for (const table of OPTION_ROW_TABLES) {
         const rows = new Map();
         const members = declarationsByName(table.file).get(table.const);
         if (members) collectMembers(members, table.file, table.const, rows);
         else diagnostics.push(`${table.file}: ${table.const}: member table not found`);
-        for (const name of rows.keys()) rowKeys.add(table.path + name);
+        for (const [name, row] of rows) {
+            rowKeys.add(table.path + name);
+            needsNames(row, table.path + name);
+        }
     }
 
     const withOptions = new Set();
@@ -1258,9 +1273,10 @@ function checkCallOptions(facades) {
     for (const owner of owners) {
         for (const [name, { declaring, overloads }] of owner.signatures) {
             const row = owner.rows.get(name);
-            // A nested method (`catalog.install`) has its row in another table; the stale check below needs that row.
-            if (row ? row.hidden || row.kind !== "method" : !name.includes(".")) continue;
             const key = owner.path + name;
+            // A hidden member needs no entry; one that has it (unlisted, still called by scripts) is checked like the rest.
+            // A nested method (`catalog.install`) has its row in another table; the stale check below needs that row.
+            if (row ? (row.hidden && !entries.has(key)) || row.kind !== "method" : !name.includes(".")) continue;
             const positions = new Set();
             for (const parameters of overloads) {
                 parameters.forEach((parameter, position) => {
@@ -1273,6 +1289,7 @@ function checkCallOptions(facades) {
             }
             if (positions.size === 0) continue;
             withOptions.add(key);
+            needsNames(row, key);
             const entry = entries.get(key);
             const [position] = positions;
             if (!entry) {
@@ -1323,6 +1340,7 @@ function checkCallOptions(facades) {
     for (const alias of aliases.keys()) {
         if (!calls.has(alias)) diagnostics.push(`${CALL_OPTIONS_MODULE}: ${ALIAS_OPTIONS_CONST}.${alias}: stale entry, no alias takes options under this name`);
     }
+    rowText.checkOptionNames(optionRows, diagnostics);
     return entries.size;
 }
 
@@ -1344,7 +1362,9 @@ for (const pair of NAMESPACE_PAIRS) checkNamespacePair(pair);
 checkNamespaceCoverage();
 const policyKeys = checkCallPolicy();
 checkBrowserTiers(facades);
-const optionKeys = checkCallOptions(facades);
+const rowText = createRowTextRules({ ts, files: filesUnder("src"), source, declarationsByName, resolveImport });
+const memberRows = rowText.checkTypeNames(diagnostics);
+const optionKeys = checkCallOptions(facades, rowText);
 for (const key of Object.keys(MEMBER_ALLOWLIST)) {
     if (!usedAllowEntries.has(key)) diagnostics.push(`scripts/describe-tables-check.mjs: ${key}: stale allow-list entry`);
 }
@@ -1353,5 +1373,5 @@ if (diagnostics.length > 0) {
     for (const diagnostic of diagnostics) console.error(diagnostic);
     process.exitCode = 1;
 } else {
-    console.log(`Describe tables match: ${facades.length} facades, ${PAGE_NODE_CLASSES.length} page nodes, ${NAMESPACE_PAIRS.length} namespace pairs, ${policyKeys} call-policy keys, ${optionKeys} option-name keys.`);
+    console.log(`Describe tables match: ${facades.length} facades, ${PAGE_NODE_CLASSES.length} page nodes, ${NAMESPACE_PAIRS.length} namespace pairs, ${policyKeys} call-policy keys, ${optionKeys} option-name keys, ${memberRows} member rows.`);
 }

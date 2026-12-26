@@ -8,7 +8,7 @@ const CATALOG_MEMBERS: readonly IAiMember[] = [
 
 const SITE_EXTENSION_CATALOG_MEMBERS: readonly IAiMember[] = [
     ...CATALOG_MEMBERS,
-    { name: "install", kind: "method", signature: "install(id, options?)", summary: "Install and trust a site extension after confirmation.", help: "The user must confirm the selected source and release. Installation grants exactly the displayed host, fetch-host, and request-rule permissions." },
+    { name: "install", kind: "method", signature: "install(id, options?: { sourceKey, version })", summary: "Install and trust a site extension after confirmation.", help: "The user must confirm the selected source and release. Installation grants exactly the displayed host, fetch-host, and request-rule permissions." },
     { name: "update", kind: "method", signature: "update(id)", summary: "Update an installed catalog extension after confirmation.", help: "The user must confirm. Changed permissions remain untrusted and the browser asks again." },
     { name: "review", kind: "method", signature: "review(id, sourceKey)", summary: "Review local extension files for a catalog publish without changing anything.", help: "Returns the current file and directory selection with default exclusions. It does not publish or write files." },
     { name: "publish", kind: "method", signature: "publish(id)", summary: "Open the confirmed publish dialog for a local extension.", help: "The user selects the catalog source, reviews files, and confirms the version and publish. The result resolves after the dialog closes." },
@@ -17,7 +17,7 @@ const SITE_EXTENSION_CATALOG_MEMBERS: readonly IAiMember[] = [
 
 const TOOLSET_CATALOG_MEMBERS: readonly IAiMember[] = [
     ...CATALOG_MEMBERS,
-    { name: "install", kind: "method", signature: "install(id, options?)", summary: "Install and register a toolset after confirmation.", help: "The user must confirm the source, version, tools, and environment variable names. Confirmation authorizes those tools to run.", caution: "runs user-selected scripts" },
+    { name: "install", kind: "method", signature: "install(id, options?: { sourceKey, version })", summary: "Install and register a toolset after confirmation.", help: "The user must confirm the source, version, tools, and environment variable names. Confirmation authorizes those tools to run.", caution: "runs user-selected scripts" },
     { name: "update", kind: "method", signature: "update(id)", summary: "Update an installed catalog toolset after confirmation.", help: "The user must confirm. New tools and environment variable names are listed before the update." },
     { name: "uninstall", kind: "method", signature: "uninstall(id)", summary: "Remove an installed catalog toolset after confirmation.", help: "The user must confirm. An installed toolset's folder is deleted permanently, with its .env. A folder published from this computer stays and only the registration goes; the result then has folderKept: true.", caution: "may permanently delete the toolset folder and local .env" },
     { name: "review", kind: "method", signature: "review(id, sourceKey)", summary: "Review local toolset files for a catalog publish without changing anything.", help: "Returns the current file and directory selection. .env files are always rejected, including nested files and tracked files." },

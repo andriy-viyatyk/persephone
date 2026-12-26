@@ -1,10 +1,6 @@
 // Help below a node that the main process refuses (the renderer's refused nodes: window-screen.test.mjs).
 import { test } from "../../../lib/context.mjs";
-
-async function reply(ctx, path, args) {
-    const result = await ctx._getClient().rawCall(path, args, { maxLength: 100000 });
-    return { text: result.content.map((block) => block.text ?? "").join("\n"), isError: Boolean(result.isError) };
-}
+import { reply } from "../../helpers/mcp-reply.mjs";
 
 export default [
     test("refused help: main scripts that are switched off", async (ctx) => {

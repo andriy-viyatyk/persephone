@@ -111,6 +111,9 @@ export default [
             const editor = await ask(`${page}.editor.$help`);
             ctx.expect(editor).toContain(REFUSED);
             ctx.expect(editor).toContain("snapshot(");
+            // The static rows are listed in the same groups as the rows of an open page.
+            ctx.expect(editor).toContain("Go to a page:");
+            ctx.expect(editor).toContain("Test tools, only on a page you opened");
             ctx.expect(/^\s*app(\s|$)/m.test(editor)).toBe(false);
             for (const path of [
                 `${page}.editor.$describe`, `${page}["editor"].$help`, `${page}.editor.snapshot.$help`,
@@ -118,7 +121,7 @@ export default [
                 `${page}.editor["url"].$describe`, `${page}.data.x.$help`, `${page}.grouped.$help`,
                 `${page}.grouped.editor.$help`, `${page}.content.$help`, `pages.activePage.editor.$help`,
                 "page.editor.$describe", `windows[0].${page}.editor.$help`, `${page}["grouped"]["editor"].url.$help`,
-                `${page}.editor.elements.$help`, `${page}.editor.highlight.$help`, `${page}.editor.storage.items.$help`,
+                `${page}.editor.elements.$help`, `${page}.editor.highlight.$help`, `${page}.editor.storage.set.$help`,
                 `${page}.tab.$help`, `${page}.editorSwitches.$help`, `${page}.panels.explorer.$help`,
                 `${page}.runScript.$help`, `${page}.title.$describe`, `${page}.editor.goto.$help`,
             ]) {
@@ -129,7 +132,8 @@ export default [
             }
 
             // Unknown names, `app` included (the static rows have no model): the library's own error.
-            for (const path of [`${page}.editor.snapshop.$help`, `${page}.editor.app.$help`, `${page}.editor.app.x.$describe`]) {
+            for (const path of [`${page}.editor.snapshop.$help`, `${page}.editor.app.$help`, `${page}.editor.app.x.$describe`,
+                `${page}.editor.storage.items.$help`]) {
                 const unknown = await reply(ctx, path);
                 said.push(unknown.text);
                 ctx.expect({ path, isError: unknown.isError }).toEqual({ path, isError: true });

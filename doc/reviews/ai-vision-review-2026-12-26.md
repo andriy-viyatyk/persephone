@@ -1,6 +1,6 @@
 # Review of the live ai-vision model, 2026-12-26
 
-> **Status:** accepted on 2026-12-26. The work is split into the four epics of section 8; H1 and S4 wait for a decision about the `ai-vision` library.
+> **Status:** accepted on 2026-12-26; the four epics of section 8 are done. H1 and S4 wait for a decision about the `ai-vision` library.
 >
 > **Reviewed:** installed Persephone 5.0.26, through the MCP `call` tool and over HTTP (`127.0.0.1:7865/mcp`), as an agent uses it.
 > Source references are to branch `upcoming-v5.0.27` at `c421bc91b`.
@@ -136,18 +136,20 @@ The rules in [ai-vision-descriptors.md](../standards/ai-vision-descriptors.md) w
 
 | # | Finding | Suggested change |
 |---|---|---|
-| D1 | Some signatures name a type that no help text explains: `HubTabInput` (`showToolsHubPage`), `NotificationType` (`ui.notify`). Their `$help` only repeats the line. | Print the allowed values. Let `describe-tables-check.mjs` fail on a type name that neither the signature nor the help explains. |
-| D2 | `navigateAndWait.$help` and `waitForURL.$help` add nothing. The `waitUntil` values are only in the `BrowserEditor` body. | Put the options in the member's own help. |
+| D1 | Some signatures name a type that no help text explains: `HubTabInput` (`showToolsHubPage`), `NotificationType` (`ui.notify`). Their `$help` only repeats the line. | Print the allowed values. Let `describe-tables-check.mjs` fail on a type name that neither the signature nor the help explains. **Fixed (EPIC-292).** |
+| D2 | `navigateAndWait.$help` and `waitForURL.$help` add nothing. The `waitUntil` values are only in the `BrowserEditor` body. | Put the options in the member's own help. **Fixed (EPIC-292).** |
 | D3 | Some calls use a different pattern form: `waitForResponse` and `waitForURL` take an exact URL, `route` takes a glob. | One rule for all three, or name the form in each member line. **Fixed (EPIC-290).** |
 | D4 | The page field `routed` is not in the field list of `pages.$help`. | Document or remove it. **Fixed (EPIC-291).** |
-| D5 | The guide `agents/browser` starts with cinema mode and TV fullscreen. The first snapshot example comes after them. | Move video to its own page. Start with: open, snapshot, act, wait. |
-| D6 | No `BrowserEditor` help exists until a browser page is open, so an agent cannot plan before it opens one. | Let help be read by kind, for example `editors["browser-view"].$help`. |
+| D5 | The guide `agents/browser` starts with cinema mode and TV fullscreen. The first snapshot example comes after them. | Move video to its own page. Start with: open, snapshot, act, wait. **Fixed (EPIC-292).** |
+| D6 | No `BrowserEditor` help exists until a browser page is open, so an agent cannot plan before it opens one. | Let help be read by kind, for example `editors["browser-view"].$help`. **Fixed (EPIC-292).** |
 
 ## 6. Structure
 
 **The top level is good.** The seven areas in the overview are easy to follow, and `pages[i].editor` is a clear centre. I would not move any root member.
 
 ### S1. Group the members of `BrowserEditor`
+
+**Fixed (EPIC-292),** with nine groups.
 
 It is the largest kind (about 11,200 characters of members and body). The shared automation methods have a title; everything after them is one flat list
 in no visible order: `id` and `name` stand between `unrouteAll` and `waitForDownload`, and `url`, `navigate` and `tabs` come after the site
@@ -163,6 +165,8 @@ extension and test members. Proposed order, using the existing `IAiMember.group`
 Groups change no path, so existing scripts keep working.
 
 ### S2. Hide the duplicates
+
+**Fixed (EPIC-292).** `getText` and `innerText` are both listed: measured, they do not do the same work.
 
 Several members do the same work: `waitForSelector` and `waitFor`; `wait` and `waitFor({ time })`; `exists` and `count`; `getText` and `innerText`.
 Keep them callable but unlisted, as the Playwright aliases (`fill`, `press`, `goto`) already are. Note that `getText` takes the first match
@@ -214,7 +218,7 @@ Four epics, one after another. A wrong success is worse than an error, so it com
 | A. A success is a success | B1, B2, B3, B5, B6.9, M1 | No call reports something that did not happen, and no wait hangs on a page that is ready | [EPIC-289](../epics/EPIC-289.md) Done |
 | B. Frames, shadow DOM, locators | B4, B6.1 to B6.6, B6.8, D3 | What a snapshot shows can be addressed, and what cannot be shown is named | [EPIC-290](../epics/EPIC-290.md) Done |
 | C. Shorter and more useful answers | M2 to M6, B6.7, H2, H3, S3, D4 | Fewer calls and fewer characters for the same knowledge | [EPIC-291](../epics/EPIC-291.md) Done |
-| D. Help and structure | S1, S2, D1, D2, D5, D6 | Members are found faster; comprehension questions run before and after | |
+| D. Help and structure | S1, S2, D1, D2, D5, D6 | Members are found faster; comprehension questions run before and after | [EPIC-292](../epics/EPIC-292.md) Done |
 
 **Not in these epics:** H1 (`$help` repeats the member list) and S4 (`helpSearch` ranking) are code of the `ai-vision` library
 (`core/hint`, `core/help-search`). They need a library release, which is a separate decision.

@@ -21,17 +21,17 @@ interface BrowserPlaywrightAliasHost {
 
 /** Descriptor-only aliases for common Playwright names; all calls delegate to the facade. */
 export const BROWSER_PLAYWRIGHT_ALIAS_MEMBERS: readonly IPersephoneAiMember[] = [
-    { name: "dblclick", kind: "method", signature: "dblclick(locator, options?)", summary: "Click twice with trusted input.", hidden: true },
-    { name: "fill", kind: "method", signature: "fill(locator, text, options?)", summary: "Replace editable content, including native date/time/color/range values.", hidden: true },
-    { name: "press", kind: "method", signature: "press(key, options?)", summary: "Press a key first; use options.target to target a locator.", hidden: true },
-    { name: "goto", kind: "method", signature: "goto(url, options?)", summary: "Navigate and wait; returns { url, status }.", hidden: true, wait: callWaitPolicy("goto") },
-    { name: "selectOption", kind: "method", signature: "selectOption(locator, values, options?)", summary: "Select by string value or an array of string values.", hidden: true },
-    { name: "setChecked", kind: "method", signature: "setChecked(locator, checked, options?)", summary: "Set a checkbox or radio state; radio buttons cannot be unchecked.", hidden: true },
-    { name: "textContent", kind: "method", signature: "textContent(locator, options?)", summary: "Read the first match's text content, or null.", hidden: true },
-    { name: "inputValue", kind: "method", signature: "inputValue(locator, options?)", summary: "Read the first input value, or null.", hidden: true },
-    { name: "waitForTimeout", kind: "method", signature: "waitForTimeout(ms)", summary: "Wait for milliseconds.", hidden: true, wait: callWaitPolicy("waitForTimeout") },
-    { name: "goBack", kind: "method", signature: "goBack(options?)", summary: "Navigate back and return { url, status }.", hidden: true, wait: callWaitPolicy("goBack") },
-    { name: "goForward", kind: "method", signature: "goForward(options?)", summary: "Navigate forward and return { url, status }.", hidden: true, wait: callWaitPolicy("goForward") },
+    { name: "dblclick", kind: "method", signature: "dblclick(locator, options?)", summary: "Same as click with clickCount 2.", hidden: true },
+    { name: "fill", kind: "method", signature: "fill(locator, text, options?)", summary: "Same as type.", hidden: true },
+    { name: "press", kind: "method", signature: "press(key, options?)", summary: "Same as pressKey: the key is first, the locator is options.target.", hidden: true },
+    { name: "goto", kind: "method", signature: "goto(url, options?)", summary: "Same as navigateAndWait (options there).", hidden: true, wait: callWaitPolicy("goto") },
+    { name: "selectOption", kind: "method", signature: "selectOption(locator, values, options?)", summary: "Same as select.", hidden: true },
+    { name: "setChecked", kind: "method", signature: "setChecked(locator, checked, options?)", summary: "Same as check (true) or uncheck (false).", hidden: true },
+    { name: "textContent", kind: "method", signature: "textContent(locator, options?)", summary: "Same as getText.", hidden: true },
+    { name: "inputValue", kind: "method", signature: "inputValue(locator, options?)", summary: "Same as getValue.", hidden: true },
+    { name: "waitForTimeout", kind: "method", signature: "waitForTimeout(ms)", summary: "Like waitFor({ time }), but in ms.", hidden: true, wait: callWaitPolicy("waitForTimeout") },
+    { name: "goBack", kind: "method", signature: "goBack(options?)", summary: "Same as back (options there).", hidden: true, wait: callWaitPolicy("goBack") },
+    { name: "goForward", kind: "method", signature: "goForward(options?)", summary: "Same as forward (options there).", hidden: true, wait: callWaitPolicy("goForward") },
 ];
 
 /** Each text completes the resolver's "Did you mean …?" line. */
@@ -45,7 +45,7 @@ const BROWSER_PLAYWRIGHT_SUGGESTIONS: Readonly<Record<string, string>> = {
     getByAltText: 'click("alt=Logo")',
     locator: 'passing a chained selector or object locator, e.g. click("role=dialog >> role=button[name=\"Save\"]") or click({ role: "button", name: "Save", within: { ref: "e12" } })',
     waitForLoadState: 'waitForNavigation({ waitUntil: "load" }) (it waits for the next navigation)',
-    $: "query(selector) or an existing scalar read such as getText(selector)",
+    $: "query(selector), or a scalar read such as innerText(selector)",
     $$: "query(selector) or allInnerTexts(selector)",
     content: 'getHtml(selector), or evaluate("document.documentElement.outerHTML") for the whole document',
 };

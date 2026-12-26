@@ -14,7 +14,8 @@ import { createRemoteProxy, DEFAULT_MAX_LENGTH, type IAiNodeShape, type IAiRemot
 import type { IBrowserEditor, IBrowserElementLocator, IBrowserTab, IBrowserDialogPolicy, IBrowserViewportOptions, ITemporarySiteExtensionOptions, ITemporarySiteExtensionAttachResult, ITemporarySiteExtensionDetachResult, ITemporarySiteExtensionListItem, IBrowserStorage, IBrowserStorageState, IBrowserClipboard, IBrowserClock, BrowserRouteAction as BrowserRouteApiAction, BrowserRouteOptions as BrowserRouteApiOptions, BrowserUrlPattern } from "../../api/types/browser-editor";
 import type { BrowserTestRunRelease, BrowserTestRunStatus } from "../../../shared/browser-test-run-release";
 import type { SiteExtensionRequestRule } from "../../../shared/site-extension-request-rules";
-import { AUTOMATION_MEMBER_GROUPS, BROWSER_AUTOMATION_MEMBERS } from "../ai-vision/browser-automation-members";
+import { BROWSER_AUTOMATION_MEMBERS } from "../ai-vision/browser-automation-members";
+import { inGroupOrder } from "../ai-vision/member-groups";
 import { BROWSER_PLAYWRIGHT_ALIAS_MEMBERS, provideBrowserPlaywrightAlias, suggestBrowserPlaywrightName } from "../ai-vision/browser-playwright-aliases";
 import { remoteAppTimeout } from "../ai-vision/remote-app-call";
 import { toBrowserTab } from "./browser-tab-projection";
@@ -28,11 +29,11 @@ import { BrowserStorageFacade } from "./browser/BrowserStorageFacade";
 import { BrowserDownloadCapture } from "./browser/BrowserDownloadCapture";
 import { BrowserClipboardFacade } from "./browser/BrowserClipboardFacade";
 import { BrowserClockFacade } from "./browser/BrowserClockFacade";
-import { APP_MEMBER, BROWSER_EDITOR_HELP, BROWSER_EDITOR_MEMBERS, BROWSER_ELEMENTS, BROWSER_FACADE_TIERS, PAGE_ORIGIN_NOTE, type BrowserFacadeMemberName } from "./browser/browser-editor-facade-definitions";
+import { APP_MEMBER, BROWSER_EDITOR_HELP, BROWSER_EDITOR_MEMBERS, BROWSER_ELEMENTS, BROWSER_FACADE_TIERS, BROWSER_MEMBER_GROUPS, PAGE_ORIGIN_NOTE, type BrowserFacadeMemberName } from "./browser/browser-editor-facade-definitions";
 import { toBrowserAgentMember } from "./browser/browser-member-tier";
 import { assembleEditorDescriptor } from "./EditorFacadeBase";
 import { createElementSet } from "../ai-vision/element-highlights";
-import { declareRefusedChild } from "../../../shared/ai-vision-refused-help";
+import { declareHelpOnlyNode, declareRefusedChild } from "../../../shared/ai-vision-refused-help";
 
 
 interface BrowserNavigationOptions extends IWaitOptions, NavigationWaitOptions {}
@@ -50,16 +51,28 @@ const BROWSER_DESCRIPTION = {
     kind: "BrowserEditor",
     summary: "Browser page: web automation, navigation, inner tabs, test tools.",
     identitySummaries: { id: "Editor id: browser-view.", name: "Registry display name." },
-    identityAfter: "unrouteAll",
+    elementGroup: "browser-view",
     help: BROWSER_EDITOR_HELP,
 };
 
-// What may be said of a browser page's editor while the page is refused: the rows and elements, never a value. Only
-// for a page that lists this child: a session-only page lists none, and does not tell its editor kind.
-declareRefusedChild("Page.editor", (listedKind) => listedKind !== BROWSER_DESCRIPTION.kind ? undefined : {
-    ...assembleEditorDescriptor("browser-view", { ...BROWSER_DESCRIPTION, members: BROWSER_FACADE_ROWS },
-        createElementSet(BROWSER_ELEMENTS, { highlightOptions: { all: true } })),
-    groups: AUTOMATION_MEMBER_GROUPS,
+/** The browser page's members in their groups, in the order of the work. */
+const inBrowserGroups = (descriptor: IAiVisionDescriptor): IAiVisionDescriptor =>
+    ({ ...descriptor, members: inGroupOrder(BROWSER_MEMBER_GROUPS, descriptor.members), groups: BROWSER_MEMBER_GROUPS });
+
+/** The browser page's descriptor without a page: rows and elements, never a value. */
+export function describeBrowserPageStatic(): IAiVisionDescriptor {
+    return inBrowserGroups(assembleEditorDescriptor("browser-view", { ...BROWSER_DESCRIPTION, members: BROWSER_FACADE_ROWS },
+        createElementSet(BROWSER_ELEMENTS, { highlightOptions: { all: true } })));
+}
+
+// What may be said of a browser page's editor while the page is refused. Only for a page that lists this child: a
+// session-only page lists none, and does not tell its editor kind.
+declareRefusedChild("Page.editor", (listedKind) => listedKind !== BROWSER_DESCRIPTION.kind ? undefined : describeBrowserPageStatic());
+// `editors["browser-view"]`: the same descriptor, readable while no browser page is open.
+declareHelpOnlyNode(BROWSER_DESCRIPTION.kind, {
+    reason: 'Help only: editors["browser-view"] opens and reads no page. Open one with pages.showBrowserPage({ url }) and call the members on pages["<id>"].editor, with the id it returns.',
+    callAt: 'pages["<id>"].editor',
+    describe: describeBrowserPageStatic,
 });
 
 /**
@@ -204,7 +217,7 @@ export class BrowserEditorFacade extends ElementEditorFacade<BrowserEditor> impl
                 return summary;
             },
         });
-        return { ...descriptor, groups: AUTOMATION_MEMBER_GROUPS };
+        return inBrowserGroups(descriptor);
     }
 
     private getAiVisionProxy(registration: BrowserAiVisionRegistration): IAiVisible {

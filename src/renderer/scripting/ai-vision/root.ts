@@ -160,7 +160,8 @@ const ROOT_OVERVIEW = `
 Areas:
   Content - pages (tabs; pages.logView for output to the user), page, editors, recent, menuFolders.
   Web and board pages - pages[i].editor: Playwright-like automation the user can watch; an open
-    board's own model is pages[i].editor.app.
+    board's own model is pages[i].editor.app. No browser page open yet: read its members in
+    editors["browser-view"].$help (the same text as on a page).
   Persephone's own UI - ui (named controls, highlight, walk-throughs), window and window.screen,
     dialogs, menus.
   Code and the machine - script, fs, proc, shell; main for the main process.

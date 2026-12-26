@@ -3,6 +3,7 @@ import type { BrowserClipboardRecorder } from "../../../editors/browser/test-run
 import type { IAiVisionDescriptor, IAiVisible } from "ai-vision";
 import type { AccessRecheck } from "../../../editors/browser/BrowserAgentGate";
 import { callSensitivePolicy } from "../../../../shared/ai-vision-call-policy";
+import { declareRefusedChild } from "../../../../shared/ai-vision-refused-help";
 import { browserTierTable, toBrowserAgentMember, type IBrowserAiMember } from "./browser-member-tier";
 
 const MEMBERS = [
@@ -13,6 +14,14 @@ const MEMBERS = [
 const TIERS = browserTierTable("BrowserClipboardFacade", MEMBERS);
 type ClipboardMemberName = (typeof MEMBERS)[number]["name"];
 
+const DESCRIPTION = {
+    kind: "BrowserClipboard",
+    summary: "The page's clipboard, isolated for tests; never reads the OS clipboard.",
+    help: "Agent-opened or test-adopted pages only. Call arm() before the page action. After arm(), copy, cut and paste (keys, context menu, Electron menu) and navigator.clipboard never touch the OS clipboard: copy and cut go to a private buffer, and paste delivers the staged writeText value (once), else the page's own last copy, as an untrusted paste event (insertText for an uncancelled editable target).",
+};
+// Readable while the page is refused, and below editors["browser-view"].
+declareRefusedChild("BrowserEditor.clipboard", () => ({ ...DESCRIPTION, members: MEMBERS.map(toBrowserAgentMember) }));
+
 export class BrowserClipboardFacade implements IAiVisible {
     private readonly recorder: BrowserClipboardRecorder;
 
@@ -22,11 +31,9 @@ export class BrowserClipboardFacade implements IAiVisible {
 
     get aiVision(): IAiVisionDescriptor {
         return {
-            kind: "BrowserClipboard",
-            summary: "The page's clipboard, isolated for tests; never reads the OS clipboard.",
+            ...DESCRIPTION,
             members: MEMBERS.map(toBrowserAgentMember),
-            help: "Agent-opened or test-adopted pages only. Call arm() before the page action. After arm(), copy, cut and paste (keys, context menu, Electron menu) and navigator.clipboard never touch the OS clipboard: copy and cut go to a private buffer, and paste delivers the staged writeText value (once), else the page's own last copy, as an untrusted paste event (insertText for an uncancelled editable target).",
-            summarize: () => ({ kind: "BrowserClipboard" }),
+            summarize: () => ({ kind: DESCRIPTION.kind }),
         };
     }
 

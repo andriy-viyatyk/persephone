@@ -112,7 +112,7 @@ For keys, `pressKey("Control+C")` targets the focused element; `target` focuses 
 case) after optional `Control`, `Alt`, `Shift`, `Meta` joined by `+`; unknown names fail. `keyDown()`
 holds one key until `keyUp()`; held modifiers also apply to mouse actions, not to the focus click of
 `pressKey`/`type`. Trusted Ctrl+C writes the OS clipboard until the
-[page test clipboard](./browser.md#page-scoped-test-clipboard) is armed.
+[page test clipboard](./browser-test-tools.md#page-scoped-test-clipboard) is armed.
 On a browser page, `pressKey` also reaches browser shortcuts (zoom, reload, DevTools, `Alt+Left/Right`),
 also from an iframe. `Ctrl+L` works only from Persephone chrome; `Ctrl+F` also from the page.
 
@@ -136,7 +136,7 @@ await editor.snapshot({ root: { ref: "e13552" }, interactive: true }); // the fi
 
 ## Other operations
 
-For document-start scripts, fake page time, and browser storage state, see [Browser](./browser.md)
+For document-start scripts, fake page time, and browser storage state, see [Browser test tools](./browser-test-tools.md)
 and the [web-app regression test guide](./web-app-tests/index.md). Storage-state files contain
 authentication secrets and belong only in an existing git-ignored local folder.
 
@@ -235,7 +235,9 @@ for zero but is strict for multiple; `isEnabled`, `isChecked`, and `innerText` r
 `boundingBox` is strict for multiple, returns null when the match is not visible, and reports
 viewport CSS pixels, also for an element in a frame. Reads count all matches
 (hidden too) and `{ nth }` picks from all, unlike actions; `getText`, `getValue`,
-`getAttribute`, `getHtml`, `exists` and `waitFor` use the first match.
+`getAttribute`, `getHtml` and `waitFor` use the first match. `innerText(locator, { nth: 0 })` reads the
+rendered text of the first match; `getText` (browser pages) reads its raw `textContent`, hidden parts included, and gives
+`null` for no match.
 `innerText` is untrimmed; `query`'s `text` is trimmed and bounded. `isChecked` supports native and
 ARIA checkable controls (mixed or unsupported state throws); `isEnabled` follows native `disabled`
 and inherited `aria-disabled`.

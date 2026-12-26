@@ -1,3 +1,16 @@
+## EPIC-292 — Help and structure (ai-vision review)
+
+Completed 2026-12-26. Epic D, the last one, of the [ai-vision review of 2026-12-26](../reviews/ai-vision-review-2026-12-26.md): S1, S2, D1, D2, D5 and D6. The members of a browser page are listed in groups in the order of the work; boards and
+`window.screen` share the groups read, act and wait. `waitForSelector`, `wait` and `exists` are no longer listed and still work. Navigation members explain `waitUntil`, the result and `tabId` in their own help. Lint fails on a type name or an option name that
+the help of a member does not explain, over all 1,044 member rows. `editors["browser-view"].$help` explains a browser page before one is open. The browser guide starts with open, snapshot, act, wait; video and test tools have their own pages. Comprehension
+questions with Haiku and Sonnet, one run each: 11 of 12 right before, 12 of 12 after, with 71 and 88 % fewer characters read when no page is open. Bridge unchanged, no new messages. Epic, plan review, scoring and checks by Opus 5.6; plans, code, tests,
+review and documents by Sonnet 5.6. New and rewritten UI tests run by name; the full suite has not run on this code. [Epic doc](EPIC-292.md).
+
+- [x] US-2669: browser members in groups, duplicates unlisted, options in the member's help.
+- [x] US-2670: every type name and option in a member line is explained.
+- [x] US-2671: the browser guide starts with the work.
+- [x] US-2672: read the help of a browser page before one is open.
+
 ## EPIC-291 — Shorter and more useful answers (ai-vision review)
 
 Completed 2026-12-26. Epic C of the [ai-vision review of 2026-12-26](../reviews/ai-vision-review-2026-12-26.md): M2 to M6, B6.7, H2, H3, S3 and D4. A method of `pages` that opens a page returns it, and the page list shows host and path of a browser page,

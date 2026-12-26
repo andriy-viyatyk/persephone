@@ -26,8 +26,8 @@ const FOLDER_VIEW_MEMBERS: readonly IAiMember[] = [
         name: "viewMode", kind: "property", summary: "\"list\" or a \"tiles-*\" layout; read-only.",
         help: "No setter: click the folder-view-mode element, then menus[0].click(\"list\") or a tiles-* id. A subfolder without its own choice inherits the nearest parent's mode.",
     },
-    { name: "listItems", kind: "method", signature: "listItems(): Promise<IFolderItem[] | undefined>", summary: "Same as items." },
-    { name: "openItem", kind: "method", signature: "openItem(item: IFolderItem)", summary: "Open an item; navigates this page." },
+    { name: "listItems", kind: "method", signature: "listItems()", summary: "Same as items." },
+    { name: "openItem", kind: "method", signature: "openItem(item)", summary: "Open one of items; navigates this page." },
     { name: "openCategory", kind: "method", signature: "openCategory(category)", summary: "Show another folder in this page." },
     { name: "refresh", kind: "method", signature: "refresh()", summary: "Reload the listing." },
 ];

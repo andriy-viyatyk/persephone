@@ -16,7 +16,7 @@ await browser.type("#input", "text");
 const tabs = browser.tabs;                  // list of internal tabs
 ```
 
-**Interface:** [`IBrowserEditor`](../../../src/renderer/api/types/browser-editor.d.ts) — navigation, query (getText, getValue, exists), interaction (click, type, select, check), wait methods, tab management, CDP access, accessibility snapshot
+**Interface:** [`IBrowserEditor`](../../../src/renderer/api/types/browser-editor.d.ts) — navigation, query (`getText`, `getValue`, `count`), interaction (`click`, `type`, `select`, `check`), wait methods, tab management, accessibility snapshot
 **Implementation:** [`BrowserEditorFacade`](../../../src/renderer/scripting/api-wrapper/BrowserEditorFacade.ts)
 
 ## Browser Automation (MCP)
@@ -56,7 +56,9 @@ the app window sets only `guardsNativeDrag`. `AutomationSurface` in
 and `window.screen`; it owns shared readiness, activity-lease, and tip-recording behavior.
 `BROWSER_AUTOMATION_MEMBERS` describes the shared operation set. Browser pages add navigation, tab,
 query, viewport, and dialog members; boards add board state and frame selection; the app target has
-no browser navigation or tab API.
+no browser navigation or tab API. The member list of a browser page is grouped; `wait`, `waitForSelector`,
+`exists` and the Playwright names stay callable and are not listed
+([rules](../../standards/ai-vision-descriptors.md#3-one-owner-per-fact)).
 
 ```text
 call -> AutomationSurface -> operation module -> CDP session for resolved element -> result

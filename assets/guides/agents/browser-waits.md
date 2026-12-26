@@ -14,11 +14,11 @@ Return to [Browser automation](./browser.md). Actions and selectors are in
 | Wait | Default |
 |---|---|
 | Actionability | 5 seconds; override with `timeout`. |
-| `waitFor` / `waitForSelector` | 10 seconds; selector states: attached, detached, visible, hidden. |
+| `waitFor` | 10 seconds; selector states: attached, detached, visible, hidden. |
 | `navigateAndWait`, `reload`, `back`, `forward`, `waitForNavigation`, `waitForURL` | `load`; `waitUntil` also accepts `domcontentloaded` or `networkidle`. |
 
-`waitFor` takes exactly one of `selector`, `text`, `textGone`, `time` and polls every 100 ms. `selector` and
-`waitForSelector` take every locator form (a string, also with `frame=`, an object locator, `{ ref }`); a ref
+`waitFor` takes exactly one of `selector`, `text`, `textGone`, `time` and polls every 100 ms; `time` is in seconds.
+`selector` takes every locator form (a string, also with `frame=`, an object locator, `{ ref }`); a ref
 whose element is gone counts as detached. `text` and `textGone` read the main frame, open shadow roots included;
 a phrase split between two roots needs a `text="…"` selector.
 An explicit MCP wait timeout plus 5 s is the request deadline, at most 600,000 ms. Navigation results
@@ -71,7 +71,7 @@ auto-dismiss applies.
 boards and `window.screen` return `[]`. Response bodies are omitted by default. Opt in with
 `networkRequests({ includeBodies: true })` or `waitForResponse(..., { includeBody: true })`.
 
-Request routing and captured downloads for web-app tests are covered in [Browser](./browser.md#capturing-a-download-in-a-web-app-test),
+Request routing and captured downloads for web-app tests are covered in [Browser test tools](./browser-test-tools.md#capturing-a-download-in-a-web-app-test),
 [Browser request routing](./browser-request-routing.md), and the [web-app test guide](./web-app-tests/index.md).
 
 JavaScript dialogs default to dismiss during automation and for two seconds after. Dialogs opened

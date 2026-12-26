@@ -128,7 +128,7 @@ Persephone accepts selector strings and supported object locators. It does not c
 | `click`, `hover`, `fill`/`type`, `check`, `selectOption`, file input, drag | `click`, `hover`, `type`, `check`/`uncheck`, `select`, `setInputFiles`, `drag` | Public methods with Persephone argument shapes. |
 | `dblclick(locator, options?)` | `click(locator, { ...options, clickCount: 2 })` | Hidden accepted alias. |
 | `fill(locator, text, options?)`; `press(key, options?)`; `goto(url, options?)` | `type(locator, text, options)`; `pressKey(key, options)`; `navigateAndWait(url, options)` | Hidden accepted aliases. |
-| `selectOption`, `setChecked`, `textContent`, `inputValue`, `waitForTimeout`, `goBack`, `goForward` | `select`, `check`/`uncheck`, `getText`, `getValue`, `wait`, `back`, `forward` | Hidden accepted aliases. `setChecked` requires a boolean. |
+| `selectOption`, `setChecked`, `textContent`, `inputValue`, `waitForTimeout`, `goBack`, `goForward` | `select`, `check`/`uncheck`, `getText`, `getValue`, `wait`, `back`, `forward` | Hidden accepted aliases. `wait`, `exists` and `waitForSelector` are not listed either. `setChecked` requires a boolean. |
 | `focus`, `mouse.down/move/up`, `mouse.wheel`, `dragTo` | `focus`, `mouseDown`, `mouseMove`, `mouseUp`, `wheel`, `dragTo` | Public methods. `drag` also accepts a locator and offset. |
 | `page.evaluate`, `page.reload` | `evaluate(expression, options?)`, `reload(options?)` | Public methods with Persephone-specific arguments. |
 | `getByRole`, `getByLabel`, `getByText`, `getByTestId`, `getByPlaceholder`, `getByTitle`, `getByAltText` | `role=`, `label=`, `text=`, `testid=`, `placeholder=`, `title=`, `alt=` selectors or object locators | The Playwright method names are suggestion-only, not accepted calls. Role and name facts use Chromium accessibility data. |
@@ -178,7 +178,7 @@ These 12 Playwright names are suggestion keys, not callable aliases. The exact d
 | `getByAltText` | `click("alt=Logo")` |
 | `locator` | `passing a chained selector or object locator, e.g. click("role=dialog >> role=button[name="Save"]") or click({ role: "button", name: "Save", within: { ref: "e12" } })` |
 | `waitForLoadState` | `waitForNavigation({ waitUntil: "load" }) (it waits for the next navigation)` |
-| `$` | `query(selector) or an existing scalar read such as getText(selector)` |
+| `$` | `query(selector), or a scalar read such as innerText(selector)` |
 | `$$` | `query(selector) or allInnerTexts(selector)` |
 | `content` | `getHtml(selector), or evaluate("document.documentElement.outerHTML") for the whole document` |
 

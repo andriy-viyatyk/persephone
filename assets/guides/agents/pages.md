@@ -11,7 +11,7 @@ For a TV, call `window.moveToDisplay('largest')` first, then
 when `fullscreen` is omitted. Use `windows[i].window` and `windows[i].pages[id]` to address another live
 window through MCP. `getDisplays()` returns live zero-based display indexes, DIP bounds and work
 areas; indexes may change. Largest/smallest use bounds area, and `other` is relative to that window.
-Host fullscreen is distinct from browser element fullscreen. See [Browser automation](browser.md)
+Host fullscreen is distinct from browser element fullscreen. See [Browser video](browser-video.md)
 for guest selection, privacy and iframe restrictions.
 Persephone uses tabbed pages (like browser tabs). Each page has an editor and, where the editor
 supports one, a **`language`** — which throughout Persephone means the **Monaco
@@ -173,7 +173,7 @@ Targeting through `pages[pageId].editor` addresses the resolved page. Showing a 
 opens its popover while leaving the active page identity alone; keep the returned page id instead of
 relying on mutable active-page state.
 
-The exact resolution algorithm (including how board pages participate and why an untargeted call can land on a board) is in `persephone://guides/browser` → "Page targeting resolution". Rule of thumb: **always pass `pageId` when you care which page you hit** — the active page can change between your calls (the user, or another agent on the same Persephone, can switch tabs).
+Rule of thumb: **always pass `pageId` when you care which page you hit** — the active page can change between your calls (the user, or another agent on the same Persephone, can switch tabs).
 
 ### Opening a URL in a profile
 

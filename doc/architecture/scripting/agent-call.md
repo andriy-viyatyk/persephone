@@ -26,10 +26,13 @@ the normal call result; `$help` remains the prose-oriented path for agents.
 
 Three package features keep the hint text short. A member's `help` field holds its long-form text:
 `<path>.<member>.$help` and `$describe` return it, member lists never print it. A member `group`
-marks lines shared by several kinds; the browser, board and app-window automation members form one
-group in `browser-automation-members.ts`, printed once per MCP session and named by one line on
-every later kind that carries it (the per-session `seenKinds` set holds the group keys, so no extra
-state crosses the renderer/main boundary). Listed live children are capped in hints and `$help`
+marks lines that print under one title; the browser, board and app-window automation members form
+three groups (read, act, wait) in `browser-automation-members.ts`, printed once per MCP session and
+named by one line each on every later kind that carries them (the per-session `seenKinds` set holds
+the group keys, so no extra state crosses the renderer/main boundary). A shared group therefore holds
+the same members on every host. A browser page adds its own groups around them: the list
+`BROWSER_MEMBER_GROUPS` alone owns their order and titles, `member-groups.ts` sorts the rows by it
+and fails at module load for a row without a known group. Listed live children are capped in hints and `$help`
 with a "+N more" line, and a node's `childrenMore` text points to its list method; `$describe`
 does not apply that cap (only `maxLength` cuts it). How to write the text itself is in
 [standards/ai-vision-descriptors.md](../../standards/ai-vision-descriptors.md).
@@ -88,6 +91,15 @@ node, keeps kind, summary, members, groups and help, and resolves the path over 
 `Refused now: <reason>`. No member of the refused node is read. A child node that may be explained is declared by its
 owner with `declareRefusedChild` (`window.screen.recording`, and `page.editor` of a browser page that lists it). A board
 that is not permitted to script stays refused (its gate is the root), as are `app.call` and `persephone.call`.
+
+A node that only exists to be read is declared with `declareHelpOnlyNode`, under its kind: `editors["browser-view"]`,
+the browser page's static descriptor, readable while no page is open. Its `restricted` text says so and how to open a
+page. A help path below it answers from the whole static descriptor (hidden rows included), without `Refused now`, and
+names each member where it is called (`pages["<id>"].editor.<member>`). The static sub-nodes `storage`, `clock` and
+`clipboard` are declared with `declareRefusedChild`, so a refused page explains them too. `editors` reaches the node
+and the registry entry of every other editor through `index()`; it lists the browser node as a restricted child, which
+`helpSearch` shows and does not enter. With `index()`, a name in brackets no longer reaches a member, so the registry
+answers its own member names there itself.
 
 An agent's call that passes an option name its member does not know keeps its result and gains the envelope's
 `warning` (`Unknown option "tiemout" for click. Did you mean "timeout"?`), also next to an error and on a pending answer.

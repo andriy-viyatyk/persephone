@@ -51,7 +51,7 @@ await site.storage.clear({ prefix: "test:", area: "local" });
 await site.storage.set("test:mode", "ready", { area: "local" });
 ```
 
-See [storage state](../browser.md#init-scripts-at-document-start).
+See [storage state](../browser-test-tools.md#storage-state).
 
 An awaitable stand-in is not a full Promise: its `.then(read)` returns the chained Promise, but
 `.catch()` and `.finally()` throw with guidance. Handle errors with `try { await node } catch {}`;

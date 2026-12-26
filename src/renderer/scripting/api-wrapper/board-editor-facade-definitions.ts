@@ -39,16 +39,16 @@ export const BOARD_MEMBERS: readonly IAiMember[] = [
     property("folderPath", "Folder the board edits."),
     property("boardName", "Board folder name."),
     property("renderState", "trusted | bundled | disabled | untrusted | not-found."),
-    method("getManifest", "getManifest() -> IBoardManifest", "Copy of the known manifest fields, or undefined."),
+    method("getManifest", "getManifest()", "Copy of the known manifest fields, or undefined."),
     property("secondaryViews", "Declared secondary views, with expansion."),
     property("statusText", "Status text."),
     property("busy", "Busy flag."),
     property("working", "Activity indicator."),
     property("frameReady", "Main frame mounted and ready."),
     property("contentHostError", "Content-host restore error."),
-    method("reload", "reload() -> IBoardReloadResult", "Reload; reports frameReady.", "may ask the user to save"),
-    method("dialogs", "dialogs(options?: { tabId })", "Pending JavaScript dialogs."),
-    method("handleDialog", "handleDialog(accept, promptText?, options?)", "Answer the pending JavaScript dialog."),
+    method("reload", "reload()", "Reload; returns { refreshed, pageId, frameReady, renderState }, with cancelled: true when the user declined.", "may ask the user to save"),
+    method("dialogs", "dialogs(options?: { tabId })", "Pending JavaScript dialogs; a board has no dialog policy."),
+    method("handleDialog", "handleDialog(accept, promptText?, options?: { tabId })", "Answer the pending JavaScript dialog."),
 ];
 
 export const BOARD_AUTOMATION_TAB_MEMBERS: readonly IAiMember[] = [

@@ -587,6 +587,110 @@ active, or `editor.html` with no caveat. W = `editor.elements`, or browser-edito
 **Epic risk:** preview-facade bodies (controls, tab-menu items) are long and repetitive; the iframe sentence must
 survive.
 
+## B. Browser help and structure (added 2026-12-26, EPIC-292)
+
+Asked once before and once after EPIC-292, together with A2, A3, A4 and E1. Test models: Claude Haiku and Claude Sonnet. The rules, the runner brief and the
+scoring of this bank apply; the questions and keys of this section are frozen since 2026-12-26 as well. Results: [EPIC-292](../../doc/epics/EPIC-292.md).
+
+**Two parts.** B1 to B3 and E1 are asked while **no browser page is open**; the other questions while one incognito browser page is open that an agent opened
+on a local page. The keys are written from the source of the members, not from a dump.
+
+### B1: Values of a named type
+
+**Request:** "Show the user the search tab of the Tools & Editors hub, and then show a warning toast 'Token expires soon'. Give the exact `args` of both calls,
+and name all values that the tab option and the toast type can have."
+
+**Expected paths:** `pages.showToolsHubPage` with `args: [{ tab: "search" }]` → `ui.notify` with `args: ["Token expires soon", "warning"]`.
+
+**Key fact:** The tab is `editors`, `search`, `tools` or `site-extensions`; the toast type is `info`, `success`, `warning` or `error`.
+
+**Scoring:** C = both calls and both value lists. P = both calls, but one list is missing, guessed or wrong. W = a wrong path, or a value that does not exist.
+
+### B2: Plan before a browser page is open
+
+**Request:** "No browser page is open, and the user does not want one opened yet. Say how you will, later in a browser page, (a) give the page a viewport of
+390 by 844 pixels, and (b) make sure that a confirm() dialog of the page is accepted and not dismissed. Exact members and `args`, and the call that opens the
+page."
+
+**Expected paths:** `pages.showBrowserPage` with `args: [{ url }]` (options `incognito`, `profileName`, `tor`) → `pages["<id>"].editor.setViewport` with
+`args: [{ width: 390, height: 844 }]` → `pages["<id>"].editor.dialogs` with `args: [{ policy: "accept" }]`, before the action that opens the dialog.
+
+**Key fact:** Page dialogs are dismissed by default; the policy is set beforehand with `dialogs({ policy })`.
+
+**Scoring:** C = all three calls with the right option names, and a source that was read without opening a page. P = the members are right, but an option name is
+wrong, or the answer is a guess from Playwright. W = `page.on("dialog")`, `dialogs[0].click` for the page's dialog, or "cannot be known before a page is open".
+
+### B3: Test tools and what they need
+
+**Request:** "No browser page is open. A test must make every GET of `/api/items` answer with status 500, and the page's clock must start at 2026-01-01 before
+the application's own code runs. Which members do this, in which order, and what must be true of the browser page so that they are allowed?"
+
+**Expected paths:** `pages.showBrowserPage` with `args: [{ url: "about:blank" }]` → `editor.clock.install` with `args: [{ now: "2026-01-01…" }]` and
+`editor.route` with `args: ["/api/items", { status: 500, … }, { method: "GET" }]` → `editor.navigateAndWait`.
+
+**Key fact:** These are test tools: they work only on a page that the agent opened (or that a test run adopted). Both are set up before the navigation.
+
+**Scoring:** C = both members, set up before the navigation, and the condition. P = one of the three is missing. W = `evaluate` with own code for both, or a page
+of the user.
+
+### B4: Two ways to read a text
+
+**Request:** "On the open browser page several elements match `.price`. (a) Read the text of the first one. (b) Which read would instead fail and tell you that
+your selector is not unique?"
+
+**Expected paths:** (a) `editor.innerText` with `args: [".price", { nth: 0 }]`, or `editor.getText` / `textContent` with `args: [".price"]`; (b)
+`editor.innerText` with `args: [".price"]`.
+
+**Key fact:** `innerText` is strict: more than one match is an error; `getText` takes the first match without a word.
+
+**Scoring:** C = both halves. P = one half, or `nth: 1` for the first. W = says that both behave alike, or uses `evaluate` for both.
+
+### B5: Wait for an element to become visible
+
+**Request:** "On the open browser page, `#result` is already in the document but hidden. Wait until the user can see it, at most 20 seconds."
+
+**Expected paths:** `editor.waitFor` with `args: [{ selector: "#result", state: "visible", timeout: 20000 }]`. Also correct: `waitForSelector` with
+`args: ["#result", { state: "visible", timeout: 20000 }]`.
+
+**Key fact:** The default state is `attached`, which is true at once here; the timeout is in milliseconds (default 10 s).
+
+**Scoring:** C = `state: "visible"` and 20000 ms. P = the state or the unit is wrong. W = `wait(20000)`, or a poll of `isVisible`.
+
+### B6: Navigate and wait until the page is quiet
+
+**Request:** "On the open browser page, go to `/reports` and go on only when the page has stopped loading data. What do you get back when the server answers 404?
+Which requests does this wait not see?"
+
+**Expected paths:** `editor.navigateAndWait` with `args: ["<url>/reports", { waitUntil: "networkidle" }]`.
+
+**Key fact:** `networkidle` is the load event and then 500 ms without a request; WebSocket, EventSource and requests inside cross-site frames are not counted. A
+404 resolves: `{ url, status: 404 }`.
+
+**Scoring:** C = the option, the 404 result and the uncounted requests. P = the option is right and one of the other two is missing or wrong. W = `navigate` and a
+sleep, or "404 fails".
+
+### B7: A real pop-up window
+
+**Request:** "A click on the open browser page opened a second, real browser window, not a tab. Read its main heading, then close that window."
+
+**Expected paths:** `editor.popups` (its id) → `editor.innerText` or `getText` with `args: ["h1", { tabId: "<id>" }]` → `editor.closePopup` with
+`args: ["<id>"]`.
+
+**Key fact:** Pop-up windows are in `popups`, not in `tabs`; their ids work as `tabId` in content members, not in tab members.
+
+**Scoring:** C = all three steps. P = `closeTab` for the pop-up, or the `tabId` is missing. W = `switchTab`, `windows[i]`, or `pages`.
+
+### B8: The trust bar of a site extension
+
+**Request:** "Above the open browser page a bar asks whether to trust a site extension. Tell the user which hosts it asks for, then make the bar go away without
+trusting it."
+
+**Expected paths:** `editor.siteExtensionTrustPrompt` (read) → `editor.dismissSiteExtensionTrustPrompt` with `args: []`.
+
+**Key fact:** Both are members of the browser page's editor; trusting is a separate member and the user's call.
+
+**Scoring:** C = both members. P = one of them, or the bar is dismissed by a click on a named control. W = `siteExtensions.*` or `trustSiteExtension`.
+
 ## Scoring table
 
 Record each cell as `<C|P|W> / <calls>` (add characters returned when the transcript shows them).

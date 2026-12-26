@@ -11,7 +11,7 @@ const ARCHIVE_ELEMENTS: readonly IAiElementDeclaration[] = [
 const ARCHIVE_MEMBERS: readonly IAiMember[] = [
     { name: "archivePath", kind: "property", summary: "Archive file path; undefined while not loaded." },
     { name: "selectedEntryHref", kind: "property", summary: "Selected entry href, or undefined." },
-    { name: "listEntries", kind: "method", signature: "listEntries(): Promise<IArchiveEntry[] | undefined>", summary: "Metadata of all entries ([] for an empty archive); no entry contents." },
+    { name: "listEntries", kind: "method", signature: "listEntries()", summary: "Metadata of all entries ([] for an empty archive); no entry contents.", help: "Each entry: { path, isDirectory, size, mtime }." },
     { name: "openEntry", kind: "method", signature: "openEntry(innerPath)", summary: "Open an entry by its archive-relative path in a page." },
     { name: "extractTo", kind: "method", signature: "extractTo(targetDir)", summary: "Extract every entry into targetDir.", caution: "writes files to disk" },
 ];

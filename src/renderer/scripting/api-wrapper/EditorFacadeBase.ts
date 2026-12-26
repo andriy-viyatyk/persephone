@@ -10,22 +10,16 @@ export interface EditorFacadeDescription {
     summary: string;
     members: readonly IAiMember[];
     identitySummaries?: { id: string; name: string };
-    /** Position of `id`/`name`: a number, or after the member with this name (survives rows added before it). */
+    /** Position of `id`/`name` among the members. */
     identityIndex?: number;
-    identityAfter?: string;
+    /** The member group of the curated controls' rows, for a facade whose members are grouped. */
+    elementGroup?: string;
     help: string;
     summarize?: IAiVisionDescriptor["summarize"];
     /** Agent-only values; a member that a script also has is a real getter or method. */
     provide?: IAiVisionDescriptor["provide"];
     suggest?: IAiVisionDescriptor["suggest"];
     restricted?: IAiVisionDescriptor["restricted"];
-}
-
-function identityPosition(description: EditorFacadeDescription, members: readonly IAiMember[]): number {
-    if (description.identityAfter === undefined) return description.identityIndex ?? 0;
-    const anchor = members.findIndex(member => member.name === description.identityAfter);
-    if (anchor < 0) throw new Error(`${description.kind}: identityAfter "${description.identityAfter}" names no member.`);
-    return anchor + 1;
 }
 
 /** Shared page identity, attachment validation, and AiVision descriptor assembly for editor facades. */
@@ -85,14 +79,16 @@ export function assembleEditorDescriptor(
 ): IAiVisionDescriptor {
     const members = description.members.map(toAgentMember);
     if (description.identitySummaries) {
-        members.splice(identityPosition(description, members), 0,
+        members.splice(description.identityIndex ?? 0, 0,
             { name: "id", kind: "property", summary: description.identitySummaries.id },
             { name: "name", kind: "property", summary: description.identitySummaries.name });
     }
+    const { elementGroup } = description;
+    const elementRows = set && elementGroup ? set.members.map(member => ({ ...member, group: elementGroup })) : set?.members ?? [];
     return {
         kind: description.kind,
         summary: description.summary,
-        members: set ? [...members, ...set.members] : members,
+        members: [...members, ...elementRows],
         ...(set ? { elements: set.declarations } : {}),
         ...(description.provide ? { provide: description.provide } : {}),
         help: withEditorGuideHelp(editorId, description.help),

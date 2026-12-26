@@ -44,9 +44,9 @@ repeats the call.
 - Capability tests are under `tests/capabilities/<module>/`.
 - Other shared helpers in `tests/helpers/`: `git-http.mjs` (a loopback Git server with modes for a bad line),
   `board-publish.mjs` (Board Info Publish, Push and Release steps), `linked-items.mjs` (junctions inside the fixture
-  folder), `published-boards.mjs`, `catalog-items.mjs` (toolset and site-extension steps), `deny-access.mjs` (makes a write fail on Windows), `native-box.mjs` (Win32 input to native windows of
+  folder), `catalog-items.mjs` (toolset and site-extension steps), `deny-access.mjs` (makes a write fail on Windows), `native-box.mjs` (Win32 input to native windows of
   the test instance), `terminal-board.mjs` (opens a terminal session from a fixture board), `share-stand-in.mjs` (a network share
-  that can go away and come back) and `pending-call.mjs` (a call that asks a question).
+  that can go away and come back), `pending-call.mjs` (a call that asks a question) and `mcp-reply.mjs` (a call's whole reply).
 - Board fixtures go under `fixtures/boards/<module>/`, each board in its own folder. Offline provider boards go
   there too.
 - `tests/core/data-files/` covers unreadable, locked and atomically written data files of both processes. It damages

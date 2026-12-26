@@ -70,6 +70,7 @@ Use the live object-model paths for browser automation: open a page with
 `pages[pageId].editor`. Use `pages[pageId].editor` for a trusted board and
 `window.screen` for Persephone's own window. The browser resource
 `persephone://guides/browser` documents targeting, snapshots, refs, waits, and privacy behavior.
+Before a browser page is open, an agent can read its members at `editors["browser-view"].$help`.
 
 > **Privacy guard:** User-opened incognito and Tor pages are refused by the browser host and by
 > `window.screen` while that page is active. A private page opened by the agent remains available

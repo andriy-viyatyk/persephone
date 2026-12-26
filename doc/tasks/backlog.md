@@ -11,6 +11,12 @@ Ideas and future tasks not yet planned for implementation.
 - [ ] **Remote trees (SSH / FTP / Kudu boards).** Boards supply Explorer trees; five phases in
   [remote-trees-roadmap.md](../reviews/archive/remote-trees-roadmap.md); phases 1–4 were EPIC-217..EPIC-220 (board trees, cross-tree copy/move, SSH and FTP boards; completed 2026-11-27/28); phase 5 was EPIC-223 (Kudu board, completed 2026-12-04). Remaining ideas: the roadmap's "Later / optional" list and a longer host deadline for `writeCommit` (uploads where the commit is the whole transfer, as in the Kudu board).
 
+## Follow-ups from EPIC-292 (ai-vision review, epic D)
+
+- [ ] **A read by `{ ref }` of a removed element answers with its old content.** `count({ ref })` gives 1 and `innerText({ ref })` the old text after the element has left the DOM; the string form `ref=e5` says that the ref is stale. Confirmed live.
+- [ ] **`waitFor` takes an unknown `state`** and waits as for `hidden` ("Timed out waiting for visble selector"), and `waitFor()` without an argument fails with "Cannot read properties of undefined". Both need a plain error. Confirmed live.
+- [ ] **Options that are accepted and ignored:** `dragTo` (`button`, `clickCount`, `nativeMenu`), `mouseMove` (`button`, `nativeMenu`), `mouseUp` (`nativeMenu`). The help says so since US-2670; decide whether to implement them or to take them out of the types.
+
 ## Follow-ups from EPIC-291 (ai-vision review, epic C)
 
 - [ ] **A window recording goes on when the user's private page comes to the front.** A recording that an agent started on a normal page keeps recording it, and a script can then stop it and read the file (`call` refuses `stop` only while the page is visible). Needs a choice: pause, stop or blank. Seen in US-2667.

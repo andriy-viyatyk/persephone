@@ -17,7 +17,7 @@ they persist through reload and cross-origin navigation and are cleared when tha
 pause while DevTools has detached CDP; the next automation call restores registrations before it
 runs. For example, `const id = await pages[pageId].editor.addInitScript("window.testMode = true");`.
 Init scripts do not create a `site.app` model. See
-[Browser](./browser.md#init-scripts-at-document-start) for the full behavior.
+[Browser test tools](./browser-test-tools.md#init-scripts-at-document-start) for the full behavior.
 
 Use a temporary extension when a test needs the same page model or site actions on each matching
 load. It is kept only in one browser page's memory, does not prompt for saved-extension trust, and

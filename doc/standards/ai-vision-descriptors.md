@@ -32,12 +32,16 @@ A member line is the signature plus one sentence, about 100 characters after the
 is for, not how it works.
 
 - **Signatures keep parameter and option names and drop obvious types.** Drop `Promise<void>`, `: void` and
-  primitive types (`: string`, `: number`, `: boolean`). Keep a type when its name says something (`ILinkData`),
-  and keep literal unions an agent must choose from (`'primary' | 'largest'`).
+  primitive types (`: string`, `: number`, `: boolean`). Keep a type name only when it is explained; else print the
+  option names or values, or drop it ([lint checks names and options](#9-the-lint-check)). Keep literal unions an agent
+  must choose from (`'primary' | 'largest'`).
 - **Detail goes to the member's own help.** Anything longer — option semantics, edge cases, return shapes, examples —
   goes in `IAiMember.help` (ai-vision 1.6), which `<path>.<member>.$help` returns and member lists never print.
-- **Return shapes are named, not spelled out.** Name the shape once in the body of the node that owns it
-  ("returns a page summary, see `pages.$help`"); never repeat a 17-field object in three member lines.
+- **A member explains its own options** in that help, not in the body of the node, which says only what many of its
+  members take (`tabId`). Text that several members repeat is one constant in the source (`NAVIGATION_HELP`).
+- **Return shapes are named, not spelled out.** Name the shape once, in the body of the node that owns it
+  ("returns a page summary, see `pages.$help`") or in the help constant that its members share; never repeat a
+  17-field object in three member lines.
 
 Before → after (`window.ts`):
 
@@ -61,12 +65,24 @@ A fact lives on the node that owns the behaviour. Other nodes at most name the o
 not three: the tool description says how `call` works, the server instructions say what Persephone is for and where to
 start, and the root overview maps the top-level areas. No sentence appears in two of them.
 
-Members shared by several hosts (the browser page facade, the board facade and `window.screen`) are declared once, as
-a shared member group (`IAiMember.group`, ai-vision 1.6), in `src/renderer/scripting/ai-vision/browser-automation-members.ts`.
-That file also holds the one statement of the locator grammar. Each host's own text covers only its differences.
-A group title is printed where a member line would be, so it must not look like an identifier. The title
-`automation (shared; …)` was read as a path (`window.screen.automation.snapshot`). Write a sentence-like title
-that says the members are called on the node itself.
+Members shared by several hosts (the browser page facade, the board facade and `window.screen`) are declared once, in
+`src/renderer/scripting/ai-vision/browser-automation-members.ts`. That file also holds the one statement of the locator
+grammar. Each host's own text covers only its differences.
+
+**Groups** (`IAiMember.group`, ai-vision 1.6) put member lines under titles:
+
+- One list of groups owns the order and the titles. `member-groups.ts` sorts the rows by it and fails for a row
+  without a known group.
+- The shared members form three groups: read, act, wait. A shared group holds the same members on every host, because
+  a later host prints only its names. A host with many members of its own adds groups around them.
+- A title is printed where a member line would be, so it is words and never looks like an identifier. The title
+  `automation (shared; …)` was read as a path (`window.screen.automation.snapshot`). The first shared title says that
+  the members are called on the node itself.
+
+**Unlisted duplicates.** Of two members that do the same, list one. Hide the other only when the listed one does
+everything that it does. The hidden row (`hidden: true`) stays callable, its text names the listed member
+("Not listed: use …"), and so does the body of the node. Two members that differ in a result or an error are both
+listed, and their text says when to use which (`getText`, `innerText`).
 
 ## 4. What a body holds
 
@@ -172,11 +188,20 @@ sources with the TypeScript parser only (no program, no type checker) and fails 
 - **Inherited automation members.** The shared automation members are not class members of `BrowserEditorFacade` / `BoardEditorFacade`: `applyAutomationMethods(<Class>)` adds them from `AUTOMATION_METHOD_NAMES`, and the check counts them as class members. `IWindowScreen` (and any interface) may extend `IAutomationMethods` or `Omit<IAutomationMethods, ...>`; the check follows exactly those bases. The list, `BROWSER_AUTOMATION_MEMBERS` and `IAutomationMethods` must name the same members.
 - **Option names.** `call-options.ts` (`scripting/ai-vision/`) names the options of each member for the `call`
   warning. Every visible method whose `.d.ts` signature has a parameter named `options`, `opts`, `filter` or `timing`, or
-  typed by an object literal or an `…Options` / `…Filter`, needs an entry at that position, typed from the interface that
+  typed by an object literal or an `…Options` / `…Filter`, needs an entry at that position (a hidden method may have
+  one, and it is then checked the same way), typed from the interface that
   declares the method: `names: { … } satisfies OptionNames<IX["member"], N>`, so `npm run typecheck` fails on a missing
   or extra name. A `window.screen` member with its own signature has a `SCREEN_OPTIONS` entry; a hidden alias that
   passes options is in `ALIAS_OPTIONS`. A stale entry fails. Required object parameters that are not options are listed
   in `NOT_OPTION_PARAMETERS`, entries without a `.d.ts` method in `HAND_TYPED_OPTIONS`, both with a reason.
+- **Type names are explained.** A capitalized identifier in the signature of a visible row (quoted text ignored) is
+  in the member's summary or help, or in the help of each node that lists the row. Names that JavaScript declares
+  (`Promise`, `RegExp`) are derived from TypeScript's `lib.es*.d.ts`; there is no list of exceptions. This rule and the
+  next one are in `scripts/lib/describe-row-text.mjs`, which reads every member table under `src/`, so a new table
+  needs no registration.
+- **Option names are printed.** Every name that `call-options.ts` has for a visible member is in its signature, summary
+  or help. Only `tabId` may be explained by the help of a node that lists the row (the browser page says once that its
+  members take it). A name that a member accepts and ignores is printed with that fact.
 - **Allow-list.** `MEMBER_ALLOWLIST` holds `"Owner.member": "one-line reason"` entries for intentional omissions. An
   entry that no longer excuses a violation fails as stale.
 
@@ -199,3 +224,6 @@ An answer holds what the agent needs for its next step, and nothing that it did 
   shown while it is refused, so they hold no data of the node. A child node that may be explained then is declared with
   `declareRefusedChild`
   ([Help below a refused node](../architecture/scripting/agent-call.md#help-below-a-refused-node)).
+- **A node that only exists to be read** (`editors["browser-view"]`) is declared with `declareHelpOnlyNode`; its
+  `restricted` text says that it is help only and where the members are called
+  ([how it answers](../architecture/scripting/agent-call.md#help-below-a-refused-node)).
