@@ -14,12 +14,13 @@ import {
 import { runAppStartupPhase, type AppStartupContext } from "./app-startup";
 import type { PagesModel } from "./pages/PagesModel";
 import type { ILinkData } from "./types/io.link-data";
-import { readBrowserSessionId } from "../../shared/browser-session/session-window-arguments";
+import type { SourceSessionRequest } from "./pages/page-source-session";
+import { windowIdentity } from "./window/window-identity";
 
 // Note: IApp (.d.ts) is the script-facing interface for Monaco IntelliSense.
 // App class has additional internal methods and rich internal types.
 class App {
-    private readonly _isSessionWindow = readBrowserSessionId(process.argv) !== undefined;
+    private readonly _isSessionWindow = windowIdentity.isSessionMode;
     private _version = "";
     private _initialized = false;
     private _setupInitialized = false;
@@ -68,9 +69,13 @@ class App {
         return nodeFetch(url, options);
     };
 
-    openRawLink = async (href: string, options?: { editor?: string }): Promise<void> => {
+    /** `sourceSession` is internal (the script wrappers set it); it is not part of `IApp`. */
+    openRawLink = async (
+        href: string,
+        options?: { editor?: string; sourceSession?: SourceSessionRequest },
+    ): Promise<void> => {
         await this._events.openRawLink.sendAsync(
-            createLinkData(href, { sourceId: "app-api", target: options?.editor }),
+            createLinkData(href, { sourceId: "app-api", target: options?.editor, sourceSession: options?.sourceSession }),
         );
     };
 

@@ -12,6 +12,9 @@ export class SerialQueue {
 
     /** True when no task is queued or running (lets a keyed owner drop an idle queue). */
     get idle(): boolean { return this.pending === 0; }
+
+    /** Resolves when the tasks queued so far have finished, however they ended. */
+    drain(): Promise<void> { return this.tail; }
 }
 
 /** One SerialQueue per key; a key's queue is dropped once it is idle. */
@@ -30,5 +33,14 @@ export class KeyedSerialQueue {
             if (owner.idle && this.queues.get(key) === owner) this.queues.delete(key);
         });
         return result;
+    }
+
+    /** Resolves when every key's queue is idle, including tasks queued while waiting. */
+    async drain(): Promise<void> {
+        let busy = [...this.queues.values()].filter((queue) => !queue.idle);
+        while (busy.length) {
+            await Promise.all(busy.map((queue) => queue.drain()));
+            busy = [...this.queues.values()].filter((queue) => !queue.idle);
+        }
     }
 }

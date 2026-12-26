@@ -113,7 +113,7 @@ are a group added to it. Migrating the board toolbar onto the `PageToolbarView` 
 out of scope — it would replace `board-toolbar-explorer` with the shell's `page-nav-panel`, and that
 name is a published agent-facing address, declared in `BOARD_ELEMENTS`
 ([`BoardEditorFacade.ts:52`](../../src/renderer/scripting/api-wrapper/BoardEditorFacade.ts#L52)) and
-documented in [`assets/guides/editors/board.md:35,94`](../../assets/guides/editors/board.md#L35).
+documented in [`assets/guides/editors/board.md:35,94`](../../assets/guides/editors/board.md).
 Breaking a documented address is not a side effect this epic is entitled to.
 
 ### D2 — Values are uncontrolled; Persephone owns the live value

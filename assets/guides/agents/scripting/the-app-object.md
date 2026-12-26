@@ -111,7 +111,8 @@ await app.pages.navigatePageTo(pageId, filePath, { revealLine, highlightText })
 standard `Response`; it is not an AiVision call-tree method. Options include `method`, `headers`,
 `body`, `timeout`, `maxRedirects`, `signal`, `rejectUnauthorized` (TLS validation), `proxy`, and
 `tor`. It adds no automatic Chromium headers. Proxy and Tor routing do not fall back to a direct
-connection.
+connection. Redirects go to `http`/`https` targets only; one to another origin drops
+`Authorization`, `Cookie` and `Proxy-Authorization`, and `Host` is never carried over.
 
 ### app.fs
 
@@ -127,11 +128,11 @@ const buffer = await app.fs.readBinary(filePath)      // Read binary
 await app.fs.write(filePath, content, encoding?)      // Write text (default UTF-8)
 await app.fs.writeBinary(filePath, data)              // Write binary
 await app.fs.exists(filePath)                         // Check if exists
-await app.fs.delete(filePath)                         // Delete file
+await app.fs.delete(filePath)                         // Delete file; throws if it cannot
 
 // Directories
 const files = await app.fs.listDir(dirPath, pattern?) // List files (names only, not full paths)
-await app.fs.mkdir(dirPath)                           // Create directory (recursive)
+await app.fs.mkdir(dirPath)                           // Create directory (recursive); throws if it cannot
 
 // Dialogs
 const files = await app.fs.showOpenDialog({ title, filters, multiSelect })

@@ -1,4 +1,6 @@
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
+import type { IGenericEditor } from "../../api/types/generic-editor";
+import type { IGenericEditorId } from "../../api/types/page";
 
 const GENERIC_EDITOR_MEMBERS: readonly IAiMember[] = [
     { name: "id", kind: "property", summary: "Current editor id." },
@@ -7,9 +9,11 @@ const GENERIC_EDITOR_MEMBERS: readonly IAiMember[] = [
 
 const GENERIC_EDITOR_HELP = "This editor has no scripting operations; id and name identify it.";
 
-export class GenericEditorFacade implements IAiVisible {
+export class GenericEditorFacade implements IAiVisible, IGenericEditor {
+    readonly kind = "Editor" as const;
+
     constructor(
-        readonly id: string,
+        readonly id: IGenericEditorId,
         readonly name: string,
     ) {}
 

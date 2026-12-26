@@ -15,7 +15,8 @@ browser's native HTML media controls, like video, for play/pause, seeking, and v
 Open `.mp4`, `.webm`, `.avi`, `.mkv`, `.mov`, `.m3u8`, `.m3u`, `.mp3`, `.wav`, `.aac`, `.flac`,
 `.m4a`, `.wma`, `.ogg`, or `.opus`. Media entries inside supported archives play too when opened
 from the Archive panel. It is also available from the **+** menu, where a path, HTTPS URL, HLS
-stream, or cURL/fetch command can be submitted. Agents open a file with `app.pages.openFile(path)`.
+stream, or cURL/fetch command can be submitted. A command that needs a local file is not opened: nothing
+is sent, and a message names the file. Agents open a file with `app.pages.openFile(path)`.
 
 The URL field stays one line, ending in an ellipsis for a long link such as a `torrent://` address.
 Click into it and it expands downward over the player to show the whole value (scrolling when very
@@ -55,13 +56,19 @@ supported.
 Local and archive-hosted media use the streaming server where needed, so seeking does not require
 loading the entire source first. If Chromium cannot play a source, **Open in VLC** appears below the
 player. It uses the VLC path from Settings, or a standard VLC install when the path is empty; if
-neither exists, it says where to set the path.
+neither exists, it says where to set the path. The path must be a name found on `PATH`
+or a full path; a relative path is refused.
 
 Recordings opened in Video Player are temporary until saved. Use **Save as...** to choose a permanent
 location, or **Discard** to delete the recording and close its page. Closing an unsaved recording's
 player page also deletes it. Closing Persephone, closing its window, or moving the page to another
 window keeps it available when the page is restored; unsaved recordings are removed automatically
 after seven days.
+
+If writing a recording fails, it stops at once and a message names the kept file. What was recorded is
+kept for seven days and the player does not open for it. A file that could not be renamed keeps its
+`.partial` name: rename it to `.mp4` or `.webm` to play it (a cut-off file may not play to the end).
+A window that reloads or crashes keeps its recording too. Only **Cancel** deletes a running recording.
 
 ## Agent API
 

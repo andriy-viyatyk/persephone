@@ -1,8 +1,8 @@
 import type { CapabilityClientResult } from "../../ipc/capability-bus-channels";
 import { MAX_OUTSTANDING_REQUESTS_PER_SERVICE, type ServiceMainMessage, type ServiceParentMessage, type StartResult } from "../../ipc/module-service-channels";
 import type { CapabilityJson } from "../../shared/capability-contract";
-import type { CapabilityCaller } from "../capability-router";
-import { CapabilityClient } from "../capability-client";
+import type { CapabilityCaller } from "../capability/capability-router";
+import { CapabilityClient } from "../capability/capability-client";
 import { ServiceError, type ServiceRecord } from "./record";
 import type { ModuleServiceProcess } from "./process";
 
@@ -20,6 +20,11 @@ interface PendingCapabilityRequest {
     resolve(value: unknown): void;
 }
 
+/** The code a call into a service gets when its process ends with `endCode`. */
+function callCode(endCode: string): string {
+    return endCode === "untrusted" ? "untrusted" : endCode === "service-exited" ? "crashed" : "handler-closed";
+}
+
 export class ServiceCapabilityClientAdapter {
     private readonly requests = new Map<string, PendingCapabilityRequest>();
     private readonly clients = new WeakMap<ServiceRecord, CapabilityClient>();
@@ -34,12 +39,14 @@ export class ServiceCapabilityClientAdapter {
         record.pendingRequestSlots++;
         return new Promise((resolve, reject) => {
             let settled = false;
+            let release: (() => void) | undefined;
             const finish = (error?: unknown, result?: unknown): void => {
                 if (settled) return;
                 settled = true;
                 signal.removeEventListener("abort", abort);
                 this.requests.delete(message.requestId);
                 record.pendingRequestSlots--;
+                release?.();
                 if (error !== undefined) reject(error); else resolve(result);
             };
             const pending: PendingCapabilityRequest = { record, reject: (error) => finish(error), resolve: (result) => finish(undefined, result) };
@@ -62,6 +69,7 @@ export class ServiceCapabilityClientAdapter {
                     const process = this.context.getCurrentProcess(record);
                     if (!process || record.state !== "running") throw new ServiceError("handler-closed");
                     pending.process = process;
+                    release = process.scope.add((end) => pending.reject(new ServiceError(callCode(end.code))), "capability call");
                     process.postMessage(message);
                 } catch (error: unknown) { finish(error); }
             })();
@@ -70,6 +78,7 @@ export class ServiceCapabilityClientAdapter {
 
     handleClient(record: ServiceRecord, process: ModuleServiceProcess, message: CapabilityClientRequest): void {
         if (record.current !== process || record.stopRequested) return;
+        process.scope.addOnce("capability-client", (end) => this.clients.get(record)?.dispose(new ServiceError(end.code)));
         void this.handleClientRequest(record, process, message);
     }
 
@@ -84,10 +93,11 @@ export class ServiceCapabilityClientAdapter {
         } else pending.resolve(message.result);
     }
 
-    rejectRecord(record: ServiceRecord, code: string): void {
-        this.clients.get(record)?.dispose(new ServiceError(code));
-        const requestCode = code === "untrusted" ? "untrusted" : code === "service-exited" ? "crashed" : "handler-closed";
-        for (const pending of [...this.requests.values()]) if (pending.record === record) pending.reject(new ServiceError(requestCode));
+    /** Rejects the calls that still wait for a start; calls with a process end with its scope. */
+    rejectQueued(record: ServiceRecord, code: string): void {
+        for (const pending of [...this.requests.values()]) {
+            if (pending.record === record && !pending.process) pending.reject(new ServiceError(callCode(code)));
+        }
     }
 
     private async handleClientRequest(record: ServiceRecord, process: ModuleServiceProcess, message: CapabilityClientRequest): Promise<void> {

@@ -1,6 +1,6 @@
 import { rendererProfileName } from "../../../shared/application-profile";
 import { app } from "../../api/app";
-import { appWindow } from "../../api/window";
+import { appWindow } from "../../api/window/window";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { PageTabsView } from "../tabs/PageTabsView";
 import { RightPageTabsView } from "../tabs/RightPageTabsView";
@@ -21,6 +21,7 @@ export class MainPageView extends VanillaView<object> {
     private voiceTypingOverlay: VoiceTypingOverlayView | undefined;
     private readonly toggleMenuBar = (): void => app.window.toggleMenuBar();
     private readonly closeMenuBar = (): void => app.window.menuBar.close();
+    private readonly menuBarButton = (): Element | undefined => this.appHeader?.menuButton;
 
     public constructor(props: object) {
         super(props);
@@ -28,7 +29,7 @@ export class MainPageView extends VanillaView<object> {
         this.pageTabs = this.child(new PageTabsView({}));
         this.rightPageTabs = this.child(new RightPageTabsView({}));
         this.pages = this.child(new PagesView({}));
-        this.menuBar = this.child(new MenuBarView({ open: false, onClose: this.closeMenuBar }));
+        this.menuBar = this.child(new MenuBarView({ open: false, onClose: this.closeMenuBar, anchor: this.menuBarButton }));
         if (appWindow.isBoardMode) {
             this.header = this.child(new BoardWindowHeaderView({ pageTabs: this.pageTabs.root, rightPageTabs: this.rightPageTabs.root }));
         } else {
@@ -61,7 +62,7 @@ export class MainPageView extends VanillaView<object> {
         this.menuBar.mount();
         this.header.mount();
         this.bind(app.window.menuBar.state, (state) => state.isOpen, (open) => {
-            this.menuBar.update({ open: appWindow.isBoardMode ? false : open, onClose: this.closeMenuBar });
+            this.menuBar.update({ open: appWindow.isBoardMode ? false : open, onClose: this.closeMenuBar, anchor: this.menuBarButton });
         });
     }
 }

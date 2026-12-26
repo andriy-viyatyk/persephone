@@ -23,7 +23,13 @@ Global download tracking. Manages download state synchronized from the main proc
 | `cancelDownload(id)` | Cancel an active download. |
 | `openDownload(id)` | Open a completed download file. |
 | `showInFolder(id)` | Show a download in the OS file explorer. |
-| `clearCompleted()` | Remove completed, failed and cancelled downloads from the list (Incognito and Tor downloads are cleared from their own page's popup). |
+| `saveAgain(id)` | For a failed entry with `canSaveAgain`: opens the Save dialog. Cancelling it changes nothing. |
+| `discardDownload(id)` | Delete a failed entry with `canSaveAgain`, and its unsaved file. |
+| `clearCompleted()` | Remove completed, failed and cancelled downloads from the list, except unsaved ones (Incognito and Tor downloads are cleared from their own page's popup). |
+
+When a finished download cannot be saved, its entry is `failed`, `error` says why, and
+`canSaveAgain` is `true`: the file is still held until Persephone quits. A failed save leaves a file
+that was to be replaced unchanged.
 
 ## Example
 

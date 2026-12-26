@@ -1,12 +1,14 @@
 import { InternalEditorIds } from "../../editors/base/editor-ids";
 import { TOneState } from "../../core/state/state";
 import { afterDispatch } from "../../core/state/dispatch";
+import type { SwitchCaller } from "../../editors/base/editor-switch";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import {
     explorerRootForPanels, pageDisplayTitle, autoInitExplorer,
     toggleNavigator as togglePageNavigator,
 } from "../../editors/explorer/page-explorer";
 import type { PageDescriptor } from "../../../shared/persistence";
+import { mergeSourceSession, type SourceSession } from "../../../shared/source-session";
 import {
     DEFAULT_WIDTH,
     MAX_WIDTH,
@@ -17,8 +19,11 @@ import {
     ISecondaryViewsState,
 } from "./SecondaryViewsModel";
 import type { IPageHost } from "./IPageHost";
+import type { IDocumentPages } from "./document-pages";
 import type { IContentPipe } from "../types/io.pipe";
-import { fs } from "../fs";
+import { isFileBackedPipe } from "../../content/archive-entry-form";
+import type { EditorReleaseReason } from "../../editors/base/EditorModel";
+import { editorCache } from "../editor-cache";
 import { PageHistory } from "./PageHistory";
 import { secondaryViewsToggled, panelExpanded, Subscription } from "../../core/state/events";
 import { panelKey, parsePanelKey, panelIdOf, isCompositePanelKey } from "./panel-key";
@@ -27,6 +32,8 @@ import { uiPreferences } from "../ui-preferences";
 import { t } from "../../../shared/i18n/t";
 import { ui } from "../ui";
 import { PageRestore } from "./PageRestore";
+import { PageLeave } from "./PageLeave";
+import { pullEditorsEdits } from "../../editors/content-host/remote-edits";
 import { RecoveryPlaceholder } from "./RecoveryPlaceholder";
 import { canCloseNormal, canSetPinSide } from "./page-tab-state";
 
@@ -91,11 +98,13 @@ export class PageModel implements IPageHost {
     recovery?: RecoveryPlaceholder;
 
     get isInert(): boolean { return this.recovery !== undefined; }
+    get isDisposed(): boolean { return this.pageDisposed; }
 
     /** Reactive page-level state. UI subscribes directly for repainting. */
     readonly state = new TOneState<IPageState>({ ...defaultPageState });
 
     readonly restore = new PageRestore();
+    readonly leave = new PageLeave();
 
     /**
      * All editors attached to this page. Order matches sidebar panel order.
@@ -112,6 +121,8 @@ export class PageModel implements IPageHost {
 
     /** Close callback — set by PagesModel.attachPage(). */
     onClose?: () => void;
+    /** Set by PagesModel.attachPage(). */
+    documentPages?: IDocumentPages;
 
     // ── Sidebar state ─────────────────────────────────────────────────
 
@@ -168,6 +179,31 @@ export class PageModel implements IPageHost {
     readonly disposed = new Subscription<void>();
     readonly mainEditorChanged = new Subscription<void>();
     private readonly pendingCleanupPromises = new Set<Promise<void>>();
+
+    // ── Session only ─────────────────────────────────────────────────
+    // Rules live in page-source-session.ts; the page only carries the fact.
+
+    private _sourceSession?: SourceSession;
+
+    /** What the page inherited: the privacy and the route of the page it was opened out of. */
+    get sourceSession(): SourceSession | undefined { return this._sourceSession; }
+
+    /** Only ever tightens ("user" wins over "agent", a second route gives "unknown"); there is no way back. */
+    markSource(source: SourceSession | undefined): void {
+        if (!source) return;
+        this._sourceSession = mergeSourceSession(this._sourceSession, source);
+        if (this._sourceSession?.privacy) {
+            for (const editor of this.editors) this.keepEditorOffDisk(editor);
+        }
+        this.state.update((s) => { s.version++; });
+    }
+
+    private keepEditorOffDisk(editor: EditorModel): void {
+        for (const id of new Set([editor.id, editor.contentHost?.state.get().id ?? editor.id])) {
+            editorCache.keepInMemory(id);
+            void editorCache.deleteDiskFiles(id);
+        }
+    }
 
     // ?? Board layout state ???????????????????????????????????????????????????
 
@@ -308,6 +344,8 @@ export class PageModel implements IPageHost {
     attach(editor: EditorModel): void {
         if (this.editors.includes(editor)) return;
         this.editors.push(editor);
+        // Second layer: creating functions keep the id in memory before the editor's first write.
+        if (this._sourceSession?.privacy) this.keepEditorOffDisk(editor);
         editor.setPage(this);
         const prior = this._editorSubs.get(editor.id);
         prior?.();
@@ -460,7 +498,7 @@ export class PageModel implements IPageHost {
             this.deferEditorCleanup(async () => {
                 await editor.dispose();
                 if (!idTransferred) {
-                    await fs.deleteCacheFiles(editor.id);
+                    await editorCache.deleteFiles(editor.id);
                 }
             });
         }
@@ -469,10 +507,10 @@ export class PageModel implements IPageHost {
     /** Switch-widget transition ("open this file in editor X"). Implementation
      *  lives in editors/base/editor-switch.ts; the dynamic import is the editor
      *  code-splitting boundary that keeps switching machinery out of the page model. */
-    async switchMainEditor(newEditorId: string): Promise<void> {
+    async switchMainEditor(newEditorId: string, by?: SwitchCaller): Promise<void> {
         if (this.isInert) return;
         const { switchMainEditor } = await import("../../editors/base/editor-switch");
-        return switchMainEditor(this, newEditorId);
+        return switchMainEditor(this, newEditorId, by);
     }
 
     /**
@@ -695,19 +733,28 @@ export class PageModel implements IPageHost {
         if (this.isInert) return false;
         if (this.findExplorer()) return true;
         if (this.secondaryViewsModel) return true;
-        if (pipe?.provider.type === "file") return true;
+        if (pipe && isFileBackedPipe(pipe)) return true;
         if (filePath) return true;
         return false;
     }
 
     // ── Close ────────────────────────────────────────────────────────
 
+    /** One close at a time: a second request joins the question already asked. */
+    private pendingClose?: Promise<boolean>;
+    private pendingRelease?: { readonly reason: EditorReleaseReason; readonly answer: Promise<boolean> };
+
     /**
      * Close this page (tab). Iterates panel-contributing editors first, then
      * the main editor. Cancellation on any modified
      * editor aborts the close while leaving the page visible.
      */
-    async close(): Promise<boolean> {
+    close(): Promise<boolean> {
+        this.pendingClose ??= this.runClose().finally(() => { this.pendingClose = undefined; });
+        return this.pendingClose;
+    }
+
+    private async runClose(): Promise<boolean> {
         if (this.recovery) {
             if (!(await this.recovery.authorizeClose(() => this.confirmRelease()))) return false;
             this.onClose?.();
@@ -727,29 +774,49 @@ export class PageModel implements IPageHost {
     /** Whether `confirmRelease()` would ask the user anything. Unlike `modified`, it reads the main
      *  editor through its host, the same object `confirmRelease()` asks. */
     get needsReleaseConfirmation(): boolean {
-        if (this.recovery) return this.modified;
-        if (this.pinSide === "right" || this.restore.isRestoring) return false;
-        return this.editors.some((editor) => editor.id !== this._mainEditorId && editor.modified)
-            || !!this.mainEditor?.modified;
+        return this.needsReleaseConfirmationFor("normal");
     }
 
-    async confirmRelease(): Promise<boolean> {
+    needsReleaseConfirmationFor(reason: EditorReleaseReason): boolean {
+        if (this.recovery) return this.modified;
+        if (this.pinSide === "right" || this.restore.isRestoring) return false;
+        return this.editors.some((editor) => editor.needsReleaseConfirmation(reason));
+    }
+
+    confirmRelease(reason: EditorReleaseReason = "normal"): Promise<boolean> {
+        const pending = this.pendingRelease;
+        // A pending "normal" question is the stricter one, so a quit may join it; never the reverse.
+        if (pending && (pending.reason === reason || pending.reason === "normal")) return pending.answer;
+        const answer: Promise<boolean> = this.runConfirmRelease(reason).finally(() => {
+            if (this.pendingRelease?.answer === answer) this.pendingRelease = undefined;
+        });
+        this.pendingRelease = { reason, answer };
+        return answer;
+    }
+
+    private async runConfirmRelease(reason: EditorReleaseReason): Promise<boolean> {
         if (this.recovery) {
-            return !this.modified || await ui.confirm(t("editors.restoreFailedDiscard")) === "Yes";
+            return !this.modified || await ui.confirm(t("editors.restoreFailedDiscard"), undefined, this) === "Yes";
         }
         if (this.pinSide === "right") return false;
         if (this.restore.isRestoring) return true;
+        // A first edit that still waits in a frame does not show in `modified` yet.
+        const pull = pullEditorsEdits(this.editors);
+        if (pull) {
+            await pull;
+            if (this.pageDisposed) return false;
+        }
         // Panel-contributing editors first.
         for (const editor of this.editors) {
             if (editor.id === this._mainEditorId) continue;
-            if (!editor.modified) continue;
-            const released = await editor.confirmRelease();
+            if (!editor.needsReleaseConfirmation(reason)) continue;
+            const released = await this.leave.ask(editor, reason);
             if (!released) return false;
         }
         // Main editor last — closing it commits to closing the page tab.
         const main = this.mainEditor;
-        if (main && main.modified) {
-            const released = await main.confirmRelease();
+        if (main && main.needsReleaseConfirmation(reason)) {
+            const released = await this.leave.ask(main, reason);
             if (!released) return false;
         }
         return true;
@@ -759,7 +826,7 @@ export class PageModel implements IPageHost {
 
     /**
      * Build the page's serialized descriptor. Consumed by PagesPersistenceModel.saveState,
-     * PageTab.getDragData, and PagesLifecycleModel.duplicatePage.
+     * PageTab.getDragData, and PageTransfer.
      */
     getDescriptor(): PageDescriptor {
         if (this.recovery) return this.recovery.descriptor;
@@ -771,6 +838,7 @@ export class PageModel implements IPageHost {
             pinSide: this.pinSide,
             popoverSize: this.popoverSize,
             modified: this.modified,
+            ...(this._sourceSession ? { sourceSession: this._sourceSession } : {}),
             mainEditorId: this._mainEditorId,
             editors: this.editors.map((e) => e.getRestoreData()),
             sidebar: this.secondaryViewsModel
@@ -791,10 +859,14 @@ export class PageModel implements IPageHost {
         this.state.update((s) => { s.mainEditorId = id; });
     }
 
-    /** Flush per-editor caches. Awaitable. Window-level descriptor is
-     *  written by PagesPersistenceModel.saveState separately. */
+    /** Flush every editor; one failure does not stop the others, the first one is then thrown. The window-level
+     *  descriptor is written by PagesPersistenceModel separately. */
     async saveState(): Promise<void> {
-        await Promise.all(this.editors.map((e) => e.saveState?.()));
+        const pull = pullEditorsEdits(this.editors);
+        if (pull) await pull;
+        const results = await Promise.allSettled(this.editors.map(async (e) => e.saveState?.()));
+        const failed = results.find((result) => result.status === "rejected");
+        if (failed) throw failed.reason;
     }
 
     // ── Cleanup ──────────────────────────────────────────────────────
@@ -818,7 +890,7 @@ export class PageModel implements IPageHost {
             editor.setPage(null);
             try {
                 await editor.dispose();
-                await fs.deleteCacheFiles(editor.id);
+                await editorCache.deleteFiles(editor.id);
             } catch (error) {
                 console.warn("[page] editor cleanup:", error);
             }

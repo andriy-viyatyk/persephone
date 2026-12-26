@@ -32,7 +32,9 @@ persephone.source.onOpen(({ sourceUrl, context }) => {
 ```
 
 When a matching download starts from a Tor or Incognito page, Persephone fetches the source through
-that page's browser session. With bridge 1.24.0, the board receives `privateSession: true` on
+that page's browser session. `content.open()` reads it through that session too, under the board's
+`network` permission, and only once per download: keep the bytes, or ask the user to open the link
+again. With bridge 1.24.0, the board receives `privateSession: true` on
 `source.onOpen` for later source opens, and `source.initialSourcePrivateSession` reports the status
 of the page's initial source. The Torrent Viewer board uses this information to explain that the
 private session applies only to fetching the source; the torrent's tracker and peer connections are
@@ -104,6 +106,28 @@ const language = await persephone.host.getLanguage();
 
 `persephone.host` is only meaningful on a content-host board — on a **simple** board, `getContent()`/`getLanguage()` reject (instead of hanging forever) and `onContentChange()` simply never fires, so feature-detect if your board needs to support either kind.
 
+**Delayed writes.** If your board waits before calling `setContent()` (for example 500 ms after the last keystroke), register `persephone.host.onFlush(callback)` in every view that delays writes, or an edit made just before a save or close can be lost. Persephone calls it before it saves, reloads, switches the editor, closes or moves the document, and before it passes another view's change to this one. Return the text that still waits, or `undefined` when nothing does; a promise is allowed. Only the returned text, or a `setContent()` made at once inside the callback, counts as the answer. Persephone waits at most 2 seconds, then goes on.
+
+```js
+let timer;
+function onEdit() {
+    clearTimeout(timer);
+    timer = setTimeout(() => { timer = undefined; persephone.host.setContent(serialize()); }, 500);
+}
+persephone.host.onFlush?.(() => {
+    if (timer === undefined) return undefined; // nothing waits
+    clearTimeout(timer);
+    timer = undefined;
+    return serialize();
+});
+```
+
+This needs `minBridgeVersion: "1.81.0"`; the `?.` is for a board that must also run in an older Persephone.
+
+**Several views.** `onContentChange()` also fires for writes of the board's other views (bridge 1.87.0; `onFlush` in a sidebar view needs it too), so apply what it gives you. A write built on an older text is combined with the newer one by lines. When both changed the same lines, the later write wins, except that the answer to a flush loses to the newer text; the board log gets a warning.
+
+**Early calls.** Status text, toolbar and similar calls made while the board loads are kept and sent when Persephone connects. Their values are copied at the call, and a value that cannot be copied fails that call only.
+
 Three things a content-host board can do that a simple board cannot:
 
 - **Works beyond local files.** It can open a file served over `https://`, an entry inside an archive, or an **encrypted** file — none of which a simple board supports.
@@ -136,6 +160,9 @@ again. It is safe to call
 page is still loading are held and applied, in order, once it has loaded.
 
 **Saving:** press **Ctrl+S** (or **Cmd+S**) anywhere in the board and Persephone saves the file through the pipe automatically — no board code required. A board that wants to handle the keystroke itself can call `event.preventDefault()` in its own key handler to opt out, in which case the automatic save stands down. `persephone.host.save()` is also available if you want to trigger a save from your own UI (e.g. a Save button).
+
+If the file changed on disk since it was loaded or last saved, Persephone asks **Overwrite / Reload / Compare /
+Cancel** before writing. When the board's page is not visible, it shows a notification instead; clicking it asks.
 
 **Example:** the DrawIO diagram viewer board renders a `.drawio` file's XML read via `persephone.host.getContent()`, and re-renders whenever `onContentChange()` fires. Switch to the Text Editor to hand-edit the raw XML — switching back to the board re-renders the diagram from your edits immediately — and Ctrl+S saves through the pipe with no board code at all.
 

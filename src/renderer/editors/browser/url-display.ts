@@ -17,7 +17,7 @@ export function stripUrlUserinfo(url: string): string {
 export type UrlSecurity = "secure" | "not-secure" | "neutral";
 
 /** Chrome's "potentially trustworthy" loopback hosts, which it does not mark as not secure. */
-function isLoopbackHost(hostname: string): boolean {
+export function isLoopbackHost(hostname: string): boolean {
     const host = hostname.toLowerCase();
     return host === "localhost" || host.endsWith(".localhost") || host === "[::1]"
         || /^127(\.\d{1,3}){3}$/.test(host);

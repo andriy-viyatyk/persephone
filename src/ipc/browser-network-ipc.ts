@@ -93,8 +93,8 @@ export const BrowserNetworkChannel = {
     sessionSource: "browser-network:session-source",
 
     /**
-     * Forget an Incognito page's partition when the page closes: its in-memory
-     * session is per page, so main would otherwise keep one entry per closed page.
+     * End an Incognito page's private session when the page closes: main forgets
+     * its partition and empties the in-memory session, which is per page.
      * Renderer → Main (invoke). Args: (partition: string)
      */
     release: "browser-network:release",

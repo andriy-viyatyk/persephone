@@ -26,7 +26,10 @@ export function createLinkData(
  * await app.events.openRawLink.sendAsync(data);
  */
 export function linkToLinkData(link: ILink): ILinkData {
-    return { handled: false, ...link };
+    const data: ILinkData = { handled: false, ...link };
+    // A link file or a site-extension link list cannot say how the page it opens is kept.
+    delete data.sourceSession;
+    return data;
 }
 
 /**
@@ -74,11 +77,15 @@ export function cleanForStorage(data: ILinkData): StoredLinkData {
         fallbackTarget,
         folderPath,
         sessionHandle,
+        sourceSession,
+        scriptCaller,
         waitForPageReady,
         ...stored
     } = data;
     if (stored.pipeDescriptor?.provider?.config) {
         const providerConfig = { ...stored.pipeDescriptor.provider.config };
+        // What stays is the fact that the source needs a session (see `HttpProvider`).
+        if (providerConfig.sessionHandle !== undefined) providerConfig.viaSession = true;
         delete providerConfig.sessionHandle;
         stored.pipeDescriptor = {
             ...stored.pipeDescriptor,

@@ -22,12 +22,14 @@ export interface TestContext {
     waitFor(pathOrCallback: string | ((ctx: TestContext) => unknown | Promise<unknown>), predicate: (value: unknown) => boolean | Promise<boolean>, options?: WaitOptions): Promise<unknown>;
     expect: Expect;
     script(code: string): Promise<string>;
-    restartApp(): Promise<void>;
+    /** Restart the owned app; `whileStopped` runs while no app is running (for example to edit its data files). */
+    restartApp(whileStopped?: () => void | Promise<void>): Promise<void>;
     launchSecondInstance(args?: string[]): Promise<number>;
     /** Resolve a path next to the test file, for fixtures the test ships with. */
     file(relative: string): string;
     /** Note a line in `tests.log` and the console, for context a later reader needs. */
     log(message: string): void;
+    /** `stepOf(error)` names the step that threw `error`; `step` moves on while a test's own `finally` runs. */
     _state: { step: string; error?: string; stepOf(error: unknown): string; ownedPages: Set<string>; sessionPages: Set<string>; attachments: DownloadAttachment[]; pagesUnderTest(): ReadonlySet<string> };
 }
 

@@ -1,5 +1,6 @@
 import { test } from "../../../lib/context.mjs";
 import { closeShellPage } from "../../helpers/shell-helpers.mjs";
+import { inMain } from "../../helpers/main-script.mjs";
 
 const settingsPageId = "settings-page";
 const settingsEditorId = "settings-view";
@@ -55,6 +56,93 @@ async function selectedTreeSection(ctx, sectionId) {
     }`);
 }
 
+const CLEAR_DATA_CHANNEL = "browser:clear-profile-data";
+const DIALOG_CHANNEL = "showOpenFileDialog";
+const PROFILES_SECTION = '[data-name="settings-section-browser-profiles"]';
+
+/** Make "Clear Data" fail in the main process of the test app until the returned function runs. */
+async function failClearData(ctx) {
+    await inMain(ctx, `
+        const handlers = electron.ipcMain._invokeHandlers;
+        globalThis.__us2534ClearData = handlers.get("${CLEAR_DATA_CHANNEL}");
+        electron.ipcMain.removeHandler("${CLEAR_DATA_CHANNEL}");
+        electron.ipcMain.handle("${CLEAR_DATA_CHANNEL}", () => { throw new Error("US-2534 made-up clear failure"); });
+        return typeof globalThis.__us2534ClearData;
+    `);
+    return () => inMain(ctx, `
+        if (globalThis.__us2534ClearData) electron.ipcMain._invokeHandlers.set("${CLEAR_DATA_CHANNEL}", globalThis.__us2534ClearData);
+        return true;
+    `);
+}
+
+/** Make the open-file dialog request fail without showing a dialog. */
+async function failOpenFileDialog(ctx) {
+    const count = await inMain(ctx, `
+        globalThis.__us2534Failures = 0;
+        globalThis.__us2534Dialog = electron.ipcMain.listeners("${DIALOG_CHANNEL}");
+        electron.ipcMain.removeAllListeners("${DIALOG_CHANNEL}");
+        electron.ipcMain.on("${DIALOG_CHANNEL}", (event, _args, id) => event.reply("endpoint-reply",
+            { id, ok: false, error: { code: "error", message: \`US-2534 made-up dialog failure \${++globalThis.__us2534Failures}\` } }));
+        return globalThis.__us2534Dialog.length;
+    `);
+    // Without one replaced listener a click could open a native dialog.
+    ctx.expect(count).toBe(1);
+    return () => inMain(ctx, `
+        electron.ipcMain.removeAllListeners("${DIALOG_CHANNEL}");
+        for (const listener of globalThis.__us2534Dialog) electron.ipcMain.on("${DIALOG_CHANNEL}", listener);
+        return true;
+    `);
+}
+
+/** Script text: the row root of the profile `name` in the Browser Profiles section, as `row`. */
+function profileRow(name) {
+    return `const label = Array.from(document.querySelectorAll('${PROFILES_SECTION} span'))
+        .find((node) => node.textContent === ${JSON.stringify(name)});
+    const row = label?.parentElement?.parentElement?.parentElement;`;
+}
+
+function notificationCount(ctx, part) {
+    return ctx.app.window.screen.evaluate(`() => Array.from(document.querySelectorAll('[data-type="notification"]'))
+        .filter((node) => node.textContent.includes(${JSON.stringify(part)})).length`);
+}
+
+/** A settings page with one made-up browser profile. */
+async function withProfile(ctx, name, run) {
+    const original = await ctx.app.settings.get("browser-profiles");
+    const beforeIds = new Set((await ctx.app.pages.all).map((page) => page.id));
+    try {
+        await ctx.app.settings.set("browser-profiles", [...original, { name, color: "#1e90ff" }]);
+        await ctx.app.pages.showSettingsPage();
+        await ctx.waitFor(
+            (active) => active.app.window.screen.evaluate(`() => { ${profileRow(name)} return Boolean(row); }`),
+            Boolean,
+        );
+        await run();
+    } finally {
+        await cancelDialog(ctx);
+        await ctx.app.settings.set("browser-profiles", original);
+        await closeCreatedSettingsPage(ctx, beforeIds);
+    }
+}
+
+/** A click that opens a confirmation: the reply may arrive with the dialog already open. */
+function clickAndAsk(ctx, script) {
+    return ctx.call("window.screen.evaluate", [script], { dialog: true });
+}
+
+async function cancelDialog(ctx) {
+    await ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
+}
+
+async function confirmDialog(ctx, button) {
+    await ctx.waitFor(
+        (active) => active.callText("dialogs[0].message", undefined, { dialog: true }).catch(() => ""),
+        (message) => message.includes("us2534"),
+        { dialog: true },
+    );
+    await ctx.call("dialogs[0].click", [button], { dialog: true });
+}
+
 export default [
     test("Settings page opens from the Menu Bar gear", async (ctx) => {
         const beforeIds = new Set((await ctx.app.pages.all).map((page) => page.id));
@@ -102,7 +190,6 @@ export default [
     }),
 
     test("Settings Content tree navigation and panel scroll-spy stay in sync", async (ctx) => {
-        const sections = await ctx.app.settings.sections;
         const beforeIds = await openSettingsFromMenu(ctx);
         try {
             await ctx.app.window.screen.click('[data-name="settings-content-section-theme"]');
@@ -116,14 +203,16 @@ export default [
             ctx.expect(themeSelectedAndVisible.visible).toBe(true);
             ctx.expect(themeSelectedAndVisible.selected).toBe(true);
 
-            const lastSection = sections.at(-1);
-            ctx.expect(lastSection).toBeTruthy();
+            // Boards with settings (the bundled Terminal board) add sections after the built-in ones.
+            const lastSectionId = await ctx.app.window.screen.evaluate(`() => Array.from(document.querySelectorAll(
+                '[data-name="settings-panels"] [data-part="section-panel"]')).at(-1).dataset.name.replace(/^settings-panel-/, "")`);
+            ctx.expect(lastSectionId).toBeTruthy();
             await ctx.app.window.screen.evaluate("() => { const panels = document.querySelector('[data-name=\"settings-panels\"]'); panels.scrollTop = panels.scrollHeight; }");
             // The Content tree does not scroll with the panels (EPIC-111), and it draws only the rows
             // in view, so in a short window the last row exists only after the tree is scrolled to it.
             await ctx.app.window.screen.evaluate("() => { const tree = document.querySelector('[data-name=\"settings-content-tree\"] [data-type=\"render-grid-scroll\"]'); tree.scrollTop = tree.scrollHeight; }");
             const lastSelected = await ctx.waitFor(
-                (active) => selectedTreeSection(active, lastSection.id),
+                (active) => selectedTreeSection(active, lastSectionId),
                 Boolean,
             );
             ctx.expect(lastSelected).toBe(true);
@@ -221,5 +310,85 @@ export default [
         } finally {
             await closeCreatedSettingsPage(ctx, beforeIds);
         }
+    }),
+
+    test("Browser profiles: a failed Clear Data shows a message and no cleared mark", async (ctx) => {
+        const name = "us2534-clear-profile";
+        await withProfile(ctx, name, async () => {
+            const restore = await failClearData(ctx);
+            try {
+                await clickAndAsk(ctx, `() => { ${profileRow(name)}
+                    Array.from(row.firstElementChild.querySelectorAll("button"))
+                        .find((button) => button.textContent === "clear data").click(); }`);
+                await confirmDialog(ctx, "Clear");
+                await ctx.waitFor(
+                    (active) => notificationCount(active, `Failed to clear profile "${name}"`),
+                    (count) => count > 0,
+                );
+                const header = await ctx.app.window.screen.evaluate(`() => { ${profileRow(name)}
+                    return row.firstElementChild.textContent; }`);
+                ctx.expect(header.includes("Cleared")).toBe(false);
+            } finally {
+                await cancelDialog(ctx);
+                await restore();
+            }
+        });
+    }),
+
+    test("Browser profiles: a failed Remove Profile shows a message and keeps the profile", async (ctx) => {
+        const name = "us2534-remove-profile";
+        await withProfile(ctx, name, async () => {
+            const restore = await failClearData(ctx);
+            try {
+                await clickAndAsk(ctx, `() => { ${profileRow(name)}
+                    Array.from(row.firstElementChild.querySelectorAll("button")).at(-1).click(); }`);
+                await confirmDialog(ctx, "Delete");
+                await ctx.waitFor(
+                    (active) => notificationCount(active, `Failed to delete profile "${name}"`),
+                    (count) => count > 0,
+                );
+                const profiles = await ctx.app.settings.get("browser-profiles");
+                ctx.expect(profiles.some((profile) => profile.name === name)).toBe(true);
+            } finally {
+                await cancelDialog(ctx);
+                await restore();
+            }
+        });
+    }),
+
+    test("Browser profiles: a failing file dialog shows a message for the bookmarks, Tor and VLC path fields", async (ctx) => {
+        const name = "us2534-path-profile";
+        const fields = {
+            bookmarks: `${profileRow(name)} const host = row.children[1];`,
+            tor: `const label = Array.from(document.querySelectorAll('${PROFILES_SECTION} span'))
+                    .find((node) => node.textContent === "Tor");
+                const host = label.parentElement.parentElement.parentElement.children[1];`,
+            vlc: `const host = document.querySelector('[data-name="settings-section-video-player"]');`,
+        };
+        await withProfile(ctx, name, async () => {
+            const restore = await failOpenFileDialog(ctx);
+            try {
+                const silent = [];
+                let expected = 0;
+                for (const [field, find] of Object.entries(fields)) {
+                    await ctx.app.window.screen.evaluate(`() => { ${find}
+                        host.querySelector('[data-type="settings-placeholder"], [data-type="settings-link"]').click(); }`);
+                    try {
+                        await ctx.waitFor(
+                            // At most three toasts are kept, so each failure has its own number.
+                            (active) => notificationCount(active, `US-2534 made-up dialog failure ${expected + 1}`),
+                            (count) => count > 0,
+                            { timeout: 4000 },
+                        );
+                        expected++;
+                    } catch {
+                        silent.push(field);
+                    }
+                }
+                ctx.expect(silent).toEqual([]);
+            } finally {
+                await restore();
+            }
+        });
     }),
 ];

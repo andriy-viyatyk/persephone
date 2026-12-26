@@ -11,6 +11,7 @@ import {
     transferEditorById,
     type EditorSwitchStrategy,
 } from "../base/editor-switch-strategies";
+import { transferHostInto } from "../base/host-transfer";
 import type { EditorModelInstance as EditorModel } from "../base/EditorModel";
 import type { PageModel } from "../../api/pages/PageModel";
 import { captureBoardSourceContext } from "../shared/source-context";
@@ -64,10 +65,9 @@ const boardContentHostStrategy: EditorSwitchStrategy = {
             filePath: filePath ?? undefined,
             editorKind: "content-host",
         });
-        next.switchFrom(oldEditor);
-        if (sourceLink) next.state.update((state) => { state.sourceLink = sourceLink; });
-        await next.restore();
-        await page.setMainEditor(next);
+        await transferHostInto(page, oldEditor, next, () => {
+            if (sourceLink) next.state.update((state) => { state.sourceLink = sourceLink; });
+        });
     },
 };
 

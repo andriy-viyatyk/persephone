@@ -348,8 +348,9 @@ export class GitTreeView extends VanillaView<GitTreeProps> {
         const rows = this.projectRows(state.commits);
         const maxColumns = maxColumnCount(rows);
         this.rows = rows;
-        if (maxColumns !== this.maxColumns && !this.props.compact && this.grid) {
-            this.grid.setColumns(refitGraphColumn(this.grid.getColumns(), maxColumns));
+        if (maxColumns !== this.maxColumns && !this.props.compact) {
+            // From the live grid, so the user's widths and order stay.
+            this.columns = refitGraphColumn(this.grid?.getColumns() ?? this.columns, maxColumns);
         }
         this.maxColumns = maxColumns;
         this.footer.setLoading(state.loadingMore);
@@ -377,7 +378,6 @@ export class GitTreeView extends VanillaView<GitTreeProps> {
             ? makeSideSelectCell(this.sideSelectRef)
             : undefined;
         this.columns = buildColumns(this.maxColumns, this.props.compact ?? false, sideSelectCell);
-        this.grid?.setColumns(this.columns);
     }
 
     private getStructureKey(props: GitTreeProps): string {
@@ -388,6 +388,9 @@ export class GitTreeView extends VanillaView<GitTreeProps> {
         const hasMore = state?.hasMore ?? this.props.model.state.get().hasMore;
         return {
             name: this.props.name,
+            // Always passed: without it the grid makes a column of every row field. The same array is
+            // not pushed again, so a column the user resized or moved stays as it is.
+            columns: this.columns,
             rows: this.rows,
             getRowKey,
             rowHeight: GIT_TREE_ROW_HEIGHT,

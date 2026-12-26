@@ -1,5 +1,5 @@
 import { t } from "../../../../shared/i18n/t";
-import { externalExecutableSetting } from "../../../api/external-executable-settings";
+import { externalExecutableSetting } from "../../../api/settings/external-executable-settings";
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
 import { ChoiceField } from "../fields/ChoiceField";
@@ -20,6 +20,18 @@ export class TerminalSectionView extends VanillaView<Record<string, never>> {
 
     protected onMount(): void {
         const host = panel({ maxWidth: 360 });
+        const target = new ChoiceField({
+            store: appSettingsStore as SettingsStore<string>,
+            id: "terminal.open-in",
+            items: [
+                { value: "persephone", label: t("settings.terminalTargetPersephone") },
+                { value: "external", label: t("settings.terminalTargetExternal") },
+            ],
+            ariaLabel: t("settings.terminalTargetLabel"),
+        });
+        this.child(target);
+        host.append(target.root);
+        target.mount();
         const text = externalExecutableSetting("terminal.command");
         const field = text.entry === "command-text"
             ? new CommandField({

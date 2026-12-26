@@ -1,4 +1,4 @@
-import type { IHighlightResult } from "./ui";
+import type { IElementHighlights } from "./element-highlights";
 
 /**
  * IHtmlEditor — script interface for the HTML preview.
@@ -9,18 +9,9 @@ import type { IHighlightResult } from "./ui";
  * const htmlEditor = page.editor;
  * console.log(htmlEditor.html); // the HTML source
  */
-export interface IHtmlEditor {
+export interface IHtmlEditor extends IElementHighlights {
     readonly id: "html-view";
     readonly name: string;
-    /** Curated host-chrome controls, with live visibility. Selectors do not cross the preview iframe. */
-    readonly elements: readonly {
-        readonly name: string;
-        readonly purpose: string;
-        readonly selector: string;
-        readonly visible: boolean;
-    }[];
-    /** Highlight one curated host-chrome control by name. */
-    highlight(name: string, message?: string): Promise<IHighlightResult>;
     /** True if the HTML preview content host is attached. */
     readonly viewMounted: boolean;
     /** The HTML source content, or undefined when the rendered view is not mounted. */

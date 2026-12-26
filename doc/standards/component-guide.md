@@ -15,36 +15,104 @@ Walk the decision tree from the top. Stop at the first match.
 
 See [/doc/standards/uikit-vs-components-split.md](./uikit-vs-components-split.md) for the permanent contract that defines what belongs in `uikit/` vs `components/`.
 
+## Adding a dialog
+
+A dialog is a model, a view on the shared dialog frame, a registration, an adapter for agents and its
+text. The paths below are under `src/renderer/` unless they start with `src/`. The named example is the
+Open URL dialog: `api/dialogs/OpenUrlDialog.ts`, `ui/dialogs/OpenUrlDialogView.ts` and
+`scripting/ai-vision/dialogs/open-url.ts`. For a confirmation or a single text input, call the existing
+`showConfirmationDialog` (`api/dialogs/ConfirmationDialog.ts`) or input dialog
+(`api/dialogs/InputDialog.ts`) instead of writing one.
+
+1. **Model**, `api/dialogs/XDialog.ts`: an id symbol, the state interface, the result type and a
+   `showXDialog()` function. `undefined` as result means the user dismissed the dialog.
+
+   ```typescript
+   export const openUrlDialogId = Symbol("openUrlDialog");
+   export type OpenUrlDialogResult = { type: "url"; value: string } | { type: "file" } | undefined;
+
+   export class OpenUrlDialogModel extends TDialogModel<OpenUrlDialogState, OpenUrlDialogResult> {
+       submit = () => {
+           const value = this.state.get().value?.trim();
+           if (value) this.close({ type: "url", value });
+       };
+   }
+
+   export function showOpenUrlDialog(): Promise<OpenUrlDialogResult> {
+       const model = new OpenUrlDialogModel(new TComponentState({ value: "" }));
+       return showDialog({ viewId: openUrlDialogId, model });
+   }
+   ```
+
+   `showDialog` reads the result type from the model, so no cast is needed. Work that keeps the dialog
+   open uses `runBusy`; a dialog that must not close on failure returns `false` from `canClose` (the
+   Commit dialog). After an `await`, check `isLive`. Register listeners with `own()`.
+
+2. **View**, `ui/dialogs/XDialogView.ts`: build a `DialogFrameView`
+   (`uikit/Dialog/DialogFrameView.ts`) with `name` (the dialog's `data-name`), `title`, `icon`, `body`,
+   `views` (the body's views, which the frame mounts and owns), `buttons` and `onCancel`. Pass
+   `frame.root` to `super()`, keep the frame with `this.child(frame)` and call `frame.mount()` in
+   `onMount()`. Bind state there; update the body views and call `frame.setButtons()` when a label or
+   `disabled` changes. The frame owns the footer, the close button, Escape, Enter and first focus: do not
+   write them by hand. Give each input and button a `name`, and import the stylesheet of a component whose
+   view does not do it. The frame
+   scrolls `body` when the window is small; a button row inside `body` gets `data-part="dialog-actions"`.
+
+3. **Focus and keys.** Mark the safe button with `cancel: true`: it gets the first focus unless you name
+   another with `initialFocus` (the example focuses its textarea). Without either, no button is focused.
+   `onSubmit` handles Enter from a single-line text input only; other keys, such as the example's
+   Ctrl+Enter, go through `onKeyDown`. See [UIKit Rule 5](../../src/renderer/uikit/CLAUDE.md#rule-5--focus-trap-modal-dialogs-only).
+
+4. **Register the view.** A dialog in `ui/dialogs/` adds one line to
+   `ui/dialogs/register-dialog-views.ts`. A dialog that belongs to a lazily loaded editor calls
+   `registerDialogView` in its own model module, so it stays in the editor's chunk
+   (`editors/link-editor/EditLinkDialog.ts`). **A missing registration passes typecheck and lint:** opening the
+   dialog shows a "could not be shown" toast and its
+   promise resolves `undefined`, as after Escape. The same when the view throws.
+
+5. **Agent view.** Add an adapter in `scripting/ai-vision/dialogs/` (descriptor, `title`, `buttons`,
+   `click`, `cancel`) and its row in `adapterFactories` in `scripting/ai-vision/dialogs/index.ts`. A
+   disabled button must throw on `click`, as in the view. **Missing adapter fails silently:** agents see
+   an `UnknownDialog`, which they can only cancel. **Button labels in the adapter are written
+   separately from the view, so a renamed button also drifts silently.** Never expose a secret through
+   an adapter. See [ai-vision descriptors](ai-vision-descriptors.md).
+
+6. **Text.** Add keys to `src/shared/i18n/en/dialogs.ts` (the example has `openUrlTitle`,
+   `openUrlPlaceholder`, `openUrlFile`; its buttons reuse `buttonCancel` and `buttonOpen`) and use
+   `t()` in the view. **A missing translation fails silently** (English is shown): add the language packs
+   as [localization](localization.md) describes and run `npm run i18n:check`.
+
 ## Authoring rules
 
 **UIKit primitives** follow the rules in [`src/renderer/uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md). Briefly:
 
 - **Rule 1** — `data-type` (required) + `data-*` state attributes on the root element; style state via scoped attribute selectors, never via state classes. Components use co-located static CSS.
-- **Rule 2** — controlled components only; never `useState` for the component's primary value.
+- **Rule 2** — controlled components only; the view never owns the component's primary value.
 - **Rule 3** — list/collection props accept `T[] | Traited<T[]>`; resolve with `resolveTraited(items, KEY)` at the top.
 - **Rule 4** — roving tabindex inside keyboard-navigable widgets (Toolbar, Tree, ListBox, SegmentedControl, Tab bar).
 - **Rule 5** — focus trap inside modal dialogs.
-- **Rule 6** — `ComponentSet` descriptor pattern for runtime-built UIs.
-- **Rule 7** — Emotion is not part of the renderer. Do not add runtime styling imports; use co-located static CSS. Do not add `style=` / `className=` **on a UIKit component** (exception: `src/renderer/ui/` chrome). The `style`/`className` half of the rule scopes to UIKit components, not to raw HTML elements — an inline style object on a plain `<img>` or `<div>` in app code is fine, and is the intended escape hatch when a one-off element needs sizing that no UIKit primitive covers.
+- **Rule 6** — native composition: `this.child(view)`, `KeyedList`, `fillSlot`.
+- **Rule 7** — co-located static CSS only; do not add runtime styling imports. Do not add `style=` / `className=` **on a UIKit component** (exception: `src/renderer/ui/` chrome). The `style`/`className` half of the rule scopes to UIKit components, not to raw HTML elements — an inline style object on a plain `<img>` or `<div>` in app code is fine, and is the intended escape hatch when a one-off element needs sizing that no UIKit primitive covers.
 - **Rule 8** — model-view pattern (`TComponentModel`) once a component exceeds the small-and-readable threshold.
-- **Rule 9** — converted components may expose a framework-free `VanillaView`; follow the lifecycle, ownership, model-driver, and structural-helper contract in [`model-view-pattern.md`](./model-view-pattern.md).
+- **Rule 9** — a component exposes a framework-free `VanillaView`; follow the lifecycle, ownership, model-driver, and structural-helper contract in [`model-view-pattern.md`](./model-view-pattern.md) and [`vanilla-views.md`](./vanilla-views.md).
 - **Primitive attribute contract** — never override a UIKit primitive's generated `data-type`; its CSS is keyed by that value. Use an additive class or a separate data attribute for app-specific state.
 - **Icon slots** — use `IconRef` for icon-bearing props. It is `IconName | Node`: pass a registry name string where possible, or a freshly built DOM node for an icon that is not in the registry. Use plain `string` for text-bearing props, and reserve `SlotText` for the small set of props that genuinely accept rich native slot content.
 
-Two conversion footguns are part of the contract: claiming a vanilla child does not mount it, so
-call `mount()` exactly once before inserting or returning its root; and a converted root whose CSS
-sets `display` needs a same-layer `<root-selector>[hidden] { display: none; }` counter-rule so
-`.hidden = ...` remains effective. The full lifecycle and styling details live in `uikit/CLAUDE.md`.
+Two traps are part of the contract: claiming a child view does not mount it, so call `mount()` exactly
+once before inserting or returning its root; and a root whose CSS sets `display` needs a same-layer
+`<root-selector>[hidden] { display: none; }` counter-rule so `.hidden = ...` remains effective. The full
+lifecycle and styling details live in `uikit/CLAUDE.md`.
 
 `DialogView` owns the shared Escape boundary. Its `onKeyDown` callback runs first for every key;
 when it calls `preventDefault()`, the dialog does not invoke `onEscape`. Otherwise an Escape key
 prevents the browser default and invokes `onEscape`, while other keys only reach `onKeyDown`.
-Dialog-specific Enter behavior may remain on the input, and dialogs embedding Monaco may keep
+A dialog on `DialogFrameView` passes `onSubmit` for Enter; dialogs embedding Monaco may keep
 their own keyboard boundary when the generic contract would interfere with editor handling.
 
-When a transient surface restores the element that was focused before it opened, call
-`restoreFocus()` from [`uikit/shared/focus-restore.ts`](../../src/renderer/uikit/shared/focus-restore.ts)
-instead of calling `element.focus()` directly. This marks the synchronous `focusin` event as
+Dialogs, menus, popovers and the Menu Bar give focus back themselves through `captureFocus()` in
+[`uikit/shared/focus-restore.ts`](../../src/renderer/uikit/shared/focus-restore.ts); callers keep no copy. A new
+surface that takes the focus uses `captureFocus()`; any other restore calls `restoreFocus()` instead of
+`element.focus()`. This marks the synchronous `focusin` event as
 programmatic so focus-based consumers such as tooltips do not treat teardown as a new user action.
 
 Native attribute props are compatibility surfaces, not permission to forward every browser
@@ -151,15 +219,13 @@ intentional rich-content exception; it is not a way to make every public prop fr
 arbitrary subtree belongs in `children` or a named child slot and should cross a future view
 boundary as a mounted subtree, not as a framework-specific callback.
 
-### Dead faces and barrels
+### Removing a symbol
 
-An adapter or mount face can become callerless when its native view is adopted by a shell or editor,
-while the same file may still contain live types, models, or constants. Split those symbols into a
-framework-free core before removing the face. Treat barrels separately: a live barrel can re-export
-dead faces, and a dead barrel can hide the last stale edge. Re-run symbol and importer searches when
-removing either; typechecking and production builds do not detect an unused face or barrel. Import UIKit components from their defining files; only DataGrid and Menu retain `index.ts` surfaces.
+After removing a face, type or constant, search its symbol and its importers again: typechecking and
+production builds do not detect an unused face or barrel. Import UIKit components from their defining
+files; only DataGrid and Menu retain `index.ts` surfaces.
 
-**Persephone-coupled components** (the KEEP folders inside `components/`) may import `api/`, `core/`, and `theme/` directly — that's the criterion for living in `components/` at all. They should still use UIKit primitives (`Button`, `Tooltip`, `IconButton`, `Panel`, …) for primitive rendering rather than re-implementing them.
+**Persephone-coupled components** (the KEEP folders inside `components/`) may import `api/`, `core/`, and `theme/` directly — that's the criterion for living in `components/` at all. They should still use UIKit primitives (`Button`, `Tooltip`, `IconButton`, `Panel`, …) for primitive rendering rather than re-implementing them. New pure primitives go to `src/renderer/uikit/`; the `components/` folders do not receive them.
 
 ### Storybook stories
 
@@ -201,13 +267,9 @@ UIKit components and Storybook demos use framework-free `VanillaView` implementa
 - File name — `<ComponentName>View.ts` inside the component's own subfolder.
 - `data-type` attribute — kebab-case matching the component name (`data-type="multi-select"`).
 - `name?: string` debug prop — every UIKit primitive accepts it and emits it as `data-name="…"` on the same root element that carries `data-type`; see `uikit/CLAUDE.md` for the naming contract.
-- For the canonical naming table (old name → new name) and prop-naming guidelines, see the **Naming conventions** section in [`uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md).
+- For prop-naming guidelines, see the **Naming conventions** section in [`uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md).
 
 ## Component file template
 
 Use the template at the bottom of [`uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md) — single
 native root, co-located static CSS, `data-type` + `data-*` state, and `name?: string` debug prop.
-
-## Migration history
-
-The legacy `src/renderer/components/{basic,form,layout,overlay,TreeView,virtualization,data-grid}/` split is retired. Reusable primitives now live in `src/renderer/uikit/`; the folders that remain in `components/` (`icons/`, `page-manager/`, `file-search/`, `tree-provider/`, `file-list/`, `file-grid/`, `git-tree/`) are Persephone-coupled and do not receive new pure primitives. The canonical rename table (e.g. `Chip → Tag`, `PopupMenu → Menu`, `TreeView → Tree`, `ComboSelect → Select`) lives in [`uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md).

@@ -9,11 +9,12 @@ export interface McpSessionRecord<Owner> {
     server: McpServerInstance;
     transport: McpTransportInstance;
     lastActivity: number;
+    /** GET event streams open now. A session with one is in use, however long it sends nothing. */
+    openStreams: number;
 }
 
 export interface McpSessionHostOptions {
-    /** Injected rather than imported: `server-factory` reaches back into both MCP wrappers through the ai-vision
-     *  main services, and each wrapper constructs its host at module load. */
+    /** Injected: the public server builds it with its own status, and the private endpoints receive it at start. */
     createServer: (tips: AgentTipsRegistry) => McpServerInstance;
     allowedSdkHosts: () => string[];
     onChange: () => void;
@@ -53,9 +54,17 @@ export class McpSessionHost<Owner> {
 
     async handleExisting(sessionId: string, req: http.IncomingMessage,
         res: http.ServerResponse, body?: unknown): Promise<void> {
-        const transport = this.sessions.get(sessionId)?.transport;
-        if (arguments.length >= 4) await transport?.handleRequest(req, res, body);
-        else await transport?.handleRequest(req, res);
+        const record = this.sessions.get(sessionId);
+        if (record && req.method === "GET") this.holdWhileOpen(record, res);
+        await record?.transport.handleRequest(req, res, body);
+    }
+
+    private holdWhileOpen(record: McpSessionRecord<Owner>, res: http.ServerResponse): void {
+        record.openStreams += 1;
+        res.once("close", () => {
+            record.openStreams -= 1;
+            record.lastActivity = Date.now(); // the idle time counts from here
+        });
     }
 
     async startSession(owner: Owner, req: http.IncomingMessage,
@@ -68,7 +77,7 @@ export class McpSessionHost<Owner> {
             enableDnsRebindingProtection: true,
             allowedHosts: this.options.allowedSdkHosts(),
             onsessioninitialized: (sessionId: string) => {
-                this.sessions.set(sessionId, { owner, tips, server, transport, lastActivity: Date.now() });
+                this.sessions.set(sessionId, { owner, tips, server, transport, lastActivity: Date.now(), openStreams: 0 });
                 this.options.onChange();
             },
         });
@@ -129,7 +138,7 @@ export class McpSessionHost<Owner> {
         this.idleSweepTimer = setInterval(() => {
             const now = Date.now();
             for (const [sessionId, record] of this.sessions) {
-                if (now - record.lastActivity > idle.maxIdleMs) {
+                if (record.openStreams === 0 && now - record.lastActivity > idle.maxIdleMs) {
                     // close() is async and rejects pending streams; if it throws, drop the
                     // entry directly so a wedged transport can't pin the session forever.
                     this.closeSession(sessionId, "fire-and-forget");
@@ -147,6 +156,19 @@ export class McpSessionHost<Owner> {
     }
 }
 
+/** A session id the server does not know (or that another owner holds) is 404, so the client starts a new
+ *  session; a request that needs an id and has none is 400. */
+export function respondSessionError(res: http.ServerResponse, sessionId: string | undefined): void {
+    res.writeHead(sessionId ? 404 : 400, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({
+        jsonrpc: "2.0",
+        error: sessionId
+            ? { code: -32001, message: "Session not found" }
+            : { code: -32000, message: "Bad request: no valid session ID" },
+        id: null,
+    }));
+}
+
 /** Loopback authorities a legitimate client addresses its server by. A DNS-rebinding page
  *  arrives with its own hostname in `Host`, so anything else is refused. */
 export function isAllowedLoopbackHost(host: string | undefined,
@@ -156,16 +178,30 @@ export function isAllowedLoopbackHost(host: string | undefined,
     return allowedHosts.includes(value);
 }
 
+export class InvalidJsonBodyError extends Error {
+    constructor() { super("Invalid JSON"); }
+}
+
+/** Answers an unreadable request body. Returns false for any other error. */
+export function respondParseError(res: http.ServerResponse, error: unknown): boolean {
+    if (!(error instanceof InvalidJsonBodyError)) return false;
+    res.writeHead(400, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32700, message: "Parse error" }, id: null }));
+    return true;
+}
+
 /** Read the full request stream, treating an empty body as undefined. */
 export function parseJsonBody(req: http.IncomingMessage): Promise<unknown> {
     return new Promise((resolve, reject) => {
-        let data = "";
-        req.on("data", (chunk: Buffer) => { data += chunk.toString(); });
+        const chunks: Buffer[] = [];
+        req.on("data", (chunk: Buffer) => { chunks.push(chunk); });
         req.on("end", () => {
+            // Decoded once: a chunk can end inside a multi-byte character.
+            const data = Buffer.concat(chunks).toString("utf8");
             try {
                 resolve(data ? JSON.parse(data) : undefined);
             } catch {
-                reject(new Error("Invalid JSON"));
+                reject(new InvalidJsonBodyError());
             }
         });
         req.on("error", reject);

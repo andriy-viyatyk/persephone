@@ -18,7 +18,8 @@ create (a folder the user points you at, or one you downloaded for review):
   user, then call this and let them answer the dialog.
 - **`boards.unregisterBoard(boardRoot)`** → `Promise<void>` — untrust the board and remove
   its category membership. No dialog (it only reduces privilege): open board pages are released,
-  the service is stopped, and pages with no other editor close. A page with another editor stays open.
+  the service is stopped, and pages with no other editor close. A page with another editor stays open. It throws for a
+  bundled board; the user disables it instead.
 - **`boards.renameBoard(boardRoot, newName)`** → `Promise<string>` — rename the board's
   folder within its parent, carrying trust, category membership and its position, and any
   catalog-install registration to the new path with **no dialog**. It stops the service and
@@ -57,10 +58,29 @@ inert on disk; only `registerBoard` (a user trust-dialog click) activates it.
   close-pages prompt if the board is open); resolves the root, or `undefined` if the user vetoes
   that prompt. (A *fresh* install always installs the latest; for a specific fresh version use
   `downloadPublished(id, { version })` + `registerBoard(root)`.)
-- **`boards.uninstallBoard(id)`** → `Promise<boolean>` — shows the **delete confirmation**,
-  then releases open board pages, stops the service, and removes the board folder, trust, category
-  membership, and install entry. Returns `true` if removed, `false` if cancelled. Throws if the
-  id is not installed.
+
+### Catalog retirement metadata
+
+`retiredInAppVersion` is an optional, validated catalog discovery cutoff. A release manifest can
+declare:
+
+```json
+{
+  "version": "1.0.2",
+  "retiredInAppVersion": "5.0.26"
+}
+```
+
+Persephone versions before 5.0.26 can still discover the entry; versions at or above that cutoff
+hide it from catalog search and file/folder install offers. This is not a runtime compatibility
+requirement, and does not remove the catalog record used by installed-board properties or version
+management. A cached record from before publication has no cutoff until refresh succeeds. Clients
+that predate the field ignore it.
+- **`boards.uninstallBoard(id)`** → `Promise<boolean>` — shows a confirmation that says whether the
+  board folder is **deleted** or **kept** (a folder published from this computer stays; for an unknown
+  origin the user chooses), then releases open board pages, stops the service, and removes trust,
+  category membership and the install entry. Returns `true` if uninstalled, with or without the
+  folder, `false` if cancelled. Throws if the id is not installed.
 - **`boards.checkPublishedUpdates(force?)`** → `Promise<BoardUpdateInfo[]>` — refresh the
   catalog (`force: true` bypasses the periodic-check gate) and list installed boards with a
   compatible newer version. **No dialog.**
@@ -76,9 +96,11 @@ complete result types and cautions.
   `publish({ sourceKey, include, pullRequest? })`. The source key must identify a catalog already
   registered in Persephone. Review the returned file rows and pass selected paths; Publish always
   uses `boards/<id>` and requires `board-manifest.json` with a `version`.
+- Any path segment starting with `.env` (any letter case) is refused; a tracked one blocks `push` and
+  `release` until the local file is deleted or renamed.
 - For a Git board, call `listPushFiles()` before `push({ include, message?, pullRequest? })` or
-  `release({ include, version, notes?, pullRequest? })`. Tracked edits are included automatically;
-  `include` selects untracked candidates. Release requires a new strict SemVer version.
+  `release({ include, version, notes?, pullRequest? })`. `listPushChanges()` lists the tracked files that
+  go along automatically (`modified`, `deleted`, `kept`); `include` selects untracked candidates. Release requires a new strict SemVer version.
 - Inspect `result.kind`: `done`, `conflict`, `refused`, and `pull-request` need different handling.
   A pull-request result leaves Publish unlinked; merge it, then publish the same content again. A
   Release pull request creates no tag; after merge, release the same version again to tag it.
@@ -126,6 +148,7 @@ without one is driven through its UI (`window.screen.*`) and its own guide.
 | `agent-log-viewer` | No | File-backed `.jsonl` |
 | `aivision-explorer` | No | Direct board |
 | `audio-player` | Yes (full only) | Direct board/catalog/playlist; plain audio is light mode with no model |
+| `audio-recorder` | No | Direct board |
 | `cert-viewer` | No | File-backed certificate formats |
 | `chess` | Yes | Direct board |
 | `claude-agent` | Yes | Direct board |

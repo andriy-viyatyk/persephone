@@ -3,9 +3,13 @@ import { BoardGrant } from "../../../../shared/board/board-grant";
 import type { BoardNetworkPolicy } from "../../../../shared/board/board-grant";
 import { boardRegistry } from "../../../api/boards/board-registry";
 import type { IContentPipe } from "../../../api/types/io.pipe";
-import { pipeFromLink } from "../../../content/rebuild-pipe";
-import { createPipeFromDescriptor } from "../../../content/registry";
-import { isBoardClaimedScheme, schemeOf } from "../../../content/scheme-registry";
+import { pipeFromLink, UnresolvableLinkError } from "../../../content/rebuild-pipe";
+import { isRemoteFileUrl } from "../../../content/link-utils";
+import { HttpProvider } from "../../../content/providers/HttpProvider";
+import { createPipeFromDescriptor } from "../../../content/ContentPipe";
+import { isAcceptedBoardSchemeForRoot, isBoardClaimedScheme, schemeOf } from "../../../content/scheme-registry";
+import { ProxyProvider } from "../../../content/providers/ProxyProvider";
+import { BoardRoot } from "../../../../shared/board/board-root";
 import { contentTypeForPipe } from "../../../content/board-pipe-utils";
 import { registerPipeResource, unregisterPipeResource } from "../../../content/pipe-resource-server";
 import type { BoardSourceInbox } from "./BoardSourceInbox";
@@ -18,7 +22,7 @@ export interface ContentResourceInfo {
 }
 
 export interface BoardContentResourcePolicy {
-    readonly networkPolicy?: BoardNetworkPolicy;
+    readonly networkPolicy: BoardNetworkPolicy;
     readonly host: string;
     readonly isCurrent: () => boolean;
 }
@@ -32,6 +36,13 @@ interface ContentResource {
     readonly pipe: IContentPipe;
     readonly tabId: string;
     readonly generation: number;
+}
+
+/** The board's own scheme, served by the board's own provider: its service already holds what this serves. */
+function isOwnProviderPipe(link: string, pipe: IContentPipe, boardRoot: string): boolean {
+    return isAcceptedBoardSchemeForRoot(link, boardRoot) && pipe.provider instanceof ProxyProvider
+        && BoardRoot.tryFrom(pipe.provider.boardRoot)?.equals(boardRoot) === true
+        && pipe.toDescriptor().transformers.length === 0;
 }
 
 export class BoardContentResources {
@@ -54,6 +65,8 @@ export class BoardContentResources {
         if (scheme && isBoardClaimedScheme(scheme) && !boardRegistry.grant(boardRoot)?.allows("service")) {
             throw BoardGrant.deny("service");
         }
+        // A board asks by itself, and authorizing a path already contacts its host.
+        if (isRemoteFileUrl(link)) throw new UnresolvableLinkError("file", false);
         let pipe = await pipeFromLink(link, {
             sessionHandle: sourceSessionHandle,
             boardNetworkPolicy: policy.networkPolicy,
@@ -63,7 +76,9 @@ export class BoardContentResources {
         try {
             const descriptor = pipe.toDescriptor();
             let filePath: string | undefined;
-            if (descriptor.provider.type === "http" && policy.networkPolicy?.network === false) {
+            // The provider, not the descriptor: the descriptor omits the policy and the session handle.
+            if (descriptor.provider.type === "http" && (policy.networkPolicy.network === false
+                || !(pipe.provider instanceof HttpProvider && pipe.provider.appliesBoardNetworkPolicy))) {
                 throw BoardGrant.deny("network");
             }
             if (descriptor.provider.type === "file") {
@@ -81,13 +96,22 @@ export class BoardContentResources {
                 pipe.dispose();
                 pipe = createPipeFromDescriptor(descriptor);
                 filePath = canonicalPath;
-            } else if (!["http", "data", "cache", "mneme", "guide"].includes(descriptor.provider.type)) {
+            } else if (!["http", "data", "mneme", "guide"].includes(descriptor.provider.type)) {
                 if (!boardRegistry.grant(boardRoot)?.allows("service")) {
                     throw BoardGrant.deny("service");
                 }
-                throw new Error(
-                    "This registered content provider does not expose a path that can be authorized for board access.",
-                );
+                if (!isOwnProviderPipe(link, pipe, boardRoot)) {
+                    throw new Error(
+                        "This registered content provider does not expose a path that can be authorized for board access.",
+                    );
+                }
+            }
+            if (descriptor.provider.type === "mneme") {
+                const mode = boardRegistry.grant(boardRoot)?.fileSystemMode() ?? false;
+                if (mode !== "full" && !this.options.inbox.openedMnemeDocument(
+                    String(descriptor.provider.config.path), mode === "board")) {
+                    throw BoardGrant.deny("fileSystem");
+                }
             }
             const stat = await pipe.stat({ signal });
             if (signal?.aborted) throw new Error("The content resource request was cancelled.");

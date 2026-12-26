@@ -24,7 +24,7 @@ import { t } from "../../shared/i18n/t";
 import { encodePersephoneBoardLink } from "../content/persephone-board-link";
 import { api } from "../../ipc/renderer/api";
 import { type BoardServiceStatus } from "../../ipc/module-service-channels";
-import { moduleServiceStatus } from "./module-service-status";
+import { moduleServiceStatus } from "./module-service/module-service-status";
 import { createLinkData } from "../../shared/link-data";
 import { BoardRoot } from "../../shared/board/board-root";
 import { asBoardHostEditor } from "./boards/board-host-editor";
@@ -301,7 +301,7 @@ export const boards: IBoards = {
     searchPublished: async (query?: string): Promise<PublishedBoardResult[]> => {
         await ensureCatalog();
         const q = query?.trim().toLowerCase();
-        const catalog = publishedBoards.getCatalog();
+        const catalog = publishedBoards.discoverableCatalog();
         const projections = new Map(publishedBoards.listEntries().map((entry) => [publishedBoardIdentity(entry.board.sourceKey, entry.board.id), entry]));
         return catalog
             .filter((b) => {

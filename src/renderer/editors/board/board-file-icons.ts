@@ -6,6 +6,7 @@ import { fpBasename, fpExtname } from "../../core/utils/file-path";
 import { prepareFileIconAsync, resolveFileIcon } from "../../components/icons/language-icon-resolver";
 import { getBoardIconPathSync, resolveBoardIcon } from "../../components/icons/board-icon-cache";
 import { mimeTypeForPath } from "../../../shared/mime-types";
+import { BOARD_FILE_ICONS_MAX_NAMES } from "../../../ipc/board-bridge/frame-protocol";
 
 /**
  * `persephone.icons.forFiles()` host side: resolve file names to the icon Persephone
@@ -13,7 +14,6 @@ import { mimeTypeForPath } from "../../../shared/mime-types";
  * board protocol's CSP allows `img-src 'self' data: blob:` and not `file:`.
  */
 
-const MAX_NAMES = 500;
 const MAX_NAME_LENGTH = 260;
 const ICON_SIZE = 16;
 
@@ -73,7 +73,7 @@ export async function resolveBoardFileIcons(names: readonly unknown[]): Promise<
     const indexByKey = new Map<string, number>();
     const indexByUrl = new Map<string, number>();
 
-    for (const name of names.slice(0, MAX_NAMES)) {
+    for (const name of names.slice(0, BOARD_FILE_ICONS_MAX_NAMES)) {
         if (typeof name !== "string" || !name || name.length > MAX_NAME_LENGTH || name in icons) continue;
         const { key, url } = await iconUrlFor(fpBasename(name), iconColor);
         let index = indexByKey.get(key);

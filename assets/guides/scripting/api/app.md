@@ -135,6 +135,10 @@ const result = await res.json();
 | `tor` | `boolean` | `false` | Route the request through Persephone's Tor daemon. Cannot be combined with `proxy`. |
 | `proxy` | `string` | — | Route through a SOCKS5 or HTTP proxy. Cannot be combined with `tor`. |
 
+Redirects: up to `maxRedirects` are followed, to `http`/`https` targets only. A redirect to another
+origin (scheme, host or port) drops `Authorization`, `Cookie` and `Proxy-Authorization`. A `Host`
+header is not carried to the next request.
+
 #### Routing
 
 Choose a route for each request. A routed request never falls back to a direct connection; it
@@ -142,7 +146,8 @@ rejects if the route cannot be used. SOCKS5 sends the target host name to the pr
 resolution, so host names are not looked up locally and `.onion` addresses work through Tor.
 The first Tor request can wait for the daemon to start and bootstrap (up to 90 seconds). On
 Linux, an empty `tor.exe-path` setting searches PATH for `tor`; on Windows, configure the setting
-with the Tor executable path. A configured path that does not exist is reported as not found.
+with the Tor executable path. Use a name found on `PATH` or a full path; a relative path, or one that
+does not exist, is reported as not found.
 
 ```javascript
 // Use Persephone's Tor daemon; Linux can detect tor from PATH when tor.exe-path is empty
@@ -172,6 +177,8 @@ Open any link through Persephone's navigation pipeline — a local file path, a 
 `folder-editor://` links for trusted boards that claim a folder; scripts should normally use the
 Explorer or `page.editorSwitches.switchTo(...)` rather than constructing that link
 themselves. Opens a new tab or reuses a matching one if it already exists.
+A `mneme://` link is percent-encoded (`mneme://{root}/C%23%20notes.md` is `C# notes.md`); a link with the raw name
+also opens.
 
 ```javascript
 // Open a local file in a new tab
@@ -244,7 +251,13 @@ const result = await progress.show(app.runAsync(
 | `data` | `TData` | Plain serializable data cloned into the worker via structured clone. Supports: primitives, plain objects, arrays, `Map`, `Set`, `ArrayBuffer`, `Date`, `RegExp`. Does **not** support: functions, DOM elements, class instances, circular references. |
 | `proxy` | `TProxy?` | Optional object transparently proxied back to the renderer. Every access on `proxy` inside the worker is async (round-trips via `postMessage`). Property sets are fire-and-forget — use callback methods (`await proxy.onProgress(msg)`) when confirmation is needed. |
 
+#### Reading and calling through `proxy`
+
+`await proxy.a.b(x)` calls a method. `await proxy.a.b` reads a value. The value is a copy: the methods of an object are lost, so keep the path and call through it (`await proxy.fs.read(path)`). A function property is called, not read.
+
 **Returns:** `Promise<TResult>` — the value returned by `fn`, cloned back to the renderer.
+
+The promise rejects if `fn` throws, or if the worker exits without a result (for example through `process.exit()`). Closing or reloading the window stops its workers.
 
 See [Scripting — Background Workers](../script-library-and-workers.md#background-workers-apprunasync) for usage guide and examples.
 

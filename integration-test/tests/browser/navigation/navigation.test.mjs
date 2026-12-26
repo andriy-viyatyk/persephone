@@ -1,5 +1,8 @@
+import { pathToFileURL } from "node:url";
 import { test } from "../../../lib/context.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../helpers.mjs";
+import { keyDownExpression, pressLayoutKey, UKRAINIAN } from "../../helpers/layout-keys.mjs";
+import { inMain } from "../../helpers/main-script.mjs";
 
 // Uncovered: typing does not filter visited-page history; it switches to search-query history,
 // and recording a search query requires submitting an internet search.
@@ -257,6 +260,75 @@ key`,
                 } catch { /* Preserve the test result. */ }
             }
             try { await ctx.app.settings.set("browser-search-engine", previousEngine); } catch { /* Preserve the test result. */ }
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    test("a refused local link leaves the tab where it is", async (ctx) => {
+        const first = ctx.fixture("us-2482/blocked/a.html");
+        await ctx.call("fs.write", [first, '<!doctype html><title>US-2482 A</title><a id="next" href="b.html">next</a>']);
+        await ctx.call("fs.write", [ctx.fixture("us-2482/blocked/b.html"), "<!doctype html><title>US-2482 B</title>B"]);
+        let page;
+        try {
+            page = await openBrowserPage(ctx, START_URL(ctx));
+            const url = pathToFileURL(first).href;
+            await page.editor.navigate(url);
+            await page.editor.waitFor({ selector: "#next" });
+            await waitForUrl(ctx, page, url);
+            await page.editor.click("#next");
+            const clickedAt = Date.now();
+            await ctx.waitFor(() => Date.now() - clickedAt > 2000, Boolean);
+            ctx.expect(await page.editor.url).toBe(url);
+        } finally {
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    test("Keyboard layout: Ctrl+F and Ctrl+R work in the browser shell on a Ukrainian layout", async (ctx) => {
+        let page;
+        try {
+            page = await openBrowserPage(ctx, fixturePage(ctx, "navigation", "reload-counter.html"));
+            await activatePage(ctx, page.id);
+            const home = `[data-page-id="${page.id}"] [data-name="toolbar-home"]`;
+            const loads = () => page.editor.evaluate("document.querySelector('#load-count').textContent");
+
+            await pressLayoutKey(ctx, home, "KeyF", UKRAINIAN.KeyF);
+            await ctx.waitFor((activeContext) => activeContext.app.window.screen.count(`[data-page-id="${page.id}"] [data-name="find-bar"]`),
+                (count) => count === 1, { timeout: 3000, message: "Ctrl+F on a Ukrainian layout opens the find bar" });
+
+            ctx.expect(await loads()).toBe("1");
+            await pressLayoutKey(ctx, home, "KeyR", UKRAINIAN.KeyR);
+            await ctx.waitFor(loads, (count) => count === "2",
+                { timeout: 5000, message: "Ctrl+R on a Ukrainian layout reloads the page", retryErrors: true });
+        } finally {
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    test("Keyboard layout: Ctrl+F and Ctrl+R work inside a web page on a Ukrainian layout", async (ctx) => {
+        let page;
+        const url = fixturePage(ctx, "navigation", "reload-counter.html");
+        try {
+            page = await openBrowserPage(ctx, url);
+            await activatePage(ctx, page.id);
+            const loads = () => page.editor.evaluate("document.querySelector('#load-count').textContent");
+
+            // Inside the page: the guest preload sees the key and asks the host for the find bar.
+            await page.editor.evaluate(`(${keyDownExpression("body", "KeyF", UKRAINIAN.KeyF)})()`);
+            await ctx.waitFor((activeContext) => activeContext.app.window.screen.count(`[data-page-id="${page.id}"] [data-name="find-bar"]`),
+                (count) => count === 1, { timeout: 3000, message: "Ctrl+F inside the page opens the find bar" });
+
+            // Reload is handled by the main process before the page sees the key. No automation input can carry a
+            // Ukrainian letter there, so the guest's own before-input-event is raised with one.
+            ctx.expect(await loads()).toBe("1");
+            await inMain(ctx, `const guest = electron.webContents.getAllWebContents().find((contents) => contents.getURL() === ${JSON.stringify(url)});
+                guest.emit("before-input-event",
+                    { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } },
+                    { type: "keyDown", key: ${JSON.stringify(UKRAINIAN.KeyR)}, code: "KeyR", control: true, alt: false, shift: false, meta: false });
+                return true;`);
+            await ctx.waitFor(loads, (count) => count === "2",
+                { timeout: 5000, message: "Ctrl+R inside the page reloads it", retryErrors: true });
+        } finally {
             await closeBrowserPage(ctx, page);
         }
     }),

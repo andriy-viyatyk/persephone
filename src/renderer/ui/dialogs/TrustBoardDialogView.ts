@@ -1,7 +1,5 @@
 import { TDialogModel } from "../../core/state/model";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { DialogContentView } from "../../uikit/Dialog/DialogContentView";
-import { DialogView } from "../../uikit/Dialog/DialogView";
+import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -13,8 +11,6 @@ import {
 import { createBoardPermissionChangeList, createBoardPermissionList, createBoardServiceUsesPermissionList } from "../../editors/board/board-permission-list";
 import { t } from "../../../shared/i18n/t";
 import { BoardGrant } from "../../../shared/board/board-grant";
-import "../../uikit/Button/Button.css";
-import "../../uikit/Dialog/Dialog.css";
 
 type TrustBoardDialogModel = TDialogModel<TrustBoardDialogProps, TrustBoardDialogResult>;
 
@@ -23,10 +19,8 @@ type TrustBoardDialogModel = TDialogModel<TrustBoardDialogProps, TrustBoardDialo
  *  (Unregister board / Accept; closing it removes the board from its page). */
 export class TrustBoardDialogView extends VanillaView<DialogViewProps> {
     private readonly model: TrustBoardDialogModel;
-    private readonly dialogView: DialogView;
-    private readonly contentView: DialogContentView;
+    private readonly frame: DialogFrameView;
     private readonly boardPathElement: HTMLSpanElement;
-    private readonly buttons: ButtonView[];
 
     public constructor(props: DialogViewProps) {
         const model = props.model as TrustBoardDialogModel;
@@ -40,6 +34,15 @@ export class TrustBoardDialogView extends VanillaView<DialogViewProps> {
             ? createBoardServiceUsesPermissionList(change.proposedUses.length ? change.proposedUses : change.grantedUses)
             : createBoardServiceUsesPermissionList(state.uses);
 
+        const remembered = change?.remembered;
+        let rememberedElement: HTMLSpanElement | undefined;
+        if (remembered) {
+            const paths = [...remembered.folderGrants, ...remembered.fileGrants];
+            rememberedElement = createTextElement(t("board.permissionChangeRememberedKept", { count: paths.length }));
+            rememberedElement.dataset.name = "board-permission-change-remembered";
+            rememberedElement.title = paths.join("\n");
+        }
+
         const body = change
             ? [
                 createTextElement(t("board.permissionChangeMessage", { boardName: state.boardName })),
@@ -49,6 +52,7 @@ export class TrustBoardDialogView extends VanillaView<DialogViewProps> {
                 createBoardPermissionChangeList(BoardGrant.from(change.granted), change.proposed),
                 ...(serviceUsesPermissionList ? [serviceUsesPermissionList] : []),
                 ...(change.useChanges.length ? [createTextElement(t("board.serviceUseChanges", { changes: change.useChanges.map(({ kind, use }) => `${kind}: ${use.id}@${use.version}`).join(", ") }))] : []),
+                ...(rememberedElement ? [rememberedElement] : []),
             ]
             : [
                 createTextElement(t("board.permissionIntroduction")),
@@ -78,48 +82,38 @@ export class TrustBoardDialogView extends VanillaView<DialogViewProps> {
             ];
         const bodyPanel = createPanelElement({ direction: "column", gap: "md", paddingX: "xxl", paddingY: "xl" }, body);
 
-        const buttons = change
+        const answer = (value: TrustBoardDialogResult | undefined) => () => { void model.close(value); };
+        const buttons: DialogFrameButton[] = change
             ? [
-                new ButtonView({ variant: "danger", onClick: () => model.close("unregister"), children: t("dialogs.trustUnregister") }),
-                new ButtonView({ variant: "primary", onClick: () => model.close("accept"), children: t("dialogs.trustAccept") }),
+                { id: "unregister", variant: "danger", label: t("dialogs.trustUnregister"), onClick: answer("unregister") },
+                { id: "accept", variant: "primary", label: t("dialogs.trustAccept"), onClick: answer("accept") },
             ]
             : [
-                new ButtonView({ onClick: () => model.close(false), children: t("dialogs.trustCancel") }),
-                new ButtonView({ variant: "primary", onClick: () => model.close(true), children: t("dialogs.trustBoard") }),
+                { id: "cancel", cancel: true, label: t("dialogs.trustCancel"), onClick: answer(false) },
+                { id: "trust", variant: "primary", label: t("dialogs.trustBoard"), onClick: answer(true) },
             ];
-        const buttonsPanel = createPanelElement(
-            { direction: "row", justify: "end", gap: "sm", padding: "md" },
-            buttons.map((button) => button.root),
-        );
-        const contentChildren = document.createDocumentFragment();
-        contentChildren.append(bodyPanel, buttonsPanel);
-        const contentView = new DialogContentView({
+        // No `initialFocus`: a new board's Cancel has the focus. Changed permissions have no harmless answer
+        // (both buttons change the trust), so no button is marked `cancel` and the dialog itself is focused.
+        const frame = new DialogFrameView({
+            name: change ? "board-permission-change-dialog" : "trust-board-dialog",
             title: change ? t("board.permissionChangeTitle") : t("dialogs.trustTitle"),
             icon: "warning",
-            // Closing the change dialog takes the board off its page (see requestBoardTrust).
-            onClose: () => model.close(change ? undefined : false),
             minWidth: 420,
             maxWidth: 640,
-            children: contentChildren,
-        });
-        const dialogView = new DialogView({
-            name: change ? "board-permission-change-dialog" : "trust-board-dialog",
-            onEscape: () => model.close(change ? undefined : false),
-            children: contentView.root,
+            body: bodyPanel,
+            buttons,
+            // Closing the change dialog takes the board off its page (see requestBoardTrust).
+            onCancel: answer(change ? undefined : false),
         });
 
-        super(props, dialogView.root);
+        super(props, frame.root);
         this.model = model;
-        this.dialogView = this.child(dialogView);
-        this.contentView = this.child(contentView);
-        this.buttons = buttons.map((button) => this.child(button));
+        this.frame = this.child(frame);
         this.boardPathElement = boardPathElement;
     }
 
     protected onMount(): void {
-        for (const button of this.buttons) button.mount();
-        this.contentView.mount();
-        this.dialogView.mount();
+        this.frame.mount();
         this.bind(this.model.state, (next) => next.boardPath, (boardPath) => {
             this.boardPathElement.textContent = boardPath;
         });

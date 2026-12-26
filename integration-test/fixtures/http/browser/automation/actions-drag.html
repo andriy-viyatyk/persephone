@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Automation actions: drag</title>
+    <style>
+        body { margin: 0; height: 1700px; font: 14px sans-serif; user-select: none; }
+        div { box-sizing: border-box; border: 1px solid black; }
+        #card { position: absolute; left: 20px; top: 20px; width: 100px; height: 40px; }
+        #far { position: absolute; left: 20px; top: 1500px; width: 160px; height: 60px; }
+        #box { position: absolute; left: 260px; top: 20px; width: 200px; height: 200px; overflow: auto; }
+        #box-content { position: relative; height: 700px; border: 0; }
+        #box-source { position: absolute; left: 10px; top: 0; width: 100px; height: 40px; }
+        #box-target { position: absolute; left: 10px; top: 600px; width: 100px; height: 40px; }
+        #near-source { position: absolute; left: 500px; top: 20px; width: 80px; height: 40px; }
+        #near-target { position: absolute; left: 640px; top: 20px; width: 80px; height: 40px; }
+    </style>
+</head>
+<body>
+    <div id="card" draggable="true">Card</div>
+    <div id="far">Far target</div>
+    <div id="box">
+        <div id="box-content">
+            <div id="box-source">Box source</div>
+            <div id="box-target">Box target</div>
+        </div>
+    </div>
+    <div id="near-source">Near source</div>
+    <div id="near-target">Near target</div>
+    <script>
+        window.results = { drag: [], mouse: [] };
+        const card = document.getElementById("card");
+        const far = document.getElementById("far");
+        card.addEventListener("dragstart", (event) => {
+            event.dataTransfer.setData("text/plain", "card-payload");
+            window.results.drag.push("dragstart");
+        });
+        far.addEventListener("dragover", (event) => event.preventDefault());
+        far.addEventListener("drop", (event) => {
+            event.preventDefault();
+            window.results.drag.push("drop:" + event.dataTransfer.getData("text/plain"));
+        });
+        for (const type of ["mousedown", "mousemove", "mouseup"]) {
+            document.addEventListener(type, (event) => window.results.mouse.push(type + ":" + event.target.id), true);
+        }
+    </script>
+</body>
+</html>

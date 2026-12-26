@@ -31,6 +31,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
+/** A menu whose items go into Persephone's … menu; it has no element in the toolbar. */
+export function inBoardMenu(descriptor: BoardToolbarControlDescriptor): boolean {
+    return descriptor.type === "menu" && descriptor.placement === "board-menu";
+}
+
+/** A `placement: "start"` button or menu sits at the left of the toolbar, before the text slot. */
+export function atStart(descriptor: BoardToolbarControlDescriptor): boolean {
+    return (descriptor.type === "button" || descriptor.type === "menu") && descriptor.placement === "start";
+}
+
 function optionalString(value: unknown): string | undefined {
     return value === undefined ? undefined : typeof value === "string" ? value : undefined;
 }
@@ -175,7 +185,8 @@ export function normalizeToolbarControl(
             return undefined;
         }
         const labelled = options.flatMap((option) => option.label === undefined
-            ? [] : [{ value: option.value, label: option.label }]);
+            ? [] : [{ value: option.value, label: option.label,
+                    ...(option.disabled !== undefined ? { disabled: option.disabled } : {}) }]);
         if (labelled.length !== options.length) {
             warning(`Ignored board toolbar select options without a label on "${id}".`);
         }

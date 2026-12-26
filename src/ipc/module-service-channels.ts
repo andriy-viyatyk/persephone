@@ -2,8 +2,8 @@ import type { CapabilityClientInvoke, CapabilityClientOptions, CapabilityClientR
 /**
  * Main/utility-process protocol for board module services.
  *
- * This file deliberately contains no renderer or main implementation imports so
- * so the service adapter can consume the same wire contract.
+ * This file deliberately contains no renderer or main implementation imports, so
+ * that the service adapter can use the same wire contract.
  */
 
 import type { BoardServiceInterfaceDeclaration, BoardServiceUseDeclaration } from "../shared/board/board-service-declarations";
@@ -31,13 +31,6 @@ export const HOST_SERVICE_CHANNEL_POLICIES = {
 export { CAPABILITY_DEFAULT_TIMEOUT_MS as SERVICE_CHANNEL_OPEN_TIMEOUT_MS } from "../shared/capability-limits";
 
 export type ServiceChannelCloseReason = WireError;
-export type ServiceChannelWireMessage =
-    | { kind: "channel-open"; channelId: string; boardId: string; generation: number; openMessage: unknown; info: { page: { boardId: string }; interface?: { id: string; version: number }; caller?: { id: string; name: string }; ownerKey?: string } }
-    | { kind: "channel-close"; channelId: string; reason: ServiceChannelCloseReason };
-export type ServiceChannelMainMessage =
-    | { kind: "channel-message"; channelId: string; sequence: number; message: unknown }
-    | { kind: "channel-ack"; channelId: string; sequence: number }
-    | { kind: "channel-closed"; channelId: string; reason: ServiceChannelCloseReason };
 
 export type BoardServiceState = "stopped" | "starting" | "running" | "stopping" | "failed";
 export type ServiceStopReason = "untrusted" | "explicit" | "quit";

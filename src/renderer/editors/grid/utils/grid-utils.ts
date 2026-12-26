@@ -1,4 +1,5 @@
 import { detectColumnWidth, TEXT_FILTER_OPS, type Column } from "../../../uikit/DataGrid";
+import { isExactNumber, markExactNumber } from "./exact-numbers";
 
 /**
  * Which filter body a column's funnel opens, as the Grid editor models it.
@@ -56,67 +57,100 @@ const newColumnTypes = () => ({
     booleanCount: 0,
 })
 
+const WIDTH_ROWS = 100;
+/** About what the sample alone could give. More columns make search and filtering take many seconds. */
+const MAX_COLUMNS = 1000;
+const unlisted = new WeakMap<object, number>();
+
+/** The number of keys of this row array that are not columns because of the column limit. */
+export function unlistedColumnCount(rows: unknown): number {
+    return (rows && typeof rows === "object" && unlisted.get(rows)) || 0;
+}
+
+interface ColumnInfo {
+    column: Column;
+    /** In `columnOrder` or in a sampled row. */
+    listed: boolean;
+    /** The sample has a value. */
+    typed: boolean;
+    sample: ReturnType<typeof newColumnTypes>;
+    /** Types of unsampled rows, only while the sample has no value. */
+    rest?: ReturnType<typeof newColumnTypes>;
+    /** Up to `WIDTH_ROWS` of those rows. */
+    carriers: any[];
+}
+
+function countType(types: ReturnType<typeof newColumnTypes>, row: any, key: string, value: unknown): void {
+    if (typeof value === "number" || (typeof value === "string" && isExactNumber(row, key))) {
+        types.numberCount++;
+    } else if (typeof value === "boolean") {
+        types.booleanCount++;
+    } else {
+        types.stringCount++;
+    }
+}
+
+/** Majority vote. */
+function dataTypeOf({ stringCount, numberCount, booleanCount }: ReturnType<typeof newColumnTypes>) {
+    if (stringCount >= numberCount) return stringCount >= booleanCount ? "string" : "boolean";
+    return numberCount >= booleanCount ? "number" : "boolean";
+}
+
 function detectColumns(data: any[], columnOrder?: readonly string[]): Column[] {
-    const columnsMap = new Map<string, Column>();
-    const columnTypes = new Map<string, ReturnType<typeof newColumnTypes>>();
+    const infos = new Map<string, ColumnInfo>();
+    const addInfo = (key: string, listed: boolean): ColumnInfo => {
+        const info: ColumnInfo = {
+            column: { name: key, key, width: 100, resizable: true },
+            listed,
+            typed: false,
+            sample: newColumnTypes(),
+            carriers: [],
+        };
+        infos.set(key, info);
+        return info;
+    };
     // A known source order (a CSV header) comes first: object keys cannot carry it.
     for (const key of columnOrder ?? []) {
-        if (columnsMap.has(key)) continue;
-        columnsMap.set(key, { name: key, key, width: 100, resizable: true });
-        columnTypes.set(key, newColumnTypes());
+        if (!infos.has(key)) addInfo(key, true);
     }
 
-    // Sample ~1000 rows: first 200, last 200, 600 spread across the middle
+    // Types and widths come from ~1000 rows (first 200, last 200, 600 spread across the middle);
+    // keys come from every row.
     const lastCheck = data.length - 200;
     const middleStep = Math.abs(Math.trunc((data.length - 400) / 600));
     const sampledRows: any[] = [];
 
     data.forEach((row, idx) => {
-        if (idx < 200 || idx >= lastCheck || middleStep === 0 || idx % middleStep === 0) {
-            sampledRows.push(row);
-            // Discover columns and count types
-            Object.keys(row).forEach((key) => {
-                if (!columnsMap.has(key)) {
-                    columnsMap.set(key, {
-                        name: key,
-                        key,
-                        width: 100,
-                        resizable: true,
-                    });
-                    columnTypes.set(key, newColumnTypes());
-                }
-                const value = row[key];
-                if (value !== null && value !== undefined) {
-                    const colTypes = columnTypes.get(key);
-                    if (typeof value === 'string') {
-                        colTypes.stringCount++;
-                    } else if (typeof value === 'number') {
-                        colTypes.numberCount++;
-                    } else if (typeof value === 'boolean') {
-                        colTypes.booleanCount++;
-                    } else {
-                        colTypes.stringCount++;
-                    }
-                }
-            });
+        if (!row || typeof row !== "object") return;
+        const sampled = idx < 200 || idx >= lastCheck || middleStep === 0 || idx % middleStep === 0;
+        if (sampled) sampledRows.push(row);
+        for (const key of Object.keys(row)) {
+            const info = infos.get(key) ?? addInfo(key, false);
+            if (sampled) info.listed = true;
+            else if (info.typed) continue;
+            const value = row[key];
+            if (value === null || value === undefined) continue;
+            if (sampled) {
+                countType(info.sample, row, key, value);
+                info.typed = true;
+            } else {
+                countType((info.rest ??= newColumnTypes()), row, key, value);
+                if (info.carriers.length < WIDTH_ROWS) info.carriers.push(row);
+            }
         }
     });
 
-    const columns = [...columnsMap.values()];
-    columns.forEach(col => {
-        // Detect width from sampled rows
-        col.width = detectColumnWidth(sampledRows, col.key as string, col.name);
+    const all = [...infos.values()];
+    let room = MAX_COLUMNS - all.filter((info) => info.listed).length;
+    const shown = all.filter((info) => info.listed || room-- > 0);
+    if (shown.length < all.length) unlisted.set(data, all.length - shown.length);
 
-        // Determine data type by majority vote
-        const colTypes = columnTypes.get(col.key as string);
-        if (colTypes.stringCount >= colTypes.numberCount) {
-            col.dataType = colTypes.stringCount >= colTypes.booleanCount ? 'string' : 'boolean';
-        } else {
-            col.dataType = colTypes.numberCount >= colTypes.booleanCount ? 'number' : 'boolean';
-        }
-    })
-
-    return columns;
+    return shown.map(({ column, typed, sample, rest, carriers }) => {
+        const fromSample = typed || !rest;
+        column.width = detectColumnWidth(fromSample ? sampledRows : carriers, column.key as string, column.name);
+        column.dataType = dataTypeOf(fromSample ? sample : rest);
+        return column;
+    });
 }
 
 /**
@@ -271,4 +305,40 @@ export function nextColumnKeys(currentColumns: Column[], count: number): string[
         }
     }
     return names;
+}
+
+/** The key changes of one Edit Columns Apply. */
+export interface RowKeyChange {
+    /** old key -> new key, only for keys that change */
+    renames: ReadonlyMap<string, string>;
+    /** keys of deleted columns that no remaining column takes over by keeping them */
+    dropped: ReadonlySet<string>;
+    /** new keys (renamed or added) every row must carry, or the grid rejects the column */
+    required: readonly string[];
+}
+
+/**
+ * The one owner of renaming, deleting and adding keys in a row. The result is built from the OLD
+ * row in one pass, so swaps and shifts cannot read each other's writes.
+ */
+export function rewriteRowKeys(row: any, change: RowKeyChange): any {
+    if (!row || typeof row !== "object") return row;
+    const targets = new Set(change.renames.values());
+    const entries: Array<[string, unknown]> = [];
+    const exact: string[] = [];
+    const keep = (from: string, to: string, value: unknown) => {
+        entries.push([to, value]);
+        if (isExactNumber(row, from)) exact.push(to);
+    };
+    for (const [key, value] of Object.entries(row)) {
+        const renamed = change.renames.get(key);
+        if (renamed !== undefined) keep(key, renamed, value);
+        else if (!targets.has(key) && !change.dropped.has(key)) keep(key, key, value);
+    }
+    const next: Record<string, unknown> = Object.fromEntries(entries);
+    for (const key of exact) markExactNumber(next, key);
+    for (const key of change.required) {
+        if (!Object.prototype.hasOwnProperty.call(next, key)) next[key] = undefined;
+    }
+    return next;
 }

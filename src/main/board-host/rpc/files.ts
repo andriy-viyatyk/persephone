@@ -2,16 +2,18 @@ import fs from "node:fs";
 import { pathsAreCaseInsensitive } from "../../../shared/platform";
 import path from "node:path";
 import crypto from "node:crypto";
-import { dialog, shell } from "electron";
+import { dialog } from "electron";
 import type { BoardFileEncoding, BoardFolderEntry, BoardFolderPage, BoardFolderListOptions } from "../../../ipc/board-bridge/port-protocol";
 import { BoardGrant } from "../../../shared/board/board-grant";
 import { BoardRoot } from "../../../shared/board/board-root";
 import { errMessage } from "../../../shared/utils";
-import { boardTrustService } from "../../board-trust-service";
-import { boardFileAccess } from "../../board-file-access";
+import { boardTrustService } from "../../board/board-trust-service";
+import { boardFileAccess } from "../../board/board-file-access";
+import { trashPath, trashRefusalText } from "../../os/file-trash";
 import { t } from "../../../shared/i18n/t";
 import { BoardRpcError, asBoardRpcError, fileAccessError } from "./errors";
-import { ownerWindow, boardName } from "./context";
+import { writeIfUnchanged } from "./conditional-write";
+import { requireOwnerWindow, boardName } from "./context";
 import { toBytes } from "./file-bytes";
 import type { BoardBridgeConnection, BoardFolderCursor } from "../BoardBridgeConnection";
 import type { BoardRpcSlice } from "./types";
@@ -19,6 +21,12 @@ import type { BoardRpcSlice } from "./types";
 const MAX_FOLDER_PAGE_SIZE = 1000;
 const MAX_FOLDER_RESULTS = 100000;
 const FOLDER_CURSOR_TTL_MS = 5 * 60 * 1000;
+/** File-system errors that say one entry cannot be looked at or is gone. */
+const ENTRY_UNAVAILABLE_CODES = new Set(["ENOENT", "ENOTDIR", "EPERM", "EACCES", "EBUSY", "ELOOP", "ENAMETOOLONG", "EINVAL", "UNKNOWN"]);
+
+function isEntryUnavailable(error: unknown): boolean {
+    return ENTRY_UNAVAILABLE_CODES.has((error as NodeJS.ErrnoException | undefined)?.code ?? "");
+}
 
 async function getBoardFileAccess(entry: BoardBridgeConnection, requestedPath: unknown): Promise<{ read: boolean; write: boolean }> {
     if (typeof requestedPath !== "string" || requestedPath.trim().length === 0) {
@@ -101,24 +109,36 @@ async function listBoardFolder(entry: BoardBridgeConnection, requestedPath: unkn
         let truncated = false;
         const visit = async (directory: string, depth: number): Promise<void> => {
             if (depth > 32) throw new BoardRpcError("depth-limit", "Folder recursion exceeds the depth limit of 32.");
-            const authorizedDirectory = await boardFileAccess.authorize(entry.root, directory, "list");
+            // A subfolder that cannot be listed stays in the result without its contents.
+            let authorizedDirectory: string;
+            try { authorizedDirectory = await boardFileAccess.authorize(entry.root, directory, "list"); }
+            catch (error: unknown) {
+                if (depth > 0 && isEntryUnavailable(error)) return;
+                throw error;
+            }
             let children;
             try { children = await fs.promises.readdir(authorizedDirectory, { withFileTypes: true }); }
-            catch (error: unknown) { throw new BoardRpcError("io-error", errMessage(error, "Could not read the folder.")); }
+            catch (error: unknown) {
+                if (depth > 0 && isEntryUnavailable(error)) return;
+                throw new BoardRpcError("io-error", errMessage(error, "Could not read the folder."));
+            }
             for (const child of children) {
                 const childPath = path.join(authorizedDirectory, child.name);
-                const lstat = await fs.promises.lstat(childPath);
-                if (lstat.isSymbolicLink()) continue;
                 let canonical: string;
+                let stat: fs.Stats;
                 try {
+                    if ((await fs.promises.lstat(childPath)).isSymbolicLink()) continue;
                     canonical = await boardFileAccess.authorize(
                         entry.root,
                         childPath,
                         child.isDirectory() ? "list" : "read",
                     );
+                    stat = await fs.promises.stat(canonical);
+                } catch (error: unknown) {
+                    if (isEntryUnavailable(error)) continue;
+                    if ((error as NodeJS.ErrnoException)?.syscall) throw error;
+                    throw new BoardRpcError("permission-denied", BoardGrant.deny("fileSystem").message);
                 }
-                catch { throw new BoardRpcError("permission-denied", BoardGrant.deny("fileSystem").message); }
-                const stat = await fs.promises.stat(canonical);
                 if (stat.isDirectory() || folderMaskMatches(child.name, options.masks)) {
                     if (entries.length >= MAX_FOLDER_RESULTS) { truncated = true; return; }
                     entries.push({
@@ -140,16 +160,21 @@ async function listBoardFolder(entry: BoardBridgeConnection, requestedPath: unkn
         }
         cursor = { root, boardRoot: entry.root, frameSessionId: entry.frameSessionId, entries, offset: 0, expires: Date.now() + FOLDER_CURSOR_TTL_MS, truncated };
     }
-    const end = Math.min(cursor.offset + options.limit, cursor.entries.length);
+    let offset = cursor.offset;
     const pageEntries: BoardFolderEntry[] = [];
-    for (const item of cursor.entries.slice(cursor.offset, end)) {
-        try { await boardFileAccess.authorize(entry.root, item.path, item.isDirectory ? "list" : "read"); pageEntries.push(item); }
-        catch { throw new BoardRpcError("permission-denied", BoardGrant.deny("fileSystem").message); }
+    while (offset < cursor.entries.length && pageEntries.length < options.limit) {
+        const item = cursor.entries[offset++];
+        try {
+            await boardFileAccess.authorize(entry.root, item.path, item.isDirectory ? "list" : "read");
+            pageEntries.push(item);
+        } catch (error: unknown) {
+            if (!isEntryUnavailable(error)) throw new BoardRpcError("permission-denied", BoardGrant.deny("fileSystem").message);
+        }
     }
     if (!entry.isCurrent()) throw new BoardRpcError("cancelled", "The board frame is closed.");
-    cursor.offset = end;
+    cursor.offset = offset;
     let nextCursor: string | undefined;
-    if (end < cursor.entries.length) { nextCursor = crypto.randomUUID(); entry.folderCursors.set(nextCursor, cursor); }
+    if (offset < cursor.entries.length) { nextCursor = crypto.randomUUID(); entry.folderCursors.set(nextCursor, cursor); }
     return { entries: pageEntries, ...(nextCursor ? { nextCursor } : {}), truncated: cursor.truncated };
 }
 
@@ -170,7 +195,7 @@ rememberFolder: { handle: async (entry, requestedPath) => {
         catch (error: unknown) { throw asBoardRpcError(error); }
         if (plan.kind === "covered") return true;
         if (plan.kind === "declined") return false;
-        const response = await dialog.showMessageBox(ownerWindow(entry.hostWebContents), {
+        const response = await dialog.showMessageBox(requireOwnerWindow(entry.hostWebContents), {
             type: "question", title: t("board.rememberFolderTitle"),
             message: t("board.rememberFolderPrompt", { name: await boardName(entry) }),
             detail: t("board.rememberFolderDetail", { path: plan.path, root: entry.root }),
@@ -178,6 +203,7 @@ rememberFolder: { handle: async (entry, requestedPath) => {
         });
         if (response.response !== 0) return false;
         await boardFileAccess.remember(entry.root, "folder", plan.path);
+        if (plan.spelled) await boardFileAccess.remember(entry.root, "folder", plan.spelled);
         return true;
     } },
 rememberFile: { handle: async (entry, requestedPath) => {
@@ -187,7 +213,7 @@ rememberFile: { handle: async (entry, requestedPath) => {
         catch (error: unknown) { throw asBoardRpcError(error); }
         if (plan.kind === "covered") return true;
         if (plan.kind === "declined") return false;
-        const response = await dialog.showMessageBox(ownerWindow(entry.hostWebContents), {
+        const response = await dialog.showMessageBox(requireOwnerWindow(entry.hostWebContents), {
             type: "question", title: t("board.rememberFileTitle"),
             message: t("board.rememberFilePrompt", { name: await boardName(entry) }),
             detail: t("board.rememberFileDetail", { path: plan.path, root: entry.root }),
@@ -195,6 +221,7 @@ rememberFile: { handle: async (entry, requestedPath) => {
         });
         if (response.response !== 0) return false;
         await boardFileAccess.remember(entry.root, "file", plan.path);
+        if (plan.spelled) await boardFileAccess.remember(entry.root, "file", plan.spelled);
         return true;
     } },
 getFileAccess: { handle: (entry, requestedPath) => getBoardFileAccess(entry, requestedPath) },
@@ -212,11 +239,18 @@ readFile: { handle: async (entry, requestedPath, rawEncoding) => {
         }
         return buf.toString(encoding);
     } },
-writeFile: { handle: async (entry, requestedPath, data, rawEncoding) => {
+writeFile: { handle: async (entry, requestedPath, data, rawEncoding, expected) => {
         let filePath: string;
         try { filePath = await boardFileAccess.authorize(entry.root, requestedPath, "write"); }
         catch (error: unknown) { throw fileAccessError(error); }
         const encoding = fileEncoding(rawEncoding);
+        if (expected !== undefined && expected !== null && typeof expected !== "string") {
+            throw new BoardRpcError("invalid-argument", "expected must be a string or null.");
+        }
+        // The comparison is on text, decoded as readFile decodes it.
+        if (expected !== undefined && encoding !== "utf8") {
+            throw new BoardRpcError("invalid-argument", "expected needs the utf8 encoding.");
+        }
         try {
             await boardFileAccess.authorize(entry.root, path.dirname(requestedPath), "write");
             await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
@@ -232,6 +266,7 @@ writeFile: { handle: async (entry, requestedPath, data, rawEncoding) => {
         const body = encoding === "binary"
             ? Buffer.from(toBytes(data))
             : Buffer.from((data as string) ?? "", encoding);
+        if (expected !== undefined) return writeIfUnchanged(checkedPath, body, expected);
         try { await fs.promises.writeFile(checkedPath, body); }
         catch (error: unknown) { throw fileAccessError(error); }
     } },
@@ -244,8 +279,10 @@ trashFile: { handle: async (entry, requestedPath) => {
         const existing = await fs.promises.lstat(checkedPath).catch((): undefined => undefined);
         if (!existing) throw new BoardRpcError("not-found", "The file does not exist.");
         if (!existing.isFile()) throw new BoardRpcError("permission-denied", "Only a regular file can be moved to the Recycle Bin.");
-        try { await shell.trashItem(checkedPath); }
-        catch (error: unknown) { throw fileAccessError(error); }
+        const outcome = await trashPath(checkedPath);
+        if (outcome.status === "unavailable") throw fileAccessError(new Error(outcome.detail ?? trashRefusalText[outcome.reason]));
+        if (outcome.status === "no-answer") throw fileAccessError(new Error("The OS did not finish moving the file to the Recycle Bin."));
+        if (outcome.status === "missing") throw new BoardRpcError("not-found", "The file does not exist.");
     } }
 } satisfies BoardRpcSlice<FilesDomainKeys>;
 

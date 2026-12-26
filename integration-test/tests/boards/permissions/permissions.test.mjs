@@ -1,6 +1,10 @@
+import fs from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { editRecord, readFromBoard, seedRemembered } from "../helpers.mjs";
+import { bestEffort } from "../../helpers/cleanup.mjs";
+import { startCall } from "../../helpers/pending-call.mjs";
 
 const ALL_FALSE = {
     execute: false,
@@ -28,10 +32,6 @@ function manifest(name, permissions = ALL_FALSE) {
     }, null, 2)}\n`;
 }
 
-async function bestEffort(action) {
-    try { await action(); } catch { /* Cleanup must not hide the test result. */ }
-}
-
 async function waitForDialog(ctx, predicate) {
     await ctx.waitFor(
         (activeContext) => activeContext.call("dialogs[0].title", undefined, { dialog: true }).catch(() => null),
@@ -45,6 +45,35 @@ async function resetFixture(ctx, name) {
         ? { ...ALL_FALSE, execute: true, fileSystem: "board", network: "full", themes: true }
         : ALL_FALSE;
     await resetBoardFile(ctx, root, "board-manifest.json", manifest(`US-2092 ${name === "granted-board" ? "Granted" : "Locked"} Board`, permissions));
+    return root;
+}
+
+/** A junction to the widen board inside the work folder. Only the link is ever removed. */
+function junctionBoard(ctx, target) {
+    const link = ctx.fixture("us2608-junction/board");
+    removeJunction(link);
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    fs.symlinkSync(target, link, "junction");
+    return link;
+}
+
+function removeJunction(link) {
+    if (fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) fs.unlinkSync(link);
+}
+
+/** Trust the same board under a second spelling: the app then asks about the shared variables namespace. */
+async function trustSecondSpelling(ctx, root) {
+    const registered = startCall(ctx, "boards.registerBoard", [root]);
+    await waitForDialog(ctx, (title) => title === "Trust this board?");
+    await ctx.call("dialogs[0].click", ["Trust Board"], { dialog: true });
+    await waitForDialog(ctx, (title) => title === "Environment variables namespace already registered");
+    await ctx.call("dialogs[0].click", ["Register Anyway"], { dialog: true });
+    await registered();
+}
+
+async function resetWidenBoard(ctx, fileSystem) {
+    const root = fixtureBoard(ctx, "permissions/widen-board");
+    await resetBoardFile(ctx, root, "board-manifest.json", manifest("US-2092 Widen Board", { ...ALL_FALSE, fileSystem }));
     return root;
 }
 
@@ -261,13 +290,13 @@ export default [
         const root = fixtureBoard(ctx, "permissions/widen-board");
         const widenedManifest = manifest("US-2092 Widen Board", { ...ALL_FALSE, themes: true });
         let page;
-        let reloadPromise;
+        let reloaded;
         try {
             await resetBoardFile(ctx, root, "board-manifest.json", manifest("US-2092 Widen Board"));
             await trustFixtureBoard(ctx, root);
             page = await openBoardPage(ctx, root);
             await resetBoardFile(ctx, root, "board-manifest.json", widenedManifest);
-            reloadPromise = ctx.call(`pages["${page.id}"].editor.reload`, [], { dialog: true });
+            reloaded = startCall(ctx, `pages["${page.id}"].editor.reload`);
             await waitForDialog(ctx, (title) => title === "Board permissions changed");
             const change = await ctx.call("dialogs[0].change", undefined, { dialog: true });
             ctx.expect(change.granted).toEqual({ kind: "flags", flags: ALL_FALSE });
@@ -278,7 +307,7 @@ export default [
             ]);
             ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Unregister board", "Accept"]);
             await ctx.call("dialogs[0].click", ["Accept"], { dialog: true });
-            await reloadPromise;
+            ctx.expect(JSON.parse(await reloaded()).frameReady).toBe(true);
             const outcome = await page.editor.evaluate(`async () => {
                 try { await window.persephone.themes.current(); return { error: null }; }
                 catch (error) { return { error: String(error) }; }
@@ -286,7 +315,7 @@ export default [
             ctx.expect(outcome.error).toBe(null);
         } finally {
             await bestEffort(() => ctx.call("dialogs[0].cancel", [], { dialog: true }));
-            await bestEffort(() => reloadPromise);
+            await bestEffort(() => reloaded?.());
             await bestEffort(() => resetBoardFile(ctx, root, "board-manifest.json", manifest("US-2092 Widen Board")));
             await bestEffort(() => closeBoardPage(ctx, page?.id));
             await bestEffort(() => untrustBoard(ctx, root));
@@ -386,4 +415,47 @@ export default [
             await bestEffort(() => untrustBoard(ctx, root));
         }
     }),
+
+    test("a board behind a junction reads the folder remembered on its own record", async (ctx) => {
+        const real = await resetWidenBoard(ctx, "board");
+        const link = junctionBoard(ctx, real);
+        let page;
+        try {
+            await trustFixtureBoard(ctx, link);
+            const { folder } = await seedRemembered(ctx, link, "us2608-own");
+            page = await openBoardPage(ctx, link);
+            // The board has file access: its own folder is readable through the junction.
+            ctx.expect(await readFromBoard(page, "app.js")).toContain("dataset.ready");
+            ctx.expect(await readFromBoard(page, path.join(folder, "a.txt"))).toBe("made-up folder content\n");
+        } finally {
+            await bestEffort(() => closeBoardPage(ctx, page?.id));
+            await bestEffort(() => untrustBoard(ctx, link));
+            await bestEffort(() => resetWidenBoard(ctx, false));
+            removeJunction(link);
+        }
+    }, { requires: ["launch"] }),
+
+    test("a board behind a junction gets nothing remembered for the real folder", async (ctx) => {
+        const real = await resetWidenBoard(ctx, "board");
+        const link = junctionBoard(ctx, real);
+        const outside = ctx.fixture("us2608-other/folder");
+        fs.mkdirSync(outside, { recursive: true });
+        fs.writeFileSync(path.join(outside, "other.txt"), "made-up content of another record\n");
+        const folder = fs.realpathSync.native(outside);
+        let page;
+        try {
+            await trustFixtureBoard(ctx, link);
+            await trustSecondSpelling(ctx, real);
+            await editRecord(ctx, real, (record) => { record.folderGrants = [folder]; });
+            page = await openBoardPage(ctx, link);
+            ctx.expect(await readFromBoard(page, "app.js")).toContain("dataset.ready");
+            ctx.expect(await readFromBoard(page, path.join(folder, "other.txt"))).toContain("permission-denied");
+        } finally {
+            await bestEffort(() => closeBoardPage(ctx, page?.id));
+            await bestEffort(() => untrustBoard(ctx, link));
+            await bestEffort(() => untrustBoard(ctx, real));
+            await bestEffort(() => resetWidenBoard(ctx, false));
+            removeJunction(link);
+        }
+    }, { requires: ["launch"] }),
 ];

@@ -1,8 +1,11 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { createStore, restoreStore } from "../../editors/env-vars/helpers.mjs";
+import { denyAccess, restoreAccess } from "../../helpers/deny-access.mjs";
+import { keyDownExpression, UKRAINIAN } from "../../helpers/layout-keys.mjs";
 
 const POSITIVE_BOARD = "bridge/bridge-board";
 const DENIAL_BOARD = "bridge/no-app-board";
@@ -138,6 +141,72 @@ export default [
         }
     }),
 
+    test("listFolder leaves out what cannot be read", async (ctx) => {
+        const root = fixtureBoard(ctx, POSITIVE_BOARD);
+        const folder = path.join(root, "data", "us2504-list");
+        const file = (name) => path.join(folder, name);
+        const denied = [[file("blocked.txt"), "(R)"], [file("blocked-dir"), "(R)"], [file("closed-dir"), "(RD)"]];
+        let page;
+        try {
+            await mkdir(file("blocked-dir"), { recursive: true });
+            await mkdir(file("closed-dir"));
+            for (const name of ["a.txt", "blocked.txt", "z.txt", "closed-dir/inside.txt"]) await writeFile(file(name), "made-up");
+            await trustFixtureBoard(ctx, root);
+            page = await openBoardPage(ctx, root);
+            for (const [target, rights] of denied) denyAccess(target, rights);
+            const result = await page.editor.evaluate(`async () => {
+                try {
+                    const listing = await window.persephone.listFolder(${JSON.stringify(folder)}, { recursive: true });
+                    return { names: listing.entries.map((item) => item.name).sort() };
+                } catch (error) { return { error: error.code }; }
+            }`);
+            ctx.expect(result).toEqual({ names: ["a.txt", "closed-dir", "z.txt"] });
+            const blocked = await page.editor.evaluate(`async () => {
+                try { await window.persephone.listFolder(${JSON.stringify(file("blocked-dir"))}); return "listed"; }
+                catch { return "rejected"; }
+            }`);
+            ctx.expect(blocked).toBe("rejected");
+        } finally {
+            for (const [target] of denied) restoreAccess(target);
+            await closeBoardPage(ctx, page?.id);
+            await untrustBoard(ctx, root);
+            await rm(folder, { recursive: true, force: true });
+        }
+    }, { requires: ["launch", "windows"] }),
+
+    test("listFolder paging survives entries that vanish between pages", async (ctx) => {
+        const root = fixtureBoard(ctx, POSITIVE_BOARD);
+        const folder = path.join(root, "data", "us2504-page");
+        const file = (name) => path.join(folder, name);
+        let page;
+        try {
+            await mkdir(folder, { recursive: true });
+            for (const name of ["1.txt", "2.txt", "3.txt", "4.txt"]) await writeFile(file(name), "made-up");
+            await trustFixtureBoard(ctx, root);
+            page = await openBoardPage(ctx, root);
+            const first = await page.editor.evaluate(`async () => {
+                const listing = await window.persephone.listFolder(${JSON.stringify(folder)}, { limit: 1 });
+                window.us2504Cursor = listing.nextCursor;
+                return listing.entries.map((item) => item.name);
+            }`);
+            ctx.expect(first).toEqual(["1.txt"]);
+            await rm(file("2.txt"));
+            denyAccess(file("3.txt"), "(R)");
+            const second = await page.editor.evaluate(`async () => {
+                try {
+                    const listing = await window.persephone.listFolder(${JSON.stringify(folder)}, { limit: 1, cursor: window.us2504Cursor });
+                    return { names: listing.entries.map((item) => item.name), more: Boolean(listing.nextCursor) };
+                } catch (error) { return { error: error.code }; }
+            }`);
+            ctx.expect(second).toEqual({ names: ["4.txt"], more: false });
+        } finally {
+            restoreAccess(file("3.txt"));
+            await closeBoardPage(ctx, page?.id);
+            await untrustBoard(ctx, root);
+            await rm(folder, { recursive: true, force: true });
+        }
+    }, { requires: ["launch", "windows"] }),
+
     test("board file grant refuses access to a sibling fixture", async (ctx) => {
         const root = fixtureBoard(ctx, POSITIVE_BOARD);
         const outsidePath = ctx.fixture("boards/bridge/outside.txt");
@@ -214,6 +283,49 @@ export default [
         }
     }),
 
+    test("board variables treat names every object has as ordinary names", async (ctx) => {
+        const root = fixtureBoard(ctx, POSITIVE_BOARD);
+        const varsPath = ctx.fixture("boards/bridge/vars.json");
+        const originalPath = await ctx.app.settings.get("board-vars.file");
+        const leak = "usReservedNameLeak";
+        let page;
+        try {
+            await ctx.app.fs.write(varsPath, "{}\n");
+            await ctx.app.settings.set("board-vars.file", "");
+            await ctx.app.settings.set("board-vars.file", varsPath);
+            await trustFixtureBoard(ctx, root);
+            page = await openBoardPage(ctx, root);
+            const result = await page.editor.evaluate(`async () => {
+                const vars = window.persephone.var;
+                await vars.set(${JSON.stringify(leak)}, "in-profile", "__proto__");
+                await vars.set("__proto__", "in-default");
+                await vars.set("toString", "text");
+                return {
+                    profile: await vars.get(${JSON.stringify(leak)}, "__proto__"),
+                    name: await vars.get("__proto__"),
+                    names: (await vars.keys()).sort(),
+                    otherProfile: (await vars.get(${JSON.stringify(leak)}, "constructor")) ?? null,
+                };
+            }`);
+            const leaked = await ctx.app.window.screen.evaluate(`() => ({}).${leak} ?? null`);
+            ctx.expect(leaked).toBe(null);
+            ctx.expect(result).toEqual({ profile: "in-profile", name: "in-default", names: ["__proto__", "toString"], otherProfile: null });
+            const afterDelete = await page.editor.evaluate(`async () => {
+                const vars = window.persephone.var;
+                await vars.delete(${JSON.stringify(leak)}, "__proto__");
+                await vars.delete("__proto__");
+                return { profile: (await vars.keys("__proto__")), names: await vars.keys() };
+            }`);
+            ctx.expect(afterDelete).toEqual({ profile: [], names: ["toString"] });
+        } finally {
+            // On code with the fault the name is on the window's own Object.prototype.
+            try { await ctx.app.window.screen.evaluate(`() => delete Object.prototype.${leak}`); } catch { /* Best-effort cleanup. */ }
+            await closeBoardPage(ctx, page?.id);
+            await untrustBoard(ctx, root);
+            try { await ctx.app.settings.set("board-vars.file", originalPath); } catch { /* Cleanup must not mask the test result. */ }
+        }
+    }),
+
     test("board var delete and keys preserve list compatibility", async (ctx) => {
         const root = fixtureBoard(ctx, POSITIVE_BOARD);
         const store = await createStore(ctx, "boards/bridge", "page-vars.json");
@@ -241,6 +353,44 @@ export default [
             await untrustBoard(ctx, root);
             await restoreStore(ctx, store);
             await ctx.app.fs.delete(store.filePath).catch(() => undefined);
+        }
+    }),
+
+    test("executeNode kill right after start stops the script", async (ctx) => {
+        const root = fixtureBoard(ctx, POSITIVE_BOARD);
+        const marker = path.join(root, "late-marker.txt");
+        let page;
+        try {
+            await rm(marker, { force: true });
+            await trustFixtureBoard(ctx, root);
+            page = await openBoardPage(ctx, root);
+            await page.editor.evaluate(`async () => {
+                const handle = window.persephone.executeNode("scripts/late-marker.js");
+                const exited = new Promise((resolve) => handle.on("exit", resolve));
+                handle.kill();
+                await exited;
+            }`);
+            // The script writes its marker one second after it starts.
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            ctx.expect(existsSync(marker)).toBe(false);
+        } finally {
+            await closeBoardPage(ctx, page?.id);
+            await untrustBoard(ctx, root);
+            await rm(marker, { force: true });
+        }
+    }),
+
+    test("Keyboard layout: Ctrl+S saves from a board on a Ukrainian layout", async (ctx) => {
+        const root = fixtureBoard(ctx, POSITIVE_BOARD);
+        let page;
+        try {
+            await trustFixtureBoard(ctx, root);
+            page = await openBoardPage(ctx, root);
+            // The bridge takes the key (and asks the host to save) exactly when it cancels the browser's own action.
+            ctx.expect(await page.editor.evaluate(keyDownExpression("body", "KeyS", UKRAINIAN.KeyS))).toBe(true);
+        } finally {
+            await closeBoardPage(ctx, page?.id);
+            await untrustBoard(ctx, root);
         }
     }),
 ];

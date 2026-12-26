@@ -5,24 +5,13 @@ import type { InputProps } from "../Input/InputView";
 import type { NativeHTMLAttributes } from "../shared/dom-props";
 import type { ItemsLike, SelectOwnProps } from "./SelectProps";
 import { filterParallel, matchLabel } from "../shared/list-filter";
-import { nextActiveIndex } from "../shared/list-navigation";
+import { canChooseRow, highlightAfterQuery, nextActiveIndex } from "../shared/list-navigation";
 
 const SELECT_NAVIGATION_OPTIONS = { wrap: false, page: 9, pageStart: "before-first", pageFallback: "none" } as const;
 
 // =============================================================================
 // Public types
 // =============================================================================
-
-export interface SelectItemsResult<T> {
-    /** Trait-resolved IListBoxItem array. `[]` while loading or before first open of an async source. */
-    items: IListBoxItem[];
-    /** Parallel array of source `T` values — same length / index as `items`. */
-    sources: T[];
-    /** True while a Promise is in flight. */
-    loading: boolean;
-    /** Last load error (if any). Cleared on next load attempt. */
-    error: unknown;
-}
 
 export interface SelectProps<T = IListBoxItem>
     extends Omit<NativeHTMLAttributes<HTMLDivElement>, "style" | "className" | "onChange">, SelectOwnProps<T> {
@@ -77,7 +66,6 @@ export interface SelectState {
     open: boolean;
     searchText: string;
     activeIndex: number | null;
-    popoverResized: boolean;
     // Current item-source state:
     loadedItems: IListBoxItem[];
     loadedSources: unknown[];
@@ -95,7 +83,6 @@ export const defaultSelectState: SelectState = {
     open: false,
     searchText: "",
     activeIndex: null,
-    popoverResized: false,
     loadedItems: [],
     loadedSources: [],
     itemsLoading: false,
@@ -113,20 +100,15 @@ const defaultMaxVisibleItems = 10;
 export class SelectModel<T = IListBoxItem> extends TComponentModel<SelectState, SelectProps<T>> {
     // --- refs (DOM) ---
     inputRef: HTMLInputElement | null = null;
-    rootRef: HTMLDivElement | null = null;
 
     setInputRef = (el: HTMLInputElement | null) => {
         this.inputRef = el;
-    };
-    setRootRef = (el: HTMLDivElement | null) => {
-        this.rootRef = el;
     };
 
     // --- ids ---
     /**
      * The value is opaque and generated; the
-     * *relationship* it encodes is the contract — `data-id` on the root is interpolated into the
-     * popover's `outsideClickIgnoreSelector`, and `listboxId` is the `Input`'s `aria-controls` and
+     * *relationship* it encodes is the contract — `listboxId` is the `Input`'s `aria-controls` and
      * the list's `id`, which `aria-activedescendant` is derived from.
      */
     private _elementId = "";
@@ -153,13 +135,6 @@ export class SelectModel<T = IListBoxItem> extends TComponentModel<SelectState, 
     private appliedFilterMode: SelectProps<T>["filterMode"] | undefined = undefined;
     private appliedFilter: SelectProps<T>["filter"] | undefined = undefined;
     private hasAppliedProps = false;
-
-    /**
-     * One-shot flag set by `commitSelection` so the focus call we issue right after
-     * closing doesn't bounce back through `onInputFocus` → `tryOpen` → re-open.
-     * The model's `state.get()` reads live state, so we need an explicit guard.
-     */
-    private _suppressFocusOpen = false;
 
     // --- derived ---
 
@@ -221,85 +196,43 @@ export class SelectModel<T = IListBoxItem> extends TComponentModel<SelectState, 
 
     // --- open/close transitions ---
 
-    /*
-     * `open` has nine writers, and three of the four effects this model used to register were
-     * consequences of it moving. They are now inline, and the two funnels below are the only places
-     * that write it: `grep "s.open = "` inside this folder must return exactly these two hits.
-     *
-     * The mutators take an immer *draft* and never call `state.update` themselves, so a caller that
-     * must produce ONE write can compose them. That matters: two writes push the child tree twice,
-     * and the first push would tear the popover down while `activeIndex` and `popoverResized` were
-     * still stale — the exact split the deleted `queueMicrotask` created, and the reason its guards
-     * had to be re-checked inside it.
-     */
-
-    private openInto(s: SelectState, seedIndex: number): void {
-        s.open = true;
-        if (s.activeIndex == null && seedIndex >= 0) s.activeIndex = seedIndex;
-    }
-
-    /** A close is the only thing that resets the query. */
-    private closeInto(s: SelectState): void {
-        s.open = false;
-        s.searchText = "";
-        s.activeIndex = null;
-        s.popoverResized = false;
-    }
-
-    private openPopover = () => {
-        if (this.props.disabled || this.props.readOnly) return;
-        // Also the focus-bounce guard: `open` is assigned to `currentState` before listeners run,
-        // so a nested `onInputFocus` -> `openPopover` from a synchronous focus event writes nothing
-        // and, critically, does not re-run the load or the seed.
-        if (this.state.get().open) return;
-        const current = this.state.get();
-        const seedIndex = this.seedIndex(current.loadedItems, current.searchText);
-        this.deriveForState(true, current.searchText);
-        this.state.update((s) => this.openInto(s, seedIndex));
+    openList = (): void => {
+        if (this.props.disabled || this.props.readOnly || this.state.get().open) return;
+        this.deriveForState(true, "");
+        const activeIndex = this.selectedIndex();
+        this.state.update((s) => {
+            s.open = true;
+            s.activeIndex = activeIndex;
+        });
         this.startLoadIfNeeded();
     };
 
-    private closePopover = () => {
-        // Makes a double close a no-op rather than a second full dispatch — Escape racing the
-        // popover's own document keydown handler, or an outside click racing a chevron click.
+    /** A close is the only thing that resets the query. */
+    closeList = (): void => {
         if (!this.state.get().open) return;
         this.deriveForState(false, "");
-        this.state.update((s) => this.closeInto(s));
+        this.state.update((s) => {
+            s.open = false;
+            s.searchText = "";
+            s.activeIndex = null;
+        });
     };
 
-    /**
-     * Index of the selected item in the list the `ListBox` will actually receive, or -1.
-     *
-     * `activeIndex` is in **filtered** index space everywhere else (`commitSelection` reads `filteredSources[idx]`; the keyboard arms bound
-     * on `filteredItems.length`). The two spaces coincide only while the query is empty, and they
-     * diverge on a reachable path: with a value selected and the popover closed, typing one
-     * character opens and filters in the same write, so the old seed indexed the unfiltered array
-     * and highlighted the wrong row. Walking the filtered order makes the result a valid index by
-     * construction.
-     *
-     * Both the item array and the search text are **parameters**, not reads of `this.state`: the
-     * load path calls this with the items it is about to commit, which are not in state yet, and the
-     * keystroke path calls it with the query it is about to commit. Reading either from state gives
-     * the pre-write value — silently -1 on the load path, where the whole point is to seed the
-     * highlight for rows that have just arrived.
-     */
-    private seedIndex(items: IListBoxItem[], searchText: string): number {
-        if (items.length === 0) return -1;
-        const sel = this.selectedResolved;
-        if (!sel) return -1;
-        const filterMode = this.props.filterMode ?? "contains";
-        const customFilter = this.props.filter;
-        // `open` is true at every call site, so `filtered`'s `!open` arm cannot apply here.
-        const skipFilter = filterMode === "off";
-        let visible = 0;
-        for (const it of items) {
-            if (!skipFilter && !(customFilter
-                ? customFilter(it, searchText)
-                : matchLabel(it, searchText, filterMode))) continue;
-            if (it.value === sel.value) return visible;
-            visible++;
-        }
-        return -1;
+    // --- highlight (indexes of the filtered rows, which are what the `ListBox` receives) ---
+
+    private canChooseAt = (index: number): boolean => canChooseRow(this.filtered.filteredItems[index]);
+
+    private isSelectedAt = (index: number): boolean => this.selectedResolved != null
+        && this.filtered.filteredItems[index]?.value === this.selectedResolved.value;
+
+    /** The selected row, when it is listed and can be chosen. */
+    private selectedIndex(): number | null {
+        const index = this.filtered.filteredItems.findIndex((_, at) => this.isSelectedAt(at) && this.canChooseAt(at));
+        return index < 0 ? null : index;
+    }
+
+    private highlightForQuery(): number | null {
+        return highlightAfterQuery(this.filtered.filteredItems.length, this.isSelectedAt, this.canChooseAt);
     }
 
     // --- handlers ---
@@ -307,50 +240,14 @@ export class SelectModel<T = IListBoxItem> extends TComponentModel<SelectState, 
     onInputChange: InputProps["onChange"] = (val: string) => {
         if (this.props.disabled || this.props.readOnly) return;
         const wasOpen = this.state.get().open;
-        // The seed belongs to the open *transition* only. While already open, `activeIndex` keeps
-        // whatever keyboard nav or hover put there — which is what the effect's deps did too.
-        const seedIndex = wasOpen ? -1 : this.seedIndex(this.state.get().loadedItems, val);
         this.deriveForState(true, val);
+        const activeIndex = this.highlightForQuery();
         this.state.update((s) => {
-            if (!s.open) this.openInto(s, seedIndex);
+            s.open = true;
             s.searchText = val;
+            s.activeIndex = activeIndex;
         });
         if (!wasOpen) this.startLoadIfNeeded();
-    };
-
-    onInputFocus = () => {
-        if (this._suppressFocusOpen) {
-            this._suppressFocusOpen = false;
-            return;
-        }
-        this.openPopover();
-    };
-
-    onInputClick = () => {
-        this.openPopover();
-    };
-
-    onChevronMouseDown = (e: MouseEvent) => {
-        // Prevent the input from losing focus when the chevron is pressed.
-        e.preventDefault();
-    };
-
-    onChevronClick = () => {
-        if (this.props.disabled || this.props.readOnly) return;
-        if (this.state.get().open) this.closePopover();
-        else this.openPopover();
-        // Keep focus on the input regardless of open/close direction.
-        this.inputRef?.focus();
-    };
-
-    onPopoverClose = () => {
-        this.closePopover();
-    };
-
-    onPopoverResize = () => {
-        this.state.update((s) => {
-            s.popoverResized = true;
-        });
     };
 
     onActiveIndexChange = (i: number) => {
@@ -360,97 +257,44 @@ export class SelectModel<T = IListBoxItem> extends TComponentModel<SelectState, 
     };
 
     private commitSelection = (idx: number) => {
-        const { filteredSources } = this.filtered;
-        const source = filteredSources[idx];
-        if (source === undefined) return;
+        const source = this.filtered.filteredSources[idx];
+        if (source === undefined || !this.canChooseAt(idx)) return;
         this.props.onChange?.(source);
-        // Set before the write, and now load-bearing for a second reason: the popover subtree is
-        // detached *inside* `closePopover`'s synchronous dispatch.
-        // If focus was inside the popover it is on `<body>` by the time `focus()`
-        // runs, so `focus()` becomes a real focus change and `onInputFocus` fires synchronously.
-        this._suppressFocusOpen = true;
-        // `closeInto` resets `open` and `searchText` along with the other close state.
-        this.closePopover();
+        this.closeList();
         this.inputRef?.focus();
-        // Clear the suppression flag after the focus event has had a chance to fire
-        // (microtask runs after current sync work, including any synchronous focus event).
-        queueMicrotask(() => {
-            this._suppressFocusOpen = false;
-        });
     };
 
     onListChange = (item: IListBoxItem) => {
-        const { filteredItems } = this.filtered;
-        const idx = filteredItems.indexOf(item);
+        const idx = this.filtered.filteredItems.indexOf(item);
         if (idx < 0) return;
         this.commitSelection(idx);
     };
 
-    onInputKeyDown = (e: KeyboardEvent) => {
-        const { disabled, readOnly } = this.props;
-        if (disabled) return;
-        const { open, activeIndex } = this.state.get();
+    /** Keys while the list is open, except Escape. */
+    onListKey = (e: KeyboardEvent): void => {
+        const { activeIndex } = this.state.get();
         const { filteredItems } = this.filtered;
         switch (e.key) {
             case "ArrowDown":
-            case "PageDown": {
-                if (readOnly) return;
-                e.preventDefault();
-                if (!open) {
-                    this.openPopover();
-                    return;
-                }
-                const next = nextActiveIndex(e.key, activeIndex, filteredItems.length, SELECT_NAVIGATION_OPTIONS);
-                if (next !== undefined) {
-                    this.state.update((s) => { s.activeIndex = next; });
-                }
-                break;
-            }
+            case "PageDown":
             case "ArrowUp":
-            case "PageUp": {
-                if (readOnly) return;
+            case "PageUp":
+            case "Home":
+            case "End": {
+                const caretKey = e.key === "Home" || e.key === "End";
+                if (caretKey && filteredItems.length === 0) return;
                 e.preventDefault();
-                if (!open) {
-                    this.openPopover();
-                    return;
-                }
-                const next = nextActiveIndex(e.key, activeIndex, filteredItems.length, SELECT_NAVIGATION_OPTIONS);
-                if (next !== undefined) {
-                    this.state.update((s) => { s.activeIndex = next; });
-                }
+                const next = nextActiveIndex(e.key, activeIndex, filteredItems.length, {
+                    ...SELECT_NAVIGATION_OPTIONS,
+                    isEnabled: this.canChooseAt,
+                });
+                if (next !== undefined) this.onActiveIndexChange(next);
                 break;
             }
-            case "Home":
-                if (open && filteredItems.length > 0) {
-                    e.preventDefault();
-                    this.state.update((s) => {
-                        s.activeIndex = 0;
-                    });
-                }
-                break;
-            case "End":
-                if (open && filteredItems.length > 0) {
-                    e.preventDefault();
-                    this.state.update((s) => {
-                        s.activeIndex = filteredItems.length - 1;
-                    });
-                }
-                break;
             case "Enter":
-                if (open && activeIndex != null && activeIndex >= 0 && activeIndex < filteredItems.length) {
+                if (activeIndex != null && this.canChooseAt(activeIndex)) {
                     e.preventDefault();
                     this.commitSelection(activeIndex);
-                } else if (!open && !readOnly) {
-                    e.preventDefault();
-                    this.openPopover();
-                }
-                break;
-            case "Escape":
-                if (open) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    this.closePopover();
-                    this.props.onEscape?.();
                 }
                 break;
         }
@@ -499,32 +343,30 @@ export class SelectModel<T = IListBoxItem> extends TComponentModel<SelectState, 
     }
 
     /**
-     * The only place `itemsLoaded` becomes true, and therefore the second of the two triggers the
-     * `activeIndex` seed used to get from its effect's `[open, itemsLoaded]` deps. It is how an
-     * async source gets its highlight once the rows arrive.
+     * The only place `itemsLoaded` becomes true. The highlight goes into the **same** `state.update` as the row set:
+     * one write gives `ListBoxView` both in one push, so it chooses `scrollToRowAfterPaint`.
      *
-     * The seed is deliberately in the **same** `state.update` as the row set. One write means
-     * `ListBoxView` sees a moved `repaintSignature()` and a moved `activeIndex` in one push, so it
-     * chooses `scrollToRowAfterPaint` — the correct entry point when the row set just changed
-     * (uikit/CLAUDE.md Rule 9). Split into two writes, the second push reports no content change and
-     * picks `scrollToRow`, which silently scrolls short once the grid is already measured.
-     *
-     * The guards are read from the draft: a promise settles at an arbitrary later time, so the
-     * popover may have closed, reopened, or the highlight may already have been moved.
+     * The highlight is kept by value: callers may rebuild their `items` array on every update.
      */
     private commitLoaded(r: ResolvedItems): void {
         const current = this.state.get();
-        const seedIndex = current.open
-            ? this.seedIndex(r.items, current.searchText)
-            : -1;
+        const kept = current.open && current.activeIndex != null
+            ? this.filtered.filteredItems[current.activeIndex]?.value
+            : undefined;
         this.deriveForState(current.open, current.searchText, r.items, r.sources);
+        let activeIndex: number | null = null;
+        if (current.open) {
+            const at = kept === undefined ? -1 : this.filtered.filteredItems.findIndex((item) => item.value === kept);
+            if (at >= 0 && this.canChooseAt(at)) activeIndex = at;
+            else activeIndex = current.searchText ? this.highlightForQuery() : this.selectedIndex();
+        }
         this.state.update((s) => {
             s.loadedItems = r.items;
             s.loadedSources = r.sources;
             s.itemsLoaded = true;
             s.itemsLoading = false;
             s.itemsError = null;
-            if (s.open && s.activeIndex == null && seedIndex >= 0) s.activeIndex = seedIndex;
+            s.activeIndex = activeIndex;
         });
     }
 
@@ -540,10 +382,8 @@ export class SelectModel<T = IListBoxItem> extends TComponentModel<SelectState, 
 
     /*
      * `createComponentModelDriver` owns prop updates. `setProps` resets item state when the source
-     * identity changes; sync items load during that reset, while async items load on open. `closeInto`
-     * resets close state, and `openInto` seeds the active index. These transitions write state at
-     * their mutation sites. The remaining `queueMicrotask` clears `_suppressFocusOpen` after the
-     * synchronous focus event.
+     * identity changes; sync items load during that reset, while async items load on open. State is
+     * written at the site of each change.
      */
 
     /**
@@ -605,6 +445,7 @@ export class SelectModel<T = IListBoxItem> extends TComponentModel<SelectState, 
             s.loadedSources = [];
             s.itemsLoaded = false;
             s.itemsError = null;
+            s.activeIndex = null;
         });
         if (this.state.get().open) this.startLoad();
     }

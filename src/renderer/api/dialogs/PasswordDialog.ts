@@ -1,11 +1,12 @@
 import { showDialog } from "./dialogs-state";
+import type { DialogRaiser } from "./agent-visibility";
 import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
 
 export const passwordDialogId = Symbol("passwordDialog");
 
 export interface PasswordDialogProps {
-    mode: "encrypt" | "decrypt";
+    mode: "encrypt" | "decrypt" | "change";
     /** Optional explanatory text shown above the password field. */
     message?: string;
 }
@@ -23,7 +24,7 @@ const defaultPasswordDialogProps: PasswordDialogState = {
     error: "",
 };
 
-class PasswordDialogModel extends TDialogModel<PasswordDialogState, string> {
+export class PasswordDialogModel extends TDialogModel<PasswordDialogState, string> {
     setPassword = (password: string) => {
         this.state.update((state) => { state.password = password; state.error = ""; });
     };
@@ -48,10 +49,12 @@ class PasswordDialogModel extends TDialogModel<PasswordDialogState, string> {
         }
         void this.close(password);
     };
-
 }
 
-export function showPasswordDialog(props?: Partial<PasswordDialogProps>) {
+export function showPasswordDialog(
+    props?: Partial<PasswordDialogProps>,
+    raiser?: DialogRaiser,
+): Promise<string | undefined> {
     const modelState = {
         ...defaultPasswordDialogProps,
         ...props,
@@ -61,5 +64,6 @@ export function showPasswordDialog(props?: Partial<PasswordDialogProps>) {
     return showDialog({
         viewId: passwordDialogId,
         model,
-    }) as Promise<string | undefined>;
+        raiser,
+    });
 }

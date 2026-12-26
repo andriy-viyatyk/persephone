@@ -296,11 +296,11 @@ export class SwitchWidgetView extends VanillaView<SwitchWidgetViewProps> {
     // Guarded, not floated: a rejected switch used to vanish entirely, so a broken switch looked
     // to the user exactly like a button that does nothing (the "+" install entry did this for any
     // page whose editor was a simple board). A toast is the right outcome — the old editor is
-    // still installed and usable, so there is nothing to roll back.
+    // still installed and usable: `transferHostInto` gives it the document back.
     private readonly onSwitch = (newEditorId: string): void => {
         const page = this.model.page;
         if (!page) return;
-        void guard("Failed to switch editor", () => page.switchMainEditor(newEditorId));
+        void guard("Failed to switch editor", () => page.switchMainEditor(newEditorId, "user"));
     };
 }
 

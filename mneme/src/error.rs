@@ -37,6 +37,15 @@ pub enum MnemeError {
     #[error("root folder overlaps existing root '{0}'")]
     OverlappingRoot(String),
 
+    #[error("root '{name}' is unavailable: {reason}")]
+    RootUnavailable { name: String, reason: String },
+
+    #[error("root '{name}' has no index: {reason}")]
+    RootNoIndex { name: String, reason: String },
+
+    #[error("cannot edit '{0}': {1}")]
+    NotText(String, &'static str),
+
     #[error("string not found for edit")]
     EditNotFound,
 
@@ -48,9 +57,6 @@ pub enum MnemeError {
 
     #[error("sqlite error: {0}")]
     Sqlite(#[from] rusqlite::Error),
-
-    #[error("frontmatter yaml error: {0}")]
-    Yaml(String),
 
     #[error("index schema error: {0}")]
     Schema(String),
@@ -76,6 +82,9 @@ pub enum MnemeError {
 
     #[error("embedding error: {0}")]
     Embed(String),
+
+    #[error("the embedder is busy")]
+    EmbedBusy,
 }
 
 pub type Result<T> = std::result::Result<T, MnemeError>;

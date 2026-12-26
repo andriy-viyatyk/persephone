@@ -42,6 +42,29 @@ When the user says **"let's publish new build"** (or similar), follow the steps 
 
 ### Phase 1: Prepare & Tag Release
 
+0. **Warn about the full UI test run.** The suite does not run during development, so compare the record below
+   with the code being released (`git log --oneline <commit>..HEAD -- src integration-test`). If code changed
+   since that run, or it had failures, tell the user before doing anything else and wait for the decision:
+   run the full suite now, or release without it. Never start the run without the user's word. After a full
+   run, update the record.
+
+   The command is `npm run test:ui -- --prod --workers 2 --with virtual-desktop,git,mneme --desktop 2`. It takes about
+   90 minutes for 1,780 tests; the catalog modules are the longest. `--prod` tests one frozen build, so fixes can be
+   written meanwhile, but it needs `npm start` stopped. Look at failures that a run of the test alone does not show and
+   at the list "Waits that ran to their limit in passed tests" in `latest.md`. Keep Windows unlocked for all of it: a
+   locked session cannot open the clipboard, so copy and paste tests fail, and tests that need a visible window are
+   skipped. With `--desktop 2` the user can keep working; run the skipped `desktop` tests on the main desktop afterwards.
+
+   **Last full UI test run:** 2026-12-25, prod build of commit `e61b163b2` (US-2655): 1766 passed, 16 failed,
+   26 skipped. All 16, and 5 that failed in later runs, passed with the fixes of US-2655 in runs of their modules.
+   The 21 skipped `desktop` tests passed on the main desktop (dev build with those fixes). Not run: 2 tests that need
+   Tor.
+
+   **Last full run on Ubuntu** (`persephone-vm`, `--with git,mneme`): 2026-12-26, prod build of `e61b163b2` with the
+   first fixes of US-2655: 1541 passed, 93 failed, 179 skipped. All passed with the later fixes in runs of their modules.
+   Run it before a release too: it finds what Windows hides
+   ([how](../linux-development.md#ubuntu-vm-desktop-checks)).
+
 1. **Check for uncommitted changes** on the working branch.
    - If there are any, stage and commit them with an appropriate message.
 
@@ -217,3 +240,5 @@ The GitHub Actions pipeline automatically VMP-signs the production build using C
 VMP_SIGN=true npm run dist
 ```
 Without `VMP_SIGN=true`, signing is skipped (default for developers without EVS credentials).
+
+`npm run dist` and `npm run build-prod` refuse to run while a dev server (`npm start`) uses the checkout: stop it first.

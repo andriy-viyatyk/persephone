@@ -1,5 +1,6 @@
 import { test } from "../../../lib/context.mjs";
 import { closePage, makeWav, openVideoPage } from "../helpers.mjs";
+import { startRedirectOrigins } from "../../helpers/redirect-origins.mjs";
 
 async function videoElements(ctx, root) {
     return root.editor.elements;
@@ -79,6 +80,28 @@ export default [
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.playerState, (state) => state === "playing")).toBe("playing");
         } finally {
             await closeVideoPage(ctx, page);
+        }
+    }),
+
+    test("Video Player keeps cURL credentials off a redirect to another origin", async (ctx) => {
+        const wav = makeWav();
+        const origins = await startRedirectOrigins((request, response) => {
+            response.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": wav.length });
+            response.end(wav);
+        });
+        const { a, b } = origins;
+        let page;
+        try {
+            page = await openVideoPage(ctx, "us-2439/redirect-credentials");
+            const source = `${a.origin}/redirect/audio.wav?to=${encodeURIComponent(`${b.origin}/audio.wav`)}`;
+            await page.node.editor.submitUrl(`curl "${source}" -H "Authorization: Bearer test" -H "Cookie: c=1"`);
+            await ctx.waitFor(() => b.requests.length, (count) => count > 0);
+            // The stream server made the request, not the direct-URL fallback.
+            ctx.expect(a.requests[0].headers.authorization).toBe("Bearer test");
+            ctx.expect(b.requests.some((request) => request.headers.authorization || request.headers.cookie)).toBe(false);
+        } finally {
+            await closeVideoPage(ctx, page);
+            await origins.close();
         }
     }),
 

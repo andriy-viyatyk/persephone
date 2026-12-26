@@ -1,35 +1,34 @@
 import { EditorId } from "../../../shared/editor-ids";
-import { isBoardEditorId } from "../../../shared/board/board-editor-id";
 import type { PagesModel } from "./PagesModel";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";
-import { EditorView, PageDescriptor } from "../../../shared/types";
+import { EditorView } from "../../../shared/types";
 import { t } from "../../../shared/i18n/t";
 import { cleanForStorage } from "../../../shared/link-data";
 import type { ILinkData } from "../../../shared/link-data";
-import { newTextFileModel } from "../../editors/content-host/TextFileModel";
 import { attachExplorer } from "../../editors/explorer/page-explorer";
 import { api } from "../../../ipc/renderer/api";
 import { recent } from "../recent";
-import { fs as appFs } from "../fs";
 import { editorRegistry } from "../../editors/base/editorRegistry";
 import { PageModel } from "./PageModel";
 import { navigatePageTo, type NavigatePageToOptions } from "./PageNavigator";
 import { guard } from "../../core/utils/guard";
 import { REOPEN_TRAIT } from "../../editors/base/editor-traits";
+import { restoreOpenedEditor } from "../../editors/base/host-transfer";
 import { fpBasename } from "../../core/utils/file-path";
 import { applyOpenHints, prepareOpenedEditor, registerOpenSession } from "./open-request";
 import type { PageOpenRequest } from "./open-request";
-import { canBeginDetach, canBulkClose, canDuplicateModel } from "./page-tab-state";
+import { isOwnContent, isSessionOnlyPage, resolveSourceSession } from "./page-source-session";
+import type { SourceSession, SourceSessionRequest } from "./page-source-session";
+import { canBulkClose } from "./page-tab-state";
 
 import type { ILink } from "../../api/types/io.tree";
 import { buildLinkEditorContent } from "../../editors/link-editor/link-open";
 import type { IContentPipe } from "../../api/types/io.pipe";
-import { pipeFromPersistedSource, pipeFromSourcePath } from "../../content/rebuild-pipe";
+import { pipeForStoredSource, pipeFromSourcePath } from "../../content/rebuild-pipe";
 import { openImageForEdit } from "../capability-feedback";
 import {
-    createEditorFromContentHost,
+    newTextPageEditor,
     constructEditorFromFile,
-    createEditorFromFile,
     createEditorFromFolder,
 } from "../../editors/editor-factory";
 
@@ -53,6 +52,11 @@ export interface PageOpenInterceptor {
         newFilePath: string;
         options?: NavigatePageToOptions;
     }): Promise<OpenInterceptorOutcome<NavigatePageToOptions>>;
+}
+
+/** The one option the page-creating functions share; see page-source-session.ts. */
+export interface PageSessionOptions {
+    sourceSession?: SourceSessionRequest;
 }
 
 export class PagesLifecycleModel {
@@ -102,6 +106,10 @@ export class PagesLifecycleModel {
 
     // Core page operations
 
+    private sourceFor(requested: SourceSessionRequest, ownContent: boolean): SourceSession | undefined {
+        return resolveSourceSession(requested, ownContent, this.model.query.focusedPage);
+    }
+
     /**
      * Add an editor to the page collection.
      *
@@ -112,8 +120,12 @@ export class PagesLifecycleModel {
         editor: EditorModel | null,
         existingPage?: PageModel,
         onPageCreated?: (page: PageModel) => void,
+        options?: PageSessionOptions,
     ): PageModel => {
+        const source = this.sourceFor(options?.sourceSession, isOwnContent(editor));
         const page = existingPage ?? new PageModel();
+        // Before attach and before the first save of the window state.
+        page.markSource(source);
         if (editor && !page.mainEditor) {
             page.attach(editor);
             page.assignMain(editor.id);
@@ -175,27 +187,33 @@ export class PagesLifecycleModel {
                     },
                 }
                 : sourceLink;
-            const pipe = await pipeFromPersistedSource(retrySource, filePath, {
+            const source = await pipeForStoredSource(retrySource, filePath, {
                 unknownScheme: "file",
                 sessionHandle: options?.sessionHandle,
             });
+            const pipe = source.pipe;
+            // A stale stored link is replaced by the rebased one; `retrySource` carries the session handle.
+            const editorLink = source.sourceLink !== retrySource ? source.sourceLink : sourceLink;
             const editor = await constructEditorFromFile(filePath ?? "", pipe, target, title, {
                 forceText: options?.forceTextEditor,
+                sessionOnly: !!page.sourceSession?.privacy,
             });
-            if (sourceLink) {
-                (editor.contentHost ?? editor).state.update((state) => { state.sourceLink = sourceLink; });
+            if (editorLink) {
+                (editor.contentHost ?? editor).state.update((state) => { state.sourceLink = editorLink; });
             }
             await page.setMainEditor(editor);
-            page.restore.start((signal) => editor.restore({ signal }));
+            page.restore.start(async (signal) => { await restoreOpenedEditor(editor, { signal }, page); });
         } catch (error) {
             page.restore.start(async () => { throw error; });
         }
     };
 
-    addEmptyPage = (): PageModel => {
-        const emptyFile = newTextFileModel("");
-        emptyFile.restore();
-        return this.addPage(createEditorFromContentHost(emptyFile));
+    addEmptyPage = (options?: PageSessionOptions): PageModel => {
+        const source = this.sourceFor(options?.sourceSession, true);
+        const { editor } = newTextPageEditor({ sessionOnly: !!source?.privacy });
+        return this.addPage(editor, undefined, undefined, {
+            sourceSession: source ?? false,
+        });
     };
 
     addEmptyPageWithNavPanel = async (folderPath: string): Promise<PageModel> => {
@@ -216,6 +234,8 @@ export class PagesLifecycleModel {
         title: string,
         content?: string,
         editorSettings?: Record<string, unknown>,
+        /** `password`: the content is the plain text of an unlocked document; its draft is written encrypted. */
+        options?: PageSessionOptions & { password?: string },
     ): PageModel => {
         if (typeof editor !== "string") {
             throw new Error(
@@ -234,24 +254,34 @@ export class PagesLifecycleModel {
                 `Cannot create '${editor}' with addEditorPage() — it is a standalone editor that requires a specialized model. Use the dedicated method instead (e.g., showBrowserPage(), showAboutPage(), openFile()).`,
             );
         }
-        const editorModel = newTextFileModel("");
-        editorModel.state.update((s) => {
-            s.title = title;
-            s.language = language;
-            s.editor = editorRegistry.validateForLanguage(editor, language) as EditorView;
+        const source = this.sourceFor(options?.sourceSession, !content);
+        const { editor: pageEditor } = newTextPageEditor({
+            sessionOnly: !!source?.privacy,
+            state: (s) => {
+                s.title = title;
+                s.language = language;
+                s.editor = editorRegistry.validateForLanguage(editor, language) as EditorView;
+            },
+            fill: (host) => {
+                // Before the content: the first draft must already be encrypted.
+                if (options?.password) {
+                    host.encryption.applySource({ content: "", password: options.password, encoding: "utf-8" });
+                }
+                if (content) host.changeContent(content);
+                if (editorSettings) host.setEditorState(host.state.get().editor ?? editor, editorSettings);
+            },
         });
-        if (content) {
-            editorModel.changeContent(content);
-        }
-        if (editorSettings) {
-            editorModel.setEditorState(editorModel.state.get().editor ?? editor, editorSettings);
-        }
-        editorModel.restore();
-        return this.addPage(createEditorFromContentHost(editorModel));
+        return this.addPage(pageEditor, undefined, undefined, {
+            sourceSession: source ?? false,
+        });
     };
 
-    addDrawPage = async (dataUrl: string, title?: string): Promise<PageModel> => {
-        const { pageId } = await openImageForEdit({ dataUrl, title: title ?? "untitled" });
+    addDrawPage = async (dataUrl: string, title?: string, options?: PageSessionOptions): Promise<PageModel> => {
+        const source = this.sourceFor(options?.sourceSession, false);
+        const { pageId } = await openImageForEdit(
+            { dataUrl, title: title ?? "untitled" },
+            { sourceSession: source ?? false },
+        );
         const page = this.model.query.findPage(pageId);
         if (!page) throw new Error(`Drawing page was not found after opening: ${pageId}`);
         return page;
@@ -260,27 +290,29 @@ export class PagesLifecycleModel {
     openLinks = (
         links: (ILink | string)[],
         title?: string,
+        options?: PageSessionOptions,
     ): PageModel => {
+        const source = this.sourceFor(options?.sourceSession, false);
         const { title: normalizedTitle, content } = buildLinkEditorContent(links, title);
 
-        const editorModel = newTextFileModel("");
-        editorModel.state.update((s) => {
-            s.title = normalizedTitle;
-            s.language = "json";
-            s.editor = editorRegistry.validateForLanguage(EditorId.linkView, "json") as EditorView;
+        const { editor } = newTextPageEditor({
+            sessionOnly: !!source?.privacy,
+            state: (s) => {
+                s.title = normalizedTitle;
+                s.language = "json";
+                s.editor = editorRegistry.validateForLanguage(EditorId.linkView, "json") as EditorView;
+            },
+            fill: (host) => host.changeContent(content),
         });
-        editorModel.restore();
-        editorModel.changeContent(content);
 
         const page = new PageModel();
-        const editor = createEditorFromContentHost(editorModel);
         editor.secondaryView = ["link-category"];
         page.attach(editor);
         page.assignMain(editor.id);
         page.ensureSecondaryViewsModel();
         page.expandPanel("link-category");
 
-        this.addPage(null, page);
+        this.addPage(null, page, undefined, { sourceSession: source ?? false });
         this.model.closeFirstPageIfEmpty();
         return page;
     };
@@ -293,6 +325,10 @@ export class PagesLifecycleModel {
         options?: OpenFileOptions,
     ): Promise<PageModel | undefined> => {
         if (!filePath && options?.folderPath === undefined) return undefined;
+        const source = this.sourceFor(
+            options?.sourceSession,
+            options?.folderPath !== undefined || isOwnContent(filePath),
+        );
         const intercepted = await this.interceptOpenFile({ filePath, pipe, options });
         if (intercepted.kind === "take") return intercepted.page;
         options = intercepted.options ?? options;
@@ -319,8 +355,12 @@ export class PagesLifecycleModel {
             if (existingPage.restore.state.get().status !== "ready") {
                 pipe?.dispose();
             } else {
-                const adopted = existingPage.mainEditor?.traits.get(REOPEN_TRAIT)?.onReopen(pipe) === true;
+                // An existing page is saved; it does not take over the pipe of a session-only or routed open.
+                const adopted = !source
+                    && existingPage.mainEditor?.traits.get(REOPEN_TRAIT)?.onReopen(pipe) === true;
                 if (!adopted) pipe?.dispose();
+                // A source that failed or was missing is tried again.
+                void existingPage.mainEditor?.contentHost?.io.loadAgain();
             }
             // The document is already open — an anchor link into it is still a jump
             // request, so honor the fragment on the live editor.
@@ -351,7 +391,9 @@ export class PagesLifecycleModel {
             t("api.failedToOpenNamedFile", { name: fpBasename(filePath ?? request.folderPath ?? "folder") }),
             async () => {
                 if (request.folderPath !== undefined) {
-                    return createEditorFromFolder(request.target ?? "", request.folderPath);
+                    return createEditorFromFolder(request.target ?? "", request.folderPath, {
+                        sessionOnly: !!source?.privacy,
+                    });
                 }
                 const constructed = await constructEditorFromFile(
                     filePath as string,
@@ -361,6 +403,7 @@ export class PagesLifecycleModel {
                     {
                         forceText: !!(request.forceTextEditor || request.revealLine || request.highlightText),
                         selectPreview: false,
+                        sessionOnly: !!source?.privacy,
                     },
                 );
                 const defersRestore = constructed.deferRestoreOnOpen;
@@ -389,10 +432,12 @@ export class PagesLifecycleModel {
                 sourceLink: request.sourceLink,
                 sessionHandle: request.sessionHandle,
             };
-            page.restore.start((signal) => editor.restore({ signal }));
+            page.restore.start(async (signal) => { await restoreOpenedEditor(editor, { signal }, page); });
             page.restore.retry = () => this.retryOpen(page, retryOptions);
         }
-        const addedPage = this.addPage(editor, page, options?.onPageCreated);
+        const addedPage = this.addPage(editor, page, options?.onPageCreated, {
+            sourceSession: source ?? false,
+        });
         const applyCurrentPageHints = (): void => {
             if (this.model.query.findPage(addedPage.id) !== addedPage) return;
             const currentEditor = addedPage.mainEditor;
@@ -403,7 +448,7 @@ export class PagesLifecycleModel {
             addedPage.restore.afterReady(applyCurrentPageHints);
         }
         else applyCurrentPageHints();
-        if (filePath) recent.add(filePath);
+        if (filePath && !isSessionOnlyPage(addedPage)) recent.add(filePath);
 
         this.model.closeFirstPageIfEmpty();
         return addedPage;
@@ -421,28 +466,39 @@ export class PagesLifecycleModel {
      */
     openDiff = async (
         params: { firstPath: string; secondPath: string } | undefined,
+        options?: PageSessionOptions,
     ) => {
         if (!params) return;
         const { firstPath, secondPath } = params;
         if (!firstPath || !secondPath) return;
+        const source = this.sourceFor(
+            options?.sourceSession,
+            isOwnContent(firstPath) && isOwnContent(secondPath),
+        );
+        const addFile = async (path: string): Promise<PageModel | undefined> => {
+            const pipe = await pipeFromSourcePath(path);
+            const editor = await guard(t("api.failedToOpenNamedFile", { name: fpBasename(path) }), async () => {
+                const constructed = await constructEditorFromFile(path, pipe, undefined, undefined, {
+                    sessionOnly: !!source?.privacy,
+                });
+                return restoreOpenedEditor(constructed);
+            });
+            if (!editor) { pipe?.dispose(); return undefined; }
+            return this.addPage(editor, undefined, undefined, { sourceSession: source ?? false });
+        };
         let existingFirst = this.model.query.findPageByFilePath(firstPath);
         let existingSecond = this.model.query.findPageByFilePath(secondPath);
+        for (const page of [existingFirst, existingSecond]) void page?.mainEditor?.contentHost?.io.loadAgain();
 
         // Either side can fail to build; report and abort rather than grouping a
         // half-built comparison state.
         if (!existingFirst) {
-            const pipe = await pipeFromSourcePath(firstPath);
-            const editor = await guard(t("api.failedToOpenNamedFile", { name: fpBasename(firstPath) }), () =>
-                createEditorFromFile(firstPath, pipe));
-            if (!editor) { pipe?.dispose(); return; }
-            existingFirst = this.addPage(editor);
+            existingFirst = await addFile(firstPath);
+            if (!existingFirst) return;
         }
         if (!existingSecond) {
-            const pipe = await pipeFromSourcePath(secondPath);
-            const editor = await guard(t("api.failedToOpenNamedFile", { name: fpBasename(secondPath) }), () =>
-                createEditorFromFile(secondPath, pipe));
-            if (!editor) { pipe?.dispose(); return; }
-            existingSecond = this.addPage(editor);
+            existingSecond = await addFile(secondPath);
+            if (!existingSecond) return;
         }
 
         this.model.layout.groupTabs(existingFirst.id, existingSecond.id, true);
@@ -453,15 +509,12 @@ export class PagesLifecycleModel {
     // ── Navigation within a page ─────────────────────────────────────
 
     /** Delegates to the named-steps implementation in ./PageNavigator.ts. */
-    navigatePageTo = async (
+    navigatePageTo = (
         pageId: string,
         newFilePath: string,
         options?: NavigatePageToOptions,
-    ): Promise<boolean> => {
-        const intercepted = await this.interceptNavigatePageTo({ pageId, newFilePath, options });
-        if (intercepted.kind === "take") return true;
-        return navigatePageTo(this.model, pageId, newFilePath, intercepted.options ?? options);
-    }
+    ): Promise<boolean> => navigatePageTo(this.model, pageId, newFilePath, options,
+        (current) => this.interceptNavigatePageTo({ pageId, newFilePath, options: current }));
 
     // ── Closing ──────────────────────────────────────────────────────
 
@@ -487,136 +540,15 @@ export class PagesLifecycleModel {
 
     // ── Multi-window operations ──────────────────────────────────────
 
-    /**
-     * Restores a page moved from another window. Returns the ids of the board owners present in the
-     * restored page, or null when no page was restored (or only a recovery placeholder was).
-     */
-    movePageIn = async (data?: {
-        page: PageDescriptor;
-        targetPageId: string | undefined;
-    }): Promise<string[] | null> => {
-        if (!data?.page) return null;
-        if (data.page.pinSide === "right") {
-            throw new Error("Right-pinned pages cannot be moved between windows.");
-        }
-
-        const page = await this.model.persistence.restorePage(data.page, { purpose: "move" });
-        if (!page) return null;
-
-        let targetIndex = data.targetPageId
-            ? this.model.state.get().pages.findIndex((p) => p.id === data.targetPageId)
-            : -1;
-        if (targetIndex >= 0 && this.model.state.get().pages[targetIndex]?.isLockedBoardPage) targetIndex++;
-
-        if (targetIndex === -1) {
-            this.addPage(page.mainEditor, page);
-            this.model.closeFirstPageIfEmpty();
-        } else {
-            this.model.attachPage(page);
-            const insertionIndex = Math.min(
-                targetIndex,
-                this.model.query.getFirstRightPinnedIndex(),
-            );
-            this.model.insertPage(page, { at: insertionIndex });
-            this.model.layout.fixGrouping();
-            this.model.persistence.saveStateDebounced();
-        }
-        if (page.recovery) return null;
-        return page.editors.filter((editor) => isBoardEditorId(editor.editorId)).map((editor) => editor.id);
-    };
-
-    movePageOut = async (pageId?: string) => {
-        const page = this.model.query.findPage(pageId);
-        // Recovery descriptors own cache protection in this renderer. Until the
-        // destination acknowledges ownership, transferring one could expose its
-        // cache to source-window cleanup.
-        if (!page || !canBeginDetach(page)) return;
-        if (this.model.popoverPageId === page.id) this.model.closePopover();
-        if (this.model.query.isRightPinned(page.id)) {
-            throw new Error("Right-pinned pages cannot be moved between windows.");
-        }
-
-        await page.saveState();
-        const closeWindow = this.model.state.get().pages.length === 1;
-
-        if (closeWindow) {
-            this.model.removePage(page, { save: "debounced", ensureActivePage: false });
-            api.closeWindow();
-        } else {
-            this.model.detachPage(page);
-            this.model.removePage(page);
-            // Keep-alive editors (busy Board) never transfer their
-            // processes to the target window: the page is re-created there from
-            // its descriptor, so the source-side model would otherwise leak —
-            // and with it the jobs main keeps alive for it. Dispose them here
-            // (reaps the jobs); a cross-window move thus KILLS a busy board's
-            // processes — the documented limitation. (The closeWindow branch
-            // needs no equivalent: the dying webContents triggers main's
-            // reapHost backstop.)
-            for (const editor of [...page.editors]) {
-                if (editor.keepAliveOnNavigation()) void editor.dispose();
-            }
-            this.model.checkEmptyPage();
-        }
-    };
-
     // ── Duplication ──────────────────────────────────────────────────
 
-    /**
-     * Build a fresh-id descriptor before routing through `restorePage` for
-     * symmetric construction.
-     */
-    duplicatePage = async (pageId: string) => {
-        const page = this.model.query.findPage(pageId);
-        if (page && this.model.query.isRightPinned(page.id)) {
-            throw new Error("Right-pinned pages cannot be duplicated.");
-        }
-        if (!canDuplicateModel(page)) return;
-
-        // Flush unsaved content to the cache first: the copy restores from its own copy of it.
-        await page.saveState();
-        const sourceDesc = page.getDescriptor();
-        // Fresh ids: page + each editor. Re-point mainEditorId to the new editor id. A text host
-        // carries the editor id too (adoption copies it back onto the editor, and the cache is keyed
-        // by it), so it gets the same fresh id and its own copy of the cache files.
-        const editorsWithFreshIds = await Promise.all(sourceDesc.editors.map(async (e) => {
-            const id = crypto.randomUUID();
-            if (!e.host) return { ...e, id };
-            await appFs.copyCacheFiles(e.id, id);
-            return { ...e, id, host: { ...e.host, state: { ...e.host.state, id } } };
-        }));
-        const oldMainIndex = sourceDesc.editors.findIndex(
-            (e) => e.id === sourceDesc.mainEditorId,
-        );
-        const newMainEditorId = oldMainIndex >= 0
-            ? editorsWithFreshIds[oldMainIndex].id
-            : null;
-
-        const desc: PageDescriptor = {
-            id: crypto.randomUUID(),
-            pinned: false,
-            pinSide: undefined,
-            modified: sourceDesc.modified,
-            mainEditorId: newMainEditorId,
-            editors: editorsWithFreshIds,
-            sidebar: undefined,
-        };
-
-        const newPage = await this.model.persistence.restorePage(desc, {
-            seedSecondaryViewsWidth: true,
-        });
-        if (newPage) {
-            this.model.attachPage(newPage);
-            this.model.insertPage(newPage);
-            this.model.layout.groupTabs(pageId, newPage.id, false);
-        }
-    };
+    duplicatePage = (pageId: string): Promise<void> => this.model.pageTransfer.duplicate(pageId);
 
     // ── URL handling ─────────────────────────────────────────────────
 
     openPathInNewWindow = (filePath: string) => {
         if (!filePath) return;
-        api.openNewWindow(filePath);
+        void guard(t("api.failedToOpenFile"), () => api.openNewWindow(filePath));
     };
 
     // ── Grouped text helper ──────────────────────────────────────────

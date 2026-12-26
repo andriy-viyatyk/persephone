@@ -1,6 +1,6 @@
 //! Versioned index path resolution + `modelId` derivation.
 //!
-//! The index lives at `<root>/.mneme/<modelId>/index-v<schemaVer>.db` (per-root, D12). The
+//! The index lives at `<root>/.mneme/<modelId>/index-v<schemaVer>.db` (per-root). The
 //! path encodes its compatibility identity: a model/precision or schema-version change selects
 //! a *different* path → a fresh DB → full rebuild, with old DBs kept (no migration code).
 
@@ -9,9 +9,10 @@ use std::path::{Path, PathBuf};
 use crate::config::ModelConfig;
 use crate::error::Result;
 use crate::index::schema::SCHEMA_VERSION;
+use crate::store::replace::replace_file;
 
-/// D5 defaults — the configured/target model even before it's downloaded (US-656). FTS works
-/// without the model present (D11), so the path is stable from the start.
+/// The configured model, also before it is downloaded: FTS works without it, so the path is
+/// stable.
 const DEFAULT_MODEL_NAME: &str = "gte-multilingual-base";
 const DEFAULT_PRECISION: &str = "int8";
 
@@ -36,8 +37,13 @@ pub fn ensure_mneme_dir(root_folder: &Path) -> Result<()> {
     let mneme = root_folder.join(".mneme");
     std::fs::create_dir_all(&mneme)?;
     let gitignore = mneme.join(".gitignore");
-    if !gitignore.exists() {
-        std::fs::write(&gitignore, "*\n")?;
+    // Empty: an earlier write was cut off.
+    let needed = match std::fs::metadata(&gitignore) {
+        Ok(meta) => meta.len() == 0,
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    };
+    if needed {
+        replace_file(&gitignore, b"*\n")?;
     }
     Ok(())
 }

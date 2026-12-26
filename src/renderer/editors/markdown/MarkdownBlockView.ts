@@ -6,7 +6,13 @@ import remarkGfm from "remark-gfm";
 import remarkRehype from "remark-rehype";
 import rehypeRaw from "rehype-raw";
 import type { Properties, Root, RootContent } from "hast";
-import { BLOCKED_MARKDOWN_TAGS, markdownSanitizeSchema, rehypeSanitize } from "./markdown-sanitize";
+import {
+    BLOCKED_MARKDOWN_TAGS,
+    markdownOriginForPath,
+    markdownSanitizeSchema,
+    rehypeSanitize,
+    type MarkdownOrigin,
+} from "./markdown-sanitize";
 import { ContextMenuEvent } from "../../api/events/events";
 import { themeState } from "../../theme/theme-state";
 import { CopyIcon, OpenFileIcon } from "../../theme/icons";
@@ -20,6 +26,7 @@ import { rehypeDetailsBody } from "./rehypeDetailsBody";
 import { createRehypeHighlight } from "./rehypeHighlight";
 import { rehypeMarkdownOverrides } from "./rehypeMarkdownOverrides";
 import { createCodeBlockNode, createPreBlockNode } from "./CodeBlock";
+import type { SourceSession } from "../../api/pages/page-source-session";
 import { createMarkdownImageNode } from "./MarkdownImage";
 import { createTableBlockNode } from "./TableBlock";
 import {
@@ -40,6 +47,10 @@ export interface MarkdownBlockProps {
     compact?: boolean;
     /** File path for resolving relative links. */
     filePath?: string;
+    /** Content origin. Absent: derived from `filePath`; no path is untrusted. */
+    origin?: MarkdownOrigin;
+    /** Record of the page the content is on; links opened from the content carry it. */
+    sourceSession?: SourceSession;
     /** Additional CSS class on the root element. */
     className?: string;
     /** Inline style on the root element. */
@@ -52,6 +63,7 @@ export interface MarkdownBlockProps {
 }
 
 export interface MarkdownRenderContext {
+    readonly origin: MarkdownOrigin;
     renderNode(node: RootContent, namespace?: HastNamespace): Node;
     renderElement(
         tagName: string,
@@ -109,12 +121,18 @@ function findAnchorTarget(root: HTMLElement, fragment: string): HTMLElement | nu
     const caseInsensitive = withId.find((el) => el.id.toLowerCase() === lower);
     if (caseInsensitive) return caseInsensitive;
 
-    const slug = slugifyHeading(fragment);
-    if (!slug) return null;
-    const headings = Array.from(
-        root.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6"),
-    );
-    return headings.find((heading) => slugifyHeading(heading.textContent || "") === slug) ?? null;
+    const comparable = (text: string) => slugifyHeading(text).normalize("NFC");
+    const slug = comparable(fragment);
+    if (slug) {
+        const headings = Array.from(
+            root.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6"),
+        );
+        const match = headings.find((heading) => comparable(heading.textContent || "") === slug);
+        if (match) return match;
+    }
+    // A link written for the ASCII-only slugs (`#rsum` for "Résumé", `#2` for "Крок 2").
+    return Array.from(root.querySelectorAll<HTMLElement>("[data-legacy-anchor]"))
+        .find((element) => element.dataset.legacyAnchor === lower) ?? null;
 }
 
 function childNamespace(namespace: HastNamespace, tagName: string): HastNamespace {
@@ -143,7 +161,7 @@ function renderNode(
     if (node.tagName === "pre") return createPreBlockNode(node, mermaidLightMode, context);
     if (node.tagName === "table") return createTableBlockNode(node, context);
     if (node.tagName === "img") {
-        const view = createMarkdownImageNode(toDomProperties(node.properties, "html"));
+        const view = createMarkdownImageNode(toDomProperties(node.properties, "html"), () => this.props.sourceSession);
         context.track(view);
         return view.root;
     }
@@ -180,12 +198,15 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
     private renderedContent = "";
     private renderedHighlightText: string | undefined;
     private renderedFilePath: string | undefined;
+    private renderedOrigin: MarkdownOrigin | undefined;
     private renderedWikiRoot: string | undefined;
     private renderedMermaidLightMode = false;
     private renderedHasMermaid = false;
     private hasRendered = false;
     private totalMatches = 0;
     private detailsCount = 0;
+    /** The match that a search asked for; undefined until then, so other users of the view get no mark. */
+    private activeMatch: number | undefined;
 
     public constructor(props: MarkdownBlockProps) {
         super(props, document.createElement("div"));
@@ -245,12 +266,9 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
 
         this.unregisterQueue = queue.register((request: MarkdownQueueRequest) => {
             if (request.type === "scrollToMatch") {
-                const spans = this.root.querySelectorAll<HTMLElement>(".highlighted-text");
-                const oldActive = this.root.querySelector(".highlighted-text-active");
-                oldActive?.classList.remove("highlighted-text-active");
-                if (spans.length > 0 && request.index < spans.length) {
-                    const span = spans[request.index];
-                    span.classList.add("highlighted-text-active");
+                this.activeMatch = request.index;
+                const span = this.markActiveMatch();
+                if (span) {
                     const renderGeneration = this.renderGeneration;
                     Promise.resolve().then(() => {
                         if (renderGeneration !== this.renderGeneration) return;
@@ -291,7 +309,7 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
                     const { app } = await import("../../api/app");
                     const { createLinkData } = await import("../../../shared/link-data");
                     await app.events.openRawLink.sendAsync(
-                        createLinkData(href, { sourceId: "markdown-link" }),
+                        createLinkData(href, { sourceId: "markdown-link", sourceSession: this.props.sourceSession }),
                     );
                 },
             });
@@ -335,11 +353,13 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
         const processedContent = preprocessFencedContainers(preprocessFrontmatter(this.props.content));
         const hasMermaid = processedContent.includes("```mermaid");
         const mermaidLightMode = !themeState.get().isDark;
+        const origin = this.props.origin ?? markdownOriginForPath(this.props.filePath);
         const needsRender = force
             || !this.hasRendered
             || processedContent !== this.renderedContent
             || this.props.highlightText !== this.renderedHighlightText
             || this.props.filePath !== this.renderedFilePath
+            || origin !== this.renderedOrigin
             || this.wikiRoot !== this.renderedWikiRoot
             || (hasMermaid && mermaidLightMode !== this.renderedMermaidLightMode);
         if (!needsRender) return;
@@ -347,14 +367,15 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
         this.renderedContent = processedContent;
         this.renderedHighlightText = this.props.highlightText;
         this.renderedFilePath = this.props.filePath;
+        this.renderedOrigin = origin;
         this.renderedWikiRoot = this.wikiRoot;
         this.renderedMermaidLightMode = mermaidLightMode;
         this.renderedHasMermaid = hasMermaid;
         this.hasRendered = true;
-        this.renderTree(processedContent, mermaidLightMode);
+        this.renderTree(processedContent, mermaidLightMode, origin);
     }
 
-    private renderTree(content: string, mermaidLightMode: boolean): void {
+    private renderTree(content: string, mermaidLightMode: boolean, origin: MarkdownOrigin): void {
         this.renderGeneration += 1;
         this.disposeTransientViews();
         this.root.replaceChildren();
@@ -368,6 +389,7 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
             .use(rehypeMarkdownOverrides, {
                 filePath: this.props.filePath,
                 wikiRoot: this.wikiRoot,
+                origin,
             })
             .use(rehypeHeadingIds)
             .use(rehypeDetailsBody);
@@ -376,7 +398,7 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
         }
 
         const tree = processor.runSync(processor.parse(content)) as Root;
-        const context = this.createRenderContext(mermaidLightMode);
+        const context = this.createRenderContext(mermaidLightMode, origin);
         try {
             renderHast(this.root, tree, context, mermaidLightMode);
             for (const view of this.transientViews) view.mount();
@@ -386,12 +408,14 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
             throw mountError;
         }
 
+        this.markActiveMatch();
         this.updateMatchCount();
         this.updateDetailsCount();
     }
 
-    private createRenderContext(mermaidLightMode: boolean): MarkdownRenderContext {
+    private createRenderContext(mermaidLightMode: boolean, origin: MarkdownOrigin): MarkdownRenderContext {
         const context: MarkdownRenderContext = {
+            origin,
             renderNode: (node, namespace = "html") =>
                 renderNode(context, node, namespace, mermaidLightMode),
             renderElement: (tagName, properties, children, namespace) => {
@@ -418,6 +442,15 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
             },
         };
         return context;
+    }
+
+    /** A render replaces the content, so the mark is set again after each one. */
+    private markActiveMatch(): HTMLElement | undefined {
+        this.root.querySelector(".highlighted-text-active")?.classList.remove("highlighted-text-active");
+        if (this.activeMatch === undefined) return undefined;
+        const span = this.root.querySelectorAll<HTMLElement>(".highlighted-text")[this.activeMatch];
+        span?.classList.add("highlighted-text-active");
+        return span;
     }
 
     private updateMatchCount(): void {

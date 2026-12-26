@@ -7,6 +7,10 @@ import { TComponentModel } from "../../core/state/model";
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 10;
 const ZOOM_STEP = 0.1;
+/** A drag this far from the center means the user moved the image; less is a click with jitter. */
+const FIT_DRAG_SLOP_PX = 3;
+/** Rounding allowance when zoom in and out should land on the fit scale again. */
+const FIT_EPSILON = 1e-6;
 
 export interface ImageViewportContainerBounds {
     left: number;
@@ -34,6 +38,8 @@ export const defaultImageViewportState = {
     imageWidth: 0,
     imageHeight: 0,
     fitScale: 1,
+    /** The view follows the size of its container. */
+    fitted: true,
 };
 
 export type ImageViewportState = typeof defaultImageViewportState;
@@ -85,6 +91,7 @@ export class ImageViewportModel extends TComponentModel<ImageViewportState, Imag
             s.scale = newFitScale;
             s.translateX = 0;
             s.translateY = 0;
+            s.fitted = true;
         });
     };
 
@@ -126,17 +133,21 @@ export class ImageViewportModel extends TComponentModel<ImageViewportState, Imag
         const newTranslateY = pointY - imagePointY * clampedScale;
 
         // If zooming to fit or smaller, reset translation
-        if (clampedScale <= fitScale) {
+        if (clampedScale <= fitScale * (1 + FIT_EPSILON)) {
             this.state.update((s) => {
                 s.scale = clampedScale;
                 s.translateX = 0;
                 s.translateY = 0;
+                // Back at the fit scale: a wheel step in and one out land just below it. Zoomed
+                // further out is a size the user chose.
+                s.fitted = clampedScale > fitScale * (1 - ZOOM_STEP);
             });
         } else {
             this.state.update((s) => {
                 s.scale = clampedScale;
                 s.translateX = newTranslateX;
                 s.translateY = newTranslateY;
+                s.fitted = false;
             });
         }
     };
@@ -168,6 +179,7 @@ export class ImageViewportModel extends TComponentModel<ImageViewportState, Imag
         this.state.update((s) => {
             s.translateX = clientX - dragStartX;
             s.translateY = clientY - dragStartY;
+            if (Math.hypot(s.translateX, s.translateY) > FIT_DRAG_SLOP_PX) s.fitted = false;
         });
     };
 
@@ -178,22 +190,18 @@ export class ImageViewportModel extends TComponentModel<ImageViewportState, Imag
     };
 
     handleResize = (
-        visibilityBounds: ImageViewportContainerBounds,
-        calculationBounds: ImageViewportContainerBounds | undefined,
+        containerBounds: ImageViewportContainerBounds,
         imageDimensions: ImageViewportImageDimensions,
     ): void => {
-        // Skip if container is not visible (e.g., tab is hidden)
-        if (!this.isContainerVisible(visibilityBounds)) return;
+        // Skip while the container is hidden (e.g. an inactive tab) or there is no image yet.
+        if (!this.isContainerVisible(containerBounds) || !imageDimensions.width) return;
 
-        const { scale, fitScale } = this.state.get();
-        if (scale === fitScale) {
-            // If at fit scale, recalculate and stay at fit
-            this.resetView(calculationBounds, imageDimensions);
-        } else {
-            // Just update fitScale reference
-            this.state.update((s) => {
-                s.fitScale = this.calculateFitScale(calculationBounds, imageDimensions);
-            });
+        if (this.state.get().fitted) {
+            this.resetView(containerBounds, imageDimensions);
+            return;
         }
+        this.state.update((s) => {
+            s.fitScale = this.calculateFitScale(containerBounds, imageDimensions);
+        });
     };
 }

@@ -5,7 +5,6 @@ import {
     type ClassifiedTreeWatchBatch,
 } from "../../content/tree-providers/tree-provider-capabilities";
 import {
-    filterTreeItems,
     findNode,
     toNode,
     updateNodeChildren,
@@ -114,20 +113,18 @@ export class ProviderTreeStore {
     }
 
     async buildTree(
-        _expandedHrefs: string[],
         rootLabel: string | undefined,
         operation: TreeOperation,
     ): Promise<TreeProviderNode | null> {
         const { provider } = operation;
         const listing = provider.list(provider.rootPath);
         this.buildInFlight = listing;
-        let listed: Awaited<typeof listing>;
+        let items: Awaited<typeof listing>;
         try {
-            listed = await listing;
+            items = await listing;
         } finally {
             if (this.buildInFlight === listing) this.buildInFlight = null;
         }
-        const items = filterTreeItems(listed);
         if (!operation.isCurrent()) return null;
         const rootTree: TreeProviderNode = {
             data: {
@@ -146,19 +143,6 @@ export class ProviderTreeStore {
             },
             items: items.map(toNode),
         };
-
-        // Refresh children for every expanded directory INLINE, before publishing the
-        // new tree. Doing this atomically avoids an intermediate render where the tree
-        // is shrunk to root-only entries (all child folders' `items` momentarily
-        // undefined). That shrink would force the native RenderGrid model through its
-        // over-large-offset clamp in the grid model, wiping the user's scroll
-        // position on every FS watch tick — exactly what an AI agent
-        // editing files in the project folder triggers repeatedly.
-        //
-        // Sorted by length so parent paths are populated before child paths — needed
-        // for findNode/updateNodeChildren to locate the deeper expanded entries.
-        // Sequential await is fine: FileTreeProvider.watch is debounced 500ms, and the
-        // OLD tree remains visible the entire time (no intermediate state.update).
         return rootTree;
     }
 
@@ -218,15 +202,11 @@ export class ProviderTreeStore {
                         : [];
                 const current = isCurrent();
                 if (!current && (mode === "relist-loaded" || sorted.length === 1)) return null;
-                const filteredItems = filterTreeItems(items);
-                const children = filteredItems.map(item => {
+                const children = items.map(item => {
                     const old = mode === "relist-loaded" || force
                         ? node.items?.find(child =>
                             treeItemKey(provider, child.data.href) === treeItemKey(provider, item.href))
                         : undefined;
-                    if ((mode === "relist-loaded" || force) && old && old.data.isDirectory !== item.isDirectory) {
-                        throw new Error("Directory type changed");
-                    }
                     return {
                         data: item,
                         items: (mode === "relist-loaded" || force) && item.isDirectory ? old?.items : undefined,
@@ -234,9 +214,7 @@ export class ProviderTreeStore {
                 });
                 next = updateNodeChildren(next, node.data.href, children);
             } catch (error) {
-                const current = isCurrent();
-                if (!current && (mode === "relist-loaded" || sorted.length === 1)) return null;
-                if (mode === "relist-loaded") throw error;
+                if (!isCurrent() && (mode === "relist-loaded" || sorted.length === 1)) return null;
                 throw error;
             }
         }

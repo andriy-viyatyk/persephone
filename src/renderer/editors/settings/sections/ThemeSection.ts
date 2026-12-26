@@ -1,7 +1,7 @@
 import { ui } from "../../../api/ui";
 import { DialogButton } from "../../../api/dialogs/dialog-buttons";
 import { app } from "../../../api/app";
-import { isCustomTheme, themes as themesApi } from "../../../api/themes";
+import { isCustomTheme, themes as themesApi } from "../../../api/theme/themes";
 import { isCapabilityErrorWithCode } from "../../../api/capability-feedback";
 import { errMessage } from "../../../../shared/utils";
 import { t } from "../../../../shared/i18n/t";
@@ -13,9 +13,9 @@ import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import "../../../uikit/IconButton/IconButton.css";
 import { ThemePreviewView } from "../../../uikit/ThemePreview/ThemePreviewView";
 import { ContextMenuEvent } from "../../../core/events/context-menu";
-import { settings } from "../../../api/settings";
-import { DEFAULT_THEME_SLOTS, defaultThemeSettingKey, resolveDefaultThemeId, setDefaultTheme, type DefaultThemeSlot } from "../../../api/default-themes";
-import { themePreviewColors } from "../../../api/theme-preview-colors";
+import { settings } from "../../../api/settings/settings";
+import { DEFAULT_THEME_SLOTS, defaultThemeSettingKey, resolveDefaultThemeId, setDefaultTheme, type DefaultThemeSlot } from "../../../api/theme/default-themes";
+import { themePreviewColors } from "../../../api/theme/theme-preview-colors";
 import { createSectionRoot, panel, text } from "./settings-native";
 
 interface ThemeOption {

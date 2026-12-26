@@ -17,7 +17,7 @@ export async function showMcpInspectorPage(
             if (options.name) state.connectionName = options.name;
         });
     }
-    model.lifecycle.addPage(editor);
+    model.lifecycle.addPage(editor, undefined, undefined, { sourceSession: false });
     // Auto-connect (HTTP transport is the default state) — fire-and-forget so
     // the page opens immediately and shows the "connecting" state itself.
     if (options?.autoConnect && options.url) void editor.connect();

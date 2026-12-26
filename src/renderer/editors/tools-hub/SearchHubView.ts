@@ -7,7 +7,8 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/SegmentedControl/SegmentedControl.css";
 import "./SearchHubView.css";
 import { SearchBoardsTabView } from "./SearchBoardsTab";
-import { CatalogSearchView, catalogSearchAdapter } from "./CatalogSearchView";
+import { catalogLifecycles } from "../../api/catalog/catalog-lifecycles";
+import { CatalogSearchView } from "./CatalogSearchView";
 
 export interface SearchHubViewProps {
     model: ToolsHubEditor;
@@ -111,7 +112,7 @@ export class SearchHubView extends VanillaView<SearchHubViewProps> {
             this.activeChild.update({
                 sourceKey,
                 status: this.props.status,
-                adapter: catalogSearchAdapter(tab === "tools" ? "toolset" : "siteExtension"),
+                lifecycle: catalogLifecycles[tab === "tools" ? "toolset" : "siteExtension"],
                 filter: this.filter,
                 openRepositoryForm: this.props.openRepositoryForm,
             });
@@ -131,7 +132,7 @@ export class SearchHubView extends VanillaView<SearchHubViewProps> {
         const view = tab === "boards" ? new SearchBoardsTabView({ sourceKey }) : new CatalogSearchView({
             sourceKey,
             status: this.props.status,
-            adapter: catalogSearchAdapter(tab === "tools" ? "toolset" : "siteExtension"),
+            lifecycle: catalogLifecycles[tab === "tools" ? "toolset" : "siteExtension"],
             filter: this.filter,
             openRepositoryForm: this.props.openRepositoryForm,
         });

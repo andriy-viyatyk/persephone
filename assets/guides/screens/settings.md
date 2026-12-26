@@ -60,7 +60,7 @@ section to scroll to its content; scrolling the panels updates the selected sect
 - Board Environment Variables → `board-vars.file`
 - Script Library → `script-library.path`
 - Video Player → `vlc-path`, `video-stream.port`
-- Terminal → `terminal.command`
+- Terminal → `terminal.open-in`, `terminal.command`
 - View Settings File → `settings-view-file`
 
 ### When Settings panels are expanded and visible
@@ -165,8 +165,10 @@ dictation and the Speech to Text board requirement.
 10, 15, or 30 seconds with no new draft or committed text from the provider. This timer starts when
 recording begins and ignores microphone level, so it can stop a session when the room is noisy or
 you never speak. It applies only to providers that return live transcription; slower computers or
-CPU transcription may need a longer interval. This setting applies to Voice Typing; the silence
-setting above is the one shared with compatible dictation boards.
+CPU transcription may need a longer interval. Voice Typing only.
+
+A lost microphone stops voice typing with a message;
+speech so far is transcribed.
 
 ## Microphone Audio
 
@@ -193,7 +195,9 @@ continues unfiltered. The active recording UI indicates these private captures.
 The **Clipboard** section has an opt-in **Enable clipboard history** toggle and a **Maximum history
 items** limit of 1–1000 (100 by default). When enabled, supported text, HTML, images, and file lists
 are recorded for the [Clipboard panel](./sidebar.md#clipboard), including copies from Text
-Editor/Monaco and Browser. Capture depends on the system clipboard. History is offered on Windows
+Editor/Monaco and Browser (not Incognito, Tor or
+[session-only](../editors/browser/layout.md#session-only-pages) pages). Capture depends on the system clipboard. A copy that is replaced before
+Persephone has read it is not stored. History is offered on Windows
 only; GNOME Wayland has no supported clipboard-watch API. Secrets may remain on disk. Linux hides
 these settings and marks restored panels unavailable without loading history.
 
@@ -318,3 +322,4 @@ When disconnected from MCP, edit profile `data\appSettings.json` to enable it (W
 `~/.config/persephone/data/appSettings.json`). Named/custom profiles and `XDG_CONFIG_HOME` can
 change the root. This watched JSON5 file reloads without restart. UI saves rewrite its comments;
 deleting a key restores its default, and the file is recreated if deleted.
+A file with an error is [kept as a `.bad` copy](../getting-started.md#a-settings-or-data-file-with-an-error).

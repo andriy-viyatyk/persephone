@@ -19,7 +19,7 @@ async function bootstrap(): Promise<(container: HTMLElement) => () => void> {
     const [{ app }, { api }] = await Promise.all([
         import("./renderer/api/app"),
         import("./ipc/renderer/api"),
-        import("./renderer/api/settings"),
+        import("./renderer/api/settings/settings"),
     ]);
     const rendererIndex = import("./renderer/index");
     await app.startup(rendererIndex);
@@ -27,9 +27,6 @@ async function bootstrap(): Promise<(container: HTMLElement) => () => void> {
 
     // Deferred one task so the first paint follows `app.startup` and the renderer index import.
     setTimeout(() => { void app.pages.startupRestore.acknowledgeWindowReady(() => api.windowReady()); }, 0);
-    window.addEventListener("beforeunload", () => {
-        app.pages.startupRestore.close();
-    }, { once: true });
     return cont.mount;
 }
 

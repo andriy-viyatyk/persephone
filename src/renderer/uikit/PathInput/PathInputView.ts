@@ -25,7 +25,6 @@ export type PathInputViewProps = PathInputProps;
 interface RowMeta {
     item: PathSuggestion;
     index: number;
-    mouseDownRelease: () => void;
     clickRelease: () => void;
     mouseEnterRelease: () => void;
 }
@@ -60,6 +59,9 @@ class PathSuggestionContentView extends VanillaView<PathSuggestionContentProps> 
         this.suggestionList.update(this.props.suggestions);
         this.updateActiveRows(this.props.activeIndex);
         this.own(() => this.disposeSuggestionList());
+        // The popover shell: its padding and scrollbar are not covered by any row.
+        const shell = this.root.parentElement;
+        if (shell) this.listen(shell, "mousedown", this.onListMouseDown);
     }
 
     protected onUpdate(props: PathSuggestionContentProps): void {
@@ -79,10 +81,9 @@ class PathSuggestionContentView extends VanillaView<PathSuggestionContentProps> 
         row.setAttribute("role", "option");
         row.dataset.part = "suggestion-row";
         this.rowElements.add(row);
-        const mouseDownRelease = this.listen(row, "mousedown", this.onRowMouseDown);
         const clickRelease = this.listen(row, "click", this.onRowClick);
         const mouseEnterRelease = this.listen(row, "mouseenter", this.onRowMouseEnter);
-        this.rowMeta.set(row, { item, index, mouseDownRelease, clickRelease, mouseEnterRelease });
+        this.rowMeta.set(row, { item, index, clickRelease, mouseEnterRelease });
         return row;
     }
 
@@ -101,16 +102,14 @@ class PathSuggestionContentView extends VanillaView<PathSuggestionContentProps> 
 
     private removeRow(row: HTMLDivElement): void {
         const meta = this.rowMeta.get(row);
-        meta?.mouseDownRelease();
         meta?.clickRelease();
         meta?.mouseEnterRelease();
         this.rowMeta.delete(row);
         this.rowElements.delete(row);
-        this.props.model.setRowRef(this.rowPath(row), null);
     }
 
-    private readonly onRowMouseDown = (event: MouseEvent): void => {
-        this.props.model.onRowMouseDown(event);
+    private readonly onListMouseDown = (event: MouseEvent): void => {
+        this.props.model.onListMouseDown(event);
     };
 
     private readonly onRowClick = (event: MouseEvent): void => {
@@ -135,21 +134,13 @@ class PathSuggestionContentView extends VanillaView<PathSuggestionContentProps> 
 
         if (activeIndex == null) return;
         const suggestion = this.props.suggestions[activeIndex];
-        const row = suggestion && this.props.model.getRowRef(suggestion.path);
-        row?.scrollIntoView({ block: "nearest" });
-    }
-
-    private rowPath(row: HTMLDivElement): string {
-        return this.rowMeta.get(row)?.item.path ?? "";
+        if (suggestion) this.suggestionList?.get(suggestion.path)?.scrollIntoView({ block: "nearest" });
     }
 
     private disposeSuggestionList(): void {
         this.suggestionList?.dispose();
         this.suggestionList = null;
         this.suggestionHost = null;
-        for (const row of this.rowElements) {
-            this.props.model.setRowRef(this.rowPath(row), null);
-        }
         this.rowElements.clear();
     }
 }
@@ -228,7 +219,6 @@ export class PathInputView extends VanillaView<PathInputViewProps> {
             readOnly,
             autoFocus,
             onClick: this.driver.model.onInputClick,
-            onFocus: this.driver.model.onInputFocus,
             onBlur: this.driver.model.onInputBlur,
             onKeyDown: this.driver.model.onInputKeyDown,
             autoComplete: "off",
@@ -271,7 +261,6 @@ export class PathInputView extends VanillaView<PathInputViewProps> {
             offset: [0, 2],
             matchAnchorWidth: true,
             maxHeight: 240,
-            outsideClickIgnoreSelector: '[data-type="path-input"]',
             role: "listbox",
             contentView: (host) => {
                 const content = new PathSuggestionContentView(this.suggestionProps(props));

@@ -4,8 +4,9 @@
  * Reading uses libarchive-wasm (supports ZIP, RAR, 7z, TAR, etc.).
  * Writing uses jszip (ZIP-based formats only).
  *
- * All operations go through a per-archive sequential queue to prevent
- * concurrent read/write on the same archive file.
+ * All operations go through a per-archive sequential queue. This service is the only writer of an archive
+ * entry: every write runs through `rewrite`, alone per archive (all windows, by a Web Lock), and leaves the
+ * archive either fully written or unchanged. Reads take no window lock.
  *
  * This module uses `require("fs")` directly (documented exception) because
  * it is the low-level provider that fs.ts routes archive paths to — using
@@ -15,8 +16,13 @@
 const nodefs = require("fs") as typeof import("fs");
 
 import type { IFileStat, IDirEntry } from "./types/fs";
-import { isZipBasedArchive, fpResolve, fpDirname, fpNormalizeForCompare } from "../core/utils/file-path";
+import { isZipBasedArchive, fpBasename, fpResolve, fpDirname, fpNormalizeForCompare } from "../core/utils/file-path";
 import type { LibarchiveWasm } from "libarchive-wasm";
+import type JSZip from "jszip";
+import { underWindowLock } from "../core/utils/window-lock";
+import { NotReplaceableError, replaceExistingFile } from "../../shared/node/durable-file";
+import { t } from "../../shared/i18n/t";
+import { errMessage } from "../../shared/utils";
 import { KeyedSerialQueue } from "../../shared/serial-queue";
 import { isKeyInside } from "../../shared/path-containment";
 
@@ -36,11 +42,61 @@ export interface ArchiveEntry {
 }
 
 // =============================================================================
+// ZIP load and generate for writing
+// =============================================================================
+
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/** A ZIP ends with an end record ("PK\x05\x06"), inside the last 22 + 65535 (comment) bytes. */
+const END_RECORD = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
+const END_RECORD_SPAN = 65557;
+
+/** The errors of a file that is read-only, locked, or open in another program. */
+const IN_USE_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
+
+/** Load a ZIP that will be written back. Refuses names or comments that the rewrite would damage. */
+export async function loadZipForWrite(data: Buffer, archivePath: string): Promise<JSZip> {
+    const JSZipLibrary = (await import("jszip")).default;
+    return JSZipLibrary.loadAsync(data, {
+        decodeFileName: (bytes) => {
+            try {
+                return strictUtf8.decode(bytes as Uint8Array);
+            } catch {
+                throw new Error(t("editors.archiveNamesNotUtf8", { name: fpBasename(archivePath) }));
+            }
+        },
+    });
+}
+
+export function generateZip(zip: JSZip): Promise<Buffer> {
+    return zip.generateAsync({
+        type: "nodebuffer",
+        compression: "DEFLATE",
+        compressionOptions: { level: 6 },
+    });
+}
+
+/** `error` of opening or replacing the archive, with a readable message when the file is in use. */
+function writeFailure(archivePath: string, error: unknown): unknown {
+    if (error instanceof NotReplaceableError) {
+        const reason = error.kind === "hard-links" ? t("editors.archiveHasHardLinks") : errMessage(error.failure);
+        return new Error(t("editors.archiveNotReplaceable", { name: fpBasename(archivePath), reason }));
+    }
+    if (!IN_USE_CODES.has((error as NodeJS.ErrnoException).code ?? "")) return error;
+    return new Error(t("editors.archiveInUse", { name: fpBasename(archivePath), reason: errMessage(error) }));
+}
+
+function damaged(archivePath: string): Error {
+    return new Error(t("editors.archiveDamaged", { name: fpBasename(archivePath) }));
+}
+
+// =============================================================================
 // ArchiveService
 // =============================================================================
 
 class ArchiveService {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    private static readonly REWRITE_ATTEMPTS = 3;
+
     private readonly queues = new KeyedSerialQueue();
     private wasmModule: LibarchiveWasm | null = null;
 
@@ -65,9 +121,10 @@ class ArchiveService {
     private async readAllEntries(archivePath: string): Promise<ArchiveEntry[]> {
         const { ArchiveReader } = await import("libarchive-wasm");
         const mod = await this.getWasmModule();
-        const data = nodefs.readFileSync(archivePath);
-        const reader = new ArchiveReader(mod, new Int8Array(data.buffer, data.byteOffset, data.byteLength));
+        const data = nodefs.readFileSync(archivePath); // outside the try: ENOENT and EBUSY stay as they are
+        let reader: InstanceType<typeof ArchiveReader> | undefined;
         try {
+            reader = new ArchiveReader(mod, new Int8Array(data.buffer, data.byteOffset, data.byteLength));
             const entries: ArchiveEntry[] = [];
             for (const entry of reader.entries()) {
                 let entryPath = entry.getPathname();
@@ -84,8 +141,24 @@ class ArchiveService {
                 });
             }
             return entries;
+        } catch {
+            throw damaged(archivePath);
         } finally {
-            reader.free();
+            reader?.free();
+        }
+    }
+
+    /** libarchive answers "no entries" for some cut files: a ZIP without its end record cannot be judged. */
+    private assertCompleteZip(archivePath: string): void {
+        if (!isZipBasedArchive(archivePath)) return;
+        const descriptor = nodefs.openSync(archivePath, "r");
+        try {
+            const size = nodefs.fstatSync(descriptor).size;
+            const tail = Buffer.alloc(Math.min(size, END_RECORD_SPAN));
+            nodefs.readSync(descriptor, tail, 0, tail.length, size - tail.length);
+            if (!tail.includes(END_RECORD)) throw damaged(archivePath);
+        } finally {
+            nodefs.closeSync(descriptor);
         }
     }
 
@@ -111,13 +184,41 @@ class ArchiveService {
 
     // ── Writing (jszip, ZIP-only) ────────────────────────────────────────
 
-    /** Load a ZIP archive for write operations using jszip. */
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    private async loadZipArchive(archivePath: string): Promise<any> {
-        this.assertZipFormat(archivePath);
-        const JSZip = (await import("jszip")).default;
-        const data = nodefs.readFileSync(archivePath);
-        return JSZip.loadAsync(data);
+    /** The only write of an archive entry: alone per archive (all windows); fully written or unchanged. */
+    private rewrite(archivePath: string, change: (zip: JSZip) => void | Promise<void>): Promise<void> {
+        return this.enqueue(archivePath, () => underWindowLock(
+            `persephone:archive:${fpNormalizeForCompare(archivePath)}`, async () => {
+                this.assertZipFormat(archivePath);
+                // Refuse a missing, locked or read-only archive before anything is built.
+                try {
+                    await (await nodefs.promises.open(archivePath, "r+")).close();
+                } catch (error) {
+                    throw writeFailure(archivePath, error);
+                }
+                for (let attempt = 1; ; attempt++) {
+                    const before = await this.fileStamp(archivePath);
+                    const zip = await loadZipForWrite(await nodefs.promises.readFile(archivePath), archivePath);
+                    await change(zip);
+                    const output = await generateZip(zip);
+                    let changed = false;
+                    try {
+                        await replaceExistingFile(archivePath, output, async () => {
+                            changed = before !== await this.fileStamp(archivePath);
+                            if (changed) throw new Error("The archive changed during the save.");
+                        });
+                        return;
+                    } catch (error) {
+                        if (!changed) throw writeFailure(archivePath, error);
+                        if (attempt < ArchiveService.REWRITE_ATTEMPTS) continue;
+                        throw new Error(t("editors.archiveKeepsChanging", { name: fpBasename(archivePath) }), { cause: error });
+                    }
+                }
+            }));
+    }
+
+    private async fileStamp(archivePath: string): Promise<string> {
+        const stats = await nodefs.promises.stat(archivePath); // ENOENT: the archive is gone, never create it
+        return `${stats.mtimeMs}|${stats.size}|${stats.ino}`;
     }
 
     /** Throw if the archive is not a ZIP-based format. */
@@ -125,15 +226,6 @@ class ArchiveService {
         if (!isZipBasedArchive(archivePath)) {
             throw new Error(`Write operations are only supported for ZIP-based archives: ${archivePath}`);
         }
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    private async generateZip(zip: any): Promise<Buffer> {
-        return zip.generateAsync({
-            type: "nodebuffer",
-            compression: "DEFLATE",
-            compressionOptions: { level: 6 },
-        });
     }
 
     // ── Public API ───────────────────────────────────────────────────────
@@ -190,6 +282,7 @@ class ArchiveService {
     async listDir(archivePath: string, innerDir: string): Promise<IDirEntry[]> {
         return this.enqueue(archivePath, async () => {
             const allEntries = await this.readAllEntries(archivePath);
+            if (allEntries.length === 0) this.assertCompleteZip(archivePath);
             const prefix = innerDir ? innerDir.replace(/\/$/, "") + "/" : "";
             const seen = new Map<string, boolean>(); // name → isDirectory
 
@@ -229,13 +322,8 @@ class ArchiveService {
     }
 
     /** Write a file into a ZIP archive (read → replace → write back). */
-    async writeFile(archivePath: string, innerPath: string, content: Buffer): Promise<void> {
-        return this.enqueue(archivePath, async () => {
-            const zip = await this.loadZipArchive(archivePath);
-            zip.file(innerPath, content);
-            const output = await this.generateZip(zip);
-            nodefs.writeFileSync(archivePath, output);
-        });
+    writeFile(archivePath: string, innerPath: string, content: Buffer): Promise<void> {
+        return this.rewrite(archivePath, (zip) => { zip.file(innerPath, content); });
     }
 
     /** Check if a file or directory exists inside an archive. */
@@ -252,19 +340,15 @@ class ArchiveService {
     }
 
     /** Delete a file from inside a ZIP archive. */
-    async deleteFile(archivePath: string, innerPath: string): Promise<void> {
-        return this.enqueue(archivePath, async () => {
-            const zip = await this.loadZipArchive(archivePath);
+    deleteFile(archivePath: string, innerPath: string): Promise<void> {
+        return this.rewrite(archivePath, (zip) => {
             zip.remove(innerPath);
-            const output = await this.generateZip(zip);
-            nodefs.writeFileSync(archivePath, output);
         });
     }
 
     /** Rename a file or folder inside a ZIP archive. */
-    async renameFile(archivePath: string, oldInnerPath: string, newInnerPath: string): Promise<void> {
-        return this.enqueue(archivePath, async () => {
-            const zip = await this.loadZipArchive(archivePath);
+    renameFile(archivePath: string, oldInnerPath: string, newInnerPath: string): Promise<void> {
+        return this.rewrite(archivePath, async (zip) => {
             const file = zip.file(oldInnerPath);
             if (file) {
                 const content = await file.async("nodebuffer");
@@ -291,26 +375,20 @@ class ArchiveService {
                     zip.remove(entry.path);
                 }
             }
-            const output = await this.generateZip(zip);
-            nodefs.writeFileSync(archivePath, output);
         });
     }
 
     /** Create an empty directory entry inside a ZIP archive. */
-    async mkdir(archivePath: string, innerPath: string): Promise<void> {
-        return this.enqueue(archivePath, async () => {
-            const zip = await this.loadZipArchive(archivePath);
+    mkdir(archivePath: string, innerPath: string): Promise<void> {
+        return this.rewrite(archivePath, (zip) => {
             const dirPath = innerPath.endsWith("/") ? innerPath : innerPath + "/";
             zip.file(dirPath, "", { dir: true });
-            const output = await this.generateZip(zip);
-            nodefs.writeFileSync(archivePath, output);
         });
     }
 
     /** Remove a directory and all its contents from a ZIP archive. */
-    async removeDir(archivePath: string, innerPath: string): Promise<void> {
-        return this.enqueue(archivePath, async () => {
-            const zip = await this.loadZipArchive(archivePath);
+    removeDir(archivePath: string, innerPath: string): Promise<void> {
+        return this.rewrite(archivePath, (zip) => {
             const prefix = innerPath.endsWith("/") ? innerPath : innerPath + "/";
             const toRemove: string[] = [];
             zip.forEach((relativePath: string) => {
@@ -324,8 +402,6 @@ class ArchiveService {
             for (const p of toRemove) {
                 zip.remove(p);
             }
-            const output = await this.generateZip(zip);
-            nodefs.writeFileSync(archivePath, output);
         });
     }
 
@@ -355,6 +431,7 @@ class ArchiveService {
                 return { size: 0, mtime: 0, exists: true, isDirectory: true };
             }
 
+            this.assertCompleteZip(archivePath);
             return { size: 0, mtime: 0, exists: false, isDirectory: false };
         });
     }
@@ -366,7 +443,7 @@ class ArchiveService {
      * Ensures no concurrent operations on the same archive.
      */
     private enqueue<T>(archivePath: string, fn: () => Promise<T>): Promise<T> {
-        return this.queues.run(archivePath, fn);
+        return this.queues.run(fpNormalizeForCompare(archivePath), fn);
     }
 }
 

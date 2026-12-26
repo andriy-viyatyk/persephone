@@ -13,7 +13,7 @@ its own caller approval policy.
 
 The capability is reserved: boards cannot register an `audio` provider. A consumer manifest must
 declare `uses: [{ "id": "audio", "version": 1 }]`, set `minBridgeVersion: "1.52.0"` when using `muteApp` (or `1.51.0` for the other methods), and set
-`minAppVersion: "5.0.18"` or later. Boards using `cancelComputerAudio` require `minBridgeVersion: "1.54.0"` and `minAppVersion: "5.0.19"` or later. A board service also needs `permissions.service: true`. See
+`minAppVersion: "5.0.18"` or later. Boards using `cancelComputerAudio` require `minBridgeVersion: "1.54.0"` and `minAppVersion: "5.0.19"` or later. Full-quality capture requires `minBridgeVersion: "1.78.0"` and `minAppVersion: "5.0.26"`. A board service also needs `permissions.service: true`. See
 [Capabilities](capabilities/index.md) for the bridge and channel contract.
 
 ## Methods
@@ -24,7 +24,7 @@ The platform provider is `persephone`, version 1:
 |---|---|---|
 | `muteApp()` | none | Acquire a global playback mute lease. |
 | `devices()` | none | List microphone inputs; a call with a 10-second timeout, hidden from agents. |
-| `capture` | `{ source: "microphone" | "computer"; deviceId?: string; echoCancel?: boolean; processing?: "default" | "raw"; cancelComputerAudio?: boolean }` | Receive shared PCM capture chunks. |
+| `capture` | `{ source: "microphone" | "computer"; quality?: "speech" | "full"; deviceId?: string; echoCancel?: boolean; processing?: "default" | "raw"; cancelComputerAudio?: boolean }` | Receive shared PCM capture chunks. |
 | `play` | `{ sampleRate: number }` | Send mono float32 PCM for playback. |
 
 Both channels have a 15-second establishment timeout. The declaration has `agent: true` so MCP
@@ -52,7 +52,7 @@ passed to `capture`; IDs from a board page's own enumeration may not work. Devic
 Chromium's ID lifetime and privacy behavior can invalidate them, so refresh on demand and use the
 default input when labels or IDs are unavailable.
 
-`capture` accepts `source`, optional `deviceId`, `echoCancel`, `processing`, and `cancelComputerAudio`. `source` is
+`capture` accepts `source`, optional `quality`, `deviceId`, `echoCancel`, `processing`, and `cancelComputerAudio`. `source` is
 required. `deviceId` must be a nonempty device id and applies only to microphone capture. If omitted,
 the browser's current default input is used. `echoCancel` must be boolean when supplied; it defaults
 to `true` for microphone capture. `processing: "raw"` requests capture without Chromium noise
@@ -76,6 +76,12 @@ Default microphone capture follows the user's Microphone Audio settings. The loc
 a worker, with an optional device-specific resonance cut. A board's own `getUserMedia` stream is
 outside this service and is not cleaned by Persephone. Raw mode requests that Chromium disable
 its processing; hardware and operating-system processing may still apply.
+
+`quality` defaults to `"speech"`, which preserves the 16 kHz mono format and processing described above. `quality: "full"` captures
+48 kHz stereo signed 16-bit little-endian PCM with Chromium echo cancellation, noise suppression and automatic gain control disabled.
+Persephone microphone cleaning and the computer-audio silence gate are not applied. A mono input is copied to both output channels.
+Full quality accepts only `source`, `quality` and (for microphone capture) `deviceId`; it cannot be combined with
+`echoCancel`, `processing` or `cancelComputerAudio`. Computer capture uses the same `computerAudio` permission as speech capture.
 
 `play` accepts only an integer `sampleRate` from 8,000 through 192,000 Hz. Its channel sends these
 messages:
@@ -113,6 +119,11 @@ separate audio-service window and remains audible. Other applications are unaffe
 
 ## Capture message
 
+| `quality` | Sample rate and channels | Typical chunk |
+|---|---|---|
+| `"speech"` (default) | 16 kHz mono | 3,200 samples, 200 ms, 6,400 bytes |
+| `"full"` | 48 kHz stereo, interleaved | 9,600 frames, 200 ms, 38,400 bytes |
+
 Each capture chunk is:
 
 ```ts
@@ -120,14 +131,16 @@ Each capture chunk is:
   type: "chunk";
   epoch: number;
   timeMs: number;
-  sampleRate: 16000;
-  data: ArrayBuffer; // mono signed 16-bit little-endian PCM
+  sampleRate: 16000 | 48000;
+  channels?: 2; // present for quality: "full"
+  data: ArrayBuffer; // speech: mono signed 16-bit little-endian PCM; full: interleaved stereo signed 16-bit little-endian PCM
 }
 ```
 
-Each emitted chunk normally contains 3,200 samples (200 ms, 6,400 bytes). A capture discontinuity (a dropped
+Speech chunks normally contain 3,200 samples (200 ms, 6,400 bytes). Full-quality chunks normally contain 9,600 frames
+(200 ms, 38,400 bytes). A capture discontinuity (a dropped
 input queue, the loopback reference starting or resetting, or a restart) first flushes the samples collected so far
-as a shorter chunk, so the next chunk's `timeMs` stays exact. Derive duration from the buffer
+as a shorter chunk, so the next chunk's `timeMs` stays exact. For either format, derive duration from the buffer
 length and sample rate. `timeMs` is the estimated monotonic window-relative time of the first sample,
 not message arrival time or wall-clock time. All sources in one audio-window lifetime share this
 clock. Compare timestamps only when `epoch` matches. `epoch` is an integer assigned by main for each
@@ -139,13 +152,21 @@ Audio device and OS buffering, plus the output-timestamp mapping, limit absolute
 Do not treat this clock as a measurement of physical sound arrival or claim echo cancellation
 effectiveness from `echoCancel` alone.
 
+Full-quality microphone and computer capture use one shared 48 kHz AudioContext. Silent computer audio is delivered as zero-valued
+chunks so its timeline continues. Lost input samples and device restarts appear as gaps in `timeMs`; within uninterrupted capture,
+successive full chunks are exactly 200 ms apart. Closing a channel drops the chunk being filled (up to 200 ms), so a recorder keeps
+the channel open for about 300 ms after the user presses Stop.
+
 ## Sharing, gate and lifecycle
 
-Microphone sources are shared by `(source, deviceId-or-default, processing, echoCancel, cancelComputerAudio)`; omitted
+Speech microphone sources are shared by `(source, deviceId-or-default, processing, echoCancel, cancelComputerAudio)`; omitted
 `echoCancel` and `true` share the same source. Computer capture has one shared source key. Each
 consumer receives its own independently closable channel. Closing one consumer does not stop other
 subscribers; the underlying stream and worklet stop after the final subscriber closes. Playback
 channels are independent and do not create capture or set the capture indicator.
+
+Full-quality sources are shared by `(quality, source, deviceId-or-default)` and use a separate shared 48 kHz context. They close that
+context after the last full-quality source stops. Speech and full-quality consumers can run concurrently as independent sources.
 
 Only computer audio passes through the audio gate. The gate opens at RMS 0.01, closes at RMS 0.006,
 keeps 400 ms of pre-roll and 500 ms of tail, and suppresses chunk delivery during gated silence.
@@ -167,9 +188,19 @@ their own work queues. Audio channel data uses the standard 256-unacknowledged-m
 message limits as well.
 
 Capture ends when its channel closes, the caller disappears, authorization is revoked, the audio
-window fails, or Persephone shuts down. Device and operating-system failures close the channel with
-an error message. Closing the final capture channel destroys the hidden audio window. A capture
+window fails, or Persephone shuts down. Every capture mode closes with `handler-closed` when its
+microphone is lost; computer audio reopens. Closing the final capture channel destroys the hidden audio window. A capture
 indicator reflects active capture channels; gated silence still counts as capture.
+
+A source that cannot be opened does not fail `capture()`: the call resolves, then `onClose` gets the
+code (bridge 1.90.0 and later; declare `minBridgeVersion: "1.90.0"` and `minAppVersion: "5.0.26"` if the
+board relies on it):
+
+| Failure | Code |
+|---|---|
+| Access refused | `permission-denied` |
+| No microphone or computer audio source, or an unknown `deviceId` | `no-handler` |
+| Any other device or capture failure | `handler-closed` |
 
 ## Permissions
 

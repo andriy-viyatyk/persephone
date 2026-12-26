@@ -219,8 +219,9 @@ export class EditorStatusBarView extends VanillaView<EditorStatusBarViewProps> {
         // A placeholder pipe (board, Git Tree, toolset pages) has no content source to badge.
         if (!pipe || isVirtualSourcePipe(pipe)) return;
 
-        const meta: BadgeMeta | undefined = PROVIDER_META[pipe.provider.type] ?? boardProviderMeta(pipe.provider.type);
-        const isArchive = pipe.transformers.some((transformer) => transformer.type === "archive");
+        const stored = pipe.toDescriptor(); // an archive entry reads as "file" + "archive"
+        const meta: BadgeMeta | undefined = PROVIDER_META[stored.provider.type] ?? boardProviderMeta(stored.provider.type);
+        const isArchive = stored.transformers.some((transformer) => transformer.type === "archive");
         if (!meta && !isArchive) return;
 
         const title = [meta?.label, isArchive ? "Archive" : null].filter(Boolean).join(" · ")

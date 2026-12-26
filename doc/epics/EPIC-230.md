@@ -8,7 +8,7 @@
 
 ## Overview
 
-Epic 4, the last epic of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md) (section 7), from
+Epic 4, the last epic of the [git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md) (section 7), from
 US-2288. EPIC-226 built a source registry that only the
 engine could write; this epic lets the user add, remove, order and disable catalog sources in Settings (for example a
 team catalog in an Azure DevOps repo next to `persephone-boards`), and makes every board surface (published list,

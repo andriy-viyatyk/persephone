@@ -2,7 +2,7 @@ import { EditorId } from "../../shared/editor-ids";
 import { pages } from "./pages";
 import { app } from "./app";
 import { fs } from "./fs";
-import type { BrowserProfile } from "./settings-schema";
+import type { BrowserProfile } from "./settings/settings-schema";
 import { encodePersephoneBoardLink } from "../content/persephone-board-link";
 import { createLinkData } from "../../shared/link-data";
 import { guard } from "../core/utils/guard";
@@ -249,7 +249,7 @@ export function getCreatableItems(
 /** Resolve an app-owned creatable label at the point where UI text is rendered. */
 export function getCreatableItemLabel(item: CreatableItem): string {
     if (item.boardRoot) {
-        return boardDisplayText(item.boardRoot, undefined, boardMetadataKeys.name, item.label);
+        return boardDisplayText(item.boardRoot, boardMetadataKeys.name, item.label);
     }
     return item.labelKey ? t(item.labelKey, item.labelParams as never) : item.label;
 }

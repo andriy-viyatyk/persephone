@@ -1,3 +1,4 @@
+import type { IElementHighlights } from "./element-highlights";
 export interface IArchiveEntry {
     readonly path: string;
     readonly isDirectory: boolean;
@@ -5,7 +6,7 @@ export interface IArchiveEntry {
     readonly mtime: number;
 }
 
-export interface IArchiveEditor {
+export interface IArchiveEditor extends IElementHighlights {
     readonly id: "archive-view";
     readonly name: string;
     readonly archivePath: string | undefined;

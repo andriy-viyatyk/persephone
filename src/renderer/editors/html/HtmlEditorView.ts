@@ -1,5 +1,6 @@
 import { t } from "../../../shared/i18n/t";
 import { pages } from "../../api/pages";
+import { pageSourceSession } from "../../api/pages/page-source-session";
 import { HtmlEditor } from "./HtmlEditor";
 import { HtmlBodyView } from "./HtmlBodyView";
 import { TextEditorPageView } from "../base/TextEditorPageView";
@@ -18,7 +19,7 @@ function htmlItems(model: HtmlEditor): ReadonlyArray<ImageToolbarItem> {
         hidden: model.browserUrl() === undefined,
         onClick: () => {
             const url = model.browserUrl();
-            if (url) void pages.openUrlInBrowserTab(url);
+            if (url) void pages.openUrlInBrowserTab(url, { sourceSession: pageSourceSession(model.page) });
         },
     };
     return [

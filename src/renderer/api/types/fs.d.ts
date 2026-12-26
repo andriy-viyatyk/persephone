@@ -27,6 +27,8 @@ export interface IDirEntry {
     name: string;
     /** True if entry is a directory. */
     isDirectory: boolean;
+    /** True for a symbolic link or a junction. */
+    isLink?: boolean;
 }
 
 /** File type filter for open/save dialogs. */
@@ -100,8 +102,9 @@ export interface IFsWatchBatch {
 }
 
 export interface IFileSystem {
-    /** Watch a local path. Folder removal is temporary; error and revoked are terminal.
-     * The watch is released when its script context ends. Archive paths are unsupported. */
+    /** Watch a local path. A deleted path gives a `deleted` change and the watch waits, sending `rescan` when it
+     * is back; `ended` (`error` or `revoked`) is final. Released when its script context ends. Archive paths are
+     * unsupported. */
     watch(path: string, callback: (batch: IFsWatchBatch) => void, options?: { recursive?: boolean; debounceMs?: number }): () => void;
     // ── File I/O — simple (for scripts) ──────────────────────────────
 
@@ -160,7 +163,8 @@ export interface IFileSystem {
     exists(filePath: string): Promise<boolean>;
 
     /**
-     * Delete a file. No-op if file doesn't exist.
+     * Delete a file. No-op if the file doesn't exist; rejects when it is still there
+     * afterwards (in use, access denied, or a folder).
      * @param filePath Absolute path to file.
      */
     delete(filePath: string): Promise<void>;
@@ -198,7 +202,8 @@ export interface IFileSystem {
     listDir(dirPath: string, pattern?: string | RegExp): Promise<string[]>;
 
     /**
-     * Create a directory (and parent directories if needed). No-op if already exists.
+     * Create a directory (and parent directories if needed). No-op if the folder already exists;
+     * rejects when it cannot be created (also when a file has that name).
      * @param dirPath Absolute path to directory.
      */
     mkdir(dirPath: string): Promise<void>;

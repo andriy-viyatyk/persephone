@@ -1,8 +1,8 @@
 import { globalKeyDown } from "../../core/state/events";
 import { pages } from "../pages";
 import { api } from "../../../ipc/renderer/api";
-import { appWindow } from "../window";
-import { themeService } from "../theme-service";
+import { appWindow } from "../window/window";
+import { themeService } from "../theme/theme-service";
 import { getGuideIndex, type GuideTreeNode } from "../../guides";
 import { getBoardGuideMountId } from "../../guides/board-guide-mounts";
 import { BOARD_GUIDES_PREFIX, BOARD_SELF_EDITOR_ID } from "../../../shared/guides/mounted-source";
@@ -11,6 +11,7 @@ import { guard } from "../../core/utils/guard";
 import { t } from "../../../shared/i18n/t";
 import { keymap, matchesShortcut } from "../../../shared/keymap";
 import { pageHistoryControls } from "./PageHistoryControls";
+import { isModalOpen } from "../dialogs/dialogs-state";
 
 function findGuidePath(
     nodes: readonly GuideTreeNode[],
@@ -80,15 +81,18 @@ export class KeyboardService {
     }
 
     private handleKeyDown = (e: KeyboardEvent) => {
+        // Behind a modal dialog every app shortcut is swallowed; only F12 (DevTools) still works.
+        const modal = isModalOpen();
+
         // Broadcast to all subscribers
-        globalKeyDown.send(e);
+        if (!modal) globalKeyDown.send(e);
 
         if ((e.code === "ArrowLeft" || e.code === "ArrowRight")
             && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
             && !e.isComposing && !e.defaultPrevented
             && pageHistoryControls.isEligiblePage()) {
             e.preventDefault();
-            pageHistoryControls.go(e.code === "ArrowLeft" ? "back" : "forward");
+            if (!modal) pageHistoryControls.go(e.code === "ArrowLeft" ? "back" : "forward");
             return;
         }
 
@@ -98,6 +102,7 @@ export class KeyboardService {
                 if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.isComposing || e.defaultPrevented) break;
                 if (e.target instanceof Element && e.target.closest(".monaco-editor")) break;
                 e.preventDefault();
+                if (modal) break;
                 void guard(t("api.failedToOpenUserGuide"), () => openFocusedGuideOrContents());
                 break;
 
@@ -112,6 +117,7 @@ export class KeyboardService {
             case keymap.nextTab.code:
                 if (matchesShortcut(e, e.shiftKey ? keymap.previousTab : keymap.nextTab)) {
                     e.preventDefault();
+                    if (modal) break;
                     pages.closePopover();
                     if (e.shiftKey) pages.navigation.showPrevious();
                     else pages.navigation.showNext();
@@ -122,6 +128,7 @@ export class KeyboardService {
             case keymap.closePageW.code:
                 if (matchesShortcut(e, e.code === keymap.closePageF4.code ? keymap.closePageF4 : keymap.closePageW)) {
                     e.preventDefault();
+                    if (modal) break;
                     const focusedPage = pages.query.focusedPage;
                     if (focusedPage && pages.query.isRightPinned(focusedPage.id)) {
                         pages.closePopover();
@@ -134,6 +141,7 @@ export class KeyboardService {
             case keymap.newPage.code:
                 if (matchesShortcut(e, keymap.newPage)) {
                     e.preventDefault();
+                    if (modal) break;
                     if (matchesShortcut(e, keymap.newWindow)) {
                         api.openNewWindow();
                     } else if (!appWindow.isEphemeral) {
@@ -146,6 +154,7 @@ export class KeyboardService {
             case keymap.openFile.code:
                 if (matchesShortcut(e, keymap.openFile)) {
                     e.preventDefault();
+                    if (modal) break;
                     pages.openFileWithDialog();
                 }
                 break;
@@ -154,6 +163,7 @@ export class KeyboardService {
             case keymap.previousTheme.code:
                 if (matchesShortcut(e, e.code === keymap.nextTheme.code ? keymap.nextTheme : keymap.previousTheme)) {
                     e.preventDefault();
+                    if (modal) break;
                     themeService.cycle(e.code === keymap.nextTheme.code ? 1 : -1);
                 }
                 break;
@@ -164,7 +174,7 @@ export class KeyboardService {
         if (event.defaultPrevented || (event.button !== 3 && event.button !== 4)
             || !pageHistoryControls.isEligiblePage()) return;
         event.preventDefault();
-        pageHistoryControls.go(event.button === 3 ? "back" : "forward");
+        if (!isModalOpen()) pageHistoryControls.go(event.button === 3 ? "back" : "forward");
     };
 
     private handleAuxClick = (event: MouseEvent): void => {

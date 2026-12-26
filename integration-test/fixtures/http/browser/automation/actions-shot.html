@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Automation actions: element screenshot</title>
+    <style>
+        body { margin: 0; height: 2200px; background: white; }
+        #add { position: absolute; left: 20px; top: 20px; }
+        #late { position: absolute; left: 40px; top: 1500px; width: 100px; height: 100px; background: rgb(0, 128, 0); }
+        #spinner { position: absolute; left: 20px; top: 80px; width: 60px; height: 60px; background: blue; animation: slide 1s linear infinite; }
+        @keyframes slide { from { transform: translateX(0); } to { transform: translateX(200px); } }
+    </style>
+</head>
+<body>
+    <button id="add" type="button">Add late box</button>
+    <div id="spinner"></div>
+    <script>
+        document.getElementById("add").addEventListener("click", () => setTimeout(() => {
+            const late = document.createElement("div");
+            late.id = "late";
+            document.body.append(late);
+        }, 800));
+    </script>
+</body>
+</html>

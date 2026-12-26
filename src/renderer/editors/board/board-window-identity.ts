@@ -1,5 +1,5 @@
 import { api } from "../../../ipc/renderer/api";
-import { appWindow } from "../../api/window";
+import { appWindow } from "../../api/window/window";
 import { boardDisplayText, boardMetadataKeys, ensureBoardDisplayText } from "../../api/boards/board-display-text";
 import { readBoardManifest } from "../../api/boards/board-manifest-io";
 import { fpBasename } from "../../core/utils/file-path";
@@ -33,7 +33,7 @@ class BoardWindowIdentity {
             if (manifest) await ensureBoardDisplayText(root, manifest);
             if (!this.active || revision !== this.revision) return;
             const fallback = manifest?.name?.trim() || fpBasename(root);
-            const name = boardDisplayText(root, manifest, boardMetadataKeys.name, fallback);
+            const name = boardDisplayText(root, boardMetadataKeys.name, fallback);
             document.title = name + (rendererProfileName() ? ` — ${rendererProfileName()}` : "");
             const iconDataUrl = await renderBoardIconDataUrl(root);
             if (!this.active || revision !== this.revision) return;

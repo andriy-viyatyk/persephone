@@ -1,9 +1,10 @@
 import { execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
-import { readFile, unlink } from "node:fs/promises";
+import { unlink } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
-import { createTimeouts, KEEP_OPEN_PATH, MCP_URL, REPORT_ROOT } from "./lib/config.mjs";
+import { createTimeouts, KEEP_OPEN_PATH, REPORT_ROOT } from "./lib/config.mjs";
+import { pidIsAlive, readKeepOpenRecord, RETAINED_PORT, RETAINED_URL } from "./lib/keep-open.mjs";
 import { McpClient } from "./lib/client.mjs";
 import { saveScreenshot } from "./lib/report.mjs";
 
@@ -82,30 +83,10 @@ function portAcceptsConnections(port) {
 async function waitForPortClosed(timeout) {
     const deadline = Date.now() + timeout;
     while (Date.now() < deadline) {
-        if (!await portAcceptsConnections(17865)) return true;
+        if (!await portAcceptsConnections(RETAINED_PORT)) return true;
         await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    return !await portAcceptsConnections(17865);
-}
-
-async function readKeepOpenRecord() {
-    let record;
-    try { record = JSON.parse(await readFile(KEEP_OPEN_PATH, "utf8")); }
-    catch { return null; }
-    if (!Number.isSafeInteger(record?.pid) || record.pid <= 0
-        || record.url !== MCP_URL
-        || typeof record.profileDir !== "string" || !path.isAbsolute(record.profileDir)
-        || typeof record.startedAt !== "string" || Number.isNaN(Date.parse(record.startedAt))) return null;
-    return record;
-}
-
-function processIsAlive(pid) {
-    try {
-        process.kill(pid, 0);
-        return true;
-    } catch (error) {
-        return error.code === "EPERM";
-    }
+    return !await portAcceptsConnections(RETAINED_PORT);
 }
 
 async function commandLineForPid(pid) {
@@ -121,11 +102,11 @@ async function commandLineForPid(pid) {
 
 function manualCloseInstructions(reason) {
     console.error(`Could not safely close the integration-test instance: ${reason}`);
-    console.error("Close the isolated test window with File > Exit, then resolve any remaining listener on 127.0.0.1:17865. Do not close the user's ordinary Persephone instance.");
+    console.error(`Close the isolated test window with File > Exit, then resolve any remaining listener on 127.0.0.1:${RETAINED_PORT}. Do not close the user's ordinary Persephone instance.`);
 }
 
 async function closeTestInstance(timeouts) {
-    const client = new McpClient(MCP_URL, timeouts);
+    const client = new McpClient(RETAINED_URL, timeouts);
     try {
         try {
             await client.connect({ deadline: Date.now() + timeouts.shutdown });
@@ -144,7 +125,7 @@ async function closeTestInstance(timeouts) {
                 process.exitCode = 1;
                 return;
             }
-            if (!processIsAlive(record.pid)) {
+            if (!pidIsAlive(record.pid)) {
                 manualCloseInstructions(`recorded PID ${record.pid} is not alive while the test port remains open.`);
                 process.exitCode = 1;
                 return;
@@ -174,7 +155,7 @@ async function closeTestInstance(timeouts) {
         }
 
         if (!closed) {
-            manualCloseInstructions("test port 17865 is still accepting connections after shutdown.");
+            manualCloseInstructions(`test port ${RETAINED_PORT} is still accepting connections after shutdown.`);
             process.exitCode = 1;
             return;
         }
@@ -193,7 +174,7 @@ async function runCall(options, timeouts) {
         throw new Error("window.screen.screenshot does not accept --text, --dialog, or --max-length.");
     }
     if (screenshot && options.args?.length) throw new Error("window.screen.screenshot does not accept arguments.");
-    const client = new McpClient(MCP_URL, timeouts);
+    const client = new McpClient(RETAINED_URL, timeouts);
     try {
         await client.connect({ deadline: Date.now() + timeouts.startup });
         if (screenshot) {

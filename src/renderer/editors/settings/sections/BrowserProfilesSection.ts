@@ -1,5 +1,5 @@
-import { settings } from "../../../api/settings";
-import { settingRange, type AppSettingsKey, type BrowserProfile } from "../../../api/settings-schema";
+import { settings } from "../../../api/settings/settings";
+import { settingRange, type AppSettingsKey, type BrowserProfile } from "../../../api/settings/settings-schema";
 import type { BrowserNetwork } from "../../../../ipc/browser-network-ipc";
 import { createComponentModelDriver, type ComponentModelDriver } from "../../../core/state/model";
 import { DEFAULT_BROWSER_COLOR, TAG_COLORS } from "../../../theme/palette-colors";
@@ -10,14 +10,14 @@ import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import { InputView } from "../../../uikit/Input/InputView";
 import { KeyedList } from "../../../uikit/shared/keyed-list";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
-import { openMenu, type MenuHandle } from "../../../uikit/Menu/attach-menu";
+import { MenuToggle } from "../../../uikit/Menu/MenuToggle";
 import type { MenuItem } from "../../../uikit/Menu/types";
 import { ProfileNetworkLineView } from "./ProfileNetworkLineView";
 import { BrowserProfilesSectionModel, defaultBrowserProfilesSectionState, type BrowserProfilesSectionProps, type BrowserProfilesSectionState } from "./BrowserProfilesSectionModel";
 import { browserProfiles } from "../../../api/browser-profiles";
 import type { BrowserPermissionDecisionEntry } from "../../../../ipc/browser-ipc";
 import { t } from "../../../../shared/i18n/t";
-import { externalExecutableSetting } from "../../../api/external-executable-settings";
+import { externalExecutableSetting } from "../../../api/settings/external-executable-settings";
 import { createExecutablePathField } from "../fields/ExecutablePathField";
 import { getPlatformFeature } from "../../../../shared/platform-features";
 import { listBrowserTranslationTargets } from "../../../api/translation/TranslationWorkflow";
@@ -102,7 +102,7 @@ function createBookmarksField(config: {
             settingsLabel("📁"),
         ],
         fallback: "",
-        onError: (_operation, error) => { throw error; },
+        reportErrors: true,
     });
 }
 
@@ -116,7 +116,7 @@ interface ProfileHeaderProps {
 
 class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
     private readonly header: HTMLDivElement;
-    private menuHandle: MenuHandle | undefined;
+    private readonly menu = new MenuToggle();
     private colorDot: DotView | undefined;
     private defaultButton: ButtonView | undefined;
     private clearButton: ButtonView | undefined;
@@ -138,8 +138,7 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
     }
 
     protected onDispose(): void {
-        this.menuHandle?.dispose();
-        this.menuHandle = undefined;
+        this.menu.dispose();
         this.colorDot = undefined;
         this.defaultButton = undefined;
         this.clearButton = undefined;
@@ -148,8 +147,7 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
     }
 
     private renderHeader(props: ProfileHeaderProps): void {
-        this.menuHandle?.dispose();
-        this.menuHandle = undefined;
+        this.menu.close();
         [this.colorDot, this.defaultButton, this.clearButton, this.permissionsButton, this.removeButton].forEach((view) => {
             if (view) this.releaseChild(view);
         });
@@ -219,16 +217,16 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
             selected: this.props.color === tagColor.hex,
             onClick: () => this.props.model.handleColorChange(profileName, tagColor.hex),
         }));
-        this.menuHandle?.dispose();
-        this.menuHandle = openMenu(anchor, {
-            items,
-            onClose: () => { this.menuHandle = undefined; },
-        });
+        this.menu.toggle(anchor, { items });
     }
 
     private async openPermissionsMenu(anchor: Element): Promise<void> {
+        if (this.menu.isOpenAt(anchor)) {
+            this.menu.close();
+            return;
+        }
         const decisions = await this.props.model.getPermissionDecisions(this.props.name);
-        if (this.isDisposed) return;
+        if (this.isDisposed || !decisions) return;
         const items: MenuItem[] = decisions.length
             ? [
                 { label: t("settings.revokeSitePermissions"), startGroup: true, onClick: () => void this.props.model.clearPermissionDecisions(this.props.name) },
@@ -241,8 +239,8 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
                 })),
             ]
             : [{ label: t("settings.noSavedSitePermissions"), disabled: true }];
-        this.menuHandle?.dispose();
-        this.menuHandle = openMenu(anchor, { items, onClose: () => { this.menuHandle = undefined; } });
+        this.menu.close();
+        this.menu.toggle(anchor, { items });
     }
 
     private createTagColorIcon(tagColor: string): HTMLSpanElement {
@@ -338,7 +336,6 @@ class TorProfileRowView extends VanillaView<TorProfileRowProps> {
         const exePath = this.child(createExecutablePathField({
             id: "tor.exe-path",
             host: exeTarget,
-            onError: (_operation, error) => { throw error; },
         }));
         this.exePath = exePath;
         const portField = this.child(new PortField({

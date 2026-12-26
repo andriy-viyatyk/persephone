@@ -66,6 +66,16 @@ Staged when available, and commits from the file history. The File History sideb
 L/R selections and a refresh action. When **To** is Unstaged, the right pane is editable and writes
 to disk; all other revision pairs are read-only. Selected revisions persist with the tab.
 
+The diff follows the repository: after a stage, a commit, a checkout or another change, also one made
+outside Persephone, Staged and HEAD are read again. Text you type, the cursor and the scroll position
+stay. While nobody has chosen **From** and **To** is Unstaged, From is Staged when the file has staged
+changes, and otherwise the file's latest commit. A side that you or a link chose is never exchanged for
+another revision.
+
+A renamed file opened from the Staged list or from a commit's Diff tab compares with its old name. A
+link can say so itself: `diffFrom` and `diffTo` of kind `head` or `commit` take a `path`, the file's
+repository-relative name at that revision.
+
 ## Agent API
 
 After narrowing `page.editor.id` to `file-diff`, the facade exposes `from`, `to`, `hasStaged`, and
@@ -77,3 +87,4 @@ After narrowing `page.editor.id` to `file-diff`, the facade exposes `from`, `to`
 Without a Git repository or an available selected Git executable, the editor shows an explanatory
 error and a switch back to Text Editor; its switch option is hidden for unsupported files. Settings
 shows which Git executable is in use and its version. Only the Unstaged To revision is editable.
+If Git cannot read the file's history, the File History sidebar shows Git's message in a red line.

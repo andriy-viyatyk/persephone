@@ -12,7 +12,11 @@ import { copyPngBlobToClipboard } from "../../shared/image-actions";
 import type { MermaidOutputEntry } from "../logTypes";
 import { DialogHeaderView } from "./DialogHeader";
 
-export interface MermaidOutputViewProps { entry: MermaidOutputEntry; }
+export interface MermaidOutputViewProps {
+    entry: MermaidOutputEntry;
+    /** The page shows routed content: a diagram is not drawn. */
+    routed: boolean;
+}
 
 async function copyImageToClipboard(image: HTMLImageElement): Promise<void> {
     const canvas = document.createElement("canvas");
@@ -80,6 +84,11 @@ export class MermaidOutputView extends VanillaView<MermaidOutputViewProps> {
         this.image = undefined;
         this.renderContent();
         const lightMode = !isDark;
+        if (this.props.routed) {
+            this.error = t("editors.notShownRouted");
+            this.renderContent();
+            return;
+        }
         queueMicrotask(() => {
             void renderMermaidSvg(this.props.entry.text, lightMode)
                 .then((svg) => {

@@ -31,7 +31,9 @@ export function buildLinkContextMenu(
                 onClick: () => { void model.showLinkDialog(link.id); },
                 startGroup: customItems?.length ? true : undefined,
             });
-            if (link.href) appendLinkOpenMenuItems(contextEvent.items, link.href, { startGroup: true });
+            if (link.href) appendLinkOpenMenuItems(contextEvent.items, link.href, {
+                startGroup: true, sourceSession: model.linkSourceSession,
+            });
             contextEvent.items.push({
                 id: "pinned-link-copy-url",
                 label: t("links.copyUrl"),
@@ -55,7 +57,7 @@ export function buildLinkContextMenu(
                         icon: "open-file",
                         onClick: async () => {
                             const { pages } = await import("../../api/pages");
-                            pages.openImageInNewTab(imageUrl);
+                            pages.openImageInNewTab(imageUrl, undefined, undefined, { sourceSession: model.linkSourceSession });
                         },
                     },
                 );
@@ -81,6 +83,8 @@ export function buildLinkContextMenu(
 
         const contextEvent = ContextMenuEvent.fromNativeEvent(event, "link-item") as ContextMenuEvent<ILink>;
         contextEvent.target = link;
+        // The "Open in ..." items are added by subscribers, which know only the link.
+        contextEvent.sourceSession = model.linkSourceSession;
         const customItems = model.extraMenuItems(link as LinkItem);
         if (customItems?.length) contextEvent.items.push(...customItems);
         contextEvent.items.push({
@@ -113,7 +117,7 @@ export function buildLinkContextMenu(
                     icon: "open-file",
                     onClick: async () => {
                         const { pages } = await import("../../api/pages");
-                        pages.openImageInNewTab(imageUrl);
+                        pages.openImageInNewTab(imageUrl, undefined, undefined, { sourceSession: model.linkSourceSession });
                     },
                 },
             );

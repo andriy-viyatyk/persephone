@@ -61,7 +61,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         name: "keep-screen-awake-state",
         phase: "services",
         start: async () => {
-            const { keepScreenAwakeModel } = await import("./keep-screen-awake");
+            const { keepScreenAwakeModel } = await import("./window/keep-screen-awake");
             keepScreenAwakeModel.init();
         },
     },
@@ -83,7 +83,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         skipInSessionWindow: true,
         phase: "services",
         start: async () => {
-            const { moduleServiceStatus } = await import("./module-service-status");
+            const { moduleServiceStatus } = await import("./module-service/module-service-status");
             await moduleServiceStatus.load();
         },
     },
@@ -91,7 +91,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         name: "filesystem-and-settings-ready",
         phase: "services",
         start: async () => {
-            const [{ fs }, { settings }] = await Promise.all([import("./fs"), import("./settings")]);
+            const [{ fs }, { settings }] = await Promise.all([import("./fs"), import("./settings/settings")]);
             await Promise.all([fs.wait(), settings.wait()]);
         },
     },
@@ -109,8 +109,8 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         phase: "services",
         start: async () => {
             const [{ themeService }, { settings }] = await Promise.all([
-                import("./theme-service"),
-                import("./settings"),
+                import("./theme/theme-service"),
+                import("./settings/settings"),
             ]);
             themeService.start(settings);
         },
@@ -119,7 +119,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         name: "custom-theme-storage",
         phase: "services",
         start: async () => {
-            const { initCustomThemeStorage } = await import("./custom-theme-storage");
+            const { initCustomThemeStorage } = await import("./theme/custom-theme-storage");
             await initCustomThemeStorage();
         },
     },
@@ -168,7 +168,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         name: "board-and-editor-registries",
         phase: "before-pages",
         start: async () => {
-            const { settings } = await import("./settings");
+            const { settings } = await import("./settings/settings");
             await settings.wait();
             const { boardRegistry } = await import("./boards/board-registry");
             await boardRegistry.load();
@@ -202,11 +202,11 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         name: "event-registrations",
         phase: "events",
         start: async () => {
-            const { siteExtensionTrust } = await import("./site-extension-trust");
+            const { siteExtensionTrust } = await import("./site-extensions/site-extension-trust");
             siteExtensionTrust.start();
             // Not awaited: browser tabs wait for the first rule publication themselves, and a
             // failure here must not stop the rest of startup.
-            const { startSiteExtensionRequestRules } = await import("./site-extension-request-rules");
+            const { startSiteExtensionRequestRules } = await import("./site-extensions/site-extension-request-rules");
             void startSiteExtensionRequestRules().catch((error: unknown) => {
                 console.error("Site-extension request rules did not initialize.", error);
             });
@@ -236,11 +236,13 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
                 { KeyboardService },
                 { WindowStateService },
                 { RendererEventsService },
+                { CopySourcePrivacyService },
             ] = await Promise.all([
                 import("./internal/GlobalEventService"),
                 import("./internal/KeyboardService"),
                 import("./internal/WindowStateService"),
                 import("./internal/RendererEventsService"),
+                import("./internal/CopySourcePrivacyService"),
             ]);
             const globalEvents = new GlobalEventService();
             const keyboard = new KeyboardService();
@@ -252,6 +254,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
                 keyboard.init(),
                 windowState.init(),
                 rendererEvents.init(),
+                new CopySourcePrivacyService().init(),
             ]);
         },
     },
@@ -269,9 +272,9 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         phase: "events",
         // Settings subscriptions must start before any startup input can change settings.
         start: async () => {
-            const { settings } = await import("./settings");
+            const { settings } = await import("./settings/settings");
             await settings.wait();
-            const { startSettingsEffects } = await import("./settings-effects");
+            const { startSettingsEffects } = await import("./settings/settings-effects");
             startSettingsEffects(settings);
         },
     },
@@ -313,16 +316,16 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         background: true,
         start: async (context) => {
             try {
-                const { mnemeStatusModel } = await import("./mneme-status");
+                const { mnemeStatusModel } = await import("./mneme/mneme-status");
                 mnemeStatusModel.init();
-                const { mnemeConnection } = await import("./mneme-connection");
+                const { mnemeConnection } = await import("./mneme/mneme-connection");
                 mnemeConnection.init();
             } catch (error) {
                 context.reportBackgroundFailure("mneme-startup", error);
             }
             try {
                 const { autoloadService } = await import("./autoload-service");
-                if (!(await context.getPages().startupRestore.whenRestored())) return;
+                await context.getPages().startupRestore.whenRestored();
                 await autoloadService.loadScripts();
             } catch (error) {
                 context.reportBackgroundFailure("autoload-startup", error);
@@ -345,7 +348,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         phase: "before-mount",
         // Resolve and lock the board page before startup inputs can navigate elsewhere.
         start: async (context) => {
-            const { appWindow } = await import("./window");
+            const { appWindow } = await import("./window/window");
             if (!appWindow.boardRoot) return;
             const { encodePersephoneBoardLink } = await import("../content/persephone-board-link");
             const { createLinkData } = await import("../../shared/link-data");
@@ -363,8 +366,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
             const { api } = await import("../../ipc/renderer/api");
             const startupInputs = await api.getStartupInputs();
             const pages = context.getPages();
-            void pages.startupRestore.whenRestored().then(async (restored) => {
-                if (!restored) return;
+            void pages.startupRestore.whenRestored().then(async () => {
                 for (const input of startupInputs) await context.openStartupInput(input);
                 context.checkEmptyPage();
                 const events = context.getRendererEventsService();

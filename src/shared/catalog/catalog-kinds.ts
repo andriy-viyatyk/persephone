@@ -1,8 +1,12 @@
-import type { CatalogKindDescription } from "./catalog-kind";
-import { isSafeCatalogSegment, parseCatalogDocument } from "./catalog-format";
-import type { CatalogEntry } from "./catalog-format";
+import type { OnDemandCatalogKindDescription } from "./catalog-kind";
+import type { OnDemandCatalogKind } from "./catalog-result";
+import { isSafeCatalogSegment } from "./catalog-format";
 import { readCatalogManifestVersion } from "./catalog-manifest";
-import { isValidSiteExtensionId } from "../site-extension-validation";
+import { isValidSiteExtensionId, validateSiteExtensionHosts } from "../site-extension-validation";
+import { validateSiteExtensionFetchHosts } from "../site-extension-hosts";
+import { validateSiteExtensionRequestRules } from "../site-extension-request-rules";
+import { validateToolsManifest } from "../tools/tools-manifest";
+import { parseStrictSemVer } from "../version-utils";
 
 export const NON_BOARD_TAG_NAMESPACES = ["tools", "extensions"] as const;
 export type NonBoardTagNamespace = typeof NON_BOARD_TAG_NAMESPACES[number];
@@ -29,8 +33,29 @@ function catalogDefaultPath(id: string, prefix: string, isValidId: (value: strin
     return `${prefix}/${id}`;
 }
 
-export const toolsetCatalogKind: CatalogKindDescription = {
+function parsePublishManifest(kind: OnDemandCatalogKindDescription, text: string, id: string): Record<string, unknown> {
+    if (!kind.isValidId(id)) throw new TypeError(`Invalid ${kind.kind} catalog id.`);
+    let value: unknown;
+    try { value = JSON.parse(text) as unknown; }
+    catch { throw new TypeError(`${kind.manifestFile} must contain valid JSON.`); }
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError(`${kind.manifestFile} must be a JSON object.`);
+    return value as Record<string, unknown>;
+}
+
+export const toolsetCatalogKind: OnDemandCatalogKindDescription = {
     kind: "toolset",
+    // eslint-disable-next-line vanilla-view/no-hardcoded-ui-strings -- an identifier for error texts, not UI text
+    label: "toolset",
+    validateManifest: (text, id) => {
+        const manifest = parsePublishManifest(toolsetCatalogKind, text, id);
+        const validation = validateToolsManifest(manifest);
+        if (!validation.ok) throw new TypeError(validation.errors.join(" "));
+        if (manifest.name !== id) throw new TypeError(`The toolset name must match its folder name (${id}).`);
+        if (manifest.version !== undefined && (typeof manifest.version !== "string" || !parseStrictSemVer(manifest.version))) {
+            throw new TypeError("Toolset version must be strict SemVer.");
+        }
+        return typeof manifest.version === "string" ? { version: manifest.version } : {};
+    },
     catalogFile: "tools-catalog.json",
     entriesKey: "toolsets",
     isValidId: isSafeCatalogSegment,
@@ -38,12 +63,27 @@ export const toolsetCatalogKind: CatalogKindDescription = {
     formatTag: formatToolsetCatalogTag,
     manifestFile: "tools-manifest.json",
     readReleaseVersion: (text, id, tagVersion) => readCatalogManifestVersion(text, tagVersion, { requiredName: id }),
-    installParent: { kind: "userDataTools" },
-    registration: { kind: "toolsTrust" },
 };
 
-export const siteExtensionCatalogKind: CatalogKindDescription = {
+export const siteExtensionCatalogKind: OnDemandCatalogKindDescription = {
     kind: "siteExtension",
+    // eslint-disable-next-line vanilla-view/no-hardcoded-ui-strings -- an identifier for error texts, not UI text
+    label: "site extension",
+    validateManifest: (text, id) => {
+        const manifest = parsePublishManifest(siteExtensionCatalogKind, text, id);
+        if (typeof manifest.name !== "string" || !manifest.name.trim() || typeof manifest.version !== "string" || !parseStrictSemVer(manifest.version)
+            || typeof manifest.description !== "string" || !manifest.description.trim()
+            || !validateSiteExtensionHosts(manifest.hosts)
+            || !validateSiteExtensionFetchHosts(manifest.fetchHosts === undefined ? [] : manifest.fetchHosts)
+            || !validateSiteExtensionRequestRules(manifest.requestRules === undefined ? [] : manifest.requestRules)) {
+            throw new TypeError("Site extension manifest is invalid.");
+        }
+        if (manifest.script !== undefined && (typeof manifest.script !== "string" || !manifest.script.trim()
+            || /^[a-z]:[\\/]|^[\\/]{1,2}/i.test(manifest.script) || manifest.script.split(/[\\/]/).includes(".."))) {
+            throw new TypeError("Site extension script path must stay inside the extension folder.");
+        }
+        return { version: manifest.version };
+    },
     catalogFile: "extensions-catalog.json",
     entriesKey: "siteExtensions",
     isValidId: isValidSiteExtensionId,
@@ -51,36 +91,9 @@ export const siteExtensionCatalogKind: CatalogKindDescription = {
     formatTag: formatSiteExtensionCatalogTag,
     manifestFile: "manifest.json",
     readReleaseVersion: (text, _id, tagVersion) => readCatalogManifestVersion(text, tagVersion),
-    installParent: { kind: "siteExtensionsSetting" },
-    registration: { kind: "siteExtensionTrust" },
 };
 
-export interface ToolsetCatalog {
-    readonly schemaVersion: 1;
-    readonly toolsets: readonly CatalogEntry[];
-}
-
-export interface SiteExtensionCatalog {
-    readonly schemaVersion: 1;
-    readonly siteExtensions: readonly CatalogEntry[];
-}
-
-/** Parse the bounded toolset catalog with toolset identity and path policy. */
-export function parseToolsetCatalog(text: string): ToolsetCatalog {
-    const parsed = parseCatalogDocument(text, {
-        entriesKey: toolsetCatalogKind.entriesKey,
-        entryLabel: "toolset",
-        isValidId: toolsetCatalogKind.isValidId,
-    });
-    return { schemaVersion: parsed.schemaVersion, toolsets: parsed.entries };
-}
-
-/** Parse the bounded site-extension catalog with its shared ID policy. */
-export function parseSiteExtensionCatalog(text: string): SiteExtensionCatalog {
-    const parsed = parseCatalogDocument(text, {
-        entriesKey: siteExtensionCatalogKind.entriesKey,
-        entryLabel: "site extension",
-        isValidId: siteExtensionCatalogKind.isValidId,
-    });
-    return { schemaVersion: parsed.schemaVersion, siteExtensions: parsed.entries };
-}
+export const onDemandCatalogKinds: Record<OnDemandCatalogKind, OnDemandCatalogKindDescription> = {
+    toolset: toolsetCatalogKind,
+    siteExtension: siteExtensionCatalogKind,
+};

@@ -1,4 +1,4 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import { AutomationSurface } from "../../automation/AutomationSurface";
 import { applyAutomationMethods } from "../../automation/automation-methods";
 import type { IAutomationMethods, ITabOption } from "../../api/types/automation";
@@ -30,7 +30,6 @@ import { AUTOMATION_MEMBER_GROUPS, BROWSER_AUTOMATION_MEMBERS } from "../ai-visi
 import { remoteAppTimeout } from "../ai-vision/remote-app-call";
 import { toBrowserTab } from "./browser-tab-projection";
 import type { IAiCallContext } from "../ai-vision/root";
-import { errMessage } from "../../../shared/utils";
 import {
     APP_MEMBER,
     BOARD_AUTOMATION_TAB_MEMBERS,
@@ -41,7 +40,7 @@ import {
 
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- members come from applyAutomationMethods
-export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implements IAiVisible, IBoardEditor {
+export class BoardEditorFacade extends ElementEditorFacade<BoardEditorModel> implements IAiVisible, IBoardEditor {
     private readonly automation: AutomationSurface;
     constructor(
         private readonly editor: BoardEditorModel,
@@ -49,7 +48,7 @@ export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implem
         readonly name: string,
         private readonly callContext?: IAiCallContext,
     ) {
-        super(id, name);
+        super(id, name, () => [...BOARD_ELEMENTS, ...editor.chrome.getLiveToolbarElementDeclarations()], { all: true });
         this.setEditor(editor);
         this.automation = new AutomationSurface({ target: editor.target, host: "board" });
     }
@@ -72,10 +71,7 @@ export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implem
             },
             identityIndex: BROWSER_AUTOMATION_MEMBERS.length + BOARD_AUTOMATION_TAB_MEMBERS.length,
             help: BOARD_HELP,
-            elements: () => [...BOARD_ELEMENTS, ...this.editor.chrome.getLiveToolbarElementDeclarations()],
-            highlightOptions: { all: true },
-            provide: elementProvide => name =>
-                name === "app" && app ? { value: app } : elementProvide(name),
+            provide: name => name === "app" && app ? { value: app } : undefined,
             restricted: () => this.restricted(),
             summarize: () => ({
                 kind: "BoardEditor",
@@ -139,6 +135,7 @@ export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implem
     get renderState(): BoardRenderState {
         const state = this.editor.state.get();
         if (!state.boardRoot || !state.selectedBoard) return "not-found";
+        if (boardRegistry.isDisabledBundled(state.boardRoot)) return "disabled";
         return boardRegistry.permissionOrigin(state.boardRoot) ?? "untrusted";
     }
 
@@ -236,7 +233,6 @@ export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implem
         const value = createRemoteProxy(registration.shape, (request) => this.sendAiVision(request, incarnation), {
             restricted: () => this.restricted(),
             onWarning: (message) => this.editor.aiVision.warn(message),
-            onError: (error) => this.editor.aiVision.warn(errMessage(error)),
         });
         this.aiVisionProxy = { token: registration.token, value };
         return value;

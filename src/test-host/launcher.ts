@@ -3,34 +3,26 @@ import fs from "node:fs";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { McpClient, type Timeouts } from "./client.js";
-import { buildTestInstanceOptions, isTestInstanceOption, TEST_APP_LOG_FILE, type HostConfiguration } from "../ipc/test-host-protocol.js";
+import { buildTestInstanceOptions, CHROMIUM_SWITCHES, isTestInstanceOption, TEST_APP_LOG_FILE, type HostConfiguration } from "../ipc/test-host-protocol.js";
 import { errMessage } from "../shared/utils.js";
 import { isLinux, isWindows } from "../shared/platform.js";
+import { windowsSystemExecutable } from "../shared/windows-executable-lookup.js";
 import { normalizeTestFile } from "./test-identity.js";
+import { describeExit, settlesWithin, type AppProcess } from "./app-exit.js";
 
 const MAX_MAIN_OUTPUT_LINE_CHARS = 8_192;
-
-/** Whether the promise settled (resolved or rejected) within the time limit. */
-async function settlesWithin(promise: Promise<unknown> | undefined, ms: number): Promise<boolean> {
-    if (!promise) return true;
-    let timer: NodeJS.Timeout | undefined;
-    const settled = promise.then(() => true, () => true);
-    const timedOut = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), ms); });
-    try { return await Promise.race([settled, timedOut]); }
-    finally { clearTimeout(timer); }
-}
 
 /** Force-kill a process and its descendants; best effort. */
 function killProcessTree(child: ChildProcess): void {
     if (!child.pid) return;
     if (isWindows) {
-        spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }).once("error", () => { /* best effort */ });
+        spawn(windowsSystemExecutable("taskkill.exe"), ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }).once("error", () => { /* best effort */ });
     } else {
         child.kill("SIGKILL");
     }
 }
 
-interface ChildState { process: ChildProcess; exit: Promise<string | number | null>; outputsClosed: Promise<void>; exited?: string | number | null; }
+interface ChildState extends AppProcess { process: ChildProcess; exit: Promise<string | number | null>; outputsClosed: Promise<void>; }
 export class TestLauncher {
     child?: ChildState;
     client?: McpClient;
@@ -40,6 +32,7 @@ export class TestLauncher {
         const args = this.configuration.packaged ? [] : [this.developmentMain()];
         if (this.configuration.profile) args.push("--profile", this.configuration.profile, "--profile-dir", this.configuration.profileDirectory);
         args.push(...buildTestInstanceOptions({ port: this.configuration.port, logDirectory: this.configuration.logDirectory, desktop: this.configuration.desktop }));
+        args.push(...CHROMIUM_SWITCHES);
         return args;
     }
     private developmentMain(): string {
@@ -61,6 +54,8 @@ export class TestLauncher {
         if (this.configuration.attach) {
             this.client = new McpClient(`http://127.0.0.1:${this.configuration.port}/mcp`, this.timeouts);
             await this.client.connect();
+            try { await this.client.assertSupportedApp(); }
+            catch (error) { await this.client.close(); throw error; }
             if (this.configuration.profileDirectory) await this.verifyAttachedProfile(this.client);
             return this.client;
         }
@@ -74,8 +69,10 @@ export class TestLauncher {
         const environment = this.appEnvironment();
         const childProcess = spawn(this.configuration.executable, this.arguments(), { cwd: this.configuration.cwd, stdio: ["ignore", "pipe", "pipe"], windowsHide: false, detached: this.configuration.keepOpen, ...(environment ? { env: environment } : {}) });
         let startupStderr = "";
+        // No setEncoding: pipeOutput reads the same stream as bytes.
+        const startupDecoder = new StringDecoder("utf8");
         childProcess.stderr?.on("data", (chunk: Buffer | string) => {
-            startupStderr = `${startupStderr}${chunk.toString()}`.slice(-8_192);
+            startupStderr = `${startupStderr}${typeof chunk === "string" ? chunk : startupDecoder.write(chunk)}`.slice(-8_192);
         });
         const outputsClosed = new Promise<void>((resolve) => {
             let openStreams = 2;
@@ -83,7 +80,8 @@ export class TestLauncher {
             this.pipeOutput(childProcess.stdout, "stdout", this.configuration.reporter === "json-lines" ? process.stderr : process.stdout, streamClosed);
             this.pipeOutput(childProcess.stderr, "stderr", process.stderr, streamClosed);
         });
-        const state: ChildState = { process: childProcess, exit: Promise.resolve(null), outputsClosed };
+        const logFile = this.configuration.logDirectory ? path.join(this.configuration.logDirectory, TEST_APP_LOG_FILE) : undefined;
+        const state: ChildState = { process: childProcess, exit: Promise.resolve(null), outputsClosed, logFile };
         state.exit = new Promise<string | number | null>((resolve, reject) => {
             childProcess.once("error", reject);
             childProcess.once("exit", (code, signal) => { state.exited = code ?? signal ?? 1; resolve(state.exited); });
@@ -93,7 +91,7 @@ export class TestLauncher {
         try {
             await Promise.race([
                 this.client.connect(),
-                state.exit.then((code) => { throw new Error(`Owned test app exited before MCP connected (code ${code}).${startupStderr.trim() ? ` Startup stderr: ${startupStderr.trim()}` : ""}`); }),
+                state.exit.then(() => { throw new Error(`Owned test app exited before MCP connected (${describeExit(state.exited)}).${startupStderr.trim() ? ` Startup stderr: ${startupStderr.trim()}` : ""}`); }),
             ]);
             return this.client;
         } catch (error) {
@@ -106,6 +104,8 @@ export class TestLauncher {
     }
     async stop(): Promise<void> {
         const state = this.child; this.child = undefined;
+        // From here on the app's exit is asked for. An app that is already gone stays a crash.
+        if (state && state.exited === undefined) state.stopRequested = true;
         // Close through the app first so it saves the profile's session state; killing is the fallback.
         if (state && state.exited === undefined && this.client) {
             try { await this.client.call("window.close", [], { timeout: Math.min(this.timeouts.shutdown, this.timeouts.request) }); }
@@ -181,7 +181,16 @@ export class TestLauncher {
             onClosed();
         });
     }
-    async restart(): Promise<McpClient> { await this.stop(); return this.start(); }
+    /** `whileStopped` runs between the stop and the start. The app is started again even when it throws. */
+    async restart(whileStopped?: () => void | Promise<void>): Promise<McpClient> {
+        await this.stop();
+        let failure: { error: unknown } | undefined;
+        try { await whileStopped?.(); }
+        catch (error) { failure = { error }; }
+        const client = await this.start();
+        if (failure) throw failure.error;
+        return client;
+    }
     /** Start a second instance on this run's profile and resolve its exit code. A second instance
      *  normally hands its arguments to the running app and exits 0. */
     async launchSecondInstance(args: string[] = []): Promise<number> {

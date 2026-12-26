@@ -4,7 +4,7 @@ import { errMessage } from "../../shared/utils";
 import { fpJoin, fpNormalizeForCompare, fpRelative, fpResolve, isArchivePath, isAsarPath, isPlainLocalPath } from "../core/utils/file-path";
 import { compileTsGlob } from "./ts-project-files";
 import { isKeyInside } from "../../shared/path-containment";
-import { toForwardSlashPath } from "../../shared/platform";
+import { namesAnotherComputer, toForwardSlashPath } from "../../shared/platform";
 
 export interface TsProject {
     /** Absolute root in the BOARD's spelling (not the realpath). */
@@ -56,7 +56,10 @@ async function readConfig(root: string, tsconfigPath: string): Promise<ParsedCon
     const config = parsed as { files?: unknown; include?: unknown; exclude?: unknown; compilerOptions?: unknown };
     const options = (config.compilerOptions && typeof config.compilerOptions === "object"
         ? config.compilerOptions : {}) as { resolveJsonModule?: unknown; outDir?: unknown };
-    const files = stringArray(config.files).map((file) => fpResolve(root, file));
+    // A tsconfig must not make Persephone contact a computer that the project folder is not on.
+    const rootKey = fpNormalizeForCompare(root);
+    const files = stringArray(config.files).map((file) => fpResolve(root, file))
+        .filter((file) => !namesAnotherComputer(file) || isKeyInside(rootKey, fpNormalizeForCompare(file)));
     const hasFiles = Array.isArray(config.files);
     const includeGlobs = Array.isArray(config.include) ? stringArray(config.include) : (hasFiles ? [] : ["**/*"]);
     const excludeGlobs = [...DEFAULT_EXCLUDES, ...stringArray(config.exclude)];

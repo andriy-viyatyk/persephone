@@ -1,7 +1,7 @@
-import type { IHighlightResult } from "./ui";
+import type { IElementHighlights } from "./element-highlights";
 
 /** IVideoEditor — read-mostly script interface for the Video Player. */
-export interface IVideoEditor {
+export interface IVideoEditor extends IElementHighlights {
     readonly id: "video-view";
     readonly name: string;
     /** The raw submitted URL or path, or undefined before a source is submitted. */
@@ -38,13 +38,4 @@ export interface IVideoEditor {
     toggleMute(): void;
     /** Open the current source in VLC. */
     openInVlc(): Promise<void>;
-    /** Curated persistent controls owned by this video surface, with live visibility. */
-    readonly elements: readonly {
-        readonly name: string;
-        readonly purpose: string;
-        readonly selector: string;
-        readonly visible: boolean;
-    }[];
-    /** Highlight one curated video control by name. */
-    highlight(name: string, message?: string): Promise<IHighlightResult>;
 }

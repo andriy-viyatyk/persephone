@@ -5,7 +5,7 @@
  * - Main frame: [ref=e123] where 123 is backendDOMNodeId
  * - Iframe #1: `f1-e456`, where 1 is the frame index and 456 is the backendDOMNodeId.
  *
- * Frame-scoped refs use sessionId (from Target.attachToTarget) to resolve
+ * Frame-scoped refs use the frame's CDP sessionId to resolve
  * in the correct iframe context via CDP DOM.resolveNode + Runtime.callFunctionOn.
  */
 import { cdpExceptionMessage, type CdpSession } from "./CdpSession";
@@ -105,6 +105,10 @@ export async function resolveRef(cdp: CdpSession, ref: string): Promise<string> 
         return object.objectId;
     } catch (err: unknown) {
         const msg = errMessage(err);
+        // Not one of the "stale" spellings: an action retries those until its timeout.
+        if (msg.includes("Session with given id not found")) {
+            throw new Error(`Ref "${ref}" belongs to an iframe that is gone. Re-take the snapshot.`, { cause: err });
+        }
         // CDP has two spellings for "this id is not usable here", and they mean different
         // things to the caller: the node is gone, or the node belongs to a different document —
         // which is what a ref minted in one frame or tab and used against another produces.
@@ -137,7 +141,7 @@ export async function resolveRef(cdp: CdpSession, ref: string): Promise<string> 
  *
  * `fn` must also stay code authored in this repo. It is interpolated into the function declaration
  * sent to the page, so a body built from agent- or user-supplied input would be an injection
- * surface. Callers embed untrusted values with `JSON.stringify` (see `fillInput` in `input.ts`)
+ * surface. Callers embed untrusted values with `JSON.stringify` (see `fillInput` in `synthetic.ts`)
  * rather than concatenating them into the body.
  */
 export async function callOnRef(

@@ -1,13 +1,23 @@
 import { BrowserChannel, type BrowserPermissionDecisionEntry } from "../../ipc/browser-ipc";
 import type { BrowserNetwork } from "../../ipc/browser-network-ipc";
-import { getPartitionString } from "../../shared/browser-partition";
-import type { BrowserProfile } from "./settings-schema";
-import { settings } from "./settings";
+import { getPartitionString, sameProfileStorage } from "../../shared/browser-partition";
+import type { BrowserProfile } from "./settings/settings-schema";
+import { flushSettingsSave, settings } from "./settings/settings";
 
 const { ipcRenderer } = require("electron");
 
+async function deleteSearchHistory(name: string): Promise<void> {
+    // Imported on use: the browser editor's code stays lazy.
+    const { searchHistoryManager } = await import("../editors/browser/browser-search-history");
+    await searchHistoryManager.delete(name);
+}
+
 interface IBrowserProfiles {
     list(): BrowserProfile[];
+    /** "" is the built-in default profile, which always exists. */
+    exists(name: string): boolean;
+    /** True when the profile's data folder is also another profile's, so deleting it must keep the data. */
+    sharesData(name: string): boolean;
     canAdd(name: string): boolean;
     add(name: string, color: string): void;
     remove(name: string): Promise<void>;
@@ -15,7 +25,7 @@ interface IBrowserProfiles {
     setColor(name: string, color: string): void;
     setBookmarksFile(name: string, path: string | undefined): void;
     setNetwork(name: string, network: BrowserNetwork): void;
-    clearData(profileName: string): Promise<unknown>;
+    clearData(profileName: string): Promise<void>;
     listPermissionDecisions(name: string): Promise<BrowserPermissionDecisionEntry[]>;
     removePermissionDecision(name: string, entry: BrowserPermissionDecisionEntry): Promise<boolean>;
     clearPermissionDecisions(name: string): Promise<boolean>;
@@ -26,9 +36,20 @@ export const browserProfiles: IBrowserProfiles = {
         return settings.get("browser-profiles");
     },
 
+    exists(name: string): boolean {
+        return !name || settings.get("browser-profiles").some((profile) => profile.name === name);
+    },
+
+    sharesData(name: string): boolean {
+        return ["", ...settings.get("browser-profiles").map((profile) => profile.name)]
+            .some((other) => other !== name && sameProfileStorage(name, other));
+    },
+
     canAdd(name: string): boolean {
-        const normalizedName = name.trim().toLowerCase();
-        return normalizedName.length > 0 && !settings.get("browser-profiles").some((profile) => profile.name.toLowerCase() === normalizedName);
+        const trimmed = name.trim();
+        // A name with a slash is not one folder, and "default" is the built-in profile's folder.
+        return trimmed.length > 0 && !/[/\\]/.test(trimmed) && !sameProfileStorage(trimmed, "")
+            && !settings.get("browser-profiles").some((profile) => profile.name.toLowerCase() === trimmed.toLowerCase());
     },
 
     add(name: string, color: string): void {
@@ -37,10 +58,22 @@ export const browserProfiles: IBrowserProfiles = {
     },
 
     async remove(name: string): Promise<void> {
-        await ipcRenderer.invoke(BrowserChannel.clearProfileData, getPartitionString(name, false));
-        await ipcRenderer.invoke(BrowserChannel.clearPermissionDecisions, name);
+        const partition = getPartitionString(name, false);
+        const shared = browserProfiles.sharesData(name);
+        // First, while the entry is there: a failure leaves the profile as it was.
+        if (!shared) await ipcRenderer.invoke(BrowserChannel.clearProfileData, partition);
+        // The open pages of the profile stop on this change, in every window.
         settings.set("browser-profiles", settings.get("browser-profiles").filter((profile) => profile.name !== name));
         if (settings.get("browser-default-profile") === name) settings.set("browser-default-profile", "");
+        if (shared) return;
+        try {
+            await flushSettingsSave();
+            // Main waits for the stopped pages to go, then empties what they wrote meanwhile.
+            await ipcRenderer.invoke(BrowserChannel.clearProfileData, partition, true);
+        } finally {
+            await ipcRenderer.invoke(BrowserChannel.clearPermissionDecisions, name);
+            await deleteSearchHistory(name);
+        }
     },
 
     setDefault(name: string): void {
@@ -59,8 +92,9 @@ export const browserProfiles: IBrowserProfiles = {
         settings.set("browser-profiles", settings.get("browser-profiles").map((profile) => profile.name === name ? { ...profile, network } : profile));
     },
 
-    clearData(profileName: string): Promise<unknown> {
-        return ipcRenderer.invoke(BrowserChannel.clearProfileData, getPartitionString(profileName, false));
+    async clearData(profileName: string): Promise<void> {
+        await ipcRenderer.invoke(BrowserChannel.clearProfileData, getPartitionString(profileName, false));
+        await deleteSearchHistory(profileName);
     },
 
     listPermissionDecisions(name: string): Promise<BrowserPermissionDecisionEntry[]> {

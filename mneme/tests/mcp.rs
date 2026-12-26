@@ -43,6 +43,9 @@ fn setup(name: &str) -> (Arc<ServerState>, PathBuf, PathBuf) {
     let root = base.join("wiki");
     std::fs::create_dir_all(&root).unwrap();
     let cfg_path = base.join("mneme.toml");
+    // As a real start has it: the root is in the file, which only edits entries it holds.
+    std::fs::write(&cfg_path, format!("[[roots]]\nname = \"wiki\"\nfolder = '{}'\n", root.display()))
+        .unwrap();
     let cfg = Config {
         roots: vec![RootConfig {
             name: "wiki".to_string(),
@@ -92,7 +95,6 @@ fn search_params(query: &str) -> SearchParams {
         exclude_tags: Vec::new(),
         date_range: None,
         top_k: None,
-        ext: None,
     }
 }
 
@@ -531,7 +533,7 @@ async fn model_update_rejects_unknown_model_name() {
     );
     let err_msg = result.unwrap_err().to_string();
     assert!(
-        err_msg.contains("switching models is deferred"),
+        err_msg.contains("only the configured model"),
         "unexpected error: {err_msg}"
     );
 }
@@ -751,4 +753,207 @@ async fn delete_folder_recursively_removes_files_and_index() {
         .await
         .unwrap();
     assert!(g.matches.is_empty(), "no markdown left: {:?}", g.matches);
+}
+
+// --- documents stay safe ------------------------------------------------------------------------
+
+async fn edit(state: &Arc<ServerState>, path: &str, old: &str, new: &str) -> persephone_mneme::error::Result<()> {
+    state
+        .edit_doc(EditParams {
+            path: path.to_string(),
+            old_string: old.to_string(),
+            new_string: new.to_string(),
+            replace_all: false,
+        })
+        .await
+        .map(drop)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn parallel_edits_in_different_spellings_are_all_kept() {
+    let (state, root, _cfg) = setup("mcp_parallel_edits");
+    let body: String = (0..20).map(|i| format!("line-{i:02} old\n")).collect();
+    state.write_doc(write_params("wiki/Notes/Day.md", &body)).await.unwrap();
+
+    let spellings: &[&str] = if cfg!(windows) {
+        &["wiki/Notes/Day.md", "wiki/notes/day.md", "wiki/NOTES//DAY.MD", "wiki\\Notes\\Day.md"]
+    } else {
+        &["wiki/Notes/Day.md", "wiki/Notes//Day.md"]
+    };
+    let tasks: Vec<_> = (0..20)
+        .map(|i| {
+            let state = Arc::clone(&state);
+            let path = spellings[i % spellings.len()];
+            tokio::spawn(async move {
+                edit(&state, path, &format!("line-{i:02} old"), &format!("line-{i:02} new")).await
+            })
+        })
+        .collect();
+    for t in tasks {
+        t.await.unwrap().unwrap();
+    }
+    let text = std::fs::read_to_string(root.join("Notes/Day.md")).unwrap();
+    assert_eq!(text, body.replace("old", "new"));
+    assert_eq!(state.status().await.unwrap().roots[0].doc_count, 1, "one index row per file");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn readers_never_see_a_partial_document() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let (state, root, _cfg) = setup("mcp_partial_reads");
+    let a = "a".repeat(200_000);
+    let b = "b".repeat(300_000);
+    // A `.txt` file is not indexed: only the replace is under test.
+    state.write_doc(write_params("wiki/big.txt", &a)).await.unwrap();
+
+    let stop = Arc::new(AtomicBool::new(false));
+    let readers: Vec<_> = (0..4)
+        .map(|_| {
+            let (stop, file, a, b) = (Arc::clone(&stop), root.join("big.txt"), a.clone(), b.clone());
+            std::thread::spawn(move || {
+                let (mut reads, mut partial) = (0usize, 0usize);
+                while !stop.load(Ordering::Relaxed) {
+                    if let Ok(bytes) = std::fs::read(&file) {
+                        reads += 1;
+                        if bytes != a.as_bytes() && bytes != b.as_bytes() {
+                            partial += 1;
+                        }
+                    }
+                }
+                (reads, partial)
+            })
+        })
+        .collect();
+    for i in 0..200 {
+        state
+            .write_doc(write_params("wiki/big.txt", if i % 2 == 0 { &b } else { &a }))
+            .await
+            .unwrap();
+    }
+    stop.store(true, Ordering::Relaxed);
+    for r in readers {
+        let (reads, partial) = r.join().unwrap();
+        assert!(reads > 0);
+        assert_eq!(partial, 0, "{partial} of {reads} reads saw a partial document");
+    }
+}
+
+#[tokio::test]
+async fn other_encoding_is_never_rewritten() {
+    let (state, root, _cfg) = setup("mcp_encodings");
+    // "findme" followed by Cyrillic letters in Windows-1251, and UTF-16 LE with a BOM.
+    let cp1251: &[u8] = b"findme \xEF\xF0\xE8\xE2\xE5\xF2\r\n";
+    let mut utf16 = vec![0xFF, 0xFE];
+    utf16.extend("findme\r\n".encode_utf16().flat_map(u16::to_le_bytes));
+    std::fs::write(root.join("cp.md"), cp1251).unwrap();
+    std::fs::write(root.join("wide.md"), &utf16).unwrap();
+
+    for (name, bytes) in [("cp.md", cp1251), ("wide.md", utf16.as_slice())] {
+        let path = format!("wiki/{name}");
+        let err = edit(&state, &path, "findme", "gone").await.unwrap_err().to_string();
+        assert!(err.contains("cannot edit"), "{name}: {err}");
+        assert_eq!(std::fs::read(root.join(name)).unwrap(), bytes, "{name} was rewritten");
+
+        let read = state
+            .read_doc(ReadParams { path: path.clone(), offset: None, limit: None })
+            .await
+            .unwrap();
+        assert!(matches!(read, ReadOutcome::Binary { .. }), "{name}: read shows a notice");
+
+        match state.read_resource_body(path).await.unwrap() {
+            persephone_mneme::mcp::ResourceBody::Blob(blob) => assert_eq!(blob, b64(bytes)),
+            persephone_mneme::mcp::ResourceBody::Text(_) => panic!("{name}: expected a blob"),
+        }
+    }
+
+    let grep = state
+        .grep(GrepParams {
+            pattern: "findme".to_string(),
+            path: None,
+            ignore_case: false,
+            line_numbers: None,
+            context: 0,
+            output_mode: GrepOutputMode::FilesWithMatches,
+            tags: Vec::new(),
+            date_range: None,
+        })
+        .await
+        .unwrap();
+    assert_eq!(grep["files"], serde_json::json!(["wiki/cp.md"]));
+}
+
+#[tokio::test]
+async fn multi_line_edit_keeps_crlf() {
+    let (state, root, _cfg) = setup("mcp_crlf");
+    std::fs::write(root.join("c.md"), "# T\r\none\r\ntwo\r\nthree\r\n").unwrap();
+    edit(&state, "wiki/c.md", "one\ntwo", "1\n2\n2b").await.unwrap();
+    assert_eq!(std::fs::read(root.join("c.md")).unwrap(), b"# T\r\n1\r\n2\r\n2b\r\nthree\r\n");
+}
+
+#[tokio::test]
+async fn no_tool_takes_a_whole_root() {
+    let (state, root, _cfg) = setup("mcp_bare_root");
+    std::fs::write(root.join("keep.md"), "# Keep\n").unwrap();
+    for bare in ["wiki", "wiki/", "wiki//"] {
+        let path = bare.to_string();
+        assert!(state.delete_doc(DeleteParams { path: path.clone() }).await.is_err(), "delete {bare}");
+        assert!(state.write_doc(write_params(bare, "x")).await.is_err(), "write {bare}");
+        assert!(state.mkdir(MkdirParams { path: path.clone() }).await.is_err(), "mkdir {bare}");
+        assert!(
+            state
+                .rename(RenameParams { from: path.clone(), to: "wiki/moved".to_string() })
+                .await
+                .is_err(),
+            "rename {bare}"
+        );
+        let read = state.read_doc(ReadParams { path, offset: None, limit: None }).await;
+        assert!(read.is_err(), "read {bare}");
+    }
+    assert_eq!(std::fs::read_to_string(root.join("keep.md")).unwrap(), "# Keep\n");
+}
+
+#[tokio::test]
+async fn case_only_rename_keeps_one_index_row() {
+    if !cfg!(windows) {
+        return;
+    }
+    let (state, _root, _cfg) = setup("mcp_rename_case");
+    state.write_doc(write_params("wiki/day.md", "# Day\ncasetoken")).await.unwrap();
+    state
+        .rename(RenameParams { from: "wiki/day.md".to_string(), to: "wiki/Day.md".to_string() })
+        .await
+        .unwrap();
+    assert_eq!(state.status().await.unwrap().roots[0].doc_count, 1);
+    let s = state.search(search_params("casetoken")).await.unwrap();
+    assert_eq!(s.results.len(), 1);
+    assert_eq!(s.results[0].uri, "wiki/Day.md");
+}
+
+#[tokio::test]
+async fn reindex_removes_old_temporary_files() {
+    let (state, root, _cfg) = setup("mcp_old_temps");
+    std::fs::create_dir_all(root.join("sub")).unwrap();
+    let old = root.join("sub/.mneme-tmp-1-a-1.tmp");
+    let fresh = root.join("sub/.mneme-tmp-1-a-2.tmp");
+    std::fs::write(&old, "left over").unwrap();
+    std::fs::write(&fresh, "being written").unwrap();
+    let two_hours_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
+    std::fs::File::options()
+        .write(true)
+        .open(&old)
+        .unwrap()
+        .set_modified(two_hours_ago)
+        .unwrap();
+
+    let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+    state
+        .reindex(
+            ReindexParams { path: Some("wiki".to_string()) },
+            tokio_util::sync::CancellationToken::new(),
+            tx,
+        )
+        .await
+        .unwrap();
+    assert!(!old.exists(), "an old temporary file is removed");
+    assert!(fresh.exists(), "a fresh one is kept");
 }

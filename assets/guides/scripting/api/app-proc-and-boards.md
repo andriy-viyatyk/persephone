@@ -19,8 +19,8 @@ const output = await app.proc.execute("git log --oneline -10").getText();
 
 // Streaming: render output as it arrives
 const h = app.proc.execute("npm run build");
-const dec = new TextDecoder();
-h.on("stdout", (chunk) => console.log(dec.decode(chunk)));
+const dec = new TextDecoder(); // one decoder per stream: a chunk can end inside a character
+h.on("stdout", (chunk) => console.log(dec.decode(chunk, { stream: true })));
 h.on("exit", ({ code }) => console.log("Done, exit code:", code));
 
 // With options: custom cwd and env
@@ -91,7 +91,7 @@ await app.boards.openBoard("C:/work/boards/Existing Board");
 | `startService(boardRoot)` | `Promise<void>` | Explicitly start the board's declared service and reset its restart budget. |
 | `stopService(boardRoot)` | `Promise<void>` | Explicitly stop the board's declared service. |
 | `registerBoard(boardRoot)` | `Promise<boolean>` | Trust an existing board on disk — shows the user a trust dialog; nothing is trusted without that click. Resolves to whether the board ended up trusted (`true` also when already trusted, including via a trusted ancestor folder). Use after downloading/reviewing a board. |
-| `unregisterBoard(boardRoot)` | `Promise<void>` | Untrust a board and remove its pin. No dialog — untrusting only reduces privilege. Idempotent. |
+| `unregisterBoard(boardRoot)` | `Promise<void>` | Untrust a board and remove its pin. No dialog — untrusting only reduces privilege. Idempotent. Throws for a bundled board (disable it instead). |
 | `renameBoard(boardRoot, newName)` | `Promise<string>` | Rename a board's folder, carrying its trust, pin, and catalog-install registration to the new path with no dialog, and re-pointing any open page for it. Returns the new root. Throws if the board is busy, not a board, or the new name already exists. |
 
 ### Published boards catalog
@@ -120,7 +120,7 @@ await app.boards.uninstallBoard("drawio-viewer");
 | `getPublishedVersions(id)` | `Promise<PublishedVersionResult[]>` | A published board's full version history (newest first), each entry annotated with `compatible` and `installed` (for Git sources from the release manifest; pre-releases are never listed). Read-only, no dialog. |
 | `downloadPublished(id, opts?)` | `Promise<string>` | Download + verify (sha256) + extract a board to disk and record it in the install registry — **no dialog, no trust**. The board sits inert on disk, ready to review. `opts: { dir?, version?, sourceKey? }` — `sourceKey` picks a custom catalog, and `version` then installs that catalog's release of that version. Returns the install root. |
 | `installPublished(id, opts?)` | `Promise<string \| undefined>` | Interactive install: opens the Board Info page for **Download → Register** (fresh install) or auto-runs a version swap (update/rollback) if `id` is already installed and `opts.version` is given. Resolves the root, or `undefined` if the user abandons it. |
-| `uninstallBoard(id)` | `Promise<boolean>` | Uninstall a catalog-installed board: shows the delete confirmation, then removes its folder, trust, pin, and install-registry entry. |
+| `uninstallBoard(id)` | `Promise<boolean>` | Uninstall a catalog-installed board: the confirmation says whether the folder is deleted or kept (a folder published from this computer stays), then removes trust, pin, and install-registry entry. `true` means uninstalled, with or without the folder. |
 | `checkPublishedUpdates(force?)` | `Promise<BoardUpdateInfo[]>` | Refresh the catalog and return installed boards with a compatible newer version available. No dialog. |
 
 `list()` returns one entry per locally known board. Each entry has `root`, optional manifest

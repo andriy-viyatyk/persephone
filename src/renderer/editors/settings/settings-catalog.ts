@@ -1,7 +1,7 @@
 import type { MessageKey } from "../../../shared/i18n/en";
-import type { AppSettingsKey } from "../../api/settings-schema";
+import type { AppSettingsKey } from "../../api/settings/settings-schema";
 import type { IOwnedView } from "../../uikit/shared/vanilla-view";
-import { externalExecutableSetting } from "../../api/external-executable-settings";
+import { externalExecutableSetting } from "../../api/settings/external-executable-settings";
 import { defaultBrowserDescriptor } from "./default-browser-descriptor";
 import {
     featureUnavailableReason,
@@ -180,6 +180,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogSection[] = [
         panelName: "settings-panel-terminal",
         where: "Settings > General > Terminal",
         rows: [
+            { key: "terminal.open-in", label: "Open Terminal here target", purpose: "Whether folder actions open the bundled Persephone Terminal board or an external terminal." },
             { key: "terminal.command", label: "Terminal command", purpose: externalExecutableSetting("terminal.command").purpose },
         ],
     },

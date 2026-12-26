@@ -1,8 +1,8 @@
 import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
-import { openMenu, type MenuHandle, type MenuAttachOptions } from "../../uikit/Menu/attach-menu";
+import type { MenuAttachOptions } from "../../uikit/Menu/attach-menu";
+import { MenuToggle } from "../../uikit/Menu/MenuToggle";
 import type { MenuItem } from "../../uikit/Menu/types";
-import { restoreFocus } from "../../uikit/shared/focus-restore";
 import { DrawIcon } from "../../theme/language-icons";
 import { createIconComponentElement } from "../../theme/icons";
 import { t } from "../../../shared/i18n/t";
@@ -13,6 +13,7 @@ import { errMessage } from "../../../shared/utils";
 import { guard } from "../../core/utils/guard";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { ImageActionSource, ImageActions } from "./image-actions";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 export type ImageToolbarAction = "draw" | "save" | "copy";
 export type ImageMenuAction = "save-as-png" | "open-in-image-view" | "edit-image";
@@ -45,7 +46,6 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
     private readonly menus = new Map<string, MenuState>();
     private pendingTimers = new Set<ReturnType<typeof setTimeout>>();
     private model: ImageActionsToolbarViewProps["model"];
-    private focusedBeforeMenu: HTMLElement | null = null;
 
     public constructor(props: ImageActionsToolbarViewProps, root: HTMLElement = createContentsElement()) {
         super(props, root);
@@ -59,14 +59,13 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
             this.controls.push({ key, button: this.child(button) });
             this.root.append(button.root);
             button.mount();
-            if (item.kind === "menu") this.menus.set(item.buttonName, { item, handle: undefined });
+            if (item.kind === "menu") this.menus.set(item.buttonName, { item, toggle: new MenuToggle() });
         }
         this.own(() => {
-            for (const menu of this.menus.values()) menu.handle?.dispose();
+            for (const menu of this.menus.values()) menu.toggle.dispose();
             this.menus.clear();
             this.pendingTimers.forEach(clearTimeout);
             this.pendingTimers.clear();
-            this.focusedBeforeMenu = null;
         });
     }
 
@@ -79,11 +78,9 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
                 if (menu) {
                     menu.item = item;
                     if (item.buttonName === "image-save" && !this.modelStateUrl) {
-                        void guard("Failed to close image save menu", () => menu.handle?.dispose());
-                        menu.handle = undefined;
-                        this.focusedBeforeMenu = null;
+                        void guard("Failed to close image save menu", () => menu.toggle.close());
                     } else {
-                        menu.handle?.update(this.menuOptions(menu));
+                        menu.toggle.update(() => this.menuOptions(menu));
                     }
                 }
             }
@@ -149,10 +146,11 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
     };
 
     private readonly copy = (): void => {
+        const raiser = editorRaiser(this.model as unknown as Parameters<typeof editorRaiser>[0]);
         void this.model.imageActions.copy().catch((error: unknown) => {
             const key = this.props.namePrefix === "svg-" ? "editors.failedToCopySvgImage" : "editors.failedToCopyMermaidImage";
             if (this.props.namePrefix === "svg-" || this.props.namePrefix === "mermaid-") {
-                ui.notify(t(key, { error: errMessage(error) }), "error");
+                ui.notify(t(key, { error: errMessage(error) }), "error", undefined, raiser);
             }
         });
     };
@@ -170,9 +168,7 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
             if (!(event.currentTarget instanceof Element)) return;
             const menu = this.menus.get(buttonName);
             if (!menu) return;
-            this.focusedBeforeMenu = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-            if (menu.handle) menu.handle.update(this.menuOptions(menu));
-            else menu.handle = openMenu(event.currentTarget, this.menuOptions(menu));
+            menu.toggle.toggle(event.currentTarget, this.menuOptions(menu));
         };
     }
 
@@ -182,11 +178,6 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
             items: menu.item.entries.map((entry) => entry.kind === "entry" ? entry.item : this.menuActionItem(entry.action, menu.item.menuName)),
             placement: "bottom-start",
             offset: [-4, 4],
-            onClose: () => {
-                menu.handle = undefined;
-                if (this.focusedBeforeMenu) restoreFocus(this.focusedBeforeMenu);
-                this.focusedBeforeMenu = null;
-            },
         };
     }
 
@@ -225,5 +216,5 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
 
 interface MenuState {
     item: Extract<ImageToolbarItem, { kind: "menu" }>;
-    handle: MenuHandle | undefined;
+    toggle: MenuToggle;
 }

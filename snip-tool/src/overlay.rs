@@ -9,6 +9,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use crate::capture::CapturedMonitor;
+use crate::selection::{self, Rect};
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -22,10 +23,11 @@ pub struct SnipResult {
 }
 
 /// Show fullscreen overlays on every captured monitor.
-/// Returns `Some(SnipResult)` on successful selection, `None` on cancel.
-pub fn run(captures: Vec<CapturedMonitor>) -> Option<SnipResult> {
+/// Returns `Ok(Some(_))` on a selection, `Ok(None)` on cancel, `Err` when no overlay
+/// could be shown.
+pub fn run(captures: Vec<CapturedMonitor>) -> Result<Option<SnipResult>, String> {
     if captures.is_empty() {
-        return None;
+        return Err("no monitor was captured".into());
     }
 
     unsafe { run_inner(captures) }
@@ -53,6 +55,23 @@ struct MonitorGdi {
     height: i32,
 }
 
+/// Releases whatever was created; a zero handle is harmless to these calls.
+impl Drop for MonitorGdi {
+    fn drop(&mut self) {
+        unsafe {
+            if self.hwnd != 0 {
+                DestroyWindow(self.hwnd);
+            }
+            DeleteDC(self.hdc_back);
+            DeleteObject(self.hbmp_back);
+            DeleteDC(self.hdc_original);
+            DeleteObject(self.hbmp_original);
+            DeleteDC(self.hdc_dimmed);
+            DeleteObject(self.hbmp_dimmed);
+        }
+    }
+}
+
 /// Global application state accessed from the window procedure.
 struct App {
     monitors: Vec<MonitorGdi>,
@@ -69,11 +88,11 @@ static mut APP: *mut App = ptr::null_mut();
 // Core logic
 // ---------------------------------------------------------------------------
 
-unsafe fn run_inner(captures: Vec<CapturedMonitor>) -> Option<SnipResult> {
+unsafe fn run_inner(captures: Vec<CapturedMonitor>) -> Result<Option<SnipResult>, String> {
     let hinstance = GetModuleHandleW(ptr::null());
 
     // Register the overlay window class.
-    let class_name = wide("JsNotepadSnipOverlay");
+    let class_name = wide("PersephoneSnipOverlay");
     let wc = WNDCLASSEXW {
         cbSize: mem::size_of::<WNDCLASSEXW>() as u32,
         style: CS_HREDRAW | CS_VREDRAW,
@@ -88,7 +107,9 @@ unsafe fn run_inner(captures: Vec<CapturedMonitor>) -> Option<SnipResult> {
         lpszClassName: class_name.as_ptr(),
         hIconSm: 0,
     };
-    RegisterClassExW(&wc);
+    if RegisterClassExW(&wc) == 0 {
+        return Err("could not register the overlay window class".into());
+    }
 
     // Initialise global state (before creating windows so the wnd_proc is safe).
     let app = Box::new(App {
@@ -103,8 +124,17 @@ unsafe fn run_inner(captures: Vec<CapturedMonitor>) -> Option<SnipResult> {
 
     // Create one overlay window per captured monitor.
     for cap in &captures {
-        let gdi = create_monitor_gdi(hinstance, &class_name, cap);
-        (*APP).monitors.push(gdi);
+        match create_monitor_gdi(hinstance, &class_name, cap) {
+            Some(gdi) => (*APP).monitors.push(gdi),
+            None => eprintln!("persephone-snip: could not create the overlay of one monitor"),
+        }
+    }
+    if (*APP).monitors.is_empty() {
+        let app = Box::from_raw(APP);
+        APP = ptr::null_mut();
+        drop(app);
+        UnregisterClassW(class_name.as_ptr(), hinstance);
+        return Err("could not create an overlay window".into());
     }
 
     // Show all overlays at once.
@@ -124,6 +154,7 @@ unsafe fn run_inner(captures: Vec<CapturedMonitor>) -> Option<SnipResult> {
     }
 
     // ---- extract result ----
+    // APP is null before the windows are destroyed, so their WM_DESTROY is ignored.
     let app = Box::from_raw(APP);
     APP = ptr::null_mut();
 
@@ -133,73 +164,90 @@ unsafe fn run_inner(captures: Vec<CapturedMonitor>) -> Option<SnipResult> {
         None
     };
 
-    // ---- cleanup GDI ----
-    for m in &app.monitors {
-        DestroyWindow(m.hwnd);
-        DeleteDC(m.hdc_back);
-        DeleteObject(m.hbmp_back);
-        DeleteDC(m.hdc_original);
-        DeleteObject(m.hbmp_original);
-        DeleteDC(m.hdc_dimmed);
-        DeleteObject(m.hbmp_dimmed);
-    }
+    drop(app);
     UnregisterClassW(class_name.as_ptr(), hinstance);
 
-    result
+    Ok(result)
 }
 
-/// Build GDI resources and create the overlay window for one monitor.
+/// Build GDI resources and create the overlay window for one monitor. `None` when a
+/// step fails; what was already created is released.
 unsafe fn create_monitor_gdi(
     hinstance: HINSTANCE,
     class_name: &[u16],
     cap: &CapturedMonitor,
-) -> MonitorGdi {
-    let w = cap.width;
-    let h = cap.height;
+) -> Option<MonitorGdi> {
+    let mut gdi = MonitorGdi {
+        hwnd: 0,
+        hdc_original: 0,
+        hbmp_original: 0,
+        original_bits: ptr::null(),
+        hdc_dimmed: 0,
+        hbmp_dimmed: 0,
+        hdc_back: 0,
+        hbmp_back: 0,
+        width: cap.width,
+        height: cap.height,
+    };
     let hdc_screen = GetDC(0);
-
-    // Original screenshot (DIB section — gives us a bits pointer for cropping).
-    let (hdc_orig, hbmp_orig, bits) = create_dib(hdc_screen, &cap.pixels, w, h);
-
-    // Dimmed copy.
-    let dimmed = dim_pixels(&cap.pixels);
-    let (hdc_dim, hbmp_dim, _) = create_dib(hdc_screen, &dimmed, w, h);
-
-    // Back-buffer (compatible bitmap — no pixel access needed).
-    let hdc_back = CreateCompatibleDC(hdc_screen);
-    let hbmp_back = CreateCompatibleBitmap(hdc_screen, w, h);
-    SelectObject(hdc_back, hbmp_back);
-
+    if hdc_screen == 0 {
+        return None;
+    }
+    let created = create_bitmaps(&mut gdi, hdc_screen, cap);
     ReleaseDC(0, hdc_screen);
+    if !created {
+        return None;
+    }
 
     // Create the window.
-    let hwnd = CreateWindowExW(
+    gdi.hwnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
         class_name.as_ptr(),
         ptr::null(),
         WS_POPUP,
         cap.left,
         cap.top,
-        w,
-        h,
+        cap.width,
+        cap.height,
         0,
         0,
         hinstance,
         ptr::null(),
     );
-
-    MonitorGdi {
-        hwnd,
-        hdc_original: hdc_orig,
-        hbmp_original: hbmp_orig,
-        original_bits: bits,
-        hdc_dimmed: hdc_dim,
-        hbmp_dimmed: hbmp_dim,
-        hdc_back: hdc_back,
-        hbmp_back: hbmp_back,
-        width: w,
-        height: h,
+    if gdi.hwnd == 0 {
+        return None;
     }
+    Some(gdi)
+}
+
+/// Fill the memory DCs and bitmaps of `gdi`. `false` when one could not be created.
+unsafe fn create_bitmaps(gdi: &mut MonitorGdi, hdc_screen: HDC, cap: &CapturedMonitor) -> bool {
+    let (w, h) = (cap.width, cap.height);
+
+    // Original screenshot (DIB section — gives us a bits pointer for cropping).
+    (gdi.hdc_original, gdi.hbmp_original, gdi.original_bits) =
+        create_dib(hdc_screen, &cap.pixels, w, h);
+
+    // Dimmed copy.
+    let dimmed = dim_pixels(&cap.pixels);
+    let dimmed_bits;
+    (gdi.hdc_dimmed, gdi.hbmp_dimmed, dimmed_bits) = create_dib(hdc_screen, &dimmed, w, h);
+
+    // Back-buffer (compatible bitmap — no pixel access needed).
+    gdi.hdc_back = CreateCompatibleDC(hdc_screen);
+    gdi.hbmp_back = CreateCompatibleBitmap(hdc_screen, w, h);
+
+    if gdi.hdc_original == 0
+        || gdi.original_bits.is_null()
+        || gdi.hdc_dimmed == 0
+        || dimmed_bits.is_null()
+        || gdi.hdc_back == 0
+        || gdi.hbmp_back == 0
+    {
+        return false;
+    }
+    SelectObject(gdi.hdc_back, gdi.hbmp_back);
+    true
 }
 
 /// Create a memory DC + DIB section and copy `pixels` into it.
@@ -246,13 +294,7 @@ fn dim_pixels(pixels: &[u8]) -> Vec<u8> {
 /// Extract the selected rectangle from the original pixel data.
 unsafe fn extract_selection(app: &App) -> Option<SnipResult> {
     let mon = &app.monitors[app.drag_idx];
-    let (sx, sy, sw, sh) = selection_rect(app);
-
-    // Clamp to monitor bounds.
-    let x = sx.max(0);
-    let y = sy.max(0);
-    let w = sw.min(mon.width - x);
-    let h = sh.min(mon.height - y);
+    let Rect { x, y, w, h } = marked(app);
 
     if w <= 0 || h <= 0 {
         return None;
@@ -324,32 +366,54 @@ unsafe extern "system" fn wnd_proc(
 
         WM_LBUTTONUP => {
             if app.dragging {
-                ReleaseCapture();
                 app.current = mouse_pos(lparam);
-                app.dragging = false;
-                let (_, _, w, h) = selection_rect(app);
-                app.completed = w > 5 && h > 5;
-                PostQuitMessage(0);
+                app.completed = selection::completes(&marked(app));
+                end(app);
             }
             0
         }
 
         WM_RBUTTONDOWN | WM_MBUTTONDOWN => {
-            if app.dragging {
-                ReleaseCapture();
-                app.dragging = false;
-            }
-            PostQuitMessage(0);
+            end(app);
             0
         }
 
         WM_KEYDOWN => {
             if wparam as u16 == VK_ESCAPE {
-                if app.dragging {
-                    ReleaseCapture();
-                    app.dragging = false;
-                }
-                PostQuitMessage(0);
+                end(app);
+            }
+            0
+        }
+
+        // Alt+F4 is a cancel; the windows are destroyed after the loop.
+        WM_CLOSE => {
+            end(app);
+            0
+        }
+
+        // The captured pictures no longer match the screen: a cancel.
+        WM_DISPLAYCHANGE => {
+            end(app);
+            0
+        }
+
+        // Somebody else destroyed the last overlay: nothing is left to end the loop.
+        WM_DESTROY => {
+            let others_alive = app
+                .monitors
+                .iter()
+                .any(|m| m.hwnd != hwnd && IsWindow(m.hwnd) != 0);
+            if !others_alive && find_window(app, hwnd).is_some() {
+                end(app);
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
+
+        // The capture was taken away: drop the drag, stay open.
+        WM_CAPTURECHANGED => {
+            if app.dragging && lparam as HWND != hwnd {
+                app.dragging = false;
+                InvalidateRect(hwnd, ptr::null(), 0);
             }
             0
         }
@@ -364,6 +428,16 @@ unsafe extern "system" fn wnd_proc(
 
         _ => DefWindowProcW(hwnd, msg, wparam, lparam),
     }
+}
+
+/// End the message loop. `dragging` is cleared before the capture is released, so
+/// `WM_CAPTURECHANGED` sees no drag.
+unsafe fn end(app: &mut App) {
+    if app.dragging {
+        app.dragging = false;
+        ReleaseCapture();
+    }
+    PostQuitMessage(0);
 }
 
 // ---------------------------------------------------------------------------
@@ -384,8 +458,9 @@ unsafe fn paint(app: &App, idx: usize) {
 
     // 2. If this is the active drag monitor, draw the selection highlight.
     if app.dragging && app.drag_idx == idx {
-        let (x, y, w, h) = selection_rect(app);
-        if w > 2 && h > 2 {
+        let area = marked(app);
+        if selection::highlights(&area) {
+            let Rect { x, y, w, h } = area;
             // Bright (undimmed) pixels inside the selection.
             BitBlt(
                 mon.hdc_back, x, y, w, h,
@@ -419,12 +494,10 @@ fn find_window(app: &App, hwnd: HWND) -> Option<usize> {
     app.monitors.iter().position(|m| m.hwnd == hwnd)
 }
 
-fn selection_rect(app: &App) -> (i32, i32, i32, i32) {
-    let x = app.start.0.min(app.current.0);
-    let y = app.start.1.min(app.current.1);
-    let w = (app.start.0 - app.current.0).abs();
-    let h = (app.start.1 - app.current.1).abs();
-    (x, y, w, h)
+/// The marked area on the monitor of the drag.
+fn marked(app: &App) -> Rect {
+    let mon = &app.monitors[app.drag_idx];
+    selection::selection_rect(app.start, app.current, (mon.width, mon.height))
 }
 
 fn mouse_pos(lparam: LPARAM) -> (i32, i32) {

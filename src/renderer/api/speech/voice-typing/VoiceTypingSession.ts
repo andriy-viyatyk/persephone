@@ -61,6 +61,8 @@ export class VoiceTypingSession {
     private cancelled = false;
     private stopRequested = false;
     private finished = false;
+    private recorded = false;
+    private microphoneLossReported = false;
     private resultReceived = false;
     private live = false;
     private channelReady = false;
@@ -128,6 +130,8 @@ export class VoiceTypingSession {
 
     public stop(): void {
         if (this.finished || this.stopRequested) return;
+        // The user can stop while the capture still looks for another microphone.
+        if (this.capture?.pipeline.mediaStream?.getAudioTracks()[0]?.readyState === "ended") this.reportMicrophoneLoss();
         this.stopRequested = true;
         this.publishState("transcribing", this.captureDuration());
         this.publishProcessState("transcribing");
@@ -236,6 +240,7 @@ export class VoiceTypingSession {
         const captureRef: { value?: AudioCapture } = {};
         const earlyEvents: Array<{ type: "chunk"; buffer: ArrayBuffer } | { type: "level"; level: number; durationMs: number }> = [];
         const receiveChunk = (buffer: ArrayBuffer): void => {
+            this.recorded = true;
             const capture = captureRef.value;
             if (!capture) { earlyEvents.push({ type: "chunk", buffer }); return; }
             capture.sentSamples += buffer.byteLength / 2;
@@ -260,7 +265,7 @@ export class VoiceTypingSession {
             isCurrent: () => this.isCurrent() && !this.stopRequested,
             onChunk: receiveChunk,
             onLevel: receiveLevel,
-            onFailed: () => { void this.cancel("capture-failed"); },
+            onFailed: (reason, lost) => this.captureFailed(reason, lost),
         });
         if (!opened || !this.isCurrent()) return undefined;
         const capture: AudioCapture = {
@@ -285,6 +290,23 @@ export class VoiceTypingSession {
             this.publishProcessState("recording");
         }
         return capture;
+    }
+
+    /** A lost microphone keeps what was recorded: it is transcribed as after a stop. */
+    private captureFailed(reason: string, lost: boolean): void {
+        if (this.finished || this.cancelled) return;
+        if (lost) this.reportMicrophoneLoss();
+        // The user has stopped already: the recording is on its way, and a reopen given up for that is no failure.
+        if (this.stopRequested) return;
+        if (!lost) this.options.onError("failed", new Error(reason));
+        if (!this.capture || !this.recorded) { void this.cancel("capture-failed"); return; }
+        this.stop();
+    }
+
+    private reportMicrophoneLoss(): void {
+        if (this.microphoneLossReported) return;
+        this.microphoneLossReported = true;
+        this.options.onError("microphone-lost");
     }
 
     private drainPending(capture: AudioCapture): void {

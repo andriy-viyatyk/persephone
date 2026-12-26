@@ -11,7 +11,7 @@ import {
     validateBoardStorageKey,
     validateBoardStorageValue,
     type JsonValue,
-} from "../board-storage";
+} from "../board/board-storage";
 import { errMessage } from "../../shared/utils";
 
 interface StorageContext {

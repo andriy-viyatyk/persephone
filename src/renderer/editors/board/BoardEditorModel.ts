@@ -1,24 +1,24 @@
 import { EditorId } from "../../../shared/editor-ids";
-import { EditorModel, type EditorRestoreOptions, type EditorStateBase } from "../base/EditorModel";
+import { EditorModel, type EditorStateBase } from "../base/EditorModel";
 import type { IAudibleEditor } from "../base/audible-editor";
 import { OPEN_CONTEXT_TRAIT, type EditorOpenContext } from "../../api/boards/board-open-context";
 import { editorRegistry } from "../base/editorRegistry";
 import { api } from "../../../ipc/renderer/api";
 import { BOARD_CDP_TAB } from "../../../ipc/api-types";
-import { fpBasename, fpExtname, fpJoin, fpNormalizeForCompare, isPlainLocalPath } from "../../core/utils/file-path";
+import { fpBasename, fpExtname, fpNormalizeForCompare, isPlainLocalPath } from "../../core/utils/file-path";
 import { BoardRoot } from "../../../shared/board/board-root";
 import { getLanguageByExtension } from "../../core/utils/language-mapping";
 import { toClipboard } from "../../api/clipboard";
-import { fs as appFs } from "../../api/fs";
 import { boardRegistry } from "../../api/boards/board-registry";
 import { BoardGrant } from "../../../shared/board/board-grant";
+import { codedError } from "../../../shared/coded-error";
+import { namesAnotherComputer } from "../../../shared/platform";
 import { requestBoardTrust } from "../../api/boards/request-board-trust";
 import { queueLegacyBoardDeprecationNotice } from "./legacy-board-deprecation-notice";
-import { cleanForStorage } from "../../../shared/link-data";
-import { pipeFromPersistedSource } from "../../content/rebuild-pipe";
 import { decodePersephoneBoardLink } from "../../content/persephone-board-link";
 import { customEditorRegistry } from "../../api/boards/custom-editor-registry";
 import { boardEditorId } from "../../../shared/board/board-editor-id";
+import type { BoardContentFrame, BoardContentLink } from "./model/BoardContentFrames";
 import type { BoardEditorId } from "../../../shared/editor-ids";
 import { isBoardContextSourceId } from "../base/editor-ids";
 import { hostOwnsPipe } from "../../../shared/board/board-manifest-queries";
@@ -44,7 +44,7 @@ import type { MenuItem } from "../../uikit/Menu/index";
 import { invalidateBoardIcon } from "../../components/icons/board-icon-cache";
 import { isPlainBoardPage } from "./board-page-source";
 import { createBoardShortcut } from "./board-shortcut";
-import { markBoardBusy } from "../../api/boards/busy-boards";
+import { markBoardBusy, queryBoardOwnerBusy } from "../../api/boards/busy-boards";
 import type { IBoardHostEditor } from "../../api/boards/board-host-editor";
 import type { IState } from "../../core/state/state";
 import { BoardFrameChrome } from "./model/BoardFrameChrome";
@@ -52,15 +52,16 @@ import { BoardSourceInbox } from "./model/BoardSourceInbox";
 import { BoardPageStateStore } from "./model/BoardPageStateStore";
 import { BoardPageTitle } from "./model/BoardPageTitle";
 import { BoardContentResources } from "./model/BoardContentResources";
+import { BoardContentFile } from "./model/BoardContentFile";
 import { boardSecondaryPanelId, type BoardFrameSessionId } from "../../../shared/board/board-ids";
 import type { IContentPipe } from "../../api/types/io.pipe";
 import type { BoardSourceContext } from "../../../shared/board-source-context";
 import type { ILink } from "../../api/types/io.tree";
 import { findSourceProvider, navigateToSourceItem } from "../shared/source-context";
 import { getPlatformFeature } from "../../../shared/platform-features";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 export interface BoardEditorState extends EditorStateBase {
-    /** State-type discriminator. */
     /** EditorView id. */
     editor: "board-view";
     /** The board's OWN absolute root path — the folder that directly contains
@@ -89,22 +90,14 @@ export interface BoardEditorState extends EditorStateBase {
      *  page close / dispose kills them. TRANSIENT — cleared on restore (processes
      *  never survive an app restart). */
     busy?: boolean;
-    /** The file this board edits as a custom editor. Set on the SWITCH path
-     *   via `initFromBoardRoot`; on the openRawLink path the file rides
-     *  `state.sourceLink.filePath` instead. Read both via `currentFilePath()`. Served to the
-     *  board via `persephone.getFilePath()`. Undefined for a plain board. */
+    /** The persisted copy of the page's file path. `BoardContentFile` is the only reader rule; it is
+     *  rewritten when the document moves. Set on the SWITCH path via `initFromBoardRoot`; on the openRawLink
+     *  path the file rides `state.sourceLink.filePath` instead. Undefined for a plain board. */
     filePath?: string;
     /** The absolute folder claimed by this board; distinct from the installed board root. */
     folderPath?: string;
-    /** A readable LOCAL path holding this board's content — what `persephone.getFilePath()`
-     *  actually hands the board. Equals `filePath` for a plain local file; for a non-local source
-     *  (archive entry / `http(s)` URL) it is a cache file materialized from the content pipe, so
-     *  the board reads any source as an ordinary local file. Resolved on demand by
-     *  `ensureContentPath()` and memoized here. TRANSIENT — stripped in `getRestoreData()` and
-     *  cleared in `restore()`, since a persisted temp path may point at a GC'd cache file. */
-    contentPath?: string;
     /** True once a cache file was materialized for this board's content (non-local sources only).
-     *  Gates the `dispose()` cleanup. PERSISTED, unlike `contentPath`: the path is recomputed but the
+     *  Gates the `dispose()` cleanup. PERSISTED: the path is recomputed but the
      *  *fact* that a cache folder exists must survive a restore, or a page restored and then closed
      *  without ever re-materializing would orphan its folder. Cleanup targets
      *  `<cache>/<editor id>/`, which is derived from the stable id, so it needs no path. */
@@ -124,8 +117,8 @@ export interface BoardEditorState extends EditorStateBase {
     /** Keys of `sharedState` declared persistable through `persephone.state.init`.
      *  Populated during board initialization. */
     sharedStateRestorableKeys?: string[];
-    /** Content-host boards only: set when the content HOST fails to restore (file
-     *  missing / unreadable), so the view shows a distinct empty state rather than a blank board. */
+    /** Content-host boards only: restoring the content host threw an unexpected error. An unreadable
+     *  source is not this; the document reports it as its load error. */
     contentHostError?: string;
     /** Prevents a restored board from handing a private claimed HTTP source back to the board. */
     sourceRestoreBlocked?: boolean;
@@ -175,16 +168,13 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         return isPlainBoardPage({ filePath: this.currentFilePath(), folderPath: s.folderPath });
     }
 
-    /** Apply content written by a board frame when this board owns a content host. */
-    applyBoardContent(_content: string): void { }
+    /** A frame that works on the board's content host; a no-op link without one. */
+    attachBoardFrame(_frame: BoardContentFrame): BoardContentLink {
+        return { write: () => {}, push: () => {}, detach: () => {} };
+    }
 
     /** Save content owned by a board frame when this board owns a content host. */
     saveBoardContent(): void { }
-
-    /** Subscribe to content-host changes without exposing the concrete board model to the frame. */
-    subscribeBoardContent(_handler: (content: string) => void): (() => void) | undefined {
-        return undefined;
-    }
 
     noLanguage = true;
     skipSave = true;
@@ -202,6 +192,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
     private disposed = false;
     readonly chrome: BoardFrameChrome;
     readonly contentResources: BoardContentResources;
+    readonly contentFile: BoardContentFile;
     readonly sourceInbox: BoardSourceInbox;
     readonly pageStateStore: BoardPageStateStore;
     readonly pageTitle: BoardPageTitle;
@@ -219,12 +210,25 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         this.traits.add(OPEN_CONTEXT_TRAIT, {
             acceptOpenContext: (context) => this.acceptOpenContext(context),
         });
+        this.contentFile = new BoardContentFile({
+            state: this.state,
+            editorId: () => this.id,
+            host: () => this.contentHost,
+            getPipe: () => this.pipe,
+            setPipe: (pipe) => { this.pipe = pipe; },
+            sessionHandleFor: (source) => this.sourceInbox.sessionHandleFor(source),
+        });
         this.sourceInbox = new BoardSourceInbox({
-            getSource: () => ({ url: this.state.get().sourceLink?.url, filePath: this.state.get().filePath }),
+            getSource: () => ({ url: this.contentFile.sourceUrl(), filePath: this.contentFile.currentPath() }),
             blockRestore: () => this.state.update((state) => { state.sourceRestoreBlocked = true; }),
+            // The document's path covers Save As and rename.
+            getOpened: () => ({
+                sources: [this.sourceLink?.url, this.contentFile.currentPath()],
+                context: this.initialSourceContext(),
+            }),
         });
         this.pageStateStore = new BoardPageStateStore({
-            editorId: this.id,
+            editorId: () => this.id,
             boardRoot: () => this.state.get().boardRoot,
         });
         this.pageTitle = new BoardPageTitle({
@@ -288,6 +292,10 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         }) : undefined;
         if (!sourceLink || !supportedSource || !item) {
             throw new Error("The href must match an item in this page's initial source context.");
+        }
+        // A document can carry an item on another computer, and a board navigates without a click.
+        if (namesAnotherComputer(item.href) && !await api.boardMayContact(this.boardRoot, item.href, this.currentFilePath())) {
+            throw codedError("permission-denied", BoardGrant.deny("fileSystem").message);
         }
         const page = this.page;
         if (!page) throw new Error("The board page is unavailable.");
@@ -459,12 +467,15 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         if (!this.modified) return true;
         const pageId = this.page?.id;
         if (pageId) pages.navigation.showPage(pageId);
+        const raiser = editorRaiser(this);
         const choice = await ui.confirm(
             t("board.saveChangesConfirmation", { name: this.title }),
             {
                 title: t("board.saveChangesTitle"),
                 buttons: [DialogButton.save, DialogButton.dontSave, DialogButton.cancel],
+                defaultButton: DialogButton.save,
             },
+            raiser,
         );
         if (choice === DialogButton.dontSave) {
             // Best effort: let the board drop page-scoped drafts it keeps for app restarts before teardown.
@@ -491,7 +502,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
             return true;
         } catch (error: unknown) {
             this.releaseError = errMessage(error, "The board did not finish saving.");
-            void ui.notify(t("board.saveChangesFailed", { error: this.releaseError }), "error");
+            void ui.notify(t("board.saveChangesFailed", { error: this.releaseError }), "error", undefined, raiser);
             return false;
         }
     }
@@ -528,22 +539,11 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         return this.folderPath;
     }
 
-    /** The file path this board edits, from either entry point (switch → `state.filePath`;
-     *  openRawLink → `sourceLink.filePath`). Undefined for a plain, non-custom-editor board. */
+    /** The file path this board edits now. Undefined for a plain, non-custom-editor board. */
     currentFilePath(): string | undefined {
-        const s = this.state.get();
-        return s.filePath ?? s.sourceLink?.filePath;
+        return this.contentFile.currentPath();
     }
 
-    /** The raw persisted source identity for this board. Open-link boards use `sourceLink.url`;
-     * switch-style opens fall back to their ordinary file path. This accessor never materializes
-     * a source or reads through the board file-path bridge.
-     *
-     * A board opened PLAINLY still carries a `sourceLink.url` — the `persephone-board://` link
-     * that opened the board itself — and that is the board's own address, not a source it was
-     * given. Returning it made the torrent board feed its own page URL to its resolver and raise
-     * "Invalid torrent identifier" on every plain open, so that one scheme is filtered out here
-     * rather than in each board. */
     /** Manifest editor kind for this board's trusted association. */
     get editorKind(): BoardEditorKind {
         return "simple";
@@ -567,59 +567,9 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         throw new Error("The content-host board has no live content pipe.");
     }
 
-    /**
-     * Resolve a readable LOCAL path holding this board's content — what `getFilePath()` returns to
-     * the board. Plain local file → the source path itself, untouched and with no I/O. Any other
-     * source (archive entry, `http(s)` URL, transformed pipe) → a cache file materialized from the
-     * content pipe, so a board reads every source as an ordinary local file and needs no awareness
-     * of where the bytes came from.
-     *
-     * Read-only: the cache file is never written back through the pipe. (`ImageEditor` does the same
-     * job for itself; this is the generalized, board-facing version of that pattern.)
-     *
-     * Memoized for the model's lifetime — the cache file outlives the iframe, so a board reload
-     * or an in-board reload re-resolves for free. Materializes UNCONDITIONALLY on the first call
-     * rather than trusting a same-named cache file from a previous session, whose source may have
-     * changed since. Throws when the source cannot be read, so the caller can surface a real error
-     * instead of a silent "no file".
-     */
-    async ensureContentPath(): Promise<string | undefined> {
-        const existing = this.state.get().contentPath;
-        if (existing) return existing;
-        const source = this.currentFilePath();
-        if (!source) return undefined; // plain board — no file to resolve
-
-        if (!this.pipe) {
-            // Prefer the PERSISTED pipe descriptor: it carries the true provider (e.g. HttpProvider
-            // with its method/headers), which a path-shape guess cannot reconstruct. Falls back to
-            // the path-derived pipe for the switch path, which has no sourceLink.
-            this.pipe = await pipeFromPersistedSource(
-                this.state.get().sourceLink,
-                source,
-                { unknownScheme: "file" },
-            );
-        }
-
-        // A plain file pipe already points at a real local file — hand over the source path
-        // itself. No copy, no read: the overwhelmingly common case stays free.
-        if (this.pipe.provider.type === "file" && this.pipe.transformers.length === 0) {
-            const local = this.pipe.provider.sourceUrl;
-            this.state.update((s) => { s.contentPath = local; });
-            return local;
-        }
-
-        const buffer = await this.pipe.readBinary();
-        // Cache as `<cache>/<editorId>/<sourceBaseName>` — the per-editor subfolder keeps the file
-        // collision-free across tabs while PRESERVING THE SOURCE'S BASE NAME, which boards show as
-        // their file-name label. Keying the file itself on the editor id would make every board
-        // display a UUID for an archive/remote file. `fs.writeBinary` creates the folder.
-        const cachePath = appFs.resolveCachePath(fpJoin(this.id, fpBasename(source)));
-        await appFs.writeBinary(cachePath, buffer);
-        this.state.update((s) => {
-            s.contentPath = cachePath;
-            s.contentCached = true;
-        });
-        return cachePath;
+    /** The readable local path `getFilePath()` hands the board (see `BoardContentFile.ensureLocalPath`). */
+    ensureContentPath(): Promise<string | undefined> {
+        return this.contentFile.ensureLocalPath();
     }
 
     /** Merge both filePath sources so host-less consumers (the switch widget, the
@@ -668,18 +618,15 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
                 }
             }
         }
-        // `contentPath` is transient too: a persisted cache path would point at a file the cache may
-        // have GC'd, and the source could have changed — `ensureContentPath` re-materializes.
         // `boardRoot` and `folderPath` are independent durable fields. Copy the claimed folder
         // exactly as persisted; never derive it from the installed board root.
         data.state = {
             ...(data.state as Record<string, unknown>),
             boardRoot: s.boardRoot,
             folderPath: s.folderPath,
-            sourceLink: s.sourceLink ? cleanForStorage(s.sourceLink) : undefined,
+            ...this.contentFile.persisted(),
             sharedState,
             pageMuted: undefined,
-            contentPath: undefined,
             sourceRestoreBlocked: s.sourceRestoreBlocked === true ? true : undefined,
             modified: false,
         };
@@ -721,21 +668,17 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
      *  project-mode state (had `boardsDir`, no `boardRoot`) is no longer supported —
      *  throw so PagesPersistenceModel's catch drops the editor rather than restoring
      * a broken empty board tab. */
-    async restore(options?: EditorRestoreOptions): Promise<void> {
+    async restore(): Promise<void> {
         const s = this.state.get();
         if (!s.boardRoot) throw new Error("legacy project-mode board editor — dropped on restore");
         if (s.modified) this.state.update((state) => { state.modified = false; });
         this.sourceInbox.restore(s.sourceRestoreBlocked === true);
-        // Busy is transient: processes never survive an app restart
-        // (`will-quit` kills every child), so a persisted flag is always stale.
-        // A cross-window move is the exception: main retains the owner's jobs, so busy moves with it.
-        const keepBusy = s.busy === true && options?.purpose === "move";
-        if (s.busy && !keepBusy) this.state.update((st) => { st.busy = false; });
+        // Main owns the busy fact: it keeps the owner's jobs over a move and a window reload, and holds
+        // no busy owner after an app restart.
+        const busy = await queryBoardOwnerBusy(s.id);
+        if (!!s.busy !== busy) this.state.update((st) => { st.busy = busy; });
         // The tab mute button belongs to a live frame; the board asks for it again after loading.
         if (s.pageMuted !== undefined) this.state.update((st) => { st.pageMuted = undefined; });
-        // Same for a materialized content path carried in from a pre-fix persisted blob: the cache
-        // file is gone (or stale), so force a re-resolve on the next `ensureContentPath()`.
-        if (s.contentPath) this.state.update((st) => { st.contentPath = undefined; });
         void boardRegistry.load();
         await this.refreshBoards();
         const matchingEntry = customEditorRegistry.findByRoot(s.boardRoot);
@@ -756,7 +699,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         }
         this.pageTitle.refreshCurrent();
         // setBusy(true) would no-op (state already busy), so register the window-level busy root directly.
-        if (keepBusy) markBoardBusy(s.id, this.state.get().boardRoot, true);
+        if (busy) markBoardBusy(s.id, this.state.get().boardRoot, true);
     }
 
     /** Re-validate the single board: clear the selection (→ BoardNotFoundView) when
@@ -897,17 +840,9 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         this.aiVision.beginDispose();
         this.setWorking(false);
         this.contentResources.dispose();
-        // A custom-editor board opened via openRawLink is handed a FileProvider pipe by the
-        // open-handler — dispose it for hygiene. `ensureContentPath` may have read
-        // it since; disposing is correct either way.
-        (this as { pipe?: { dispose?: () => void } }).pipe?.dispose?.();
-        // Drop the materialized content cache (non-local sources only). The whole per-editor
-        // subfolder goes, since the cache file lives inside one.
-        if (this.state.get().contentCached && !appFs.isCacheIdProtected(this.id)) {
-            try {
-                await appFs.removeDir(appFs.resolveCachePath(this.id), true);
-            } catch { /* best-effort cleanup — never block teardown */ }
-        }
+        // Disposes the page's own pipe (a custom-editor board opened by a link is handed one) and drops
+        // the copy of a non-local source.
+        await this.contentFile.dispose();
         markBoardBusy(this.id, undefined, false);
         void api.reapBoardOwner(this.id);
         this.aiVision.dispose();

@@ -10,6 +10,8 @@ import type { LinkViewMode } from "./linkTypes";
 
 export interface LinkCollectionViewProps {
     links: ILink[];
+    /** A navigation row: no buttons, menu, drag or selection. */
+    parentRow?: ILink;
     selectedId?: string;
     selectedIds?: ReadonlySet<string>;
     getId?: (link: ILink) => string;
@@ -19,7 +21,8 @@ export interface LinkCollectionViewProps {
     onDoubleClick?: (link: ILink) => void;
     onContextMenu?: (event: MouseEvent, link: ILink) => void;
     getAdditionalIcon?: (link: ILink) => IconName | undefined;
-    dragSourceId?: string;
+    /** A function is asked at drag time: a collection's identity changes when it is first saved. */
+    dragSourceId?: string | (() => string);
     onDragStartOverride?: (link: ILink, event: DragEvent) => boolean;
     imageProxy?: ImageRoute | null;
     onGridModel?: (model: GridModelCapability | null) => void;

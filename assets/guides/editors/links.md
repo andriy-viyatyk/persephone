@@ -67,6 +67,10 @@ favicons enrich links when available. Reassign links between categories, import 
 from Explorer, drag between windows, and set the editor a link should open. Tag and hostname filters
 update their entries and counts when the collection changes.
 
+Dragging a category in the Collections tree asks first, then moves it with all its links. Delete a link
+from its menu; a category has no Delete and no New File. A drop on "All" puts links at the root. A dropped
+folder that cannot be read is named in a message, and the rest is imported.
+
 ## Agent API
 
 After narrowing `page.editor.id` to `link-view`, the `LinkEditor` facade exposes link, category, and

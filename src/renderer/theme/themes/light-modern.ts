@@ -28,6 +28,7 @@ export const lightModern: ThemeDefinition = {
         "--color-bg-webview": "#ffffff",
         "--color-bg-backdrop": "rgba(0, 0, 0, 0.3)",
         "--color-bg-media-controls": "rgba(0, 0, 0, 0.8)",
+        "--color-bg-window-close": "#c42b1c",
 
         // text
         "--color-text-default": "#3B3B3B",
@@ -43,6 +44,7 @@ export const lightModern: ThemeDefinition = {
         "--color-icon-disabled": "#C0C0C0",
         "--color-icon-selection": "#FFFFFF",
         "--color-icon-active": "#005FB8",
+        "--color-icon-window-close": "#ffffff",
 
         // border
         "--color-border-active": "#005FB8",

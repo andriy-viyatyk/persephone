@@ -1,5 +1,5 @@
 import { csvToRecords } from "../../core/utils/csv-utils";
-import type { LogEntry, LogMessageEntry } from "./logTypes";
+import type { LogEntry } from "./logTypes";
 
 export interface DialogSpec {
     readonly props: ReadonlySet<string>;
@@ -118,7 +118,6 @@ export const DIALOG_SPECS: Readonly<Record<string, DialogSpec>> = Object.fromEnt
         .map(([type, definition]) => [type, definition.dialogSpec!]),
 );
 
-export const isLogEntry = (entry: LogEntry): entry is LogMessageEntry => getLogEntryType(entry.type)?.category === "log";
 export const isDialogEntry = (entry: LogEntry): boolean => getLogEntryType(entry.type)?.category === "dialog";
 export const isOutputEntry = (entry: LogEntry): boolean => getLogEntryType(entry.type)?.category === "output";
 export const isDialogResolved = (entry: LogEntry): boolean => isDialogEntry(entry) && entry.button !== undefined;

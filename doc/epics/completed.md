@@ -1,3 +1,639 @@
+## EPIC-288 — File encryption with its own salt (code review round two)
+
+Completed 2026-12-25. Roadmap item 2.3, the last one, of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): UI2-B5, decision D4. New encryptions are `ENC-v002`: a random salt and IV for each one, 600,000 PBKDF2 rounds
+instead of 100,000, and an authenticated prefix. Every `ENC-v001` text stays readable (proven with texts that the old code wrote) and changes format at its next save, never by opening or unlocking. A wrong password, a damaged text and a text
+of a newer Persephone each say so. 5.0.25 and earlier show a new file as locked and cannot open it; the guide explains both formats. An unlock takes about 50 ms longer. Bridge unchanged, three new messages in all 17 packs. Epic, plan review and
+checks by Opus 5.6; plan, code, tests, review and documents by Sonnet 5.6. New and rewritten UI tests run by name; the full suite has not run on this code. [Epic doc](EPIC-288.md).
+
+- [x] US-2654: encryption format `ENC-v002`.
+
+## EPIC-287 — A shorter UI test run (code review round two)
+
+Completed 2026-12-25. Roadmap item 2.2 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): AUT2-1 to AUT2-3 with AUT-10, AUT-11 and the tests that accept two behaviors. `npm run test:ui -- --workers 2` runs
+modules in two test apps, each with its own profile, ports, fixture servers and Git route; a file that uses what the whole computer shares (`export const alone`) runs alone, discovery finds a missing mark, and low memory lowers the
+number of workers. `--open` starts the same test instance as every other run. Tests say `ctx.expect.rejects(fn, { message, code })`, also in the test runner for users; shared steps have one owner and lint refuses a second copy. 128
+modules became 102. The built-in Git on Windows is started without its wrapper, so publishing and releasing take about a fifth less time. 1,792 tests before, 1,796 after: 1 removed, 1 merged, 6 new. 327 tests with all catalog
+modules took 43.5 minutes with two workers; a full run is estimated at 85 to 100 minutes and has not run on this code. Bridge unchanged, no new messages. Epic, plan review and checks by Opus 5.6; plans, code, review and documents by
+Sonnet 5.6. [Epic doc](EPIC-287.md).
+
+- [x] US-2648: one way to start a test app.
+- [x] US-2649: run modules at the same time.
+- [x] US-2650: `ctx.expect.rejects` and test host leftovers.
+- [x] US-2651: shared test helpers.
+- [x] US-2652: merge small modules.
+- [x] US-2653: catalog modules, each rule once.
+
+## EPIC-286 — Documents for agents (code review round two)
+
+Completed 2026-12-25. Roadmap item 2.1 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): NAV2-1, NAV2-3, NAV2-4, NAT-7 and BRD-5. The five big architecture pages are routers now, with 40 pages
+behind them; `content-pipeline.md`, `capabilities.md` and `model-view-pattern.md` gave their second subject to a page of its own. A script accounts for every old line, and about 250 wrong statements were corrected from
+the source. Lint limits each architecture and standards page to 40,000 bytes and fails for a name that the source does not have; a file is described only in the key-files pages. Five new recipes (shortcut, status bar
+or toolbar item, event to boards, member of `pages` or `page`, URL scheme) were tried by fresh agents. Mneme's README, agent guide and tool texts describe how it works now, and its unused code is gone. A new blank board
+uses the `.p-*` styles, its own `style.css` and an `executeNode` example. Bridge unchanged, no new messages. Epic, plan review and checks by Opus 5.6; plans, text, code and review by Sonnet 5.6. New and rewritten UI
+tests run by name; the full suite has not run on this code. [Epic doc](EPIC-286.md).
+
+- [x] US-2639: page limit, name check, one place for key files.
+- [x] US-2640: five more recipes.
+- [x] US-2641: split `browser-editor.md`.
+- [x] US-2642: split `scripting.md`.
+- [x] US-2643: split `editors.md`.
+- [x] US-2644: split `pages-architecture.md` and `secondary-views.md`.
+- [x] US-2645: split `content-pipeline.md`, `capabilities.md`, `model-view-pattern.md`.
+- [x] US-2646: Mneme, one current story.
+- [x] US-2647: the blank board template follows the guide.
+
+## EPIC-285 — Snip tool and launcher (code review round two)
+
+Completed 2026-12-25. Roadmap item 1.12 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): NAT-4 and NAT-5 with NAT-B21 to B24, B26 and B28 to B31. The launcher sends the arguments as typed
+and its folder, main alone decides what they mean and answers; relative names on a share and `file:` addresses open, an old app gets the arguments through `persephone.exe`. One runner starts every one-shot command
+of the native helper, with a limit and an honest result; a snip that is cancelled or fails brings the windows back, a failure is shown, and the picture holds exactly the marked area. A `mneme://` link is encoded and
+decoded in one module, so every document name opens, and old links keep working. Mneme answers large searches, indexes a second save in the same second without a new index, listens only on loopback and says why it did
+not start, and ends with Persephone (proven on Windows only). Bridge unchanged, no new messages. Epic, plan review and checks by Opus 5.6; plans, code, review and documents by Sonnet 5.6. New UI tests run by name; the
+full suite has not run on this code. [Epic doc](EPIC-285.md).
+
+- [x] US-2634: the launcher sends the arguments, main resolves them.
+- [x] US-2635: one runner for the native helper; the snip always ends.
+- [x] US-2636: one form of the `mneme://` address.
+- [x] US-2637: Mneme search limits and quick saves.
+- [x] US-2638: Mneme ends with Persephone and listens only on loopback.
+
+## EPIC-284 — Scripts and automation (code review round two)
+
+Completed 2026-12-25. Roadmap item 1.11 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): SCR2-1, SCR2-3 and AUT2-4 with SCR2-B2, B3, B5, B6, the rest of B7, and AUT2-B1 to B3 and
+B5 to B9. Scripts have the members that agents see (`highlight`, `elements`, `page.panels.explorer`), agent and board scripts are refused them on private pages, and lint compares descriptor, class and `.d.ts`.
+The Log View compares text: lines of other programs are shown, a broken line hides nothing, no old entry is written over a newer line. A script has one `console` from the start; `BigInt`, `Map` and `Set`
+survive in results; workers read proxied values. MCP Inspector follows the argument schema, and MCP off and on ends with the last wish. Keys go to the frame that was named or has the focus, app shortcuts stay
+with the page, and typing waits for a read-only field and then says so. Waits include their arming and end at their own timeout. A crash of a tested app is named at once, saved failures leave the list only when they
+passed or are gone, and tests use no Git settings of the user. Bridge unchanged, no new messages. Epic, plan review and checks by Opus 5.6; plans, code, review and documents by Sonnet 5.6. New and rewritten UI
+tests run by name; the full suite has not run on this code. [Epic doc](EPIC-284.md).
+
+- [x] US-2627: scripts get the members of the `call` tree.
+- [x] US-2628: the Log View keeps every line.
+- [x] US-2629: script console, results and workers.
+- [x] US-2630: MCP Inspector arguments, MCP server restart.
+- [x] US-2631: keys and typing reach the named element.
+- [x] US-2632: waits end when they should.
+- [x] US-2633: test runs say what happened.
+
+## EPIC-283 — Keyboard, dropdowns, popovers (code review round two)
+
+Completed 2026-12-25. Roadmap item 1.10 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): UI2-1 and UI2-2 with UI2-B1 to B4 and B6 to B19. One stack knows every open
+dialog, menu, popover and the Menu Bar (`focus-restore.ts`): closing gives the caret back to where the user was typing, one Escape closes the innermost surface, and a held key stops with what it
+closed. `MenuToggle` makes a second click close a menu. `Select` and `MultiSelect` share `DropdownFieldView`: a list opens by click, typing or keys and not by focus, and the highlight is always a
+row that can be chosen; `Autocomplete` is deleted. Long dialogs scroll between a fixed title and fixed buttons, a dialog whose view fails is reported and removed, Cancel works during a rename.
+Checkboxes work with the keyboard, buttons show a focus ring, pasted text can be undone. The newest error is always drawn, fitted images and the Markdown minimap follow their page, Open Tabs marks the
+active page at once. Bridge 1.91.0 (disabled select options). Two messages in every pack. Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New
+and rewritten UI tests run by name; the full suite has not run on this code. [Epic doc](EPIC-283.md).
+
+- [x] US-2621: popovers, menus and the Menu Bar share one owner of open surfaces.
+- [x] US-2622: one dropdown field; `Autocomplete` is deleted.
+- [x] US-2623: dialogs stay usable: size, focus, failure, Cancel.
+- [x] US-2624: checkbox, buttons and text fields with the keyboard.
+- [x] US-2625: toasts, images and the Markdown minimap.
+- [x] US-2626: the lists of the Menu Bar stay current.
+
+## EPIC-282 — Catalogs (code review round two)
+
+Completed 2026-12-25. Roadmap item 1.9 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): CAT2-2 and CAT2-4 with CAT2-B1 to B5, B7 to B9, B11 to B16 and the board
+side of CAT2-B10. Main owns the list of registered toolsets (`ToolsetTrustService`), checks it in the message that starts a tool, and unregistering stops running tools in every window. The
+files of a catalog item change in one place (`CatalogCheckoutService.materialize`): download and dry run first, then a short offline step that is taken back file by file. Downloads end after
+180 s without data instead of a total time, can be cancelled, and leave no Git process; a lock file is removed only when it is provably left over. A release shows the tracked changes it
+sends and keeps executable marks; Push and Release link the right commit, on every branch and from a disabled repository. Git follows junctions inside an item, so the app refuses them; an
+item behind a linked folder or mapped drive works, and an item that moved in its repository gets updates. Uninstall of a board that was published in place keeps the folder, and interrupted
+installs, switches and version swaps are repaired. A bad repository entry costs only itself. 31 messages in every pack; the bridge did not change. Epic, plan review and checks by
+Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and rewritten UI tests run by name; the full suite has not run on this code. [Epic doc](EPIC-282.md).
+
+- [x] US-2614: main owns the list of registered toolsets.
+- [x] US-2615: a catalog checkout prepares, then applies.
+- [x] US-2616: a release shows what it sends and keeps the executable mark.
+- [x] US-2617: push and release end in one consistent state.
+- [x] US-2618: items behind links, and items moved in their repository.
+- [x] US-2619: board uninstall keeps an author's folder; interrupted board installs.
+- [x] US-2620: a bad repository entry costs only itself.
+
+## EPIC-281 — REST Client and Excalidraw (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.8 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): the views of BRD-2, BRD-3, BRD-4 and BRD-6 with BRD-B6 to B8 and B10 to B15,
+and what EPIC-272 left. `src/shared/http-command/` is the one reader and writer of cURL (bash, cmd, PowerShell) and fetch commands for the app and, bundled and checked in `npm run lint`, for
+the board; what a command cannot carry is refused with a reason, and a link that needs a local file sends nothing. The REST Client builds its views once and changes them in place, and every edit
+carries the id of its request. A response is text or binary by its type or bytes, and each can be saved as received. The Excalidraw board is split into modules with texts in 18 languages; a drawing
+that cannot be read is shown with its reason and never written, one that was only opened stays unmodified, and the background counts as a change. One new app message in every pack; the bridge did not
+change. Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and rewritten UI tests run by name, all passed; the full suite has not run on
+this code. [Epic doc](EPIC-281.md).
+
+- [x] US-2609: cURL and fetch commands have one owner.
+- [x] US-2610: REST Client views update in place.
+- [x] US-2611: responses are text or binary by what they are.
+- [x] US-2612: the Excalidraw board in modules.
+- [x] US-2613: a drawing changes only when the user changes it.
+
+## EPIC-280 — Terminal, capture, file watching (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.7 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): PLAT2-1 with PLAT2-B1, B2 and B4 to B9, MAIN2-1 and MAIN2-2 with MAIN2-B1, B2 and
+B7 to B10, and BRD-B16 to B20. One class decides whether a pty runs (`PtyFlow`), and output never ends a shell. Shell integration leaves prompt, `$?`, exit codes, Enter key, history and execution
+policy alone. The Terminal board writes through one queue, and a resumed screen ends with the last prompt marker. Window sizes and check times live in `AppStateStore` (`appState.json`, imported
+once from the untouched `config.json`); `electron-store` is gone. The path-watch service brings lost watches back by itself (`PathWatchRecovery`, `probePath`: deleted is not unreachable), without a
+check on a window's or main's thread. A crashed window loads again when it is shown, a lost microphone is reported and the recording kept, grants belong to the root a board was opened by, and a
+slow service stop holds up nobody else. Three new messages in every pack; bridge 1.90.0. Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and
+rewritten UI tests run one by one, all passed; the full suite has not run on this code. [Epic doc](EPIC-280.md).
+
+- [x] US-2601: one place that decides whether the pty may run.
+- [x] US-2602: shell integration leaves the user's shell alone.
+- [x] US-2603: Terminal board: links, order of the exit message, `run` after a resume.
+- [x] US-2604: window sizes and check times move to the durable store.
+- [x] US-2605: the path-watch service owns recovery.
+- [x] US-2606: crashed windows, browser registration, sidecar input; small items of main.
+- [x] US-2607: a lost microphone is reported.
+- [x] US-2608: board access and service leases; small items of the board platform.
+
+## EPIC-279 — Board editor (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.6 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): BED-2, BED-3 and PLAT2-2 with BED-B2 to B5, B8 to B13, PLAT2-B3 and
+BRD-B21, three findings of EPIC-271 and one of EPIC-278. `BoardContentFile` owns the path of a board page, and running frames learn of a move; the toolbar's values live in
+`BoardFrameChrome`; what a board says while it loads waits for the connection, and a value that cannot be copied fails its own call. Several views of one board
+share their edits by lines (`BoardContentFrames`, `merge-lines.ts`). A path on another computer is refused by its spelling before anything is contacted
+(`namesAnotherComputer`, `mayContact`), a proxy that a board names is checked like a target, and an installed board gets routed content only after a question. A link of a
+board finds a tab that shows it (`BoardCapabilityDispatcher`). Pages without a board keep the editor switch; a disabled bundled board offers Enable. Seven new messages in every pack;
+bridge 1.83.0 to 1.89.0. Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and rewritten UI tests run one by one, all
+passed; the full suite has not run on this code. [Epic doc](EPIC-279.md).
+
+- [x] US-2592: one owner of a board page's document path.
+- [x] US-2593: the toolbar's values live in `BoardFrameChrome`.
+- [x] US-2594: what a board says while it loads is kept; shim fixes.
+- [x] US-2595: frames of one board see each other's edits.
+- [x] US-2596: no contact with another computer before the scope check.
+- [x] US-2597: the page of a link handler is looked up.
+- [x] US-2598: board pages that cannot show their board; bundled boards in Board properties.
+- [x] US-2599: own content provider, proxy address, boards on routed pages.
+- [x] US-2600: small items of the board area.
+
+## EPIC-278 — Private pages and guests (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.5 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): BRW2-1 to BRW2-3 with BRW2-B4, B5 and B7 to B9, CORE2-5, SCR2-4
+with SCR2-B4, decision D5, and what EPIC-271 left. What is taken out of a page carries one record, `SourceSession` (privacy and route), through every opener, the
+page and its descriptor; routed content loads nothing directly (`mayLoadDirectly`), its links open on the same route, and a source that was opened through a
+session is never fetched without one. `documentLeft` ends the state of a document; a crashed page says so. The end of a private session is announced once and
+ends its downloads and handles; the user is asked before. Tor refuses protected media and notifications, Incognito asks (`web-permission-rules.ts` and a
+permissions policy header). A missing profile, unread settings and a Tor that is not ready have no route. Dialogs, menus and notifications of a user's private
+page are neutral for agents (`agent-visibility.ts`). Fourteen new messages and one changed in every pack; no bridge change. Epic, plan review and checks by Opus 5.6; plans, code,
+review, documents and translations by Sonnet 5.6. New and rewritten UI tests run one by one, all passed; the full suite has not run on this code.
+[Epic doc](EPIC-278.md).
+
+- [x] US-2585: "session only" is applied where a page's editor is created.
+- [x] US-2586: one record for what a page inherits: privacy and route.
+- [x] US-2587: one "document left" signal per tab; crashed pages; the find bar.
+- [x] US-2588: the end of a private session ends its downloads and handles.
+- [x] US-2589: protected media and notifications in private pages.
+- [x] US-2590: a missing profile and a missing Tor load nothing.
+- [x] US-2591: dialogs and notifications know the page that raised them.
+
+## EPIC-277 — Trees, links and Git views (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.4 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): EDT2-2 to EDT2-4 with EDT2-B3 to B12, and MAIN2-B3 to
+B5. Delete, copy, cut and drag take only rows that are rendered, and the delete question names them; `TreeProviderViewModel` projects and publishes in
+one place. A link to a folder is a folder with a mark (`isLink`), and deleting it never touches its target. A drop has one target path. In a link tree
+only a category is a directory, in one normal form. Search rows stay outside reactive state, and an exclude name means whole folder names. The Git Diff
+follows the repository (`GitRepoWatch`, `GitRepoInfo.commonDir`). Working-copy Git keeps five named connection variables of the user's environment
+(`connection-environment.ts`), drops values that could start a file of the repository, and has a fixed output format. Folder view modes use
+`WatchedDataFile` under a window lock. One new message in every pack; no bridge change. Epic, plan review and checks by Opus 5.6; plans, code, review and
+documents by Sonnet 5.6. New and rewritten UI tests run one by one, all passed; the full suite has not run on this code. [Epic doc](EPIC-277.md).
+
+- [x] US-2577: one projection of the tree; actions take only the rows that are shown.
+- [x] US-2578: links to folders are shown as folders.
+- [x] US-2579: one kind of target path for a drop.
+- [x] US-2580: link collections: directories, categories, order, drag.
+- [x] US-2581: file search: collapse results, exact exclusions.
+- [x] US-2582: the Git Diff follows the repository.
+- [x] US-2583: Git runs with the user's connection programs and a fixed output format.
+- [x] US-2584: folder view modes are shared between windows.
+
+## EPIC-276 — Grid keeps the text nobody touched (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.3 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): EDC2-1 with EDC2-B2, B3, B5, B6 and B7, and
+EDC2-2 with EDC2-B8, EDC2-B4 and EDC2-B9. The Grid writes from the source text of the file: `serialize` reads the piece of each row again and keeps it
+only when it gives the values of the live row (`source-text.ts`, `json-source.ts`, `csv-source.ts`), so one cell edit changes one place and nobody has to
+report which rows were touched. One decision about the CSV delimiter (`csv-delimiter.ts`), shown on the toolbar; a chosen one is kept. Columns come from
+every row, up to 1,000. `replaceMainEditor` and `installLoadedEditor` own "install the new editor after a wait". A web image uses its cached copy after a
+restart; Markdown search keeps the current match. One new message in every pack; no bridge change. Epic, plan review and checks by Opus 5.6; plans, code,
+review, documents and translations by Sonnet 5.6. New and rewritten UI tests run one by one, all passed; the full suite has not run on this code.
+[Epic doc](EPIC-276.md).
+
+- [x] US-2571: JSON and JSONL rows are written from their source text.
+- [x] US-2572: CSV rows are written from their source text; one decision about the delimiter.
+- [x] US-2573: columns of every row; a fast test for exact numbers.
+- [x] US-2574: one owner for "install the new editor after a wait".
+- [x] US-2575: a remote image page uses its cached copy after a restart.
+- [x] US-2576: Markdown search keeps the current match.
+
+## EPIC-275 — Documents and archives (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.2 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): CORE2-B2, B4, B6 to B9 and NAV2-B3, with
+CORE2-2, CORE2-3 and the rest of CORE2-4. `archiveService.rewrite` is the only writer of an archive: one at a time per archive and across windows, a
+complete new file renamed over the old one, or a refusal with the reason. An archive entry is a source (`ArchiveEntryProvider`) with the stored form
+of the released versions. `SourceSync.loadError` says that a document was never read: every text editor and content board shows the reason and Retry,
+and nothing is saved, drafted or read by a script as empty. `findArchiveSeparator` decides about `!` in names by looking at what exists. `file://`
+links to a share open on a click only. Drafts wait at most 10 seconds; a remembered legacy encoding gives way to UTF-8. Thirteen new messages in
+every pack; no bridge change. Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and
+rewritten UI tests run one by one, all passed; the full suite has not run on this code. [Epic doc](EPIC-275.md).
+
+- [x] US-2565: an archive entry is a source with one writer per archive.
+- [x] US-2566: one rule for `!` in names.
+- [x] US-2567: a failed load is a state of the document.
+- [x] US-2568: `file://` links to a network share.
+- [x] US-2569: drafts of text that never pauses; strict UTF-8 before a remembered codec.
+- [x] US-2570: large files in a TypeScript project; options of a pasted cURL command.
+
+## EPIC-274 — Mneme indexes in the background (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.1 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): NAT-B7 to B17 and NAT-B20, with NAT-3. Each
+root has at most one indexing worker (`IndexJob`), which everything else only asks: it scans, so text search is current, and embeds in batches of 8
+chunks between requests. A file operation is reported as done, with an index problem named beside it; a pass with problems repeats itself. Walks
+start at the asked folder and skip what they cannot read; the watcher no longer walks the root. The model is checked once, loaded when it is there and
+downloaded with limits (`ModelStore`, `LazyEmbedder`). Persephone has no 60 s limit for a reindex, checks a Mneme document with the new tool `stat`
+before a save, and shows the reasons of failures. One new message in every pack; existing indexes stay valid. Epic, plan review and checks by Opus 5.6;
+plans, code, review, documents and translations by Sonnet 5.6. New and rewritten UI tests run one by one, all passed; the full suite has not run on this
+code. [Epic doc](EPIC-274.md).
+
+- [x] US-2561: walks that start where they are asked and skip what they cannot read.
+- [x] US-2562: one indexing worker per root.
+- [x] US-2563: the model is checked once, loaded when it is there, downloaded with limits.
+- [x] US-2564: reindex limit, status, `stat` and reasons in Persephone.
+
+## EPIC-273 — Mneme keeps documents safe (code review round two)
+
+Completed 2026-12-24. Roadmap item 0.4 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): NAT-B1 to B6, B18, B19, B25 and B27, with
+NAT-1 and NAT-2; NAT-B8, B10 and B15 in part. `Roots` is the only owner of the root list, the indexes, the watchers and `[[roots]]` in `mneme.toml`: a bad
+root has a state and a reason, and comes back by itself; a damaged index is moved aside and rebuilt. `DocumentStore` is the only owner of file changes:
+one edit lock per root, `replace_file` (temporary file and rename), addresses that cannot name a whole root or leave it, UTF-8 only for `edit`, line
+endings kept. The Mneme tree deletes to the Recycle Bin; the tools delete permanently and refuse a whole root. Three new messages in every pack. Epic,
+plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and rewritten UI tests run one by one, all
+passed; the full suite has not run on this code. [Epic doc](EPIC-273.md).
+
+- [x] US-2558: one root registry with a state per root.
+- [x] US-2559: one safe owner of file changes.
+- [x] US-2560: the Mneme tree deletes to the Recycle Bin; root state in the UI.
+
+## EPIC-272 — Bundled boards keep what the user typed (code review round two)
+
+Completed 2026-12-24. Roadmap item 0.3 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): BRD-B1 to BRD-B5, BRD-B9 and BRD-B22, with
+BRD-1 and the document half of BRD-2. The host asks a content board for its last edits (`persephone.host.onFlush`, `RemoteEdits`, at most 2 seconds)
+before a save, close, reload, switch or move; `CollectionDocument` is the one owner of a REST collection, and the Requests panel only draws and sends
+commands; `library-store.js` merges the shared Excalidraw library and writes it with the conditional `writeFile`; libraries install through
+`persephone.fetch` with `network: "internet"`; a copied `cmd` command is quoted for curl and for `cmd.exe`. Bridge `1.81.0` and `1.82.0`; five new
+messages in every pack of the REST Client. Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6.
+New and rewritten UI tests run one by one, all passed; the full suite has not run on this code. [Epic doc](EPIC-272.md).
+
+- [x] US-2554: content boards hand over their last edits.
+- [x] US-2555: REST Client, one owner of the document.
+- [x] US-2556: the Excalidraw library is shared, not overwritten.
+- [x] US-2557: "Copy as cURL (cmd)" is safe to paste.
+
+## EPIC-271 — Private pages stay private (code review round two)
+
+Completed 2026-12-24. Roadmap item 0.2 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): BRW2-B1, BRW2-B2, BRW2-B3, BRW2-B6,
+BRW2-B10, BED-B1, BED-B6 and AUT2-B4. DNS prefetch is off for every renderer, and a preload opts each document of a browser session out;
+`content.open()` carries the board's network policy and the page's session, and refuses a pipe without a policy; `private-copy.ts` keeps copies from
+private pages out of clipboard histories; Incognito pages take links of their own owner only; `emptySession` serves the end of a private session and
+"clear data", which also removes the search history; a frame enters Cinema mode only with a notice through main; `tests/helpers/clipboard.mjs` keeps
+the user's clipboard. Bridge `1.80.0`; no new messages. Epic, plan review and checks by Opus 5.6; plans, code, review and documents by Sonnet 5.6.
+New UI tests run one by one, all passed; the full suite has not run on this code. [Epic doc](EPIC-271.md).
+
+- [x] US-2547: pages cannot start name lookups outside their proxy.
+- [x] US-2548: `content.open()` follows the rules of the board.
+- [x] US-2549: copies from private pages are not recorded.
+- [x] US-2550: an Incognito link opens only in a page of the same owner.
+- [x] US-2551: clearing a browser profile clears everything it kept.
+- [x] US-2552: Cinema mode starts only by the user's click.
+- [x] US-2553: tests keep the user's clipboard private and whole.
+
+## EPIC-270 — Files are not lost (code review round two)
+
+Completed 2026-12-24. Roadmap item 0.1 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): EDT2-B1, EDT2-B2, CORE2-B1, CORE2-B3,
+CORE2-B5, EDC2-B1, NAV2-B1, NAV2-B2, CAT2-B6, CAT2-B10, SCR2-B1, MAIN2-B6, with EDT2-1, CORE2-1 and SCR2-2. `fs.removeDir` never follows a junction,
+and a lint rule forbids recursive `rmSync`; `copy-files.ts` plans a copy or move before it runs; `TextFileIOModel.setSource` is the one writer of a
+document's source; text that was not decoded exactly asks before a save; board settings are a `WatchedDataFile`; an install record knows whether
+its folder was published in place; a failed recording is kept. No bridge change; 19 new or changed messages in every pack.
+Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and rewritten UI tests run one by one, all
+passed; the full suite has not run on this code. [Epic doc](EPIC-270.md).
+
+- [x] US-2538: permanent delete keeps what junctions point to.
+- [x] US-2539: one owner for local copy and move.
+- [x] US-2540: one place that changes the source of a text document.
+- [x] US-2541: text that was not decoded exactly asks before a save.
+- [x] US-2542: a column changed to "number" keeps every value.
+- [x] US-2543: unread board settings and variables are not empty.
+- [x] US-2544: board and catalog item folders are kept until they may go.
+- [x] US-2545: the library script of the panel gets one owner.
+- [x] US-2546: a recording survives a failed last step.
+
+## EPIC-269 — Editor bugs the roadmap missed
+
+Completed 2026-12-23. Nine bugs of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) that no epic had picked up (EDC-B6, B7, B10,
+B15 to B17, EDT-B16, B20, B21). An image that cannot be read opens and never stops a session save; Compare mode writes disk changes through the
+diff host, so only an edit of the user marks a file as modified; a board's page state follows the live editor id. Letter shortcuts and heading
+anchors work for non-Latin scripts through `src/shared/shortcut-keys.ts` and a Unicode slug with a fallback to the old ones. Board text settings
+keep what is typed, and failed profile actions and path fields show a message. No bridge change, no new translated text.
+Epic, plan review and checks by Opus 5.6; plans, code, review and documents by Sonnet 5.6. 29 new UI tests, run one by one, all passed; the full
+suite has not run on this code. [Epic doc](EPIC-269.md).
+
+- [x] US-2531: images that cannot be read, or appear later.
+- [x] US-2532: Compare mode sync and board page state.
+- [x] US-2533: shortcuts and heading anchors for non-Latin scripts.
+- [x] US-2534: settings fields, silent failures and the variables page.
+
+## EPIC-268 — Folder moves
+
+Completed 2026-12-23. Phase 4 and the last epic of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (BRW-8, CORE-10, MAIN-3, CAT-5).
+`editors/browser/`, `renderer/api/` and `src/main/` have one folder per subsystem; 253 files moved with their names, and the production build stayed the
+same except for comments that name paths. The repositories of every catalog kind now belong to `CatalogSourceService` in `src/main/catalog/`;
+`BoardCatalogResults` in `src/main/board-catalog/` has the board half, and import zones keep the order Git, catalogs, boards. Names on disk are
+unchanged. No bridge change, no new translated text, no behavior change for the user.
+Planned and implemented by Opus 5.6 with a script; reviewed by Sonnet 5.6. Two existing UI tests ran on the production build, both passed; the full suite
+has not run on this code. [Epic doc](EPIC-268.md).
+
+- [x] US-2527: subfolders in `editors/browser/`.
+- [x] US-2528: subfolders in `renderer/api/`.
+- [x] US-2529: the root of `src/main/` grouped by subsystem.
+- [x] US-2530: neutral catalog code in neutral places, `CatalogService` split.
+
+## EPIC-267 — Documents for agents, import cycles and board trust
+
+Completed 2026-12-23. Phase 3 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (NAV-1 to 3, NAV-5, NAV-6, UI-3, PLAT-11, AUT-9,
+EDC-5 guide half, CORE-4). `key-files.md` is a router over 23 area pages, `overview.md` went from 116 to 19 KB with its subsystems on their own pages,
+the standards no longer teach React, and `how-to-add.md` has a checked recipe for the common requests. `agents-common.md` holds guardrails 13-17 and
+the user's new UI test rule. The source has no runtime import cycle; lint checks that, and the documents. A board trust record belongs to the board
+(`author` and `name`) and not only to its folder: a rename grants nothing, and another board at the path is asked about. No bridge change, no new
+translated text.
+Planned and implemented by Sonnet 5.6; plans and the code diff reviewed by Opus 5.6. Only the new and rewritten UI tests were run (user's rule): all
+passed, on the production build; the full suite has not run on this code. [Epic doc](EPIC-267.md).
+
+- [x] US-2509: board trust follows the board.
+- [x] US-2520: no import cycles, checked in lint.
+- [x] US-2521: key files by area, with a document check in lint.
+- [x] US-2522: standards without React, and a dialog how-to.
+- [x] US-2523: "Add X" recipes and a correct editor guide.
+- [x] US-2524: a short overview, a boards page, the capability call path.
+- [x] US-2525: agents-common trimmed, guardrails 13-17.
+- [x] US-2526: one document per question about UI tests.
+
+## EPIC-266 — Automation sessions and actions
+
+Completed 2026-12-23. Roadmap item 2.7 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (AUT-1, AUT-5 and AUT-B5 to B19).
+`ChildSessions` (`src/main/cdp/cdp-child-sessions.ts`) owns every attached frame session, so a snapshot no longer silences response waits and board
+events. `actOn` (`action-pipeline.ts`) gives click, hover, check and element screenshots one wait; drags press where the source is after the page
+scrolled. One key parser refuses unknown names, and held modifiers reach the mouse. A one-time delayed route no longer reaches the real server,
+`waitForURL` applies `waitUntil`, and snapshots say that they show values (`values: false` hides them). Run reports keep their own words, and a second
+`npm start` or a production build cannot destroy the running development build. No bridge change, no new translated text.
+Planned and implemented by Sonnet 5.6; plans and the code diff reviewed by Opus 5.6. Only the new UI tests and three existing ones were run (user's
+rule): all passed, 48 on the production build too; the full suite has not run on this code. [Epic doc](EPIC-266.md).
+
+- [x] US-2514: one owner for attached frame sessions.
+- [x] US-2515: one action pipeline: wait, act, confirm.
+- [x] US-2516: keys: clear errors, and held keys that reach the mouse.
+- [x] US-2517: delayed routes, URL waits and field values in snapshots.
+- [x] US-2518: run reports that stay correct and complete.
+- [x] US-2519: one guard for the running development build.
+
+## EPIC-265 — Working-copy Git
+
+Completed 2026-12-23. Roadmap item 2.6 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (MAIN-2, EDT-4, MAIN-B2 to B4, EDT-B11
+and B12). `runWorkingCopy` (`src/main/git/git-runner.ts`) decides what a Git failure is, so a quiet hook or a pull conflict is no longer reported as
+done. Status, history and commit files are read from NUL lists, and a failed read says so. Paths are literal, and a guard stops Reset from
+destroying files that were not selected (`[ab].txt`, a folder or a junction at a file's place; found in this epic). `GitRepoModel` is the base of the
+three Git models: loaded history stays when a file is saved. No bridge change; two new messages in 17 languages.
+Planned and implemented by Sonnet 5.6; plans and the code diff reviewed by Opus 5.6. Only the new UI tests were run (user's rule): all passed, 15
+of 16 on the production build too; the full suite has not run on this code. [Epic doc](EPIC-265.md).
+
+- [x] US-2511: one runner for working-copy Git, and changes that hit only the named files.
+- [x] US-2512: status, history and commit files from NUL lists.
+- [x] US-2513: one base for the three Git models.
+
+## EPIC-264 — Services and board platform
+
+Completed 2026-12-23. Second half of roadmap item 2.5 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (PLAT-1, PLAT-2 and 21
+bugs). `ModuleServiceProcess.scope` (on the new `ResourceScope`) holds what belongs to a board service process, and one end releases it whatever
+ended the process. `CapabilityInvocation` is the one guard around a capability call; no check got weaker. A window reload ends its old board frames
+and keeps busy boards and resumable sessions. A permission change keeps the remembered paths that its dialog showed. The clipboard history no
+longer stores content marked "do not store". The Tor port setting takes effect, a search skips and counts what it cannot read, and cut-off
+responses, dropped video requests and the last output of a shell are handled. No bridge change; two new messages in 17 languages.
+Planned and implemented by Sonnet 5.6; plans and the code diff reviewed by Opus 5.6. Only the new and rewritten UI tests were run (user's rule):
+all passed, on the production build too; the full suite has not run on this code. [Epic doc](EPIC-264.md).
+
+- [x] US-2501: one owner for the end of a service process.
+- [x] US-2502: `CapabilityInvocation`, one guard for every capability call.
+- [x] US-2503: a window reload ends its old board frames.
+- [x] US-2504: board files, storage, log, terminal output and provider calls.
+- [x] US-2505: a permission change keeps what the user accepted.
+- [x] US-2506: clipboard history stores only what it was told about.
+- [x] US-2507: video server lifetime and cut-off responses.
+- [x] US-2508: search over unreadable files, `.asar` changes, Tor port.
+- [x] US-2510: board variables with names that every object has (found and fixed in this epic).
+
+## EPIC-263 — App lifecycle and page moves
+
+Completed 2026-12-23. First half of roadmap item 2.5 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (MAIN-1, MAIN-6, CORE-8).
+`AppLifecycle` (`src/main/app-lifecycle.ts`) owns start, quit and the one disposal run: a launch before the window list is read is held, a cancelled
+quit leaves a working app, each disposer runs once and is awaited. `WindowReadiness` and `WindowClose` own the wait for a window and its close
+handshake, so no wait is endless and a window that still saves is not destroyed. `PageTransfer` and `page-move.ts` move a page between windows with
+exactly one owner at every moment, also over a crash. `PageLeave` lets the newest navigation of a page win. No bridge change, no new messages.
+Planned and implemented by Sonnet 5.6; plans and the code diff reviewed by Opus 5.6. Only the new and rewritten UI tests were run (user's rule):
+all passed; the full suite has not run on this code. [Epic doc](EPIC-263.md).
+
+- [x] US-2495: `AppLifecycle`: startup gate, quit state, one disposal.
+- [x] US-2496: waiting for a window, and closing one that still saves.
+- [x] US-2497: `PageTransfer`: a page move that finishes or changes nothing.
+- [x] US-2498: the newest navigation of a page wins.
+- [x] US-2499: reload, named-profile launch and update check.
+- [x] US-2500: file errors, library folder, and three dialog faults.
+
+## EPIC-262 — Dialogs and focus
+
+Completed 2026-12-23. Roadmap item 2.4 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (UI-1, UI-2, UI-4 and every open UI-B
+bug). A disposed `VanillaView` leaves its parent's list by itself, so closed tabs leave the memory. `captureFocus` (`uikit/shared/focus-restore.ts`)
+is the one owner of overlay focus: dialogs and menus capture and release, callers keep no copy. `DialogFrameView` owns the scaffolding, footer,
+first focus, Escape and Enter of 17 dialogs and never picks an affirmative button by itself; the publish dialog keeps its own. `showDialog` settles
+a dialog once and disposes its model. A tab drag between windows is one record in main, named by a random id. No bridge change, no new messages.
+Planned and implemented by Sonnet 5.6; plans and the code diff reviewed by Opus 5.6. Only the 21 new UI tests and a few tests of the rewritten
+dialogs were run (user's rule): all passed; the full suite has not run on this code. [Epic doc](EPIC-262.md).
+
+- [x] US-2488: a disposed child leaves its parent by itself.
+- [x] US-2489: one owner for overlay focus.
+- [x] US-2490: `DialogFrameView`, the dialog lifecycle, and the question dialogs.
+- [x] US-2491: the form and editor dialogs on the frame.
+- [x] US-2492: tab strip: overlapping windows, scroll button, sessions button.
+- [x] US-2493: tooltips, tags, dropdowns, row icons, toasts.
+
+## EPIC-261 — Script runs
+
+Completed 2026-12-23. Roadmap item 2.3 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (SCR-1, SCR-2, SCR-3 and every open
+SCR-B bug). `ui` is a property of the script's own context (`script-ui.ts`), so scripts can overlap and outlive their call. One compiler
+(`src/shared/script-compiler.ts`, parser `acorn`, now a declared dependency) decides what a script returns in the renderer and in main; 189 script
+runs were compared before and after. `PendingCallRegistry` keeps the result of every forwarded call that was slow or stopped at a dialog;
+`script.result(runId)` reads it, more than once, for five minutes. Expired MCP sessions get 404, the MCP Inspector keeps a connection through a
+warning, and workers end with their window. No bridge change, no new messages. Planned and implemented by Sonnet 5.6; plans and the code diff
+reviewed by Opus 5.6. Only the 21 new UI tests were run (user's rule): all passed; the full suite has not run on this code.
+[Epic doc](EPIC-261.md).
+
+- [x] US-2483: `ui` belongs to the script's context.
+- [x] US-2484: one script compiler.
+- [x] US-2485: one registry for calls that outlive their request.
+- [x] US-2486: MCP server and MCP Inspector bugs.
+- [x] US-2487: small script-run bugs.
+
+## EPIC-260 — Private browsing and guests
+
+Completed 2026-12-23. Roadmap item 2.2 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (BRW-1, BRW-2, BRW-3, BRW-5, BRW-7,
+every open BRW-B bug except B8, which does not exist on Electron 44.9.3). Main registers a guest once, when its `<webview>` attaches and before
+its first request (`guest-registration.ts`; the identity travels in `webpreferences`). `private-session.ts` opens and ends Tor and Incognito
+sessions with their page, window or renderer. `state.route` decides in the renderer what may load, and `will-attach-webview` refuses a browser
+partition without a route; a session whose proxy cannot be applied sits on a dead proxy. The network log has two readers, `forHost` and
+`forAgent`. `browser-partition.ts` owns partition strings and the permission-file key; strings and files are unchanged. No bridge change; 3 new
+messages in all 17 packs. Planned and implemented by Sonnet 5.6; plans and the whole code diff reviewed by Opus 5.6. Only the new and changed UI
+tests were run (user's rule): all passed; the full suite has not run on this code. [Epic doc](EPIC-260.md).
+
+- [x] US-2477: a network log that knows its page.
+- [x] US-2478: a guest is registered once, when it attaches.
+- [x] US-2479: main owns the life of a private session.
+- [x] US-2480: one fail-closed route state.
+- [x] US-2481: one module for browser partitions and profile keys.
+- [x] US-2482: popups that close, and small browser bugs.
+
+## EPIC-259 — Catalog items
+
+Completed 2026-12-23. Roadmap item 2.1 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (CAT-1, CAT-2, CAT-7 with NAV-4,
+every open CAT-B bug) and CORE-B18. Main owns the install record of toolsets and site extensions (`CatalogInstallStore`, the same two files as
+before, so nothing is migrated) and changes files and record in one lock (`CatalogInstallService`: install, update, revert, uninstall, detach).
+The renderer has one `CatalogItemLifecycle` with a small policy per kind. Boards keep their own flow; their record knows the catalog path, and
+files and record change as one step. No bridge change; 3 new and 2 removed messages in all 17 packs. Planned and implemented by Sonnet 5.6; plans and
+the main-process and data-loss diffs reviewed by Opus 5.6. Only the 22 new UI tests were run (user's rule): all passed; the full suite has not
+run on this code. [Epic doc](EPIC-259.md).
+
+- [x] US-2472: main owns the install record and its transactions.
+- [x] US-2473: one lifecycle class for toolsets and site extensions.
+- [x] US-2474: the Release dialog releases, and a retry finds its own tag.
+- [x] US-2475: board installs survive failures and a changed catalog.
+- [x] US-2476: pasting an item onto itself through two trees never deletes it.
+
+## EPIC-258 — Tree and link operations act on the right item
+
+Completed 2026-12-23. Roadmap item 1.4 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (EDT-2, EDT-3, EDT-6).
+`provider.list()` returns real items only and throws when it cannot read; the folder page owns its `..` row (`parentRowFor`).
+Link collections have their own operations by item (`TreeLinkCapability`, `policy.canDeleteItem`), with the data rules in
+`LinkCollection` and the questions in `LinkEditor`. `LatestRequest` is the one "latest request wins" helper. Failed listings and
+searches say so and can be retried. No bridge change; 3 new messages in all 17 packs. Planned and implemented by Sonnet 5.6; plans
+and the whole diff reviewed by Opus 5.6. Only the 25 new and rewritten UI tests were run (user's rule): all passed; the full suite
+has not run on this code. [Epic doc](EPIC-258.md).
+
+- [x] US-2469: folder pages own their parent row; a late listing or Git revision never replaces a newer one.
+- [x] US-2470: link actions change the chosen link; categories offer only what works; imports lose nothing.
+- [x] US-2471: trees, folder pages and file search say when they failed; pasting in place says the items are there.
+
+## EPIC-257 — Durable files
+
+Completed 2026-12-22. Roadmap item 1.2 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md).
+`src/shared/node/durable-file.ts` is the one atomic writer for main and renderer, with one rule for data files: missing gives
+defaults, unreadable is kept as `<name>.<time>.bad` (newest 3) and reported once, locked is never overwritten. `JsonFileStore`,
+board storage, the session file, drafts and the other data files use it; `WatchedDataFile` (settings, menu folders) merges
+changes that are not saved yet with what other windows and programs wrote; `LockedList` guards the trust lists. A user's
+document is still written in place, after its draft is on disk. During an editor switch the page keeps its document, and a file
+whose editor cannot load it opens in the Text editor. No bridge change; 18 new messages in all 17 packs. Planned and
+implemented by Sonnet 5.6; plans and the whole diff reviewed by Opus 5.6. Only the 18 new UI tests and the 5 "Failed switch"
+tests were run (user's rule): all passed; the full suite has not run on this code. [Epic doc](EPIC-257.md).
+
+- [x] US-2465: one atomic writer; main's stores keep what they cannot read, and board storage survives a crash.
+- [x] US-2466: settings, side menu, open tabs and the renderer's other data files are durable; no lost setting change.
+- [x] US-2467: Ctrl+S, the close question and the session work during an editor switch; a failed load opens as text.
+
+## EPIC-256 — Grid write-back and editor switch that never lose data
+
+Completed 2026-12-22. Roadmap item 1.3 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md). `transferHostInto`
+is the one owner of moving a document between editors: it finishes or gives the document back, and the new editor loads it once.
+Each grid format returns a `GridDocument` that knows how to write its own text back (duplicate and empty headers, extra fields,
+line breaks, the JSON root shape, plain values, numbers a double cannot hold), and one `canWrite` gate refuses changes while the
+text could not be read. No bridge change; one new message in all 17 packs. Planned and implemented by Sonnet 5.6; plans and the
+whole diff reviewed by Opus 5.6. Only the 22 new UI tests were run (user's rule): all passed; the full suite has not run on this
+code. [Epic doc](EPIC-256.md).
+
+- [x] US-2462: a failed editor switch gives the document back; one switch loads it once.
+- [x] US-2463: a cell edit changes that cell only; the Grid never writes over text it could not read.
+- [x] US-2464: rows survive Compare mode; a waiting write never replaces newer text.
+
+## EPIC-255 — Text document core: drafts, save and encryption that never lose text
+
+Completed 2026-12-22. Roadmap item 1.1 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) with CORE-B10
+(decision D4) added. Three owners replace the cloned draft pipe, the unchecked async flows and the disk re-reads:
+`EditorDraftStore` (UTF-8 drafts, atomic, encrypted or not at all, old drafts migrate), `document-state.ts` with
+`TextFileEncryptionModel.transition` (lock, unlock and password changes work in memory; only a save writes), and `SourceSync`
+(one queue per document, baseline and stamp, the question when the file changed on disk). Cache files moved from `fs.ts` to
+`editor-cache.ts`. No bridge change; 25 new messages in all 17 packs. Planned and implemented by Sonnet 5.6; plans and the
+whole diff reviewed line by line by Opus 5.6. UI tests, full suite stopped by the user's decision after 103 modules: 793
+passed, 0 failed, 5 skipped; three small fixes and one new test came after it and were not run.
+[Epic doc](EPIC-255.md).
+
+- [x] US-2458: unsaved text survives restart, move and Duplicate for every encoding, archive entries and encrypted files.
+- [x] US-2459: lock, unlock, Change Password and Make Unencrypted keep the text and write nothing before a save.
+- [x] US-2460: a save or reload never replaces newer text; saving over a changed file asks; lossy encodings ask for UTF-8.
+
+## EPIC-254 — A test runner that cannot pass by mistake, and seven quick bug fixes
+
+Completed 2026-12-22. Roadmap items 0.4 and 0.6 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md),
+plus one data-loss bug from the backlog. The test runner refuses promises and wrong types in `expect`, fails a test that
+does not await a host call (`TestLifetime`), always keeps a file that cannot load, treats an empty selection as an error,
+and records unreached tests in one place (`RunPlan.markNotRun`). Path links share one codec (`content/link-payload.ts`)
+that keeps the bytes of every saved link. No bridge change and no new messages. Planned and implemented by Sonnet 5.6,
+plans and code diffs reviewed by Opus 5.6. Final gate, the whole suite with `--with git,mneme` because the runner change
+affects every area: 757 passed, 0 failed, 6 skipped. After the review edits: `tools/test-runner` and `core/smoke` 14
+passed, 0 failed. [Epic doc](EPIC-254.md).
+
+- [x] US-2450: assertions cannot pass by mistake; a host call without `await` fails the test.
+- [x] US-2451: no test disappears from a run; zero selected tests is an error; aborted runs keep their rerun list.
+- [x] US-2452: streamed text is decoded once; invalid JSON in an MCP request answers 400.
+- [x] US-2453: script errors show their name and the line of the script.
+- [x] US-2454: Git Tree, wiki, board and toolset links work for any path; saved links still open.
+- [x] US-2455: `localhost:3000` and `myserver:8080` in the URL bar are addresses.
+- [x] US-2456: a page dialog that was closed by anybody no longer blocks automation on the tab.
+- [x] US-2457: an emptied CSV keeps its header line.
+
+## EPIC-253 — Stop file loss in everyday actions, and make dialogs work from the keyboard
+
+Completed 2026-12-22. Roadmap items 0.1 and 0.3 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md),
+with UI-B2, EDT-1, EDC-1 and decision D3 added. Explorer deletes go to the Recycle Bin through one owner
+(`src/main/file-trash.ts`), with a separate question before a permanent delete. A new name in a folder has one rule
+(`resolveNewChild`), remembered Grid columns can never remove data (`GridColumnSettings`), and a file is replaced only by
+a rename of the finished new one (`src/main/replace-file.ts`). Dialogs take the focus; a confirmation starts on the button
+that changes nothing. No bridge change; 25 new messages, translated into all 17 packs. Planned and implemented by
+Sonnet 5.6, plans and code diffs reviewed by Opus 5.6. Final gate, 14 areas with `--with git,mneme`: 515 passed, 2 failed,
+4 skipped; one failure was a race in a clipboard test (fixed, green twice), the other depends on a visible desktop
+(`core/unseen-mode`). After the last changes: `shell/dialogs`, `editors/folder`, `sidebar/explorer` and `tools/tools-hub`
+46 passed, 0 failed. Follow-ups are in the backlog. [Epic doc](EPIC-253.md).
+
+- [x] US-2444: dialogs take keyboard focus; one Enter rule; titles; no app shortcuts behind a modal.
+- [x] US-2445: the `..` row of a folder page is never an item; no delete or rename outside the tree root.
+- [x] US-2446: New File, New Folder and Rename refuse a taken or invalid name and keep the dialog open.
+- [x] US-2447: Explorer deletes go to the Recycle Bin / Trash; permanent only after its own question.
+- [x] US-2448: the Grid never drops columns; Edit Columns keeps values when keys are swapped, shifted or added.
+- [x] US-2449: a failed download save keeps the old file and the download, with Save again.
+
+## EPIC-252 — Privacy and security fixes from the 2026-12-21 review
+
+Completed 2026-12-22. Roadmap item 0.2 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md), with CAT-B7
+and BRW-B2 added. Each fix gives a rule one named owner: agent readers of the network log, `redirectHop`, the publish
+exclusion and secret-path rules, the Markdown content origin, the Windows PATH-only program search, and the session-only
+page flag (decision D5). The plans also found and fixed a third redirect follower with the same leak (`session-src`), a
+folder holding only `.env` that was published by default, and Mermaid blocks as a second way to load local addresses.
+`BOARD_BRIDGE_VERSION` 1.79.0; one new message, translated into all 17 packs. Planned and implemented by Sonnet 5.6,
+plans and code diffs reviewed by Opus 5.6. Final gate, 15 areas with `--with git`: 552 passed, 2 failed, 7 skipped; one
+failure was an outdated Settings test (fixed), the other depends on a visible desktop. After the review changes: 302
+passed, 1 failed (a race in a new test, fixed and green four times), 2 skipped. Follow-ups are in the backlog.
+[Epic doc](EPIC-252.md).
+
+- [x] US-2438: private pages kept out of the agent-readable network log.
+- [x] US-2439: `Authorization`, `Cookie` and `Proxy-Authorization` dropped on a redirect to another origin.
+- [x] US-2440: one publish exclusion rule that ignores case; `.env*` is never published, for all three kinds.
+- [x] US-2441: one content-origin policy for rendered Markdown; percent-escapes in URLs kept.
+- [x] US-2442: executable lookup searches PATH only; every program Persephone chooses starts by absolute path.
+- [x] US-2443: "session only" pages for content opened out of an Incognito or Tor page.
+
 ## EPIC-251 — Tools and site extensions from git catalogs
 
 Completed 2026-12-13. Toolsets (Agent Tools) and site extensions now install, update, publish and release through the
@@ -24,7 +660,7 @@ The site page (US-2422) moved to the dashboard for the user. [Epic doc](EPIC-251
 
 ## EPIC-250 — Lock in the refactoring guardrails
 
-Completed 2026-12-11. Phase 6, the last item of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md):
+Completed 2026-12-11. Phase 6, the last item of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md):
 guardrails 8–12 (named rules, extract on the second copy, member facts on the descriptor, declared resource scopes,
 platform branches in backends) are in `doc/agents-common.md`, each pointing at its owner or check; the delegated
 planning brief and the `/review` checklist check guardrails 1–12. Both enforcing checks run in `npm run lint`; the
@@ -39,7 +675,7 @@ Sonnet agents (`/document` and `/userdoc`: nothing to update). [Epic doc](EPIC-2
 
 ## EPIC-249 — Test host and test mode
 
-Completed 2026-12-11. Roadmap item 5.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 5.3 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (AUT-3, AUT-8, AUT-9, AUT-10, AUT-11): the CDP test features use `KeyedSerialQueue`, one URL-pattern compiler and a
 restore that runs once per debugger attach; automation timeouts have one shared, commented module; the test-instance
 options and host configuration live in `src/ipc/test-host-protocol.ts`; the runner is split into `RunSession`,
@@ -62,7 +698,7 @@ by Sonnet agents. [Epic doc](EPIC-249.md).
 
 ## EPIC-248 — Tree transfer phases
 
-Completed 2026-12-11. Roadmap item 5.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 5.2 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (TREE-8), plus US-2354: `TreeTransfer` stays the owner and entry point (482 → 27 lines); a per-call `TransferRun`
 runs the plan, copy, delete-moved-sources and cancel-finalize phases (the "cancelled, source retained" rule is written
 once), and `copyPipeContent` owns the byte copy. No board-facing change (no bridge bump), no new catalog messages. One
@@ -80,7 +716,7 @@ reviewed and results verified by Claude, completion skills by Sonnet agents. [Ep
 
 ## EPIC-247 — Browser editor collaborators
 
-Completed 2026-12-11. Roadmap item 5.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 5.1 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (BRW-2, BRW-3, BRW-4, BRW-9, BRW-10): the browser editor's site-extension, tab-lifetime, guest-message and navigation
 rules each get one owner. `BrowserEditor.ts` 577 → 424 lines, `BrowserSiteExtensionController.ts` 821 → 434.
 Behaviour-preserving; no board-facing change (no bridge bump), no new catalog messages. Investigated and implemented by
@@ -100,7 +736,7 @@ Sonnet agents, plans reviewed and results verified by Claude, completion skills 
 
 ## EPIC-246 — Per-concern platform backends
 
-Completed 2026-12-11. Roadmap item 4.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 4.1 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (PLT-1, PLT-3, PLT-4, PLT-7, PLT-8, PLT-10, BRW-6): every platform-specific feature is an owner plus `*-windows.ts` /
 `*-linux.ts` backends selected by its feature id, the feature table has one reason rule, and the ESLint platform rule
 covers `isLinux` / `isWindows` / `isMac` with a reason for every remaining use (guardrail 12). No board-facing change
@@ -126,7 +762,7 @@ skills by Sonnet agents. [Epic doc](EPIC-246.md).
 
 ## EPIC-245 — Window layer
 
-Completed 2026-12-11. Roadmap item 3.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 3.3 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (PLT-2, PLT-5, PLT-6, PLT-9, BRT-5): `openWindows` owns window choice and reveal, one launch dispatcher serves every
 launch path, geometry and launch handling left the window registry, and the renderer startup gate has one owner. No
 board-facing change (no bridge bump). Behaviour changes: every app-window reveal also raises (`moveTop`) and re-fits;
@@ -147,7 +783,7 @@ and results verified by Claude, completion skills by Sonnet agents. [Epic doc](E
 
 ## EPIC-244 — Browser page ownership in main
 
-Completed 2026-12-11. Roadmap item 3.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 3.2 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (BRW-1, BRW-7, BRW-8, BRW-11), the structural follow-up to the US-2317 privacy fixes: one resolver in main,
 `pageOwnerOf(contents)`, answers "whose browser page is this" for tabs, popup windows and pending guests, and every
 main-process page policy asks it. No board-facing change (no bridge bump). Behaviour changes: no Mark-of-the-Web source
@@ -164,7 +800,7 @@ and results verified by Claude, completion skills by Sonnet agents. [Epic doc](E
 
 ## EPIC-243 — Board resource scopes
 
-Completed 2026-12-11. Roadmap item 3.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 3.1 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (BRT-1, BRT-2, BRT-4, BRT-6, BRT-7, BRT-10; D5): board resources in main register with a declared scope, the
 connection scope (one frame) or the owner scope (one board editor that can move between windows). No board-facing
 change (no bridge bump); one app-internal behaviour change: a board browser session URL off the declared hosts is
@@ -184,7 +820,7 @@ Sonnet agents. [Epic doc](EPIC-243.md).
 
 ## EPIC-242 — Automation surface owner
 
-Completed 2026-12-11. Roadmap item 2.5 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 2.5 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (SCR-2, SCR-6, SCR-7, SCR-8, SCR-9, SCR-11) plus the privacy bug US-2361: agent-origin scripts no longer reach a
 browser page the user opened in Incognito/Tor mode, and the automation surface has one owner in `automation/`.
 Agent-facing changes: `script.execute`, an agent's `runScript()` and a board's `persephone.call` get `private-page` on
@@ -207,7 +843,7 @@ implemented by Sonnet agents, plans reviewed and results verified by Claude, com
 
 ## EPIC-241 — Locator page engine
 
-Completed 2026-12-11. Roadmap item 2.4 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 2.4 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (AUT-1, AUT-2, AUT-12, BUG-7, BUG-17 by D3) plus the EPIC-240 follow-up US-2360: one locator target-selection rule
 with named purposes, one page snippet library (M option), and automation targets that declare their capabilities.
 Agent-facing changes: locator reads count all matches and `nth` picks from all matches (D3, help fixed); `hover` and
@@ -226,7 +862,7 @@ Sonnet agents. [Epic doc](EPIC-241.md).
 
 ## EPIC-240 — Browser agent gate and test-run owner
 
-Completed 2026-12-11. Roadmap item 2.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 2.3 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (BRW-5, AUT-4, AUT-5, SCR-3, SCR-4, SCR-5) with decisions D1 (kept as implemented by US-2317) and D2: one browser agent
 gate with one declared tier per member, and one owner of the test run that undoes exactly what the run added.
 Agent-facing changes: init scripts and the page clock are test powers (bridge 1.74.0); facade private-page refusals
@@ -245,7 +881,7 @@ Claude, completion skills by Sonnet agents. [Epic doc](EPIC-240.md).
 
 ## EPIC-239 — Tree item capabilities
 
-Completed 2026-12-10. Roadmap item 2.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-10. Roadmap item 2.2 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (TREE-1, TREE-2, TREE-3, TREE-5, TREE-6, TREE-9, TREE-11, TREE-12) and BUG-18 (decision D4): each tree rule gets one
 owner. Refactor: menus, shortcuts, dialogs, drop behaviour and the board tree provider contract are unchanged; a
 board tree's folder page now updates live. Investigated and implemented by Sonnet agents, plans reviewed and results
@@ -266,7 +902,7 @@ verified by Claude, completion skills by Sonnet agents. [Epic doc](EPIC-239.md).
 
 ## EPIC-238 — Catalog source owner
 
-Completed 2026-12-10. Roadmap item 2.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-10. Roadmap item 2.1 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (CAT-1, CAT-2, CAT-6, CAT-7, CAT-8, CAT-9, CAT-10, open parts of CAT-12): each catalog rule gets one named owner and
 the call sites ask it. Refactor, with the deliberate behavior changes recorded in the task docs; persisted files, IPC
 contracts and `app.boards` signatures are unchanged. Source removal keeps the detach-first order (decision in the epic
@@ -290,7 +926,7 @@ by Sonnet agents. [Epic doc](EPIC-238.md).
 
 ## EPIC-237 — Main-owned capability channel backend
 
-Completed 2026-12-10. Roadmap item 1.4 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-10. Roadmap item 1.4 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (BRT-3, BRT-8, BRT-9): the channel machinery `TerminalService` copied from `AudioService` becomes one generic
 main-owned channel table that both configure, the resumable-open rule lives once in `capability-resume/`, and the
 terminal host session is a class with one teardown path. Refactor only: `terminal@1` / `audio@1` contracts, error codes
@@ -308,7 +944,7 @@ reviewed and results verified by Claude, completion skills by Sonnet agents. [Ep
 
 ## EPIC-236 — Typed provider wire and one write session
 
-Completed 2026-12-10. Roadmap item 1.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-10. Roadmap item 1.3 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (TREE-4, TREE-7, TREE-10): one renderer client and one result parser for the provider wire, one write-session state
 machine for file, proxy and host chunked writes (abort awaits the running operation instead of polling), and a
 smaller host `provider-dispatch.ts`. Refactor only: board-facing registration, wire error codes, `IProviderWrite` and
@@ -325,7 +961,7 @@ Claude, completion skills by Sonnet agents. [Epic doc](EPIC-236.md).
 
 ## EPIC-235 — Main Git plumbing
 
-Completed 2026-12-10. Roadmap item 1.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-10. Roadmap item 1.2 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (CAT-3, CAT-4, CAT-5, CAT-11, version compare from CAT-12): the catalog services' private copies of Git runners,
 object-id and source-key regexes, output parsers, board-index builders and push-retry loops become one generic
 `src/main/git/` module plus board-side owners. Refactor only: wire results, coded errors, messages and on-disk layout
@@ -347,7 +983,7 @@ skills by Sonnet agents. [Epic doc](EPIC-235.md).
 
 ## EPIC-234 — Call policy on member descriptors
 
-Completed 2026-12-10. Roadmap item 1.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-10. Roadmap item 1.1 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (SCR-1, AUT-6, AUT-7, SCR-10; fixes BUG-6): one shared declaration of wait and sensitive members replaces the private
 path-regex lists in the `call` transport, the MCP entry, the request log and the test runner. Planned and implemented
 by Sonnet agents, plans reviewed and results verified by Claude, completion skills by Sonnet agents.
@@ -369,7 +1005,7 @@ by Sonnet agents, plans reviewed and results verified by Claude, completion skil
 
 ## EPIC-233 — Functional bug fixes from the 2026-12 refactoring review
 
-Completed 2026-12-10. Roadmap item 0.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md):
+Completed 2026-12-10. Roadmap item 0.2 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md):
 small local fixes for BUG-8..BUG-16 and BUG-19..BUG-21, grouped by area; the structural follow-ups stay with the later
 roadmap epics each task names. BUG-14 (catalog source removal order) was found to be deliberate and messaged, so it
 was left as is. Planned and implemented by Sonnet agents, plans reviewed and results verified by Claude, completion
@@ -443,7 +1079,7 @@ default `persephone-boards` source can be disabled but not removed. Failures com
 repository not found, branch not found, invalid catalog, network). The published list shows every enabled source,
 labeled; one installed board per id across sources, so the data id stays the folder name (open item 6); editor ties
 go to local boards, then source order; the Trust board dialog, Board Info and Publish name the source. Epic 4, the
-last epic of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-230.md).
+last epic of the [git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md). [Epic doc](EPIC-230.md).
 
 - [x] US-2304: Catalog sources engine: registry v2, add/remove/order/enable, URL cleanup, error codes
 - [x] US-2305: Settings: Board catalogs section
@@ -462,7 +1098,7 @@ catalog: files reviewed with an exclude list, one plumbing commit that adds `boa
 on the branch tip, and the folder becomes a git board in place (trust, data and origin unchanged). **Push** commits
 later changes; **Release** bumps the manifest version and pushes the commit and an annotated `<id>-v<version>` tag in
 one atomic push. Pull requests on GitHub (token from `git credential fill`) for all three. Epic 5 of the
-[git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-229.md).
+[git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md). [Epic doc](EPIC-229.md).
 
 - [x] US-2300: Publish engine: commit build, push and rebuild (main and shared)
 - [x] US-2301: Push, Release and pull requests (main)
@@ -485,7 +1121,7 @@ Completed 2026-12-07. The `persephone-boards` publish automation releases a boar
 with no GitHub release gets one on the existing tag, with the ZIP built from the tagged commit, and its manifest entry
 and history line on main. The workflow also runs on `*-v*` tag pushes and on demand, and starts the site's deploy when
 it released something (needs the user's `SITE_DEPLOY_TOKEN` secret). `boards-manifest.json` stays as the site's list
-and gains `size`. Epic 6 of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md).
+and gains `size`. Epic 6 of the [git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md).
 [Epic doc](EPIC-228.md).
 
 - [x] US-2298: Publish script: release tags without a GitHub release, `size` field, in the `persephone-boards` repo
@@ -507,7 +1143,7 @@ mapped onto today's install root with its own index file, so trust, storage, ori
 the same root. Zip installs are adopted in place after a refresh (hashing only, no download). Board Info shows the
 status line, local changes with Discard, Versions / Branches / Commits lists, the pinned state and "Back to the latest
 release". A background refresh runs at startup and daily. Epic 3 of the
-[git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-227.md).
+[git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md). [Epic doc](EPIC-227.md).
 
 - [x] US-2295: Git board checkout engine (main process)
 - [x] US-2296: Install, update and adopt through git
@@ -528,7 +1164,7 @@ release". A background refresh runs at startup and daily. Epic 3 of the
 Completed 2026-12-06. The engine behind git board catalogs: shared catalog rules (`catalog.json`, strict
 `<id>-v<semver>` tags, semver order with pre-releases, source URL rules) and a main-process service that keeps one
 blob-less `catalog.git` per source and refreshes it in a fixed number of git processes. `persephone-boards` writes
-`catalog.json` (US-2292, in that repo). Epic 2 of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md).
+`catalog.json` (US-2292, in that repo). Epic 2 of the [git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md).
 [Epic doc](EPIC-226.md).
 
 - [x] US-2292: `catalog.json` in `persephone-boards` (script + generated file), in the `persephone-boards` repo
@@ -547,7 +1183,7 @@ blob-less `catalog.git` per source and refreshes it in a fixed number of git pro
 
 Completed 2026-12-06. Persephone ships dugite-native git 2.56.1 for Windows x64 and Linux x64 under `resources/git/`,
 git integration is on by default, and Settings shows the git in use. Epic 1 of the
-[git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-225.md).
+[git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md). [Epic doc](EPIC-225.md).
 
 - [x] US-2289: Download, verify and package dugite-native git
 - [x] US-2290: `git-binary.ts` locator and the two-role rule

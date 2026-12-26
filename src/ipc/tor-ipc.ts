@@ -51,7 +51,7 @@ export const TorChannel = {
     fetchRelease: "tor:fetch-release",
 
     /**
-     * Stop Tor for a browser partition (decrements consumer counter).
+     * End the Tor page's private session; the daemon stops when nothing else uses it.
      * Renderer → Main (invoke).
      * Args: (partition: string)
      */

@@ -1,6 +1,6 @@
 import { EditorId } from "../../../shared/editor-ids";
 import { TComponentState } from "../../core/state/state";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import type { EditorStateBase, RestoreData } from "../base/EditorModel";
 import { TextHostEditorModel } from "../base/TextHostEditorModel";
 import type { TextFileModel } from "../content-host/TextFileModel";

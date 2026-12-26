@@ -1,5 +1,6 @@
 import { showAppPopupMenu } from "../../api/dialogs/showPopupMenu";
 import { createComponentModelDriver, type ComponentModelDriver } from "../../core/state/model";
+import { ButtonView } from "../../uikit/Button/ButtonView";
 import type { GridModelCapability } from "../../uikit/DataGrid";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { InputView } from "../../uikit/Input/InputView";
@@ -61,6 +62,8 @@ interface StateSelection {
     loading: boolean;
     error: string | null;
     items: ITreeProviderItem[];
+    parentRow: ITreeProviderItem | null;
+    rows: ITreeProviderItem[];
     dropOverView: boolean;
 }
 
@@ -76,6 +79,7 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
     private clearButton: IconButtonView | undefined;
     private viewModeButton: IconButtonView | undefined;
     private spacerView: SpacerView | undefined;
+    private retryButton: ButtonView | undefined;
     private activeItems: CategoryItemsViewHandle | undefined;
     private activeItemsArm: "list" | "tiles" | undefined;
     private gridModel: GridModelCapability | null = null;
@@ -149,6 +153,8 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
                 loading: state.loading,
                 error: state.error,
                 items: state.items,
+                parentRow: state.parentRow,
+                rows: state.rows,
                 dropOverView: state.dropOverView,
             }),
             (state) => this.applyState(state),
@@ -217,7 +223,7 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
     }
 
     private applyState(state: StateSelection): void {
-        const contentArm = !state.error && !(state.loading && state.items.length === 0);
+        const contentArm = !state.error && !(state.loading && state.items.length === 0 && !state.parentRow);
         this.arm = contentArm ? "content" : "message";
         this.root.toggleAttribute("data-drop-active", contentArm && state.dropOverView && !state.dropTargetHref);
         this.updateToolbar(contentArm);
@@ -226,6 +232,7 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
         if (!contentArm) {
             this.disposeActiveItems();
             this.content.replaceChildren(this.createMessage(state.error ? "error" : "loading", state.error ?? t("common.loading")));
+            if (state.error) this.content.append(this.getRetryButton().root);
             this.itemsChainMounted = false;
             this.footer.remove();
             return;
@@ -233,7 +240,7 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
 
         if (!this.footer.parentNode) this.root.append(this.footer);
 
-        if (state.filteredItems.length === 0) {
+        if (state.rows.length === 0) {
             this.disposeActiveItems();
             const empty = document.createElement("div");
             empty.className = "cv-empty";
@@ -253,11 +260,29 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
         return message;
     }
 
+    private getRetryButton(): ButtonView {
+        const props = {
+            name: "folder-view-retry",
+            size: "sm" as const,
+            children: t("menus.retry"),
+            onClick: this.model.retry,
+        };
+        if (!this.retryButton) {
+            this.retryButton = this.child(new ButtonView(props));
+            this.retryButton.mount();
+        } else {
+            this.retryButton.update(props);
+        }
+        return this.retryButton;
+    }
+
     private updateFooter(state: CategoryViewState): void {
-        const totalCount = state.items.length;
-        const filteredCount = state.filteredItems.length;
-        if (state.selectedHrefs.length > 1) {
-            this.footerCount.textContent = t("menus.selectedCount", { count: state.selectedHrefs.length });
+        const totalCount = state.items.length + (state.parentRow ? 1 : 0);
+        const filteredCount = state.rows.length;
+        // Counts what an action would take: a selected row that the search hides is left alone.
+        const selected = this.model.selectionItems().length;
+        if (selected > 1) {
+            this.footerCount.textContent = t("menus.selectedCount", { count: selected });
         } else {
             this.footerCount.textContent = filteredCount === totalCount
                 ? t("menus.itemsCount", { count: totalCount })
@@ -273,7 +298,9 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
         const nextArm = viewMode === "list" ? "list" : "tiles";
         const chainWasMounted = this.itemsChainMounted;
 
-        if (projectionChanged || !chainWasMounted) {
+        // Re-attaching a mounted host drops the keyboard focus, so move it only when its parent changes.
+        const hostParent = nextArm === "tiles" ? this.tileScope : this.content;
+        if (!chainWasMounted || this.itemsHost.parentNode !== hostParent) {
             if (nextArm === "tiles") {
                 this.content.replaceChildren(this.tileScope);
                 this.tileScope.replaceChildren(this.itemsHost);
@@ -310,7 +337,7 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
 
     private itemProjectionDeps(state: CategoryViewState): readonly unknown[] {
         return [
-            state.filteredItems,
+            state.rows,
             state.selectedHrefs,
             state.dropTargetHref,
             state.searchText,
@@ -333,7 +360,8 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
         const acceptsDrops = this.model.acceptsDrops;
         const allowsDrag = this.model.allowsDrag;
         return {
-            items: state.filteredItems,
+            items: state.rows,
+            parentRow: state.parentRow ?? undefined,
             viewMode,
             selectedId: this.props.selectedHref ? hrefKey(this.props.selectedHref) : undefined,
             selectedIds,
@@ -433,7 +461,7 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
             icon: createIconElement(VIEW_MODE_ICONS[mode]),
             selected: mode === viewMode,
             onClick: () => onViewModeChange(mode),
-        })));
+        })), { anchor: event.currentTarget });
     };
 
     private readonly onItemClick = (item: ITreeProviderItem, event?: MouseEvent): void => {

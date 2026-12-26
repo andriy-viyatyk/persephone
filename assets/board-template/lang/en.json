@@ -1,9 +1,10 @@
 {
   "messages": {
     "starter.title": "My Board",
-    "starter.description": "This all-false starter demonstrates local UI logic. Its button does not call a gated bridge API.",
+    "starter.description": "This starter has no permissions: the button runs code in the page. app.js shows how to run a backend script.",
     "starter.run": "Run example",
     "starter.output": "Output appears here...",
-    "starter.result": "Your board is running."
+    "starter.result": "Your board is running.",
+    "starter.scriptResult": "The backend script ran on Node {version}."
   }
 }

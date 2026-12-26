@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Early permission request</title></head>
+<body>
+  <output id="permission-result">waiting</output>
+  <script>
+    Notification.requestPermission().then((result) => { document.querySelector("#permission-result").textContent = result; });
+  </script>
+  <!-- Delays DOMContentLoaded, so the request is made well before dom-ready. -->
+  <script src="/delay?ms=500"></script>
+</body>
+</html>

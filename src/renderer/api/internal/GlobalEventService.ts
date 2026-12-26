@@ -1,12 +1,11 @@
 import { showAppPopupMenu } from "../../api/dialogs/showPopupMenu";
-import { parseObject } from "../../core/utils/parse-utils";
 import { api } from "../../../ipc/renderer/api";
 import { ui } from "../ui";
 import { scriptRunner } from "../../scripting/ScriptRunner";
 import { fs } from "../fs";
-import { appWindow } from "../window";
 import { RendererEvent } from "../../../ipc/api-types";
 import { pages } from "../pages";
+import { foreignTabDragId } from "../pages/page-tab-transfer";
 import {
     getClipboardImageFile,
     getClipboardRichHtml,
@@ -15,7 +14,6 @@ import {
     shouldStandDownFromImagePaste,
     shouldStandDownFromPaste,
 } from "./clipboard-image";
-import { windowClosing } from "../../core/state/events";
 import type { ILink } from "../types/io.tree";
 import { fpBasename, fpJoin } from "../../core/utils/file-path";
 import { isFileDrag, setEventTraitDragData } from "../../core/traits/dnd";
@@ -95,7 +93,6 @@ export class GlobalEventService {
         // handled the paste itself.
         document.addEventListener("paste", this.handlePastedHtmlFallback);
         window.addEventListener("unhandledrejection", this.handleUnhandledRejection);
-        window.addEventListener("beforeunload", this.handleBeforeUnload);
     }
 
     private handleContextMenu = async (e: PointerEvent) => {
@@ -117,15 +114,8 @@ export class GlobalEventService {
     };
 
     private handleDrop = (e: DragEvent) => {
-        const dataStr = e.dataTransfer?.getData("application/persephone-tab");
-        const data = parseObject(dataStr) as { sourceWindowIndex?: number } | undefined;
-        if (
-            data &&
-            data.sourceWindowIndex !== undefined &&
-            data.sourceWindowIndex !== appWindow.windowIndex
-        ) {
-            api.addDragEvent({ targetWindowIndex: appWindow.windowIndex });
-        }
+        const dragId = foreignTabDragId(e.dataTransfer);
+        if (dragId) api.addDragEvent({ kind: "drop", dragId });
     };
 
     /**
@@ -257,9 +247,5 @@ export class GlobalEventService {
         if (scriptRunner.inRejectionWindow) {
         ui.notify(t("api.unhandledPromiseRejection", { reason: e.reason }), "error");
         }
-    };
-
-    private handleBeforeUnload = () => {
-        windowClosing.send();
     };
 }

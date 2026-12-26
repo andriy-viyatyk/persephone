@@ -50,20 +50,13 @@ export interface SelectOwnProps<T = IListBoxItem> {
      * Fires when the user presses Escape while the popover is open. Select also
      * closes the popover (without firing `onChange`) — the callback exists for
      * cancel-style flows where the caller needs to react to the cancel beyond
-     * the implicit close (e.g. inline cell edit needs to also abandon the
-     * pending text and exit edit mode).
+     * the implicit close.
      */
     onEscape?: () => void;
     /** Maximum number of visible rows in the popover before scrolling. Default: 10. */
     maxVisibleItems?: number;
     /** Pixel height of each row. Forwarded to the inner ListBox. Default: 24. */
     rowHeight?: number;
-    /**
-     * When true, the dropdown gains a resize handle at the bottom-right corner.
-     * Forwarded to the inner Popover. Useful when long item labels exceed the
-     * input width and `matchAnchorWidth` truncates the list.
-     */
-    resizable?: boolean;
     /** Fixed width — number → px, string passes through. Default: fills parent (100%). Written to
      *  the Select root's inline style; the inner Input then fills it. */
     width?: number | string;

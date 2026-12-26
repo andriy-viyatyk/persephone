@@ -62,7 +62,7 @@ export const BROWSER_EDITOR_MEMBERS = [
     { name: "closeTab", kind: "method", tier: "open", signature: "closeTab(tabId?)", summary: "Close an inner tab (default: active), not the Persephone page." },
     { name: "switchTab", kind: "method", tier: "open", signature: "switchTab(tabId)", summary: "Make a tab the active one." },
     { name: "getText", kind: "method", tier: "open", signature: "getText(locator) -> string | null", summary: "Text content of the first match." },
-    { name: "getValue", kind: "method", tier: "open", signature: "getValue(locator) -> string | null", summary: "Value of an input, textarea or select; snapshot() never shows values." },
+    { name: "getValue", kind: "method", tier: "open", signature: "getValue(locator) -> string | null", summary: "Value of an input, textarea or select." },
     { name: "getAttribute", kind: "method", tier: "open", signature: "getAttribute(locator, attribute) -> string | null", summary: "One attribute of the first match." },
     { name: "getHtml", kind: "method", tier: "open", signature: "getHtml(locator) -> string | null", summary: "innerHTML of the first match." },
     { name: "exists", kind: "method", tier: "open", signature: "exists(locator)", summary: "Whether anything matches." },

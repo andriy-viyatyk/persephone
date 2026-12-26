@@ -1,15 +1,17 @@
 # Mneme configuration (example).
 #
-# Precedence: built-in defaults < this file < MNEME_-prefixed env vars < CLI flags.
-# Config-path precedence (main.rs): --config flag < $MNEME_CONFIG < <os-config-dir>/persephone-mneme/mneme.toml.
+# Precedence: built-in defaults < this file < the environment variables MNEME_ROOTS, MNEME_MODEL,
+# MNEME_TRANSPORT < the --port flag. MNEME_ROOTS replaces the list of roots; MNEME_MODEL and
+# MNEME_TRANSPORT override the keys that they name.
+# Config file: --config, else $MNEME_CONFIG, else <os-config-dir>/persephone-mneme/mneme.toml.
 
 # --- Wiki roots -------------------------------------------------------------
-# Each root is an independent folder + its own derived index (US-653+).
+# Each root is an independent folder + its own derived index.
 # A document address is "{name}/{path}" — matching the URI mneme://{name}/{path}.
 
 [[roots]]
 name    = "personal"            # root id used in mneme:// URIs (unique; no '/', '\', whitespace)
-folder  = "C:/Users/me/wiki"    # absolute OS path; must exist
+folder  = "C:/Users/me/wiki"    # absolute path; a root whose folder is missing is `unavailable` until it returns
 include = ["*.md"]              # include allowlist (default-deny). Default: ["*.md"]
 ignore  = []                    # extra gitignore-style patterns, on top of the built-in
                                 #   defaults (.git, .mneme, node_modules, target, dist, build)
@@ -22,19 +24,17 @@ ignore  = []                    # extra gitignore-style patterns, on top of the 
 # --- Transport (single Streamable HTTP channel) -----------------------------
 # `mneme serve` binds here and serves MCP at http://<bind>:<port>/mcp.
 [transport]
-bind  = "127.0.0.1"   # loopback by default → no auth needed locally
+bind  = "127.0.0.1"   # only this computer: 127.0.0.0/8, ::1 or localhost; anything else is refused (there is no access token)
 port  = 7700
-# token = "..."       # only meaningful for a non-loopback (networked/Azure) bind
 
 # --- Embedding model --------------------------------------------------------
 # `name` + `precision` also derive the index's modelId — the versioned DB path
 # .mneme/<name>-<precision>/index-v<schemaVer>.db (default: gte-multilingual-base-int8).
-# Read by US-656/657 for downloading/inference; the path is used from US-653 on.
 [model]
 # name      = "gte-multilingual-base"
 # precision = "int8"
 # path      = "C:/Users/me/AppData/Roaming/persephone/data/mneme/models"
-#             # Cache-base override (US-656). Default: <os-config-dir>/persephone/data/mneme/models.
+#             # Cache-base override. Default: <os-config-dir>/persephone/data/mneme/models.
 #             # The provisioner stores model files under <path>/<name>-<precision>-v<version>/.
 #             # Set this if you want to keep model files on a different drive or share them
 #             # across users. The `mneme model-update` command downloads to this location.

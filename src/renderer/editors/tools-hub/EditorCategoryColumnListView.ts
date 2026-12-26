@@ -108,6 +108,7 @@ export class EditorCategoryColumnListView extends VanillaView<EditorCategoryColu
         element.dataset.part = "row";
         element.dataset.name = this.props.rowDataName ?? "editor-category-item";
         element.dataset.itemRef = row.ref;
+        element.dataset.categoryId = row.categoryId;
         element.draggable = this.props.draggable !== false;
         if (row.icon) element.append(row.icon.cloneNode(true));
         const label = document.createElement("span");

@@ -2,9 +2,11 @@ import { isGitObjectId } from "../git-object-id";
 import { compareVersions, parseStrictSemVer } from "../version-utils";
 import { parseCatalogDocument } from "./catalog-format";
 import type { CatalogKindDescription } from "./catalog-kind";
+import type { OnDemandCatalogKind } from "./catalog-result";
 
 export const CATALOG_GIT_IDENTITY_MISSING = "catalog-git-identity-missing";
 export const CATALOG_RELEASE_TAG_CONFLICT = "catalog-release-tag-conflict";
+export const CATALOG_ENTRY_GONE = "catalog-entry-gone";
 
 export const DEFAULT_CATALOG_PUBLISH_EXCLUDES = [
     "node_modules/", ".env*", "*.log", "data/", "*.db", "*.sqlite", "*.sqlite3",
@@ -13,11 +15,15 @@ export const DEFAULT_CATALOG_PUBLISH_EXCLUDES = [
 
 export interface CatalogPublishFile { path: string; kind: "file" | "directory"; included: boolean; }
 export interface CatalogGitIdentity { name: string; email: string; }
+/** A tracked file that a Push or Release sends. "kept" is absent on disk by a skip-worktree mark and stays as published. */
+export interface CatalogChangedFile { path: string; change: "modified" | "deleted" | "kept"; }
+export interface CatalogReleaseReview { files: CatalogPublishFile[]; changed: CatalogChangedFile[]; }
+export const CATALOG_REVIEW_STALE = "catalog-review-stale";
 export interface CatalogPublishRequest { kind: CatalogKindDescription["kind"]; id: string; sourceKey: string; root: string; include: string[]; }
-export interface CatalogPushRequest extends CatalogPublishRequest { commit: string; treeHash: string; branch?: string; pullRequest?: boolean; message?: string; }
+export interface CatalogPushRequest extends CatalogPublishRequest { commit: string; treeHash: string; branch?: string; pullRequest?: boolean; message?: string; reviewed?: CatalogChangedFile[]; }
 export interface CatalogReleaseRequest extends Omit<CatalogPushRequest, "message"> { version: string; notes?: string; }
 export interface CatalogKindPublishRequest {
-    kind: "toolset" | "siteExtension";
+    kind: OnDemandCatalogKind;
     sourceKey: string;
     id: string;
     root: string;
@@ -29,19 +35,25 @@ export interface CatalogKindPublishRequest {
 export type CatalogKindPublishResult =
     | { kind: "done"; commit: string; treeHash: string; version: string; branch: string }
     | { kind: "refused" }
-    | { kind: "pull-request"; branch: string; url?: string; reason?: string };
-export interface CatalogKindReleaseRequest extends Omit<CatalogKindPublishRequest, "version"> {
+    | CatalogPullRequestOutcome;
+/** `manifestWarning`: the branch is pushed, but the local manifest keeps the old version. */
+export interface CatalogPullRequestOutcome { kind: "pull-request"; branch: string; url?: string; reason?: string; manifestWarning?: string; }
+/** Release an installed item; main takes its folder, path and repository from its own record. */
+export interface CatalogKindReleaseRequest {
+    kind: OnDemandCatalogKind;
+    id: string;
     commit: string;
-    treeHash: string;
-    branch?: string;
+    include: string[];
     version: string;
+    pullRequest?: boolean;
     notes?: string;
+    reviewed?: CatalogChangedFile[];
 }
 export type CatalogKindReleaseResult =
     | { kind: "done"; commit: string; treeHash: string; version: string; tag: string }
     | { kind: "conflict"; remote: string[]; local: string[] }
     | { kind: "refused" }
-    | { kind: "pull-request"; branch: string; url?: string; reason?: string };
+    | CatalogPullRequestOutcome;
 
 export type CatalogVersionOrder = "invalid" | "same" | "greater" | "lower";
 export type CatalogEntryConflict = { readonly kind: "catalog-entry-conflict"; readonly reason: "id-taken" | "path-occupied"; readonly id: string; readonly path: string };
@@ -54,14 +66,56 @@ export interface CatalogManifestVersionMessages {
     invalidVersion(): Error;
 }
 
+/** Path segments as Windows compares them: either separator, any case, no trailing dots or spaces. */
+function publishPathSegments(relativePath: string): string[] {
+    return relativePath.split(/[\\/]/).map((segment) => segment.toLowerCase().replace(/[. ]+$/, ""));
+}
+
+/** A secrets file or folder. It is never published, for any catalog kind. */
+export function isSecretPath(relativePath: string): boolean {
+    return publishPathSegments(relativePath).some((segment) => segment.startsWith(".env"));
+}
+
+/** The one file Persephone loads secrets from (`loadDotEnv`); a release must not own it. */
+export function isDotEnvFileName(name: string): boolean {
+    return publishPathSegments(name).join("/") === ".env";
+}
+
+export function isGitMetadataPath(relativePath: string): boolean {
+    return publishPathSegments(relativePath).includes(".git");
+}
+
+export function assertNotSecretPath(relativePath: string): void {
+    if (isSecretPath(relativePath)) throw new TypeError(`.env files are never published: ${relativePath}`);
+}
+
 /** Match the default exclusions at every path depth. */
 export function isDefaultCatalogPublishExcluded(relativePath: string): boolean {
-    return relativePath.split("/").some((segment) => segment === ".git" || segment === "node_modules" || segment === "data"
-        || segment.startsWith(".env") || /\.(?:log|db|sqlite|sqlite3|db-journal|db-wal|db-shm)$/.test(segment));
+    return isSecretPath(relativePath) || isGitMetadataPath(relativePath)
+        || publishPathSegments(relativePath).some((segment) => segment === "node_modules" || segment === "data"
+            || /\.(?:log|db|sqlite|sqlite3|db-journal|db-wal|db-shm)$/.test(segment));
+}
+
+export function isCatalogChangedList(value: unknown): value is CatalogChangedFile[] {
+    return Array.isArray(value) && value.length <= 100_000 && value.every((entry: unknown) => !!entry && typeof entry === "object"
+        && "path" in entry && typeof entry.path === "string" && "change" in entry
+        && (entry.change === "modified" || entry.change === "deleted" || entry.change === "kept"));
+}
+
+/** Changes that would be sent and were not in the reviewed list. "kept" sends nothing. */
+export function unreviewedChanges(current: CatalogChangedFile[], reviewed: CatalogChangedFile[]): CatalogChangedFile[] {
+    const seen = new Set(reviewed.map((entry) => `${entry.change}\0${entry.path}`));
+    return current.filter((entry) => entry.change !== "kept" && !seen.has(`${entry.change}\0${entry.path}`));
+}
+
+/** The ticked paths of a reloaded file list: what the user had unticked in the old one stays unticked. */
+export function keepUnticked(before: { files: readonly { path: string }[]; selected: readonly string[] }, selected: readonly string[]): string[] {
+    const unticked = new Set(before.files.map((file) => file.path).filter((path) => !before.selected.includes(path)));
+    return selected.filter((path) => !unticked.has(path));
 }
 
 export function assertCatalogPushRequestFields(
-    request: { include?: unknown; pullRequest?: unknown; branch?: unknown; message?: unknown; notes?: unknown },
+    request: { include?: unknown; pullRequest?: unknown; branch?: unknown; message?: unknown; notes?: unknown; reviewed?: unknown },
     isValidBranch: (branch: string) => boolean,
 ): void {
     const include = request && "include" in request ? request.include : undefined;
@@ -69,6 +123,7 @@ export function assertCatalogPushRequestFields(
         || include.some((entry) => typeof entry !== "string" || !entry || entry.length > 4096 || entry.includes("\0")))) {
         throw new TypeError("Invalid selected files.");
     }
+    if ("reviewed" in request && request.reviewed !== undefined && !isCatalogChangedList(request.reviewed)) throw new TypeError("Invalid reviewed files.");
     if ("pullRequest" in request && request.pullRequest !== undefined && typeof request.pullRequest !== "boolean") throw new TypeError("Invalid pull-request option.");
     if ("branch" in request && request.branch !== undefined && (typeof request.branch !== "string" || !isValidBranch(request.branch))) throw new TypeError("Invalid target branch.");
     if ("message" in request && request.message !== undefined && (typeof request.message !== "string" || request.message.length > 10_000 || request.message.includes("\0"))) throw new TypeError("Invalid commit message.");
@@ -86,6 +141,17 @@ export function compareCatalogReleaseVersion(current: string, proposed: string):
     if (!parseStrictSemVer(current) || !parseStrictSemVer(proposed)) return "invalid";
     if (current === proposed) return "same";
     return compareVersions(current, proposed) === 1 ? "greater" : "lower";
+}
+
+/**
+ * The version a Release dialog offers: the manifest's when it was raised above the installed one (also by a release
+ * that failed after its push), else the next patch.
+ */
+export function suggestedReleaseVersion(manifestVersion: string | undefined, installedVersion: string | undefined): string {
+    const installed = installedVersion && parseStrictSemVer(installedVersion) ? installedVersion : undefined;
+    if (installed && manifestVersion && compareCatalogReleaseVersion(installed, manifestVersion) === "greater") return manifestVersion;
+    const parsed = parseStrictSemVer(installed ?? manifestVersion ?? "");
+    return parsed ? `${parsed.major}.${parsed.minor}.${BigInt(parsed.patch) + 1n}` : "";
 }
 
 /** Insert one descriptor-owned entry while retaining the kind's catalog shape. */

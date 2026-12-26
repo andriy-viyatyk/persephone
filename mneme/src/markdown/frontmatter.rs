@@ -1,7 +1,7 @@
 //! YAML frontmatter parsing + read-time fallback resolution.
 //!
-//! The four frontmatter fields (`title`, `tags`, `created`, `verified`) are all optional
-//! (EPIC-032). Effective values are resolved here and later materialized into the index
+//! The four frontmatter fields (`title`, `tags`, `created`, `verified`) are all optional.
+//! Effective values are resolved here and later materialized into the index
 //! `documents` table — files are never rewritten (reindex is read-only). A malformed YAML
 //! block never fails indexing: it degrades to "no frontmatter" and the computed fallbacks
 //! apply.

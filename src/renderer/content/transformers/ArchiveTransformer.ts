@@ -1,6 +1,6 @@
 import type { ITransformer, ITransformerDescriptor } from "../../api/types/io.transformer";
 import { isZipBasedArchive } from "../../core/utils/file-path";
-import { archiveService } from "../../api/archive-service";
+import { archiveService, generateZip, loadZipForWrite } from "../../api/archive-service";
 
 /**
  * ArchiveTransformer — extracts/replaces a single entry in an archive.
@@ -40,15 +40,9 @@ export class ArchiveTransformer implements ITransformer {
         if (!this.writable) {
             throw new Error(`Write not supported for this archive format: ${this.archivePath}`);
         }
-        const original = await readOriginal();
-        const JSZip = (await import("jszip")).default;
-        const zip = await JSZip.loadAsync(original);
+        const zip = await loadZipForWrite(await readOriginal(), this.archivePath);
         zip.file(this.entryPath, data);
-        return zip.generateAsync({
-            type: "nodebuffer",
-            compression: "DEFLATE",
-            compressionOptions: { level: 6 },
-        });
+        return generateZip(zip);
     }
 
     clone(): ITransformer {

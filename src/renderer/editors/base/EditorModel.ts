@@ -38,10 +38,10 @@ export type RestoreData<S extends EditorStateBase = EditorStateBase> = Partial<S
 };
 
 export interface EditorRestoreOptions {
-    /** Set to `"move"` while restoring a page moved from another window. */
-    purpose?: "move";
     signal?: AbortSignal;
 }
+
+export type EditorReleaseReason = "normal" | "board-window-quit";
 
 export abstract class EditorModel<
     T extends EditorStateBase = EditorStateBase,
@@ -198,6 +198,16 @@ export abstract class EditorModel<
         return false;
     }
 
+    /** The page lives on in another window, built from this editor's descriptor with the same ids: `dispose()`
+     *  must not delete or end what that window uses. Files in the cache folder are protected by id. */
+    movedOut = false;
+
+    /** True while a change of this editor is not on disk yet. */
+    get hasPendingDraft(): boolean {
+        const host = this.contentHost;
+        return !!host && (host.drafts.pending || host.script.pending);
+    }
+
     /** Called when `activePanel` changes to one this editor owns. */
     onPanelExpanded(_panelId: string): void {
         // Override in subclasses.
@@ -279,6 +289,11 @@ export abstract class EditorModel<
         return null;
     }
 
+    /** Whether this editor owns cache files that must follow a duplicated page. */
+    ownsDuplicateCache(): boolean {
+        return this.contentHost !== null;
+    }
+
     // ── Page-tab context-menu contributions ──────────────────────────────
 
     /** Editor/model-specific context-menu items for the page tab. The default
@@ -320,6 +335,8 @@ export abstract class EditorModel<
      *  delivered to an existing page. This context is never persisted. */
     /** Optional. Apply caller-selected revisions when opening a comparison editor. */
     applyDiffRevisions?(from?: ILinkDiffRevision, to?: ILinkDiffRevision): void;
+    /** Optional. Read the compared revisions again. */
+    refreshDiff?(): void;
 
     // ── In-document anchor navigation  ────────────────────────────
 
@@ -361,6 +378,25 @@ export abstract class EditorModel<
 
     async confirmRelease(_closing?: boolean): Promise<boolean> {
         return true;
+    }
+
+    confirmReleaseFor(_reason: EditorReleaseReason): Promise<boolean> {
+        return this.confirmRelease();
+    }
+
+    needsReleaseConfirmation(_reason: EditorReleaseReason = "normal"): boolean {
+        return this.modified;
+    }
+
+    /** True when the editor holds something that a close, a move or a restart cannot keep. */
+    get unsavedSessionData(): boolean { return false; }
+
+    /** Asks before that is lost. False: keep it. */
+    confirmSessionLoss(): Promise<boolean> { return Promise.resolve(true); }
+
+    /** A value that changes with every new unsaved edit; `modified` alone stays true after "Don't save". */
+    unsavedStamp(): unknown {
+        return this.contentHost?.state.get().content;
     }
 
     /** Subclasses MUST call `super.dispose()` so the component queue drops

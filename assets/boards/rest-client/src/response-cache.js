@@ -4,6 +4,12 @@ import { t } from "./i18n.js";
 const CACHE_KEY = "response-cache";
 const MAX_CACHE_BYTES = 9 * 1024 * 1024;
 
+/** What page state keeps: no received bytes. */
+const persistable = ({ response: { bytes, ...response }, ...entry }) =>
+    ({ ...entry, response: bytes ? { ...response, reencoded: true } : response });
+
+const fitsAlone = (id, entry) => byteLength(JSON.stringify({ [id]: entry })) <= MAX_CACHE_BYTES;
+
 export class ResponseCache {
     #timer;
     #memory = new Map();
@@ -19,6 +25,7 @@ export class ResponseCache {
             if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
             for (const [id, entry] of Object.entries(parsed)) {
                 if (!entry || typeof entry !== "object" || !entry.response || entry.response.isBinary) continue;
+                if (!fitsAlone(id, entry)) continue;
                 this.#memory.set(id, entry); this.#persisted.set(id, entry);
             }
             const previousSize = byteLength(JSON.stringify(Object.fromEntries(this.#persisted)));
@@ -34,9 +41,16 @@ export class ResponseCache {
 
     set(id, entry) {
         this.#memory.delete(id); this.#memory.set(id, entry);
-        if (entry.response?.isBinary) { this.#persisted.delete(id); this.schedule(); return; }
-        this.#persisted.delete(id); this.#persisted.set(id, entry);
-        this.#trim(); this.schedule();
+        this.#persisted.delete(id);
+        // A binary response, or one that can never fit, is kept for the session and pushes nothing out.
+        if (!entry.response?.isBinary) {
+            const stored = persistable(entry);
+            if (fitsAlone(id, stored)) {
+                this.#persisted.set(id, stored);
+                this.#trim();
+            }
+        }
+        this.schedule();
     }
 
     delete(id) { this.#memory.delete(id); this.#persisted.delete(id); this.schedule(); }

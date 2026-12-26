@@ -1,10 +1,10 @@
-import type { OnDemandCatalogEntry } from "../../../shared/catalog/catalog-result";
-import { releaseFor } from "../../api/catalog/catalog-install-coordinator";
+import type { OnDemandCatalogEntry, OnDemandCatalogKind } from "../../../shared/catalog/catalog-result";
+import { catalogKindUi } from "../../api/catalog/catalog-kind-ui";
+import { releaseFor } from "../../api/catalog/catalog-release-selection";
 import { t } from "../../../shared/i18n/t";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
-import { ExtensionIcon, ToolsIcon } from "../../theme/icons";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Button/Button.css";
 import "../../uikit/Panel/Panel.css";
@@ -12,15 +12,17 @@ import "../../uikit/Text/Text.css";
 import "./CatalogSearchCardView.css";
 
 export interface CatalogSearchCardProps {
-    kind: "toolset" | "siteExtension";
+    kind: OnDemandCatalogKind;
     entry: OnDemandCatalogEntry;
     sourceName: string;
     duplicateCount: number;
     action: { label: string; disabled: boolean; detail?: string; onClick: () => Promise<void> };
+    onRemove?: () => Promise<void>;
 }
 
 export class CatalogSearchCardView extends VanillaView<CatalogSearchCardProps> {
     private actionButton: ButtonView | undefined;
+    private removeButton: ButtonView | undefined;
     public constructor(props: CatalogSearchCardProps) {
         const root = createPanelElement({ direction: "column", gap: "sm", padding: "md", rounded: "xl", background: "light", border: true });
         root.dataset.type = "catalog-search-card";
@@ -35,10 +37,12 @@ export class CatalogSearchCardView extends VanillaView<CatalogSearchCardProps> {
     private render(): void {
         if (this.actionButton) this.releaseChild(this.actionButton);
         this.actionButton = undefined;
-        const { kind, entry, sourceName, duplicateCount, action } = this.props;
+        if (this.removeButton) this.releaseChild(this.removeButton);
+        this.removeButton = undefined;
+        const { kind, entry, sourceName, duplicateCount, action, onRemove } = this.props;
         const release = releaseFor(entry);
         const heading = createPanelElement({ direction: "row", align: "center", gap: "sm" });
-        const icon = (kind === "toolset" ? ToolsIcon : ExtensionIcon).createElement({ width: 18, height: 18 });
+        const icon = catalogKindUi[kind].icon.createElement({ width: 18, height: 18 });
         icon.dataset.part = "icon";
         const title = createTextElement(entry.name);
         title.dataset.part = "title";
@@ -57,8 +61,15 @@ export class CatalogSearchCardView extends VanillaView<CatalogSearchCardProps> {
         const footer = createPanelElement({ direction: "row", align: "center", justify: "between", gap: "sm", wrap: true });
         footer.dataset.part = "tile-actions";
         if (action.detail) footer.append(createTextElement(action.detail, { color: "light", size: "xs" }));
-        const button = this.child(new ButtonView({ name: `catalog-search-${kind === "siteExtension" ? "siteExtension" : "toolset"}-${entry.id}`, variant: "link", background: "light", size: "sm", disabled: action.disabled, children: action.label, onClick: () => { void action.onClick(); } }));
+        const button = this.child(new ButtonView({ name: `catalog-search-${kind}-${entry.id}`, variant: "link", background: "light", size: "sm", disabled: action.disabled, children: action.label, onClick: () => { void action.onClick(); } }));
         this.actionButton = button;
-        footer.append(button.root); this.root.append(footer); button.mount();
+        const buttons = createPanelElement({ direction: "row", align: "center", gap: "sm" });
+        if (onRemove) {
+            const remove = this.child(new ButtonView({ name: `catalog-search-${kind}-${entry.id}-remove`, variant: "link", background: "light", size: "sm", children: t("common.remove"), onClick: () => { void onRemove(); } }));
+            this.removeButton = remove;
+            buttons.append(remove.root); remove.mount();
+        }
+        buttons.append(button.root);
+        footer.append(buttons); this.root.append(footer); button.mount();
     }
 }

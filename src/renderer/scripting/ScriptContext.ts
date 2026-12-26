@@ -1,34 +1,22 @@
 import type { IScriptCallContext } from "./ai-vision/root";
 import type { ScriptOrigin } from "./script-origin";
+import { isAgentCaller } from "./script-origin";
 import type { AgentTipCollector } from "./ai-vision/agent-tip-collector";
 import type { EditorModelInstance as EditorModel } from "../editors/base";
-import { pages } from "../api/pages";
+import { ScriptUi } from "./script-ui";
+import { createScriptConsole } from "./script-console";
 import { AppWrapper } from "./api-wrapper/AppWrapper";
 import { PageWrapper } from "./api-wrapper/PageWrapper";
-import { UiFacade } from "./api-wrapper/UiFacade";
 import { styledText } from "./api-wrapper/StyledTextBuilder";
 import { evictRequiredModule, resolveLibraryModule } from "./library-require";
-import { getOrCreateMcpLogViewEditor } from "../api/mcp/log-view-access";
-import { fpResolve } from "../core/utils/file-path";
+import { fpIsInside, fpResolve } from "../core/utils/file-path";
 import { createIoNamespace } from "./api-wrapper/IoNamespace";
+import type { ScriptUiProxy } from "./script-ui";
 
 export interface ConsoleLogEntry {
     level: "log" | "error" | "warn" | "info";
     args: string[];
     timestamp: number;
-}
-
-function serializeArg(arg: unknown): string {
-    if (arg === undefined) return "undefined";
-    if (arg === null) return "null";
-    if (typeof arg === "string") return arg;
-    if (typeof arg === "number" || typeof arg === "boolean" || typeof arg === "bigint") return String(arg);
-    if (arg instanceof Error) return `${arg.name}: ${arg.message}`;
-    try {
-        return JSON.stringify(arg);
-    } catch {
-        return String(arg);
-    }
 }
 
 export interface ScriptOutputFlags {
@@ -45,6 +33,8 @@ export interface ScriptContextOptions {
     consoleLogs?: ConsoleLogEntry[];
     libraryPath?: string;
     tipCollector?: AgentTipCollector;
+    /** The target page when it has no editor. */
+    pageId?: string;
 }
 
 /**
@@ -53,8 +43,8 @@ export interface ScriptContextOptions {
  * `fn.call(context)`.
  *
  * Each instance is independent — multiple contexts can coexist (e.g.,
- * long-lived autoload context + short-lived F5 context). The `ui` getter
- * on globalThis uses a stack-based save/restore to avoid conflicts.
+ * long-lived autoload context + short-lived F5 context), and they may end in any
+ * order: nothing per-context is written to `globalThis`.
  *
  * Usage:
  * - Regular scripts: create, fn.call(context), dispose in finally block.
@@ -64,6 +54,7 @@ export interface ScriptContextOptions {
 export class ScriptContext {
     readonly releaseList: Array<() => void> = [];
     readonly outputFlags: ScriptOutputFlags = { outputPrevented: false, groupedContentWritten: false };
+    readonly origin: ScriptOrigin;
 
     // Context properties — available in scripts via prefix (var app=this.app, io=this.io, ...)
     readonly app: AppWrapper;
@@ -71,73 +62,32 @@ export class ScriptContext {
     readonly io = createIoNamespace();
     readonly styledText = styledText;
     readonly preventOutput: () => void;
-    console: Console | Record<string, unknown>;
+    readonly console: Console;
     readonly customRequire: NodeRequire;
     private readonly libraryPath: string | undefined;
+    private readonly scriptUi: ScriptUi;
 
-    // Stack-based ui getter
-    private previousUiDescriptor: PropertyDescriptor | undefined;
+    /** A prototype getter, so enumerating or serializing the context never reads a member of `ui`. */
+    get ui(): ScriptUiProxy { return this.scriptUi.proxy; }
 
     constructor(options: ScriptContextOptions) {
-        const { page, origin, consoleLogs, libraryPath } = options;
+        const { page, pageId, origin, consoleLogs, libraryPath } = options;
+        this.origin = origin;
         // Agent runs (MCP script.execute, `call`) mark browser pages they open as "opened by agent".
-        const isMcp = origin === "agent";
+        // A board's script.execute logs the neutral header: the page title may be a private page's.
+        const isMcp = isAgentCaller(origin);
         const callContext: IScriptCallContext = { origin, tipCollector: options.tipCollector };
         this.page = page?.page
             ? new PageWrapper(page.page.id, this.releaseList, this.outputFlags, callContext,
                 page.isMain ? undefined : page.id)
-            : undefined;
+            : pageId ? new PageWrapper(pageId, this.releaseList, this.outputFlags, callContext) : undefined;
         this.app = new AppWrapper(this.releaseList, this.page, callContext);
         this.preventOutput = () => { this.outputFlags.outputPrevented = true; };
         this.libraryPath = libraryPath;
         this.customRequire = this.createCustomRequire(libraryPath);
 
-        // MCP mode: basic console capture (replaced with forwarding when ui is accessed)
-        if (consoleLogs) {
-            this.console = {
-                log: (...args: unknown[]) => { consoleLogs.push({ level: "log", args: args.map(serializeArg), timestamp: Date.now() }); },
-                error: (...args: unknown[]) => { consoleLogs.push({ level: "error", args: args.map(serializeArg), timestamp: Date.now() }); },
-                warn: (...args: unknown[]) => { consoleLogs.push({ level: "warn", args: args.map(serializeArg), timestamp: Date.now() }); },
-                info: (...args: unknown[]) => { consoleLogs.push({ level: "info", args: args.map(serializeArg), timestamp: Date.now() }); },
-            };
-        } else {
-            this.console = globalThis.console;
-        }
-
-        // Stack-based ui getter — save previous (e.g., autoload's) and define ours.
-        // On dispose, restore previous. This ensures autoload's getter survives F5 runs.
-        this.previousUiDescriptor = Object.getOwnPropertyDescriptor(globalThis, "ui");
-        let uiFacade: UiFacade | undefined;
-        let uiLogPageId: string | undefined;
-
-        const ensureFacade = () => {
-            // Re-create facade if Log View page was closed by the user
-            if (uiFacade && uiLogPageId && !pages.query.findPage(uiLogPageId)) {
-                uiFacade = undefined;
-                uiLogPageId = undefined;
-            }
-            if (!uiFacade) {
-                const result = initializeUiFacade(page, this.outputFlags, isMcp);
-                uiFacade = result.facade;
-                uiLogPageId = result.pageId;
-                installConsoleForwarding(uiFacade, this, consoleLogs);
-            }
-            return uiFacade;
-        };
-
-        // Callable proxy: await ui() yields to event loop (no Log View created),
-        // ui.log() etc. lazily create the Log View facade on first property access.
-        const yieldFn = () => new Promise<void>((r) => setTimeout(r, 0));
-        const callableUi = new Proxy(yieldFn, {
-            get: (_target, prop, receiver) => Reflect.get(ensureFacade(), prop, receiver),
-            set: (_target, prop, value, receiver) => Reflect.set(ensureFacade(), prop, value, receiver),
-        });
-
-        Object.defineProperty(globalThis, "ui", {
-            get: () => callableUi,
-            enumerable: false,
-            configurable: true,
-        });
+        this.scriptUi = new ScriptUi({ page, pageId, outputFlags: this.outputFlags, isMcp });
+        this.console = createScriptConsole(consoleLogs, (level, args) => this.scriptUi.forwardConsole(level, args));
     }
 
     /**
@@ -170,7 +120,7 @@ export class ScriptContext {
             if (libraryPath) {
                 try {
                     const resolved = fpResolve(nativeRequire.resolve(id));
-                    if (resolved.startsWith(fpResolve(libraryPath))) {
+                    if (fpIsInside(libraryPath, resolved, { allowSame: false })) {
                         evictRequiredModule(resolved);
                     }
                 } catch { /* resolve failed — let native require handle the error */ }
@@ -199,7 +149,7 @@ export class ScriptContext {
                 return this.customRequire(id);
             }
             const resolved = fpResolve(ownRequire.resolve(id));
-            if (this.libraryPath && resolved.startsWith(fpResolve(this.libraryPath))) {
+            if (this.libraryPath && fpIsInside(this.libraryPath, resolved, { allowSame: false })) {
                 evictRequiredModule(resolved);
             }
             const previous = globalThis.__activeScriptContext__;
@@ -216,106 +166,9 @@ export class ScriptContext {
 
     /** Release all acquired resources (ViewModels, event subscriptions, etc.). */
     dispose() {
-        // Restore previous ui getter (stack-based)
-        if (this.previousUiDescriptor) {
-            Object.defineProperty(globalThis, "ui", this.previousUiDescriptor);
-        } else {
-            Reflect.deleteProperty(globalThis, "ui");
-        }
-
         for (const release of this.releaseList) {
             try { release(); } catch { /* don't block other releases */ }
         }
         this.releaseList.length = 0;
     }
-}
-
-// =============================================================================
-// UI Facade Initialization
-// =============================================================================
-
-function initializeUiFacade(
-    page: EditorModel | undefined,
-    outputFlags: ScriptOutputFlags,
-    isMcp = false,
-): { facade: UiFacade; pageId: string } {
-    const wasPresent = !!pages.query.findPage("mcp-ui-log");
-    const logEditor = getOrCreateMcpLogViewEditor();
-    const logPageId = logEditor.page?.id ?? "mcp-ui-log";
-
-    if (page && !wasPresent) {
-        pages.layout.groupTabs(page.page?.id ?? page.id, logPageId, false);
-    }
-
-    outputFlags.groupedContentWritten = true;
-
-    if (wasPresent) {
-        logEditor.addEntry("log.info", "");
-    }
-
-    if (isMcp) {
-        logEditor.addEntry("log.info", "Agent started script");
-    } else {
-        const title = page?.title ?? "untitled";
-        logEditor.addEntry("log.info", `Script ${title} started`);
-    }
-
-    return { facade: new UiFacade(logEditor), pageId: logPageId };
-}
-
-// =============================================================================
-// Console Forwarding
-// =============================================================================
-
-function installConsoleForwarding(
-    facade: UiFacade,
-    context: ScriptContext,
-    consoleLogs?: ConsoleLogEntry[],
-) {
-    const formatArgs = (args: unknown[]) => args.map(serializeArg).join(" ");
-    const nativeConsole = globalThis.console;
-
-    const capture = consoleLogs
-        ? (level: ConsoleLogEntry["level"], args: unknown[]) => {
-            consoleLogs.push({ level, args: args.map(serializeArg), timestamp: Date.now() });
-        }
-        : undefined;
-
-    context.console = {
-        log: (...args: unknown[]) => {
-            nativeConsole.log(...args);
-            capture?.("log", args);
-            if (!facade.consoleLogPrevented) facade.addConsoleEntry("log.log", formatArgs(args));
-        },
-        info: (...args: unknown[]) => {
-            nativeConsole.info(...args);
-            capture?.("info", args);
-            if (!facade.consoleLogPrevented) facade.addConsoleEntry("log.info", formatArgs(args));
-        },
-        warn: (...args: unknown[]) => {
-            nativeConsole.warn(...args);
-            capture?.("warn", args);
-            if (!facade.consoleWarnPrevented) facade.addConsoleEntry("log.warn", formatArgs(args));
-        },
-        error: (...args: unknown[]) => {
-            nativeConsole.error(...args);
-            capture?.("error", args);
-            if (!facade.consoleErrorPrevented) facade.addConsoleEntry("log.error", formatArgs(args));
-        },
-        // Pass-through for non-forwarded methods
-        debug: nativeConsole.debug.bind(nativeConsole),
-        trace: nativeConsole.trace.bind(nativeConsole),
-        dir: nativeConsole.dir.bind(nativeConsole),
-        table: nativeConsole.table.bind(nativeConsole),
-        clear: nativeConsole.clear.bind(nativeConsole),
-        assert: nativeConsole.assert.bind(nativeConsole),
-        count: nativeConsole.count.bind(nativeConsole),
-        countReset: nativeConsole.countReset.bind(nativeConsole),
-        group: nativeConsole.group.bind(nativeConsole),
-        groupCollapsed: nativeConsole.groupCollapsed.bind(nativeConsole),
-        groupEnd: nativeConsole.groupEnd.bind(nativeConsole),
-        time: nativeConsole.time.bind(nativeConsole),
-        timeEnd: nativeConsole.timeEnd.bind(nativeConsole),
-        timeLog: nativeConsole.timeLog.bind(nativeConsole),
-    };
 }

@@ -1,16 +1,12 @@
-import type { OnDemandCatalogEntry, OnDemandCatalogKind, OnDemandCatalogSourceResult } from "../../../shared/catalog/catalog-result";
+import type { OnDemandCatalogEntry, OnDemandCatalogSourceResult } from "../../../shared/catalog/catalog-result";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
 import { ui } from "../../api/ui";
 import { app } from "../../api/app";
 import { catalogSources } from "../../api/catalog/catalog-sources";
-import { loadSiteExtensionCatalogSurface } from "../../api/site-extension-catalog-updates";
-import { subscribeSiteExtensionCatalogInstalls } from "../../api/site-extension-catalog-install";
-import { siteExtensionCatalog } from "../../api/site-extension-catalog";
-import { siteExtensionOnDemandCatalog, toolsetOnDemandCatalog, type OnDemandCatalog } from "../../api/catalog/on-demand-catalog";
-import { loadToolsetCatalogSurface } from "../../api/tools/toolset-catalog-updates";
-import { subscribeToolsetCatalogInstalls } from "../../api/tools/toolset-catalog-install";
-import { toolsetCatalog } from "../../api/tools/toolset-catalog";
+import type { CatalogItemLifecycle, CatalogItemSurface } from "../../api/catalog/catalog-item-lifecycle";
+import { catalogKindUi } from "../../api/catalog/catalog-kind-ui";
+import { filterCatalogSources } from "../../api/catalog/on-demand-catalog";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import "../../uikit/IconButton/IconButton.css";
@@ -26,22 +22,6 @@ import "./CatalogSearchView.css";
 import type { ToolsHubStatus, ToolsHubStatusScope, ToolsHubStatusEntry } from "./tools-hub-status";
 import { CatalogSearchCardView } from "./CatalogSearchCardView";
 
-interface InstalledRecord {
-    id: string;
-    sourceKey: string;
-    version: string;
-}
-interface UpdateCandidate {
-    record: InstalledRecord;
-    release: { version: string };
-    sourceName: string;
-}
-interface Surface {
-    records: InstalledRecord[];
-    updates: Map<string, UpdateCandidate>;
-    sourceNames: Map<string, string>;
-}
-
 interface ProjectedEntry {
     entry: OnDemandCatalogEntry;
     source: OnDemandCatalogSourceResult;
@@ -52,40 +32,8 @@ interface CatalogSearchProjection {
     entries: ProjectedEntry[];
 }
 
-export interface CatalogSearchAdapter {
-    kind: OnDemandCatalogKind;
-    cache: OnDemandCatalog;
-    install(id: string, options: { sourceKey: string }): Promise<unknown>;
-    update(id: string): Promise<unknown>;
-    loadSurface(): Promise<Surface>;
-    subscribeInstalls(listener: () => void): () => void;
-}
-
-const adapters: Record<OnDemandCatalogKind, CatalogSearchAdapter> = {
-    toolset: {
-        kind: "toolset",
-        cache: toolsetOnDemandCatalog,
-        install: (id, options) => toolsetCatalog.install(id, options),
-        update: (id) => toolsetCatalog.update(id),
-        loadSurface: async () => loadToolsetCatalogSurface() as Promise<Surface>,
-        subscribeInstalls: subscribeToolsetCatalogInstalls,
-    },
-    siteExtension: {
-        kind: "siteExtension",
-        cache: siteExtensionOnDemandCatalog,
-        install: (id, options) => siteExtensionCatalog.install(id, options),
-        update: (id) => siteExtensionCatalog.update(id),
-        loadSurface: async () => loadSiteExtensionCatalogSurface() as Promise<Surface>,
-        subscribeInstalls: subscribeSiteExtensionCatalogInstalls,
-    },
-};
-
-export function catalogSearchAdapter(kind: OnDemandCatalogKind): CatalogSearchAdapter {
-    return adapters[kind];
-}
-
 export interface CatalogSearchViewProps {
-    adapter: CatalogSearchAdapter;
+    lifecycle: CatalogItemLifecycle;
     status: ToolsHubStatus;
     sourceKey: string | null;
     filter: string;
@@ -93,20 +41,22 @@ export interface CatalogSearchViewProps {
 }
 
 export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
-    private readonly adapter: CatalogSearchAdapter;
+    private readonly lifecycle: CatalogItemLifecycle;
     private alive = false;
-    private generation = 0;
     private refreshing = false;
+    private surfaceGeneration = 0;
     private error = "";
-    private sources: OnDemandCatalogSourceResult[] = [];
     private allSources: OnDemandCatalogSourceResult[] = [];
     private entries: ProjectedEntry[] = [];
-    private surface: Surface = {
+    private surface: CatalogItemSurface = {
         records: [],
         updates: new Map(),
+        unlisted: new Set(),
         sourceNames: new Map(),
     };
     private readonly cards = new Map<string, CatalogSearchCardView>();
+    /** Items whose install or update this view runs: not registered yet, so no Remove for them. */
+    private readonly acting = new Set<string>();
     private toolbar: HTMLDivElement | undefined;
     private refreshButton: IconButtonView | undefined;
     private statusScope?: ToolsHubStatusScope;
@@ -123,7 +73,7 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
         });
         root.dataset.part = "catalog-search-view";
         super(props, root);
-        this.adapter = props.adapter;
+        this.lifecycle = props.lifecycle;
     }
 
     protected onMount(): void {
@@ -154,39 +104,40 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
         this.own(() => scope.dispose());
         this.refreshButton.mount();
         this.spinner.mount();
-        this.own(this.adapter.cache.subscribe(this.sync));
-        this.own(this.adapter.subscribeInstalls(this.syncSurface));
-        void this.adapter.cache.load().then(() => {
-            if (this.alive) {
-                this.error = "";
-                this.sync();
-                void this.loadSurface();
-            }
-        }, (error: unknown) => {
-            if (this.alive) {
-                this.error = errMessage(error, t("tools.siteExtensionsLoadFailed"));
-                this.render();
-            }
-        });
+        this.own(this.lifecycle.onDemand.subscribe(this.onCatalogChange));
+        this.own(this.lifecycle.subscribeInstalls(this.syncSurface));
+        this.own(this.lifecycle.subscribeListing(this.syncSurface));
+        this.sync();
+        const show = (): void => { this.sync(); this.syncSurface(); };
+        // A failure is kept in the catalog state, which `render` shows.
+        void this.lifecycle.onDemand.load().then(show, show);
     }
 
     protected onUpdate(props: CatalogSearchViewProps): void {
-        if (props.adapter !== this.adapter) return;
-        this.refreshResults();
+        if (props.lifecycle !== this.lifecycle) return;
+        this.sync();
     }
 
     protected onDispose(): void {
         this.alive = false;
-        this.generation += 1;
         this.cards.clear();
     }
 
+    private readonly onCatalogChange = (): void => {
+        if (!this.alive) return;
+        void this.lifecycle.onDemand.loadAfterReset();
+        this.sync();
+        const { loaded, loading } = this.lifecycle.onDemand.state.get();
+        if (loaded && !loading) this.syncSurface();
+    };
+
     private readonly sync = (): void => {
         if (!this.alive) return;
-        const state = this.adapter.cache.state.get();
+        const state = this.lifecycle.onDemand.state.get();
+        if (state.loaded) this.error = "";
         this.allSources = state.sources;
-        this.sources = state.sources;
-        this.refreshResults();
+        this.entries = projectCatalogSearch(filterCatalogSources(state.sources, this.props.filter), this.props.sourceKey).entries;
+        this.render();
     };
 
     private readonly syncSurface = (): void => {
@@ -194,38 +145,20 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
     };
 
     private async loadSurface(): Promise<void> {
+        const generation = ++this.surfaceGeneration;
         try {
-            const surface = await this.adapter.loadSurface();
-            if (this.alive) {
+            const surface = await this.lifecycle.surface();
+            if (this.alive && generation === this.surfaceGeneration) {
                 this.surface = surface;
                 this.render();
             }
         }
         catch (error) {
-            if (this.alive) {
+            if (this.alive && generation === this.surfaceGeneration) {
                 this.error = errMessage(error, t("tools.siteExtensionsLoadFailed"));
                 this.render();
             }
         }
-    }
-
-    private refreshResults(): void {
-        const generation = ++this.generation;
-        this.entries = projectCatalogSearch(this.sources, this.props.sourceKey).entries;
-        void this.adapter.cache.search(this.props.filter).then((sources) => {
-            if (!this.alive || generation !== this.generation) return;
-            this.error = "";
-            this.sources = sources;
-            this.allSources = this.adapter.cache.state.get().sources;
-            this.entries = projectCatalogSearch(sources, this.props.sourceKey).entries;
-            this.render();
-        }, (error: unknown) => {
-            if (this.alive && generation === this.generation) {
-                this.error = errMessage(error, t("tools.siteExtensionsLoadFailed"));
-                this.render();
-            }
-        });
-        this.render();
     }
 
     toolbarActions(): HTMLElement[] {
@@ -251,7 +184,7 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
         this.error = "";
         this.render();
         try {
-            await this.adapter.cache.refresh();
+            await this.lifecycle.onDemand.refresh();
             await this.loadSurface();
         }
         catch (error) {
@@ -267,24 +200,40 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
 
     private async act(entry: OnDemandCatalogEntry, sourceKey: string): Promise<void> {
         const record = this.surface.records.find((item) => item.id === entry.id);
+        this.acting.add(entry.id);
         try {
-            if (record) await this.adapter.update(entry.id);
-            else await this.adapter.install(entry.id, { sourceKey });
+            if (record) await this.lifecycle.update(entry.id);
+            else await this.lifecycle.install(entry.id, { sourceKey });
             await this.loadSurface();
         } catch (error) {
-            await ui.notify(errMessage(error, t("tools.siteExtensionActionFailed")), "error");
+            await ui.notify(errMessage(error, t(catalogKindUi[this.lifecycle.kind].actionFailed)), "error");
+        } finally {
+            this.acting.delete(entry.id);
+            if (this.alive) this.render();
+        }
+    }
+
+    private async remove(id: string): Promise<void> {
+        try {
+            await this.lifecycle.uninstall(id);
+            await this.loadSurface();
+        } catch (error) {
+            await ui.notify(errMessage(error, t(catalogKindUi[this.lifecycle.kind].actionFailed)), "error");
         }
     }
 
     private render(): void {
         if (!this.results || !this.spinner) return;
-        const loading = this.adapter.cache.state.get().loading || this.refreshing;
+        const state = this.lifecycle.onDemand.state.get();
+        const loading = state.loading || this.refreshing;
+        const error = this.error || state.error;
+        const kindUi = catalogKindUi[this.lifecycle.kind];
         this.spinner.root.hidden = !loading;
         this.refreshButton?.update(this.refreshButtonProps());
         const projection = projectCatalogSearch(this.allSources, this.props.sourceKey);
         const statusEntries: ToolsHubStatusEntry[] = [];
-        if (this.error) {
-            statusEntries.push({ id: "catalog-error", text: this.error, tone: "error" });
+        if (error) {
+            statusEntries.push({ id: "catalog-error", text: error, tone: "error" });
         }
         for (const source of projection.sources) {
             if (!source.error) continue;
@@ -293,7 +242,7 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
                 text: `${source.sourceName}: ${source.error.message}`,
                 tone: "error",
                 action: {
-                    name: `catalog-search-${this.adapter.kind}-${source.sourceKey}-retry`,
+                    name: `catalog-search-${this.lifecycle.kind}-${source.sourceKey}-retry`,
                     label: t("settings.boardCatalogRetry"),
                     disabled: this.refreshing,
                     run: () => { void this.retry(); },
@@ -336,7 +285,7 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
                 disabled = true;
             }
             const props = {
-                kind: this.adapter.kind,
+                kind: this.lifecycle.kind,
                 entry,
                 sourceName: source.sourceName,
                 duplicateCount: this.props.sourceKey === null ? Math.max(0, entry.sourceCount - 1) : 0,
@@ -346,6 +295,8 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
                     detail,
                     onClick: () => this.act(entry, source.sourceKey),
                 },
+                onRemove: this.surface.unlisted.has(entry.id) && !this.acting.has(entry.id)
+                    ? () => this.remove(entry.id) : undefined,
             };
             let card = this.cards.get(entry.id);
             if (!card) {
@@ -356,7 +307,7 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
             else card.update(props);
             tiles.append(card.root);
         }
-        if (!loading && this.entries.length === 0 && !this.error) {
+        if (!loading && this.entries.length === 0 && !error) {
             const selectedSource = catalogSources.getSources().find((source) => source.key === this.props.sourceKey);
             const enabledCount = catalogSources.getSources().filter((source) => source.enabled && (this.props.sourceKey === null || source.key === this.props.sourceKey)).length;
             const scopedSources = projection.sources;
@@ -374,9 +325,8 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
                     size: "sm",
                 }));
             } else if (!enabledCount || (scopedSources.length > 0 && !kindPresent && !failed)) {
-                const kind = this.adapter.kind === "toolset" ? "toolsets" : "siteExtensions";
-                empty.append(createTextElement(t(`tools.no${kind[0].toUpperCase()}${kind.slice(1)}InRepositories` as "tools.noToolsetsInRepositories" | "tools.noSiteExtensionsInRepositories"), { size: "md" }));
-                empty.append(createTextElement(t(this.adapter.kind === "toolset" ? "tools.toolsetsInRepositoriesHelp" : "tools.siteExtensionsInRepositoriesHelp"), {
+                empty.append(createTextElement(t(kindUi.noneInRepositories), { size: "md" }));
+                empty.append(createTextElement(t(kindUi.repositoriesHelp), {
                     color: "light",
                     size: "sm",
                 }));
@@ -391,7 +341,7 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
                     onClick: this.props.openRepositoryForm,
                 }));
                 this.guideButton ??= this.child(new ButtonView({
-                    name: `catalog-search-${this.adapter.kind}-guide`,
+                    name: `catalog-search-${this.lifecycle.kind}-guide`,
                     children: t("tools.howToPublishYourOwn"),
                     onClick: () => {
                         void this.openPublishingGuide();
@@ -404,7 +354,7 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
                     onClick: this.props.openRepositoryForm,
                 });
                 this.guideButton.update({
-                    name: `catalog-search-${this.adapter.kind}-guide`,
+                    name: `catalog-search-${this.lifecycle.kind}-guide`,
                     children: t("tools.howToPublishYourOwn"),
                     onClick: () => {
                         void this.openPublishingGuide();
@@ -415,12 +365,12 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
                 actions.append(this.emptyAddButton.root, this.guideButton.root);
                 empty.append(actions);
             } else if (kindPresent && unfilteredEntries.length === 0) {
-                empty.append(createTextElement(t(this.adapter.kind === "toolset" ? "tools.noToolsetsInCatalogs" : "tools.noSiteExtensionsInCatalogs"), {
+                empty.append(createTextElement(t(kindUi.noneInCatalogs), {
                     color: "light",
                     size: "sm",
                 }));
             } else if (kindPresent && unfilteredEntries.length > 0 && this.props.filter.trim()) {
-                empty.append(createTextElement(t(this.adapter.kind === "toolset" ? "tools.noToolsetsMatch" : "tools.noSiteExtensionsMatch", { filter: this.props.filter }), {
+                empty.append(createTextElement(t(kindUi.noMatch, { filter: this.props.filter }), {
                     color: "light",
                     size: "sm",
                 }));

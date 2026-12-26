@@ -41,7 +41,10 @@ let listenersInstalled = false;
 function ensureListeners() {
     if (listenersInstalled || typeof document === "undefined") return;
     listenersInstalled = true;
-    const onDragStart = () => {
+    const onDragStart = (event: Event) => {
+        // A later handler may cancel this drag (the tree's native file drag): then no `dragend`
+        // follows. A microtask would run between two listeners, so the check needs a task.
+        window.setTimeout(() => { if (event.defaultPrevented) onDragEnd(); }, 0);
         if (dragging) return;
         dragging = true;
         // Close whatever is open — it would otherwise hover over the drop target.
@@ -61,6 +64,8 @@ function ensureListeners() {
     document.addEventListener("dragstart", onDragStart, true);
     document.addEventListener("dragend", onDragEnd, true);
     document.addEventListener("drop", onDragEnd, true);
+    // A `dragend` that never reached the document (its source was removed mid-drag).
+    document.addEventListener("pointerdown", onDragEnd, true);
 }
 
 let nextId = 1;

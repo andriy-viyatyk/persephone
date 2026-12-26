@@ -3,6 +3,7 @@ import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import { errMessage } from "../shared/utils";
 import { isWindows } from "../shared/platform";
+import { isAppExecutionAlias } from "../shared/windows-executable-lookup";
 import { isTerminalSize, type TerminalErrorCode, type TerminalOpenOptions } from "./terminal-messages";
 import { detectShells, homeDirectory } from "./shells";
 import type { IPty } from "./session-types";
@@ -48,6 +49,13 @@ function validateOpen(value: TerminalOpenOptions): void {
     if (value.shellIntegration !== undefined && typeof value.shellIntegration !== "boolean") throw new Error("shellIntegration must be a boolean.");
 }
 
+/** PowerShell gets the script as readable text, so no script file is loaded and the execution policy does not apply.
+ *  Not `-EncodedCommand`: security tools warn about it. The text is about 3500 characters; a command line holds 32767. */
+async function powershellIntegrationArgs(directory: string): Promise<string[]> {
+    const script = await fs.readFile(path.join(directory, "powershell.ps1"), "utf8");
+    return ["-NoExit", "-Command", script.replace(/^\uFEFF/, "")];
+}
+
 function failure(code: TerminalErrorCode, message: string): LaunchResult {
     return { ok: false, code, message };
 }
@@ -70,18 +78,24 @@ export async function resolveLaunch(options: TerminalOpenOptions, integrationDir
         const executableStat = await fs.stat(entry.executable);
         if (!executableStat.isFile()) return failure("no-shell", "The selected shell executable is unavailable.");
         if (!isWindows && !(executableStat.mode & 0o111)) return failure("no-shell", "The selected shell is not executable.");
-    } catch (error) { return failure("no-shell", errMessage(error, "The selected shell executable is unavailable.")); }
+    } catch (error) {
+        if (!isAppExecutionAlias(entry.executable)) return failure("no-shell", errMessage(error, "The selected shell executable is unavailable."));
+    }
     if (options.cwd) {
         let cwdStat: Awaited<ReturnType<typeof fs.stat>>;
         try { cwdStat = await fs.stat(options.cwd); }
         catch (error) { return failure("invalid-open", errMessage(error, "The working directory is unavailable.")); }
         if (!cwdStat.isDirectory()) return failure("invalid-open", "The working directory must be an existing directory.");
     }
-    const integration = options.shellIntegration !== false && !pathShell && options.args === undefined
+    let integration = options.shellIntegration !== false && !pathShell && options.args === undefined
         && (entry.id === "bash" || entry.id.endsWith("/bash") || entry.id === "pwsh" || entry.id === "powershell");
     let args = [...entry.args, ...(pathShell ? options.args ?? [] : [])];
     if (integration && entry.id.endsWith("bash")) args = ["--rcfile", path.join(integrationDirectory, "bash.sh")];
-    if (integration && (entry.id === "pwsh" || entry.id === "powershell")) args = ["-NoLogo", "-NoProfile", "-NoExit", "-File", path.join(integrationDirectory, "powershell.ps1")];
+    if (integration && (entry.id === "pwsh" || entry.id === "powershell")) {
+        // entry.args is ["-NoLogo"]; the shell loads the user's profiles itself.
+        try { args = [...entry.args, ...await powershellIntegrationArgs(integrationDirectory)]; }
+        catch { integration = false; } // A missing script leaves a plain shell, not a failed open.
+    }
     return {
         ok: true,
         launch: {

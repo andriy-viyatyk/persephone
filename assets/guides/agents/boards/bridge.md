@@ -43,7 +43,8 @@ await persephone.setPageTitle(null); // restore the default title
 ## The `persephone.execute()` channel
 
 Every `execute()` and `executeNode()` call requires `execute: true`; the blank starter keeps it
-false until the author chooses to run a process.
+false until the author chooses to run a process. For a JavaScript backend script, choose
+`executeNode()` (below); use `execute()` for other commands.
 
 ```js
 const handle = persephone.execute(commandLine, { cwd, env, shell }); // cwd defaults to the board folder
@@ -66,7 +67,7 @@ with `getJson()`. When a script shells out to other tools that also print, send 
 
 ```js
 console.log("@@RESULT@@" + JSON.stringify(result));               // backend (node)
-const result = await persephone.execute(cmd).getJson(/@@RESULT@@(.*)/); // page extracts last match
+const result = await persephone.executeNode("scripts/query.mjs").getJson(/@@RESULT@@(.*)/); // page extracts last match
 ```
 
 ## `persephone.executeNode()` — guaranteed Node runtime
@@ -219,13 +220,13 @@ independent of `setBoardBusy()`, which controls process survival across board un
 ## Long-running processes: `setBoardBusy()` / `getBoardBusy()` / `getJobs()`
 
 By default everything a board spawned is **killed when the board unloads** (page navigated
-to a document, or a board reload). A board that starts processes that must keep running
+to a document, a board reload or a window reload); its `watch()` watches end too. A board that starts processes that must keep running
 (dev servers, watchers) opts out with the busy flag:
 
 - `persephone.setBoardBusy(true)` — while busy, unloading the board keeps its processes
   running. They are still killed on page/tab close, app quit, or after `setBoardBusy(false)`
   + unload.
-- `persephone.getBoardBusy()` → `Promise<boolean>` — survives the board's own reload; read on
+- `persephone.getBoardBusy()` → `Promise<boolean>` — survives the board's own reload and a window reload; read on
   startup to re-enter "running" mode.
 - `persephone.getJobs()` → `Promise<[{ jobId, command, name, kill(), write(), endStdin() }]>` —
   this board's live jobs, including ones from a previous board lifetime. Surviving jobs are

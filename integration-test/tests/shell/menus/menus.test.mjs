@@ -7,8 +7,12 @@ import {
     openTabMenu,
     openTextPage,
     replacePageContent,
-    shellPagePath,
 } from "../../helpers/shell-helpers.mjs";
+import { clipboardTextIs, withUserClipboard } from "../../helpers/clipboard.mjs";
+
+export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
+
+export const alone = "clipboard";
 
 const menuFixtureRoot = "us-2037/menus";
 
@@ -27,7 +31,7 @@ export default [
 
             await openTabMenu(ctx, page.id);
             const items = await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ activeContext.call("menus[0].items", undefined, { dialog: true }),
+                (activeContext) => activeContext.call("menus[0].items", undefined, { dialog: true }),
                 (current) => current.length > 0,
             );
             const labels = items.map((item) => item.label);
@@ -71,13 +75,13 @@ export default [
                 ctx.expect(snapshot).toContain(label);
             }
 
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
             await ctx.waitFor(
                 (activeContext) => activeContext.app.window.screen.evaluate('() => document.querySelectorAll(\'[data-type="menu"]\').length'),
                 (count) => count === 0,
             );
         } finally {
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape"], { dialog: true }).catch(() => {});
+            await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true }).catch(() => {});
             const createdPages = (await ctx.app.pages.all)
                 .filter((page) => !initialPageIds.has(page.id))
                 .map((page) => page.id);
@@ -86,45 +90,43 @@ export default [
     }),
 
     test("Markdown link context menu offers link actions and Copy Link copies its href", async (ctx) => {
-        const uniqueSuffix = Date.now();
-        const markdownPageId = `us-2037-link-${uniqueSuffix}`;
-        const href = `https://example.invalid/us-2037-link/${uniqueSuffix}`;
-        const initialPageIds = new Set((await ctx.app.pages.all).map((page) => page.id));
-        let pageId;
-        try {
-            const page = await ctx.app.pages.addEditorPage("md-view", "markdown", markdownPageId, `[menu link](${href})\n`);
-            pageId = page.id;
-            await ctx.app.pages.showPage(page.id);
-            const pageSlot = `[data-name="page-slot"][data-page-id="${page.id}"]`;
-            const linkSelector = `${pageSlot} [data-name="markdown-view-root"] [data-name="markdown-scroll"] a[href="${href}"]`;
-            await ctx.waitFor(
-                (activeContext) => activeContext.app.window.screen.evaluate(`() => document.querySelectorAll(${JSON.stringify(linkSelector)}).length`),
-                (count) => count === 1,
-            );
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.click", [linkSelector, { button: "right" }], { dialog: true });
+        await withUserClipboard(ctx, async () => {
+            const uniqueSuffix = Date.now();
+            const markdownPageId = `us-2037-link-${uniqueSuffix}`;
+            const href = `https://example.invalid/us-2037-link/${uniqueSuffix}`;
+            const initialPageIds = new Set((await ctx.app.pages.all).map((page) => page.id));
+            let pageId;
+            try {
+                const page = await ctx.app.pages.addEditorPage("md-view", "markdown", markdownPageId, `[menu link](${href})\n`);
+                pageId = page.id;
+                await ctx.app.pages.showPage(page.id);
+                const pageSlot = `[data-name="page-slot"][data-page-id="${page.id}"]`;
+                const linkSelector = `${pageSlot} [data-name="markdown-view-root"] [data-name="markdown-scroll"] a[href="${href}"]`;
+                await ctx.waitFor(
+                    (activeContext) => activeContext.app.window.screen.evaluate(`() => document.querySelectorAll(${JSON.stringify(linkSelector)}).length`),
+                    (count) => count === 1,
+                );
+                await ctx.call("window.screen.click", [linkSelector, { button: "right" }], { dialog: true });
 
-            const items = await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ activeContext.call("menus[0].items", undefined, { dialog: true }),
-                (current) => current.some((item) => item.id === "copy-link"),
-            );
-            const itemIds = items.map((item) => item.id);
-            ctx.expect(itemIds).toContain("open-in-default-browser");
-            ctx.expect(itemIds).toContain("open-in-internal-browser");
-            ctx.expect(itemIds).toContain("copy-link");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("menus[0].click", ["copy-link"], { dialog: true });
+                const items = await ctx.waitFor(
+                    (activeContext) => activeContext.call("menus[0].items", undefined, { dialog: true }),
+                    (current) => current.some((item) => item.id === "copy-link"),
+                );
+                const itemIds = items.map((item) => item.id);
+                ctx.expect(itemIds).toContain("open-in-default-browser");
+                ctx.expect(itemIds).toContain("open-in-internal-browser");
+                ctx.expect(itemIds).toContain("copy-link");
+                await ctx.call("menus[0].click", ["copy-link"], { dialog: true });
 
-            const copiedText = await ctx.waitFor(
-                (activeContext) => activeContext.app.window.screen.evaluate("() => navigator.clipboard.readText()"),
-                (text) => text === href,
-            );
-            ctx.expect(copiedText).toBe(href);
-        } finally {
-            await closeTabMenu(ctx);
-            const createdPages = (await ctx.app.pages.all)
-                .filter((page) => !initialPageIds.has(page.id))
-                .map((page) => page.id);
-            await closeOwnedPages(ctx, [...createdPages, pageId]);
-        }
+                ctx.expect(await ctx.waitFor(() => clipboardTextIs(ctx, href), Boolean)).toBe(true);
+            } finally {
+                await closeTabMenu(ctx);
+                const createdPages = (await ctx.app.pages.all)
+                    .filter((page) => !initialPageIds.has(page.id))
+                    .map((page) => page.id);
+                await closeOwnedPages(ctx, [...createdPages, pageId]);
+            }
+        });
     }, { requires: ["desktop"] }),
 
     test("Escape and a click outside dismiss the tab context menu", async (ctx) => {
@@ -136,7 +138,7 @@ export default [
             await ctx.app.pages.showPage(page.id);
 
             await openTabMenu(ctx, page.id);
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
             ctx.expect(await ctx.waitFor(
                 (activeContext) => activeContext.app.window.screen.evaluate('() => document.querySelectorAll(\'[data-name="app-popup-menu"]\').length'),
                 (count) => count === 0,
@@ -154,6 +156,22 @@ export default [
                 .filter((page) => !initialPageIds.has(page.id))
                 .map((page) => page.id);
             await closeOwnedPages(ctx, [...createdPages, pageId]);
+        }
+    }),
+
+
+    test("Small faults: a tab context menu is a menu", async (ctx) => {
+        let pageId;
+        try {
+            const page = await openTextPage(ctx, "us-2500/menu-type", "menu.txt", "text\n");
+            pageId = page.id;
+            await openTabMenu(ctx, page.id);
+            ctx.expect(await ctx.call("window.screen.evaluate",
+                [`() => document.querySelector('[data-name="app-popup-menu"]')?.dataset.type`], { dialog: true })).toBe("menu");
+        } finally {
+            await closeTabMenu(ctx);
+            await closeOwnedPages(ctx, [pageId]);
+            await ctx.app.fs.removeDir(ctx.fixture("us-2500/menu-type"), true);
         }
     }),
 ];

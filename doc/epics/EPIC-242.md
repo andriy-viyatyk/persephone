@@ -8,7 +8,7 @@
 
 ## Overview
 
-Roadmap item **2.5** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md), plus the privacy
+Roadmap item **2.5** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md), plus the privacy
 bug US-2361 that EPIC-240 recorded. The automation method set (about 40 methods) is declared in three `.d.ts`
 interfaces and delegated by hand in three host classes; `AutomationSurface` sits in `scripting/` although `api/` uses
 it. The main-owned root names are spelled in five places, "a pending script result" still has an inline producer,
@@ -21,7 +21,7 @@ user-opened Incognito/Tor page that the `call` tree refuses. Confirmed live on 2
 password field, `evaluate` and `snapshot` all answered), and `app.window.screen.screenshot()` from an agent script
 captured the window while the private page was visible.
 
-Findings: SCR-2, SCR-6, SCR-7, SCR-8, SCR-9, SCR-11 ([06](../reviews/refactoring-2026-12/06-scripting-ai-vision.md)),
+Findings: SCR-2, SCR-6, SCR-7, SCR-8, SCR-9, SCR-11 ([06](../reviews/archive/refactoring-2026-12/06-scripting-ai-vision.md)),
 and US-2361.
 
 ## Policy

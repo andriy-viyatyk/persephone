@@ -2,6 +2,7 @@ import { CapabilityError } from "./capability-error";
 import { errMessage } from "../../shared/utils";
 import { t } from "../../shared/i18n/t";
 import type { CapabilityPageResult } from "./types/capabilities";
+import type { InternalCapabilityInvokeOptions } from "./capabilities/CapabilitiesClient";
 import { getImageDimensions } from "../core/utils/image-raster";
 
 export type EditCapabilityId = "image.edit" | "diagram.edit" | "theme.edit";
@@ -31,7 +32,7 @@ export async function openImageForEdit(options: {
     dataUrl: string;
     mimeType?: string;
     title: string;
-}): Promise<CapabilityPageResult> {
+}, invokeOptions?: InternalCapabilityInvokeOptions): Promise<CapabilityPageResult> {
     const { app } = await import("./app");
     const dimensions = await getImageDimensions(options.dataUrl);
     const title = /\.excalidraw$/i.test(options.title)
@@ -43,7 +44,7 @@ export async function openImageForEdit(options: {
         naturalWidth: dimensions.width,
         naturalHeight: dimensions.height,
         title,
-    });
+    }, invokeOptions) as Promise<CapabilityPageResult>;
 }
 
 /** Report an image/diagram edit failure once, keeping missing-handler failures as warnings. */

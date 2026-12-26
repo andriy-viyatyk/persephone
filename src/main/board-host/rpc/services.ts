@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import type { BoardRpcSlice } from "./types";
 import { BoardRpcError } from "./errors";
-import { boardTrustService } from "../../board-trust-service";
-import { moduleServiceSupervisor } from "../../module-service-supervisor";
+import { boardTrustService } from "../../board/board-trust-service";
+import { moduleServiceSupervisor } from "../../module-service/module-service-supervisor";
 import type { BoardBridgeConnection } from "../BoardBridgeConnection";
 
 const BOARD_CLOSED = { code: "renderer-reloaded", message: "The board page closed or was reloaded." };

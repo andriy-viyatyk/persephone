@@ -48,6 +48,7 @@ export class MinimapView extends VanillaView<MinimapProps> {
     private contentMirror: HTMLDivElement | undefined;
     private indicator: HTMLDivElement | undefined;
     private observer: MutationObserver | undefined;
+    private sizeObserver: ResizeObserver | undefined;
     private scrollListenerRelease: (() => void) | undefined;
     private sourceToMirror = new WeakMap<Node, Node>();
     private mirrorFallbacks = 0;
@@ -65,6 +66,8 @@ export class MinimapView extends VanillaView<MinimapProps> {
     protected onMount(): void {
         this.contentContainer = document.createElement("div");
         this.contentContainer.dataset.part = "content-container";
+        // The mirror is a picture of the document: not for keyboard or screen reader.
+        this.contentContainer.inert = true;
         this.contentMirror = document.createElement("div");
         this.contentMirror.dataset.part = "content";
         this.contentContainer.append(this.contentMirror);
@@ -76,10 +79,15 @@ export class MinimapView extends VanillaView<MinimapProps> {
             this.root.dataset.name = this.props.name;
         }
         this.root.append(this.contentContainer, this.indicator);
+        // With an inert copy the scrolling root would become a Tab stop of its own. A press on it
+        // leaves the focus in the text.
+        this.root.tabIndex = -1;
+        this.listen(this.root, "mousedown", (event) => event.preventDefault());
 
         this.own(() => this.observer?.disconnect());
+        this.sizeObserver = new ResizeObserver(this.syncEverything);
+        this.own(() => this.sizeObserver?.disconnect());
         this.setScrollContainer(this.props.scrollContainer);
-        this.listen(window, "resize", this.syncEverything);
 
         this.listen(this.root, "click", (event) => {
             const handler = this.props.onClick;
@@ -135,6 +143,7 @@ export class MinimapView extends VanillaView<MinimapProps> {
         this.scrollContainer = scrollContainer;
         this.sourceToMirror = new WeakMap<Node, Node>();
         this.contentMirror?.replaceChildren();
+        this.observeSizes();
 
         if (!scrollContainer || !this.contentMirror) {
             this.syncEverything();
@@ -153,6 +162,15 @@ export class MinimapView extends VanillaView<MinimapProps> {
         this.syncEverything();
     }
 
+    /** A narrower page or a late image changes the document's size without any mutation or scroll. */
+    private observeSizes(): void {
+        this.sizeObserver?.disconnect();
+        const source = this.scrollContainer;
+        if (!source || !this.contentMirror) return;
+        [this.root, source, ...Array.from(source.children), this.contentMirror]
+            .forEach((element) => this.sizeObserver?.observe(element));
+    }
+
     private readonly onSourceMutations = (records: MutationRecord[]): void => {
         let failure: { record: MutationRecord; reason: string } | undefined;
         const applied = records.every((record) => {
@@ -164,6 +182,9 @@ export class MinimapView extends VanillaView<MinimapProps> {
         if (!applied && failure) {
             this.recordMirrorFallback(failure.record.type, failure.reason);
             this.rebuildMirrorFromSource();
+        }
+        if (records.some((r) => r.type === "childList" && r.target === this.scrollContainer)) {
+            this.observeSizes();
         }
         this.syncEverything();
     };

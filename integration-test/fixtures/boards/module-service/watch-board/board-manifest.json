@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "name": "Watched Provider Fixture",
+  "description": "Offline module-service fixture that counts provider watches.",
+  "author": "Persephone test fixture",
+  "minBridgeVersion": "1.67.0",
+  "permissions": {
+    "service": true
+  },
+  "service": "scripts/service.mjs",
+  "contentProviders": [
+    { "type": "test/watched", "schemes": ["us2504watch"] }
+  ]
+}

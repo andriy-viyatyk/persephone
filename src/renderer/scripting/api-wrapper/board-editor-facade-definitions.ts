@@ -38,7 +38,7 @@ export const BOARD_MEMBERS: readonly IAiMember[] = [
     property("boardRoot", "Board root path."),
     property("folderPath", "Folder the board edits."),
     property("boardName", "Board folder name."),
-    property("renderState", "trusted | bundled | untrusted | not-found."),
+    property("renderState", "trusted | bundled | disabled | untrusted | not-found."),
     method("getManifest", "getManifest() -> IBoardManifest", "Copy of the known manifest fields, or undefined."),
     property("secondaryViews", "Declared secondary views, with expansion."),
     property("statusText", "Status text."),

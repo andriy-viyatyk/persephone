@@ -19,12 +19,12 @@ For an HTTPS page served by the integration runner, use `ctx.httpsUrl(path)`. It
 certificate is accepted only by an app instance owned by that run. Set
 `PERSEPHONE_TEST_TRUSTED_CERTIFICATES` to a comma-separated list of exact Electron fingerprints
 in `sha256/<base64>` form. The runner supplies its fixture fingerprint; ordinary app instances do
-not use this trust setting, and `--open`/`--attach` runs do not accept the runner certificate.
+not use this trust setting, so attaching to an app that is not a test instance gives no trust in the runner certificate.
 
 For repository board-catalog tests, an owned suite launch also sets
 `PERSEPHONE_TEST_BOARDS_CATALOG_URL` to the loopback fake catalog. The product honors this value
-only in a test instance and only for an `http://127.0.0.1` URL; attached and ordinary app instances
-do not use it.
+only in a test instance and only for an `http://127.0.0.1` URL. Attaching to an app that is not a test instance
+gives no fake catalog, and ordinary app instances do not use it.
 
 Downloads in an app launched by the runner do not open the Save dialog. They are saved to the
 profile's `test-downloads` folder (a ` (1)` suffix keeps names unique). Find the file's path in
@@ -101,7 +101,7 @@ keyboard paste sends an untrusted synthetic event and uses `insertText` for an u
 into an editable field. After `arm()` copy, cut, paste (keyboard and menus) and `navigator.clipboard`
 never touch the OS clipboard; a paste with nothing staged delivers the page's own last copy.
 Adopted-page cleanup resets the clipboard recorder the run armed, then releases test access.
-The `tests.log` cleanup entry per adopted page is one `test-run-released` event with removal counts and per-item errors (older apps log five actions). Clipboard text is excluded from runner logs and reports.
+The `tests.log` cleanup entry per adopted page is one `test-run-released` event with removal counts and per-item errors. Clipboard arguments, values and errors are left out of step logs. Clipboard text and storage-state values that appear elsewhere in logs and reports are redacted when they are 8 characters or longer; shorter ones stay. Event names, statuses, files, test names, times and report paths are never redacted.
 
 The runner snapshots pages and pop-ups before each file's `beforeAll` and before each test. File
 pages remain available through every attempt and are cleaned after `afterAll`; per-test cleanup
@@ -158,9 +158,36 @@ Start with the console summary and `report.md` or `report.json`: each result has
 test name, status, duration, failing step and error. When a stack points into the test file,
 `report.md` also includes a `Location:` line with its file and line number. The failing step is the
 step that threw, even if the test's `finally` block runs later. `last-failed.json` stores file/name pairs for
-the next `--rerun-failed` run. A failed `<beforeAll>` or `<afterAll>` identity expands to the file's
+the next `--rerun-failed` run (see the list below). A failed `<beforeAll>` or `<afterAll>` identity expands to the file's
 discovered descriptors on rerun; normal filters and skip rules still apply. Failure screenshots are saved under `screenshots/` and their paths
 appear in the report and `tests.log`.
+
+A test file that cannot load (a failed import, a missing or invalid default export, a bad hook export)
+is reported as a failed `<module import>` test. `--grep`, `test.only`, `--rerun-failed` and
+`--test-selection` cannot filter it out, and a rerun after the fix runs every test of that file.
+
+If a run ends early (lost app, setup failure, environment stop), every planned test without a result is
+`not-run`, with the cause, and is saved in `last-failed.json` with the failures. A run that planned no
+test (nothing matched, or setup failed before selection) and a killed run leave `last-failed.json`
+as it was.
+
+A run does not forget a saved failure that it did not settle, also when it is narrowed (`--grep`, a smaller
+`--test` folder, `test.only`):
+
+| Saved entry | After the run |
+|---|---|
+| The test passed | leaves the list |
+| The test failed again, or did not run | stays |
+| The test was skipped or not selected, or its file is outside the `--test` folder | stays |
+| The file or the test no longer exists | leaves the list |
+
+When saved failures were not part of a run, `report.md` and the console say how many, and `report.json`
+has `savedNotRun`.
+
+When the tested app exits while the test runs, the waiting call fails at once with
+`The app under test exited (code 1) during call …`, the exit code or signal, and the path of
+`app-main.log`, which holds the output of the app. Later calls report the same text until a test calls
+`ctx.restartApp()`. A stop that the runner asked for (`ctx.restartApp()`, the end of the run) is not a crash.
 
 Per-test timeout errors name the effective scaled duration and the step active at expiry. The
 timeout snapshot remains the result step even if abandoned asynchronous work settles later. The

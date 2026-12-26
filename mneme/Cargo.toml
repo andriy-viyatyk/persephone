@@ -17,14 +17,14 @@ clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 figment = { version = "0.10", features = ["toml", "env"] }
 ignore = "0.4"            # ripgrep walker — gitignore-style ignore + override allowlist
-globset = "0.4"           # wiki_glob pattern matching
-regex = "1"               # wiki_grep streaming scan (Concern 6 fallback — same call surface as grep-*)
+globset = "0.4"           # glob pattern matching
+regex = "1"               # grep streaming scan
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 thiserror = "2"
 dirs = "5"                # default config/cache locations for standalone runs
 
-# --- US-653: index + markdown layers ---------------------------------------
+# --- index + markdown layers ------------------------------------------------
 rusqlite = { version = "0.37", features = ["bundled"] }  # static SQLite (incl. FTS5); no system lib
 sqlite-vec = "0.1"        # vec0 vector extension (bundles its C source, built via cc)
 serde_yaml_ng = "0.10"    # YAML frontmatter (maintained successor to the archived serde_yaml)
@@ -33,29 +33,31 @@ chrono = "0.4"            # YYYY-MM-DD parse + SystemTime→date (UTC)
 sha2 = "0.10"             # content hash (documents.content_hash)
 hex = "0.4"               # sha2 digest → lowercase hex
 
-# --- US-654: indexer + watcher ---------------------------------------------
+# --- indexer + watcher ------------------------------------------------------
 notify = "8"                   # cross-platform fs watcher (ReadDirectoryChangesW on Windows)
 notify-debouncer-full = "0.5"  # coalesced, debounced events; re-exports `notify`
 
-# --- US-655: MCP server (Streamable HTTP) ----------------------------------
+# --- MCP server (Streamable HTTP) -------------------------------------------
 rmcp = { version = "1.7", features = ["server", "macros", "transport-streamable-http-server"] }  # official Rust MCP SDK; re-exports schemars
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
-tokio-util = "0.7"              # CancellationToken — composes with rmcp's RequestContext.ct (US-659)
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
+tokio-util = "0.7"              # CancellationToken — composes with rmcp's RequestContext.ct
 
-# --- US-659: concurrency & responsiveness ----------------------------------
+# --- concurrency & responsiveness -------------------------------------------
 crossbeam-channel = "0.5"       # embed-worker priority queue (interactive vs bulk) + reader-pool checkout
 axum = "0.8"                    # StreamableHttpService mounts as a tower service
 serde_json = "1"               # structured tool results
 base64 = "0.22"                # binary attachment resources (blob = base64)
-toml = "0.8"                    # config write-back (figment reads but does not serialize)
+toml = "0.8"                    # TOML values of the root entries
+toml_edit = "0.22"              # edits one `[[roots]]` entry and keeps the rest of the file as it is
 
-# --- US-656: model provisioner --------------------------------------------
-ureq = { version = "3", default-features = false, features = ["rustls"] }
+# --- model provisioner ------------------------------------------------------
+# `~`: the download limits use `ureq::unversioned`, which a minor version may change.
+ureq = { version = "~3.3", default-features = false, features = ["rustls"] }
 
-# --- US-657: embedding engine ----------------------------------------------
+# --- embedding engine -------------------------------------------------------
 # pyke ONNX Runtime bindings (2.0). Default features fetch a prebuilt runtime (no system
 # install) with ONNX Runtime statically linked into the binary (no onnxruntime.dll). Inference
-# is CPU-only — the DirectML/GPU EP was benchmarked and removed (US-694: slower than CPU for this
+# is CPU-only — the DirectML/GPU EP was benchmarked and removed (slower than CPU for this
 # small int8 model). The prebuilt runtime still references directml.dll/d3d12.dll/dxgi.dll in the
 # import table (a link-time leftover, never called), satisfied at load from Windows System32 — so
 # no DLLs are bundled with the installer. Pinned to the rc — `ort = "2"` would not match a pre-release.
@@ -71,7 +73,7 @@ tokenizers = { version = "0.23", default-features = false, features = ["fancy-re
 rusqlite = { version = "0.37", features = ["bundled"] }  # tamper meta in the schema-mismatch test
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }  # drive async ServerState in mcp tests
 tiny_http = "0.12"   # local fixture server for provisioner tests (supports Range)
-base64 = "0.22"      # encode binary fixtures for wiki_upload tests
+base64 = "0.22"      # encode binary fixtures for upload tests
 
 [build-dependencies]
 winres = "0.1"

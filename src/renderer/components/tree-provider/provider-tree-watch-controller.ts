@@ -1,17 +1,12 @@
 import type { ITreeProvider } from "../../api/types/io.tree";
 import { isWatchable, type ClassifiedTreeWatchBatch } from "../../content/tree-providers/tree-provider-capabilities";
-import type { ProviderTreeExpansion } from "./provider-tree-expansion";
 import type { ProviderTreeStore, TreeOperation } from "./provider-tree-store";
 import type { TreeProviderNode } from "./tree-provider-node";
-import { computeDisplayTree, getExpandedPaths } from "./tree-search-filter";
 
 interface ProviderTreeWatchOptions {
     getProvider: () => ITreeProvider;
-    getSearchText: () => string;
-    getShowLinks: () => boolean;
-    getExpansion: () => ProviderTreeExpansion;
     rebuild: () => Promise<void>;
-    publish: (tree: TreeProviderNode, displayTree: TreeProviderNode, expandedValues: Readonly<Record<string | number, boolean>>) => void;
+    publish: (tree: TreeProviderNode) => void;
 }
 
 /** Owns provider-level watch wiring and serial refreshes for one tree view. */
@@ -47,18 +42,7 @@ export class ProviderTreeWatchController {
                     return;
                 }
                 if (!result.shouldPublish) return;
-                const tree = result.tree;
-                const expansion = this.options.getExpansion();
-                const displayTree = computeDisplayTree(
-                    tree,
-                    this.options.getSearchText(),
-                    this.options.getShowLinks(),
-                    getExpandedPaths(expansion.normalExpansionRecord()),
-                );
-                if (!displayTree) return;
-                const expandedValues = expansion.getDisplayExpansion(displayTree, this.options.getSearchText());
-                this.store.setSnapshot(tree);
-                this.options.publish(tree, displayTree, expandedValues);
+                this.options.publish(result.tree);
             } catch {
                 await this.options.rebuild();
             }

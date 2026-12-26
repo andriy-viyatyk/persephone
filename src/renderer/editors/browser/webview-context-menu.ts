@@ -1,13 +1,13 @@
 import type { BrowserEventData } from "../../../ipc/browser-ipc";
-import { app } from "../../api/app";
 import { showAppPopupMenu } from "../../api/dialogs/showPopupMenu";
 import type { MenuItem } from "../../uikit/Menu";
 import { toClipboard } from "../../api/clipboard";
 import { withTimeout } from "../../core/utils/utils";
 import { guard } from "../../core/utils/guard";
+import { isPrivateBrowserSession } from "../../../shared/browser-agent-access";
 import { t, untranslated } from "../../../shared/i18n/t";
 import type { BrowserEditor } from "./BrowserEditor";
-import { showResources } from "./browser-page-menu";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 const SVG_PROBE_TIMEOUT = 250;
 const LINK_PROBE_TIMEOUT = 1000;
@@ -77,6 +77,7 @@ export async function showBrowserContextMenu({
         const svgSource = await withTimeout<string | null>(svgProbe, SVG_PROBE_TIMEOUT, null);
 
         const items: MenuItem[] = [];
+        const copyOptions = { sessionOnly: isPrivateBrowserSession(model.state.get()) };
 
         // Link items
         if (data.linkURL) {
@@ -89,7 +90,7 @@ export async function showBrowserContextMenu({
             items.push({
                 id: "copy-link-address",
                 label: t("browser.toolbarCopyLinkAddress"),
-                onClick: () => toClipboard(linkURL),
+                onClick: () => toClipboard(linkURL, copyOptions),
             });
             items.push({
                 id: "add-to-bookmarks",
@@ -140,7 +141,7 @@ export async function showBrowserContextMenu({
             items.push({
                 id: "copy-image-address",
                 label: t("browser.toolbarCopyImageAddress"),
-                onClick: () => toClipboard(srcURL),
+                onClick: () => toClipboard(srcURL, copyOptions),
             });
             items.push({
                 id: "use-image-for-bookmark",
@@ -159,7 +160,7 @@ export async function showBrowserContextMenu({
                 label: t("menus.copy"),
                 startGroup: items.length > 0,
                 onClick: () => {
-                    toClipboard(selectionText);
+                    toClipboard(selectionText, copyOptions);
                     webview.focus();
                 },
             });
@@ -228,37 +229,21 @@ export async function showBrowserContextMenu({
             label: t("browser.toolbarViewSource"),
             startGroup: true,
             disabled: !pageUrl || pageUrl === "about:blank",
-            onClick: async () => {
-                const resp = await webview.executeJavaScript(
-                    `fetch(location.href).then(r => r.text())`,
-                );
-                await app.capabilities.invoke("text.open", {
-                    content: resp,
-                    language: "html",
-                    title: "Source: " + (tab?.pageTitle || pageUrl),
-                });
-            },
+            onClick: () => model.pageLinks.openPageSource(internalTabId, "source"),
         });
 
         // View actual DOM (includes iframe content via main process)
         items.push({
             id: "view-actual-dom",
             label: t("browser.toolbarViewActualDom"),
-            onClick: async () => {
-                const html = await model.guest.collectDom(internalTabId);
-                await app.capabilities.invoke("text.open", {
-                    content: html,
-                    language: "html",
-                    title: "DOM: " + (tab?.pageTitle || pageUrl),
-                });
-            },
+            onClick: () => model.pageLinks.openPageSource(internalTabId, "dom"),
         });
 
         // Show resources extracted from the page DOM + network log
         items.push({
             id: "show-resources",
             label: t("browser.toolbarShowResources"),
-            onClick: () => showResources(model, internalTabId, pageUrl, tab?.pageTitle || pageUrl),
+            onClick: () => model.pageLinks.openResources(internalTabId),
         });
 
         // SVG item
@@ -267,10 +252,11 @@ export async function showBrowserContextMenu({
                 id: "open-svg-in-editor",
                 label: t("browser.toolbarOpenSvgEditor"),
                 onClick: () => {
-                    void guard("Failed to open SVG source", () => app.capabilities.invoke("text.open", {
+                    void guard("Failed to open SVG source", () => model.pageLinks.openText({
                         content: svgSource,
                         language: "xml",
                         title: untranslated("untitled.svg"),
+                        privateTitle: untranslated("untitled.svg"),
                     }));
                 },
             });
@@ -286,6 +272,7 @@ export async function showBrowserContextMenu({
         model.state.update((s) => { s.popupOpen = true; });
         showAppPopupMenu(menuX, menuY, items, {
             skipInspect: true,
+            raiser: editorRaiser(model),
         }).then(() => {
             model.state.update((s) => { s.popupOpen = false; });
         });

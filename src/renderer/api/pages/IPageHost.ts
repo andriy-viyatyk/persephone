@@ -3,7 +3,10 @@ import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import type { IContentPipe } from "../types/io.pipe";
 import type { ISecondaryViewsState, SecondaryViewsModel } from "./SecondaryViewsModel";
 import type { IPageState } from "./PageModel";
+import type { IDocumentPages } from "./document-pages";
 import type { PageHistorySnapshot } from "../../../shared/persistence";
+import type { SourceSession } from "../../../shared/source-session";
+import type { SwitchCaller } from "../../editors/base/editor-switch";
 
 /**
  * The editor↔owner contract that `EditorModel.page` is typed as. `PageModel`
@@ -55,6 +58,10 @@ export interface IPageHost {
     pinned?: boolean;
     /** The board a board-mode window was launched for; its tab is locked first. */
     readonly isLockedBoardPage?: boolean;
+    /** Set when the page was opened out of a private page: nothing about it is written to disk. */
+    readonly sourceSession?: SourceSession;
+    /** The window's pages, for a text document on this page; set by `PagesModel.attachPage`. */
+    readonly documentPages?: IDocumentPages;
 
     // ── OPTIONAL — main-editor navigation (a Browser host omits these).
     //    Membership is final after Link exercised the full surface: every
@@ -62,6 +69,6 @@ export interface IPageHost {
     //    were trimmed — they are only ever called via the concrete `pages` model,
     //    never through `editor.page`. ──
     mainEditor: EditorModel | null;
-    switchMainEditor?(newEditorId: string): Promise<void>;
+    switchMainEditor?(newEditorId: string, by?: SwitchCaller): Promise<void>;
     promoteToMain?(editor: EditorModel): Promise<void>;
 }

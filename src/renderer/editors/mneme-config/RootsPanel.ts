@@ -11,9 +11,9 @@ import { claimViewOwnership, VanillaView } from "../../uikit/shared/vanilla-view
 import { KeyedList } from "../../uikit/shared/keyed-list";
 import type { MnemeConfigEditorState } from "./MnemeConfigEditorModel";
 import { MnemeConfigEditorModel } from "./MnemeConfigEditorModel";
-import type { StaleIndexEntry, WikiRootConfig, WikiRootStatus, WikiReindexProgress } from "../../api/mneme-types";
+import type { StaleIndexEntry, WikiRootConfig, WikiRootStatus, WikiReindexProgress } from "../../api/mneme/mneme-types";
 import { formatBytes } from "../../core/utils/format";
-import { isReindexActive } from "../../api/mneme-types";
+import { isReindexActive, mnemeRootState, mnemeRootStateText } from "../../api/mneme/mneme-types";
 import { t, untranslated } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
@@ -127,6 +127,9 @@ class RootRowView extends VanillaView<RootRowProps> {
     private docs: HTMLSpanElement | undefined;
     private bytes: HTMLSpanElement | undefined;
     private indexInfo: HTMLSpanElement | undefined;
+    private activeDot: DotView | undefined;
+    private activeText: HTMLSpanElement | undefined;
+    private stateText: HTMLSpanElement | undefined;
     private filtersButton: ButtonView | undefined;
     private reindexButton: ButtonView | undefined;
     private removeButton: ButtonView | undefined;
@@ -157,8 +160,8 @@ class RootRowView extends VanillaView<RootRowProps> {
 
         const actions = createPanelElement({ direction: "row", align: "center", gap: "sm" });
         this.indexInfo = text("");
-        const activeDot = this.child(new DotView({ size: "xs", color: "success" }));
-        const activeText = text(t("mneme.active"), "success", "xs");
+        const activeDot = this.activeDot = this.child(new DotView({ size: "xs", color: "success" }));
+        const activeText = this.activeText = text(t("mneme.active"), "success", "xs");
         const fill = createPanelElement({ flex: true });
         this.filtersButton = this.child(new ButtonView({ name: this.filterName(), size: "sm", variant: "link", children: t("mneme.filters"), onClick: this.toggleFilters }));
         this.reindexButton = this.child(new ButtonView(this.reindexProps()));
@@ -168,9 +171,11 @@ class RootRowView extends VanillaView<RootRowProps> {
 
         this.progressHost = createPanelElement({}); this.progressText = text("", "light", "xs");
         this.errorText = text(t("mneme.backgroundIndexingFailed", { product: untranslated("Mneme") }), "error", "xs"); this.errorText.hidden = true;
+        this.errorText.dataset.name = `mneme-root-pass-error-${this.props.root.name}`;
         this.staleHost = createPanelElement({ direction: "column", gap: "xs", paddingTop: "xs" });
         this.filtersHost = createPanelElement({});
-        this.root.append(top, actions, this.progressHost, this.errorText, this.staleHost, this.filtersHost);
+        this.stateText = text("", "error", "xs"); this.stateText.dataset.name = `mneme-root-error-${this.props.root.name}`;
+        this.root.append(top, this.stateText, actions, this.progressHost, this.errorText, this.staleHost, this.filtersHost);
         this.staleList = new KeyedList<StaleIndexEntry, string, HTMLElement>(this.staleHost, {
             keyOf: (entry) => entry.path,
             create: (entry) => this.createStale(entry),
@@ -192,14 +197,28 @@ class RootRowView extends VanillaView<RootRowProps> {
     private sync(props: RootRowProps): void {
         const { title, folder, docs, bytes, indexInfo, filtersButton, reindexButton, removeButton, progressHost, progressText, errorText, staleList, filtersHost } = this;
         if (!title || !folder || !docs || !bytes || !indexInfo || !filtersButton || !reindexButton || !removeButton || !progressHost || !progressText || !errorText || !staleList || !filtersHost) return;
-        const root = props.root; const manual = props.reindexProgress[root.name]; const bg = root.reindex;
+        const root = props.root; const state = mnemeRootState(root); const ready = state === "ready";
+        // A root that is not ready has no counts or index; only a reindex started here shows progress.
+        const manual = props.reindexProgress[root.name]; const bg = ready ? root.reindex : undefined;
         const bgActive = isReindexActive(bg); const progress = manual ?? (bgActive ? bg : undefined);
         title.textContent = root.name; folder.textContent = root.folder; folder.title = t("mneme.openInExplorer", { folder: root.folder });
         docs.textContent = t("mneme.docsCount", { count: root.docCount }); bytes.textContent = formatBytes(root.indexBytes);
         indexInfo.textContent = t("mneme.indexInfo", { model: root.model, precision: root.precision, version: root.schemaVer });
+        docs.hidden = bytes.hidden = indexInfo.hidden = !ready;
+        if (this.activeDot) this.activeDot.root.hidden = !ready;
+        if (this.activeText) this.activeText.hidden = !ready;
+        if (this.stateText) {
+            // A ready root can have a problem too, for example when its folder cannot be watched.
+            this.stateText.textContent = mnemeRootStateText(state, root.error) || (root.error ?? "");
+            this.stateText.hidden = !this.stateText.textContent;
+            this.stateText.dataset.color = state === "opening" ? "light" : "error";
+        }
         filtersButton.update({ name: this.filterName(), size: "sm", variant: "link", children: this.expanded ? t("mneme.hideFilters") : t("mneme.filters"), onClick: this.toggleFilters });
         reindexButton.update(this.reindexProps()); removeButton.update(this.removeProps());
-        errorText.hidden = !( !manual && bg?.phase === "error");
+        const problem = manual ? undefined : bg?.error;
+        errorText.textContent = problem ? t("mneme.indexProblem", { error: problem })
+            : t("mneme.backgroundIndexingFailed", { product: untranslated("Mneme") });
+        errorText.hidden = !problem && !(!manual && bg?.phase === "error");
 
         if (progress && !this.progressView) {
             const row = createPanelElement({ direction: "row", align: "center", gap: "sm" });
@@ -215,7 +234,7 @@ class RootRowView extends VanillaView<RootRowProps> {
         const phase = progress ? this.phaseLabel(progress.phase) : "";
         progressText.textContent = progress ? `${phase}${progress.total > 0 ? ` ${progress.processed}/${progress.total}` : ""}` : "";
 
-        const stale = (props.staleIndexes[root.name] ?? []).filter((entry) => !entry.active);
+        const stale = ready ? (props.staleIndexes[root.name] ?? []).filter((entry) => !entry.active) : [];
         staleList.update(stale);
         if (this.expanded) {
             if (!this.filtersView) {
@@ -250,12 +269,14 @@ class RootRowView extends VanillaView<RootRowProps> {
         if (this.expanded) this.sync(this.props);
     };
     private reindexProps() {
-        const manual = this.props.reindexProgress[this.props.root.name]; const bgActive = isReindexActive(this.props.root.reindex);
+        const manual = this.props.reindexProgress[this.props.root.name]; const bgActive = mnemeRootState(this.props.root) === "ready" && isReindexActive(this.props.root.reindex);
         return manual ? { name: `mneme-cancel-${this.props.root.name}`, size: "sm" as const, variant: "danger" as const, children: t("common.cancel"), onClick: () => this.props.model.cancelReindex(this.props.root.name) }
             : { name: `mneme-reindex-${this.props.root.name}`, size: "sm" as const, variant: "default" as const, children: bgActive ? t("mneme.indexing") : t("mneme.reindex"), disabled: bgActive, onClick: () => { void this.props.model.reindex(this.props.root.name); } };
     }
     private removeProps() {
-        const busy = !!this.props.reindexProgress[this.props.root.name] || isReindexActive(this.props.root.reindex);
+        // Remove is the way out for a root that is not ready, so nothing disables it there.
+        const busy = mnemeRootState(this.props.root) === "ready"
+            && (!!this.props.reindexProgress[this.props.root.name] || isReindexActive(this.props.root.reindex));
         return { name: `mneme-remove-${this.props.root.name}`, size: "sm" as const, variant: "danger" as const, children: t("common.remove"), disabled: busy, onClick: () => { void this.props.model.removeRoot(this.props.root.name); } };
     }
 }

@@ -74,7 +74,7 @@ function showPopupOrigin(window: BrowserWindow): void {
 export function guardPopupWindow(
     childWindow: BrowserWindow,
     sendEvent: SendEvent,
-    registerPopup: (window: BrowserWindow, openerId: string, opener: WebContents, activation: UserActivation) => string | undefined,
+    registerPopup: (window: BrowserWindow, openerId: string, opener: WebContents, popups: BrowserPopupGate) => string | undefined,
     openerId: string,
     opener: WebContents,
 ): void {
@@ -89,7 +89,7 @@ export function guardPopupWindow(
         if (getPageOpenAction(url) !== "open") return { action: "deny" };
         const tab = disposition === "foreground-tab" || disposition === "background-tab";
         if (!gate.allowOpen(tab ? "tabs" : "popups")) {
-            sendEvent("popups-blocked", { url });
+            sendEvent("popups-blocked", { url, popupId }); // assigned below, before the handler can run
             return { action: "deny" };
         }
         if (tab) {
@@ -98,7 +98,7 @@ export function guardPopupWindow(
         }
         return { action: "allow", overrideBrowserWindowOptions: popupWindowOptions(childWindow.getBounds(), features) };
     });
-    const popupId = registerPopup(childWindow, openerId, opener, activation);
+    const popupId = registerPopup(childWindow, openerId, opener, gate);
     if (!popupId) return;
     childContents.on("did-create-window", (grandchild, details) => {
         if (destroyPopupWithNodeIntegration(grandchild, details)) return;

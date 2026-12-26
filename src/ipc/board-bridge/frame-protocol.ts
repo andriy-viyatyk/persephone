@@ -13,6 +13,9 @@ import type {
     BoardStatusBarPatch,
 } from "./ui-catalog";
 
+/** Most file names in one `fileIcons` request. */
+export const BOARD_FILE_ICONS_MAX_NAMES = 500;
+
 /** `persephone.openContent(...)` creates an in-memory untitled page in the board's window. */
 export interface BoardOpenContentRequest {
     editor?: string;
@@ -90,6 +93,8 @@ export interface HostToBoardRequests {
     save: FrameMethod<{ discard?: boolean }, { success: boolean; error?: string }>;
     "aiVision.request": FrameMethod<{ request: IAiRemoteRequest }, IAiRemoteResponse>;
     "capabilities.intent": FrameMethod<IntentEnvelope, { result?: unknown; discardPage?: boolean }>;
+    /** The board writes text that still waits (a `content.set`) before it answers. */
+    "content.flush": FrameMethod<NoPayload, NoPayload>;
 }
 
 export interface BoardToHostEvents {
@@ -102,8 +107,10 @@ export interface BoardToHostEvents {
     "modified.set": { modified: boolean };
     "muted.set": { muted: boolean | null };
     saveHandler: { handlerId: number; registered: boolean };
-    "content.set": { content: string };
+    /** `base`: the text the frame's code last read or wrote. `flushed`: the text was waiting when the host asked for it. */
+    "content.set": { content: string; base?: string; flushed?: boolean };
     "content.save": NoPayload;
+    "content.flushHandler": { registered: boolean };
     "state.set": { state: Record<string, unknown> };
     "state.merge": { partial: Record<string, unknown> };
     "state.init": { defaults: Record<string, unknown>; restorableKeys?: string[] };
@@ -124,6 +131,8 @@ export interface BoardToHostEvents {
 export interface HostToBoardEvents {
     "host.content": { content: string; language?: string };
     "source.opened": { sourceUrl: string; privateSession?: boolean; context?: BoardSourceContext };
+    /** The hosted document has another path (Save As, rename). */
+    "document.moved": { filePath?: string; sourceUrl?: string; materialize: boolean };
     "state.sync": { state: Record<string, unknown>; seq: number };
     "settings.changed": { id: string; value: string | number | boolean };
     "voiceTyping.autoStopSilenceChanged": { milliseconds: number };
@@ -136,7 +145,6 @@ export interface HostToBoardEvents {
         query: Readonly<Record<string, readonly string[]>>;
         hash: Readonly<Record<string, readonly string[]>>;
     };
-    "save.handlerSync": NoPayload;
     "capabilities.cancel": { requestId: string };
     "service.channelPort": { channelId: string };
     "fetch.chunk": { id: number; chunk?: ArrayBuffer; done: boolean };
@@ -227,9 +235,14 @@ export function isBoardPortInit(data: unknown): data is BoardPortInitMsg {
     return typeof data === "object" && data !== null && (data as { __persephoneInit?: unknown }).__persephoneInit === true;
 }
 
-/** Board-to-host events deferred until the shim's own document load has fired. */
-export const BOARD_TO_HOST_EVENTS_AFTER_LOAD: ReadonlySet<keyof BoardToHostEvents> =
-    new Set(["toolbar.set", "toolbar.update", "toolbar.setText", "statusBar.set", "statusBar.update"]);
+/**
+ * Board-to-host events that wait for the host's port init (not for `load`). The host handles the frame's `load` before it sends
+ * the init, and that retires everything stamped with the earlier frame generation: an event of this list sent sooner would be cleared.
+ */
+export const BOARD_TO_HOST_EVENTS_AFTER_LOAD: ReadonlySet<keyof BoardToHostEvents> = new Set([
+    "toolbar.set", "toolbar.update", "toolbar.setText", "statusBar.set", "statusBar.update",
+    "statusText.set", "muted.set", "working", "saveHandler", "content.flushHandler",
+]);
 
 /** Return from a request handler to suppress its response. */
 export const NO_REPLY: unique symbol = Symbol("persephone.frame.no-reply");

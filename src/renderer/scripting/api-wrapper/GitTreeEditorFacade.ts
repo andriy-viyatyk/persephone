@@ -1,4 +1,4 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import type {
     IGitAheadBehindSnapshot,
     IGitChangeList,
@@ -13,6 +13,7 @@ import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import type { GitTreeEditorModel } from "../../editors/git-tree/GitTreeEditorModel";
 
 const GIT_TREE_ELEMENTS = [
+    { name: "git-history-error", purpose: "Read error line.", where: "under the Git toolbar, when a read failed" },
     { name: "git-tree-refresh", purpose: "Refresh.", where: "Git toolbar, right" },
     { name: "git-tree-bottom-tab-select", purpose: "Commit / Diff detail tabs.", where: "top of the bottom panel" },
     { name: "git-tree-pull", purpose: "Pull/Fetch (UI only).", where: "Git toolbar, after the repository tag" },
@@ -57,13 +58,13 @@ function copyChange(change: { path: string; status: string; oldPath?: string }):
     return { path: change.path, status: change.status, ...(change.oldPath !== undefined ? { oldPath: change.oldPath } : {}) };
 }
 
-export class GitTreeEditorFacade extends EditorFacadeBase<GitTreeEditorModel> implements IAiVisible, IGitTreeEditor {
+export class GitTreeEditorFacade extends ElementEditorFacade<GitTreeEditorModel> implements IAiVisible, IGitTreeEditor {
     constructor(
         private readonly editor: GitTreeEditorModel,
         readonly id: "git-tree",
         readonly name: string,
     ) {
-        super(id, name);
+        super(id, name, GIT_TREE_ELEMENTS, { all: true });
         this.setEditor(editor);
     }
 
@@ -75,8 +76,6 @@ export class GitTreeEditorFacade extends EditorFacadeBase<GitTreeEditorModel> im
             identitySummaries: { id: "Editor id: git-tree.", name: "Editor display name." },
             identityIndex: 0,
             help: GIT_TREE_HELP,
-            elements: GIT_TREE_ELEMENTS,
-            highlightOptions: { all: true },
             summarize: () => ({
                 kind: "GitTreeEditor",
                 id: this.id,

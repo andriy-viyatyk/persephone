@@ -15,6 +15,8 @@ const color = {
         backdrop: "var(--color-bg-backdrop)",
         /** Native media control bar behind Chromium's always-white icons; dark in every theme. */
         mediaControls: "var(--color-bg-media-controls)",
+        /** Window close button on hover: Windows' fixed title-bar red, the same in every theme. */
+        windowClose: "var(--color-bg-window-close)",
         webview: "var(--color-bg-webview)",
     },
     text: {
@@ -31,6 +33,8 @@ const color = {
         disabled: "var(--color-icon-disabled)",
         selection: "var(--color-icon-selection)",
         active: "var(--color-icon-active)",
+        /** The close glyph on `background.windowClose`. */
+        windowClose: "var(--color-icon-window-close)",
     },
     border: {
         active: "var(--color-border-active)",

@@ -24,6 +24,25 @@ export const NODE_IDENTITY_SOURCE = `el => {
     return state.ids.get(el);
 }`;
 
+/** `<input>` types that take typed text, and those that get a validated value assigned instead. */
+export const TEXT_INPUT_TYPES = ["text", "search", "email", "url", "tel", "password", "number"];
+export const NATIVE_INPUT_TYPES = ["date", "time", "datetime-local", "month", "week", "color", "range"];
+
+export interface FieldKind { kind: "text" | "native" | "contenteditable"; type: string }
+
+/** Page code `(el) => FieldKind`: how `type` fills the element. Throws for one that can never take text. */
+export const FIELD_KIND_SOURCE = `el => {
+    const tag = el.localName, type = (el.type || '').toLowerCase();
+    if (tag === 'input' && type === 'file') throw new Error('ACTIONABILITY_FATAL: Cannot type into a file input; use setInputFiles.');
+    if (tag === 'input' && ${JSON.stringify(NATIVE_INPUT_TYPES)}.includes(type)) return { kind: 'native', type };
+    if (tag === 'textarea' || (tag === 'input' && ${JSON.stringify(TEXT_INPUT_TYPES)}.includes(type || 'text'))) return { kind: 'text', type };
+    if (el.isContentEditable || el.getAttribute('contenteditable') === 'true') return { kind: 'contenteditable', type };
+    const label = (el.getAttribute('aria-label') || el.labels?.[0]?.innerText || el.closest('label')?.innerText || '').trim();
+    const role = el.getAttribute('role');
+    const context = [el.id ? '#' + el.id : '', role ? 'role=' + role : '', label ? 'label=' + JSON.stringify(label) : ''].filter(Boolean).join(', ');
+    throw new Error('ACTIONABILITY_FATAL: Cannot type into non-editable <' + tag + '>' + (context ? ' (' + context + ')' : '') + '.');
+}`;
+
 /** (el, x, y) => { hit, reaches }. Pure DOM; no outer references. */
 export const HIT_TEST_SOURCE = `(el, x, y) => {
     let hit = document.elementFromPoint(x, y);

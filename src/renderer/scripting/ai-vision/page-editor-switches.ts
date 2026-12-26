@@ -1,16 +1,15 @@
 import { EditorId } from "../../../shared/editor-ids";
 import type { IPageHost } from "../../api/pages/IPageHost";
 import { editorCatalog } from "../../editors/base/editor-catalog";
-import { createElements } from "ai-vision/dom";
 import { activatePageAndWaitForLayout, pageScopeSelector } from "./page-elements";
-import { ui } from "../../api/ui";
+import { createElementSet, PageElementNode, type ElementSet } from "./element-highlights";
 import type {
     IAiElementDeclaration,
     IAiMember,
     IAiVisible,
     IAiVisionDescriptor,
 } from "ai-vision";
-import type { IEditorSwitchOption } from "../../api/types/page-editor-switches";
+import type { IEditorSwitchOption, IPageEditorSwitches } from "../../api/types/page-editor-switches";
 
 const SWITCH_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "page-editor-switch", purpose: "The page toolbar's editor switch control.", selector: '[data-name="page-editor-switch"]', where: "last control on the page toolbar; on a board, after the board's own controls" },
@@ -19,11 +18,13 @@ const SWITCH_ELEMENTS: readonly IAiElementDeclaration[] = [
 const SWITCH_MEMBERS: readonly IAiMember[] = [
     { name: "current", kind: "property", summary: "The current editor id; empty for an editorless page." },
     { name: "options", kind: "property", summary: "The toolbar's switch candidates as { id, label, title? } objects, including board and install entries." },
-    { name: "switchTo", kind: "method", signature: "switchTo(id)", summary: "Switch to any registered editor id, not only one in options.", help: "The switch is verified after it completes; the same id is a no-op. If the editor did not change, the call throws: the user may have declined the release prompt, or the page has no file to rebuild over." },
+    { name: "switchTo", kind: "method", signature: "switchTo(id)", summary: "Switch to any registered editor id, not only one in options.", help: "The switch is verified after it completes; the same id is a no-op. If the editor did not change, the call throws: the user may have declined the release prompt, or the page has no file to rebuild over. A page with content from a Tor or proxied page refuses a board that the user installed with `routed-page`; the user switches it in the toolbar." },
 ];
 
-export class PageEditorSwitchesNode implements IAiVisible {
-    constructor(private readonly hostProvider: () => IPageHost | null) {}
+export class PageEditorSwitchesNode extends PageElementNode implements IPageEditorSwitches, IAiVisible {
+    constructor(private readonly hostProvider: () => IPageHost | null, assertAccess?: () => void) {
+        super(assertAccess);
+    }
 
     private get host(): IPageHost | null {
         return this.hostProvider();
@@ -62,18 +63,21 @@ export class PageEditorSwitchesNode implements IAiVisible {
         }
     }
 
-    get aiVision(): IAiVisionDescriptor {
+    protected elementSet(): ElementSet {
         const host = this.host;
-        const elements = createElements(SWITCH_ELEMENTS, ui.highlightElement.bind(ui), {
+        return createElementSet(SWITCH_ELEMENTS, {
             scopeSelector: host ? pageScopeSelector(host.id) : undefined,
             beforeHighlight: host ? () => activatePageAndWaitForLayout(host.id) : undefined,
         });
+    }
+
+    get aiVision(): IAiVisionDescriptor {
+        const set = this.elementSet();
         return {
             kind: "PageEditorSwitches",
             summary: "The page's current editor and the editors it can switch to.",
-            members: [...SWITCH_MEMBERS, ...elements.members],
-            provide: elements.provide,
-            elements: SWITCH_ELEMENTS,
+            members: [...SWITCH_MEMBERS, ...set.members],
+            elements: set.declarations,
             summarize: () => ({ kind: "PageEditorSwitches", current: this.current, options: this.options }),
         };
     }

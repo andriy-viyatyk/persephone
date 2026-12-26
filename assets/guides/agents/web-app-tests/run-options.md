@@ -39,12 +39,12 @@ Create a generic offline suite with `persephone-test.exe --init <folder>` on Win
 Options:
 - `--test <file|folder>` runs one `.test.mjs` file or recursively discovers files in a folder.
 - `--profile <name>` selects the Persephone app profile. It does not select a browser profile.
-- `--attach` connects to an already running profile instead of launching an owned app. MCP must be enabled in that profile.
+- `--attach` connects to an already running profile instead of launching an owned app. MCP must be enabled in that profile. The running app must be Persephone 5.0.25 or newer.
 - `--window <index-or-title>` selects an existing open test window and requires `--attach`. Decimal values are window record indexes; other values are case-insensitive title substrings and must match exactly one open window. If several windows match, use a decimal index or a more specific title.
 - `--window name:<name>` selects one live normal window by its exact case-insensitive name. `--window-name <name>` creates a named normal window or reuses its live match; it requires `--attach` and cannot be combined with `--window`. Names use 1–64 ASCII letters, digits, spaces, dots, underscores, or hyphens. A restored but closed name is reserved until that window is opened or its name is cleared.
 - `--log <file>` writes only the test-step JSONL log at that file; it does not create reports or screenshots.
 - `--log-dir <folder>` writes test results and test-mode app logs into that folder.
-- `--rerun-failed` reruns only file/name identities in `last-failed.json` from the selected results folder.
+- `--rerun-failed` reruns only file/name identities in `last-failed.json` from the selected results folder. With nothing saved and every file loading, it prints that there is nothing to run, exits `0` and writes nothing. Saved tests outside the `--test` folder stay in the list. If none of the saved tests exists any more, it exits `1` once and clears the list.
 - `--test-setup <module>` loads a user module that adds suite-specific members to each test context.
 - `--test-selection <json-file>` restricts `--test` discovery to exact file/name identities in a versioned manifest; requirements are still checked.
 - `--with <tag,...>` enables the named `requires` tags; `launch` remains skipped under `--attach`.
@@ -66,9 +66,14 @@ Use `{ requires: ["desktop"] }` for tests that need the real desktop; see [unatt
 `ctx.waitFor` stops on read errors by default. Set `retryErrors: true` in its options to retry read errors until a match or timeout; predicate errors, environment stops, and lifetime cancellation still escape immediately. A timeout reports the last read error when the final poll failed to read a value.
 
 Without `--log` or `--log-dir`, output goes to `test-results/` next to a test file, or inside the
-folder passed to `--test`; that default folder is replaced each run. A run continues through test
-failures and exits `0` when there are no failed tests, unexpected passes, or runner setup failures;
-otherwise it exits `1`. Expected failures and flaky tests do not change the exit code.
+folder passed to `--test`; that default folder is replaced each run, except `last-failed.json`. A run
+continues through test failures. Exit codes:
+
+- `0`: no failed tests, unexpected passes, or runner setup failures. Expected failures, flaky and
+  skipped tests do not change it.
+- `1`: a failed test or unexpected pass, a test file that cannot load (whatever the filters), a
+  selection of zero tests (the app is not started), or another setup or argument error.
+- `3`: an environment stop, such as attention in another window.
 
 Browser tests can capture a page download with `site.waitForDownload()`. Start the returned promise
 before clicking the export control, then await it; the runner copies files up to 32 MiB into the

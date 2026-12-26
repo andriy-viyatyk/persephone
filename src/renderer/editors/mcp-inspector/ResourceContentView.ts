@@ -84,7 +84,7 @@ export class ResourceContentView extends VanillaView<ResourceContentViewProps> {
                     paddingY: "md",
                     height: 0,
                 });
-                this.markdown = this.child(new MarkdownBlockView({ content: content.text, compact: true }));
+                this.markdown = this.child(new MarkdownBlockView({ content: content.text, compact: true, origin: "untrusted" }));
                 panel.append(this.markdown.root);
                 this.markdown.mount();
                 this.root.append(panel);

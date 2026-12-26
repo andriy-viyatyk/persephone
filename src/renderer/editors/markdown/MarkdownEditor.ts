@@ -1,6 +1,7 @@
 import { EditorId } from "../../../shared/editor-ids";
 import { app } from "../../api/app";
 import { createLinkData } from "../../../shared/link-data";
+import { pageSourceSession } from "../../api/pages/page-source-session";
 import { TComponentState } from "../../core/state/state";
 import type { EditorStateBase } from "../base/EditorModel";
 import { TextHostEditorModel } from "../base/TextHostEditorModel";
@@ -90,7 +91,9 @@ export class MarkdownEditor extends TextHostEditorModel<
         if (!page || !pageId) return false;
 
         void app.events.openRawLink.sendAsync(
-            createLinkData(href, { pageId, target: EditorId.mdView, sourceId: "markdown-link" }),
+            createLinkData(href, {
+                pageId, target: EditorId.mdView, sourceId: "markdown-link", sourceSession: pageSourceSession(page),
+            }),
         );
         return true;
     }

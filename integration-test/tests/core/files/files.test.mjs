@@ -1,4 +1,6 @@
 import { test } from "../../../lib/context.mjs";
+import { lockFile } from "../../helpers/lock-file.mjs";
+import { closePage } from "../../helpers/shell-helpers.mjs";
 
 const password = "US-2031 test password";
 
@@ -13,31 +15,23 @@ function pagePath(pageId, path) {
 async function closePages(ctx, pageIds) {
     const pages = await ctx.app.pages.all;
     for (const page of pages.filter((candidate) => pageIds.has(candidate.id))) {
-        const closed = await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("pages.closePage", [page.id], { dialog: true });
-        if (closed?.pending) {
-            await ctx.waitFor(
-                (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
-                (title) => title === "Unsaved Changes",
-            );
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
-        }
-        await ctx.waitFor((activeContext) => activeContext.app.pages.all, (remaining) => !remaining.some((candidate) => candidate.id === page.id));
+        await closePage(ctx, page.id);
     }
 }
 
 async function typePassword(ctx, value, confirm = false) {
-    await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("window.screen.type", ['[data-name="password-dialog-password"] input', value], { dialog: true });
+    await ctx.call("window.screen.type", ['[data-name="password-dialog-password"] input', value], { dialog: true });
     if (confirm) {
-        await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("window.screen.type", ['[data-name="password-dialog-confirm"] input', value], { dialog: true });
+        await ctx.call("window.screen.type", ['[data-name="password-dialog-confirm"] input', value], { dialog: true });
     }
-    await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("window.screen.click", ["[data-name=\"password-submit\"]"], { dialog: true });
+    await ctx.call("window.screen.click", ["[data-name=\"password-submit\"]"], { dialog: true });
 }
 
 async function openDecryptDialog(ctx, pageId) {
     const selector = `[data-page-id=${JSON.stringify(pageId)}] [data-part="encryption-icon"]`;
-    await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("window.screen.click", [selector], { dialog: true });
+    await ctx.call("window.screen.click", [selector], { dialog: true });
     await ctx.waitFor(
-        (activeContext) => /* ctx.call remains because the app stand-in cannot pass call options such as dialog. */ activeContext.call("dialogs[0].buttons", undefined, { dialog: true }),
+        (activeContext) => activeContext.call("dialogs[0].buttons", undefined, { dialog: true }),
         (buttons) => buttons.includes("Decrypt"),
     );
 }
@@ -236,10 +230,10 @@ export default [
             openedIds.add(page.id);
             ctx.expect(await ctx.app.pages[page.id].editor.encrypted).toBe(false);
 
-            ctx.expect(await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call(pagePath(page.id, "editor.showEncryptionDialog"), [], { dialog: true }))
+            ctx.expect(await ctx.call(pagePath(page.id, "editor.showEncryptionDialog"), [], { dialog: true }))
                 .toEqual({ pending: true });
             await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass call options such as dialog. */ activeContext.call("dialogs[0].buttons", undefined, { dialog: true }),
+                (activeContext) => activeContext.call("dialogs[0].buttons", undefined, { dialog: true }),
                 (buttons) => buttons.includes("Encrypt"),
             );
             await typePassword(ctx, password, true);
@@ -247,7 +241,7 @@ export default [
             ctx.expect(await ctx.app.pages[page.id].editor.saveFile()).toBe(true);
             const encryptedText = await ctx.waitFor(
                 (activeContext) => activeContext.callText("fs.read", [file]),
-                (content) => content.startsWith("ENC-v001:"),
+                (content) => content.startsWith("ENC-v002:"),
             );
             ctx.expect(encryptedText.startsWith("private original content")).toBe(false);
             ctx.expect(await ctx.app.pages.closePage(page.id)).toBe(true);
@@ -271,7 +265,7 @@ export default [
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[encryptedPage.id].editor.decrypted, (decrypted) => decrypted === true)).toBe(true);
             ctx.expect(await ctx.callText(pagePath(encryptedPage.id, "content"))).toBe("private original content\n");
         } finally {
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
+            await ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
             await closePages(ctx, openedIds);
             await ctx.app.fs.removeDir(root, true);
         }
@@ -285,10 +279,10 @@ export default [
             await ctx.app.fs.write(file, "private original content\n");
             const page = await ctx.app.pages.openFile(file);
             openedIds.add(page.id);
-            ctx.expect(await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call(pagePath(page.id, "editor.showEncryptionDialog"), [], { dialog: true }))
+            ctx.expect(await ctx.call(pagePath(page.id, "editor.showEncryptionDialog"), [], { dialog: true }))
                 .toEqual({ pending: true });
             await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass call options such as dialog. */ activeContext.call("dialogs[0].buttons", undefined, { dialog: true }),
+                (activeContext) => activeContext.call("dialogs[0].buttons", undefined, { dialog: true }),
                 (buttons) => buttons.includes("Encrypt"),
             );
             await typePassword(ctx, password, true);
@@ -296,7 +290,7 @@ export default [
             ctx.expect(await ctx.app.pages[page.id].editor.saveFile()).toBe(true);
             const encryptedText = await ctx.waitFor(
                 (activeContext) => activeContext.callText("fs.read", [file]),
-                (content) => content.startsWith("ENC-v001:"),
+                (content) => content.startsWith("ENC-v002:"),
             );
             ctx.expect(encryptedText.startsWith("private original content")).toBe(false);
             ctx.expect(await ctx.app.pages.closePage(page.id)).toBe(true);
@@ -315,9 +309,29 @@ export default [
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[encryptedPage.id].editor.decrypted, (decrypted) => decrypted === true)).toBe(true);
             ctx.expect(await ctx.callText(pagePath(encryptedPage.id, "content"))).toBe("private original content\n");
         } finally {
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
+            await ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
             await closePages(ctx, openedIds);
             await ctx.app.fs.removeDir(root, true);
         }
     }),
+
+
+    test("Small faults: a script learns that delete and mkdir failed", async (ctx) => {
+        const root = testFolder(ctx, "small-faults");
+        const held = ctx.fixture("us-2031/small-faults/held.txt");
+        let release;
+        try {
+            await ctx.app.fs.write(held, "held\n");
+            release = await lockFile(held, "Read");
+            await ctx.expect.rejects(() => ctx.app.fs.delete(held));
+            ctx.expect(await ctx.app.fs.exists(held)).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.fs.mkdir(`${held}/sub`));
+            await ctx.expect.rejects(() => ctx.app.fs.mkdir(held));
+            await ctx.app.fs.delete(`${root}/missing.txt`);
+            await ctx.app.fs.mkdir(root);
+        } finally {
+            if (release) await release();
+            await ctx.app.fs.removeDir(root, true);
+        }
+    }, { requires: ["windows"] }),
 ];

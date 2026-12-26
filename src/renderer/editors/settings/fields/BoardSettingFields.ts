@@ -30,41 +30,61 @@ interface BoardSettingFieldProps<V extends BoardSettingValue> {
 class BoardSettingController<V extends BoardSettingValue> {
     public persistedValue: string;
     private readGeneration = 0;
+    /** Writes and resets that have not ended. While one waits, every incoming value is older than the user's. */
+    private pending = 0;
 
     public constructor(
         private readonly props: BoardSettingFieldProps<V>,
         private readonly isDisposed: () => boolean,
         private readonly applyValue: (value: V) => void,
         private readonly own: (cleanup: () => void) => void,
+        /** Typed text stays when a save fails. */
+        private readonly keepDraftOnFailure = false,
     ) {
         this.persistedValue = settingText(props.fallback);
     }
 
     public start(): void {
-        this.own(this.props.store.subscribe(this.props.id, (value) => this.applyValue(value as V)));
+        this.own(this.props.store.subscribe(this.props.id, (value) => {
+            if (this.pending === 0) this.applyValue(value as V);
+        }));
         void this.loadValue();
     }
 
     public async write(value: V): Promise<void> {
+        this.pending++;
+        this.readGeneration++;
+        // A list or checkbox shows the choice at once, so the next choice is built on it.
+        if (!this.keepDraftOnFailure && !this.isDisposed()) this.applyValue(value);
         try {
             await this.props.store.set(this.props.id, value);
             this.persistedValue = settingText(value);
-            if (!this.isDisposed()) this.applyValue(value);
         } catch (error: unknown) {
-            if (this.isDisposed()) return;
+            this.pending--;
+            // Also for a disposed field: the last text of a multiline field is written while it is disposed.
             this.props.onError?.("write", error);
-            await this.loadValue();
+            // Typed text stays; a choice goes back to what is stored.
+            if (!this.keepDraftOnFailure && this.pending === 0 && !this.isDisposed()) await this.loadValue();
+            return;
         }
+        this.pending--;
+        if (this.pending === 0 && !this.isDisposed()) this.applyValue(value);
     }
 
     public async reset(): Promise<void> {
+        this.pending++;
+        this.readGeneration++;
+        let failed = false;
         try {
             if (!this.props.store.reset) throw new Error("Board settings reset is unavailable.");
             await this.props.store.reset(this.props.id);
-            await this.loadValue();
         } catch (error: unknown) {
+            failed = true;
             if (!this.isDisposed()) this.props.onError?.("reset", error);
         }
+        this.pending--;
+        if (this.pending > 0 || this.isDisposed() || (failed && this.keepDraftOnFailure)) return;
+        await this.loadValue();
     }
 
     private async loadValue(): Promise<void> {
@@ -180,7 +200,7 @@ export class BoardStringField extends VanillaView<BoardStringFieldProps> {
         super(props, input.root);
         this.input = this.child(input);
         this.draft = props.fallback;
-        this.controller = new BoardSettingController(props, () => this.isDisposed, (value) => this.applyValue(value), (cleanup) => this.own(cleanup));
+        this.controller = new BoardSettingController(props, () => this.isDisposed, (value) => this.applyValue(value), (cleanup) => this.own(cleanup), true);
     }
 
     protected onMount(): void {
@@ -284,7 +304,7 @@ export class BoardMultilineField extends VanillaView<BoardMultilineFieldProps> {
         super(props, textarea.root);
         this.textarea = this.child(textarea);
         this.draft = props.fallback;
-        this.controller = new BoardSettingController(props, () => this.isDisposed, (value) => this.applyValue(value), (cleanup) => this.own(cleanup));
+        this.controller = new BoardSettingController(props, () => this.isDisposed, (value) => this.applyValue(value), (cleanup) => this.own(cleanup), true);
     }
 
     protected onMount(): void {

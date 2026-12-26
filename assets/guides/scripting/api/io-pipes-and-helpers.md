@@ -159,9 +159,14 @@ const clone = pipe.clone();
 clone.addTransformer(new io.ArchiveTransformer("C:/data/archive.zip", "other-entry.txt"));
 ```
 
+`clone({ encoding: "windows-1251" })` sets the text encoding the copy reads and writes with. Add
+`remembered: true` when the encoding came from an earlier read rather than a choice: a legacy encoding then
+gives way to bytes that are valid UTF-8.
+
 #### cloneWithProvider(provider) -> `IContentPipe`
 
-Clone the pipe but swap the provider, keeping all transformers.
+Clone the pipe but swap the provider, keeping all transformers. For an archive entry the entry is part of the
+provider, so it is not carried over.
 
 ```javascript
 const newPipe = pipe.cloneWithProvider(new io.FileProvider("C:/other-file.zip"));

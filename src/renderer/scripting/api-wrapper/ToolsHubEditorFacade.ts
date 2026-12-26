@@ -1,4 +1,4 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import type { HubTab, HubTabInput, IToolsHubEditor, SearchHubTab } from "../../api/types/tools-hub-editor";
 import type { IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import type { ToolsHubEditor } from "../../editors/tools-hub/ToolsHubEditor";
@@ -53,13 +53,13 @@ const TOOLS_HUB_MEMBERS: readonly IAiMember[] = [
 const TOOLS_HUB_HELP = `Data behind the tabs: toolsets are tools.toolsets[...]; list rows are not elements (use text locators).
 A site extension is trusted in the browser page's consent bar (pages[i].editor.trustSiteExtension()), not here.`;
 
-export class ToolsHubEditorFacade extends EditorFacadeBase<ToolsHubEditor> implements IAiVisible, IToolsHubEditor {
+export class ToolsHubEditorFacade extends ElementEditorFacade<ToolsHubEditor> implements IAiVisible, IToolsHubEditor {
     constructor(
         private readonly editor: ToolsHubEditor,
         readonly id: "tools-hub-view",
         readonly name: string,
     ) {
-        super(id, name);
+        super(id, name, TOOLS_HUB_ELEMENTS, { all: true });
         this.setEditor(editor);
     }
 
@@ -71,8 +71,6 @@ export class ToolsHubEditorFacade extends EditorFacadeBase<ToolsHubEditor> imple
             identitySummaries: { id: "Editor id: tools-hub-view.", name: "Editor display name." },
             identityIndex: 0,
             help: TOOLS_HUB_HELP,
-            elements: TOOLS_HUB_ELEMENTS,
-            highlightOptions: { all: true },
             summarize: () => ({
                 kind: "ToolsHubEditor",
                 id: this.id,

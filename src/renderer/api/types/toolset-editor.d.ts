@@ -1,5 +1,6 @@
+import type { IElementHighlights } from "./element-highlights";
 /** The read-only facade for one model-resolved toolset page. */
-export interface IToolsetEditor {
+export interface IToolsetEditor extends IElementHighlights {
     readonly id: "toolset-view";
     readonly name: string;
     readonly toolsetRoot: string | undefined;

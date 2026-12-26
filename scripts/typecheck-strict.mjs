@@ -12,8 +12,14 @@ const strictDirectories = [
     "src/renderer/automation",
     "src/renderer/api", "src/ipc", "src/main/git", "src/module-service-host",
     "src/renderer/scripting", "src/renderer/ui",
+    "src/renderer/editors/grid/formats", "src/test-host",
 ].map((directory) => path.resolve(root, directory));
-const strictFiles = ["src/board-shim.ts", "src/preload-webview.ts"]
+const strictFiles = [
+    "src/board-shim.ts", "src/preload-webview.ts", "src/preload-dns-opt-out.ts",
+    "src/main/network/network-logger.ts", "src/main/network/PageNetworkLog.ts", "src/main/network/session-request-hooks.ts",
+    "src/main/permissions/permission-policy-service.ts", "src/main/permissions/site-permission-store.ts",
+    "src/main/permissions/web-permission-rules.ts", "src/main/browser/session-partitions.ts",
+]
     .map((file) => path.resolve(root, file));
 const canonical = (filePath) => ts.sys.useCaseSensitiveFileNames ? filePath : filePath.toLowerCase();
 const isInside = (filePath, directory) => {

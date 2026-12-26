@@ -3,8 +3,7 @@ import { t } from "../i18n.js";
 /**
  * In-board confirmation modal on the native <dialog> element, styled by styles/dialog.css.
  *
- * Never use window.confirm/alert/prompt in a board: a native JavaScript dialog raised from a board
- * frame blocks board frames app-wide until the main process restarts (seen 2026-10-05, US-1624).
+ * In the board and not window.confirm, so that it follows the board theme and has data-names.
  */
 export function confirmDialog(message, { title = t("confirm.title"), okLabel = t("confirm.delete"), view = "main" } = {}) {
     const suffix = view === "requests" ? "requests" : "main";

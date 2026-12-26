@@ -4,15 +4,15 @@ import { mkdtempSync } from "node:fs";
 import { encodeHostConfiguration, TEST_HOST_CONFIG_MARKER, type HostConfiguration, type TestRunOptions } from "../../ipc/test-host-protocol";
 import os from "node:os";
 import path from "node:path";
-import { parseApplicationProfile } from "../application-profile";
-import { getNodeHostEntryPath } from "../utils";
+import { parseApplicationProfile } from "../app/application-profile";
+import { getNodeHostEntryPath } from "../core/utils";
 import { getPlatformFeature } from "../../shared/platform-features";
 import { chooseMcpPort } from "./ports";
 import { probeProfile, readProfileMcp, resolveProfileDirectory } from "./profile";
 import type { TestControllerArguments } from "./arguments";
 import { errMessage } from "../../shared/utils";
 import { Console } from "node:console";
-import { virtualDesktopManager } from "../virtual-desktop-manager";
+import { virtualDesktopManager } from "../windows/virtual-desktop-manager";
 
 export async function startTestController(profileArgs: ReturnType<typeof parseApplicationProfile>, options: TestControllerArguments): Promise<void> {
     if (options.reporter === "json-lines") globalThis.console = new Console({ stdout: process.stderr, stderr: process.stderr });

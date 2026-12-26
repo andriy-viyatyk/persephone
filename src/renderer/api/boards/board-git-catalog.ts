@@ -1,7 +1,7 @@
 import { api } from "../../../ipc/renderer/api";
 import rendererEvents from "../../../ipc/renderer/renderer-events";
 import type { CatalogRefreshState } from "../../../shared/board/catalog-result";
-import type { BoardCatalogSourceEntry } from "../../../shared/board/board-checkout";
+import type { CatalogSourceEntry } from "../../../shared/catalog/catalog-source";
 import { TGlobalState } from "../../core/state/state";
 import { boardInstallRegistry, type InstalledBoardEntry } from "./board-install-registry";
 import { adoptDefaultSource } from "./board-git-adoption";
@@ -126,9 +126,9 @@ class BoardGitCatalog {
     }
 
     get(sourceKey: string): CatalogRefreshState | undefined { return this.state.get().results[sourceKey]; }
-    getSource(sourceKey: string): BoardCatalogSourceEntry | undefined { return catalogSources.getSources().find((source) => source.key === sourceKey); }
-    getSources(): BoardCatalogSourceEntry[] { return catalogSources.getSources(); }
-    getEnabledSources(): BoardCatalogSourceEntry[] {
+    getSource(sourceKey: string): CatalogSourceEntry | undefined { return catalogSources.getSources().find((source) => source.key === sourceKey); }
+    getSources(): CatalogSourceEntry[] { return catalogSources.getSources(); }
+    getEnabledSources(): CatalogSourceEntry[] {
         return catalogSources.getSources().filter((source) => source.enabled);
     }
     private defaultKey(): string | undefined { return catalogSources.getSources().find((source) => source.isDefault)?.key; }
@@ -172,12 +172,12 @@ class BoardGitCatalog {
     /** The sources with `lastRefreshedAt` / `lastError` taken from the pulled results. The source list itself only
      *  changes on the source-list event, but a refresh only updates `results`; entries without a pulled result keep the
      *  values the list call returned. Same mapping as main's `toSourceEntry`. */
-    getSourceEntries(): BoardCatalogSourceEntry[] {
+    getSourceEntries(): CatalogSourceEntry[] {
         const { results } = this.state.get();
         return catalogSources.getSources().map((source) => {
             const state = results[source.key];
             if (!state) return source;
-            const entry: BoardCatalogSourceEntry = { ...source };
+            const entry: CatalogSourceEntry = { ...source };
             delete entry.lastRefreshedAt;
             delete entry.lastError;
             if (state.result) entry.lastRefreshedAt = state.result.refreshedAt;

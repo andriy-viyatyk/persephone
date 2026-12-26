@@ -1,64 +1,102 @@
 import type { CategoryViewMode } from "../../components/tree-provider/CategoryViewModel";
-import { fs } from "../../api/fs";
+import { reportSaveFailed } from "../../api/data-file-report";
+import { WatchedDataFile, type DataChange, type DataParse } from "../../api/watched-data-file";
+import { underWindowLock } from "../../core/utils/window-lock";
 import { pathsAreCaseInsensitive, toForwardSlashPath } from "../../../shared/platform";
+import { errMessage } from "../../../shared/utils";
 
 const FILE_NAME = "folderViewMode.json";
 
+/** Normalized folder path to the mode chosen for it. */
+type ViewModes = Record<string, CategoryViewMode>;
+
+/** A record, so that a new mode of `CategoryViewMode` is a type error here. */
+const VIEW_MODES = {
+    "list": true,
+    "tiles-landscape": true,
+    "tiles-landscape-big": true,
+    "tiles-portrait": true,
+    "tiles-portrait-big": true,
+} satisfies Record<CategoryViewMode, true>;
+
+/** A mode that this version does not know stays in the file and counts as not set. */
+function isViewMode(value: unknown): value is CategoryViewMode {
+    return typeof value === "string" && Object.hasOwn(VIEW_MODES, value);
+}
+
+function parseViewModes(text: string): DataParse<ViewModes> {
+    try {
+        const value: unknown = JSON.parse(text);
+        if (!value || typeof value !== "object" || Array.isArray(value)) {
+            return { ok: false, problem: { error: "Not a list of folders." } };
+        }
+        return { ok: true, value: value as ViewModes };
+    } catch (error: unknown) {
+        return { ok: false, problem: { error: errMessage(error) } };
+    }
+}
+
 class FolderViewModeService {
-    private modes: Record<string, CategoryViewMode> | null = null;
+    private modes: ViewModes = {};
+    /**
+     * Choices of this window that are not written yet. A read applies them and does not wait for the save: a folder
+     * opened right after a choice inherits it without showing another mode first.
+     */
+    private readonly unsaved = new Set<DataChange<ViewModes>>();
+    private readonly file = new WatchedDataFile<ViewModes>({
+        fileName: FILE_NAME,
+        watchName: "folder view modes",
+        debounceMs: 200,
+        createMissing: false,
+        defaultValue: () => ({}),
+        parse: parseViewModes,
+        serialize: (value) => JSON.stringify(value, null, 2),
+        onValue: (value) => { this.modes = value; },
+    });
 
     /** Get the effective view mode for a folder (walks up ancestors). */
     async getViewMode(folderPath: string): Promise<CategoryViewMode> {
         if (!folderPath) return "list";
-        const modes = await this.load();
+        // Not read (locked): tried again next time.
+        if (!(await this.file.ensureRead())) return "list";
+        const modes = [...this.unsaved].reduce((value, change) => change(value), this.modes);
         return this.resolveViewMode(modes, folderPath);
     }
 
-    /** Get the effective view mode synchronously (from cache). Returns "list" if not loaded. */
-    getViewModeSync(folderPath: string): CategoryViewMode {
-        if (!this.modes || !folderPath) return "list";
-        return this.resolveViewMode(this.modes, folderPath);
-    }
-
-    /** Set view mode for a folder. Removes entry if same as inherited from parent. */
-    async setViewMode(folderPath: string, mode: CategoryViewMode): Promise<void> {
-        if (!folderPath) return;
-        const modes = await this.load();
-        const inheritedMode = this.resolveViewMode(modes, getParentPath(normalizePath(folderPath)));
-        if (mode === inheritedMode) {
-            delete modes[normalizePath(folderPath)];
-        } else {
-            modes[normalizePath(folderPath)] = mode;
-        }
-        await this.save();
+    /**
+     * Set view mode for a folder. Removes entry if same as inherited from parent.
+     * Never rejects: a failed save is reported.
+     */
+    setViewMode(folderPath: string, mode: CategoryViewMode): Promise<void> {
+        if (!folderPath) return Promise.resolve();
+        const key = normalizePath(folderPath);
+        const change: DataChange<ViewModes> = (modes) => {
+            const parent = getParentPath(key);
+            // A root has no parent; its own entry is not what it inherits.
+            const inherited = parent === key ? "list" : this.resolveViewMode(modes, parent);
+            const next = { ...modes };
+            if (mode === inherited) delete next[key];
+            else next[key] = mode;
+            return next;
+        };
+        this.unsaved.add(change);
+        // Other windows write this file too: no one may write between the read and the write.
+        return underWindowLock(`persephone:${FILE_NAME}`, () => this.file.commit(change))
+            .catch((error: unknown) => reportSaveFailed(FILE_NAME, error))
+            .finally(() => { this.unsaved.delete(change); });
     }
 
     /** Resolve view mode by walking up the path hierarchy. */
-    private resolveViewMode(modes: Record<string, CategoryViewMode>, folderPath: string): CategoryViewMode {
+    private resolveViewMode(modes: ViewModes, folderPath: string): CategoryViewMode {
         let current = normalizePath(folderPath);
         while (current) {
             const mode = modes[current];
-            if (mode) return mode;
+            if (isViewMode(mode)) return mode;
             const parent = getParentPath(current);
             if (parent === current) break; // root
             current = parent;
         }
         return "list";
-    }
-
-    private async load(): Promise<Record<string, CategoryViewMode>> {
-        if (this.modes) return this.modes;
-        try {
-            const content = await fs.getDataFile(FILE_NAME);
-            this.modes = content ? JSON.parse(content) : {};
-        } catch {
-            this.modes = {};
-        }
-        return this.modes;
-    }
-
-    private async save(): Promise<void> {
-        await fs.saveDataFile(FILE_NAME, JSON.stringify(this.modes, null, 2));
     }
 }
 

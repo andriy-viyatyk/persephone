@@ -25,6 +25,7 @@ import type { LinksListProps } from "../link-editor/LinksList";
 import { LinksTilesView } from "../link-editor/LinksTilesView";
 import type { LinksTilesProps } from "../link-editor/LinksTiles";
 import { CategoryEditorModel, type CategoryTreeProviderHostPair } from "./CategoryEditorModel";
+import { pageImageRoute } from "../link-editor/routed-src";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 
@@ -68,6 +69,7 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
             this.hostSelectionUnsub = undefined;
         });
 
+        this.own(this.model.queue.register(() => this.categoryView?.model.loadItems()));
         this.rebindPageState();
         this.bind(
             this.model.state,
@@ -268,10 +270,7 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
             });
             return this.listHandle(host, view);
         }
-        const view = createLinksItemsView(initialProps.viewMode, {
-            ...this.categoryItemsViewProps(initialProps),
-            viewMode: initialProps.viewMode,
-        });
+        const view = createLinksItemsView(initialProps.viewMode, this.tilesProps(initialProps));
         return this.tilesHandle(host, view);
     };
 
@@ -289,12 +288,15 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
         return {
             ...this.categoryItemsViewProps(itemProps),
             viewMode: itemProps.viewMode,
+            // Tiles draw an image, not the item icon that carries the link mark.
+            getAdditionalIcon: (link) => link.isLink ? "open-link" : undefined,
         };
     }
 
     private categoryItemsViewProps(itemProps: CategoryItemsViewProps) {
         return {
             links: itemProps.items,
+            parentRow: itemProps.parentRow,
             selectedId: itemProps.selectedId,
             selectedIds: itemProps.selectedIds,
             getId: this.getItemId,
@@ -311,6 +313,7 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
             dropTargetId: itemProps.dropTargetId,
             dragSourceId: itemProps.dragSourceId,
             onDragStartOverride: itemProps.onDragStartOverride,
+            imageProxy: pageImageRoute(this.model.page),
         };
     }
 

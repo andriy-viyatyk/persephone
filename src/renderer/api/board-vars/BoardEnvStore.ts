@@ -7,14 +7,17 @@ import { shell } from "../shell";
 import { t } from "../../../shared/i18n/t";
 import { ui } from "../ui";
 import { fs } from "../fs";
-import { settings } from "../settings";
+import { settings } from "../settings/settings";
 import {
     BoardVarsFile,
     BoardVarsLoadResult,
+    bareLevel,
     DEFAULT_PROFILE,
-    parseBoardVarsText,
+    parseBoardVarsStore,
 } from "./types";
 import { errMessage } from "../../../shared/utils";
+import { SerialQueue } from "../../../shared/serial-queue";
+import { fpBasename } from "../../core/utils/file-path";
 
 // =============================================================================
 // BoardEnvStore.
@@ -36,13 +39,15 @@ class BoardEnvStore {
     private model: TextFileModel | null = null;
     /** Path the current model was built for; null when no model. */
     private loadedPath: string | null = null;
-    private parsed: BoardVarsFile = {};
+    private parsed: BoardVarsFile = bareLevel();
     private started = false;
     private generation = 0;
     private modelLoad?: { path: string; generation: number; promise: Promise<BoardVarsLoadResult> };
     private interactiveLoad?: Promise<BoardVarsLoadResult>;
     private decryptPrompt?: Promise<BoardVarsLoadResult>;
     private createPrompt?: Promise<boolean>;
+    /** One variable change at a time: each reloads the file before it writes. */
+    private readonly writes = new SerialQueue();
 
     start(): void {
         if (this.started) return;
@@ -67,7 +72,7 @@ class BoardEnvStore {
         void this.model?.dispose();
         this.model = null;
         this.loadedPath = null;
-        this.parsed = {};
+        this.parsed = bareLevel();
     }
 
     /**
@@ -154,8 +159,7 @@ class BoardEnvStore {
 
         try {
             const text = model.state.get().content || "";
-            const parsed = parseBoardVarsText(text);
-            this.parsed = parsed && typeof parsed === "object" ? parsed as BoardVarsFile : {};
+            this.parsed = parseBoardVarsStore(text);
         } catch (e) {
             return { status: "error", message: errMessage(e) };
         }
@@ -178,6 +182,15 @@ class BoardEnvStore {
                 await model.dispose();
                 return { status: "not-configured" };
             }
+            // restore() swallows a failed read; an unread file is not an empty one, so no model is kept.
+            const unread = model.loadError;
+            if (unread) {
+                await model.dispose();
+                return {
+                    status: "error",
+                    message: `The board environment variables file ${fpBasename(path)} could not be read. ${unread.message}`,
+                };
+            }
             this.resetModelOnly();
             this.model = model;
             this.loadedPath = path;
@@ -192,7 +205,7 @@ class BoardEnvStore {
         if (this.model) void this.model.dispose();
         this.model = null;
         this.loadedPath = null;
-        this.parsed = {};
+        this.parsed = bareLevel();
     }
 
     // ── Sync accessors — call ensureLoaded() (status "ok") first ─────────────
@@ -214,35 +227,49 @@ class BoardEnvStore {
     }
 
     /**
-     * Set one value, serialize, and write back. Because the model's pipe holds the
-     * DecryptTransformer for an encrypted file, `saveFile()` re-encrypts on disk automatically.
+     * Set one value and write the file back. Because the model's pipe holds the DecryptTransformer for
+     * an encrypted file, the save re-encrypts it.
      * Must run after a successful `ensureLoaded()` (which decrypts and builds the model).
      */
-    async set(namespace: string, name: string, value: string, env?: string): Promise<void> {
-        const model = this.model;
-        if (!model) throw new Error("Board vars store is not loaded");
+    set(namespace: string, name: string, value: string, env?: string): Promise<void> {
         const profile = env || DEFAULT_PROFILE;
-        // Deep clone so the object handed out via getAll() is not mutated in place.
-        const next: BoardVarsFile = JSON.parse(JSON.stringify(this.parsed));
-        (next[namespace] ??= {});
-        (next[namespace][profile] ??= {});
-        next[namespace][profile][name] = value;
-        this.parsed = next;
-        model.changeContent(JSON.stringify(next, null, 4));
-        await model.saveFile();
+        return this.writes.run(() => this.change((next) => {
+            (next[namespace] ??= bareLevel());
+            (next[namespace][profile] ??= bareLevel());
+            next[namespace][profile][name] = value;
+            return true;
+        }));
     }
 
     /** Remove one value from a namespace profile without changing any other profile. */
-    async delete(namespace: string, name: string, env?: string): Promise<void> {
+    delete(namespace: string, name: string, env?: string): Promise<void> {
         const profile = env || DEFAULT_PROFILE;
-        if (this.parsed[namespace]?.[profile]?.[name] === undefined) return;
+        return this.writes.run(() => this.change((next) => {
+            if (next[namespace]?.[profile]?.[name] === undefined) return false;
+            delete next[namespace][profile][name];
+            return true;
+        }));
+    }
+
+    /** Reload the file, apply one change, save. A refused or failed save rejects and leaves the file text. */
+    private async change(apply: (next: BoardVarsFile) => boolean): Promise<void> {
         const model = this.model;
         if (!model) throw new Error("Board vars store is not loaded");
-        const next: BoardVarsFile = JSON.parse(JSON.stringify(this.parsed));
-        delete next[namespace]?.[profile]?.[name];
-        this.parsed = next;
+        await model.source.reload();
+        const text = model.state.get().content || "";
+        if (shell.encryption.isEncrypted(text)) throw new Error("Board environment variables file is locked.");
+        const next = parseBoardVarsStore(text);
+        if (!apply(next)) return;
         model.changeContent(JSON.stringify(next, null, 4));
-        await model.saveFile();
+        try {
+            if (!(await model.saveFile(false, "throw"))) {
+                throw new Error("Failed to save the board environment variables.");
+            }
+        } catch (error) {
+            await model.source.reload().catch((): void => undefined);
+            throw error;
+        }
+        this.parsed = next;
     }
 }
 

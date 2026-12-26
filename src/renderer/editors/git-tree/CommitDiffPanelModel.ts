@@ -15,6 +15,8 @@ export interface CommitDiffPanelState {
     changes: GitFileChange[];
     selectedFile: string | undefined;
     diff: { before: string; after: string };
+    /** Git's message when the commit's files could not be read. */
+    error?: string;
 }
 
 export const defaultCommitDiffPanelState: CommitDiffPanelState = {
@@ -31,10 +33,11 @@ export class CommitDiffPanelModel extends TComponentModel<CommitDiffPanelState, 
     private live = true;
     private commit: GitCommit | undefined;
 
-    loadCommit(repoRoot: string, commit: GitCommit | undefined): void {
+    /** `retry`: read the same commit again when its last read failed. */
+    loadCommit(repoRoot: string, commit: GitCommit | undefined, retry: boolean): void {
         this.commit = commit;
         const key = `${this.props.repoRoot}\u0000${this.props.selectedHash ?? ""}\u0000${commit?.hash ?? ""}`;
-        if (key === this.filesKey) return;
+        if (key === this.filesKey && !(retry && this.state.get().error)) return;
         this.filesKey = key;
         const generation = ++this.filesGeneration;
         // A commit/repository change also invalidates an in-flight diff request. The file
@@ -46,9 +49,9 @@ export class CommitDiffPanelModel extends TComponentModel<CommitDiffPanelState, 
             this.loadDiff();
             return;
         }
-        void git.commitFiles(repoRoot, commit.hash).then((changes) => {
+        void git.commitFiles(repoRoot, commit.hash).then(({ files, error }) => {
             if (!this.live || generation !== this.filesGeneration || key !== this.filesKey) return;
-            this.setFiles(changes);
+            this.setFiles(files, error);
             this.loadDiff();
         });
     }
@@ -58,10 +61,11 @@ export class CommitDiffPanelModel extends TComponentModel<CommitDiffPanelState, 
         this.loadDiff();
     }
 
-    private setFiles = (changes: GitFileChange[]): void => {
+    private setFiles = (changes: GitFileChange[], error?: string): void => {
         this.state.update((state) => {
             state.changes = changes;
             state.selectedFile = changes[0]?.path;
+            state.error = error;
         });
     };
 

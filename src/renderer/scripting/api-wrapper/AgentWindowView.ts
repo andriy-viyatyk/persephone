@@ -1,6 +1,6 @@
 import { registerAiVisionFor } from "ai-vision";
-import { WindowScreen } from "../../api/window-screen";
-import type { Window } from "../../api/window";
+import { WindowScreen } from "../../api/window/window-screen";
+import type { Window } from "../../api/window/window";
 import { describeWindow } from "../ai-vision/namespaces/window";
 import { describeWindowRecording, describeWindowScreen } from "../ai-vision/namespaces/window-screen";
 

@@ -6,6 +6,21 @@ export type BoardIdentityOrigin =
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
+export interface BoardTrustIdentity { readonly author: string; readonly name: string }
+
+/**
+ * Which board a trust record belongs to: a record must not carry its permissions to another board put at the
+ * same path. A missing field is "", because boards without an author are normal and still need an identity.
+ */
+export function boardTrustIdentity(manifest: IdentitySource): BoardTrustIdentity {
+    return { author: text(manifest?.author), name: text(manifest?.name) };
+}
+
+/** A `null` or absent stored identity matches no board. */
+export function sameBoardTrustIdentity(stored: BoardTrustIdentity | null | undefined, current: BoardTrustIdentity): boolean {
+    return !!stored && stored.author === current.author && stored.name === current.name;
+}
+
 /** Fields that keep a board from having a stable identity, in the order the messages list them. */
 export function missingBoardIdentityFields(manifest: IdentitySource): ("author" | "name")[] {
     const missing: ("author" | "name")[] = [];

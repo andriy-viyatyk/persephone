@@ -1,4 +1,4 @@
-//! US-659 concurrency tests — the reindex JobManager (single-flight, cancellation, progress) and
+//! US-659 concurrency tests — the reindex jobs (single-flight, cancellation, progress) and
 //! reader-pool responsiveness.
 //!
 //! The hermetic tests need no model (the embed worker resolves to `None`): they exercise the job
@@ -13,8 +13,10 @@ use std::time::{Duration, Instant};
 
 use persephone_mneme::config::{Config, ModelConfig, RootConfig};
 use persephone_mneme::embed::{EmbedWorker, LazyEmbedder};
-use persephone_mneme::index::{RootIndex, SearchFilter};
-use persephone_mneme::indexer::{JobManager, Phase};
+use persephone_mneme::index::SearchFilter;
+use persephone_mneme::indexer::Phase;
+use persephone_mneme::mcp::subscriptions::WatchNotifier;
+use persephone_mneme::roots::{Roots, RootsMode, RootsOptions, Timing};
 use tokio_util::sync::CancellationToken;
 
 fn tmp_root(name: &str) -> PathBuf {
@@ -32,13 +34,22 @@ fn write_file(root: &Path, rel: &str, content: &str) {
     std::fs::write(p, content).unwrap();
 }
 
-fn cfg(name: &str, folder: &Path) -> RootConfig {
-    RootConfig {
-        name: name.to_string(),
-        folder: folder.to_path_buf(),
-        include: vec!["*.md".to_string()],
-        ignore: Vec::new(),
-    }
+/// Roots without a config file and without a model.
+fn open_roots(folder: &Path, mode: RootsMode, notifier: Option<WatchNotifier>) -> Arc<Roots> {
+    Roots::open(RootsOptions {
+        config_path: None,
+        roots: vec![RootConfig {
+            name: "wiki".to_string(),
+            folder: folder.to_path_buf(),
+            include: vec!["*.md".to_string()],
+            ignore: Vec::new(),
+        }],
+        model: ModelConfig::default(),
+        mode,
+        timing: Timing { startup_pass_delay: Duration::ZERO, ..Timing::default() },
+        embed: EmbedWorker::start_with(None),
+        notifier,
+    })
 }
 
 #[test]
@@ -47,21 +58,17 @@ fn blocking_reconcile_indexes_all_and_reports_done() {
     for i in 0..3 {
         write_file(&root, &format!("d{i}.md"), &format!("# Doc {i}\nbody number {i}"));
     }
-    let c = cfg("wiki", &root);
-    let ri = Arc::new(RootIndex::open_or_create("wiki", &root, &ModelConfig::default()).unwrap());
-    let (_w, emb) = EmbedWorker::start_with(None); // hermetic — no model
-    let jobs = JobManager::new();
+    let roots = open_roots(&root, RootsMode::Index, None);
 
-    let stats = jobs
-        .reconcile_blocking(&ri, &c, &emb, CancellationToken::new(), |_| {})
-        .unwrap();
+    let stats = roots.reindex("wiki", CancellationToken::new(), |_| {}).unwrap();
     assert_eq!(stats.indexed, 3);
     assert_eq!(stats.vectorized, 0, "no model → no vectors");
 
-    let p = jobs.progress_for("wiki").unwrap();
+    let wiki = roots.get("wiki").unwrap();
+    let p = wiki.progress().unwrap();
     assert_eq!(p.phase, Phase::Done);
     assert_eq!(p.processed, p.total);
-    assert_eq!(ri.read(|db| db.doc_count().unwrap()), 3);
+    assert_eq!(wiki.index().unwrap().read(|db| db.doc_count().unwrap()), 3);
 }
 
 #[test]
@@ -70,37 +77,41 @@ fn cancelled_reconcile_reports_cancelled_phase() {
     for i in 0..3 {
         write_file(&root, &format!("d{i}.md"), "# D\nbody");
     }
-    let c = cfg("wiki", &root);
-    let ri = Arc::new(RootIndex::open_or_create("wiki", &root, &ModelConfig::default()).unwrap());
-    let (_w, emb) = EmbedWorker::start_with(None);
-    let jobs = JobManager::new();
+    let roots = open_roots(&root, RootsMode::Index, None);
 
     let token = CancellationToken::new();
     token.cancel(); // pre-cancelled — the pass stops before the first file
-    let stats = jobs.reconcile_blocking(&ri, &c, &emb, token, |_| {}).unwrap();
+    let stats = roots.reindex("wiki", token, |_| {}).unwrap();
 
     assert_eq!(stats.scanned, 0, "cancel before any file is scanned");
-    assert_eq!(jobs.progress_for("wiki").unwrap().phase, Phase::Cancelled);
+    assert_eq!(roots.get("wiki").unwrap().progress().unwrap().phase, Phase::Cancelled);
 }
 
 #[test]
-fn coalesced_reconcile_is_idempotent() {
+fn repeated_reindex_is_idempotent() {
     let root = tmp_root("conc_coalesce");
     for i in 0..3 {
         write_file(&root, &format!("d{i}.md"), "# D\nbody");
+        // A settled time of change: the second pass trusts it.
+        let past = std::time::SystemTime::now() - Duration::from_secs(60);
+        let path = root.join(format!("d{i}.md"));
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(past)
+            .unwrap();
     }
-    let c = cfg("wiki", &root);
-    let ri = Arc::new(RootIndex::open_or_create("wiki", &root, &ModelConfig::default()).unwrap());
-    let (_w, emb) = EmbedWorker::start_with(None);
-    let jobs = JobManager::new();
+    let roots = open_roots(&root, RootsMode::Index, None);
+    let wiki = roots.get("wiki").unwrap();
 
-    // Two coalesced passes back-to-back: the second is a cheap fast-path no-op; the index is
-    // consistent and the job ends Done.
-    jobs.reconcile_coalesced(&ri, &c, &emb, CancellationToken::new());
-    jobs.reconcile_coalesced(&ri, &c, &emb, CancellationToken::new());
+    // The second pass is a cheap fast-path no-op; the index is consistent and the job ends Done.
+    roots.reindex("wiki", CancellationToken::new(), |_| {}).unwrap();
+    let second = roots.reindex("wiki", CancellationToken::new(), |_| {}).unwrap();
+    assert_eq!(second.skipped, 3);
 
-    assert_eq!(ri.read(|db| db.doc_count().unwrap()), 3);
-    assert_eq!(jobs.progress_for("wiki").unwrap().phase, Phase::Done);
+    assert_eq!(wiki.index().unwrap().read(|db| db.doc_count().unwrap()), 3);
+    assert_eq!(wiki.progress().unwrap().phase, Phase::Done);
 }
 
 /// Real ONNX inference: a bulk reindex is cancellable mid-pass and a follow-up reconcile completes
@@ -116,21 +127,29 @@ fn real_reindex_is_cancellable_completable_and_reads_stay_responsive() {
             &format!("# Note {i}\nSome content about topic {i} with enough text to embed properly."),
         );
     }
-    let c = cfg("wiki", &root);
-    let ri = Arc::new(RootIndex::open_or_create("wiki", &root, &ModelConfig::default()).unwrap());
-    let (_w, emb) = EmbedWorker::start(LazyEmbedder::new(Config::default()));
-    let jobs = JobManager::new();
+    let roots = Roots::open(RootsOptions {
+        config_path: None,
+        roots: vec![RootConfig {
+            name: "wiki".to_string(),
+            folder: root.clone(),
+            include: vec!["*.md".to_string()],
+            ignore: Vec::new(),
+        }],
+        model: ModelConfig::default(),
+        mode: RootsMode::Index,
+        timing: Timing::default(),
+        embed: EmbedWorker::start(LazyEmbedder::new(Config::default())),
+        notifier: None,
+    });
+    let ri = roots.get("wiki").unwrap().index().unwrap();
 
     // Run a reindex on a background thread; cancel it shortly after it starts embedding.
     let token = CancellationToken::new();
-    let (ri2, c2, emb2, jobs2, tok2) =
-        (Arc::clone(&ri), c.clone(), emb.clone(), Arc::clone(&jobs), token.clone());
+    let (roots2, tok2) = (Arc::clone(&roots), token.clone());
     let stop = Arc::new(AtomicBool::new(false));
     let stop2 = Arc::clone(&stop);
     let handle = std::thread::spawn(move || {
-        let s = jobs2
-            .reconcile_blocking(&ri2, &c2, &emb2, tok2, |_| {})
-            .unwrap();
+        let s = roots2.reindex("wiki", tok2, |_| {}).unwrap();
         stop2.store(true, Ordering::SeqCst);
         s
     });
@@ -149,7 +168,7 @@ fn real_reindex_is_cancellable_completable_and_reads_stay_responsive() {
     let _partial = handle.join().unwrap();
 
     // A follow-up full reconcile completes the remainder — every doc ends embedded (idempotent).
-    jobs.reconcile_blocking(&ri, &c, &emb, CancellationToken::new(), |_| {}).unwrap();
+    roots.reindex("wiki", CancellationToken::new(), |_| {}).unwrap();
     for i in 0..24 {
         assert!(
             ri.read(|db| db.doc_has_vectors(&format!("n{i}.md")).unwrap()),

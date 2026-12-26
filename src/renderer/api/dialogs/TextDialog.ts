@@ -1,6 +1,7 @@
 import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
 import { showDialog } from "./dialogs-state";
+import type { DialogRaiser } from "./agent-visibility";
 import { DialogButton, dialogButton, normalizeDialogButton, type DialogButtonInput } from "./dialog-buttons";
 
 export const textDialogId = Symbol("textDialog");
@@ -55,7 +56,7 @@ export class TextDialogModel extends TDialogModel<TextDialogProps, TextDialogRes
     };
 }
 
-export function showTextDialog(props: TextDialogProps) {
+export function showTextDialog(props: TextDialogProps, raiser?: DialogRaiser): Promise<TextDialogResult | undefined> {
     const modelState = {
         ...defaultTextDialogProps,
         ...props,
@@ -66,5 +67,6 @@ export function showTextDialog(props: TextDialogProps) {
     return showDialog({
         viewId: textDialogId,
         model,
-    }) as Promise<TextDialogResult | undefined>;
+        raiser,
+    });
 }

@@ -9,12 +9,12 @@ export interface NamespaceCollisionDialogProps {
     collidingRoot: string; // absolute root path of the already-trusted board using it
 }
 
-export function showNamespaceCollisionDialog(namespace: string, collidingRoot: string) {
+export async function showNamespaceCollisionDialog(namespace: string, collidingRoot: string): Promise<boolean> {
     const model = new TDialogModel<NamespaceCollisionDialogProps, boolean>(
         new TComponentState({ namespace, collidingRoot }),
     );
-    return showDialog({
+    return (await showDialog({
         viewId: namespaceCollisionDialogId,
         model,
-    }) as Promise<boolean>;
+    })) === true;
 }

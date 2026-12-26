@@ -30,7 +30,8 @@ export class MainPortChannel {
     post(message: BoardToMain): void {
         if (this.disposed) return;
         if (this.port) this.port.postMessage(message);
-        else this.sendQueue.push(message);
+        // Copied as postMessage would copy it now: a value that cannot be copied throws here, for this call only.
+        else this.sendQueue.push(structuredClone(message));
     }
 
     rpc<M extends BoardRpcMethod>(method: M, ...params: BoardPortParams<M>): Promise<BoardPortResult<M>> {
@@ -75,11 +76,17 @@ export class MainPortChannel {
 
     fire(method: BoardFireMethod, args: unknown[]): void {
         if (this.disposed) return;
-        if (method === "notify") this.post(frameEvent("notify", {
-            message: String(args[0] ?? ""),
-            ...(args[1] !== undefined ? { type: args[1] as BoardToMainEvents["notify"]["type"] } : {}),
-            ...(args[2] === true ? { persistent: true } : {}),
-        }) as BoardToMain);
+        if (method !== "notify") return;
+        try {
+            this.post(frameEvent("notify", {
+                message: String(args[0] ?? ""),
+                ...(args[1] !== undefined ? { type: args[1] as BoardToMainEvents["notify"]["type"] } : {}),
+                ...(args[2] === true ? { persistent: true } : {}),
+            }) as BoardToMain);
+        } catch (error: unknown) {
+            // No reply carries this failure, so it is reported here.
+            console.error(`persephone.notify() was not sent: ${errMessage(error)}`);
+        }
     }
 
     replace(port: MessagePort): void {
@@ -97,7 +104,11 @@ export class MainPortChannel {
         this.port = port;
         port.onmessage = this.handleMessage;
         port.onmessageerror = this.handleMessageError;
-        for (const message of this.sendQueue) port.postMessage(message);
+        // Each queued message on its own: one failure must not stop the others, and "connected" always follows.
+        for (const message of this.sendQueue) {
+            try { port.postMessage(message); }
+            catch (error: unknown) { console.error("Persephone: a queued message was not sent:", error); }
+        }
         this.sendQueue.length = 0;
         port.postMessage(frameEvent("connected", {}));
     }

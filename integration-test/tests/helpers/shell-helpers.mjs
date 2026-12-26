@@ -98,12 +98,12 @@ export async function readTabOrder(ctx) {
 export async function openTabMenu(ctx, pageId) {
     await closeTabMenu(ctx);
     // A tab's own element in either strip: the main strip or the right-pinned chips.
-    await /* ctx.call remains because the app stand-in cannot pass dialog-aware call options. */ ctx.call("window.screen.click", [`[data-name="page-tab"][data-page-id="${pageId}"]`, { button: "right" }], { dialog: true });
-    await /* ctx.call remains because the app stand-in cannot pass dialog-aware call options. */ ctx.call("menus[0].items", undefined, { dialog: true });
+    await ctx.call("window.screen.click", [`[data-name="page-tab"][data-page-id="${pageId}"]`, { button: "right" }], { dialog: true });
+    await ctx.call("menus[0].items", undefined, { dialog: true });
 }
 
 export async function clickTabMenuItem(ctx, itemId) {
-    await /* ctx.call remains because the app stand-in cannot pass dialog-aware call options. */ ctx.call("menus[0].click", [itemId], { dialog: true });
+    await ctx.call("menus[0].click", [itemId], { dialog: true });
 }
 
 export async function closeTabMenu(ctx) {
@@ -123,17 +123,14 @@ export async function expectGroupedPair(ctx, leftPageId, rightPageId) {
 export async function closeOwnedPages(ctx, pageIds) {
     for (const pageId of new Set(Array.from(pageIds).filter(Boolean))) {
         try {
-            // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
-            const result = await /* ctx.call remains because the app stand-in cannot pass dialog-aware call options. */ ctx.call("pages.closePage", [pageId], { dialog: true });
+            const result = await ctx.call("pages.closePage", [pageId], { dialog: true });
             if (result === true) {
                 await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === pageId));
                 continue;
             }
-            // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
             const title = await ctx.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => "");
             if (title === "Unsaved Changes") {
-                // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
-                await /* ctx.call remains because the app stand-in cannot pass dialog-aware call options. */ ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
+                await ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
                 await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === pageId));
             }
         } catch {
@@ -146,13 +143,14 @@ export async function closePagesCreatedSince(ctx, existingPageIds) {
     const pages = await ctx.app.pages.all;
     const createdIds = pages.filter((page) => !existingPageIds.has(page.id)).map((page) => page.id);
     await closeOwnedPages(ctx, createdIds);
-    await ctx.waitFor((activeContext) => activeContext.app.pages.all, (currentPages) => currentPages.every((page) => existingPageIds.has(page.id)));
+    // Not "only the old pages": an empty page of the start is gone once a file opened, and the last closed page leaves a new one.
+    await ctx.waitFor((activeContext) => activeContext.app.pages.all, (currentPages) => !currentPages.some((page) => createdIds.includes(page.id)));
 }
 
 export async function startDialogScript(ctx, source, title) {
     const page = await ctx.app.pages.addEditorPage("monaco", "javascript", title, source);
     await ctx.app.pages.showPage(page.id);
-    const result = await /* ctx.call remains because the app stand-in cannot pass dialog-aware call options. */ ctx.call(shellPagePath(page.id, "runScript"), [], { dialog: true });
+    const result = await ctx.call(shellPagePath(page.id, "runScript"), [], { dialog: true });
     ctx.expect(result?.pending).toBe(true);
     return page.id;
 }
@@ -163,14 +161,14 @@ export async function closeShellPage(ctx, pageId) {
         let groupedPage;
         try { groupedPage = await ctx.app.pages[pageId].grouped; } catch { /* no grouped page */ }
         if (groupedPage?.id) await closeOwnedPages(ctx, [groupedPage.id]);
-        const closed = await /* ctx.call remains because the app stand-in cannot pass dialog-aware call options. */ ctx.call("pages.closePage", [pageId], { dialog: true });
+        const closed = await ctx.call("pages.closePage", [pageId], { dialog: true });
         if (closed === true) {
             await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === pageId));
             return;
         }
         const dialogTitle = await ctx.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => "");
         if (dialogTitle === "Unsaved Changes") {
-            await /* ctx.call remains because the app stand-in cannot pass dialog-aware call options. */ ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
+            await ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === pageId));
             return;
         }
@@ -184,12 +182,12 @@ export async function closeShellPage(ctx, pageId) {
 }
 
 export async function closePendingDialog(ctx) {
-    await /* ctx.call remains because the app stand-in cannot pass dialog-aware call options. */ ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
+    await ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
 }
 
 export async function waitForDialog(ctx, path, predicate, options) {
     // A dialog that has not opened yet answers "No item 0 in dialogs"; keep polling instead of failing on it.
-    return ctx.waitFor((activeContext) => /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ activeContext.call(path, undefined, { dialog: true }).catch(() => undefined), predicate, options);
+    return ctx.waitFor((activeContext) => activeContext.call(path, undefined, { dialog: true }).catch(() => undefined), predicate, options);
 }
 
 export async function closeOrphanedUs2036Pages(ctx) {
@@ -200,4 +198,51 @@ export async function closeOrphanedUs2036Pages(ctx) {
     pages = await ctx.app.pages.all;
     const generatedOutputPages = pages.filter((entry) => entry.title === "untitled" && entry.modified);
     await closeOwnedPages(ctx, generatedOutputPages.map((page) => page.id));
+}
+
+/** Close a page; a changed one is closed without saving. */
+export async function closePage(ctx, pageId) {
+    if (!pageId) return;
+    const closed = await ctx.call("pages.closePage", [pageId], { dialog: true });
+    if (closed?.pending) {
+        await ctx.waitFor(
+            (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""),
+            (title) => title === "Unsaved Changes",
+        );
+        await ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
+    }
+    await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === pageId));
+}
+
+const DIALOG_WAIT = { timeout: 10000 };
+
+/** The title of the open dialog, or null. */
+export async function dialogTitle(ctx) {
+    try { return await ctx.callText("dialogs[0].title", undefined, { dialog: true }); }
+    catch { return null; }
+}
+
+export const waitDialog = (ctx, title) => ctx.waitFor(
+    dialogTitle, (value) => value === title, { ...DIALOG_WAIT, message: `Expected the "${title}" dialog.` },
+);
+
+/** Wait for the dialog with this title and click one of its buttons. */
+export async function answerDialog(ctx, title, button) {
+    await waitDialog(ctx, title);
+    await ctx.call("dialogs[0].click", [button], { dialog: true });
+}
+
+export async function createTextPage(ctx, title, content) {
+    const page = await ctx.app.pages.addEditorPage("monaco", "plaintext", title, content);
+    await ctx.app.pages.showPage(page.id);
+    await ctx.waitFor("pages.activePage.id", (id) => id === page.id);
+    return page.id;
+}
+
+export async function renameTab(ctx, id, name) {
+    await openTabMenu(ctx, id);
+    await clickTabMenuItem(ctx, "rename");
+    await ctx.waitFor(dialogTitle, (title) => title === "Rename File", DIALOG_WAIT);
+    await ctx.call("window.screen.type", ['[data-name="input-dialog-input"] input', name], { dialog: true });
+    await ctx.call("dialogs[0].click", ["Rename"], { dialog: true });
 }

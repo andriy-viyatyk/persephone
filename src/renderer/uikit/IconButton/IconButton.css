@@ -29,6 +29,10 @@
         align-items: center;
         justify-content: center;
     }
+    [data-type="icon-button"]:focus-visible {
+        outline: 2px solid var(--color-border-active, currentColor);
+        outline-offset: -2px;
+    }
     [data-type="icon-button"]:hover { color: var(--color-icon-default); }
     [data-type="icon-button"]:active { color: var(--color-icon-dark); }
     [data-type="icon-button"][data-size="sm"] {

@@ -31,6 +31,9 @@ export function csvToRecords(csv: string, withColumns = false, delimiter = '\t',
             relax_column_count: true,
             relax_quotes: true,
             delimiter,
+            // csv-parse would take the first break as the only one and keep "\r" in cells of a mixed
+            // LF/CRLF file. A lone "\r" breaks a record only in a text with no "\n".
+            record_delimiter: csv.includes("\n") ? ["\r\n", "\n"] : ["\r"],
           })
     } catch (e){
         console.error(e);

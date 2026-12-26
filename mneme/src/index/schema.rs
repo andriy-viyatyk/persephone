@@ -11,9 +11,8 @@ use std::sync::Once;
 /// v2: FTS rows now include the chunk heading + the doc title, not just the body.
 pub const SCHEMA_VERSION: u32 = 2;
 
-/// Embedding dimension for the `chunks_vec` table. D5 (gte-multilingual-base = 768). The table
-/// stays empty until US-657/658; if the real model reports different dims, that's a different
-/// `modelId` → a fresh DB.
+/// Embedding dimension for the `chunks_vec` table: 768, the dimension of gte-multilingual-base;
+/// the worker fills `chunks_vec`.
 pub const EMBED_DIM: u32 = 768;
 
 static REGISTER_VEC: Once = Once::new();
@@ -43,8 +42,8 @@ pub fn register_sqlite_vec() {
 ///   table (vs external-content) stores its own text copy so plain `INSERT`/`DELETE BY rowid`
 ///   work directly — external-content deletes need the original text and are error-prone; the
 ///   small duplication is fine at personal scale.
-/// - `chunks_vec` (vec0) holds embeddings — created separately (needs `EMBED_DIM`), populated
-///   in US-657/658.
+/// - `chunks_vec` (vec0) holds embeddings — created separately (needs `EMBED_DIM`), filled
+///   by the indexing worker.
 pub const SCHEMA_SQL: &str = "\
 CREATE TABLE documents (
     id           INTEGER PRIMARY KEY,

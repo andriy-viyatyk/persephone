@@ -6,43 +6,37 @@ import type {
     ICategorySegment,
     IFileLink,
 } from "../../api/types/io.tree";
-import { copyPathsInto } from "../../api/copy-files";
+import { planCopy, runCopy } from "../../api/copy-files";
 import { encodeCategoryLink } from "./tree-provider-link";
 import { folderEditorLinkFor } from "../folder-editor-link";
 import { editorRegistry } from "../../editors/base/editorRegistry";
 import { editorCatalog } from "../../editors/base/editor-catalog";
 import type { PathWatchBatch } from "../../../ipc/api-types";
 import { subscribe } from "../../api/path-watch";
+import { api } from "../../../ipc/renderer/api";
 import { fs } from "../../api/fs";
+import { originalFs } from "../../core/utils/original-fs";
+import { withTimeout } from "../../core/utils/utils";
 import { fpBasename, fpDirname, fpIsInside, fpJoin, fpNormalizeForCompare, isArchivePath, isAsarPath } from "../../core/utils/file-path";
 import { isKeyInside } from "../../../shared/path-containment";
-import { isWindows, toForwardSlashPath } from "../../../shared/platform";
-import { isValidTreeEntryName } from "../../../shared/board/board-tree-path";
+import { toForwardSlashPath } from "../../../shared/platform";
+import { t } from "../../../shared/i18n/t";
+import { assertLocalEntryName } from "./local-entry-name";
 import { LOCAL_PATH_SEMANTICS } from "./tree-path-semantics";
-import type { ClassifiedTreeWatchBatch, TransferEntry, TransferNodeKind, TreeTransferCapability } from "./tree-provider-capabilities";
+import type { ClassifiedTreeWatchBatch, TransferEntry, TransferNodeKind, TreeTransferCapability, TreeTrashCapability } from "./tree-provider-capabilities";
 
 // Direct Node.js imports — FileTreeProvider is a low-level filesystem provider
 // that intentionally bypasses app.fs archive transparency. Listed in
-// coding-style.md exceptions alongside FileProvider and CacheFileProvider.
+// coding-style.md exceptions alongside FileProvider.
 const nodefs = require("fs") as typeof import("fs");
 const path = require("path") as typeof import("path");
+
+/** A link whose target does not answer in this time is shown as a file. */
+const LINK_STAT_TIMEOUT_MS = 2000;
 
 const IMAGE_EXTENSIONS = new Set([
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".svg",
 ]);
-
-const parentRow = Symbol("FileTreeProvider.parentRow");
-type ParentRowItem = ITreeProviderItem & { [parentRow]: true };
-
-function isParentRow(item: ITreeProviderItem, rootPath: string): item is ParentRowItem {
-    if ((item as ParentRowItem)[parentRow] === true) return true;
-    // Folder View can pass rows through a script facade that copies only public link
-    // fields, dropping the provider-private symbol. The synthetic parent is the only
-    // row whose href is the parent of its listed category.
-    return item.isDirectory
-        && fpNormalizeForCompare(item.category) !== fpNormalizeForCompare(rootPath)
-        && fpNormalizeForCompare(fpDirname(item.category)) === fpNormalizeForCompare(item.href);
-}
 
 /** The editor a folder opens in: a claiming editor, else the category view. The one spelling of this rule. */
 function folderTarget(folderPath: string): string {
@@ -97,16 +91,21 @@ export class FileTreeProvider implements ITreeProvider {
             return item.href;
         },
         joinChild: (folderPath, name) => {
-            this.validateTransferName(name);
+            assertLocalEntryName(name);
             return fpJoin(folderPath, name);
         },
-        validateName: (name) => this.validateTransferName(name),
+        validateName: (name) => assertLocalEntryName(name),
         listChildren: async (folderPath) => this.listTransferChildren(folderPath),
         stat: async (itemPath) => this.statTransferPath(itemPath),
         resolveContentHref: async (itemPath) => itemPath,
         isInside: (parentPath, childPath) => fpIsInside(parentPath, childPath),
         deletionMode: () => "recursive",
         deleteEntry: async (entry) => this.deleteItem(entry.path),
+    };
+
+    /** Deletes of the Explorer go here; `deleteItem` removes now and is what a transfer uses. */
+    readonly trash: TreeTrashCapability = {
+        moveToTrash: async (href) => api.moveToTrash(this.requireInsideRoot(href)),
     };
 
     constructor(public readonly sourceUrl: string) {
@@ -120,26 +119,33 @@ export class FileTreeProvider implements ITreeProvider {
     }
 
     async list(dirPath: string): Promise<ITreeProviderItem[]> {
-        try {
-            return this.listStrict(dirPath);
-        } catch {
-            return [];
-        }
+        return this.listStrict(dirPath);
     }
 
     async listIncremental(dirPath: string): Promise<ITreeProviderItem[]> {
         return this.listStrict(dirPath);
     }
 
-    private listStrict(dirPath: string): ITreeProviderItem[] {
+    /**
+     * A link (symbolic link or junction) to a folder is a folder: `Dirent` says neither, so the links are asked
+     * for their target, all at once and never synchronously (a target on a dead share would block the window).
+     */
+    private async listStrict(dirPath: string): Promise<ITreeProviderItem[]> {
         const entries = nodefs.readdirSync(dirPath, { withFileTypes: true });
+        const linkFolders = new Set<string>();
+        await Promise.all(entries.filter((entry) => entry.isSymbolicLink()).map(async (entry) => {
+            // Unpatched: Electron reports an .asar file as a folder.
+            const target = originalFs.promises.stat(path.join(dirPath, entry.name)).then((s) => s.isDirectory());
+            if (await withTimeout(target, LINK_STAT_TIMEOUT_MS, false)) linkFolders.add(entry.name);
+        }));
 
         const folders: ITreeProviderItem[] = [];
         const files: ITreeProviderItem[] = [];
 
         for (const entry of entries) {
             const fullPath = path.join(dirPath, entry.name);
-            const isDir = entry.isDirectory();
+            const isLink = entry.isSymbolicLink();
+            const isDir = entry.isDirectory() || linkFolders.has(entry.name);
 
             if (isDir) {
                 folders.push({
@@ -148,6 +154,7 @@ export class FileTreeProvider implements ITreeProvider {
                     category: dirPath,
                     tags: [],
                     isDirectory: true,
+                    ...(isLink ? { isLink: true } : {}),
                     ...folderPresentation(fullPath),
                 });
             } else {
@@ -158,6 +165,7 @@ export class FileTreeProvider implements ITreeProvider {
                     category: dirPath,
                     tags: ext ? [ext] : [],
                     isDirectory: false,
+                    ...(isLink ? { isLink: true } : {}),
                     imgSrc: IMAGE_EXTENSIONS.has(ext) ? fullPath : undefined,
                 });
             }
@@ -173,23 +181,7 @@ export class FileTreeProvider implements ITreeProvider {
             return a.title.localeCompare(b.title);
         });
 
-        // Add ".." entry to navigate to parent (unless at root)
-        const result: ITreeProviderItem[] = [];
-        const normalized = toForwardSlashPath(dirPath);
-        const rootNormalized = toForwardSlashPath(this.sourceUrl);
-        if (normalized !== rootNormalized) {
-            const parentItem: ParentRowItem = {
-                title: "..",
-                href: path.dirname(dirPath),
-                category: dirPath,
-                tags: [],
-                isDirectory: true,
-                [parentRow]: true,
-            };
-            result.push(parentItem);
-        }
-
-        return [...result, ...folders, ...files];
+        return [...folders, ...files];
     }
 
     async stat(filePath: string): Promise<ITreeStat> {
@@ -206,19 +198,8 @@ export class FileTreeProvider implements ITreeProvider {
         }
     }
 
-    private validateTransferName(name: string): void {
-        if (!isValidTreeEntryName(name)) {
-            throw new Error(`Invalid target name: ${name}`);
-        }
-        // eslint-disable-next-line no-control-regex -- Windows forbids ASCII control characters in file names.
-        if (isWindows && (/[:<>"|?*\x00-\x1f]/.test(name) || /[ .]$/.test(name)
-            || /^(con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name))) {
-            throw new Error(`Invalid Windows target name: ${name}`);
-        }
-    }
-
     private async listTransferChildren(folderPath: string): Promise<TransferEntry[]> {
-        const links = this.listStrict(folderPath).filter((item) => !isParentRow(item, this.rootPath));
+        const links = await this.listStrict(folderPath);
         const entries: TransferEntry[] = [];
         for (const link of links) {
             const itemPath = this.transfer.pathForLink(link);
@@ -253,10 +234,7 @@ export class FileTreeProvider implements ITreeProvider {
     }
 
     getNavigationUrl(item: ITreeProviderItem): string {
-        if (!item.isDirectory) return item.href;
-        return isParentRow(item, this.rootPath)
-            ? folderEditorLinkFor(EditorId.categoryView, item.href, this.sourceUrl)
-            : this.getFolderNavigationUrl(item.href);
+        return item.isDirectory ? this.getFolderNavigationUrl(item.href) : item.href;
     }
 
     /** Build the same link used when an Explorer folder row is opened directly. */
@@ -296,7 +274,13 @@ export class FileTreeProvider implements ITreeProvider {
     }
 
     async addItem(item: Partial<ITreeProviderItem> & { href: string }): Promise<ITreeProviderItem> {
-        nodefs.writeFileSync(item.href, "");
+        try {
+            // "wx": an existing file is never emptied, even if it appeared after the name check.
+            nodefs.writeFileSync(item.href, "", { flag: "wx" });
+        } catch (error: unknown) {
+            if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+            throw new Error(t("menus.nameAlreadyExists", { name: path.basename(item.href) }), { cause: error });
+        }
         const title = item.title || path.basename(item.href);
         return { href: item.href, title, category: item.category ?? "", tags: [], isDirectory: false };
     }
@@ -308,40 +292,70 @@ export class FileTreeProvider implements ITreeProvider {
     /**
      * Import dropped file-like items into `targetCategory` (a directory path).
      * Items with an OS `filePath` are copied recursively (files + folders) via the
-     * shared `copyPathsInto` helper — same behavior as clipboard paste; overwrite
+     * shared `planCopy` / `runCopy` — same behavior as clipboard paste; overwrite
      * confirmation is the caller's responsibility (TreeProviderViewModel prompts).
      * Byte-only producers (no `filePath`) are written directly. Enables OS-file /
      * cross-tree drag-drop onto Explorer folders.
      */
     async importFiles(items: IFileLink[], targetCategory: string): Promise<void> {
         const paths = items.map((i) => i.filePath).filter((p): p is string => !!p);
+        const messages: string[] = [];
+        const taken = new Set<string>();
         if (paths.length) {
-            const result = await copyPathsInto(paths, targetCategory, { move: false });
-            if (result.errors.length) throw new Error(result.errors.join("\n"));
+            const plan = await planCopy(paths, targetCategory);
+            const intoItself = plan.items.find((item) => item.status === "into-itself");
+            if (intoItself) {
+                throw new Error(t("menus.cannotPasteFolderIntoItself", { name: fpBasename(intoItself.source) }));
+            }
+            for (const item of plan.items) {
+                if (item.status === "ready") taken.add(fpNormalizeForCompare(item.target));
+            }
+            const results = await runCopy(plan, { move: false });
+            messages.push(...results.flatMap((result) => result.messages));
         }
         for (const item of items) {
             if (item.filePath) continue;
+            const key = fpNormalizeForCompare(fpJoin(targetCategory, item.name));
+            if (taken.has(key)) {
+                messages.push(t("menus.copyDuplicateName", { path: item.name, name: item.name }));
+                continue;
+            }
+            taken.add(key);
             const bytes = await item.getBytes();
             nodefs.writeFileSync(path.join(targetCategory, item.name), Buffer.from(bytes));
         }
+        if (messages.length) throw new Error(messages.join("\n"));
+    }
+
+    /** The resolved path of an item strictly inside the tree root; throws for the root and anything outside it. */
+    private requireInsideRoot(itemPath: string): string {
+        const resolved = path.resolve(itemPath);
+        if (!path.isAbsolute(itemPath) || !fpIsInside(this.rootPath, resolved, { allowSame: false })) {
+            throw new Error(`Refused: "${itemPath}" is not inside the folder "${this.rootPath}".`);
+        }
+        return resolved;
     }
 
     async rename(oldPath: string, newPath: string): Promise<void> {
-        await fs.rename(oldPath, newPath);
+        this.requireInsideRoot(oldPath);
+        this.requireInsideRoot(newPath);
+        await fs.rename(oldPath, newPath, { noReplace: true });
     }
 
     async deleteItem(href: string): Promise<void> {
-        const s = nodefs.lstatSync(href);
+        // The resolved path has no trailing separator, so `lstat` never follows a directory link.
+        const target = this.requireInsideRoot(href);
+        const s = nodefs.lstatSync(target);
         if (s.isDirectory() && !s.isSymbolicLink()) {
-            nodefs.rmSync(href, { recursive: true });
+            await fs.removeDir(target, true);
         } else {
-            nodefs.unlinkSync(href);
+            nodefs.unlinkSync(target);
         }
     }
 
     /** Turn a raw path-watch batch into the tree's relist targets, or a full rebuild. */
     private classifyWatchBatch(batch: PathWatchBatch): ClassifiedTreeWatchBatch {
-        if (batch.rescan || batch.ended || batch.changes.length > 100) return { rebuild: true };
+        if (batch.rescan || batch.changes.length > 100) return { rebuild: true };
 
         const normalize = fpNormalizeForCompare;
         const root = normalize(this.rootPath);
@@ -385,20 +399,10 @@ export class FileTreeProvider implements ITreeProvider {
     watch(callback: (batch?: ClassifiedTreeWatchBatch) => void): () => void {
         if (isArchivePath(this.sourceUrl) || isAsarPath(this.sourceUrl)) return () => {};
 
-        let hasReceivedBatch = false;
-        let isEnded = false;
         return subscribe(this.sourceUrl, (batch: PathWatchBatch) => {
-            if (isEnded) return;
-            if (batch.ended && batch.ended !== "removed") {
-                isEnded = true;
-                if (hasReceivedBatch) callback(this.classifyWatchBatch(batch));
-                return;
-            }
-            hasReceivedBatch = true;
-            if (batch.changes.length || batch.rescan || batch.ended) callback(this.classifyWatchBatch(batch));
+            if (!batch.ended) callback(this.classifyWatchBatch(batch));
         }, {
             recursive: true,
-            recoverRemoved: true,
             debounceMs: 500,
             // eslint-disable-next-line vanilla-view/no-hardcoded-ui-strings -- Diagnostic label, not user-facing text.
             label: "Explorer",

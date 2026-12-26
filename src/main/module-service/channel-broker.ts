@@ -5,9 +5,10 @@ import { ServiceError, type ServiceRecord } from "./record";
 import { errMessage } from "../../shared/utils";
 import { isServiceChannelClose, serviceChannelCloseFrame, type ServiceChannel } from "../../shared/service-channel";
 import { openElectronServiceChannel } from "../../shared/service-channel-node";
-import { deliverConsumerPort, type ChannelDelivery } from "../channel-delivery";
+import { deliverConsumerPort, type ChannelDelivery } from "../ipc/channel-delivery";
 import { shouldDetach } from "../capability-resume/resumable-open";
 import { consumerCloseForProvider, consumerGoneForProvider } from "./relay-ends";
+import type { ModuleServiceProcess } from "./process";
 
 type CloseReason = { code: string; message: string };
 
@@ -50,13 +51,21 @@ interface RelayDeliveryOptions {
 
 type DeliveryOptions = DirectDeliveryOptions | RelayDeliveryOptions;
 
+interface CapabilityChannelEntry {
+    record: ServiceRecord;
+    consumer: string;
+    /** Set once the service has started; without it the channel still waits for a start. */
+    process?: ModuleServiceProcess;
+    close(reason: CloseReason): void;
+}
+
 interface CapabilityRelay {
     channelId: string;
     onClose(listener: () => void): () => void;
 }
 
 export class ServiceChannelBroker {
-    private readonly capabilityChannels = new Map<string, { record: ServiceRecord; consumer: string; close: (reason: CloseReason) => void }>();
+    private readonly capabilityChannels = new Map<string, CapabilityChannelEntry>();
     private readonly serviceOwnerClosures = new Map<string, Set<() => void>>();
 
     constructor(private readonly context: ChannelBrokerContext = {
@@ -68,6 +77,10 @@ export class ServiceChannelBroker {
 
     channelEnded(record: ServiceRecord, channelId: string): void {
         record.channels.delete(channelId);
+    }
+
+    private closeChannelsWithProcess(record: ServiceRecord, process: ModuleServiceProcess): void {
+        process.scope.addOnce("channels", (end) => this.closeProcessChannels(record, process, { code: end.code, message: end.message }));
     }
 
     private deliver(options: DirectDeliveryOptions): Promise<string>;
@@ -82,6 +95,7 @@ export class ServiceChannelBroker {
         if (boardChannels >= MAX_SERVICE_CHANNELS_PER_BOARD || record.channels.size >= MAX_SERVICE_CHANNELS_PER_SERVICE) {
             throw new ServiceError("service-busy", options.capMessage);
         }
+        this.closeChannelsWithProcess(record, process);
         const channelId = this.context.newChannelId();
         const generation = process.generation;
         const { port1, port2 } = this.context.createChannel();
@@ -156,9 +170,10 @@ export class ServiceChannelBroker {
             else cancelStartup?.(error);
         };
         const cleanup = () => { this.capabilityChannels.delete(channelId); signal.removeEventListener("abort", abort); };
-        this.capabilityChannels.set(channelId, { record, consumer, close: (reason) => {
+        const entry: CapabilityChannelEntry = { record, consumer, close: (reason) => {
             if (channel) channel.close(reason); else if (deliveredClose) deliveredClose(reason); else cancelStartup?.(new ServiceError(reason.code, reason.message));
-        } });
+        } };
+        this.capabilityChannels.set(channelId, entry);
         signal.addEventListener("abort", abort, { once: true });
         try {
             await Promise.race([ensureStarted(), new Promise<never>((_resolve, reject) => { cancelStartup = reject; if (signal.aborted) abort(); })]);
@@ -166,6 +181,8 @@ export class ServiceChannelBroker {
             reauthorize();
             const process = record.current;
             if (!process || record.state !== "running") throw new ServiceError("handler-closed");
+            entry.process = process;
+            this.closeChannelsWithProcess(record, process);
             if (!delivery) {
                 const { port1, port2 } = this.context.createChannel();
                 channel = this.context.openElectronChannel(port1, "capability", cleanup);
@@ -197,16 +214,31 @@ export class ServiceChannelBroker {
         }
     }
 
-    closeRecordChannels(record: ServiceRecord, reason: CloseReason): void {
-        for (const closeOwner of this.serviceOwnerClosures.get(record.key) ?? []) closeOwner();
-        this.serviceOwnerClosures.delete(record.key);
+    /** The channels a process serves. Call it while `record.current` is still that process, so it is told. */
+    closeProcessChannels(record: ServiceRecord, process: ModuleServiceProcess, reason: CloseReason): void {
         for (const channel of this.capabilityChannels.values()) {
-            if (channel.record === record || channel.consumer === `service:${record.key}`) channel.close(reason);
+            if (channel.process === process) channel.close(reason);
         }
         for (const [channelId] of record.channels) {
             try { record.current?.postMessage({ kind: "channel-close", channelId, reason } satisfies ServiceParentMessage); } catch { /* exiting */ }
         }
         record.channels.clear();
+    }
+
+    /** What the service of `record` opened itself: its owner watches and the channels it consumes. */
+    closeConsumerChannels(record: ServiceRecord, reason: CloseReason): void {
+        for (const closeOwner of this.serviceOwnerClosures.get(record.key) ?? []) closeOwner();
+        this.serviceOwnerClosures.delete(record.key);
+        for (const channel of this.capabilityChannels.values()) {
+            if (channel.consumer === `service:${record.key}`) channel.close(reason);
+        }
+    }
+
+    /** The channels that still wait for the service of `record` to start. */
+    closeWaitingChannels(record: ServiceRecord, reason: CloseReason): void {
+        for (const channel of this.capabilityChannels.values()) {
+            if (channel.record === record && !channel.process) channel.close(reason);
+        }
     }
 
     private deliverRelay(options: RelayDeliveryOptions): CapabilityRelay {

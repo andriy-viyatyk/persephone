@@ -84,7 +84,6 @@ export function refreshBoardDisplayText(root: string, context: BoardI18nContext)
 /** Resolve a manifest value for UI display, retaining English as the nonlocalized fallback. */
 export function boardDisplayText(
     root: string,
-    _manifest: NormalizedBoardManifest | null | undefined,
     key: string,
     english: string,
 ): string {
@@ -96,7 +95,6 @@ export function boardDisplayText(
 export function boardSettingsDisplayName(registration: BoardSettingsRegistration): string {
     return boardDisplayText(
         registration.boardRoot,
-        undefined,
         boardMetadataKeys.name,
         registration.name,
     );

@@ -1,8 +1,8 @@
 import { BrowserChannel, type BrowserNavigationIntentRequest, type BrowserRegisterRequest, type BrowserSetZoomRequest, type BrowserSitePermissionRegistrationRequest, type SetBrowserSitePermissionRequest } from "../browser-ipc";
-import { browserService } from "../../main/browser-service";
+import { browserService } from "../../main/browser/browser-service";
 import { browserPopupService } from "../../main/browser/browser-popup-service";
 import { browserPageGuardService } from "../../main/browser/browser-page-guard-service";
-import { guardedIpcHandle, guardedIpcOn } from "../../main/ipc-sender-guard";
+import { guardedIpcHandle, guardedIpcOn } from "../../main/ipc/ipc-sender-guard";
 
 export function initBrowserHandlers(): void {
     guardedIpcHandle(BrowserChannel.fullscreen, (event, request: { key: string; selector?: string }) => browserService.enterFullscreen(event, request));
@@ -21,13 +21,14 @@ export function initBrowserHandlers(): void {
     guardedIpcHandle(BrowserChannel.removePermissionDecision, (_event, request: { profileName: string; origin: string; permission: string }) => browserService.removePermissionDecision(request));
     guardedIpcHandle(BrowserChannel.clearPermissionDecisions, (_event, profileName: string) => browserService.clearPermissionDecisions(profileName));
     guardedIpcOn(BrowserChannel.register, (event, request: BrowserRegisterRequest) => browserService.registerWebview(event, request));
-    guardedIpcOn(BrowserChannel.unregister, (_event, key: string) => browserService.unregisterWebview(key));
+    guardedIpcOn(BrowserChannel.unregister, (event, key: string) => browserService.unregisterWebview(event, key));
     guardedIpcOn(BrowserChannel.setAudioMuted, (_event, key: string, muted: boolean) => browserService.setAudioMuted(key, muted));
     guardedIpcOn(BrowserChannel.exitHtmlFullscreen, (_event, key: string) => browserService.exitHtmlFullscreen(key));
-    guardedIpcOn(BrowserChannel.allowPopups, (event, key: string) => browserPageGuardService.allowPopups(event, key));
+    guardedIpcOn(BrowserChannel.allowPopups, (event, key: string, popupId?: string) => browserPageGuardService.allowPopups(event, key, popupId));
     guardedIpcOn(BrowserChannel.navigationIntent, (event, request: BrowserNavigationIntentRequest) => browserPageGuardService.noteNavigationIntent(event, request));
     guardedIpcOn(BrowserChannel.hardReload, (_event, key: string) => browserService.hardReload(key));
-    guardedIpcHandle(BrowserChannel.clearProfileData, (_event, partition: string) => browserService.clearProfileData(partition));
+    guardedIpcHandle(BrowserChannel.clearProfileData, (_event, partition: string, deleted?: boolean) =>
+        browserService.clearProfileData(partition, deleted === true));
     guardedIpcHandle(BrowserChannel.clearCache, (_event, partition: string) => browserService.clearCache(partition));
     guardedIpcHandle(BrowserChannel.collectDom, (_event, key: string) => browserService.collectDom(key));
     guardedIpcHandle(BrowserChannel.collectLoadedResources, (_event, key: string) => browserService.collectLoadedResources(key));

@@ -9,6 +9,7 @@ import { MinimapView } from "../../uikit/Minimap/MinimapView";
 import type { MinimapProps } from "../../uikit/Minimap/MinimapView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { Cleanup } from "../../../shared/disposable-store";
+import { isShortcutKey, letterShortcuts } from "../../../shared/shortcut-keys";
 import { FindBarView, type FindBarProps } from "../shared/FindBarView";
 import { MarkdownBlockView, type MarkdownBlockProps } from "./MarkdownBlockView";
 import type {
@@ -17,7 +18,9 @@ import type {
     MarkdownBodyState,
     MarkdownQueueEvent,
 } from "./MarkdownBodyModel";
+import { pageSourceSession, type SourceSession } from "../../api/pages/page-source-session";
 import { isGuideHref, isLocalMarkdownHref } from "./markdown-nav";
+import { markdownOriginForPath, type MarkdownOrigin } from "./markdown-sanitize";
 
 export interface MarkdownBodyViewProps {
     model: MarkdownBodyModel;
@@ -89,6 +92,14 @@ function scrollPanelProps(
     };
 }
 
+/** A page without a path holds text the user, a script or an agent put there, so it is local. */
+function bodyOrigin(filePath: string | undefined, source: SourceSession | undefined): MarkdownOrigin {
+    // Content of a session-only or routed page came out of a browser page.
+    if (source?.route) return "routed";
+    if (source?.privacy) return "untrusted";
+    return filePath ? markdownOriginForPath(filePath) : "local";
+}
+
 function sameBlockProps(a: MarkdownBlockProps | undefined, b: MarkdownBlockProps): boolean {
     return !!a
         && a.commandQueue === b.commandQueue
@@ -96,6 +107,9 @@ function sameBlockProps(a: MarkdownBlockProps | undefined, b: MarkdownBlockProps
         && a.highlightText === b.highlightText
         && a.compact === b.compact
         && a.filePath === b.filePath
+        && a.origin === b.origin
+        && a.sourceSession?.privacy === b.sourceSession?.privacy
+        && a.sourceSession?.route === b.sourceSession?.route
         && a.onMatchCountChange === b.onMatchCountChange
         && a.onDetailsCountChange === b.onDetailsCountChange;
 }
@@ -144,7 +158,8 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
     };
 
     private readonly onKeyDown = (event: KeyboardEvent): void => {
-        if (event.key === "f" && (event.ctrlKey || event.metaKey)) {
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey
+            && isShortcutKey(event, letterShortcuts.find)) {
             event.preventDefault();
             this.model.openSearch();
         } else if (event.key === "Escape" && this.model.state.get().searchVisible) {
@@ -189,14 +204,7 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
 
     private readonly onMatchCountChange = (count: number): void => {
         if (!this.active) return;
-        const { totalMatches, currentMatchIndex } = this.model.state.get();
-        if (count === totalMatches) return;
-
-        this.model.setMatchCount(count);
-        if (count > 0) {
-            const newIndex = currentMatchIndex >= count ? 0 : currentMatchIndex;
-            void queueFor(this.model).execute({ type: "scrollToMatch", index: newIndex });
-        }
+        if (count !== this.model.state.get().totalMatches) this.model.setMatchCount(count);
     };
 
     private readonly onDetailsCountChange = (count: number): void => {
@@ -230,6 +238,8 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
             highlightText: this.getHighlightText(),
             compact,
             filePath: this.hostProjection.filePath,
+            origin: bodyOrigin(this.hostProjection.filePath, pageSourceSession(this.model.page)),
+            sourceSession: pageSourceSession(this.model.page),
             onMatchCountChange: this.onMatchCountChange,
             onDetailsCountChange: this.onDetailsCountChange,
         }));
@@ -380,10 +390,13 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
         this.reconcileSearchBar(projection);
         this.updateMarkdownBlock();
 
-        const matchChanged = !previous
+        // A new render keeps the mark by itself; the view scrolls only when the search moved. The count of a new
+        // search text is not known yet here, and the request does nothing without a match.
+        const searchChanged = !!previous && previous.searchText !== projection.searchText;
+        const matchMoved = !previous
             || previous.currentMatchIndex !== projection.currentMatchIndex
-            || previous.totalMatches !== projection.totalMatches;
-        if (matchChanged && projection.totalMatches > 0) {
+            || previous.totalMatches === 0;
+        if (searchChanged || (matchMoved && projection.totalMatches > 0)) {
             void queueFor(this.model).execute({
                 type: "scrollToMatch",
                 index: projection.currentMatchIndex,
@@ -456,6 +469,8 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
             highlightText: this.getHighlightText(),
             compact: state.compactMode,
             filePath: this.hostProjection.filePath,
+            origin: bodyOrigin(this.hostProjection.filePath, pageSourceSession(this.model.page)),
+            sourceSession: pageSourceSession(this.model.page),
             onMatchCountChange: this.onMatchCountChange,
             onDetailsCountChange: this.onDetailsCountChange,
         };

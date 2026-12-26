@@ -26,11 +26,11 @@ export class JsonLinesReporter {
 
     /** Stream-only events for selected descriptors the run never reached; results and tests.log stay as in the default mode.
      *  `redact` is the run log's redactor (identity when there is no log). */
-    completeUnreached(selected: ReadonlyArray<{ file: string; name: string }>, results: ReadonlyArray<TestResult>, reason: string | undefined, redact: (event: TestLogEvent) => TestLogEvent): void {
+    completeUnreached(selected: ReadonlyArray<{ file: string; name: string }>, results: ReadonlyArray<TestResult>, redact: (event: TestLogEvent) => TestLogEvent): void {
         for (const descriptor of selected) {
             const key = testIdentityKey(descriptor);
-            const result = results.find((item) => testIdentityKey(item) === key)
-                ?? { ...descriptor, status: "not-run" as const, durationMs: 0, ...(reason ? { error: reason, reason } : {}) };
+            const result = results.find((item) => testIdentityKey(item) === key);
+            if (!result) continue;
             if (!this.startedKeys.has(key)) this.emit(redact({ event: "test-start", file: descriptor.file, test: descriptor.name }));
             if (!this.endedKeys.has(key)) this.emit(redact({ event: "test-outcome", file: descriptor.file, test: descriptor.name, status: result.status, durationMs: result.durationMs, ...(result.error ? { error: result.error } : {}), ...(result.cleanupErrors?.length ? { cleanupErrors: result.cleanupErrors } : {}), ...(result.attempts ? { attempts: result.attempts } : {}) }));
         }

@@ -48,6 +48,8 @@ A trusted extension may add a puzzle-piece **Site actions** button inside the ad
 left of Translate. Open it and choose an action for the current tab; a video action may ask you which video to
 open. Results can open Video, a text or grid editor, a link collection, or a notification. Actions
 are available only for the current trusted document and disappear when you navigate or revoke trust.
+On a page with a proxy or Tor route, a link result opens as a tab of the same page, videos and link
+lists are refused with a message, and Markdown opens as source.
 
 A page shares its main world with its extension, so page scripts can use the granted action
 capability. Opening a result may contact loopback or private network addresses. Redirects, media
@@ -60,6 +62,11 @@ Open **Settings → Browser → Site Extensions** to see the current folder. **B
 different folder; **Use default** returns to the default data folder. Changing folders drops all
 site extension trust, so each extension in the selected folder must be trusted again. A page that
 already ran an extension keeps its current code until you reload or navigate away.
+
+For an extension installed from a [catalog repository](./catalog-repositories.md): if the new folder
+also holds a folder with its ID, it stays a catalog extension there, with **Update** and
+**Release**. If not, it is no longer listed as installed, and you can install it from Search into
+the new folder.
 
 The section shows how many extensions are installed and trusted. Select **Open site extensions**
 to go to the management list in **Tools & Editors → Site extensions**.

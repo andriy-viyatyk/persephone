@@ -46,7 +46,7 @@ progress. Its result's `frameReady` is true once the main frame has loaded. A bo
 ### Testing a published board with a sample file
 
 The repository's published-board tests live in
-`integration-test/tests/published-boards/<board-id>/`. Their shared helpers register a local board
+`integration-test/tests/published-boards/<subject>/<board-id>.test.mjs`. Their shared helpers register a local board
 checkout. Use `openPublishedSample(ctx, boardId, sampleRel)` for a board opened from a synthetic
 fixture through the app's normal file-open path, or `openPublishedBoard(ctx, boardId)` for a board
 opened directly without a sample file. Both activate the page and wait for `frameReady`. The returned
@@ -135,7 +135,7 @@ The debugging surfaces, in the order to check them:
 
 - **`ui.log`** is the board's black box: ordinary boards keep it in the board folder; bundled
   boards keep it at `<userData>/board-logs/<id>/ui.log`. All entries, including
-  service stdout/stderr, are written through the main-process `src/main/board-log.ts`. Each
+  service stdout/stderr, are written through the main-process `src/main/board/board-log.ts`. Each
   main-frame load appends a `----- board loaded -----` separator, preserving history across reloads.
   The log is bounded at 256 KiB and trims toward its last ~128 KiB on overflow. It contains load
   failures, CSP violations, uncaught errors, unhandled rejections, and every `console.error`/

@@ -1,4 +1,5 @@
 import type { ProviderTreeLinkKind } from "../../../ipc/module-service-channels";
+import type { TrashOutcome } from "../../../ipc/contracts/files";
 import type { ILink, ITreeProvider, ITreeProviderItem, ITreeStat } from "../../api/types/io.tree";
 import { POSIX_PATH_SEMANTICS, type TreePathSemantics } from "./tree-path-semantics";
 
@@ -36,6 +37,42 @@ export interface TreeTransferCapability {
 export function treeTransferCapability(provider: ITreeProvider): TreeTransferCapability | undefined {
     const candidate = provider as ITreeProvider & { transfer?: TreeTransferCapability };
     return candidate.transfer;
+}
+
+/** Copying or moving `item` into `folderPath` of `target` would write it onto itself: same storage, same path. */
+export function isTransferOntoItself(source: ITreeProvider, item: ILink, target: ITreeProvider, folderPath: string): boolean {
+    const from = treeTransferCapability(source);
+    const to = treeTransferCapability(target);
+    if (!from || !to || from.backingStoreKey !== to.backingStoreKey) return false;
+    try {
+        return treePathSemantics(target).same(from.pathForLink(item), to.joinChild(folderPath, item.title));
+    } catch {
+        return false; // an item or a name the provider refuses is reported by the transfer itself
+    }
+}
+
+/** A tree whose items can go to the Recycle Bin / Trash. `deleteItem` of the same tree still removes now. */
+export interface TreeTrashCapability {
+    moveToTrash(href: string): Promise<TrashOutcome>;
+}
+
+export function treeTrashCapability(provider: ITreeProvider): TreeTrashCapability | undefined {
+    return (provider as ITreeProvider & { trash?: TreeTrashCapability }).trash;
+}
+
+/** A tree whose items are links, not files: operations take the item, because two links can share an href. */
+export interface TreeLinkCapability {
+    deleteLink(item: ILink): Promise<void>;
+    moveLinks(items: ILink[], category: string): Promise<void>;
+}
+
+export function treeLinkCapability(provider: ITreeProvider): TreeLinkCapability | undefined {
+    return (provider as ITreeProvider & { links?: TreeLinkCapability }).links;
+}
+
+/** What a drag from this tree carries. Ask at drag and drop time: a collection's file can change. */
+export function treeDragSourceId(provider: ITreeProvider): string {
+    return (provider as ITreeProvider & { dragSourceId?: string }).dragSourceId ?? provider.sourceUrl;
 }
 
 export type ClassifiedTreeWatchBatch =
@@ -97,6 +134,10 @@ export interface TreeActionPolicy {
     /** The provider supplies a live clipboard source (`transfer.createClipboardSource`). */
     readonly canDownload: boolean;
     readonly canDelete: boolean;
+    /** Delete is offered for this item: a link tree deletes links, never a category. */
+    canDeleteItem(item: Pick<ILink, "isDirectory">): boolean;
+    /** What the Delete action does: move to the Recycle Bin / Trash, or remove through `deleteItem`. */
+    readonly deleteMode: "trash" | "direct";
     readonly canRename: boolean;
     readonly canCreateFile: boolean;
     readonly canCreateFolder: boolean;
@@ -121,6 +162,7 @@ export function treeActionPolicy(provider: ITreeProvider): TreeActionPolicy {
         : transfer?.createClipboardSource ? "snapshot" : "none";
     const writable = !!provider.writable;
     const canDelete = writable && !!provider.deleteItem;
+    const links = treeLinkCapability(provider);
     return {
         pathSemantics,
         localFilesystem,
@@ -131,8 +173,10 @@ export function treeActionPolicy(provider: ITreeProvider): TreeActionPolicy {
         canPaste: localFilesystem || (clipboard === "snapshot" && writable),
         canDownload: !!transfer?.createClipboardSource,
         canDelete,
+        canDeleteItem: (item) => canDelete && !(links && item.isDirectory),
+        deleteMode: treeTrashCapability(provider) ? "trash" : "direct",
         canRename: writable && !!provider.rename,
-        canCreateFile: writable && !!provider.addItem,
+        canCreateFile: writable && !!provider.addItem && !links,
         canCreateFolder: writable && !!provider.mkdir,
         osDrag: localFilesystem,
         multiSelect: clipboard !== "none",

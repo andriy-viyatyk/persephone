@@ -1,8 +1,8 @@
 import { IpcMainEvent } from "electron";
-import { setWindowsSsoEnabled } from "../../main/windows-sso";
+import { setWindowsSsoEnabled } from "../../main/os/windows-sso";
 import { getPrivateMcpClientCount } from "../../main/mcp/private-session-endpoints";
-import { isMcpHttpServerRunning, getMcpUrl, getMcpClientCount } from "../../main/mcp-http-server";
-import { setMnemeEnabled, restartMneme, getMnemeStatus } from "../../main/mneme-service";
+import { isMcpHttpServerRunning, getMcpUrl, getMcpClientCount } from "../../main/mcp/mcp-http-server";
+import { setMnemeEnabled, restartMneme, getMnemeStatus } from "../../main/processes/mneme-service";
 import { setMainScriptsEnabled as updateMainScriptsEnabled } from "../../main/mcp/ai-vision/main-script-gate";
 import type { McpMnemeApi } from "../contracts/mcp-mneme";
 import { bindDomain } from "./endpoint-registry";

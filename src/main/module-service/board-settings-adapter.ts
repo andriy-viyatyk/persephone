@@ -1,9 +1,9 @@
 import { app, type WebContents, type IpcMainEvent } from "electron";
 import type { RendererRpcMethods } from "../../ipc/renderer-rpc";
 import type { ServiceMainMessage, ServiceParentMessage } from "../../ipc/module-service-channels";
-import { onWebContentsGone } from "../webcontents-lifetime";
-import { openWindows } from "../open-windows";
-import { requestRenderer, RENDERER_REQUEST_NO_TIMEOUT } from "../renderer-rpc";
+import { onWebContentsGone } from "../ipc/webcontents-lifetime";
+import { openWindows } from "../windows/open-windows";
+import { requestRenderer, RENDERER_REQUEST_NO_TIMEOUT } from "../ipc/renderer-rpc";
 import { isCoded } from "../../shared/coded-error";
 import { errMessage } from "../../shared/utils";
 import { parseBoardVarRequest } from "../../shared/board/board-var-request";
@@ -86,16 +86,21 @@ export class ServiceBoardSettingsAdapter {
     }
 
     handle(record: ServiceRecord, process: ModuleServiceProcess, message: BoardSettingsRequest): void {
+        process.scope.addOnce("board-settings", (end) => {
+            this.settle(record, end.code);
+            this.removeForProcess(process);
+        });
         void this.handleRequest(record, process, message);
     }
 
-    settle(record: ServiceRecord, code: string): void {
+    private settle(record: ServiceRecord, code: string): void {
         for (const controller of this.aborts.get(record) ?? []) controller.abort(new ServiceError(code));
     }
 
-    removeForRecord(record: ServiceRecord): void {
-        const subscription = this.subscriptions.get(record.key);
-        if (subscription) this.remove(subscription);
+    private removeForProcess(process: ModuleServiceProcess): void {
+        for (const subscription of this.subscriptions.values()) {
+            if (subscription.process === process) this.remove(subscription);
+        }
     }
 
     private async handleRequest(record: ServiceRecord, process: ModuleServiceProcess, message: BoardSettingsRequest): Promise<void> {

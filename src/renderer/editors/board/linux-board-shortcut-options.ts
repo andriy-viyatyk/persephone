@@ -13,7 +13,8 @@ export async function getLinuxBoardShortcutDialogOptions(fileName: string): Prom
         ? configuredDataHome
         : fpJoin(await fs.commonFolder("home"), ".local", "share");
     const applications = fpJoin(dataHome, "applications");
-    await fs.mkdir(applications);
+    // Without the folder the Save dialog still works; the user picks another one.
+    await fs.mkdir(applications).catch((): void => undefined);
     return {
         defaultPath: fpJoin(applications, `${fileName}.desktop`),
         filters: [{ name: t("shell.boardShortcutLinuxFileType"), extensions: ["desktop"] }],

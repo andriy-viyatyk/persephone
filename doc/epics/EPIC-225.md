@@ -9,7 +9,7 @@
 
 Persephone ships its own git (the dugite-native build) for Windows x64 and Linux x64, so the git features work with no
 git installed and are on by default. This is epic 1 of the
-[git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md) (section 1, "Git engine"); the later epics build
+[git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md) (section 1, "Git engine"); the later epics build
 the git board catalogs on top of the bundled git. Origin: US-2288.
 
 ## Goals

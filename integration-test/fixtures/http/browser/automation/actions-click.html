@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Automation actions: click events</title>
+    <style>body { margin: 0; } #pad { position: absolute; left: 40px; top: 40px; width: 120px; height: 60px; }</style>
+</head>
+<body>
+    <button id="pad" type="button">Pad</button>
+    <script>
+        window.events = [];
+        for (const type of ["mousedown", "mouseup", "click"]) {
+            document.addEventListener(type, (event) => window.events.push({
+                type, button: event.button, buttons: event.buttons, detail: event.detail,
+                ctrl: event.ctrlKey, shift: event.shiftKey, alt: event.altKey, meta: event.metaKey,
+            }), true);
+        }
+    </script>
+</body>
+</html>

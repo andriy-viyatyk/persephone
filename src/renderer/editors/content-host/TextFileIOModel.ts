@@ -5,46 +5,31 @@ import { api } from "../../../ipc/renderer/api";
 import { fs as appFs } from "../../api/fs";
 import { recent } from "../../api/recent";
 import { getLanguageByExtension } from "../../core/utils";
-import { shell } from "../../api/shell";
-import { debounce, errMessage } from "../../../shared/utils";
+import { ui } from "../../api/ui";
 import type { TextFileModel } from "./TextFileModel";
 import type { IContentPipe } from "../../api/types/io.pipe";
-import { ContentPipe } from "../../content/ContentPipe";
+import { ContentPipe, createPipe, createPipeFromDescriptor } from "../../content/ContentPipe";
+import { resolveUrlToPipeDescriptor } from "../../content/link-utils";
 import { FileProvider } from "../../content/providers/FileProvider";
-import { ArchiveTransformer } from "../../content/transformers/ArchiveTransformer";
-import { PipePair } from "../../content/PipePair";
 import { DisposableStore } from "../../../shared/disposable-store";
-import { reportProviderError } from "../../content/source-recovery";
-import { movedSource, watchPipeSource } from "../../content/source-watch";
+import { rebaseSourceLink, renamedPipe, watchPipeSource } from "../../content/source-watch";
+import type { StoredLinkData } from "../../../shared/link-data";
+import { isSessionOnlyPage } from "../../api/pages/page-source-session";
+import { DecryptTransformer } from "../../content/transformers/DecryptTransformer";
+import { documentKind } from "./document-state";
+import { saveRefused } from "./save-errors";
+import type { SaveProblemMode } from "./SourceSync";
 
 export class TextFileIOModel {
-    /** Cache pipe — same transformers as primary pipe, CacheFileProvider as source. */
-    private readonly pipes: PipePair;
     private sourceWatch: (() => void) | null = null;
     private readonly disposables = new DisposableStore();
-    private modificationSaved = true;
-    private isSavingModifications = false;
-    private lastProviderError: string | undefined;
+    private disposed = false;
+    private retrying: Promise<void> | undefined;
 
-    constructor(private model: TextFileModel) {
-        this.pipes = new PipePair(() => this.model.state.get().id);
-        this.disposables.add(this.saveModifications.cancel);
-    }
+    constructor(private model: TextFileModel) {}
 
-    get cachePipe(): IContentPipe | null {
-        return this.pipes.cache;
-    }
-
-    get providerError(): string | undefined {
-        return this.lastProviderError;
-    }
-
-    private recordProviderError(error: unknown): void {
-        this.lastProviderError = reportProviderError(error, this.lastProviderError);
-    }
-
-    private clearProviderError(): void {
-        this.lastProviderError = undefined;
+    get isDisposed(): boolean {
+        return this.disposed;
     }
 
     // ── Pipe helpers ─────────────────────────────────────────────────
@@ -57,28 +42,45 @@ export class TextFileIOModel {
         if (!filePath) return null;
 
         // Legacy compatibility: create pipe from filePath
-        const bangIndex = filePath.indexOf("!");
-        if (bangIndex >= 0) {
-            const archivePath = filePath.slice(0, bangIndex);
-            const entryPath = filePath.slice(bangIndex + 1);
-            this.setPrimary(new ContentPipe(
-                new FileProvider(archivePath),
-                [new ArchiveTransformer(archivePath, entryPath)],
-            ));
-        } else {
-            this.setPrimary(new ContentPipe(new FileProvider(filePath)));
-        }
+        const descriptor = resolveUrlToPipeDescriptor(filePath);
+        this.installPipe(descriptor
+            ? createPipeFromDescriptor(descriptor)
+            : createPipe(new FileProvider(filePath)));
         return this.model.pipe;
     }
 
-    /** Replace source and cache pipes together, then watch the new source. */
-    setPrimary(pipe: IContentPipe | null): void {
+    /** Replace the source pipe (disposing the old one) and watch the new source. */
+    installPipe(pipe: IContentPipe | null): void {
         this.sourceWatch?.();
         this.sourceWatch = null;
-        this.pipes.setPrimary(pipe);
+        const old = this.model.pipe;
         // Assigning `pipe` publishes on `pipeState` — it is an accessor over that channel.
-        this.model.pipe = this.pipes.primary;
+        this.model.pipe = pipe;
+        if (old && old !== pipe) old.dispose();
         this.setupWatch();
+    }
+
+    /** The only writer of pipe, `filePath`, `title` and `sourceLink` after construction. */
+    setSource({ pipe, link }: { pipe: IContentPipe; link?: StoredLinkData }): void {
+        const before = this.model.state.get();
+        const filePath = pipe.logicalPath;
+        const moved = filePath !== before.filePath;
+        const sourceLink = link ?? (before.sourceLink && rebaseSourceLink(before.sourceLink, pipe, moved));
+        this.installPipe(pipe); // first: a state subscriber must see the new pipe
+        if (!moved && !sourceLink) return;
+        this.model.state.update((s) => {
+            if (moved) {
+                s.filePath = filePath;
+                s.title = fpBasename(filePath);
+            }
+            if (sourceLink) s.sourceLink = sourceLink;
+        });
+    }
+
+    /** Stop watching the source without disposing the pipe. */
+    stopWatch(): void {
+        this.sourceWatch?.();
+        this.sourceWatch = null;
     }
 
     /** Set up file watch via pipe.watch(). */
@@ -88,96 +90,114 @@ export class TextFileIOModel {
         const pipe = this.model.pipe;
         if (!pipe) return;
         this.sourceWatch = this.disposables.add(watchPipeSource(pipe, {
-            onChanged: () => { void this.onFileChanged(); },
-            // Re-read through onFileChanged, not restore(): restore() re-runs setupWatch()
-            // synchronously, which would re-subscribe from inside this callback.
-            onRecovered: () => { void this.onFileChanged(); },
+            onChanged: this.model.source.onSourceChanged,
+            // Not restore(): restore() re-runs setupWatch() synchronously, which would re-subscribe
+            // from inside this callback.
+            onRecovered: this.model.source.onSourceChanged,
             onMoved: (newPath) => {
-                if (newPath !== pipe.provider.sourceUrl) void this.applyRenamedPath(newPath);
+                if (newPath === pipe.provider.sourceUrl) return;
+                void this.moveTo(pipe.cloneForMovedSource(newPath));
+                // The old watch ended with the move: a change made around it is reported by no one.
+                this.model.source.onSourceChanged();
             },
         }, "text editor"));
     }
 
+    // ── A failed load ────────────────────────────────────────────────
+
+    /** Read again. Safe inside a watch callback: it does not touch the subscription. */
+    retryLoad = (): Promise<void> => this.retrying ??= this.runRetry().finally(() => { this.retrying = undefined; });
+
+    /** Retry asked for by the user: the watch may have been refused, so it is set up again. */
+    retryByUser = (): Promise<void> => {
+        this.setupWatch();
+        return this.retryLoad();
+    };
+
+    /** Opened again by the user: try a failed or missing source once more. */
+    loadAgain = async (): Promise<void> => {
+        if (this.model.loadError) return this.retryByUser();
+        if (this.model.state.get().deleted) {
+            this.setupWatch();
+            this.model.source.onSourceChanged();
+        }
+    };
+
+    private async runRetry(): Promise<void> {
+        const pipe = this.model.pipe;
+        const error = this.model.loadError;
+        if (this.disposed || !pipe || !error) return;
+        this.model.source.loadError.set({ ...error, retrying: true });
+        // No await before this call: `readSource` queues the load in this turn.
+        await this.readSource(pipe, this.model.state.get().filePath);
+    }
+
     // ── Public API ───────────────────────────────────────────────────
 
-    /** Called by encryption submodel when content changes need cache save. */
-    markModificationUnsaved = () => {
-        this.modificationSaved = false;
-        this.saveModifications();
-    };
+    /** The document changed: its draft must be written. */
+    markModificationUnsaved = () => this.model.drafts.schedule();
 
-    saveFile = async (saveAs?: boolean): Promise<boolean> => {
-        const { filePath, title, id, deleted } = this.model.state.get();
-        const pipeWritable = this.model.pipe?.writable ?? false;
-        // Force "Save As" dialog if pipe is read-only, no file path, or file was deleted
-        const forceSaveAs = saveAs || !pipeWritable || deleted;
-        let savePath: string | undefined = forceSaveAs ? undefined : filePath;
-        if (!savePath) {
-            savePath = await api.showSaveFileDialog({
-                title: forceSaveAs ? "Save File As" : "Save File",
-                defaultPath: filePath || title,
-            });
+    saveFile = async (saveAs?: boolean, onProblem: SaveProblemMode = "ask"): Promise<boolean> => {
+        // A debounced save of a closed document must not reach Save As.
+        if (this.disposed) return false;
+        const pull = this.model.remoteEdits.pull();
+        if (pull) {
+            await pull;
+            if (this.disposed) return false;
         }
-
+        const { filePath, title, deleted } = this.model.state.get();
+        const pipe = this.model.pipe;
+        // A document that was never read has no text to write, to this file or another.
+        const unread = this.model.loadError;
+        if (unread) {
+            if (onProblem === "throw") throw saveRefused(this.model, { kind: "unreadable", reason: unread.message });
+            const message = t("editors.notSavedUnread", { title });
+            if (onProblem === "notify") this.model.source.notifyNotSaved(message);
+            else ui.notify(message, "warning", undefined, this.model.page);
+            return false;
+        }
+        if (!saveAs && pipe?.writable && filePath && !deleted) {
+            if (!(await this.model.source.save(onProblem))) return false;
+            // A save names the tab after the file.
+            this.model.state.update((s) => { s.title = fpBasename(s.filePath ?? filePath); });
+            void this.model.detectGitRepo();
+            return true;
+        }
+        // A background save never opens a native dialog.
+        if (onProblem === "notify") {
+            this.model.source.notifyNotSaved(t("editors.notSavedNeedsSaveAs", { title }));
+            return false;
+        }
+        const savePath = await api.showSaveFileDialog({
+            title: saveAs || !pipe?.writable || deleted ? "Save File As" : "Save File",
+            defaultPath: filePath || title,
+        });
         if (!savePath) return false;
 
-        // Content from state — pipe.writeText handles encryption via DecryptTransformer if present
-        const text = this.model.state.get().content;
-
-        if (savePath === filePath && this.model.pipe?.writable) {
-            // Save to same file — write through existing pipe (preserves transformers)
-            try {
-                await this.model.pipe.writeText(text);
-            } catch (err) {
-                const { ui } = await import("../../api/ui");
-                ui.notify(errMessage(err, "Failed to save file."), "warning");
-                return false;
-            }
-        } else {
-            // Save As — create fresh pipe (no transformers, just the file + encoding)
-            const newPipe = new ContentPipe(
-                new FileProvider(savePath),
-                [],
-                this.model.pipe?.encoding,
-            );
-            try {
-                await newPipe.writeText(text);
-            } catch (err) {
-                newPipe.dispose();
-                const { ui } = await import("../../api/ui");
-                ui.notify(errMessage(err, "Failed to save file."), "warning");
-                return false;
-            }
-
-            this.setPrimary(newPipe);
-
-            if (savePath !== filePath) {
-                recent.add(savePath);
-            }
-        }
-
-        // The file is already saved; a cache file that cannot be removed must not fail the save.
-        await appFs.deleteCacheFile(id).catch((): void => undefined);
-        this.model.state.update((s) => {
-            s.modified = false;
-            s.temp = false;
-            s.filePath = savePath;
-            s.title = fpBasename(savePath);
-            s.deleted = false;
-            s.encoding = this.model.pipe?.encoding;
-            // Save As to a new path creates a fresh pipe without DecryptTransformer
-            if (savePath !== filePath) {
-                s.password = undefined;
-                s.encrypted = false;
-            }
+        // Path, pipe and password are read in the queue, not before the dialog. The same path keeps the
+        // pipe (and its transformers); the native dialog confirmed the overwrite.
+        const saved = await this.model.source.save(onProblem, () => {
+            const current = this.model.pipe;
+            return current?.writable && savePath === this.model.state.get().filePath
+                ? current
+                : this.createSaveAsPipe(savePath);
         });
-
-        // filePath may have changed (untitled→saved, or Save As across repos) —
-        // re-run git detection.
+        if (!saved) return false;
+        if (savePath !== filePath && !isSessionOnlyPage(this.model.page)) recent.add(savePath);
+        // filePath may have changed (untitled→saved, or Save As across repos): re-run git detection.
         void this.model.detectGitRepo();
-
         return true;
     };
+
+    /** A fresh pipe for Save As; an unlocked document stays encrypted. */
+    private createSaveAsPipe(savePath: string): IContentPipe {
+        const { password } = this.model.state.get();
+        return new ContentPipe(
+            new FileProvider(savePath),
+            password === undefined ? [] : [new DecryptTransformer(password)],
+            password === undefined ? this.model.pipe?.encoding : "utf-8",
+        );
+    }
 
     renameFile = async (newName: string): Promise<boolean> => {
         const { filePath } = this.model.state.get();
@@ -189,113 +209,113 @@ export class TextFileIOModel {
             return true;
         }
 
+        const raiser = this.model.page;
         const newPath = fpJoin(fpDirname(filePath), newName);
         if (await appFs.exists(newPath)) {
-            const { ui } = await import("../../api/ui");
-            ui.notify(t("editors.fileOrFolderAlreadyExists"), "warning");
+            ui.notify(t("editors.fileOrFolderAlreadyExists"), "warning", undefined, raiser);
             return false;
         }
         try {
             await appFs.rename(filePath, newPath);
         } catch (err) {
-            const { ui } = await import("../../api/ui");
-            ui.notify(err.message || "Failed to rename file.", "warning");
+            ui.notify(err.message || "Failed to rename file.", "warning", undefined, raiser);
             return false;
         }
-        await this.applyRenamedPath(newPath);
+        // `!`: `filePath` is set here, so `ensurePipe` returns a pipe.
+        await this.moveTo(renamedPipe(this.ensurePipe()!, newPath));
         return true;
     };
 
-    /** Update filePath, title, pipe and recent-files after a rename on disk. */
-    applyRenamedPath = async (newSourcePath: string, movedPipe?: IContentPipe) => {
-        const currentPipe = this.model.pipe;
-        const snapshot = this.model.state.get();
-        const oldPath = snapshot.filePath;
-        const moved = currentPipe && !movedPipe
-            ? movedSource(currentPipe, newSourcePath, snapshot)
-            : undefined;
-        const newFilePath = moved?.filePath ?? currentPipe?.logicalPathFor(newSourcePath) ?? newSourcePath;
-        const newPipe = movedPipe ?? moved?.pipe ?? new ContentPipe(new FileProvider(newSourcePath));
-        this.setPrimary(newPipe);
-
-        this.model.state.update((s) => {
-            s.filePath = newFilePath;
-            s.title = fpBasename(newFilePath);
-            if (moved) {
-                s.sourceLink = moved.sourceLink;
-            } else if (s.sourceLink) {
-                const filePathMatches = s.sourceLink.filePath === snapshot.filePath;
-                const urlMatches = s.sourceLink.url === snapshot.filePath;
-                if (filePathMatches || urlMatches) {
-                    s.sourceLink = {
-                        ...s.sourceLink,
-                        ...(filePathMatches ? { filePath: newFilePath } : {}),
-                        ...(urlMatches ? { url: newFilePath } : {}),
-                    };
-                }
-            }
-        });
-        if (oldPath && newFilePath !== oldPath) {
+    /** Follow a rename or move: the new source, then recent files. */
+    private async moveTo(pipe: IContentPipe): Promise<void> {
+        const oldPath = this.model.state.get().filePath;
+        this.setSource({ pipe });
+        const newPath = pipe.logicalPath;
+        if (oldPath && newPath !== oldPath) {
             await recent.remove(oldPath);
-            recent.add(newFilePath);
+            if (!isSessionOnlyPage(this.model.page)) recent.add(newPath);
         }
 
         // Rename can move a file across repo boundaries — re-detect.
         void this.model.detectGitRepo();
-    };
+    }
 
     async restore(options?: { signal?: AbortSignal }) {
         const { modified, filePath } = this.model.state.get();
         const pipe = this.ensurePipe();
+        if (pipe) this.setupWatch();
 
-        if (pipe) {
-            this.setupWatch();
-        } else if (modified) {
-            // Untitled modified page — no primary pipe, but cache file may exist
-            this.pipes.ensureCache();
+        // A page made with content (`addEditorPage`) is restored before its first draft write: the text in
+        // memory is the newest, and there is no source to load.
+        if (!pipe && modified && this.model.drafts.pending) return;
+
+        let draftMissing = false;
+        if (modified) {
+            // Throws DraftReadError: the page must not open as if there were nothing to restore.
+            const draft = await this.model.drafts.read(pipe?.encoding ?? this.model.state.get().encoding);
+            if (options?.signal?.aborted) return;
+            if (draft) {
+                // A draft never changes `encoding`: that belongs to the source.
+                this.model.state.update((s) => {
+                    s.content = draft.text;
+                    s.encrypted = documentKind(draft.text, s.password) === "locked";
+                });
+                if (draft.legacy) {
+                    this.model.drafts.schedule();
+                    // A failure is reported and retried by the store; the old file stays until then.
+                    await this.model.drafts.flush().catch((): void => undefined);
+                }
+                if (pipe) await this.markIfSourceDeleted(pipe, options);
+                this.model.source.noteDraftRestored();
+                return;
+            }
+            draftMissing = true;
+            this.model.state.update((s) => { s.modified = false; });
         }
 
-        if (modified && this.cachePipe) {
-            // Restore unsaved work from cache
-            try {
-                const stat = await this.cachePipe.provider.stat?.();
-                if (options?.signal?.aborted) return;
-                if (stat?.exists) {
-                    const cachedContent = await this.cachePipe.readText(options);
-                    if (options?.signal?.aborted) return;
-                    if (cachedContent !== undefined) {
-                        this.model.state.update((s) => {
-                            s.content = cachedContent;
-                            s.encrypted = shell.encryption.isEncrypted(cachedContent);
-                            s.encoding = this.cachePipe?.encoding;
-                        });
-                    }
-                }
-            } catch {
-                // Cache read failed — fall through to normal restore
-            }
+        if (pipe) await this.readSource(pipe, filePath, options);
+        if (draftMissing && !options?.signal?.aborted) {
+            const title = this.model.state.get().title;
+            void ui.notify(t(pipe ? "editors.draftMissing" : "editors.draftMissingUntitled", { title }), "warning",
+                undefined, this.model.page);
+        }
+    }
 
-            // Check if source file was deleted while we had unsaved changes
-            if (pipe) {
-                try {
-                    const stat = await pipe.provider.stat?.();
-                    if (options?.signal?.aborted) return;
-                    if (stat && !stat.exists) {
-                        this.model.state.update((s) => { s.deleted = true; });
-                    }
-                } catch {
-                    // stat failed — assume file exists
-                }
+    /** A restored draft of a file that is gone keeps the page marked "deleted". */
+    private async markIfSourceDeleted(pipe: IContentPipe, options?: { signal?: AbortSignal }): Promise<void> {
+        try {
+            const stat = await pipe.provider.stat?.();
+            if (options?.signal?.aborted) return;
+            if (stat && !stat.exists) {
+                this.model.state.update((s) => { s.deleted = true; });
             }
-        } else if (pipe) {
-            // Normal restore — read from source through pipe
-            const ext = fpExtname(filePath || "").toLowerCase();
-            try {
-                const fileContent = await pipe.readText(options);
-                if (options?.signal?.aborted) return;
+        } catch {
+            // stat failed — assume file exists
+        }
+    }
+
+    /** Load the document from its source. */
+    private async readSource(pipe: IContentPipe, filePath: string | undefined, options?: { signal?: AbortSignal }): Promise<void> {
+        const ext = fpExtname(filePath || "").toLowerCase();
+        try {
+            await this.model.source.load(pipe, async () => {
+                let decoded: Awaited<ReturnType<IContentPipe["readDecoded"]>>;
+                try {
+                    decoded = await pipe.readDecoded(options);
+                } catch (error) {
+                    // A cancelled read is not a source error.
+                    if (options?.signal?.aborted) return undefined;
+                    throw error;
+                }
+                if (options?.signal?.aborted) return undefined;
+                return { content: decoded.content || "", exact: decoded.exact };
+            }, (text, keepContent) => {
                 this.model.state.update((s) => {
-                    s.content = fileContent || "";
-                    s.encrypted = shell.encryption.isEncrypted(s.content);
+                    if (!keepContent) {
+                        s.content = text;
+                        s.encrypted = documentKind(text, s.password) === "locked";
+                        s.modified = false;
+                    }
                     s.encoding = pipe.encoding;
                     // Set title from file path if still default "untitled".
                     // Preserve titles set explicitly by the content pipeline (e.g. cURL links).
@@ -312,116 +332,31 @@ export class TextFileIOModel {
                     s.deleted = false;
                     s.temp = false;
                 });
-                this.clearProviderError();
-            } catch (error: unknown) {
-                // A cancelled open (page closed while loading) is not a provider error, and the
-                // model may already be disposed.
-                if (options?.signal?.aborted) return;
-                this.recordProviderError(error);
-                // File read failed — check if deleted
-                try {
-                    const stat = await pipe.provider.stat?.();
-                    if (stat && !stat.exists) {
-                        this.model.state.update((s) => { s.deleted = true; });
-                    }
-                } catch {
-                    // ignore
-                }
-            }
-        }
-    }
-
-    async saveState(): Promise<void> {
-        if (!this.modificationSaved) {
-            await this.doSaveModifications();
-        }
-    }
-
-    private onFileChanged = async () => {
-        const pipe = this.model.pipe;
-        if (!pipe) return;
-
-        const modified = this.model.state.get().modified;
-
-        // Check if file was deleted
-        let deleted = false;
-        try {
-            const stat = await pipe.provider.stat?.();
-            deleted = stat ? !stat.exists : false;
+            });
         } catch {
-            // stat failed — assume not deleted
-        }
-
-        if (deleted !== this.model.state.get().deleted) {
+            // A cancelled open (page closed while loading) leaves a model that may already be disposed.
+            if (options?.signal?.aborted) return;
+            // `source` holds the reason. Name the tab; content, language and encoding stay untouched.
+            const basename = fpBasename(filePath || "");
             this.model.state.update((s) => {
-                s.deleted = deleted;
-                s.modified = deleted || s.modified;
+                if (basename && (!s.title || s.title === "untitled")) s.title = basename;
+                s.temp = false;
             });
         }
+    }
 
-        if (!modified && !deleted) {
-            // Re-read content from source — pipe.readText() decrypts if DecryptTransformer present
-            try {
-                const content = await pipe.readText();
-                this.model.state.update((s) => {
-                    s.content = content;
-                    s.encrypted = shell.encryption.isEncrypted(s.content);
-                    s.encoding = pipe.encoding;
-                });
-                this.clearProviderError();
-            } catch (error: unknown) {
-                this.recordProviderError(error);
-                // read failed — ignore
-            }
-        }
-
-        if (!modified && this.model.state.get().modified) {
-            this.modificationSaved = false;
-            this.saveModifications();
-        }
-    };
-
-    private doSaveModifications = async () => {
-        if (this.modificationSaved) return;
-        this.modificationSaved = true;
-        this.isSavingModifications = true;
-
-        // Content from state — cachePipe.writeText handles encryption via DecryptTransformer if present
-        const text = this.model.state.get().content;
-
-        if (this.cachePipe) {
-            try {
-                await this.cachePipe.writeText(text);
-            } catch {
-                // Cache write failed — fall back to direct cache save ONLY if not encrypted.
-                // If encrypted, the cachePipe has a DecryptTransformer that handles encryption.
-                // Falling back to appFs.saveCacheFile would write plaintext, leaking the content.
-                const isEncrypted = this.cachePipe.transformers.some(t => t.type === "decrypt");
-                if (!isEncrypted) {
-                    const { id } = this.model.state.get();
-                    await appFs.saveCacheFile(id, text);
-                }
-            }
-        } else {
-            console.log("[doSaveModifications] no cachePipe — using appFs.saveCacheFile fallback");
-            const { id } = this.model.state.get();
-            await appFs.saveCacheFile(id, text);
-        }
-
-        this.isSavingModifications = false;
-    };
-
-    private saveModifications = debounce(
-        this.doSaveModifications,
-        1000,
-        () => !this.isSavingModifications,
-    );
+    /** Write the draft now; rejects when it cannot be written. */
+    async saveState(): Promise<void> {
+        await this.model.drafts.flush();
+        await this.model.script.flush();
+    }
 
     dispose() {
+        this.disposed = true;
         this.sourceWatch?.();
         this.sourceWatch = null;
         this.disposables.dispose();
-        this.pipes.dispose();
+        this.model.pipe?.dispose();
         this.model.pipe = null;
     }
 }

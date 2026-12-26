@@ -121,7 +121,7 @@ export default class BoardSecondaryView extends VanillaView<SecondaryViewProps<B
             headerHost: this.props.headerHost,
             icon: this.props.iconElement,
             title: declaration?.title && selectedRoot && viewId
-                ? boardDisplayText(selectedRoot, undefined, boardMetadataKeys.viewTitle(viewId), declaration.title)
+                ? boardDisplayText(selectedRoot, boardMetadataKeys.viewTitle(viewId), declaration.title)
                 : declaration?.title ?? (viewId ? untranslated(viewId) : t("board.viewFallback")),
         });
 

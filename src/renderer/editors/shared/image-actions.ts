@@ -3,11 +3,13 @@ import { fs as appFs } from "../../api/fs";
 import { ui } from "../../api/ui";
 import { openImageForEdit, getMissingEditCapabilityMessage } from "../../api/capability-feedback";
 import { pages } from "../../api/pages";
+import { pageSourceSession, type SourceSessionRequest } from "../../api/pages/page-source-session";
 import type { IImageEditSource } from "../base/IImageEditSource";
 import type { IImageExport } from "../base/IImageExport";
 import { blobToBuffer, blobToDataUrl } from "../../core/utils/image-raster";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 export type ImageExportAction = "copy" | "open-in-image-view" | "edit-image";
 
@@ -18,10 +20,11 @@ export interface ImageActionsOptions {
     onDrawingEditorFailure?: (error: unknown) => boolean;
 }
 
-export type ImageActionSource = IImageExport & IImageEditSource;
+/** `id` is the editor id: an opened image is kept the way the page of its editor is. */
+export type ImageActionSource = IImageExport & IImageEditSource & { readonly id: string };
 
-export async function copyPngBlobToClipboard(blob: Blob): Promise<void> {
-    await api.clipboardWritePng(new Uint8Array(await blob.arrayBuffer()));
+export async function copyPngBlobToClipboard(blob: Blob, sessionOnly?: boolean): Promise<void> {
+    await api.clipboardWritePng(new Uint8Array(await blob.arrayBuffer()), sessionOnly);
 }
 
 export async function writePngToFile(source: IImageExport, filePath: string): Promise<string> {
@@ -31,6 +34,8 @@ export async function writePngToFile(source: IImageExport, filePath: string): Pr
 }
 
 export async function savePngViaDialog(source: IImageExport): Promise<void> {
+    // An editor model names its page; any other source takes the page in front.
+    const raiser = editorRaiser(source as unknown as Parameters<typeof editorRaiser>[0]);
     const path = await appFs.showSaveDialog({
         title: t("menus.saveImage"),
         defaultPath: `${source.suggestedImageName()}.png`,
@@ -43,7 +48,7 @@ export async function savePngViaDialog(source: IImageExport): Promise<void> {
     try {
         await appFs.writeBinary(path, await blobToBuffer(await source.exportPng()));
     } catch (error) {
-        ui.notify(t("menus.failedToSaveImage", { error: errMessage(error) }), "error");
+        ui.notify(t("menus.failedToSaveImage", { error: errMessage(error) }), "error", undefined, raiser);
     }
 }
 
@@ -54,9 +59,17 @@ export class ImageActions {
         private readonly options: ImageActionsOptions = {},
     ) {}
 
+    /** Named, not left to the focused page: an export can outlast the user's click, and an agent makes none. */
+    private get sourceSession(): SourceSessionRequest {
+        const page = pages.query.findPage(this.source.id);
+        return page ? pageSourceSession(page) ?? false : undefined;
+    }
+
     async copy(blob?: Blob): Promise<void> {
+        const source = this.sourceSession;
+        const sessionOnly = !!(source && source.privacy);
         const run = async (image: Blob): Promise<void> => {
-            await copyPngBlobToClipboard(image);
+            await copyPngBlobToClipboard(image, sessionOnly);
         };
         try {
             if (blob) return await run(blob);
@@ -73,10 +86,11 @@ export class ImageActions {
     }
 
     async openInDrawingEditor(): Promise<void> {
+        const sourceSession = this.sourceSession;
         const payload = await this.source.imageEditPayload();
         if (!payload) return;
         try {
-            await openImageForEdit(payload);
+            await openImageForEdit(payload, { sourceSession });
         } catch (error) {
             if (getMissingEditCapabilityMessage(error, "image.edit")) throw error;
             if (this.options.onDrawingEditorFailure?.(error)) return;
@@ -87,15 +101,20 @@ export class ImageActions {
 
     openInImageView(): Promise<void> {
         if (!this.options.runExportAction) return Promise.reject(new Error("Image view action is not available"));
+        const sourceSession = this.sourceSession;
         return this.options.runExportAction("open-in-image-view", async (blob) => {
-            pages.openImageInNewTab(URL.createObjectURL(blob));
+            pages.openImageInNewTab(URL.createObjectURL(blob), undefined, undefined, { sourceSession });
         });
     }
 
     editImage(): Promise<void> {
         if (!this.options.runExportAction) return Promise.reject(new Error("Image edit action is not available"));
+        const sourceSession = this.sourceSession;
         return this.options.runExportAction("edit-image", async (blob) => {
-            await openImageForEdit({ dataUrl: await blobToDataUrl(blob), mimeType: "image/png", title: this.source.suggestedImageName() });
+            await openImageForEdit(
+                { dataUrl: await blobToDataUrl(blob), mimeType: "image/png", title: this.source.suggestedImageName() },
+                { sourceSession },
+            );
         });
     }
 }

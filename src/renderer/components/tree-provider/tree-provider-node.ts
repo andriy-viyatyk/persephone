@@ -7,11 +7,6 @@ export interface TreeProviderNode {
     items?: TreeProviderNode[];
 }
 
-/** Filter out ".." parent navigation entries (used by FileTreeProvider for flat views, not trees). */
-export function filterTreeItems(items: ITreeProviderItem[]): ITreeProviderItem[] {
-    return items.filter((item) => item.title !== "..");
-}
-
 export function toNode(item: ITreeProviderItem): TreeProviderNode {
     return {
         data: item,
@@ -33,6 +28,13 @@ export function findNode(
         }
     }
     return null;
+}
+
+/** Every node with this href, in tree order. */
+export function findNodes(tree: TreeProviderNode | null | undefined, href: string): TreeProviderNode[] {
+    if (!tree) return [];
+    const own = sameHref(tree.data.href, href) ? [tree] : [];
+    return own.concat(...(tree.items ?? []).map((child) => findNodes(child, href)));
 }
 
 export function findParent(tree: TreeProviderNode | null, href: string): TreeProviderNode | null {

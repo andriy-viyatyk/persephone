@@ -180,7 +180,7 @@ pages.logView.push([
 
 ## Updating Entries by ID
 
-Every entry gets an auto-generated `id`. To **update an existing entry**, pass your own `id` when creating it, then send another `pages.logView.push` with the same `id` — the entry is updated in-place instead of appended.
+Every entry gets an auto-generated `id`. To **update an existing entry**, pass your own `id` when creating it, then send another `pages.logView.push` with the same `id` — the entry is updated in-place instead of appended. When several entries have that `id`, the newest one is updated.
 
 ```
 // Create a progress bar with a custom id

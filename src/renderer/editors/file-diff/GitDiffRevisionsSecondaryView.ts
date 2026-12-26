@@ -14,6 +14,7 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "../../uikit/IconButton/IconButton.css";
+import { createGitReadErrorLine } from "../../components/git-tree/git-read-error-line";
 import { t } from "../../../shared/i18n/t";
 
 const shortHashOf = (hash: string): string => hash.slice(0, 7);
@@ -28,6 +29,7 @@ export default class GitDiffRevisionsSecondaryView extends VanillaView<Secondary
     private treeHost: HTMLDivElement | undefined;
     private leadingRows: GitCommitRow[] = [syntheticCommitRow("unstaged", t("git.unstagedChanges"))];
     private sideSelect: GitTreeSideSelect | undefined;
+    private readonly errorLine = createGitReadErrorLine("git-revisions-error");
 
     public constructor(props: SecondaryViewProps<FileDiffEditor>) {
         super(props, createPanelElement({
@@ -53,7 +55,7 @@ export default class GitDiffRevisionsSecondaryView extends VanillaView<Secondary
             height: 0,
             overflow: "hidden",
         });
-        this.root.append(this.fallbackHost, this.treeHost);
+        this.root.append(this.errorLine.element, this.fallbackHost, this.treeHost);
 
         this.refreshButton = this.child(new IconButtonView({
             name: "git-diff-revisions-refresh",
@@ -62,7 +64,7 @@ export default class GitDiffRevisionsSecondaryView extends VanillaView<Secondary
             icon: "refresh",
             onClick: (event) => {
                 event.stopPropagation();
-                model.refreshPanel();
+                model.refresh();
             },
         }));
         this.tree = this.child(new GitTreeView(this.treeProps(model)));
@@ -85,6 +87,11 @@ export default class GitDiffRevisionsSecondaryView extends VanillaView<Secondary
             model.fileTree.state,
             (state) => state.gitOk,
             (gitOk) => this.setUnavailable(!gitOk),
+        );
+        this.bind(
+            model.fileTree.state,
+            (state) => state.error,
+            (error) => this.errorLine.set(error),
         );
         this.own(() => this.header?.dispose());
         this.updateHeader(this.props);

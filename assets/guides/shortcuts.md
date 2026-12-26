@@ -11,6 +11,11 @@ summary: "Global and editor-specific keyboard shortcuts."
 These shortcuts are handled by the app shell when the keyboard or mouse event reaches it; an editor
 or another document may consume an event first. Browser pages keep separate webview history and
 handle their own navigation when the page receives the input; see [Browser](shortcuts.md#browser).
+While a dialog is open, these shortcuts do nothing (zoom still works); see
+[Keyboard in dialogs](screens/dialogs.md#keyboard-in-dialogs).
+
+Letter shortcuts such as `Ctrl+F`, `Ctrl+Z` or `Ctrl+C` also work with a layout that types no Latin
+letters (Ukrainian, Greek, …): press the key that carries that letter on the US layout.
 
 | Shortcut | Action |
 |----------|--------|
@@ -71,6 +76,23 @@ the provider's final response; closing the page or switching its editor away fro
 capture. Committed utterances are appended at the end of the document without moving your current
 selection. Both mode labels microphone text **Me** and computer audio text **Others**. Provider draft
 text is not shown or inserted. Only one Transcript or Voice Typing session can run in an app window.
+
+## Menus, Lists and Controls
+
+| Key or action | What it does |
+|---------------|--------------|
+| `Escape` | Closes one thing, the innermost: a submenu, then its menu; a popup or list, then the dialog under it |
+| Second click on the button | Closes the menu or list that the button opened |
+| `Arrow Right` or `Enter` on a menu row with a submenu | Opens the submenu |
+| `Arrow Left` | Closes the submenu and returns to its row |
+| `Tab` | Moves past a dropdown, tag or category field without opening its list |
+| Click, typing, arrows, `Enter` or `Space` on a dropdown | Opens its list; typing replaces the shown value with your search |
+| Click, typing or `Arrow Up` / `Arrow Down` on a tag or category field | Opens its suggestions |
+| `Space` | Toggles the focused checkbox |
+
+In a menu with a search box, `Arrow Left` / `Arrow Right` move the text caret until it can go no
+further. Closing a menu, popup or list puts the keyboard back where you were typing, unless you have
+clicked somewhere else. Buttons and checkboxes show an outline when you reach them with the keyboard.
 
 ## Text Editor (Monaco)
 
@@ -239,7 +261,7 @@ Every operation below applies to the whole selection when more than one row is s
 | `Ctrl+X` | Cut selected files/folders to the OS clipboard (not on the tree root) |
 | `Ctrl+V` | Paste from the OS clipboard into the selected folder (or its parent, or the root) |
 | Drag | Drag the selection to Windows Explorer, GNOME Files, or Teams (not on the tree root). Dragging onto another tree folder opens a Move/Copy/Cancel dialog; an unselected row drags alone |
-| `Delete` | Delete the selected file(s)/folder(s) (shows the confirmation dialog) |
+| `Delete` | Delete the selected file(s)/folder(s) after a confirmation; only the rows that are shown are taken, never a row hidden by the search or a closed folder; local files go to the Recycle Bin (Trash on Linux), and a permanent delete is asked separately |
 | `F2` | Rename the selected file/folder (single selection only) |
 
 These file-operation shortcuts are disabled while typing in the panel's search box, and Ctrl+C/X/V require a real file-system folder (not archive, Mneme, or link panels).

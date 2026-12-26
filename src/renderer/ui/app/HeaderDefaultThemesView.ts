@@ -1,15 +1,15 @@
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
-import { settings } from "../../api/settings";
-import { themes } from "../../api/themes";
+import { settings } from "../../api/settings/settings";
+import { themes } from "../../api/theme/themes";
 import { ui } from "../../api/ui";
 import {
     DEFAULT_THEME_SLOTS,
     defaultThemeSettingKey,
     resolveDefaultTheme,
     type DefaultThemeSlot,
-} from "../../api/default-themes";
-import { themePreviewColors } from "../../api/theme-preview-colors";
+} from "../../api/theme/default-themes";
+import { themePreviewColors } from "../../api/theme/theme-preview-colors";
 import { themeState } from "../../theme/theme-state";
 import { ThemePreviewView } from "../../uikit/ThemePreview/ThemePreviewView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";

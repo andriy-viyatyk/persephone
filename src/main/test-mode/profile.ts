@@ -3,8 +3,8 @@ import net from "node:net";
 import path from "node:path";
 import JSON5 from "json5";
 import { profileDefaultPort } from "../../shared/application-profile";
-import type { ApplicationProfileArguments } from "../application-profile";
-import { getPipePath } from "../pipe-server";
+import type { ApplicationProfileArguments } from "../app/application-profile";
+import { getPipePath } from "../app/pipe-server";
 import { errMessage } from "../../shared/utils";
 
 export function resolveProfileDirectory(profile: ApplicationProfileArguments, defaultDirectory: string): string {

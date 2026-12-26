@@ -14,7 +14,7 @@ persephone is a Windows Notepad replacement designed for developers. It combines
 - **Monaco Editor** - The same editor that powers VS Code
 - **Syntax Highlighting** - 50+ programming languages
 - **JavaScript & TypeScript Execution** - Run scripts to transform content
-- **Multiple Editors** - Grid view for JSON/CSV, Markdown preview, the bundled Excalidraw and REST Client boards, Video Player, and more (PDF viewing is available as an opt-in [board](./boards/index.md) install)
+- **Multiple Editors** - Grid view for JSON/CSV, Markdown preview, the bundled Excalidraw, REST Client, and Terminal boards, Video Player, and more (PDF viewing is available as an opt-in [board](./boards/index.md) install)
 - **Tab Management** - Multiple files with drag-and-drop, grouping, and compare
 
 ## Quick Start
@@ -32,6 +32,7 @@ editor when one is available, or the guide contents otherwise.
 - [Getting Started](./getting-started.md) - Installation and first steps
 - [Editors](./editors/index.md) - Overview of all editor types
 - [Grid Editor](./editors/grid.md) - Spreadsheet-like data editor for JSON/CSV
+- [Terminal](./editors/terminal.md) - Bundled local terminal and external terminal option
 - [Browser](editors/browser/index.md) - Built-in web browser with profiles, bookmarks, downloads, and scripting/MCP automation
 - [Site Extensions](./site-extensions.md) - Trust and manage scripts that add reusable models to browser pages
 - [Scripting](scripting/index.md) - JavaScript/TypeScript execution and content transformation

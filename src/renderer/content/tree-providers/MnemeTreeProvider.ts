@@ -5,16 +5,26 @@ import type {
     ICategorySegment,
 } from "../../api/types/io.tree";
 import type { IFileLink } from "../../core/traits/fileLinkTraits";
-import { mnemeConnection } from "../../api/mneme-connection";
-import { mnemeClient } from "../../api/mneme-client";
-import type { MnemeTreeEntry } from "../../api/mneme-types";
-import { toMnemeAddress, toMnemeHref } from "../mneme-link";
-import { fpExtname } from "../../core/utils/file-path";
+import { mnemeConnection } from "../../api/mneme/mneme-connection";
+import { mnemeClient } from "../../api/mneme/mneme-client";
+import { mnemeRootServesFiles, mnemeRootState, mnemeRootStateText } from "../../api/mneme/mneme-types";
+import { api } from "../../../ipc/renderer/api";
+import { mnemeDocumentPath, mnemeResourceAddress, toMnemeHref } from "../../../shared/mneme-link";
+import { fpExtname, fpIsAbsolute, fpIsInside, fpResolve } from "../../core/utils/file-path";
+import { assertLocalEntryName } from "./local-entry-name";
+import { hrefCompareKey } from "../../../shared/path-containment";
+import { t } from "../../../shared/i18n/t";
+import { errMessage } from "../../../shared/utils";
 import { TraitTypeId } from "../../core/traits";
+import type { TreeTrashCapability } from "./tree-provider-capabilities";
 import "./mnemeLinkTraits"; // side-effect: registers the MnemeLink TraitSet (LINK + IFileLink)
 
+/** A provider path (address) or an item href (link); only a link starts with `mneme://`. */
+const addressOf = (pathOrHref: string) => mnemeDocumentPath(pathOrHref) ?? pathOrHref;
+const hrefOf = (pathOrHref: string) => toMnemeHref(addressOf(pathOrHref));
+
 /**
- * Read-only ITreeProvider for a single Mneme root.
+ * ITreeProvider for a single Mneme root.
  *
  * Lists one level per call via the `tree` MCP tool with `depth: 1` (the
  * sidecar then returns only the requested node + its immediate children — the
@@ -22,18 +32,16 @@ import "./mnemeLinkTraits"; // side-effect: registers the MnemeLink TraitSet (LI
  * `mneme://{root}/{path}` documents through the existing open pipeline;
  * directories are expand-only (the provider is not navigable).
  *
- * Every node `href` this provider emits is the canonical qualified
- * `mneme://{root}/{path}` link, so a dragged node carries an openable URL into
- * a Link editor / clipboard. This provider is the single translation boundary:
- * it strips the scheme to the plain `{root}/{path}` *address* (`toMnemeAddress`)
- * at every MCP tool call, since the tools speak addresses. `category` stays
- * scheme-less so the tree view's `category + "/" + title` child-path
- * reconstruction is unaffected.
+ * Every node `href` this provider emits is the encoded `mneme://` link, so a
+ * dragged node carries an openable URL into a Link editor / clipboard. The MCP
+ * tools take the `{root}/{path}` *address* (`addressOf`). `category` stays an
+ * address so the tree view's `category + "/" + title` child-path
+ * reconstruction is unaffected. See `shared/mneme-link`.
  *
  * Writable: `addItem`/`mkdir`/`rename`/`deleteItem` map onto the Mneme
  * MCP tools (`write`/`mkdir`/`rename`/`delete`) over the shared connection — the
  * generic tree view supplies the New File / New Folder / Rename / Delete / DnD-move
- * UX once `writable` is set. `watch` rides the connection's `resources/list_changed`
+ * UX once `writable` is set. Delete goes to the Recycle Bin (Trash) through `trash`. `watch` rides the connection's `resources/list_changed`
  * so the tree live-refreshes after any create/rename/delete (ours or an agent's).
  */
 export class MnemeTreeProvider implements ITreeProvider {
@@ -54,33 +62,34 @@ export class MnemeTreeProvider implements ITreeProvider {
     constructor(public readonly rootName: string) {
         this.displayName = rootName;
         this.rootPath = rootName;
-        this.sourceUrl = `mneme://${rootName}`;
+        this.sourceUrl = toMnemeHref(rootName);
     }
 
+    /** Deletes of the tree go here; `deleteItem` removes permanently and is the fallback after a second question. */
+    readonly trash: TreeTrashCapability = {
+        moveToTrash: async (href) => api.moveToTrash(await this.requireLocalPath(href)),
+    };
+
     async list(path: string): Promise<ILink[]> {
-        const client = mnemeConnection.getClient();
-        if (!client) return [];
+        const address = addressOf(path);
+        const tree = await mnemeClient.tree(this.requireClient(), address);
+        // A tool error rejects the call; null is an answer that is not JSON.
+        if (!tree) throw new Error(`Mneme could not list "${address}".`);
+        const entries = tree.entries;
 
-        let entries: MnemeTreeEntry[];
-        try {
-            entries = (await mnemeClient.tree(client, path))?.entries ?? [];
-        } catch {
-            return [];
-        }
-
-        // Immediate children of `path` have absolute depth === the parent's
+        // Immediate children of `address` have absolute depth === the parent's
         // segment count (a child adds exactly one segment / one slash).
-        const childDepth = path.split("/").length;
+        const childDepth = address.split("/").length;
         const folders: ILink[] = [];
         const files: ILink[] = [];
         for (const e of entries) {
             if (e.depth !== childDepth) continue;
-            const href = toMnemeHref(e.uri);
+            const href = toMnemeHref(mnemeResourceAddress(e.uri));
             if (e.isDir) {
-                folders.push({ title: e.name, href, category: path, tags: [], isDirectory: true });
+                folders.push({ title: e.name, href, category: address, tags: [], isDirectory: true });
             } else {
                 const ext = fpExtname(e.name).toLowerCase();
-                files.push({ title: e.name, href, category: path, tags: ext ? [ext] : [], isDirectory: false });
+                files.push({ title: e.name, href, category: address, tags: ext ? [ext] : [], isDirectory: false });
             }
         }
         folders.sort((a, b) => a.title.localeCompare(b.title));
@@ -88,16 +97,24 @@ export class MnemeTreeProvider implements ITreeProvider {
         return [...folders, ...files];
     }
 
-    async stat(_path: string): Promise<ITreeStat> {
-        // The sidebar opens items via getNavigationUrl(item) directly, so stat is
-        // not on the click path; return a best-effort stub.
-        return { exists: true, isDirectory: false };
+    /** Strict: a failed lookup throws and is never read as "does not exist". The service resolves the
+     *  address on the file system, so letter case counts as it does there. */
+    async stat(path: string): Promise<ITreeStat> {
+        const address = addressOf(path);
+        if (!address.includes("/")) return { exists: true, isDirectory: true };
+        const stat = await mnemeClient.stat(this.requireClient(), address);
+        return { exists: stat.exists, isDirectory: stat.exists && stat.isDir, size: stat.size, mtime: stat.mtime };
+    }
+
+    /** The sidecar runs on this machine, so its names follow the local file system rules. */
+    validateEntryName(name: string): void {
+        assertLocalEntryName(name);
     }
 
     resolveLink(path: string): string {
         // Match list()'s canonical form so a freshly-created node's id (its href)
         // stays stable across the next tree refresh.
-        return toMnemeHref(path);
+        return hrefOf(path);
     }
 
     getNavigationUrl(item: ILink): string {
@@ -109,7 +126,7 @@ export class MnemeTreeProvider implements ITreeProvider {
     }
 
     async getNavigationUrlByHref(href: string): Promise<string> {
-        return toMnemeHref(href);
+        return hrefOf(href);
     }
 
     getCategorySegments(category: string): ICategorySegment[] {
@@ -127,15 +144,15 @@ export class MnemeTreeProvider implements ITreeProvider {
 
     /** Create a new (empty) document. `item.href` is the canonical `mneme://{root}/{path}`
      *  the tree view built from `category + "/" + name` via `resolveLink`; the scheme is
-     *  stripped for the `write` tool. */
+     *  turned into the address for the `write` tool. */
     async addItem(item: Partial<ILink> & { href: string }): Promise<ILink> {
         const client = this.requireClient();
-        await mnemeClient.write(client, toMnemeAddress(item.href), "");
-        const name = item.title || item.href.split("/").pop() || item.href;
+        await mnemeClient.write(client, addressOf(item.href), "");
+        const name = item.title || addressOf(item.href).split("/").pop() || item.href;
         const ext = fpExtname(name).toLowerCase();
         return {
             title: name,
-            href: toMnemeHref(item.href),
+            href: hrefOf(item.href),
             category: item.category ?? "",
             tags: ext ? [ext] : [],
             isDirectory: false,
@@ -145,41 +162,73 @@ export class MnemeTreeProvider implements ITreeProvider {
     /** Create an empty folder (≈ mkdir -p). */
     async mkdir(path: string): Promise<void> {
         const client = this.requireClient();
-        await mnemeClient.mkdir(client, toMnemeAddress(path));
+        await mnemeClient.mkdir(client, addressOf(path));
     }
 
     /** Rename or move a file or folder (also serves DnD move). The `oldPath` arrives as the
      *  canonical href from the move dispatch and `newPath` as a `category`-derived address;
-     *  both are normalized to the scheme-less form the `rename` tool expects. */
+     *  both are turned into the address the `rename` tool expects. */
     async rename(oldPath: string, newPath: string): Promise<void> {
         const client = this.requireClient();
-        await mnemeClient.rename(client, toMnemeAddress(oldPath), toMnemeAddress(newPath));
+        await mnemeClient.rename(client, addressOf(oldPath), addressOf(newPath));
     }
 
     /** Delete a file, or a folder and everything under it (the `delete` tool is recursive). */
     async deleteItem(href: string): Promise<void> {
         const client = this.requireClient();
-        await mnemeClient.delete(client, toMnemeAddress(href));
+        await mnemeClient.delete(client, addressOf(href));
     }
 
-    /** Import dropped files into `targetCategory`. Always `upload` (binary-safe, no
-     *  extension sniffing); the mneme watcher/reconcile indexes any `.md` shortly after.
-     *  `targetCategory` may arrive scheme-less (root) or qualified (a folder node's href),
-     *  so it is normalized before building the upload path. */
+    /** Import dropped files directly into `targetCategory`, a list path (a script may pass an href). Always `upload`
+     *  (binary-safe, no extension sniffing); the mneme watcher/reconcile indexes any `.md` shortly after. One item
+     *  never stops the others, and no item replaces a document other than the one of its own name. */
     async importFiles(items: IFileLink[], targetCategory: string): Promise<void> {
         const client = this.requireClient();
-        const cat = toMnemeAddress(targetCategory);
+        const folder = addressOf(targetCategory);
+        const taken = new Set<string>();
+        const messages: string[] = [];
         for (const item of items) {
-            const path = `${cat}/${item.name}`;
-            const bytes = Buffer.from(await item.getBytes());
-            await mnemeClient.upload(client, path, bytes.toString("base64"));
+            const { name } = item;
+            try {
+                // A separator would write another document than the one the overwrite question compared.
+                try { this.validateEntryName(name); } catch { throw new Error(t("menus.invalidName", { name })); }
+                const key = hrefCompareKey(name);
+                if (taken.has(key)) {
+                    messages.push(t("menus.copyDuplicateName", { path: item.filePath ?? name, name }));
+                    continue;
+                }
+                taken.add(key);
+                const bytes = Buffer.from(await item.getBytes());
+                await mnemeClient.upload(client, `${folder}/${name}`, bytes.toString("base64"));
+            } catch (error) {
+                messages.push(`${name}: ${errMessage(error)}`);
+            }
         }
+        if (messages.length) throw new Error(messages.join("\n"));
     }
 
     /** Live-refresh: rebuild the tree on any `resources/list_changed` (create/rename/delete),
      *  whether triggered by our own mutations or an external/agent change. */
     watch(callback: () => void): () => void {
         return mnemeConnection.onListChanged(callback);
+    }
+
+    /** The local path of an item below this root; the only place that maps an address to the disk.
+     *  Refuses the root itself, the index folder and anything outside the root folder. */
+    private async requireLocalPath(href: string): Promise<string> {
+        const [rootName, ...segments] = addressOf(href).split("/");
+        const refused = () => new Error(`Refused: "${href}" is not an item inside the Mneme root "${this.rootName}".`);
+        if (rootName !== this.rootName || !segments.length
+            || segments.some((s) => !s || s === "." || s === ".." || s.toLowerCase() === ".mneme")) throw refused();
+        const root = (await mnemeClient.listRoots(this.requireClient()))?.roots.find((r) => r.name === rootName);
+        if (!root) throw refused();
+        const state = mnemeRootState(root);
+        if (!mnemeRootServesFiles(state)) throw new Error(mnemeRootStateText(state, root.error));
+        // A relative folder would resolve against Persephone's working folder.
+        if (!fpIsAbsolute(root.folder)) throw refused();
+        const target = fpResolve(root.folder, ...segments);
+        if (!fpIsInside(root.folder, target, { allowSame: false })) throw refused();
+        return target;
     }
 
     private requireClient() {

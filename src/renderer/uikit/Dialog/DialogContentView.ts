@@ -58,6 +58,14 @@ const DIALOG_LEGACY_KEYS = [] as const satisfies readonly (keyof DialogContentPr
 
 
 
+/** The part of a dialog that scrolls when the dialog is taller than the window. */
+export function createDialogScrollBody(nodes: Node[]): HTMLDivElement {
+    const body = document.createElement("div");
+    body.dataset.part = "scroll-body";
+    body.append(...nodes);
+    return body;
+}
+
 export class DialogContentView extends VanillaView<DialogContentProps> {
     private readonly restPropsState: RestPropsState = createRestPropsState();
     private header: HTMLDivElement | undefined;
@@ -147,7 +155,9 @@ export class DialogContentView extends VanillaView<DialogContentProps> {
         for (const [prop, cssProperty] of SIZING) {
             const value = props[prop];
             if (value === undefined) this.root.style.removeProperty(cssProperty);
-            else this.root.style.setProperty(cssProperty, cssLength(value));
+            // An inline minimum wins over the window; clamp it, so a narrow window keeps the whole dialog.
+            else this.root.style.setProperty(cssProperty,
+                prop === "minWidth" ? `min(${cssLength(value)}, calc(100% - 2px))` : cssLength(value));
         }
     }
 
@@ -187,19 +197,12 @@ export class DialogContentView extends VanillaView<DialogContentProps> {
         header.dataset.part = "header";
         const titleBox = document.createElement("span");
         titleBox.dataset.part = "title";
-        const iconHost = document.createElement("span");
-        iconHost.dataset.part = "icon";
-        iconHost.style.display = "contents";
-        const headerButtonsHost = document.createElement("span");
-        headerButtonsHost.dataset.part = "header-buttons";
-        headerButtonsHost.style.display = "contents";
 
+        // The icon and the header buttons get their place when a dialog has them: syncIcon, syncHeaderButtons.
         header.append(titleBox);
         this.root.insertBefore(header, this.bodyHost ?? null);
         this.header = header;
         this.titleBox = titleBox;
-        this.iconHost = iconHost;
-        this.headerButtonsHost = headerButtonsHost;
     }
 
     private syncIcon(icon: IconRef | undefined): void {

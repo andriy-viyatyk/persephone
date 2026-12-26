@@ -16,6 +16,12 @@ list refreshes automatically in the background and can also be refreshed on dema
 a matching Git release, Persephone installs and updates the board from that release; ZIP downloads
 remain the fallback when a release is unavailable.
 
+### Audio Recorder
+
+**Audio Recorder** records your microphone, computer audio, or both, and saves the part you keep as
+an MP3. Windows also applies Persephone's Volume mixer level to the computer audio it records: below
+100%, recordings are quieter. **Maximize volume** compensates.
+
 ### Discovering a board
 
 - **From a file** — open a file whose type has no editor installed yet, but that matches a published board's file type. The editor-switch control at the top of the page shows an extra **+** entry next to **Text** (`Text | +`). Click it to open the **Board Info** screen for that board (or, if more than one published board matches the file type, a screen listing all of them).
@@ -32,8 +38,8 @@ line so you can check where a catalog-installed board came from before trusting 
 Each board ID can be installed only once at a time, even when several sources publish that ID. If you
 try to install another catalog's copy, Persephone identifies the source of the installed copy and
 asks you to uninstall it before choosing a different one. The published list can still show that ID
-from each source. Uninstalling removes the installed board folder; removing a catalog source in
-Settings instead keeps its installed board folders and makes those boards local.
+from each source. Removing a catalog source in
+Settings keeps its installed board folders and makes those boards local.
 
 ### Installing a board — Download, then Register
 
@@ -42,7 +48,7 @@ Installing a published board is always two separate, explicit steps — nothing 
 1. **Install** — the Board Info screen shows the board's name, version, description, file types or folder claim, plus an install-location field (defaults to a Persephone data folder; **Browse…** to choose another). Persephone uses the catalog's Git release when available and otherwise downloads the ZIP, verifies it, and extracts it to disk. **Nothing is trusted yet** — the installed board sits inert on disk, exactly like any other folder of files. This is the point at which you (or your AI agent) can inspect its files before deciding to trust it.
 2. **Register board** — once installed, the screen shows **"Downloaded — not registered"** with the folder's path and a reminder that you can ask your AI agent to review the board's files first. Clicking **Register board** shows the same **Trust board** dialog every board shows on first use (see [Board trust gate](trust-and-permissions.md#board-trust-gate) above). Only after you accept does the board become active — the file or folder you opened switches to the new editor automatically, and the switch control now shows it (`Text | <Board Name>` or `Folder View | <Board Name>`) instead of `+`.
 
-You can delete a downloaded-but-not-yet-registered board directly from this screen — nothing was ever trusted, so there's nothing to untrust.
+**Delete download** removes a board you have not registered; it asks first. If an install was interrupted, install the same release again to finish it. See [When a download or change fails](../catalog-repositories.md#when-a-download-or-change-fails).
 
 ### Board properties, updates, and rollback
 
@@ -53,7 +59,7 @@ Once a board is installed, the same **Board Info** screen switches to a **proper
 - **Status and local changes** — a Git board shows its current release, branch, or commit and whether it is on unreleased code. The status line counts local changes, with modified, deleted, and untracked paths listed below. Modified or deleted tracked files block a switch or update until you discard them. **Discard** asks for confirmation and restores tracked files to the installed version; it leaves untracked files in place. If a tracked file was deleted, restoring it can overwrite a new untracked file at the same path.
 - **Pinned boards** — checking out a branch or commit pins the board to that ref; it is labeled **Unreleased code** and does not receive update offers. Use **Back to the latest release** to return to the newest stable release. An older released version is not pinned and can still receive update offers. **Back to the latest release** is disabled while the board's catalog source is disabled in Settings.
 - **Source without that version** — if a catalog source no longer offers an installable version of a board, Board Info says "That version is not available in the installed Git source."
-- **Uninstall** — removes the board's folder from disk and forgets it. This only appears for boards installed from the catalog; a board you (or an agent) created locally shows **Unregister** instead, which only forgets it — the folder is kept.
+- **Uninstall** — asks first, then forgets the board. An installed board's folder is deleted. A folder published from this computer stays. If Persephone cannot tell which it is, choose **Uninstall, keep the folder** or **Uninstall and delete the folder**. This only appears for boards installed from the catalog (delisted ones too); a board you (or an agent) created locally shows **Unregister** instead, which only forgets it — the folder is kept.
 - **Open board** — switches back to the board itself.
 
 **Update notifications:** when a compatible newer version is published, installed boards show an **Update** chip in the Editors tree and keep an **Update** action in their context menu; the board's in-board **…** button also shows a small dot.
@@ -73,8 +79,8 @@ Open the board's **Board Info** page to publish or update your own board. For a 
 source in Settings order is preselected), and review the
 files. The catalog path is fixed to `boards/<id>`, where `<id>` is the board ID; it cannot be
 changed in the dialog. Publish requires a `version` in the board's `board-manifest.json`. If the
-manifest has no version, add one before publishing. The review starts with common generated,
-private and data files excluded; you can choose which eligible files to include.
+manifest has no version, add one before publishing. Common generated, private and data files start
+unticked. `.env*` files are never published.
 
 Publish sends the board and its catalog entry to the source branch. To propose the change for
 review, select **Open a pull request instead**. Persephone pushes a review branch and, when the
@@ -83,25 +89,25 @@ the branch to use when opening a pull request there. A pull-request result leave
 unlinked; after the change is merged, publish the same board again to link it to the catalog.
 
 After a board is linked to a Git source, its Board Info page offers **Push** and **Release**. Push
-includes tracked edits and lets you review untracked files. Release asks for a new strict SemVer
+first lists the files it sends (see [Publish and release an item](../catalog-repositories.md#publish-and-release-an-item)). Release asks for a new strict SemVer
 version greater than the current board version, updates the manifest, and creates a Git release
 tag. Either action can use the pull-request option. A Release pull request has no tag yet: after
 it is merged, run Release again with that same version to tag the merged board.
 
-Publish can target only enabled sources already registered in Persephone; add or enable sources in
+Add or enable publish sources in
 Settings → Integrations → Board Catalogs. If the catalog branch refuses a direct push, choose the pull-request option and
 retry. A pull request is not complete until its changes are merged.
 
 ### Checking for new boards
 
-Persephone checks the catalog automatically, but you can force an immediate check from two places:
+You can force a check from two places:
 
 - The **Search → Boards** sub-tab's **Refresh catalog** button.
-- The **About** page's **Check for Updates** button — it now refreshes both the app-update check and the boards catalog in one click, and the About page shows an **Available boards** count reflecting the current catalog. See [Checking for Updates](../getting-started.md#checking-for-updates).
+- The **About** page's **Check for Updates** button — it also refreshes the boards catalog and shows an **Available boards** count. See [Checking for Updates](../getting-started.md#checking-for-updates).
 
 ### Security model
 
-The same trust rule that governs every board applies here without exception: **a board never runs anything until you explicitly click Register/Trust.** Downloading a board only copies verified, inert files to disk — no script runs, and it isn't offered as an editor until registered. This means you (or your AI agent, on your behalf) always have a window to inspect a downloaded board's files before deciding whether to trust it. See [Board trust gate](trust-and-permissions.md#board-trust-gate) for the trust dialog itself.
+The same trust rule that governs every board applies here without exception: **a board never runs anything until you explicitly click Register/Trust.** Downloading a board only copies verified, inert files to disk; no script runs. You (or your AI agent) can always inspect a downloaded board's files before deciding whether to trust it. See [Board trust gate](trust-and-permissions.md#board-trust-gate) for the trust dialog itself.
 
 ### Driving it from a script or AI agent
 
@@ -114,21 +120,28 @@ An AI agent can perform the whole discover → download → review → install �
 | `app.boards.getPublishedVersions(id)` | A board's full version history. Read-only, no dialog. |
 | `app.boards.downloadPublished(id, opts?)` | Download + verify + extract a board **without trusting it** — the "can I trust this board?" entry point: download it, read its files, then decide. No dialog. |
 | `app.boards.installPublished(id, opts?)` | Opens the Board Info screen for an interactive install (or drives an update/rollback if already installed and `opts.version` is given). |
-| `app.boards.uninstallBoard(id)` | Removes an installed catalog board after confirmation, closing its open pages and stopping its service. |
+| `app.boards.uninstallBoard(id)` | Uninstalls a catalog board after confirmation; a folder published from this computer stays. |
 | `app.boards.checkPublishedUpdates(force?)` | Refresh the catalog and report which installed boards have an update available. No dialog. |
 | `app.boards.registerBoard(boardRoot)` | Show the trust dialog for a board already on disk (e.g. one downloaded with `downloadPublished`); resolves to whether it ended up trusted. |
-| `app.boards.unregisterBoard(boardRoot)` | Untrust a board, closing its open pages and stopping its service. |
+| `app.boards.unregisterBoard(boardRoot)` | Untrust a board, closing its open pages and stopping its service. Throws for a bundled board. |
 | `app.boards.renameBoard(boardRoot, newName)` | Rename a trusted board's folder, carrying its trust, category pin and position, and catalog registration to the new path. |
 
-See the [Scripting API Reference](../scripting/api/app-proc-and-boards.md#boards) for full method signatures, and ask your AI agent to `persephone://guides/boards` for the complete authoring/automation reference, including a checklist for reviewing a downloaded board's files before registering it.
+See the [Scripting API Reference](../scripting/api/app-proc-and-boards.md#boards) for full method signatures, and point your AI agent to `persephone://guides/boards` for the full reference, with a checklist for reviewing a downloaded board before registering it.
 
 > **Publishing a board to the catalog?** A `board-manifest.json` can declare `"screenshot": "screenshot.png"` (a file name, not a path) to give the board a screenshot on its catalog card and Board Info page. This only applies to boards published through the `persephone-boards` project — see that repository's own documentation for the full publishing contract.
+
+### Retiring a catalog offer
+
+A `board-manifest.json` can declare `"retiredInAppVersion": "5.0.26"` to hide a catalog board from
+search and install offers in that Persephone version and newer; earlier versions still offer it. An
+installed copy keeps working, and Board Info still manages its versions. Terminal was retired this
+way when it became a built-in board in 5.0.26.
 
 ---
 
 ## Recommended components
 
-Persephone publishes a catalog of components recommended for boards, with a pre-built **skin** (CSS or JS adapter) that restyles each component to match the app's `--p-*` theme. The catalog lives in the [`boards-assets/`](../boards-assets/) folder in the repository.
+Persephone publishes a catalog of components recommended for boards, with a pre-built **skin** (CSS or JS adapter) that restyles each component to match the app's `--p-*` theme. The catalog is in [`boards-assets/`](https://github.com/andriy-viyatyk/persephone/tree/main/boards-assets).
 
 | Component | Use | Skin type |
 |-----------|-----|-----------|

@@ -1,6 +1,6 @@
 import { SearchChannel } from "../search-ipc";
-import * as searchService from "../../main/search-service";
-import { guardedIpcOn } from "../../main/ipc-sender-guard";
+import * as searchService from "../../main/processes/search-service";
+import { guardedIpcOn } from "../../main/ipc/ipc-sender-guard";
 import type { SearchRequest, SearchCancel } from "../search-ipc";
 
 export function initSearchHandlers(): void {

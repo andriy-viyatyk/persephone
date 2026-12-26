@@ -2,9 +2,8 @@
  * Layout metrics: 24px controls, 2px gaps, dark header bands, 22px tree rows. */
 
 :root {
-    /* Theme-independent HTTP colors, copied from the app's universal colors
-       (src/renderer/theme/universal-colors.ts). They keep a method's or status's identity in
-       every theme, so they are not part of the --p-* theme contract. */
+    /* Theme-independent HTTP colors: a method's or status's identity stays the same in every theme, so these
+       are not part of the --p-* theme contract. */
     --method-get: dodgerblue;
     --method-post: mediumseagreen;
     --method-put: orange;
@@ -269,6 +268,8 @@ input:focus-visible, select:focus-visible { outline: none; }
 .collection-empty { color: var(--p-text-muted, #969696); font-style: italic; }
 .collection-requests { background: linear-gradient(var(--p-border, #3c3c3c), var(--p-border, #3c3c3c)) 18px 0 / 1px 100% no-repeat; }
 .request-tree-item { gap: var(--p-gap-sm, 4px); padding-left: 55px; }
+/* A row scrolled into view must not end up under the sticky header. */
+.request-tree-item { scroll-margin-top: var(--p-size-control-sm, 24px); }
 .request-tree-item:hover, .collection-row:hover { background: color-mix(in srgb, var(--p-panel, #313131) 60%, transparent); }
 .request-tree-item[aria-current="true"] { background: var(--p-panel, #313131); }
 .request-method { flex: 0 0 auto; min-width: 32px; font-size: var(--p-font-sm, 12px); font-weight: 600; text-align: center; }

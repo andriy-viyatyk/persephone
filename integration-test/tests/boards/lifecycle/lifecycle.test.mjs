@@ -45,6 +45,22 @@ async function findBoardPage(ctx, root) {
     return null;
 }
 
+/** The numbers of the open windows. A window that was closed leaves a gap. */
+async function openWindowIndexes(ctx) {
+    const indexes = [];
+    const count = await ctx.call("windows.count");
+    for (let index = 0; index < count + 8 && indexes.length < count; index++) {
+        const status = await ctx.call(`windows[${index}].status`).catch(() => undefined);
+        if (status === "open") indexes.push(index);
+    }
+    return indexes;
+}
+
+/** The number of the window that opened after `before` was read. */
+const newWindowIndex = (ctx, before) => ctx.waitFor(
+    async () => (await openWindowIndexes(ctx)).find((index) => !before.includes(index)) ?? null,
+    (index) => index !== null, { timeout: 15000, message: "a new window opened" });
+
 export default [
     test("createBoard scaffolds and auto-trusts an all-false blank board", async (ctx) => {
         const dir = await prepareWork(ctx, "create-board");
@@ -55,11 +71,13 @@ export default [
             ctx.expect(typeof root).toBe("string");
             ctx.expect(sameRoot(root, path.join(dir, "Blank"))).toBe(true);
             const expectedFiles = [
-                "board-manifest.json", "index.html", "app.js", "board-base.css", "lang/en.json", "scripts/hello.js",
+                "board-manifest.json", "index.html", "style.css", "app.js", "board-base.css", "lang/en.json",
+                "scripts/hello.mjs",
             ];
             for (const relative of expectedFiles) ctx.expect(await ctx.app.fs.exists(`${root}/${relative}`)).toBe(true);
             const manifest = JSON.parse(await ctx.callText("fs.read", [`${root}/board-manifest.json`]));
             ctx.expect(Object.values(manifest.permissions).every((allowed) => allowed === false)).toBe(true);
+            ctx.expect(manifest.permissions.computerAudio).toBe(false);
             const listing = (await ctx.app.boards.list()).find((board) => sameRoot(board.root, root));
             ctx.expect(listing.trusted).toBe(true);
             page = await openBoardPage(ctx, root);
@@ -76,9 +94,7 @@ export default [
         try {
             root = await ctx.app.boards.createBoard("Blank", dir);
             const originalManifest = await ctx.callText("fs.read", [`${root}/board-manifest.json`]);
-            let errorText = "";
-            try { await ctx.app.boards.createBoard("Blank", dir); } catch (error) { errorText = String(error); }
-            ctx.expect(/already exists|exists/i.test(errorText)).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.boards.createBoard("Blank", dir), { message: /already exists|exists/i });
             ctx.expect(await ctx.callText("fs.read", [`${root}/board-manifest.json`])).toBe(originalManifest);
             const listing = (await ctx.app.boards.list()).find((board) => sameRoot(board.root, root));
             ctx.expect(listing.trusted).toBe(true);
@@ -155,31 +171,32 @@ export default [
         }
     }),
 
-    test("edit and reload a blank board to run its starter backend", async (ctx) => {
+    test("a blank board runs its commented executeNode example once execute is granted", async (ctx) => {
         const dir = await prepareWork(ctx, "starter-backend");
         let root;
         let page;
+        // The text in #out next to the message the starter should show there; null while the frame is not up.
+        const output = async (key) => {
+            try {
+                return await page.editor.evaluate(`() => ({ shown: document.querySelector('#out')?.innerText, expected: window.persephone.i18n.t('${key}') })`);
+            } catch { return null; }
+        };
+        const waitForOutput = (key) => ctx.waitFor(
+            () => output(key),
+            (value) => value !== null && value.shown === value.expected,
+            { timeout: 15000 },
+        );
         try {
             root = await ctx.app.boards.createBoard("Blank", dir);
             page = await openBoardPage(ctx, root);
+            const size = await page.editor.evaluate("() => ({ height: getComputedStyle(document.querySelector('#run')).height, small: getComputedStyle(document.documentElement).getPropertyValue('--p-size-control-sm').trim() })");
+            ctx.expect(size.height).toBe(size.small);
             await page.editor.click("#run");
-            const localOutput = await page.editor.evaluate("() => ({ shown: document.querySelector('#out')?.innerText, expected: window.persephone.i18n.t('starter.result') })");
-            ctx.expect(localOutput.shown).toBe(localOutput.expected);
+            await waitForOutput("starter.result");
 
-            const wiredApp = `document.body.dataset.lifecycleBackendWired = "yes";
-const t = (key, params) => persephone.i18n.t(key, params);
-const out = document.getElementById("out");
-document.title = t("starter.title");
-document.querySelector("h1").textContent = t("starter.title");
-document.querySelector("body > p").textContent = t("starter.description");
-document.getElementById("run").textContent = t("starter.run");
-out.textContent = t("starter.output");
-document.getElementById("run").addEventListener("click", async () => {
-    const result = await persephone.execute("node scripts/hello.js").getJson(/@@RESULT@@(.*)/);
-    out.textContent = JSON.stringify(result);
-});
-`;
-            await resetBoardFile(ctx, root, "app.js", wiredApp);
+            const app = await ctx.callText("fs.read", [`${root}/app.js`]);
+            ctx.expect(app).toContain("// result = await persephone.executeNode(");
+            await resetBoardFile(ctx, root, "app.js", app.replace("// result = await persephone.executeNode(", "result = await persephone.executeNode("));
             const manifest = JSON.parse(await ctx.callText("fs.read", [`${root}/board-manifest.json`]));
             manifest.permissions.execute = true;
             await resetBoardFile(ctx, root, "board-manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
@@ -188,22 +205,15 @@ document.getElementById("run").addEventListener("click", async () => {
             await ctx.call("dialogs[0].click", ["Accept"], { dialog: true });
             const reloaded = await page.editor.reload();
             ctx.expect(reloaded.frameReady).toBe(true);
-            const wired = await ctx.waitFor(
-                () => page.editor.evaluate("() => document.body.dataset.lifecycleBackendWired"),
-                (value) => value === "yes",
-                { timeout: 15000 },
-            );
-            ctx.expect(wired).toBe("yes");
+            await waitForOutput("starter.output");
             await page.editor.click("#run");
-            // The backend runs asynchronously; wait until the output holds its JSON result.
-            const result = await ctx.waitFor(
-                async () => { try { return await page.editor.evaluate("() => { try { return JSON.parse(document.querySelector('#out').innerText); } catch { return null; } }"); } catch { return null; } },
-                (value) => value !== null && typeof value === "object",
+            // The backend runs asynchronously; wait until the output holds the script's message.
+            const shown = await ctx.waitFor(
+                async () => (await output("starter.output"))?.shown ?? "",
+                (value) => /ran on Node \d+\./.test(value),
                 { timeout: 15000 },
             );
-            ctx.expect(result.ok).toBe(true);
-            ctx.expect(result.messageKey).toBe("starter.result");
-            ctx.expect(new Date(result.ts).toISOString()).toBe(result.ts);
+            ctx.expect(/ran on Node \d+\./.test(shown)).toBe(true);
         } finally {
             await closeBoardPage(ctx, page?.id);
             await untrustBoard(ctx, root);
@@ -299,10 +309,10 @@ document.getElementById("run").addEventListener("click", async () => {
         let windowIndex;
         try {
             root = await ctx.app.boards.createBoard("Blank", dir);
-            const beforeCount = await ctx.call("windows.count");
+            const before = await openWindowIndexes(ctx);
             await ctx.app.boards.openBoardWindow(root);
-            const count = await ctx.waitFor("windows.count", (value) => value > beforeCount, { timeout: 15000 });
-            windowIndex = count - 1;
+            windowIndex = await newWindowIndex(ctx, before);
+            const count = await ctx.call("windows.count");
             const pages = await ctx.call(`windows[${windowIndex}].pages.all`);
             const boardPage = pages.find((candidate) => candidate.editor === "board-view" || candidate.editor?.startsWith("board-editor:"));
             ctx.expect(boardPage !== undefined).toBe(true);
@@ -314,7 +324,7 @@ document.getElementById("run").addEventListener("click", async () => {
             ctx.expect(sameRoot(await ctx.call(`windows[${windowIndex}].pages[${JSON.stringify(boardPage.id)}].editor.boardRoot`), root)).toBe(true);
         } finally {
             if (windowIndex !== undefined) {
-                try { await ctx.call(`windows[${windowIndex}].window.close`); } catch { /* window may already be closed */ }
+                try { await ctx.call(`windows[${windowIndex}].window.close`, []); } catch { /* window may already be closed */ }
             }
             await untrustBoard(ctx, root);
             await removeWork(ctx, dir);
@@ -326,9 +336,7 @@ document.getElementById("run").addEventListener("click", async () => {
         const beforeCount = await ctx.call("windows.count");
         try {
             await resetBoardFile(ctx, root, "index.html", FIXTURE_INDEX);
-            let errorText = "";
-            try { await ctx.app.boards.openBoardWindow(root); } catch (error) { errorText = String(error); }
-            ctx.expect(errorText).toContain("Board is not trusted");
+            await ctx.expect.rejects(() => ctx.app.boards.openBoardWindow(root), { message: "Board is not trusted" });
             ctx.expect(await ctx.call("windows.count")).toBe(beforeCount);
             let dialogTitle = null;
             try { dialogTitle = await ctx.callText("dialogs[0].title", [], { dialog: true }); } catch { /* no dialog exists */ }
@@ -349,12 +357,35 @@ document.getElementById("run").addEventListener("click", async () => {
             const created = await ctx.app.boards.createShortcut(root, { linkPath });
             ctx.expect(sameRoot(created?.linkPath, linkPath)).toBe(true);
             ctx.expect(await ctx.app.fs.exists(linkPath)).toBe(true);
-            let errorText = "";
-            try { await ctx.app.boards.createShortcut(root, { linkPath }); } catch (error) { errorText = String(error); }
-            ctx.expect(/already exists|overwrite/i.test(errorText)).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.boards.createShortcut(root, { linkPath }), { message: /already exists|overwrite/i });
             ctx.expect(await ctx.app.fs.exists(linkPath)).toBe(true);
         } finally {
             await cleanupBoard(ctx, root, null, dir);
         }
     }, { requires: ["windows"] }),
+
+    test("a board window with an overflowing tab strip shows both scroll buttons", async (ctx) => {
+        const dir = await prepareWork(ctx, "board-window-scroll");
+        let root;
+        let windowIndex;
+        try {
+            root = await ctx.app.boards.createBoard("Blank", dir);
+            const before = await openWindowIndexes(ctx);
+            await ctx.app.boards.openBoardWindow(root);
+            windowIndex = await newWindowIndex(ctx, before);
+            const inWindow = (path, args = []) => ctx.call(`windows[${windowIndex}].${path}`, args);
+            const overflows = () => inWindow("window.screen.evaluate", ["() => { const w = document.querySelector('[data-name=\"page-tabs-wrapper\"]'); return w.scrollWidth > w.clientWidth; }"]);
+            for (let added = 0; added < 60 && !(await overflows()); added++) await inWindow("pages.addEmptyPage");
+            ctx.expect(await overflows()).toBe(true);
+            await ctx.waitFor(() => inWindow("window.screen.evaluate", [
+                "() => document.querySelector('[data-name=\"page-tabs-scroll-right\"]')?.previousElementSibling?.getAttribute('data-name') ?? ''",
+            ]), (name) => name === "page-tabs-wrapper");
+        } finally {
+            if (windowIndex !== undefined) {
+                try { await ctx.call(`windows[${windowIndex}].window.close`, []); } catch { /* already closed */ }
+            }
+            await untrustBoard(ctx, root);
+            await removeWork(ctx, dir);
+        }
+    }),
 ];

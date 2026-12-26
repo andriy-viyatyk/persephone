@@ -1,7 +1,7 @@
 import type { IAiVisionDescriptor } from "ai-vision";
-import type { InputDialogProps, InputResult } from "../../../api/dialogs/InputDialog";
+import type { InputDialogProps } from "../../../api/dialogs/InputDialog";
 import { normalizeDialogButton } from "../../../api/dialogs/dialog-buttons";
-import { cancelDialog, closeWithResult, descriptor, dialogState, resolveDialogButton, type DialogAdapter, type DialogEntry } from "./shared";
+import { cancelDialog, descriptor, dialogState, modelWith, resolveDialogButton, type DialogAdapter, type DialogEntry } from "./shared";
 
 const MEMBERS = [
     { name: "title", kind: "property", summary: "Dialog title." },
@@ -10,7 +10,8 @@ const MEMBERS = [
     { name: "buttons", kind: "property", summary: "Button labels." },
     { name: "options", kind: "property", summary: "Visible radio options, if any." },
     { name: "selectedOption", kind: "property", summary: "The selected radio option, if any." },
-    { name: "click", kind: "method", signature: "click(button)", summary: "Click by button id or exact label; returns the close result." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Click by button id or exact label; true when the dialog closed, false when the answer was refused (see error)." },
+    { name: "error", kind: "property", summary: "Why the last answer was refused; the dialog is still open." },
     { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss without answering." },
 ] as const;
 const AI_VISION = descriptor("InputDialog", "A text-input question.", MEMBERS);
@@ -25,18 +26,13 @@ export class InputDialogAdapter implements DialogAdapter {
     get buttonIds(): readonly string[] { return (dialogState<InputDialogProps>(this.entry).buttons ?? []).map(normalizeDialogButton).map(({ id }) => id); }
     get options(): readonly string[] { return dialogState<InputDialogProps>(this.entry).options ?? []; }
     get selectedOption(): string | undefined { return dialogState<InputDialogProps>(this.entry).selectedOption; }
+    get error(): string | undefined { return dialogState<InputDialogProps>(this.entry).error; }
     get aiVision(): IAiVisionDescriptor { return AI_VISION; }
 
     async click(button: string): Promise<unknown> {
         const state = dialogState<InputDialogProps>(this.entry);
         const selected = resolveDialogButton(state.buttons ?? [], button);
-        const result: InputResult = {
-            value: state.value ?? "",
-            button: selected.id,
-            buttonLabel: selected.label,
-            selectedOption: state.selectedOption,
-        };
-        return await closeWithResult(this.entry, result);
+        return await modelWith<{ press(button: string): Promise<boolean> }>(this.entry).press(selected.id);
     }
 
     cancel(): Promise<undefined> { return cancelDialog(this.entry); }

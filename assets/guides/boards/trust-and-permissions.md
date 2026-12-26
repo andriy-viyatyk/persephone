@@ -17,12 +17,15 @@ summary: "The board trust gate, the board-manifest.json minBridgeVersion and per
 
 - **Boards panel discovery does not grant permission.** The Boards panel also lists folders directly inside the Explorer root's `.boards` folder when they contain `board-manifest.json`. Discovery does not parse the manifest or trust the board. An untrusted entry stays behind the existing trust view; click it to review the permissions before deciding. The entry remains listed after you untrust it while it is still inside `.boards`, and its files remain on disk.
 
-- **Trust is per exact board root**, remembered across app restarts together with the permissions you granted. Trusting a parent folder does not trust boards inside it; each board must pass its own trust gate. Once trusted, you are not prompted again unless the board asks for new or broader permissions (see below). Trust is stored in `%APPDATA%\persephone\data\trustedBoards.json` on Windows or `~/.config/persephone/data/trustedBoards.json` by default on Linux.
+- **Trust is per exact board root**, remembered across app restarts together with the permissions you granted. Trusting a parent folder does not trust boards inside it; each board must pass its own trust gate. Once trusted, you are not prompted again unless the board asks for new or broader permissions (see below), or its `name` or `author` changes. Trust is stored in `%APPDATA%\persephone\data\trustedBoards.json` on Windows or `~/.config/persephone/data/trustedBoards.json` by default on Linux.
+- **Trust belongs to one board in one folder.** Persephone remembers the folder together with the `name` and `author` from `board-manifest.json`. If another board is put into that folder, or the name or author changes (by an update or an edit), Persephone asks you again, and the files and folders remembered for the earlier board are dropped.
+- **A manifest that cannot be read gives no permissions.** Trust is kept, and the board works as before once the file is fixed.
+- **Renaming a board with `app.boards.renameBoard` keeps its trust.** A permission change you have not yet accepted stays waiting. A folder renamed or moved outside Persephone is asked about again.
 - **Link schemes are disclosed.** When a board claims URL schemes (link handlers), the Trust board dialog names them: links in those schemes open the board and hand it text it must treat as untrusted. Changing a board's link schemes does not show the permissions dialog again, and a link in a web page still asks for your consent for that site first.
 - **Catalog source is shown.** For a catalog-installed board, the dialog includes the source name,
   repository URL, and branch above the permission list. Check that line as well as the permissions
   before trusting the board. Board Info shows the same source details for an installed board.
-- **Permission changes need your decision.** If a trusted board adds a permission or raises its access level, the next open or reload shows a **Board permissions changed** dialog. It lists every permission once: a check for kept permissions, **+** for added ones, and a struck-through **−** for removed ones. Choose **Accept** to grant the new set, or **Unregister board** to untrust it (a board installed from the catalog is uninstalled, after a confirmation). Closing the dialog decides nothing: the board is taken off its page (a page left empty closes) and the dialog appears again the next time you open it. Reducing permissions takes effect without a prompt. Updating an installed board does not itself ask again unless its declared permissions change.
+- **Permission changes need your decision.** If a trusted board adds a permission or raises its access level, the next open or reload shows a **Board permissions changed** dialog. It lists every permission once: a check for kept permissions, **+** for added ones, and a struck-through **−** for removed ones. When you have remembered files or folders for the board, the dialog says how many stay (its tooltip lists them) and **Accept** keeps them; unregistering drops them. Choose **Accept** to grant the new set, or **Unregister board** to untrust it (a board installed from the catalog is uninstalled, after a confirmation). Closing the dialog decides nothing: the board is taken off its page (a page left empty closes) and the dialog appears again the next time you open it. Reducing permissions takes effect without a prompt. Updating an installed board does not itself ask again unless its declared permissions, `name` or `author` change.
 
 Changing a legacy board to an object-form permissions set also asks for trust once, even if the new
 set is narrower than the old unrestricted access.
@@ -78,6 +81,16 @@ the board's service is offline, and `fileSystem: false` does not block direct No
 With `network: "internet"`, Persephone checks every address returned by DNS and connects only to
 those checked addresses. A request is blocked if any answer is a local or private address, which
 prevents a public hostname from being redirected to your local network through DNS rebinding.
+The proxy that a board names in `persephone.fetch()` is checked like the target address, before any
+connection.
+
+Content from a Tor or proxied page does not go to a board you installed by itself, because the board
+may load it over your direct connection. It opens in a built-in editor; if you switch to the board in
+the toolbar, Persephone asks first. Scripts and agents are refused. Bundled boards are not asked about.
+
+Requests that go through Tor, or through the proxy of the Tor or proxied page a download came from,
+are not looked up on your computer (the proxy resolves the name); local addresses written as numbers
+and `localhost` are still blocked.
 
 The permission list in the trust dialog uses these meanings:
 
@@ -85,7 +98,7 @@ The permission list in the trust dialog uses these meanings:
 |---|---|
 | `execute` | Run programs and scripts on this computer. **Full access.** |
 | `service` | Run a background program while Persephone is open. **Full access.** |
-| `fileSystem: "board"` / `"full"` | Read and write the board folder and files selected in its dialogs, or any file you can access. These grants also allow `openBoard()` for folders the board can list. Target-board trust remains a separate user decision. `"full"` is **Full access**. |
+| `fileSystem: "board"` / `"full"` | Read and write the board folder and files selected in its dialogs, or any file you can access. `content.open()` of a Mneme document needs `"full"`, unless the page was opened with it (`"board"` also covers the items in the list it was opened with). These grants also allow `openBoard()` for folders the board can list. Target-board trust remains a separate user decision. `"full"` is **Full access**. |
 | `openExternal` | Open links or files in your browser or another app. |
 | `appScripting` | Control Persephone, run app scripts, open and change pages, and use agent tools. **Full access.** |
 | `network: "internet"` / `"full"` | Allows the frame's host-mediated remote requests through `persephone.fetch()` and HTTP(S) `content.open()`, to public internet services or also this computer and your local network. `"full"` is **Full access**. `false` denies those frame requests; it does not block a service or child process from networking. |

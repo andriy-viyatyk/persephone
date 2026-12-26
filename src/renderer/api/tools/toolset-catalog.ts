@@ -1,10 +1,10 @@
 import type { OnDemandCatalogSourceResult } from "../../../shared/catalog/catalog-result";
-import { toolsetOnDemandCatalog } from "../catalog/on-demand-catalog";
-import { installToolsetFromCatalog, type CatalogInstallResult } from "./toolset-catalog-install";
-import { updateToolsetFromCatalog } from "./toolset-catalog-updates";
-import { uninstallToolsetFromCatalog, type ToolsetCatalogRemoveResult } from "./toolset-catalog-management";
-import { reviewToolsetCatalogPublish, publishToolsetToCatalog, releaseToolsetFromCatalog } from "../catalog/catalog-publish-actions";
 import type { CatalogKindReleaseResult, CatalogKindPublishResult, CatalogPublishFile } from "../../../shared/catalog/catalog-publish";
+import type { CatalogInstallResult } from "../catalog/catalog-item-kind";
+import { catalogLifecycles } from "../catalog/catalog-lifecycles";
+import { toolsetOnDemandCatalog } from "../catalog/on-demand-catalog";
+
+export type ToolsetCatalogRemoveResult = { removed: true; id: string; folderKept?: boolean } | { removed: false; reason: "cancelled" };
 
 export interface ToolsetCatalog {
     readonly kind: "toolset";
@@ -21,10 +21,14 @@ export const toolsetCatalog: ToolsetCatalog = {
     kind: "toolset",
     search: (query) => toolsetOnDemandCatalog.search(query),
     refresh: () => toolsetOnDemandCatalog.refresh(),
-    install: (id, options) => installToolsetFromCatalog(id, options, updateToolsetFromCatalog),
-    update: updateToolsetFromCatalog,
-    uninstall: uninstallToolsetFromCatalog,
-    review: reviewToolsetCatalogPublish,
-    publish: publishToolsetToCatalog,
-    release: releaseToolsetFromCatalog,
+    install: (id, options) => catalogLifecycles.toolset.install(id, options),
+    update: (id) => catalogLifecycles.toolset.update(id),
+    uninstall: async (id) => {
+        const result = await catalogLifecycles.toolset.uninstall(id);
+        if (result.removed !== true) return result;
+        return { removed: true, id: result.id, ...(result.folderKept ? { folderKept: true } : {}) };
+    },
+    review: (id, sourceKey) => catalogLifecycles.toolset.review(id, sourceKey),
+    publish: (id) => catalogLifecycles.toolset.publish(id),
+    release: (id) => catalogLifecycles.toolset.release(id),
 };

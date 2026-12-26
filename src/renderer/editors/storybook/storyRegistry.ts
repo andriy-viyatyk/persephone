@@ -50,7 +50,6 @@ import { imageViewportStory }     from "../../uikit/ImageViewport/ImageViewport.
 
 // Lists
 import { selectableRowStory }     from "../../uikit/SelectableRow/SelectableRow.story";
-import { autocompleteStory }     from "../../uikit/Autocomplete/Autocomplete.story";
 import { categoryListStory }     from "../../uikit/CategoryList/CategoryList.story";
 import { listBoxStory }          from "../../uikit/ListBox/ListBox.story";
 import { multiListBoxStory }     from "../../uikit/MultiListBox/MultiListBox.story";
@@ -72,7 +71,7 @@ export const ALL_STORIES: AnyStory[] = [
     tagStory, tagsInputStory,
     popoverStory, tooltipStory, dialogStory, notificationStory, menuStory, progressStory,
     minimapStory, imageViewportStory,
-    selectableRowStory, autocompleteStory, categoryListStory, listBoxStory, multiListBoxStory, multiSelectStory, selectStory, treeStory,
+    selectableRowStory, categoryListStory, listBoxStory, multiListBoxStory, multiSelectStory, selectStory, treeStory,
     renderGridStory, dataGridStory,
     gitTreeStory,
 ];

@@ -1,8 +1,8 @@
 import { t } from "../../../shared/i18n/t";
 import { app } from "../../api/app";
 import { pages } from "../../api/pages";
-import { settings } from "../../api/settings";
-import type { AppSettingsKey } from "../../api/settings-schema";
+import { settings } from "../../api/settings/settings";
+import type { AppSettingsKey } from "../../api/settings/settings-schema";
 import { createLinkData } from "../../../shared/link-data";
 import { encodePersephoneBoardLink } from "../../content/persephone-board-link";
 import { boardIdentity } from "../../editors/board/board-identity";
@@ -23,7 +23,7 @@ import { PageTabView } from "./PageTabView";
 import type { PageModel } from "../../api/pages/PageModel";
 import "./PageTabs.css";
 import { EditorCategoriesPopoverView } from "./EditorCategoriesPopoverView";
-import { appWindow } from "../../api/window";
+import { appWindow } from "../../api/window/window";
 import { boardRegistry } from "../../api/boards/board-registry";
 
 interface TabProjection {
@@ -233,7 +233,9 @@ export class PageTabsView extends VanillaView<object> {
     private handleWheel(event: WheelEvent): void {
         if (this.wrapper.scrollWidth <= this.wrapper.clientWidth) return;
         event.preventDefault();
-        this.wrapper.scrollLeft += event.deltaY;
+        // A touchpad swipe, and Shift + wheel on some systems, arrive on deltaX.
+        const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+        this.wrapper.scrollLeft += sideways ? event.deltaX : event.deltaY;
     }
 
     private checkScrollButtons(): void {
@@ -242,7 +244,8 @@ export class PageTabsView extends VanillaView<object> {
         this.showScrollButtons = next;
         if (next) {
             this.root.insertBefore(this.scrollLeftButton.root, this.wrapper);
-            this.root.insertBefore(this.scrollRightButton.root, this.addButton.root);
+            // Not before the add button: board and session windows do not attach it.
+            this.wrapper.after(this.scrollRightButton.root);
         } else {
             this.scrollLeftButton.root.remove();
             this.scrollRightButton.root.remove();
@@ -334,7 +337,7 @@ export class PageTabsView extends VanillaView<object> {
                 if (!boardRegistry.isTrusted(root)) continue;
                 boardIdentity.warm(root);
                 items.push({
-                    label: boardIdentity.displayName(root, boardIdentity.manifestName(root)),
+                    label: boardIdentity.name(root),
                     icon: boardIdentity.glyph(root),
                     onClick: () => {
                         void app.events.openRawLink.sendAsync(
@@ -361,13 +364,21 @@ export class PageTabsView extends VanillaView<object> {
         });
     }
 
+    private closeCategoryPopover(): void {
+        const popover = this.categoryPopover;
+        if (!popover) return;
+        this.categoryPopover = undefined;
+        this.releaseChild(popover);
+        popover.root.remove();
+    }
+
     private openCategoryPopover(anchor: HTMLElement): void {
-        if (this.categoryPopover) this.releaseChild(this.categoryPopover);
+        if (this.categoryPopover) {
+            this.closeCategoryPopover();
+            return;
+        }
         const close = (): void => {
-            if (this.categoryPopover !== popover) return;
-            this.releaseChild(popover);
-            popover.root.remove();
-            this.categoryPopover = undefined;
+            if (this.categoryPopover === popover) this.closeCategoryPopover();
         };
         const popover = new PopoverView({
             name: "editor-categories-popover",

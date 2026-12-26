@@ -2,8 +2,12 @@ import { test } from '../../../lib/context.mjs';
 import { open } from '../../helpers/pilot-helpers.mjs';
 // Discard-aware close: a page left modified by a failed step must not leave an Unsaved Changes dialog behind.
 import { closePage as close } from '../helpers.mjs';
+import { withUserClipboard, writeClipboardText } from "../../helpers/clipboard.mjs";
+import { cell } from "./helpers.mjs";
 
-const cell = (row, key) => `[data-type="data-cell"][data-row="${row}"][data-column-key="${key}"]`;
+export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
+
+export const alone = "clipboard";
 
 export default [
     test('Arrow keys move the focused cell and report selection', async ctx => {
@@ -71,14 +75,12 @@ export default [
         }
     }),
     test('Pasting TSV grows rows and columns, and one value fills a selection', async ctx => {
-        let growthPage;
-        let fillPage;
-        let previousClipboard;
-        try {
-            growthPage = await open(ctx, 'us-2065-grid/clipboard-paste-growth/paste-growth.json', '[{"alpha":"a1","beta":"b1"},{"alpha":"a2","beta":"b2"}]\n', 'grid-json');
-            previousClipboard = await ctx.script('var clipboardText = await navigator.clipboard.readText();\nclipboardText;');
+        await withUserClipboard(ctx, async () => {
+            let growthPage;
+            let fillPage;
             try {
-                await ctx.script(`await navigator.clipboard.writeText(${JSON.stringify('gamma\tomega\ndelta\tsigma')});\ntrue;`);
+                growthPage = await open(ctx, 'us-2065-grid/clipboard-paste-growth/paste-growth.json', '[{"alpha":"a1","beta":"b1"},{"alpha":"a2","beta":"b2"}]\n', 'grid-json');
+                await writeClipboardText(ctx, 'gamma\tomega\ndelta\tsigma');
                 await ctx.app.window.screen.click(cell(1, 'beta'));
                 await ctx.app.window.screen.pressKey('Control+v');
                 const editor = ctx.app.pages[growthPage.id].editor;
@@ -91,29 +93,22 @@ export default [
                 ctx.expect(rows[1][addedColumnKey]).toBe('omega');
                 ctx.expect(rows[2].beta).toBe('delta');
                 ctx.expect(rows[2][addedColumnKey]).toBe('sigma');
-            } finally {
-                await ctx.script(`await navigator.clipboard.writeText(${JSON.stringify(previousClipboard)});\ntrue;`);
-            }
 
-            fillPage = await open(ctx, 'us-2065-grid/clipboard-paste-selection/paste-fill.json', '[{"alpha":"a1","beta":"b1"},{"alpha":"a2","beta":"b2"}]\n', 'grid-json');
-            previousClipboard = await ctx.script('var clipboardText = await navigator.clipboard.readText();\nclipboardText;');
-            try {
-                await ctx.script(`await navigator.clipboard.writeText(${JSON.stringify('filled')});\ntrue;`);
+                fillPage = await open(ctx, 'us-2065-grid/clipboard-paste-selection/paste-fill.json', '[{"alpha":"a1","beta":"b1"},{"alpha":"a2","beta":"b2"}]\n', 'grid-json');
+                await writeClipboardText(ctx, 'filled');
                 await ctx.app.window.screen.click(cell(0, 'alpha'));
                 await ctx.app.window.screen.pressKey('Shift+ArrowRight');
                 await ctx.app.window.screen.pressKey('Shift+ArrowDown');
-                const editor = ctx.app.pages[fillPage.id].editor;
+                const fillEditor = ctx.app.pages[fillPage.id].editor;
                 await ctx.waitFor(activeContext => activeContext.app.pages[fillPage.id].editor.selection, selection => selection?.rowStart === 0 && selection.rowEnd === 1 && selection.columnStart === 0 && selection.columnEnd === 1);
                 await ctx.app.window.screen.pressKey('Control+v');
                 await ctx.waitFor(activeContext => activeContext.app.pages[fillPage.id].editor.rows, rows => rows.every(row => row.alpha === 'filled' && row.beta === 'filled'));
-                ctx.expect(await editor.rowCount).toBe(2);
-                ctx.expect((await editor.columns).map(column => column.key)).toEqual(['alpha', 'beta']);
+                ctx.expect(await fillEditor.rowCount).toBe(2);
+                ctx.expect((await fillEditor.columns).map(column => column.key)).toEqual(['alpha', 'beta']);
             } finally {
-                await ctx.script(`await navigator.clipboard.writeText(${JSON.stringify(previousClipboard)});\ntrue;`);
+                if (growthPage) await close(ctx, growthPage.id);
+                if (fillPage) await close(ctx, fillPage.id);
             }
-        } finally {
-            if (growthPage) await close(ctx, growthPage.id);
-            if (fillPage) await close(ctx, fillPage.id);
-        }
+        });
     }, { requires: ["desktop"] }),
 ];

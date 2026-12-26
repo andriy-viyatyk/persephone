@@ -3,6 +3,7 @@ import { isTraited, traited, Traited } from "../../core/traits/traits";
 import { LIST_ITEM_KEY, type IListBoxItem } from "../ListBox/types";
 import type { MultiListBoxProps } from "./MultiListBoxView";
 import { filterParallel, matchLabel } from "../shared/list-filter";
+import { canChooseRow, highlightAfterQuery } from "../shared/list-navigation";
 
 export interface MultiListBoxState {
     searchText: string;
@@ -123,7 +124,16 @@ export class MultiListBoxModel<T = IListBoxItem> extends TComponentModel<
         this.filtered = this.deriveFiltered(searchText);
         this.listBoxItems = this.deriveListBoxItems();
         this.visibleSelectedCount = this.deriveVisibleSelectedCount();
-        this.state.update((state) => { state.searchText = searchText; });
+        const { items } = this.filtered;
+        const activeIndex = highlightAfterQuery(
+            items.length,
+            (index) => this.selectedKeys.has(items[index].value),
+            (index) => canChooseRow(items[index]),
+        );
+        this.state.update((state) => {
+            state.searchText = searchText;
+            state.activeIndex = activeIndex;
+        });
     };
 
     setActiveIndex = (activeIndex: number | null) => {

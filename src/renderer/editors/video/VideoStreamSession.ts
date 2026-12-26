@@ -1,6 +1,6 @@
 import { api } from "../../../ipc/renderer/api";
 import type { VideoStreamSessionConfig } from "../../../ipc/api-param-types";
-import type { ParsedHttpRequest } from "../../core/utils/curl-parser";
+import type { ParsedHttpRequest } from "../../core/utils/http-request";
 import { isPlainLocalPath } from "../../core/utils/file-path";
 import type { StoredLinkData } from "../../api/types/io.link-data";
 import { pipeFromLink, pipeFromPersistedSource, UnresolvableLinkError } from "../../content/rebuild-pipe";
@@ -8,10 +8,11 @@ import { isProviderResolutionError } from "../../content/registry";
 import { registerPipeResource, unregisterPipeResource } from "../../content/pipe-resource-server";
 import { reportProviderError } from "../../content/source-recovery";
 import { watchPipeSource } from "../../content/source-watch";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { ui } from "../../api/ui";
 import type { IContentPipe } from "../../api/types/io.pipe";
 import type { PlayerState, VideoFormat } from "./video-types";
+import type { DialogRaiser } from "../../api/dialogs/agent-visibility";
 
 type VideoSourceKind = "hls" | "http" | "local-file" | "pipe";
 
@@ -28,6 +29,8 @@ export interface VideoStreamSessionHost {
     getPipe(): IContentPipe | null;
     setPipe(pipe: IContentPipe | null): void;
     getPageId(): string | undefined;
+    /** The page of the video, for the toast that shows its address. */
+    getRaiser(): DialogRaiser;
     getSourceLink(): StoredLinkData | undefined;
     setLoading(streamUrl: string): void;
     setStreamUrl(streamUrl: string): void;
@@ -141,6 +144,8 @@ export class VideoStreamSession {
                         `This page was opened from a "${error.scheme}:" link, and the board that `
                         + "provides it is missing or untrusted. Reinstall or trust that board to restore it.",
                         "error",
+                        undefined,
+                        this.host.getRaiser(),
                     );
                 }
                 this.host.setPlayerState("error");

@@ -53,6 +53,7 @@ To render **Persephone-style chrome** (title bars, sidebar panels, grid headers)
 // At init — load-time snapshot (goes stale after a theme switch):
 const palette = persephone.theme.vars;    // { "--p-bg": "#...", ... }
 const isDark = persephone.theme.isDark;
+const metrics = persephone.getTokens();   // spacing, gap, radius, size and font variables; same in every theme
 
 // Live — always the current theme:
 const live = persephone.getTheme().vars;
@@ -97,11 +98,11 @@ My Board/                  ← board root folder (display name = folder name)
   style.css                ← your styles
   board-base.css           ← theme defaults (copy from the template)
   scripts/
-    hello.js               ← a backend script
+    hello.mjs              ← a backend script
 ```
 
 - `board-manifest.json` is the identity file that tells Persephone this folder is a board. Never delete it.
-- The folder name is the board's display name. Rename the folder to rename the board.
+- The folder name is the board's display name. Rename the folder to rename the board: ask your AI agent to do it (`app.boards.renameBoard`) to keep its trust. A rename in the file system asks you to trust it again.
 - `index.html` at the board root is the only other structural requirement — everything else is your choice.
 
 ---

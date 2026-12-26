@@ -5,6 +5,7 @@ import {
 } from "../ipc/board-bridge/frame-protocol";
 import { PendingRequests, type RequestId } from "../shared/pending-requests";
 import { fromWireError, toWireError } from "../shared/wire-error";
+import { errMessage } from "../shared/utils";
 
 export interface HostFrameChannelOptions {
     readonly targetOrigin: string;
@@ -17,10 +18,10 @@ type RequestHandler = (params: unknown, context: HostFrameContext) => unknown | 
 type EventHandler = (payload: unknown, context: HostFrameContext) => void;
 type PendingMeta = { method: keyof BoardToHostRequests };
 
-// Toolbar and status-bar events wait for the host's port init. The host sends it only after it has
-// handled the frame's load (retiring the previous document's chrome), so an event sent earlier would be
-// stamped with the old frame generation and cleared a moment later (the board's buttons flash and vanish).
-// If no init arrives this long after the document loads, the events are sent anyway.
+// Requests and the events of BOARD_TO_HOST_EVENTS_AFTER_LOAD wait for the host's port init. The host sends it
+// only after it has handled the frame's load (retiring what the previous generation registered), so a message
+// sent earlier would be stamped with the old frame generation and cleared a moment later (the board's buttons
+// flash and vanish). If no init arrives this long after the document loads, every waiting message is sent anyway.
 const CHROME_INIT_FALLBACK_MS = 5000;
 
 function ownKey(value: object, key: string): boolean { return Object.prototype.hasOwnProperty.call(value, key); }
@@ -66,14 +67,12 @@ export class HostFrameChannel {
         options?: HostRequestOptions,
     ): { id: number; promise: Promise<RequestResult<BoardToHostRequests, M>> } {
         const { id, promise } = this.pending.create(undefined, undefined, { meta: { method } });
-        this.afterLoad(() => {
-            if (!this.pending.has(id)) return;
-            try {
-                this.send(frameRequest(id, method, params));
-            } catch (error) {
-                this.pending.fail(id, options?.postError?.(error) ?? new Error("Persephone host is unavailable."));
-            }
-        });
+        this.deliver(frameRequest(id, method, params), true, (error) => {
+            const cloneError = (error as { name?: unknown } | null)?.name === "DataCloneError";
+            this.pending.fail(id, options?.postError?.(error) ?? new Error(cloneError
+                ? `The value cannot be sent to Persephone: ${errMessage(error)}`
+                : "Persephone host is unavailable."));
+        }, () => this.pending.has(id));
         return {
             id,
             promise: promise.then((response) => {
@@ -115,13 +114,10 @@ export class HostFrameChannel {
     }
     onInit(fn: (init: BoardPortInitMsg, ports: readonly MessagePort[]) => void): void { this.initHandler = fn; }
     emit<E extends keyof BoardToHostEvents>(name: E, payload: BoardToHostEvents[E]): void {
-        this.afterLoad(() => {
-            try {
-                this.send(frameEvent(name, payload));
-            } catch {
-                /* parent gone */
-            }
-        }, BOARD_TO_HOST_EVENTS_AFTER_LOAD.has(name));
+        this.deliver(frameEvent(name, payload), BOARD_TO_HOST_EVENTS_AFTER_LOAD.has(name), (error) => {
+            // "log" and "error" carry what the console mirror sends: reporting their failure would loop.
+            if (name !== "log" && name !== "error") console.error(`persephone: "${name}" was not sent: ${errMessage(error)}`);
+        });
     }
 
     private readonly startChromeFallback = (): void => {
@@ -134,19 +130,28 @@ export class HostFrameChannel {
         this.chromeReady = true;
         for (const send of this.pendingDocumentMessages.splice(0)) send();
     };
-    private afterLoad(send: () => void, deferred = true): void {
-        if (!deferred || this.chromeReady) {
-            send();
-            return;
-        }
-        this.pendingDocumentMessages.push(send);
+    /** Sends now, or queues a copy until the init. A value that cannot be copied fails this message only. */
+    private deliver(message: unknown, deferred: boolean, failed: (error: unknown) => void, wanted?: () => boolean): void {
+        const post = (value: unknown): void => {
+            if (wanted && !wanted()) return;
+            try { this.send(value); } catch (error) { failed(error); }
+        };
+        if (!deferred || this.chromeReady) { post(message); return; }
+        let copy: unknown;
+        try { copy = structuredClone(message); } catch (error) { failed(error); return; }
+        this.pendingDocumentMessages.push(() => post(copy));
     }
     private send(message: unknown): void { window.parent.postMessage(message, this.options.targetOrigin); }
     private respond(id: RequestId, result: { ok: true; value: unknown } | { ok: false; error: ReturnType<typeof toWireError> }): void {
         try {
             this.send(frameResponse(id, result));
-        } catch {
-            /* parent gone */
+        } catch (error) {
+            try {
+                const reason = new Error(`The board's answer cannot be sent: ${errMessage(error)}`);
+                this.send(frameResponse(id, { ok: false, error: toWireError(reason) }));
+            } catch {
+                /* parent gone */
+            }
         }
     }
     private readonly handleMessage = (event: MessageEvent): void => {

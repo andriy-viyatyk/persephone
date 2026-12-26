@@ -8,7 +8,7 @@
 
 ## Overview
 
-The [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) found functional bugs in passing (§2.2).
+The [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) found functional bugs in passing (§2.2).
 This epic is roadmap item **0.2**: it fixes them as small, local changes, grouped by area. The structural refactors
 that would prevent each class of bug belong to the later roadmap epics; each task names the epic that owns the
 follow-up.

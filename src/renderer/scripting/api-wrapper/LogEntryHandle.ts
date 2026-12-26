@@ -9,6 +9,7 @@ import type {
     TextOutputEntry,
 } from "../../editors/log-view/logTypes";
 import { guard } from "../../core/utils/guard";
+import type { InternalCapabilityInvokeOptions } from "../../api/capabilities/CapabilitiesClient";
 
 interface LogEntryFieldBinding<TEntry> {
     readonly property: keyof TEntry & string;
@@ -118,12 +119,14 @@ function createHandleClass<TEntry extends object, TConfig extends LogEntryHandle
                 const titleValue = handle[openConfig.titleField];
                 const title = pageTitle ?? (typeof titleValue === "string" ? titleValue : openConfig.defaultTitle);
                 const language = typeof openConfig.language === "function" ? openConfig.language(handle) : openConfig.language;
+                // A script-only method: what it opens never inherits "session only" from the focused page.
+                const options: InternalCapabilityInvokeOptions = { sourceSession: false };
                 void guard(openConfig.failureLabel, () => app.capabilities.invoke(openConfig.capability, {
                     ...(openConfig.representation ? { representation: openConfig.representation } : {}),
                     content: openConfig.content(handle),
                     ...(language ? { language } : {}),
                     title,
-                }));
+                }, options));
             },
             enumerable: false,
             configurable: true,
@@ -134,10 +137,12 @@ function createHandleClass<TEntry extends object, TConfig extends LogEntryHandle
     if (completionConfig) {
         Object.defineProperty(ConfiguredLogEntryHandle.prototype, "completeWithPromise", {
             value(this: LogEntryHandle<TEntry> & Record<string, unknown>, promise: Promise<unknown>, completeLabel?: StyledText) {
-                promise.finally(() => {
+                const done = () => {
                     this[completionConfig.completedField] = true;
                     if (completeLabel !== undefined) this[completionConfig.labelField] = completeLabel;
-                });
+                };
+                // Not `finally`: its promise would reject again, with nobody to handle it.
+                void Promise.resolve(promise).then(done, done);
             },
             enumerable: false,
             configurable: true,

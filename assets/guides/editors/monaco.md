@@ -98,7 +98,8 @@ Transcript appears when a v1 Speech to Text provider is installed and trusted.
 
 When a board has registered a TypeScript project and the page edits a `.ts` or `.tsx` file under
 that project, the toolbar adds **Show TypeScript errors** (or **Hide TypeScript errors** while
-enabled), beside Word Wrap. The toggle shows project diagnostics for that page; see the
+enabled), beside Word Wrap. A project file over the size limit is skipped and named in a notification; the
+rest of the project still loads. The toggle shows project diagnostics for that page; see the
 [Boards guide](../boards/index.md) for registration details.
 
 ## Word Wrap

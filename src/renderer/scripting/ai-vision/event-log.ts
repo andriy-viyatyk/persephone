@@ -160,7 +160,15 @@ export function logRemoteNotify(text: string, path?: string, origin: "board" | "
  * Only `error` and `warning` are reported. `info`/`success` toasts are routine confirmations
  * and would drown the feed in noise for every save and copy.
  */
-export function logAlertRaised(key: number, type: "error" | "warning", message: string): void {
+export function logAlertRaised(key: number, type: "error" | "warning", message: string, hidden?: boolean): void {
+    if (hidden) {
+        eventLog.push({
+            kind: "alert-raised",
+            text: `${type === "error" ? "An error" : "A warning"} notification of a private page appeared. Its text is `
+                + `hidden from agents. Tell the user; ui.alerts.close(${key}) dismisses it.`,
+        });
+        return;
+    }
     const singleLineText = message.replace(/\s+/g, " ").trim();
     eventLog.push({
         kind: "alert-raised",

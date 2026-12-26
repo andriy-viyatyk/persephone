@@ -1,9 +1,8 @@
 import * as monaco from "monaco-editor";
 import { MONACO_THEME_NAME } from "../../api/setup/configure-monaco";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { findChangedSpan } from "./MonacoEditorHostView";
 import "./MonacoDiffEditorHostView.css";
-
-export type MonacoModelOwnership = "owned" | "borrowed";
 
 export interface MonacoDiffEditorHostProps {
     initialOriginal?: string;
@@ -20,11 +19,17 @@ function createHostRoot(): HTMLDivElement {
     return root;
 }
 
+/** `text` as a model holds it: one line ending, picked as Monaco picks it for a new model. */
+function asModelText(text: string, fallbackEol: string): { value: string; eol: string } {
+    const breaks = text.match(/\r\n|\r|\n/g);
+    const eol = !breaks ? fallbackEol
+        : breaks.filter((lineBreak) => lineBreak !== "\n").length > breaks.length / 2 ? "\r\n" : "\n";
+    return { value: text.replace(/\r\n|\r|\n/g, eol), eol };
+}
+
 export class MonacoDiffEditorHostView extends VanillaView<MonacoDiffEditorHostProps> {
     public editor: monaco.editor.IStandaloneDiffEditor | undefined;
 
-    private readonly ownedModels = new Set<monaco.editor.ITextModel>();
-    private readonly ownedSubscriptions = new Set<monaco.IDisposable>();
     private modifiedContentSubscription: monaco.IDisposable | undefined;
     private ownedOriginal: monaco.editor.ITextModel | undefined;
     private ownedModified: monaco.editor.ITextModel | undefined;
@@ -43,9 +48,9 @@ export class MonacoDiffEditorHostView extends VanillaView<MonacoDiffEditorHostPr
         });
         if (this.props.initialOriginal !== undefined || this.props.initialModified !== undefined) {
             const language = this.props.language ?? "plaintext";
-            const original = this.createModel(this.props.initialOriginal ?? "", language);
-            const modified = this.createModel(this.props.initialModified ?? "", language);
-            this.setModel({ original, modified }, "owned");
+            const original = monaco.editor.createModel(this.props.initialOriginal ?? "", language);
+            const modified = monaco.editor.createModel(this.props.initialModified ?? "", language);
+            this.editor.setModel({ original, modified });
             this.ownedOriginal = original;
             this.ownedModified = modified;
             this.currentLanguage = language;
@@ -60,32 +65,82 @@ export class MonacoDiffEditorHostView extends VanillaView<MonacoDiffEditorHostPr
         editor.updateOptions(props.options ?? {});
     }
 
-    public setDiffValues(original: string, modified: string): void {
+    /** Sync both sides from the documents. An editable right side keeps its undo history and takes the text's
+     *  line ending. `replaceModified` sets the right side without an undo entry (another document version). */
+    public setDiffValues(original: string, modified: string, replaceModified = false): void {
         const editor = this.assertReady();
         const originalModel = this.ownedOriginal;
         const modifiedModel = this.ownedModified;
         if (!originalModel || !modifiedModel) return;
 
-        if (originalModel.getValue() === original && modifiedModel.getValue() === modified) return;
-        const previousSuppression = this.suppressOnChange;
-        this.suppressOnChange = true;
-        try {
-            if (originalModel.getValue() !== original) originalModel.setValue(original);
-            if (modifiedModel.getValue() === modified) return;
+        this.withoutChangeEvents(() => {
+            // Edits in place: `setValue` scrolls to the top, and the scroll of one side moves the other.
+            const nextOriginal = asModelText(original, originalModel.getEOL());
+            if (originalModel.getValue() !== nextOriginal.value) this.applyText(originalModel, nextOriginal);
+            const next = asModelText(modified, modifiedModel.getEOL());
             const modifiedEditor = editor.getModifiedEditor();
-            if (modifiedEditor.getOption(monaco.editor.EditorOption.readOnly)) {
+            const same = modifiedModel.getValue() === next.value;
+            if (replaceModified) {
+                // Also for the same text: `setValue` drops the undo history, whose offsets would not fit the
+                // text that a later refresh of this revision applies in place.
+                const view = same ? modifiedEditor.saveViewState() : null;
                 modifiedEditor.setValue(modified);
-            } else {
+                if (view) modifiedEditor.restoreViewState(view);
+                return;
+            }
+            if (same) return;
+            if (modifiedEditor.getOption(monaco.editor.EditorOption.readOnly)) {
+                const view = modifiedEditor.saveViewState();
+                this.applyText(modifiedModel, next);
+                modifiedEditor.restoreViewState(view);
+                return;
+            }
+            // What the user typed before the sync stays an undo step of its own.
+            modifiedEditor.pushUndoStop();
+            if (modifiedModel.getEOL() !== next.eol) {
+                modifiedModel.pushEOL(next.eol === "\r\n"
+                    ? monaco.editor.EndOfLineSequence.CRLF
+                    : monaco.editor.EndOfLineSequence.LF);
+            }
+            const current = modifiedModel.getValue();
+            if (current !== next.value) {
+                const span = findChangedSpan(current, next.value);
                 modifiedEditor.executeEdits("external-sync", [{
-                    range: modifiedModel.getFullModelRange(),
-                    text: modified,
+                    range: monaco.Range.fromPositions(
+                        modifiedModel.getPositionAt(span.start),
+                        modifiedModel.getPositionAt(span.currentEnd),
+                    ),
+                    text: next.value.slice(span.start, span.nextEnd),
                     forceMoveMarkers: true,
                 }]);
-                modifiedEditor.pushUndoStop();
             }
-        } finally {
-            this.suppressOnChange = previousSuppression;
+            modifiedEditor.pushUndoStop();
+        });
+    }
+
+    /** Change a model to `next` by its differing span only, so cursors and scroll stay. No undo entry. */
+    private applyText(model: monaco.editor.ITextModel, next: { value: string; eol: string }): void {
+        if (model.getEOL() !== next.eol) {
+            model.setEOL(next.eol === "\r\n"
+                ? monaco.editor.EndOfLineSequence.CRLF
+                : monaco.editor.EndOfLineSequence.LF);
         }
+        const current = model.getValue();
+        if (current === next.value) return;
+        const span = findChangedSpan(current, next.value);
+        model.applyEdits([{
+            range: monaco.Range.fromPositions(model.getPositionAt(span.start), model.getPositionAt(span.currentEnd)),
+            text: next.value.slice(span.start, span.nextEnd),
+        }]);
+    }
+
+    /** Another document (or another kind of it): both sides are replaced, with no undo back. */
+    public resetDiffValues(original: string, modified: string): void {
+        this.assertReady();
+        this.withoutChangeEvents(() => {
+            this.ownedOriginal?.setValue(original);
+            this.ownedModified?.setValue(modified);
+        });
     }
 
     public setLanguage(language?: string): void {
@@ -97,43 +152,6 @@ export class MonacoDiffEditorHostView extends VanillaView<MonacoDiffEditorHostPr
         this.currentLanguage = nextLanguage;
     }
 
-    public createModel(value: string, language?: string, uri?: monaco.Uri): monaco.editor.ITextModel {
-        this.assertReady();
-        const model = monaco.editor.createModel(value, language, uri);
-        this.ownedModels.add(model);
-        return model;
-    }
-
-    /** Release models created by this host after the diff widget no longer references them. */
-    public releaseOwnedModels(models: readonly monaco.editor.ITextModel[]): void {
-        const released = models.filter((model) => this.ownedModels.delete(model));
-        if (released.length === 0) return;
-        this.scheduleModelDisposal(released);
-    }
-
-    public setModel(
-        models: monaco.editor.IDiffEditorModel | null,
-        ownership: MonacoModelOwnership = "borrowed",
-    ): void {
-        const editor = this.assertReady();
-        const current = editor.getModel();
-        const samePair = current && models
-            && current.original === models.original
-            && current.modified === models.modified;
-
-        if (!samePair && current) {
-            editor.setModel(null);
-            this.releaseOwnedModels([current.original, current.modified]);
-            if (current.original === this.ownedOriginal) this.ownedOriginal = undefined;
-            if (current.modified === this.ownedModified) this.ownedModified = undefined;
-        }
-        if (models && ownership === "owned") {
-            this.ownedModels.add(models.original);
-            this.ownedModels.add(models.modified);
-        }
-        if (!samePair) editor.setModel(models);
-    }
-
     public getEditor(): monaco.editor.IStandaloneDiffEditor {
         return this.assertReady();
     }
@@ -141,28 +159,21 @@ export class MonacoDiffEditorHostView extends VanillaView<MonacoDiffEditorHostPr
     public listenToModifiedContent(listener: () => void): void {
         const editor = this.assertReady();
         this.modifiedContentSubscription?.dispose();
-        if (this.modifiedContentSubscription) {
-            this.ownedSubscriptions.delete(this.modifiedContentSubscription);
-        }
-        const subscription = editor.getModifiedEditor().onDidChangeModelContent(() => {
+        this.modifiedContentSubscription = editor.getModifiedEditor().onDidChangeModelContent(() => {
             if (this.suppressOnChange) return;
             listener();
         });
-        this.modifiedContentSubscription = subscription;
-        this.ownedSubscriptions.add(subscription);
     }
 
     protected onDispose(): void {
         if (this.hostDisposed) return;
         this.hostDisposed = true;
 
-        for (const subscription of this.ownedSubscriptions) subscription.dispose();
-        this.ownedSubscriptions.clear();
+        this.modifiedContentSubscription?.dispose();
         this.modifiedContentSubscription = undefined;
 
         const editor = this.editor;
-        const ownedModels = Array.from(this.ownedModels);
-        this.ownedModels.clear();
+        const models = [this.ownedOriginal, this.ownedModified];
         if (editor) {
             editor.setModel(null);
             editor.dispose();
@@ -170,15 +181,21 @@ export class MonacoDiffEditorHostView extends VanillaView<MonacoDiffEditorHostPr
         this.editor = undefined;
         this.ownedOriginal = undefined;
         this.ownedModified = undefined;
-        this.scheduleModelDisposal(ownedModels);
-    }
-
-    private scheduleModelDisposal(models: readonly monaco.editor.ITextModel[]): void {
         // Wait until the editor's setModel(null)/editor teardown boundary has finished before
         // disposing detached text models; this callback no longer touches the view.
         setTimeout(() => {
-            models.forEach((model) => model.dispose());
+            models.forEach((model) => model?.dispose());
         }, 0);
+    }
+
+    private withoutChangeEvents(write: () => void): void {
+        const previous = this.suppressOnChange;
+        this.suppressOnChange = true;
+        try {
+            write();
+        } finally {
+            this.suppressOnChange = previous;
+        }
     }
 
     private assertReady(): monaco.editor.IStandaloneDiffEditor {

@@ -1,3 +1,5 @@
+export function redactUrl(value: string): string;
+export function redactUrl(value: unknown): string | null;
 export function redactUrl(value: unknown): string | null {
     if (typeof value !== "string") return null;
     try {

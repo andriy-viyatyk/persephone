@@ -30,6 +30,7 @@
         font-size: 11px;
         color: var(--color-text-light, currentColor);
         flex-shrink: 0;
+        overflow-wrap: anywhere;
     }
 
     [data-type="file-search"] .fs-status[data-empty],

@@ -1,20 +1,16 @@
 import { MAX_REQUEST_BODY_BYTES } from "./http-constants.js";
-import { isBinaryContentType } from "./response-utils.js";
+import { readResponseBody } from "./response-body.js";
+import { suggestFileName } from "./response-file.js";
 import { t } from "./i18n.js";
+import { headerRecord } from "../lib/http-command.js";
+import { commandHeaders, formTableBody } from "./http-command-adapter.js";
 
 const encoder = new TextEncoder();
 
-function bufferToBase64(buffer) {
-    const bytes = new Uint8Array(buffer);
-    let binary = "";
-    const chunkSize = 0x8000;
-    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-        binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
-    }
-    return btoa(binary);
-}
-
 function filenameFromPath(path) { return path.split(/[\\/]/).at(-1) || "upload.bin"; }
+
+/** As browsers write a name between the quotes of Content-Disposition. */
+const quotedName = value => value.replace(/"/g, "%22").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
 
 function appendChunk(chunks, chunk, size) {
     const nextSize = size + chunk.byteLength;
@@ -26,9 +22,7 @@ function appendChunk(chunks, chunk, size) {
 async function buildBody(request, headers) {
     if (request.bodyType === "raw") return request.body || undefined;
     if (request.bodyType === "form-urlencoded") {
-        const pairs = request.formData.filter(row => row.enabled && row.key.trim())
-            .map(row => `${encodeURIComponent(row.key.trim())}=${encodeURIComponent(row.value)}`);
-        return pairs.length ? pairs.join("&") : undefined;
+        return formTableBody(request.formData);
     }
     if (request.bodyType === "binary") {
         if (!request.binaryFilePath) return undefined;
@@ -43,14 +37,14 @@ async function buildBody(request, headers) {
     const chunks = [];
     let size = 0;
     for (const entry of request.formDataEntries.filter(row => row.enabled && row.key.trim())) {
-        const key = entry.key.trim();
+        const key = quotedName(entry.key.trim());
         size = appendChunk(chunks, encoder.encode(`--${boundary}\r\n`), size);
         if (entry.type === "file" && entry.value) {
             const bytes = await persephone.readFile(entry.value, { encoding: "binary" });
             if (!(bytes instanceof Uint8Array)) throw new Error(t("errors.fileBridgeBinary"));
             // Check each file immediately after readFile; the bridge has no size-query operation.
             if (bytes.byteLength > MAX_REQUEST_BODY_BYTES) throw new Error(t("errors.requestBodyLimit"));
-            size = appendChunk(chunks, encoder.encode(`Content-Disposition: form-data; name="${key}"; filename="${filenameFromPath(entry.value)}"\r\nContent-Type: application/octet-stream\r\n\r\n`), size);
+            size = appendChunk(chunks, encoder.encode(`Content-Disposition: form-data; name="${key}"; filename="${quotedName(filenameFromPath(entry.value))}"\r\nContent-Type: application/octet-stream\r\n\r\n`), size);
             size = appendChunk(chunks, bytes, size);
             size = appendChunk(chunks, encoder.encode("\r\n"), size);
         } else {
@@ -65,8 +59,8 @@ async function buildBody(request, headers) {
 export async function executeRequest(request, signal) {
     const started = Date.now();
     try {
-        const headers = {};
-        for (const header of request.headers) if (header.enabled && header.key.trim()) headers[header.key.trim()] = header.value;
+        // Equal names are joined, so that Send gives the server what a copied command does.
+        const headers = headerRecord(commandHeaders(request));
         const body = await buildBody(request, headers);
         const response = await persephone.fetch(request.url, {
             method: request.method, headers, ...(body === undefined ? {} : { body }), timeout: 30000,
@@ -75,10 +69,10 @@ export async function executeRequest(request, signal) {
         const responseHeaders = [];
         response.headers.forEach((value, key) => responseHeaders.push({ key, value, enabled: true }));
         const contentType = response.headers.get("content-type") || "";
-        const isBinary = isBinaryContentType(contentType);
-        const bodyText = isBinary ? bufferToBase64(await response.arrayBuffer()) : await response.text();
+        const content = readResponseBody(await response.arrayBuffer(), contentType);
+        const fileName = suggestFileName({ url: request.url, disposition: response.headers.get("content-disposition"), contentType });
         return {
-            response: { status: response.status, statusText: response.statusText, headers: responseHeaders, body: bodyText, isBinary, contentType },
+            response: { status: response.status, statusText: response.statusText, headers: responseHeaders, contentType, fileName, ...content },
             responseTime: Date.now() - started,
         };
     } catch (error) {
@@ -87,11 +81,4 @@ export async function executeRequest(request, signal) {
             responseTime: Date.now() - started,
         };
     }
-}
-
-export function base64ToBytes(value) {
-    const binary = atob(value);
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-    return bytes;
 }

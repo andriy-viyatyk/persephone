@@ -9,17 +9,20 @@ import { api } from "../../../ipc/renderer/api";
 import ipcRendererEvents from "../../../ipc/renderer/renderer-events";
 import { ui } from "../../api/ui";
 import { fs } from "../../api/fs";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { fpJoin, fpBasename } from "../../core/utils/file-path";
 import { showProgress } from "../../uikit/Progress/progressModel";
-import { mnemeStatusModel } from "../../api/mneme-status";
-import { mnemeConnection } from "../../api/mneme-connection";
-import { mnemeClient } from "../../api/mneme-client";
+import { mnemeStatusModel } from "../../api/mneme/mneme-status";
+import { mnemeConnection } from "../../api/mneme/mneme-connection";
+import { mnemeClient } from "../../api/mneme/mneme-client";
+import { CoalescedRequest } from "../../core/utils/coalesced-request";
 import {
+    isDownloadActive,
     isModelReady,
     isStatusBusy,
-} from "../../api/mneme-types";
-import type { WikiStatus, WikiRootConfig, WikiReindexProgress, StaleIndexEntry } from "../../api/mneme-types";
+    mnemeRootState,
+} from "../../api/mneme/mneme-types";
+import type { WikiStatus, WikiRootConfig, WikiReindexProgress, StaleIndexEntry } from "../../api/mneme/mneme-types";
 import { errMessage } from "../../../shared/utils";
 import { t, untranslated } from "../../../shared/i18n/t";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
@@ -81,6 +84,19 @@ export class MnemeConfigEditorModel extends EditorModel<MnemeConfigEditorState> 
     private static readonly POLL_MS = 1500;
     private static readonly POLL_GRACE_MS = 30000;
 
+    private readonly statusRequest = new CoalescedRequest<WikiStatus | null>(
+        async () => {
+            const client = mnemeConnection.getClient();
+            if (!client) throw new Error("Mneme is not connected");
+            return mnemeClient.status(client);
+        },
+        (status) => this.applyStatus(status),
+        (err) => this.statusFailed(err),
+    );
+    /** Set while the user waits for a refresh; a background poll fails silently. */
+    private notifyStatusFailure = false;
+    private disposed = false;
+
     constructor(state: TComponentState<MnemeConfigEditorState>) {
         super(state);
         // Reuse the shared Mneme connection instead of opening a third MCP
@@ -109,6 +125,7 @@ export class MnemeConfigEditorModel extends EditorModel<MnemeConfigEditorState> 
         if (status === "connected") {
             void this.refreshStatus();
         } else if (status === "disconnected" || status === "error") {
+            this.statusRequest.cancel();
             this.stopPolling();
             this.state.update((s) => {
                 s.status = null;
@@ -216,21 +233,37 @@ export class MnemeConfigEditorModel extends EditorModel<MnemeConfigEditorState> 
     /** Fetch `status`. `silent` (used by the background poll) skips the
      *  `refreshing` flag so the timer-driven refresh doesn't flicker the UI. */
     refreshStatus = async (silent = false): Promise<void> => {
-        const client = mnemeConnection.getClient();
-        if (!client) return;
-        if (!silent) this.state.update((s) => { s.refreshing = true; });
+        if (this.disposed || !mnemeConnection.getClient()) return;
+        if (silent) return this.statusRequest.run();
+        this.state.update((s) => { s.refreshing = true; });
+        this.notifyStatusFailure = true;
         try {
-            const status = await mnemeClient.status(client);
-            this.state.update((s) => { s.status = status; });
-            this.syncPolling();
-        } catch (err) {
-            // A request cut off because Mneme was stopped or disconnected meanwhile is not a failure.
-            const stillConnected = mnemeConnection.getClient() === client && mnemeConnection.status === "connected";
-            if (!silent && stillConnected) ui.notify(t("mneme.statusFailed", { product: untranslated("Mneme"), error: errMessage(err) }), "error");
+            await this.statusRequest.run();
         } finally {
-            if (!silent) this.state.update((s) => { s.refreshing = false; });
+            this.notifyStatusFailure = false;
+            this.state.update((s) => { s.refreshing = false; });
         }
     };
+
+    private applyStatus(status: WikiStatus | null): void {
+        const previous = this.state.get().status;
+        this.state.update((s) => { s.status = status; });
+        // A finished download is followed by the check and load of the model: keep polling to show them.
+        if (isDownloadActive(previous?.model?.download) && !isDownloadActive(status?.model?.download)) {
+            this._pollUntil = Date.now() + MnemeConfigEditorModel.POLL_GRACE_MS;
+        }
+        // The header indicator would otherwise wait for its own poll.
+        if (isModelReady(previous) !== isModelReady(status)) mnemeStatusModel.refresh();
+        this.syncPolling();
+    }
+
+    private statusFailed(err: unknown): void {
+        // A request cut off because Mneme was stopped or disconnected meanwhile is not a failure.
+        const stillConnected = !!mnemeConnection.getClient() && mnemeConnection.status === "connected";
+        if (this.notifyStatusFailure && stillConnected) {
+            ui.notify(t("mneme.statusFailed", { product: untranslated("Mneme"), error: errMessage(err) }), "error");
+        }
+    }
 
     /** Force the poll loop to run for a grace window after kicking off a
      *  background job (add-root / model download), before its progress shows. */
@@ -253,7 +286,7 @@ export class MnemeConfigEditorModel extends EditorModel<MnemeConfigEditorState> 
     }
 
     private startPolling(): void {
-        if (this._pollTimer) return;
+        if (this._pollTimer || this.disposed) return;
         this._pollTimer = setInterval(() => { void this.pollTick(); }, MnemeConfigEditorModel.POLL_MS);
     }
 
@@ -269,6 +302,7 @@ export class MnemeConfigEditorModel extends EditorModel<MnemeConfigEditorState> 
             this.stopPolling();
             return;
         }
+        if (this.statusRequest.busy) return;
         await this.refreshStatus(true); // sets status, then syncPolling() decides continue/stop
     }
 
@@ -342,6 +376,11 @@ export class MnemeConfigEditorModel extends EditorModel<MnemeConfigEditorState> 
         try {
             await mnemeClient.reindex(client, root, abort.signal, (p) => {
                 const target = p.rootName ?? key;
+                // In a reindex of all roots, a finished root's row goes while the others go on.
+                if (!root && p.phase === "done" && p.rootName) {
+                    this.clearProgress(p.rootName);
+                    return;
+                }
                 this.setProgress(target, {
                     phase: p.phase || "embedding",
                     processed: p.progress ?? 0,
@@ -352,12 +391,14 @@ export class MnemeConfigEditorModel extends EditorModel<MnemeConfigEditorState> 
             mnemeStatusModel.refresh();
             ui.notify(root ? t("mneme.reindexedRoot", { root }) : t("mneme.reindexComplete"), "success");
         } catch (err) {
+            if (this.disposed) return;
             const aborted = abort.signal.aborted;
             if (aborted) {
                 ui.notify(t("mneme.reindexCancelled"), "info");
                 await this.refreshStatus();
             } else {
                 ui.notify(t("mneme.reindexFailed", { error: errMessage(err) }), "error");
+                await this.refreshStatus();
             }
         } finally {
             delete this._aborts[key];
@@ -371,7 +412,8 @@ export class MnemeConfigEditorModel extends EditorModel<MnemeConfigEditorState> 
 
     cancelReindex = (root?: string): void => {
         const key = root ?? REINDEX_ALL_KEY;
-        this._aborts[key]?.abort();
+        // A root of a reindex of all roots has no request of its own: it ends the whole one.
+        (this._aborts[key] ?? this._aborts[REINDEX_ALL_KEY])?.abort();
     };
 
     private setProgress(key: string, p: WikiReindexProgress): void {
@@ -449,7 +491,10 @@ export class MnemeConfigEditorModel extends EditorModel<MnemeConfigEditorState> 
         if (!status) return;
         const result: Record<string, StaleIndexEntry[]> = {};
         for (const root of status.roots) {
-            result[root.name] = await mnemeClient.walkRootIndexes(root.folder, root.indexPath);
+            // Not ready: do not walk a dead share, and no index can be told from the active one.
+            result[root.name] = mnemeRootState(root) === "ready"
+                ? await mnemeClient.walkRootIndexes(root.folder, root.indexPath)
+                : [];
         }
         this.state.update((s) => { s.staleIndexes = result; });
     };
@@ -515,6 +560,8 @@ export class MnemeConfigEditorModel extends EditorModel<MnemeConfigEditorState> 
     getIconElement = (): SVGElement | undefined => MemoryIcon.createElement({ color: MEMORY_ICON_COLOR });
 
     async dispose(): Promise<void> {
+        this.disposed = true;
+        this.statusRequest.cancel();
         this.stopPolling();
         this._connSub?.();
         this._connSub = null;

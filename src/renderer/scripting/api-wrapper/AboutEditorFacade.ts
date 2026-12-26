@@ -1,4 +1,5 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
+import type { IAboutEditor } from "../../api/types/about-editor";
 import type { AboutEditor, AboutGuideLocation } from "../../editors/about/AboutEditor";
 import { getGuideIndex } from "../../guides";
 import type { IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
@@ -105,9 +106,9 @@ function folderWithoutIndexError(path: string, folder: GuideTreeFolder): Error {
     );
 }
 
-export class AboutEditorFacade extends EditorFacadeBase<AboutEditor> implements IAiVisible {
+export class AboutEditorFacade extends ElementEditorFacade<AboutEditor> implements IAiVisible, IAboutEditor {
     constructor(private readonly editor: AboutEditor, readonly id: "about-view", readonly name: string) {
-        super(id, name);
+        super(id, name, ABOUT_ELEMENTS);
         this.setEditor(editor);
     }
 
@@ -119,7 +120,6 @@ export class AboutEditorFacade extends EditorFacadeBase<AboutEditor> implements 
             identitySummaries: { id: "Editor id: about-view.", name: "Editor display name." },
             identityIndex: 0,
             help: ABOUT_HELP,
-            elements: ABOUT_ELEMENTS,
             summarize: () => ({
                 kind: "AboutEditor",
                 id: this.id,

@@ -1,4 +1,5 @@
 import { errMessage } from "../../shared/utils";
+import { pinnedLookup, type BoardNetworkAddress } from "../../shared/board-network-guard";
 
 /** Node socket tunnels used by routed `nodeFetch` requests. */
 const net = require("net") as typeof import("net");
@@ -6,9 +7,16 @@ const tls = require("tls") as typeof import("tls");
 const http = require("http") as typeof import("http");
 const https = require("https") as typeof import("https");
 
-export type ProxyRoute =
-    | { kind: "socks5"; host: string; port: number; username?: string; password?: string }
-    | { kind: "http"; host: string; port: number; username?: string; password?: string };
+interface ProxyEndpoint {
+    host: string;
+    port: number;
+    username?: string;
+    password?: string;
+    /** Checked addresses of `host`: the connection goes to one of them, with no second lookup. */
+    addresses?: BoardNetworkAddress[];
+}
+
+export type ProxyRoute = ProxyEndpoint & ({ kind: "socks5" } | { kind: "http" });
 
 function invalidProxy(problem: string): TypeError {
     return new TypeError(`fetch: invalid proxy ${problem}.`);
@@ -122,6 +130,11 @@ function waitForConnect(socket: import("net").Socket, timeoutMs: number): Promis
     });
 }
 
+function connectProxy(route: ProxyRoute): import("net").Socket {
+    return net.connect({ host: route.host, port: route.port,
+        ...(route.addresses ? { lookup: pinnedLookup(route.addresses) as typeof import("dns").lookup } : {}) });
+}
+
 const socksReplyErrors: Record<number, string> = {
     1: "general failure", 2: "connection not allowed", 3: "network unreachable",
     4: "host unreachable", 5: "connection refused", 6: "TTL expired",
@@ -130,7 +143,7 @@ const socksReplyErrors: Record<number, string> = {
 
 async function openSocksTunnel(route: Extract<ProxyRoute, { kind: "socks5" }>, targetHost: string,
     targetPort: number, timeoutMs: number): Promise<import("net").Socket> {
-    const socket = net.connect(route.port, route.host) as import("net").Socket;
+    const socket = connectProxy(route);
     const tunnelTimer = setTimeout(() => socket.destroy(new Error(`Proxy tunnel timed out after ${timeoutMs}ms.`)), timeoutMs);
     try {
         await waitForConnect(socket, timeoutMs);
@@ -190,7 +203,7 @@ async function openSocksTunnel(route: Extract<ProxyRoute, { kind: "socks5" }>, t
 
 async function openHttpTunnel(route: Extract<ProxyRoute, { kind: "http" }>, targetHost: string,
     targetPort: number, timeoutMs: number): Promise<import("net").Socket> {
-    const socket = net.connect(route.port, route.host) as import("net").Socket;
+    const socket = connectProxy(route);
     const tunnelTimer = setTimeout(() => socket.destroy(new Error(`Proxy tunnel timed out after ${timeoutMs}ms.`)), timeoutMs);
     try {
         await waitForConnect(socket, timeoutMs);

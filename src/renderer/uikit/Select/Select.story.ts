@@ -14,7 +14,6 @@ interface DemoProps {
     itemCount?: number;
     withIcons?: boolean;
     itemsMode?: "array" | "lazy-fn" | "lazy-promise";
-    resizable?: boolean;
     width?: number;
     minWidth?: number;
     maxWidth?: number;
@@ -95,8 +94,7 @@ class SelectDemoView extends VanillaView<DemoProps> {
             readOnly: props.readOnly,
             size: props.size ?? "md",
             filterMode: props.filterMode ?? "contains",
-            resizable: props.resizable,
-            width: props.width || undefined,
+                        width: props.width || undefined,
             minWidth: props.minWidth || undefined,
             maxWidth: props.maxWidth || undefined,
             "aria-label": "Demo select",
@@ -130,7 +128,6 @@ export const selectStory: Story<DemoProps> = {
         { name: "itemCount", type: "number", default: 50, min: 0, max: 1000, step: 50 },
         { name: "withIcons", type: "boolean", default: true },
         { name: "itemsMode", type: "enum", options: ["array", "lazy-fn", "lazy-promise"], default: "array", label: "Items mode" },
-        { name: "resizable", type: "boolean", default: false },
         { name: "width", type: "number", default: 0, min: 0, max: 600, step: 20, label: "Width (0 = unset)" },
         { name: "minWidth", type: "number", default: 0, min: 0, max: 400, step: 20, label: "Min width (0 = unset)" },
         { name: "maxWidth", type: "number", default: 0, min: 0, max: 600, step: 20, label: "Max width (0 = unset)" },

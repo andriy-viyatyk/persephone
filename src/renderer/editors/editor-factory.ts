@@ -7,18 +7,30 @@ import { TComponentState } from "../core/state/state";
 import { editorRegistry, isExplicitHostTarget } from "./base/editorRegistry";
 import { resolveBoardEditorId } from "../api/boards/custom-editor-registry";
 import { editorCatalog } from "./base/editor-catalog";
+import { restoreOpenedEditor } from "./base/host-transfer";
 import { parseBoardEditorId } from "../../shared/board/board-editor-id";
 import { fpBasename, fpExtname } from "../core/utils/file-path";
 import { getLanguageByExtension } from "../core/utils/language-mapping";
+import { editorCache } from "../api/editor-cache";
 import type { IContentPipe } from "../api/types/io.pipe";
 
-interface EditorSelectionOptions {
+export interface EditorSelectionOptions {
     forceText?: boolean;
     selectPreview?: boolean;
+    /** The page will be session only: the editor's cache is memory-only from the first write on. */
+    sessionOnly?: boolean;
 }
 
-/** Build an editor around a host through the registry's synchronous cache. */
-export function createEditorFromContentHost(host: TextFileModel): EditorModelInstance {
+/** A session-only editor keeps its cache in memory; call before anything that can write. */
+function keepOffDisk(editor: EditorModelInstance, sessionOnly: boolean | undefined): void {
+    if (!sessionOnly) return;
+    editorCache.keepInMemory(editor.id);
+    const hostId = editor.contentHost?.state.get().id;
+    if (hostId) editorCache.keepInMemory(hostId);
+}
+
+/** Wrap a host without running the load hook; only for callers that always call `restore()`. */
+function wrapContentHost(host: TextFileModel): EditorModelInstance {
     const state = host.state.get();
     const targetEditorId = state.editor || EditorId.monaco;
     const id = state.id || crypto.randomUUID();
@@ -35,7 +47,13 @@ export function createEditorFromContentHost(host: TextFileModel): EditorModelIns
         throw new Error(`Editor "${targetEditorId}" does not wrap a text host.`);
     }
     editor.adoptHost(host);
-    editor.bootstrapFromHost();
+    return editor;
+}
+
+/** Build an editor around a host that will not be restored through the editor. */
+export function createEditorFromContentHost(host: TextFileModel): EditorModelInstance {
+    const editor = wrapContentHost(host);
+    if (editor instanceof TextHostEditorModel) editor.bootstrapFromHost();
     return editor;
 }
 
@@ -80,6 +98,17 @@ export async function buildEditorById(
     folderPath?: string,
     options: EditorSelectionOptions = {},
 ): Promise<EditorModelInstance> {
+    const editor = await constructEditorById(editorId, filePath, folderPath, options);
+    keepOffDisk(editor, options.sessionOnly);
+    return editor;
+}
+
+async function constructEditorById(
+    editorId: string,
+    filePath: string | undefined,
+    folderPath: string | undefined,
+    options: EditorSelectionOptions,
+): Promise<EditorModelInstance> {
     editorId = await resolveBoardEditorId(editorId);
     const boardRoot = parseBoardEditorId(editorId);
     if (boardRoot !== null) {
@@ -95,7 +124,7 @@ export async function buildEditorById(
         host.state.update((state) => {
             state.editor = resolveContentEditorId(filePath, editorId, options) as typeof state.editor;
         });
-        return createEditorFromContentHost(host);
+        return wrapContentHost(host);
     }
 
     const module = await editorRegistry.getModule(editorId);
@@ -105,7 +134,7 @@ export async function buildEditorById(
     host.state.update((state) => {
         state.editor = resolveContentEditorId(filePath, editorId, options) as typeof state.editor;
     });
-    return createEditorFromContentHost(host);
+    return wrapContentHost(host);
 }
 
 /** Construct without restoring, for callers that must defer restore. */
@@ -142,19 +171,46 @@ export async function createEditorFromFile(
     options: EditorSelectionOptions = {},
 ): Promise<EditorModelInstance> {
     const editor = await constructEditorFromFile(filePath, pipe, target, title, options);
-    await editor.restore();
-    return editor;
+    return restoreOpenedEditor(editor);
 }
 
 /** Construct and restore a trusted board for a claimed folder. */
 export async function createEditorFromFolder(
     editorId: string,
     folderPath: string,
+    options: EditorSelectionOptions = {},
 ): Promise<EditorModelInstance> {
     if (parseBoardEditorId(editorId) === null) {
         throw new Error(`Invalid folder board editor id: ${editorId}`);
     }
-    const editor = await buildEditorById(editorId, undefined, folderPath);
+    const editor = await buildEditorById(editorId, undefined, folderPath, options);
     await editor.restore();
     return editor;
+}
+
+/** A registry editor without a file or host (image viewer and the like), marked before its restore. */
+export async function createPageEditor(
+    editorId: string,
+    options: { sessionOnly?: boolean } = {},
+): Promise<EditorModelInstance> {
+    const editor = await editorRegistry.createEditor(editorId);
+    keepOffDisk(editor, options.sessionOnly);
+    return editor;
+}
+
+/** A new text page: host, settings, mark, content, restore, editor. */
+export function newTextPageEditor(options: {
+    sessionOnly?: boolean;
+    /** Initial host state (title, language, editor, a fixed id). */
+    state?: Parameters<TextFileModel["state"]["update"]>[0];
+    /** Writes content or a password; runs after the mark. */
+    fill?: (host: TextFileModel) => void;
+} = {}): { host: TextFileModel; editor: EditorModelInstance; restored: Promise<void> } {
+    const host = newTextFileModel("");
+    if (options.state) host.state.update(options.state);
+    if (options.sessionOnly) editorCache.keepInMemory(host.state.get().id);
+    options.fill?.(host);
+    const restored = host.restore();
+    const editor = createEditorFromContentHost(host);
+    return { host, editor, restored };
 }

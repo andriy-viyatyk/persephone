@@ -1,6 +1,6 @@
 import { ScriptContext } from "./ScriptContext";
 import { scriptLibrary } from "./ScriptLibrary";
-import { settings } from "../api/settings";
+import { settings } from "../api/settings/settings";
 import { fpJoin, fpResolve } from "../core/utils/file-path";
 import { fs } from "../api/fs";
 import { TOneState } from "../core/state/state";
@@ -31,6 +31,8 @@ interface AutoloadState {
  */
 class AutoloadRunner {
     private scriptContext: ScriptContext | null = null;
+    /** Raised by dispose(): a load that started before it is superseded and must leave nothing behind. */
+    private generation = 0;
     readonly state = new TOneState<AutoloadState>({
         isLoaded: false,
         needsReload: false,
@@ -77,6 +79,7 @@ class AutoloadRunner {
      */
     async loadScripts(): Promise<void> {
         this.dispose();
+        const generation = this.generation;
 
         const libraryPath = settings.get("script-library.path") as string | undefined;
         if (!libraryPath) return;
@@ -95,9 +98,11 @@ class AutoloadRunner {
 
         // Ensure sucrase is loaded and library extensions registered
         await scriptLibrary.prepare();
+        if (generation !== this.generation) return;
 
         // Create shared ScriptContext (no page, no consoleLogs)
-        this.scriptContext = new ScriptContext({ origin: "autoload", libraryPath });
+        const context = new ScriptContext({ origin: "autoload", libraryPath });
+        this.scriptContext = context;
 
         try {
             for (const file of files) {
@@ -105,7 +110,7 @@ class AutoloadRunner {
                 const resolvedPath = fpResolve(filePath);
 
                 // Load module via context's customRequire — propagates context
-                const mod = this.scriptContext.customRequire(resolvedPath);
+                const mod = context.customRequire(resolvedPath);
 
                 if (typeof mod.register === "function") {
                     const result = mod.register();
@@ -115,9 +120,17 @@ class AutoloadRunner {
                     }
                 }
                 // Files without register export are silently skipped (utility modules)
+                if (generation !== this.generation) {
+                    context.dispose(); // releases what register() added after it was superseded
+                    return;
+                }
             }
             this.state.update(s => { s.isLoaded = true; s.needsReload = false; });
         } catch (error) {
+            if (generation !== this.generation) {
+                context.dispose(); // no state change and no notification
+                return;
+            }
             // All-or-nothing: dispose everything on error
             const message = errMessage(error);
             this.dispose();
@@ -128,8 +141,9 @@ class AutoloadRunner {
         }
     }
 
-    /** Dispose current context (unsubscribe all events, release resources). */
+    /** Dispose current context (unsubscribe all events, release resources). Supersedes a load in progress. */
     dispose(): void {
+        this.generation += 1;
         this.state.update(s => { s.isLoaded = false; s.needsReload = false; });
         if (this.scriptContext) {
             this.scriptContext.dispose();

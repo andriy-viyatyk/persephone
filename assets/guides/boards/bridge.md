@@ -53,8 +53,10 @@ Runs a command on your machine and returns a process handle:
 
 ```js
 // Options: cwd (default = board folder), env, shell, name
-const handle = persephone.execute("node scripts/load.js");
+const handle = persephone.execute("python scripts/load.py");
 ```
+
+For a JavaScript script, use [`executeNode`](#persephoneexecutenodescript-args-options--a-guaranteed-node-backend) instead: it needs no Node install.
 
 This starts an ordinary OS process with your user privileges. `execute` and `executeNode` processes
 can use Node filesystem and network APIs directly; the board frame's `fileSystem` and `network`
@@ -168,6 +170,7 @@ reloading or closing one window does not interrupt the others. Use the bridge ra
 `store.json` yourself:
 
 ```js
+// delete(key) resolves true when the key existed; keys() resolves the sorted keys.
 await persephone.storage.set("last-result", { ok: true });
 const reply = await persephone.service.request({ op: "refresh" });
 const sameValue = await persephone.storage.get("last-result");

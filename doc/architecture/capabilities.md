@@ -10,15 +10,19 @@ Capabilities are distinct from content links. A link resolves content and an edi
 content pipeline; a capability resolves a provider and operation. A provider may use the content
 pipeline, but `ILinkData.target` does not name a capability.
 
+The platform-owned capabilities (platform `open` ids, `audio@1`, `terminal@1`, `certificate.view`, `theme.edit`) are
+in [Platform capabilities](platform-capabilities.md).
+
 ## Ownership and clients
 
 | Owner | Responsibility |
 | --- | --- |
-| [`src/main/capability-registry.ts`](../../src/main/capability-registry.ts) | Main-process platform and board provider index, snapshots and revision notifications. |
-| [`src/main/capability-client.ts`](../../src/main/capability-client.ts) | Per-owner list/get/invoke front door, request validation, duplicate-id tracking, cancellation and error mapping. |
-| [`src/main/capability-router.ts`](../../src/main/capability-router.ts) | Caller visibility, resolution, provider binding, reauthorization, limits and dispatch for `call`, `channel` and `open`. |
-| [`src/main/board-link-window-router.ts`](../../src/main/board-link-window-router.ts) | Target-window selection for pinned board link-handler opens, including cross-window page reuse and cold-open reservations; `openWindows` owns focus order and reveal. |
-| [`src/main/capability-backend.ts`](../../src/main/capability-backend.ts), [`board-service-backend.ts`](../../src/main/board-service-backend.ts) and [`audio-backend.ts`](../../src/main/audio-backend.ts) | Router backend contract and adapters for board services and audio. |
+| [`src/main/capability/capability-registry.ts`](../../src/main/capability/capability-registry.ts) | Main-process platform and board provider index, snapshots and revision notifications. |
+| [`src/main/capability/capability-client.ts`](../../src/main/capability/capability-client.ts) | Per-owner list/get/invoke front door, request validation, duplicate-id tracking, cancellation and error mapping. |
+| [`src/main/capability/capability-router.ts`](../../src/main/capability/capability-router.ts) | Caller visibility, resolution, provider binding, authorization, error mapping and dispatch for `call`, `channel` and `open`. |
+| [`src/main/capability/capability-invocation.ts`](../../src/main/capability/capability-invocation.ts) | The guard around one call (`CapabilityInvocation`): its abort controller, deadline, handler slot (`HandlerSlots`), ancestry limit, owner, target and quit watches, re-authorization on a registry change and disposal. |
+| [`src/main/board/board-link-window-router.ts`](../../src/main/board/board-link-window-router.ts) | Target-window selection for pinned board link-handler opens, including cross-window page reuse and cold-open reservations; `openWindows` owns focus order and reveal. |
+| [`src/main/capability/capability-backend.ts`](../../src/main/capability/capability-backend.ts), [`board-service-backend.ts`](../../src/main/board/board-service-backend.ts), [`audio-backend.ts`](../../src/main/media/audio-backend.ts) and [`terminal-backend.ts`](../../src/main/terminal/terminal-backend.ts) | Router backend contract and adapters for board services, audio and the terminal. |
 | [`src/shared/service-channel.ts`](../../src/shared/service-channel.ts) and [`src/shared/service-channel-node.ts`](../../src/shared/service-channel-node.ts) | The shared windowed-ack channel used by the board shim and typed module-service host. |
 | [`src/shared/capability-contract.ts`](../../src/shared/capability-contract.ts) and [`capability-limits.ts`](../../src/shared/capability-limits.ts) | Declaration normalization, legacy projection, shared method types and limits. |
 | [`src/shared/capability-client.ts`](../../src/shared/capability-client.ts) | Builds named-method proxies for clients. |
@@ -29,13 +33,13 @@ pipeline, but `ILinkData.target` does not name a capability.
 | [`src/renderer/api/capabilities/capability-index.ts`](../../src/renderer/api/capabilities/capability-index.ts) | Renderer mirror of the main capability index. |
 | [`src/renderer/api/capability-error.ts`](../../src/renderer/api/capability-error.ts) | Renderer capability error normalization and user-facing error type. |
 | [`src/renderer/scripting/ai-vision/namespaces/capabilities.ts`](../../src/renderer/scripting/ai-vision/namespaces/capabilities.ts) | Agent discovery tree and named method calls. |
-| [`src/ipc/renderer-rpc.ts`](../../src/ipc/renderer-rpc.ts), [`src/main/renderer-rpc.ts`](../../src/main/renderer-rpc.ts) and [`src/renderer/api/renderer-rpc.ts`](../../src/renderer/api/renderer-rpc.ts) | Typed main-to-renderer RPC, including capability-open cancellation and caller-owned no-timeout requests. |
+| [`src/ipc/renderer-rpc.ts`](../../src/ipc/renderer-rpc.ts), [`src/main/ipc/renderer-rpc.ts`](../../src/main/ipc/renderer-rpc.ts) and [`src/renderer/api/renderer-rpc.ts`](../../src/renderer/api/renderer-rpc.ts) | Typed main-to-renderer RPC, including capability-open cancellation and caller-owned no-timeout requests. |
 | [`src/ipc/capability-bus-channels.ts`](../../src/ipc/capability-bus-channels.ts) | Shared capability request, outcome and intent types used at IPC and board-frame boundaries. |
-| [`src/main/audio-service.ts`](../../src/main/audio-service.ts) and [`src/renderer/audio/audio-window.ts`](../../src/renderer/audio/audio-window.ts) | Main-owned `audio@1` channel lifecycle and the isolated hidden renderer that owns shared capture/playback resources. |
+| [`src/main/media/audio-service.ts`](../../src/main/media/audio-service.ts) and [`src/renderer/audio/audio-window.ts`](../../src/renderer/audio/audio-window.ts) | Main-owned `audio@1` channel lifecycle and the isolated hidden renderer that owns shared capture/playback resources. |
 | [`src/main/board-host/BoardOwnerLifetime.ts`](../../src/main/board-host/BoardOwnerLifetime.ts), [`src/main/capability-resume/PageChannelOwners.ts`](../../src/main/capability-resume/PageChannelOwners.ts) and [`src/main/capability-resume/resumable-open.ts`](../../src/main/capability-resume/resumable-open.ts) | Page owner lifetime across frame disposal and page moves; opaque per-provider resume keys and owner-release notifications, and the one resumable-open / detach / owner-release rule. |
-| [`src/main/terminal-service.ts`](../../src/main/terminal-service.ts) and [`src/terminal-host/session-registry.ts`](../../src/terminal-host/session-registry.ts) | Platform terminal channel/session lifecycle, page-owned session lookup, attach and owner release. |
-| [`src/main/main-channel-table.ts`](../../src/main/main-channel-table.ts) | The live channel records of one main-owned backend (audio, terminal): per-caller and per-service quota reservations, one finish with close listeners, the owner-gone watch, and the re-authorization loop on registry changes. A table without a quota (audio `muteApp` channels) is a second instance. The "caller declared this use" check is `assertCallerUses` in `capability-router.ts`. |
-| [`src/main/media-grants.ts`](../../src/main/media-grants.ts) and [`src/main/one-shot-frame-grant.ts`](../../src/main/one-shot-frame-grant.ts) | Per-kind one-shot grants for recording, Voice Typing, Transcript, and hidden audio-window capture, with optional frame and target binding. |
+| [`src/main/terminal/terminal-service.ts`](../../src/main/terminal/terminal-service.ts) and [`src/terminal-host/session-registry.ts`](../../src/terminal-host/session-registry.ts) | Platform terminal channel/session lifecycle, page-owned session lookup, attach and owner release. The terminal host pauses a pty through [`PtyFlow`](../../src/terminal-host/pty-flow.ts) only (reasons `consumer`, `channel`, `attach`, `mirror`), never after the process ended. Output never ends a session. |
+| [`src/main/ipc/main-channel-table.ts`](../../src/main/ipc/main-channel-table.ts) | The live channel records of one main-owned backend (audio, terminal): per-caller and per-service quota reservations, one finish with close listeners, the owner-gone watch, and the re-authorization loop on registry changes. A table without a quota (audio `muteApp` channels) is a second instance. The "caller declared this use" check is `assertCallerUses` in `capability-router.ts`. |
+| [`src/main/media/media-grants.ts`](../../src/main/media/media-grants.ts) and [`src/main/media/one-shot-frame-grant.ts`](../../src/main/media/one-shot-frame-grant.ts) | Per-kind one-shot grants for recording, Voice Typing, Transcript, and hidden audio-window capture, with optional frame and target binding. |
 
 Board pages and board services use the bridge `persephone.capabilities` client. They resolve a
 provider through `getCapability(id, options?)`, then call named methods on its proxy. Board pages
@@ -59,7 +63,7 @@ provider preference.
 
 ## Snapshot eligibility, trust and resolution
 
-[`src/main/board-trust-service.ts`](../../src/main/board-trust-service.ts) builds authoritative
+[`src/main/board/board-trust-service.ts`](../../src/main/board/board-trust-service.ts) builds authoritative
 board snapshots from trusted roots and enabled bundled boards. A trusted board contributes
 declarations only while its grant and bridge compatibility remain valid; a disabled bundled board
 is absent. Bundled-board grants and `uses` come from the shipped manifest, while installed-board
@@ -103,30 +107,30 @@ shared by platform IPC and board-host service-channel requests, a board page has
 its frame, and each board service has its own client. The client validates request shape and ids,
 rejects duplicate active ids per owner, tracks cancellation and owner lifetime, and maps failures
 to the shared capability error codes. It then binds the requested provider through
-`CapabilityRouter`; the router rechecks current registration and authorization, applies the shared
-limits and cycle checks, and dispatches to a backend or renderer open handler.
+`CapabilityRouter`; the router rechecks current registration and authorization and dispatches to a
+backend or renderer open handler. Every dispatch runs inside one `CapabilityInvocation`, which holds
+the call's limits, cycle check, deadline, watches and re-authorization.
 
 ```text
 renderer / board / service caller
   -> CapabilityClient
   -> CapabilityRouter
-  -> CapabilityBackend (board-service | audio)
+  -> CapabilityBackend (board-service | audio | terminal)
                          or typed renderer RPC (open)
 ```
 
-The router has no audio or service-supervisor special cases. `BoardServiceBackend` adapts service
-calls/channels, while `AudioBackend` adapts the audio service. For `open`, main sends a typed
+The router has no audio, terminal or service-supervisor special cases. `BoardServiceBackend` adapts service
+calls/channels, `AudioBackend` adapts the audio service and `TerminalBackend` the terminal service. For `open`, main sends a typed
 `capabilityOpen` RPC to the renderer selected for the caller. The renderer's
 `open-dispatch-server.ts` validates platform payloads and dispatches to a built-in editor handler
 or `BoardCapabilityDispatcher`. The RPC propagates cancellation to the renderer; its request has no
 second timeout because the router owns the deadline (`RENDERER_REQUEST_NO_TIMEOUT`). The renderer
-RPC's dedicated cancel channel replaces the former `eCapabilityOpen`, `eCapabilityOpenCancel` and
-`eCapabilityOpenResult` event sequence and its `BoundOpenSettlement` type.
+RPC has its own cancel channel.
 
 ### Board link handlers
 
 A board may declare `linkHandlers` to bind one or more URL schemes to one of its own capabilities
-with an `open` method. The renderer's `BoardLinkHandlerRegistry` registers accepted claims after
+with an `open` method. `commitBoardLinkHandlers` (`api/boards/board-link-handler-registry.ts`) registers accepted claims after
 content-provider schemes, so a provider claim wins and the first accepted handler claim owns a
 scheme. Reserved or already-owned claims are reported as registration issues. When a link resolves,
 the shared pipeline records a capability action pinned to the claiming board and passes the URL and
@@ -140,21 +144,62 @@ The router only selects a destination: capability resolution and authorization s
 the claiming board, and intent delivery continues through the existing `capabilityOpen` RPC. This
 internal routing option is not part of the public `CapabilityInvokeOptions` scripting type.
 
+## Where one call goes
+
+A board page calls a method that another board's service answers. Files are under `src/`.
+
+| # | File | Symbol | Does |
+|---|---|---|---|
+| 1 | `board-shim/capability-api.ts` | `getCapability` | asks for the provider, builds the request |
+| 2 | `shared/capability-client.ts` | `createCapabilityProxy` | method proxy |
+| 3 | `board-shim/main-port-channel.ts` | `rpc` | request id, port post |
+| 4 | `ipc/board-bridge/port-protocol.ts` | `BoardPortMethods` (`capabilityInvoke`) | the contract |
+| 5 | `main/board-host/BoardBridgeConnection.ts` | port listener, `capabilities` | the frame's `CapabilityClient` and identity |
+| 6 | `main/board-host/rpc/dispatch.ts`, `table.ts`, `capabilities.ts` | `handleBoardMessage`, `capabilityHandlers` | live-frame gate and handler |
+| 7 | `main/capability/capability-client.ts` | `CapabilityClient.invoke` | validation, duplicate ids, cancel, bind |
+| 8 | `main/capability/capability-router.ts` | `invoke`, `invokeCall` | authorization, JSON check |
+| 9 | `main/capability/capability-invocation.ts` | `CapabilityInvocation` | deadline, handler slot, cycle, watches, re-authorization |
+| 10 | `main/capability/capability-registry.ts` | `capabilityRegistry` | registrations and board lookup |
+| 11 | `main/capability/capability-backend-registry.ts` | `getBackend` | backend by kind |
+| 12 | `main/board/board-service-backend.ts` | `BoardServiceBackend.call` | wire context and message |
+| 13 | `main/module-service/module-service-supervisor.ts` | `callCapability` | service record |
+| 14 | `main/module-service/capability-client-adapter.ts` | `ServiceCapabilityClientAdapter` (`call`, `handleResult`) | starts the service, matches the reply |
+| 15 | `main/module-service/process.ts` | `ModuleServiceProcess` | posts to and receives from the process |
+| 16 | `module-service-host/index.ts` | parent message switch | routes to the host |
+| 17 | `module-service-host/capabilities.ts` | `createCapabilityHost`, `runCall` | runs the handler |
+
+`main/board/board-bridge.ts` wires 5 and 6 when the port is made. Types: `shared/capability-contract.ts`,
+`ipc/capability-bus-channels.ts`, `ipc/module-service-channels.ts`, `main/capability/capability-backend.ts`. Other callers
+enter at step 7: a window through `ipc/main/capability-handlers.ts` (`capabilityClientForWindow`), a service
+through `capability-client-adapter.ts` (`handleClient`).
+
+**A `channel` method adds:** `main/ipc/channel-delivery.ts`, `main/module-service/channel-broker.ts`,
+`ipc/renderer/api.ts` (`onBoardServiceChannel`), `renderer/editors/board/frame/BoardFrameSession.ts` (forwards the
+port), `board-shim/service-api.ts` (`waitForServiceChannel`), `board-shim/service-port-inbox.ts`,
+`shared/service-channel.ts`, and `main/capability-resume/` when the method is resumable.
+
+**An `open` method replaces steps 11-17 with:** `ipc/renderer-rpc.ts`, `main/ipc/renderer-rpc.ts`,
+`renderer/api/renderer-rpc.ts`, `renderer/api/capabilities/open-dispatch-server.ts`, then either
+`builtin-open-handlers.ts` with `platform-payload-validators.ts`, or `BoardCapabilityDispatcher.ts`,
+`board-capability-frame-adapter.ts`, `editors/board/frame/board-frame-composition.ts`, `BoardFrameEndpoint.ts` and
+the shim's `capabilities.intent` handler. `main/board/board-link-window-router.ts` picks the window for link handlers.
+
 ## Method routing
 
 The main router sends each method kind to its owner:
 
 | Method kind | Route | Result |
 | --- | --- | --- |
-| `call` | Main authorizes and sends a JSON request to the provider's board service through the module-service supervisor, or dispatches platform-owned audio device enumeration to the audio window. | JSON result from the provider. |
-| `channel` | Main opens a provider service channel or dispatches the platform-owned `audio@1` channel to its hidden audio window, then returns a bounded message channel to the caller. | Channel with ordered messages, acknowledgement-based backpressure and close reasons. |
+| `call` | Main authorizes and sends a JSON request to the provider's board service through the module-service supervisor, or dispatches a platform-owned call: audio device enumeration to the audio window, terminal `shells()` and `sessions()` to the terminal service. | JSON result from the provider. |
+| `channel` | Main opens a provider service channel or dispatches a platform-owned channel (`audio@1` to its hidden audio window, terminal `open` and `attach` to the terminal service), then returns a bounded message channel to the caller. | Channel with ordered messages, acknowledgement-based backpressure and close reasons. |
 | `open` | Main authorizes and sends a typed RPC to the selected renderer, which runs a platform handler or uses `BoardCapabilityDispatcher` to send a transient intent to the board page. | JSON result, optionally paired with the opened page id for agent calls. |
 
 Calls and channel setup inherit caller identity, cancellation, deadlines and request ancestry. A
 board service may call another provider only when its own `uses` grant permits that id/version.
-Service-to-service calls propagate the handler chain for cycle detection. A page intent does not
-propagate its parent chain back to main for later calls made by that page, so cycle detection does
-not currently span that page-intent hop; this remains deferred unless a real cycle is observed.
+Service-to-service calls propagate the handler chain for cycle detection. A call that a page makes over
+its board port (`getCapability()`) carries no parent request, so cycle detection does not span that hop; the
+legacy `persephone.capabilities.invoke()` from a page does send `parentRequestId`. The port hop remains
+deferred unless a real cycle is observed.
 Channel methods use the service protocol's `type` field and retain the v1 streaming lifecycle. The
 capability channel limits each message to 1 MiB and allows 256 messages in flight; service and
 channel counts are bounded as specified in
@@ -164,108 +209,27 @@ Channel methods may opt into page resumption with `resumable: true`. This flag i
 `kind: "channel"`; it makes the capability resume-aware without changing the channel transport.
 For a board-page caller, main derives an opaque owner key scoped to the page, caller board and
 provider registration and passes it to the provider. When the frame disappears without an
-explicit close, a resumable channel detaches and the provider can keep its session. Providers
-receive owner release when the page closes or a move fails, and should release all sessions for
+explicit close, a resumable channel detaches and the provider can keep its session. A board page's
+call belongs to its board connection, which ends when the frame closes or the window's document is
+replaced (reload), so the router watches no window for it. Providers
+receive owner release when the page closes (or a move loses it), and should release all sessions for
 that owner. Explicit channel close still closes that session. Channels without the flag and calls
 from callers without a board-page owner retain their existing teardown behavior. The shared
 `BoardOwnerLifetime` (whose release runs the owner's `BoardOwnerScope`) coordinates releases with the page-move hand-off so source-window teardown
 does not release a page that the target has restored.
 
-## Platform-owned `audio@1` methods
-
-Microphone capture accepts `processing: "raw"` as of bridge 1.53.0. Raw and default requests use
-separate source keys; direct browser capture remains outside the audio service. Managed default
-capture uses the DTLN cleaning worker when enabled in settings. A default processed capture may
-also request shared loopback cancellation: while that reference is requested, capture runs DTLN
-noise cleaning even if the cleaning setting is off, and Chromium echo cancellation stays disabled.
-If the reference is unavailable, DTLN continues with a zero reference and reports the reference
-status separately from cleaning status. Raw capture bypasses both stages.
-
-`audio` is a reserved platform registration with a `muteApp()` lease method, a `devices()` call,
-and `capture` and `play` channel methods. `muteApp()` opens a caller-owned channel whose lease mutes managed
-application playback while it remains open; each caller's lease is independent, and it is released
-when the caller channel closes. The main-process `GlobalMuteService` composes these leases with
-each webContents' local mute state and applies the effective state across registered windows,
-browser guests and popups. The active header indicator can release every lease across all windows.
-This does not stop audio capture or mute playback in the separate audio-service window. Unlike a
-board capability channel, the audio provider is not a utility-process service: `CapabilityRouter`
-authorizes the caller and delegates to the main-owned `AudioService`. Main lazily creates one
-hidden, local-only `BrowserWindow`; it rejects navigation, popups and webviews, validates every
-control message against that exact window and main frame, and destroys the window after the final
-channel closes and pending device calls finish. Correlated device replies are accepted only from the
-current window's main frame and generation; cancellation, deadlines, revocation and window failure
-end pending calls. Audio ports are transferred directly between the caller and this window. Main
-retains lifecycle and authorization state, but does not relay PCM.
-
-The hidden window owns one `AudioContext`, shared microphone/computer source streams, the PCM
-worklet, the computer-only `ComputerAudioGate`, and scheduled playback. Capture keys are source,
-device/default, processing mode and echo-cancellation setting; subscribers close independently, and the source stops
-after its final subscriber. A per-subscriber 32-chunk queue isolates slow consumers. Saturation
-closes only that subscriber with `channel-backpressure`. The underlying channel still enforces 256
-unacknowledged messages and 1 MiB per message. Playback permits at most five queued seconds and
-stops with `channel-backpressure` on overflow.
-
-Capture chunks are 16 kHz mono signed 16-bit PCM in 200 ms frames. The worklet maps its first sample
-to the audio window's monotonic `performance.now()` origin using `AudioContext.getOutputTimestamp()`
-and advances timestamps from output samples. Each hidden-window creation gets a new process-local
-integer epoch; times can be compared only within an epoch. Computer capture applies RMS open/close
-thresholds 0.01/0.006 with 400 ms pre-roll and 500 ms tail. It suppresses delivery in gated silence
-while preserving source timestamps across gaps. Microphone capture remains continuous.
-
-Board pages and services need trusted status and exact `audio@1` `uses`. Capture additionally needs
-the source grant: `microphone` for device listing and microphone capture or explicit `computerAudio`
-for system loopback where `audio.computerCapture` is available. A service
-must also have its service permission. Playback requires `uses` only. Platform callers need no board
-grant, while agents can discover the channel declarations but cannot invoke channels or the hidden device call. Authorization
-is repeated while active; revocation closes the stream. The audio window receives independent,
-one-use, expiry- and frame-bound microphone and loopback permission grants from main. It never
-reuses or weakens the existing Transcript loopback grant.
-
-Device enumeration runs in the capture origin without opening a stream. The audio window serializes
-the request with stream requests, arms a temporary one-use microphone grant in main so Chromium can
-expose device IDs and labels, then clears that grant in `finally`. Chromium may still return an empty
-or limited list and empty labels; IDs can change and should be refreshed on demand.
-
-The normative payloads, timestamp and gate contract, permissions, caller shapes and resource limits
-are in the [audio capability guide](../../assets/guides/agents/audio.md). The requested loopback
-reference is timestamp-aligned with microphone audio before DTLN processing; Chromium echo
-cancellation remains the browser constraint for captures without that request. Absolute physical
-timing has not been measured.
-
-## Provider-neutral `terminal@1` capability
-
-`terminal@1` is a provider-neutral local or remote pseudo-terminal contract. Persephone registers the local provider
-as `persephone`; board services may also provide `terminal@1` and must implement the same methods, messages,
-backpressure behavior and lifecycle. A consumer declares a matching `uses` grant, which the trust dialog classifies
-as Full access. `persephone.capabilities.providers("terminal")` lists visible platform and board providers, so a
-board provider can appear beside the platform registration. The platform `open` method is a channel, not an
-`open`-kind page dispatch; `shells()` is a call. `sessions()` lists the calling board page's retained sessions and
-`attach()` opens a resumable channel for one of them. `open` and `attach` are resumable channel methods; `sessions()`
-is a call. A page reload or cross-window move detaches the channel while keeping the session and terminal screen, then
-the same page can attach again. Explicit channel close still ends the session; page close releases every session
-owned by that page. `connections()` is an optional call only for connection-based
-providers; its stable opaque IDs and credential-free labels identify saved connections. The local provider does not
-declare it and rejects `connection` in `open`. Page-owned `opened` responses include `sessionId`; attach responses
-also set `resumed: true` and send a serialized terminal screen before live output. `opened.dialect` is optional and reports `posix`, `powershell`, or
-`cmd` when known. Consumers can pause and resume PTY reads; providers combine that state with channel writability
-before resuming. Unknown messages terminate with `invalid-message`. A remote bash provider can set
-`PERSEPHONE_SHELL_LOGIN=1` to use login profiles; local Linux sessions retain `.bashrc` behavior. Agents cannot
-invoke terminal methods directly; they receive terminal access later through the Terminal board. The
-provider-neutral channel contract, validation rules, shell integration markers and process cleanup limits are defined in the
-[services and capabilities guide](../../assets/guides/boards/services-and-capabilities.md#terminal-channel).
-The platform adapter delegates to `TerminalService`, which authorizes only the platform registration, owns channel
-lifetime and a dedicated utility host; the host owns PTYs and sends the provider port directly without relaying
-terminal output through main.
 
 For `open`, main binds the selected registration and sends the request to the renderer selected for
 the caller through the typed renderer RPC. The renderer validates platform-owned payloads where
 required and either invokes a lazily constructed built-in editor handler or passes a transient
 `IntentEnvelope` to [`BoardCapabilityDispatcher`](../../src/renderer/api/capabilities/BoardCapabilityDispatcher.ts).
 The dispatcher opens a board in the caller's window or reuses a page for the same board root. A
-declaration with `alwaysOpensNewPage` always creates a fresh page. Routes to a page are reserved in
-FIFO order; only the head is sent, after the initial host handshake and frame readiness. The
-active request context is removed before the next one starts, so the frame handles one intent at a
-time. A request is never routed to a handler page in a different window.
+declaration with `alwaysOpensNewPage` always creates a fresh page. Which page shows the board is looked up for each
+request; requests wait by board root only while a page for it is opening. Each page has a FIFO queue; only the head is
+sent, to a ready frame of the same board root, or in that frame's init message. The frame handles one intent at a time,
+and every request ends in one method. When the tab stops showing the board, the running request ends with
+`handler-closed` and the waiting ones are placed again (another tab of the board or a new one). A closed or emptied tab
+rejects all of them. A request is never routed to a handler page in a different window.
 
 The intent lifecycle, including `requestId`, `resolve(value, { discardPage? })`, `reject(reason)`,
 frame validation and cancellation, is routed by the board frame composition and
@@ -275,7 +239,7 @@ intent adapter in
 and the public frame API in [`board-shim.ts`](../../src/board-shim.ts). A page opened for the first
 request receives its intent in the initial board-port message; a reused page receives the intent over the host-frame
 message channel. `discardPage` is separate from the opaque result and discards only a page created
-for that request. A late or duplicate settlement cannot settle a later request.
+for that request, unless other requests wait for that page. A late or duplicate settlement cannot settle a later request.
 
 ```text
 board / app / agent caller
@@ -283,6 +247,29 @@ board / app / agent caller
                               -> CapabilityBackend (call / channel)
                               -> typed renderer RPC (open -> platform handler or board intent)
 ```
+
+## Add a main-owned provider
+
+`terminal@1` (the smaller one) and `audio@1` are main-owned. `certificate.view` is not: a board provides it.
+"Silent" means that no compile or lint error appears when the step is forgotten.
+
+| # | Step | If forgotten |
+|---|---|---|
+| 1 | `shared/capability-constants.ts`: the platform id | compile error where it is used |
+| 2 | `shared/platform-capabilities.ts`: methods table, `PLATFORM_BACKEND_CAPABILITIES` row, `CapabilityBackendKind` | **silent** without the row: every call gets `no-handler` |
+| 3 | `shared/capability-contract.ts`: a one-word id is already refused by the id pattern (`terminal` is the exception); add the legacy check in `validateLegacyCapabilityDeclaration`. `capability-registry.ts` drops board rows for a backend-owned id (`isBoardDeclarable` exempts `terminal`) | **silent** |
+| 4 | `shared/board/board-service-declarations.ts`: whether a board may name the id in `uses` or provide it | **silent**: the manifest entry is rejected as invalid at run time |
+| 5 | `main/<area>/<name>-service.ts`: own registration check and `assertCallerUses`, `call`, channel open (`MainChannelTable`, `deliverConsumerPort`, `capability-resume/resumable-open.ts`) | **silent**: a missing check is not reported |
+| 6 | `main/<area>/<name>-backend.ts`: implements `CapabilityBackend` | compile error where it is registered |
+| 7 | `main/capability/capability-backend-registry.ts`: dependency and `registerBackend` | **silent** without `registerBackend`: a call gets `no-handler`, a channel `rejected` |
+| 8 | `main/app/main-services.ts`: service row (start, dispose) and the backend in the "capability routing" row | the backend is a compile error if the dependency field exists; the service row is **silent** |
+| 9 | `renderer/api/boards/board-permission-copy.ts`: trust dialog text | **silent** |
+| 10 | `board-shim/capability-api.ts`: client adapter, when the proxy result differs from the channel | **silent** |
+| 11 | A hidden window or a utility host (`audio.html` input, `terminal-host` entry): build entry in `scripts/dev.mjs` and `scripts/build-prod.mjs`, resource and file exclusion in `electron-builder.yml` | **silent** until the packaged app |
+| 12 | The contract page under `assets/guides/` | **silent** |
+
+The registration itself needs no edit in `capability-registry.ts`: it is built from
+`PLATFORM_BACKEND_CAPABILITIES`.
 
 ## Deadlines, cancellation, limits and errors
 
@@ -308,7 +295,7 @@ Capability failures use the closed `CapabilityErrorCode` union in
 specific validation message before provider dispatch.
 
 The agent capability tree throws coded errors (`codedError` from `src/shared/coded-error.ts`).
-The `ai-vision` resolver (1.4.0+) keeps a thrown error's string `code` in its envelope, and
+The `ai-vision` resolver keeps a thrown error's string `code` in its envelope, and
 `toCallResult` in `src/main/mcp/tools/call-tools.ts` renders it as `Error [<code>]: <message>` for
 every namespace; the capability tree adds nothing of its own to the message.
 
@@ -332,56 +319,8 @@ Legacy APIs remain compatibility projections, not the unified provider API:
   interfaces and streaming channels. Their discovery and wire protocol are not replaced by named
   capability methods; they continue to be governed by service trust and the v1 service contract.
 
-The former renderer `CapabilityBus` and `registerCapabilityTransport` injection are removed: the
-renderer no longer owns capability deadlines, payload limits, outstanding-call counters or cycle
+The renderer owns no capability deadlines, payload limits, outstanding-call counters or cycle
 checks. `capability-bus-channels.ts` remains a shared type module for capability requests, outcomes
 and board intents; it is not a second invocation pipeline. Legacy wrappers are projections over the
 main-owned registry and router. Do not use their result projection as the contract for
 `getCapability()` proxies or agent calls.
-
-## Well-known capability: `certificate.view`
-
-<a id="well-known-capability-certificateview"></a>
-
-Persephone defines `certificate.view@1` for a board that renders a Chromium TLS certificate chain.
-The browser's site-info popover calls it with `{ title, certificates, source? }`, where `title` is
-the active page hostname, `certificates` is a non-empty leaf-first array of canonical base64 DER
-strings, and `source.url` is the HTTPS page URL when known. Before selecting a provider, the
-renderer validates the object shape, non-empty title and chain, canonical base64 encoding, the DER
-sequence tag (`0x30`), optional string `source.url`, and a 256 KiB maximum total decoded chain.
-Invalid input is rejected before handler dispatch. If no handler is available, the browser opens a
-PEM bundle in the text editor. The board's requested page title is retained for both bundled
-content-host boards and ordinary boards; the board manifest name does not replace it. See
-[`certificate-view.ts`](../../src/renderer/api/certificate-view.ts) and the browser editor's
-[certificate flow](browser-editor.md).
-
-## Well-known capability: `theme.edit`
-
-<a id="well-known-capability-themeedit"></a>
-
-Persephone defines `theme.edit@1` for Settings to hand a theme to an installed Theme Editor board.
-Its payload is `{ mode: "edit", themeId }` or `{ mode: "new" }`. The platform validates the
-object and mode before resolving a provider: `edit` requires a non-empty `themeId`; `new` rejects
-any `themeId` property. Manifest `payloadSchema` remains descriptive, so this validation is part
-of Persephone's public contract. Callers can pin version 1 and allow extra time for a cold board
-startup:
-
-```ts
-await app.capabilities.invoke("theme.edit", { mode: "edit", themeId }, {
-    version: 1,
-    deadlineMs: 30_000,
-});
-await app.capabilities.invoke("theme.edit", { mode: "new" }, { version: 1, deadlineMs: 30_000 });
-```
-
-Settings applies and persists the selected theme before an edit request; a new request leaves the
-active theme unchanged. If no handler exists, Settings opens Tools & Editors on Search boards and
-shows installation guidance. A timeout reports “Theme editor did not respond”; it is not treated
-as provider absence. Other capability failures retain their actual message. The `themes: true`
-board permission is independently required only for a board using `persephone.themes.*`; it does
-not gate platform-to-board `theme.edit` dispatch. The Theme Editor receives fresh and reused
-requests through `persephone.intent.onRequest()`. It should validate id, version and payload, then
-resolve a valid request promptly before loading source or opening a dialog. With no
-`alwaysOpensNewPage` declaration, an existing page for the winning board is focused and reused.
-See [`theme-edit.ts`](../../src/renderer/api/theme-edit.ts) and preserve the
-`well-known-capability-themeedit` anchor for links to this section.

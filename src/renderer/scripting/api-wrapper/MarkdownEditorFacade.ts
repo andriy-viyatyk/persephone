@@ -1,4 +1,5 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
+import type { IMarkdownEditor } from "../../api/types/markdown-editor";
 import type { MarkdownEditor } from "../../editors/markdown";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 
@@ -39,9 +40,9 @@ Right-clicking a rendered link opens its menu as menus[0].`;
  * - `html` reads from the DOM container (rendered by the `hast → DOM` walker)
  * - `viewMounted` indicates whether the container is available
  */
-export class MarkdownEditorFacade extends EditorFacadeBase<MarkdownEditor> implements IAiVisible {
-    constructor(private readonly editor: MarkdownEditor, readonly id: string, readonly name: string) {
-        super(id, name);
+export class MarkdownEditorFacade extends ElementEditorFacade<MarkdownEditor> implements IAiVisible, IMarkdownEditor {
+    constructor(private readonly editor: MarkdownEditor, readonly id: "md-view", readonly name: string) {
+        super(id, name, MARKDOWN_ELEMENTS);
         this.setEditor(editor);
     }
 
@@ -53,7 +54,6 @@ export class MarkdownEditorFacade extends EditorFacadeBase<MarkdownEditor> imple
             identitySummaries: { id: "Current editor id.", name: "Editor display name." },
             identityIndex: 0,
             help: MARKDOWN_EDITOR_HELP,
-            elements: MARKDOWN_ELEMENTS,
             summarize: () => ({
                 kind: "MarkdownEditor", id: this.id, name: this.name,
                 viewMounted: this.viewMounted,

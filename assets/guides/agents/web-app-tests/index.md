@@ -54,7 +54,8 @@ await site.storage.set("test:mode", "ready", { area: "local" });
 See [storage state](../browser.md#init-scripts-at-document-start).
 
 An awaitable stand-in is not a full Promise: its `.then(read)` returns the chained Promise, but
-`.catch()` and `.finally()` throw with guidance. Handle errors with `try { await node } catch {}`.
+`.catch()` and `.finally()` throw with guidance. Handle errors with `try { await node } catch {}`;
+to assert that a call fails, use [`ctx.expect.rejects`](./browser-models-and-playwright.md).
 
 Held gesture example:
 
@@ -97,11 +98,11 @@ Every test receives these `ctx` members:
 - `callText(path, args?, options?)` — path-based call returning text without JSON parsing.
 - `set(path, value, { timeout? })` — assign a writable property (one whose `$help` says it is writable). Assigning through `ctx.app` throws, because an assignment cannot be awaited.
 - `waitFor(pathOrCallback, predicate, { timeout?, maxLength?, dialog?, allowNavigation?, message? })` — host-side polling of a call or callback.
-- `expect(value, message?)` and `expect.poll()` share the same matchers; see the [matcher reference](./browser-models-and-playwright.md).
+- `expect(value, message?)` and `expect.poll()` share the same matchers, `expect.rejects(fn, { message?, code? })` asserts a failure; see the [matcher reference](./browser-models-and-playwright.md).
 - `script(code)` — run `script.execute` and return its completed text.
 - `file(relative)` — resolve a fixture path relative to this test file.
 - `log(message)` — add a note to `tests.log` and runner console output.
-- `restartApp()` — restart the app instance owned by this run.
+- `restartApp(whileStopped?)` — restart the app instance owned by this run. The optional function runs while the app is stopped, for example to edit its data files; the app starts again even when it throws.
 - `launchSecondInstance(args?)` — start a second instance on the same profile (it hands its arguments to the running app) and return its exit code; a signal exit or a 15 s timeout throws.
 
 `restartApp()` and `launchSecondInstance()` throw under `--attach`; mark tests that need them with

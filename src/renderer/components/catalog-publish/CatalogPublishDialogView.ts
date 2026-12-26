@@ -1,6 +1,6 @@
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import { DialogContentView } from "../../uikit/Dialog/DialogContentView";
+import { createDialogScrollBody, DialogContentView } from "../../uikit/Dialog/DialogContentView";
 import { DialogView } from "../../uikit/Dialog/DialogView";
 import { CheckboxView } from "../../uikit/Checkbox/CheckboxView";
 import { InputView } from "../../uikit/Input/InputView";
@@ -12,6 +12,8 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import type { CatalogPublishDialogModel } from "./CatalogPublishDialog";
 import { t } from "../../../shared/i18n/t";
+import { openExternal } from "../../api/shell/shell-calls";
+import { isHttpUrl } from "../../content/link-utils";
 import "../../uikit/Button/Button.css";
 import "../../uikit/Checkbox/Checkbox.css";
 import "../../uikit/Dialog/Dialog.css";
@@ -20,18 +22,29 @@ import "../../uikit/Select/Select.css";
 import "../../uikit/Textarea/Textarea.css";
 import "./CatalogPublishDialog.css";
 
+const CHANGE_LABEL_KEYS = {
+    modified: "board.publishFileModified",
+    deleted: "board.publishFileDeleted",
+    kept: "board.publishFileKept",
+} as const;
+
 /** One catalog review and operation dialog. Feature-specific behavior and copy come from its policy. */
 export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
     private readonly dialogModel: CatalogPublishDialogModel;
     private dialog?: DialogView;
     private content?: DialogContentView;
     private readonly dynamicChildren: VanillaView<unknown>[] = [];
+    private renderedState?: string;
+    private shownError?: string;
+    private shownOutcome?: string;
 
     constructor(props: DialogViewProps) {
         const model = props.model as CatalogPublishDialogModel;
         const publisher = model.state.get().publisher;
-        const shell = new DialogView({ name: publisher.policy.dataNames.dialog, children: document.createElement("div"),
-            onEscape: model.closeDialog, onBackdropClick: model.closeDialog });
+        const shell: DialogView = new DialogView({ name: publisher.policy.dataNames.dialog, children: document.createElement("div"),
+            onEscape: model.closeDialog, onBackdropClick: model.closeDialog,
+            // Not the first field: the source Select opens its list on focus.
+            initialFocus: () => shell.root.querySelector<HTMLElement>(`[data-name="${publisher.policy.dataNames.cancel}"]`) });
         super(props, shell.root);
         this.dialogModel = model;
         this.dialog = this.child(shell);
@@ -45,15 +58,24 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
     }
 
     private render(): void {
+        // A rebuild would move the caret to the start of the notes, and the textarea already shows its own text.
+        const rest = JSON.stringify({ ...this.dialogModel.state.get().publisher.policy.getState(), notes: undefined });
+        if (this.content && rest === this.renderedState) return;
+        this.renderedState = rest;
         const active = document.activeElement instanceof HTMLElement && this.root.contains(document.activeElement)
             ? document.activeElement.dataset.name : undefined;
+        // Every file checkbox has the same name: remember which one of them it is.
+        const activeIndex = active ? [...this.root.querySelectorAll(`[data-name="${active}"]`)].indexOf(document.activeElement as HTMLElement) : 0;
         const selection = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement
             ? { start: document.activeElement.selectionStart, end: document.activeElement.selectionEnd } : undefined;
+        const hadFocus = this.root.contains(document.activeElement);
+        // The rebuild below would jump to the top.
+        const scrollTop = this.content?.root.querySelector('[data-part="scroll-body"]')?.scrollTop ?? 0;
         this.clearChildren();
         const publisher = this.dialogModel.state.get().publisher;
         const policy = publisher.policy;
         const state = publisher.state;
-        const action = state.action ?? "publish";
+        const action = state.action;
         const names = policy.dataNames;
         const body = createPanelElement({ direction: "column", gap: "md", padding: "lg" });
 
@@ -86,6 +108,23 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
             files.append(row);
         }
         if (state.files.length) body.append(files);
+        if (action !== "publish" && state.changed?.length) {
+            body.append(createTextElement(t("board.publishTrackedChanges", { count: state.changed.length }), { size: "sm" }));
+            const changes = createPanelElement({ direction: "column", gap: "xs" });
+            for (const entry of state.changed) {
+                const row = document.createElement("div");
+                row.dataset.name = `${policy.dataNamePrefix}changed-row`;
+                row.dataset.type = "catalog-publish-changed-row";
+                row.dataset.change = entry.change;
+                row.className = "catalog-publish-changed-row";
+                const label = document.createElement("span");
+                label.textContent = entry.path;
+                const change = createTextElement(t(CHANGE_LABEL_KEYS[entry.change]), { size: "sm", color: "light" });
+                row.append(label, change);
+                changes.append(row);
+            }
+            body.append(changes);
+        }
 
         if (action === "push") {
             const message = new InputView({ name: names.message, value: state.message ?? "", disabled: state.busy,
@@ -121,7 +160,7 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
             result.dataset.name = names.outcome;
             body.append(result);
             if (outcome.url) {
-                const link = new ButtonView({ name: names.openPullRequest, variant: "link", children: t("board.openPullRequest"), onClick: () => { void policy.openExternal?.(outcome.url as string); } });
+                const link = new ButtonView({ name: names.openPullRequest, variant: "link", children: t("board.openPullRequest"), onClick: () => { const url = outcome.url as string; if (isHttpUrl(url)) void openExternal(url); } });
                 body.append(this.button(link).root);
             }
             if (outcome.guidance) body.append(createTextElement(outcome.guidance, { size: "sm" }));
@@ -137,20 +176,34 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
             controls.append(progress);
         }
         const cancel = new ButtonView({ name: names.cancel, children: t("dialogs.buttonCancel"), disabled: state.busy, onClick: this.dialogModel.closeDialog });
-        const submit = new ButtonView({ name: names.submit, variant: "primary", disabled: state.busy || state.loading || (action === "publish" && !state.sourceKey),
+        // What was sent is not sent again; "refused" and "conflict" can be tried again.
+        const sent = state.outcome ? ["done", "pull-request"].includes(policy.outcomeText(state.outcome).kind) : false;
+        const submit = new ButtonView({ name: names.submit, variant: "primary", disabled: state.busy || state.loading || sent || (action === "publish" && !state.sourceKey),
             children: state.busy ? t("board.publishWorking") : policy.submitLabel, onClick: () => { void (state.identityRequired ? publisher.configureIdentityAndRetry() : publisher.submit()); } });
         controls.append(this.button(cancel).root, this.button(submit).root);
+        controls.dataset.part = "dialog-actions";
         body.append(controls);
-        const content = new DialogContentView({ title: policy.title, onClose: this.dialogModel.closeDialog, width: 650, maxHeight: "80vh", children: body });
+        const content = new DialogContentView({ title: policy.title, onClose: this.dialogModel.closeDialog, width: 650, maxHeight: "80vh", children: createDialogScrollBody([body]) });
         if (this.content) this.releaseChild(this.content);
         this.content = this.child(content);
         this.dialog?.root.replaceChildren(this.content.root);
         this.content.mount();
         if (active) {
-            const next = this.root.querySelector<HTMLElement>(`[data-name="${active}"]`);
+            const next = this.root.querySelectorAll<HTMLElement>(`[data-name="${active}"]`)[activeIndex];
             next?.focus();
             if (selection && (next instanceof HTMLInputElement || next instanceof HTMLTextAreaElement)) next.setSelectionRange(selection.start, selection.end);
         }
+        // The focused control may now be gone or disabled; keep Escape and Tab inside the dialog.
+        if (hadFocus && !this.root.contains(document.activeElement)) this.root.focus();
+        // After the focus restore, which scrolls to the focused control.
+        const scroll = this.root.querySelector('[data-part="scroll-body"]');
+        if (scroll) scroll.scrollTop = scrollTop;
+        const outcome = state.outcome ? JSON.stringify(state.outcome) : undefined;
+        const news = state.error && state.error !== this.shownError ? names.error
+            : outcome && outcome !== this.shownOutcome ? names.outcome : undefined;
+        this.shownError = state.error;
+        this.shownOutcome = outcome;
+        if (news) this.root.querySelector(`[data-name="${news}"]`)?.scrollIntoView({ block: "nearest" });
     }
 
     private identityField(name: string, label: string, value: string, onChange: (value: string) => void): HTMLElement {

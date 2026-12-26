@@ -2,11 +2,21 @@ import { TModel } from "../../core/state/model";
 import { TMessageType } from "../../core/utils/types";
 import { TGlobalState } from "../../core/state/state";
 import { KeyedList } from "../shared/keyed-list";
+import { uikitText } from "../shared/uikit-text";
 import { VanillaView } from "../shared/vanilla-view";
 import { AlertItemView, type AlertItemViewProps } from "./AlertItemView";
 import type { AlertData } from "./AlertItem";
 
-export const maxAlerts = 3;
+const maxAlerts = 3;
+
+const staysUntilClosed = (alert: AlertData) => alert.type === "error" || !!alert.persistent;
+
+/** The alerts the bar draws: every transient one and the newest `maxAlerts` that stay. */
+export function visibleAlerts(alerts: AlertData[]): AlertData[] {
+    const waiting = new Set(alerts.filter(staysUntilClosed).slice(0, -maxAlerts));
+    return alerts.filter((alert) => !waiting.has(alert));
+}
+
 let alertId = 0;
 const getAlertId = () => {
     alertId = alertId > 1000000 ? 0 : ++alertId;
@@ -32,7 +42,7 @@ const defaultAlertsBarState = {
 type AlertsBarState = typeof defaultAlertsBarState;
 
 class AlertsBarModel extends TModel<AlertsBarState> {
-    addAlert = (message: string, type: TMessageType, persistent = false) => {
+    addAlert = (message: string, type: TMessageType, persistent = false, hiddenFromAgents = false) => {
         return new Promise((resolve) => {
             const alertData: AlertData = {
                 message,
@@ -40,6 +50,7 @@ class AlertsBarModel extends TModel<AlertsBarState> {
                 key: getAlertId(),
                 createdAt: Date.now(),
                 ...(persistent ? { persistent: true } : {}),
+                ...(hiddenFromAgents ? { hiddenFromAgents: true } : {}),
                 // eslint-disable-next-line @typescript-eslint/no-empty-function
                 onClose: () => {},
             };
@@ -51,35 +62,33 @@ class AlertsBarModel extends TModel<AlertsBarState> {
                 resolve(value);
             };
 
+            // Make room first. Only an older transient toast leaves, through its own close, so its
+            // promise settles. `room` is at least 1, so the new alert is never in that slice.
+            const next = [...this.state.get().alerts, alertData];
+            const staying = next.filter(staysUntilClosed).length;
+            const room = Math.max(1, maxAlerts - Math.min(staying, maxAlerts));
+            next.filter((a) => !staysUntilClosed(a)).slice(0, -room).forEach((a) => a.onClose());
             this.state.update((s) => {
-                let newAlerts = [...s.alerts, alertData];
-                if (newAlerts.length > maxAlerts) {
-                    const notError = newAlerts.find(
-                        (a, idx) =>
-                            a.type !== 'error' && !a.persistent && idx < newAlerts.length,
-                    );
-                    if (notError) {
-                        newAlerts = newAlerts.filter((a) => a !== notError);
-                    }
-                }
-                s.alerts = newAlerts;
+                s.alerts = [...s.alerts, alertData];
             });
 
-            if (type === 'error') {
+            // Agents read renderer console messages.
+            if (type === 'error' && !hiddenFromAgents) {
                 // eslint-disable-next-line no-console
                 console.error(message);
             }
         });
     };
 
-    alertTop = (alert: AlertData) => {
+    alertTop = (alert: AlertData) => this.stackTop(visibleAlerts(this.state.get().alerts).indexOf(alert));
+
+    /** The top of the place after the first `index` drawn toasts. */
+    stackTop = (index: number) => {
         const { alerts, height } = this.state.get();
+        const shown = visibleAlerts(alerts);
         let res = 42;
-        if (alert !== alerts[0]) {
-            const alertIndex = alerts.indexOf(alert);
-            for (let i = 0; i < alertIndex; i++) {
-                res += (height[alerts[i].key] ?? 40) + 8;
-            }
+        for (let i = 0; i < index; i++) {
+            res += (height[shown[i].key] ?? 40) + 8;
         }
         return res;
     };
@@ -112,6 +121,7 @@ type AlertsBarViewProps = Record<string, never>;
 export class AlertsBarView extends VanillaView<AlertsBarViewProps> {
     private readonly itemViews = new Map<number, AlertItemView>();
     private readonly alertList: KeyedList<AlertData, number, HTMLDivElement>;
+    private readonly moreLine = document.createElement("div");
     private visibleAlerts: AlertData[] = [];
     private live = true;
     private measurementQueued = false;
@@ -120,7 +130,13 @@ export class AlertsBarView extends VanillaView<AlertsBarViewProps> {
         super(props, document.createElement("div"));
         this.root.dataset.type = "alerts-bar";
         this.root.style.display = "contents";
-        this.alertList = new KeyedList<AlertData, number, HTMLDivElement>(this.root, {
+        const listHost = document.createElement("div");
+        listHost.dataset.part = "alerts-list";
+        listHost.style.display = "contents";
+        this.moreLine.dataset.type = "alerts-more";
+        this.moreLine.hidden = true;
+        this.root.append(listHost, this.moreLine);
+        this.alertList = new KeyedList<AlertData, number, HTMLDivElement>(listHost, {
             keyOf: (alert) => alert.key,
             create: (alert): HTMLDivElement => {
                 const view = new AlertItemView(this.getItemProps(alert));
@@ -157,8 +173,11 @@ export class AlertsBarView extends VanillaView<AlertsBarViewProps> {
     }
 
     private updateAlerts(alerts: AlertData[]): void {
-        this.visibleAlerts = alerts.slice(0, maxAlerts);
+        this.visibleAlerts = visibleAlerts(alerts);
         this.alertList.update(this.visibleAlerts);
+        const waiting = alerts.length - this.visibleAlerts.length;
+        this.moreLine.hidden = waiting === 0;
+        this.moreLine.textContent = uikitText("waitingNotifications").replace("{count}", String(waiting));
         this.queueMeasurement();
     }
 
@@ -166,6 +185,8 @@ export class AlertsBarView extends VanillaView<AlertsBarViewProps> {
         this.visibleAlerts.forEach((alert) => {
             this.itemViews.get(alert.key)?.update(this.getItemProps(alert));
         });
+        this.moreLine.style.top = `${alertsBarModel.stackTop(this.visibleAlerts.length)}px`;
+        this.moreLine.style.right = "16px";
     }
 
     private getItemProps(alert: AlertData): AlertItemViewProps {

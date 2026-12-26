@@ -3,6 +3,8 @@ import {
     createTreeProviderItemIconElement,
 } from "../../components/icons/icon-elements";
 import { TraitTypeId, setTraitDragData } from "../../core/traits";
+import { pointsToFolder } from "../../core/traits/linkTraits";
+import { linkAsItem } from "./link-collection";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { ListItemView } from "../../uikit/ListBox/ListItemView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
@@ -46,7 +48,7 @@ interface CellParts extends PooledRowView {
     dropTarget: boolean;
     isDragging: boolean;
     searchText: string;
-    dragSourceId?: string;
+    dragSourceId?: LinksListProps["dragSourceId"];
     onDragStartOverride?: LinksListProps["onDragStartOverride"];
     allTags?: string[];
     imageProxy?: ImageRoute | null;
@@ -226,9 +228,10 @@ export class LinksListView extends VanillaView<LinksListProps> {
     private admitCell(record: CellParts, row: number, link: ILink): void {
         const props = this.props;
         const getId = props.getId ?? defaultGetId;
-        const selected = props.selectedIds
+        const isParent = link === props.parentRow;
+        const selected = !isParent && (props.selectedIds
             ? props.selectedIds.has(getId(link))
-            : getId(link) === props.selectedId;
+            : getId(link) === props.selectedId);
         const dropTarget = !!props.dropTargetId && getId(link) === props.dropTargetId;
 
         // This is intentionally a total write. `previous` identifies a coordinate, not an item;
@@ -239,7 +242,7 @@ export class LinksListView extends VanillaView<LinksListProps> {
         record.dropTarget = dropTarget;
         record.isDragging = false;
         record.searchText = props.searchText ?? "";
-        record.dragSourceId = props.dragSourceId;
+        record.dragSourceId = isParent ? undefined : props.dragSourceId;
         record.onDragStartOverride = props.onDragStartOverride;
         record.allTags = props.allTags;
         record.imageProxy = props.imageProxy;
@@ -247,7 +250,7 @@ export class LinksListView extends VanillaView<LinksListProps> {
         record.onEdit = props.onEdit;
         record.onDelete = props.onDelete;
         record.onDoubleClick = props.onDoubleClick;
-        record.onContextMenu = props.onContextMenu;
+        record.onContextMenu = isParent ? undefined : props.onContextMenu;
         record.onToggleTag = props.onToggleTag;
         record.onDragEnter = props.onItemDragEnter;
         record.onDragOver = props.onItemDragOver;
@@ -256,7 +259,7 @@ export class LinksListView extends VanillaView<LinksListProps> {
 
         record.rowWrapper.style.opacity = "";
 
-        record.rowView.root.style.fontWeight = link.isDirectory ? "500" : "";
+        record.rowView.root.style.fontWeight = pointsToFolder(link) ? "500" : "";
         record.rowView.update({
             name: "link-row",
             variant: "browse",
@@ -278,8 +281,8 @@ export class LinksListView extends VanillaView<LinksListProps> {
                 createIconElement(record.additionalIcon, { width: 16, height: 16 }),
             );
         }
-        this.syncActionButton(record, "edit", !!record.onEdit);
-        this.syncActionButton(record, "delete", !!record.onDelete);
+        this.syncActionButton(record, "edit", !!record.onEdit && !isParent);
+        this.syncActionButton(record, "delete", !!record.onDelete && !isParent);
         record.tooltip.update({
             content: this.tooltipContent(link, record),
             delayShow: 1200,
@@ -378,8 +381,8 @@ export class LinksListView extends VanillaView<LinksListProps> {
             )) return;
             if (!event.dataTransfer) return;
             setTraitDragData(event.dataTransfer, TraitTypeId.ILink, {
-                items: [current.link],
-                sourceId: current.dragSourceId,
+                items: [linkAsItem(current.link)],
+                sourceId: typeof current.dragSourceId === "function" ? current.dragSourceId() : current.dragSourceId,
             });
             current.isDragging = true;
             current.rowWrapper.style.opacity = "0.4";

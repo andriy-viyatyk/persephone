@@ -9,7 +9,7 @@ import {
     type SchemeHooks,
     type SchemeLinkBinding,
 } from "../../content/scheme-registry";
-import { capabilities } from "../capabilities/CapabilitiesClient";
+import { capabilityIndex } from "../capabilities/capability-index";
 
 /** The part of a board source this collaborator needs. */
 export interface BoardLinkHandlerSource {
@@ -41,7 +41,7 @@ function createLinkHandlerHooks(boardRoot: string): SchemeHooks {
             const scheme = schemeOf(url) ?? "";
             const claim = boardLinkHandlerClaim(scheme);
             const provider = claim && BoardRoot.tryFrom(claim.owner)?.equals(boardRoot)
-                ? capabilities.boardOpenProvider(boardRoot, claim.binding.capability, claim.binding.version)
+                ? capabilityIndex.boardOpenProvider(boardRoot, claim.binding.capability, claim.binding.version)
                 : undefined;
             if (!claim || !provider) {
                 data.action = { kind: "notice", message: t("api.boardLinkHandlerUnavailable", { scheme }), level: "warning" };

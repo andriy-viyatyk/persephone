@@ -33,7 +33,7 @@ export async function createBoardShortcutCore(
     const manifest = await readBoardManifest(root);
     if (manifest) await ensureBoardDisplayText(root, manifest);
     const fallback = manifest?.name?.trim() || fpBasename(root);
-    const displayName = boardDisplayText(root, manifest, boardMetadataKeys.name, fallback);
+    const displayName = boardDisplayText(root, boardMetadataKeys.name, fallback);
     const fileName = safeShortcutName(displayName) || safeShortcutName(fpBasename(root)) || "Board";
     const shortcutOptions = options?.linkPath !== undefined
         ? undefined

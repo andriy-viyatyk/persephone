@@ -69,7 +69,10 @@ export interface IPageCollection {
     /** Show the Open File dialog and open the selected file. */
     openFileWithDialog(): Promise<void>;
 
-    /** Navigate an existing page to a different file. */
+    /**
+     * Navigate an existing page to a different file. Resolves `false` when the page does not exist, the user
+     * cancels, the page is closed, or a newer navigation of the page replaced this one.
+     */
     navigatePageTo(pageId: string, newFilePath: string, options?: {
         revealLine?: number;
         highlightText?: string;

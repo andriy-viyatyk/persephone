@@ -9,6 +9,7 @@ import type { MenuItem } from "../../uikit/Menu";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { GitTreeEditorModel } from "./GitTreeEditorModel";
+import { createGitReadErrorLine } from "../../components/git-tree/git-read-error-line";
 import { t } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
@@ -39,6 +40,7 @@ export class GitRefsView extends VanillaView<GitRefsViewProps> {
     private currentBranch: string | undefined;
     private activeIndex: number | null = null;
     private items: GitRefNode[] = [];
+    private readonly errorLine = createGitReadErrorLine("git-refs-error");
     private lastProjection: {
         refs: GitBranchesState["refs"];
         alphabetical: boolean;
@@ -74,7 +76,7 @@ export class GitRefsView extends VanillaView<GitRefsViewProps> {
             height: 0,
             overflow: "hidden",
         });
-        this.root.append(this.unavailableHost, this.treeHost);
+        this.root.append(this.errorLine.element, this.unavailableHost, this.treeHost);
 
         this.items = this.buildTreeItems();
         this.tree = this.child(new TreeView<GitRefNode>(this.treeProps()));
@@ -82,8 +84,9 @@ export class GitRefsView extends VanillaView<GitRefsViewProps> {
         this.tree.mount();
         this.bind(
             this.model.branches.state,
-            (state) => ({ refs: state.refs, gitOk: state.gitOk }),
+            (state) => ({ refs: state.refs, gitOk: state.gitOk, error: state.error }),
             (state) => {
+                this.errorLine.set(state.error);
                 this.refs = state.refs;
                 this.gitOk = state.gitOk;
                 this.currentBranch = state.refs.current;

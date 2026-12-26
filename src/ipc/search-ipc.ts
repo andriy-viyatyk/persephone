@@ -6,7 +6,7 @@
  * from the standard request/response Endpoint pattern because search produces multiple
  * response messages per request.
  *
- * The walk itself runs in a worker thread (`main/search-worker.ts`), so results are
+ * The walk itself runs in a worker thread (`main/processes/search-worker.ts`), so results are
  * coalesced into batches rather than sent per file — see `searchFlushIntervalMs`.
  */
 
@@ -77,6 +77,8 @@ export interface SearchComplete {
     filesSearched: number;
     /** True when the walk stopped early at `maxSearchResults`. */
     truncated: boolean;
+    /** Files and folders that could not be read. */
+    unreadableCount: number;
 }
 
 // Main → Renderer (on error)
@@ -103,8 +105,9 @@ export const defaultSearchableExtensions = [
 ];
 
 // Default exclude patterns — seeds the `search-exclude` setting, which the renderer sends
-// as `excludePatterns` on every request. A plain name excludes any folder with that name;
-// a glob (containing / * ?) is matched against the path relative to the search root.
+// as `excludePatterns` on every request. A plain name (a trailing slash is allowed) excludes folders with
+// exactly that name, without regard to case on Windows, and no files; a glob (containing / * ?) is matched
+// against the path relative to the search root.
 export const defaultExcludePatterns = ["node_modules", ".git"];
 
 // Default max file size (1 MB)

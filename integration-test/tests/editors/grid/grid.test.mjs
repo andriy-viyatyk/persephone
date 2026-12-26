@@ -64,4 +64,26 @@ export default [
         await ctx.waitFor((activeContext) => activeContext.app.pages[p.id].editor.visibleRowCount, n => n === 3);
         await close(ctx, p.id);
     }),
+    test('A column header can be dragged to another place', async ctx => {
+        const p = await grid(ctx, 'pilot.json', json, 'grid-json');
+        const { screen } = ctx.app.window;
+        const header = key => `[data-type="header-cell"][data-column-key="${key}"]`;
+        await screen.waitFor({ selector: header('name') });
+        // Real mouse input in the app window cannot finish a native drag. The runner stops it with this
+        // error, and only when the press really started one.
+        const stopped = await screen.drag(header('name'), header('city')).then(() => 'no drag started', error => error.message);
+        ctx.expect(stopped).toContain('the source element is draggable');
+        // The rest of the same drag, as events.
+        await screen.evaluate(`(() => {
+            const dataTransfer = new DataTransfer();
+            const send = (type, selector) => document.querySelector(selector)
+                .dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+            send('dragstart', ${JSON.stringify(header('name'))});
+            send('dragover', ${JSON.stringify(header('city'))});
+            send('drop', ${JSON.stringify(header('city'))});
+            send('dragend', ${JSON.stringify(header('city'))});
+        })()`);
+        await ctx.waitFor(c => c.app.pages[p.id].editor.columns, columns => columns.map(c => c.key).join() === 'city,name');
+        await close(ctx, p.id);
+    }),
 ];

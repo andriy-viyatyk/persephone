@@ -1,8 +1,10 @@
+import { syncHandle } from "../../../shared/node/durable-file";
 import type { IProvider, IProviderDescriptor, IProviderStat, IProviderWrite } from "../../api/types/io.provider";
 import type { PathWatchBatch } from "../../../ipc/api-types";
 import { subscribe } from "../../api/path-watch";
-import { fpBasename, isArchivePath, isAsarPath } from "../../core/utils/file-path";
+import { fpBasename, fpRoot, isArchivePath, isAsarPath } from "../../core/utils/file-path";
 import { createFileWriteSession } from "./file-write-session";
+import { SourceUnavailableError } from "../source-errors";
 
 const nodefs = require("fs");
 
@@ -38,7 +40,14 @@ export class FileProvider implements IProvider {
     }
 
     async writeBinary(data: Buffer): Promise<void> {
-        await nodefs.promises.writeFile(this.filePath, data);
+        const handle = await nodefs.promises.open(this.filePath, "w");
+        try {
+            await handle.writeFile(data);
+            // The draft is deleted after this write. Throws when the data is not stored (full disk, I/O error).
+            await syncHandle(handle);
+        } finally {
+            await handle.close();
+        }
     }
 
     async beginWrite(options?: { signal?: AbortSignal }): Promise<IProviderWrite> {
@@ -57,7 +66,18 @@ export class FileProvider implements IProvider {
                 mtime: new Date(stats.mtime).toISOString(),
                 exists: true,
             };
-        } catch {
+        } catch (error) {
+            // Only "not there" means missing: a locked or denied file cannot be judged.
+            const code = (error as NodeJS.ErrnoException).code;
+            if (code !== "ENOENT" && code !== "ENOTDIR") throw error;
+            const root = fpRoot(this.filePath);
+            if (root) {
+                try {
+                    await nodefs.promises.stat(root);
+                } catch {
+                    throw new SourceUnavailableError(`The drive or share ${root} is not available`);
+                }
+            }
             return { exists: false };
         }
     }
@@ -65,17 +85,9 @@ export class FileProvider implements IProvider {
     watch(callback: (event: string, details?: { newPath: string }) => void, label = "content pipe"): () => void {
         if (isArchivePath(this.filePath) || isAsarPath(this.filePath)) return () => {};
 
-        let hasReceivedBatch = false;
         let hasDeliveredMove = false;
-        let isEnded = false;
         return subscribe(this.filePath, (batch: PathWatchBatch) => {
-            if (isEnded || hasDeliveredMove) return;
-            if (batch.ended) {
-                isEnded = true;
-                if (hasReceivedBatch) callback("change");
-                return;
-            }
-            hasReceivedBatch = true;
+            if (hasDeliveredMove || batch.ended) return;
             // One callback per batch, as the old debounced fs.watch delivered one per window.
             if (!batch.rescan && batch.changes.length === 0) return;
             // A file subscription only receives changes for its own path, and main reports the

@@ -9,15 +9,6 @@ async function openHoverPage(ctx) {
     return openBrowserPage(ctx, fixturePage(ctx, "automation", "input-hover.html"));
 }
 
-async function captureError(operation) {
-    try {
-        await operation();
-        return undefined;
-    } catch (error) {
-        return error;
-    }
-}
-
 function refForLine(snapshot, accessibleName) {
     const line = snapshot.split("\n").find((item) => item.includes(accessibleName) && item.includes("[ref="));
     const match = line?.match(/\[ref=([^\]]+)\]/);
@@ -68,8 +59,7 @@ export default [
         try {
             const editor = ctx.app.pages[page.id].editor;
             await editor.waitFor({ selector: ".duplicate" });
-            const error = await captureError(() => editor.click(".duplicate"));
-            ctx.expect(error?.message).toContain("Ambiguous selector");
+            await ctx.expect.rejects(() => editor.click(".duplicate"), { message: "Ambiguous selector" });
             await editor.click(".duplicate", { nth: 1 });
             ctx.expect(await editor.evaluate("() => window.results.duplicateCounts")).toEqual([0, 1]);
         } finally {
@@ -82,12 +72,9 @@ export default [
         try {
             const editor = ctx.app.pages[page.id].editor;
             await editor.waitFor({ selector: "#covered" });
-            const hiddenError = await captureError(() => editor.click("#hidden"));
-            const coveredError = await captureError(() => editor.click("#covered"));
-            const disabledError = await captureError(() => editor.click("#disabled"));
-            ctx.expect(hiddenError?.message).toContain("not visible");
-            ctx.expect(coveredError?.message).toContain("does not receive pointer events");
-            ctx.expect(disabledError?.message).toContain("disabled");
+            await ctx.expect.rejects(() => editor.click("#hidden"), { message: "not visible" });
+            await ctx.expect.rejects(() => editor.click("#covered"), { message: "does not receive pointer events" });
+            await ctx.expect.rejects(() => editor.click("#disabled"), { message: "disabled" });
             await editor.click("#covered", { force: true });
             ctx.expect(await editor.evaluate("() => window.results.coverClicks")).toBe(1);
         } finally {
@@ -122,8 +109,7 @@ export default [
             ctx.expect(await editor.evaluate("() => window.results")).toEqual(["hover", "auto"]);
 
             await editor.hover("#reset"); // move the native pointer off the row first
-            const hiddenError = await captureError(() => editor.click("#menu-auto", { hoverFirst: false, timeout: 100 }));
-            ctx.expect(hiddenError?.message).toContain("Timed out after 100 ms: Element is not visible. If it appears on hover, hover its container first with hover().");
+            await ctx.expect.rejects(() => editor.click("#menu-auto", { hoverFirst: false, timeout: 100 }), { message: "Timed out after 100 ms: Element is not visible. If it appears on hover, hover its container first with hover()." });
 
             await editor.hover("#click-row");
             await editor.snapshot({ interactive: true }); // DOM reads may acquire fresh node IDs.
@@ -272,12 +258,11 @@ export default [
         try {
             const editor = ctx.app.pages[page.id].editor;
             await editor.waitFor({ selector: "#form-first" });
-            const error = await captureError(() => editor.fillForm([
+            await ctx.expect.rejects(() => editor.fillForm([
                 { name: "First", locator: "#form-first", action: "type", value: "kept" },
                 { name: "Missing field", locator: "#not-present", action: "type", value: "ignored" },
                 { name: "Later", locator: "#form-later", action: "type", value: "not applied" },
-            ]));
-            ctx.expect(error?.message).toContain('fillForm field "Missing field"');
+            ]), { message: 'fillForm field "Missing field"' });
             ctx.expect(await editor.getValue("#form-first")).toBe("kept");
             ctx.expect(await editor.getValue("#form-later")).toBe("later seed");
         } finally {

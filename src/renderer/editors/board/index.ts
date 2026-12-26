@@ -1,9 +1,10 @@
 import { EditorId } from "../../../shared/editor-ids";
 import { TComponentState } from "../../core/state/state";
 import { decodePersephoneBoardLink } from "../../content/persephone-board-link";
-import { customEditorRegistry } from "../../api/boards/custom-editor-registry";
 import { boardRegistry } from "../../api/boards/board-registry";
+import { customEditorRegistry } from "../../api/boards/custom-editor-registry";
 import { fpBasename } from "../../core/utils/file-path";
+import { queryBoardOwnerBusy } from "../../api/boards/busy-boards";
 import {
     BoardEditorModel,
     getDefaultBoardEditorState,
@@ -151,8 +152,8 @@ export const boardModule = defineEditorModule(BoardEditorModel, {
         if (
             (descriptor.editorId === EditorId.boardView || descriptor.editorId === "draw-view") &&
             descriptor.id !== context.mainEditorId &&
-            // A move keeps hidden busy handles: they own jobs that main retains for the page.
-            !(context.purpose === "move" && descriptor.state.busy === true)
+            // A hidden handle stays while main holds its owner busy (move, window reload).
+            !(await queryBoardOwnerBusy(descriptor.id))
         ) {
             return null;
         }
@@ -174,7 +175,7 @@ export const boardModule = defineEditorModule(BoardEditorModel, {
         const editor = await createBoardEditor({ kind: "restore", descriptor });
         if (!editor) return null;
         try {
-            await editor.restore({ purpose: context.purpose });
+            await editor.restore();
             return editor;
         } catch (error) {
             await editor.dispose();
@@ -183,8 +184,9 @@ export const boardModule = defineEditorModule(BoardEditorModel, {
     },
     newEditorModel: async (filePath?: string) => {
         const link = filePath ? decodePersephoneBoardLink(filePath) : undefined;
+        const resolvedRoot = link ? await boardRegistry.resolvePersistedRoot(link.boardRoot) : undefined;
         const model = link
-            ? await createBoardEditor({ kind: "plain", boardRoot: link.boardRoot })
+            ? await createBoardEditor({ kind: "plain", boardRoot: resolvedRoot ?? link.boardRoot })
             : createPlainBoardEditor();
         return model as unknown as EditorModel;
     },

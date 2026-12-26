@@ -37,7 +37,7 @@ export class ScopedPhase {
 
     constructor(private readonly session: RunSession, private readonly spec: PhaseSpec) {
         this.timeout = session.phaseTimeout(spec.timeoutOverride);
-        this.lifetime = createTestLifetime(this.timeout, spec.lifetimeOwner);
+        this.lifetime = createTestLifetime(this.timeout, spec.lifetimeOwner, session.timeouts.request);
         this.context = createContext(session, this.lifetime, { file: spec.file, test: spec.name, profileDirectory: session.configuration.profileDirectory });
     }
 

@@ -141,5 +141,3 @@ export class LinkCategoryPanelView extends VanillaView<LinkCategoryPanelProps> {
     };
 
 }
-
-export const LinkCategoryPanel = LinkCategoryPanelView;

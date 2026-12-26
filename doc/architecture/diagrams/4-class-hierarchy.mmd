@@ -23,6 +23,8 @@ classDiagram
     class IContentHostTrait {
         <<interface>>
         +extractContentHost(): TextFileModel
+        +adoptContentHost(host)
+        +releaseContentHost()
     }
 
     class TextFileModel {

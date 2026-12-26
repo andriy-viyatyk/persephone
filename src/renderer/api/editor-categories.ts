@@ -1,5 +1,5 @@
-import { settings } from "./settings";
-import type { EditorCategory } from "./settings-schema";
+import { settings } from "./settings/settings";
+import type { EditorCategory } from "./settings/settings-schema";
 import { boardRegistry, type BoardRegistryChange } from "./boards/board-registry";
 import { BoardRoot } from "../../shared/board/board-root";
 
@@ -16,6 +16,25 @@ export class EditorCategoriesModel {
     }
 
     categories(): EditorCategory[] {
+        return this.storedCategories().map((category) => {
+            const seen = new Set<string>();
+            const items = category.items.map((stored) => {
+                const ref = this.decodeRef(stored);
+                if (ref.kind !== "board") return stored;
+                const replacement = boardRegistry.replacementRoot(ref.root);
+                return replacement ? this.encodeRef({ kind: "board", root: replacement }) : stored;
+            }).filter((stored) => {
+                const ref = this.decodeRef(stored);
+                const key = ref.kind === "board" ? `board:${BoardRoot.tryFrom(ref.root)?.key ?? ref.root}` : stored;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+            return { ...category, items };
+        });
+    }
+
+    private storedCategories(): EditorCategory[] {
         return settings.get("editor-categories").map((category) => ({ ...category, items: [...category.items] }));
     }
 
@@ -24,7 +43,8 @@ export class EditorCategoriesModel {
     }
 
     categoryOf(ref: CategoryRef): EditorCategory | undefined {
-        const encoded = this.encodeRef(ref);
+        const replacement = ref.kind === "board" ? boardRegistry.replacementRoot(ref.root) : undefined;
+        const encoded = this.encodeRef(replacement ? { kind: "board", root: replacement } : ref);
         return this.categories().find((category) => category.items.includes(encoded));
     }
 
@@ -48,24 +68,24 @@ export class EditorCategoriesModel {
 
     create(name = ""): EditorCategory {
         const category: EditorCategory = { id: crypto.randomUUID(), name, items: [] };
-        this.save([...this.categories(), category]);
+        this.save([...this.storedCategories(), category]);
         return category;
     }
 
     rename(categoryId: string, name: string): void {
-        this.save(this.categories().map((category) =>
+        this.save(this.storedCategories().map((category) =>
             category.id === categoryId ? { ...category, name } : category,
         ));
     }
 
     remove(categoryId: string): void {
         if (categoryId === TOP_CATEGORY_ID) return;
-        this.save(this.categories().filter((category) => category.id !== categoryId));
+        this.save(this.storedCategories().filter((category) => category.id !== categoryId));
     }
 
     move(categoryId: string, targetIndex: number): void {
         if (categoryId === TOP_CATEGORY_ID) return;
-        const categories = this.categories();
+        const categories = this.storedCategories();
         const from = categories.findIndex((category) => category.id === categoryId);
         if (from <= 0) return;
         const [category] = categories.splice(from, 1);
@@ -77,7 +97,7 @@ export class EditorCategoriesModel {
 
     assign(ref: CategoryRef, categoryId: string, index?: number): void {
         const encoded = this.encodeRef(ref);
-        const categories = this.categories().map((category) => ({
+        const categories = this.storedCategories().map((category) => ({
             ...category,
             items: category.items.filter((item) => item !== encoded),
         }));
@@ -90,7 +110,7 @@ export class EditorCategoriesModel {
 
     unassign(ref: CategoryRef): void {
         const encoded = this.encodeRef(ref);
-        this.save(this.categories().map((category) => ({
+        this.save(this.storedCategories().map((category) => ({
             ...category,
             items: category.items.filter((item) => item !== encoded),
         })));
@@ -103,7 +123,7 @@ export class EditorCategoriesModel {
             const ref = this.decodeRef(stored);
             return ref.kind === "board" && BoardRoot.tryFrom(ref.root)?.key === oldKey;
         };
-        const categories = this.categories();
+        const categories = this.storedCategories();
         if (!categories.some((category) => category.items.some(isOld))) return;
         const newStored = this.encodeRef({ kind: "board", root: newRoot });
         for (const category of categories) {
@@ -123,7 +143,7 @@ export class EditorCategoriesModel {
 
     private prune(removed: BoardRegistryChange["removedHere"]): void {
         const keys = new Set(removed.map((entry) => entry.key));
-        const categories = this.categories();
+        const categories = this.storedCategories();
         let changed = false;
         for (const category of categories) {
             const kept = category.items.filter((stored) => {

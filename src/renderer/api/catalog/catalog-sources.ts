@@ -1,10 +1,10 @@
 import { api } from "../../../ipc/renderer/api";
 import rendererEvents from "../../../ipc/renderer/renderer-events";
-import type { BoardCatalogSourceEntry } from "../../../shared/board/board-checkout";
+import type { CatalogSourceEntry } from "../../../shared/catalog/catalog-source";
 import { TGlobalState } from "../../core/state/state";
 
 interface CatalogSourcesState {
-    sources: BoardCatalogSourceEntry[];
+    sources: CatalogSourceEntry[];
     revision: number;
     loaded: boolean;
 }
@@ -26,7 +26,7 @@ export class CatalogSources {
     reloadSources(): Promise<void> {
         this.start();
         const requestRevision = ++this.readRevision;
-        const operation = api.listBoardCatalogSources().then((sources) => {
+        const operation = api.listCatalogSources().then((sources) => {
             if (requestRevision !== this.readRevision) return;
             const current = this.state.get();
             if (current.loaded && JSON.stringify(current.sources) === JSON.stringify(sources)) return;
@@ -45,7 +45,7 @@ export class CatalogSources {
     private start(): void {
         if (this.started) return;
         this.started = true;
-        rendererEvents.eBoardCatalogSourcesChanged.subscribe(() => {
+        rendererEvents.eCatalogSourcesChanged.subscribe(() => {
             this.state.update((state) => {
                 state.loaded = false;
                 state.revision += 1;
@@ -54,10 +54,15 @@ export class CatalogSources {
         });
     }
 
-    getSources(): BoardCatalogSourceEntry[] { return this.state.get().sources; }
+    getSources(): CatalogSourceEntry[] { return this.state.get().sources; }
     getRevision(): number { return this.state.get().revision; }
     isLoaded(): boolean { return this.state.get().loaded; }
     subscribe(listener: () => void): () => void { return this.state.subscribe(listener); }
 }
 
 export const catalogSources = new CatalogSources();
+
+/** The repository's name, also when it is disabled; the key when it is not registered. */
+export function catalogSourceName(key: string): string {
+    return catalogSources.getSources().find((source) => source.key === key)?.displayName ?? key;
+}

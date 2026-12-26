@@ -3,13 +3,14 @@ import { TComponentState, TOneState } from "../../core/state/state";
 import { app } from "../../api/app";
 import type { ITreeProvider, ITreeProviderItem, ILink } from "../../api/types/io.tree";
 import { folderViewModeService } from "./FolderViewModeService";
+import { isSessionOnlyPage } from "../../api/pages/page-source-session";
 import {
     EditorModel as EditorModelClass,
     type EditorModelInstance,
     type EditorStateBase,
 } from "../base/EditorModel";
 import { createFolderIconElement } from "../../components/icons/icon-elements";
-import { fpBasename, fpNormalizeForCompare } from "../../core/utils/file-path";
+import { fpBasename, fpIsInside } from "../../core/utils/file-path";
 import { TREE_PROVIDER_HOST_TRAIT } from "../base/tree-provider-host";
 import type { ITreeProviderHost } from "../base/tree-provider-host";
 import { createLinkData } from "../../../shared/link-data";
@@ -21,6 +22,9 @@ import {
     encodeCategoryLink,
     type ITreeProviderLink,
 } from "../../content/tree-providers/tree-provider-link";
+import { isParentRowOf, parentRowFor } from "../../content/tree-providers/parent-row";
+import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
+import type { ComponentQueueEvent } from "../../core/state/ComponentQueue";
 
 export interface CategoryEditorModelState extends EditorStateBase {
 }
@@ -75,21 +79,13 @@ function findTreeProviderHost(
     return null;
 }
 
-function pathContainsFolder(rootPath: string, folderPath: string): boolean {
-    const normalizedRoot = fpNormalizeForCompare(rootPath);
-    const normalizedFolder = fpNormalizeForCompare(folderPath);
-    if (normalizedRoot === normalizedFolder) return true;
-    const separator = normalizedRoot.endsWith("/") ? "" : "/";
-    return normalizedFolder.startsWith(normalizedRoot + separator);
-}
-
 /** Build a filesystem Category link that preserves the page's matching tree provider. */
 export function buildFolderCategoryLink(page: IPageHost, anchorFolder: string): ITreeProviderLink {
     for (const editor of page.panelEditors) {
         const host = editor.traits.get(TREE_PROVIDER_HOST_TRAIT);
         if (!host) continue;
         const provider = host.provider;
-        if (!provider || !pathContainsFolder(provider.rootPath, anchorFolder)) continue;
+        if (!provider || !fpIsInside(provider.rootPath, anchorFolder)) continue;
         return {
             type: provider.type,
             url: provider.sourceUrl,
@@ -112,7 +108,10 @@ function copyItem(item: ILink): ILink {
     };
 }
 
-export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelState> {
+/** Request to the mounted view: list the shown folder again. */
+export type CategoryViewRequest = { type: "reload" };
+
+export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelState, ComponentQueueEvent, CategoryViewRequest> {
     /** Editor identity. Matches `EditorDescriptor.editorId`. */
     readonly editorId = EditorId.categoryView;
 
@@ -176,8 +175,11 @@ export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelSta
 
     setViewMode(mode: CategoryViewMode): void {
         const categoryPath = this.categoryPath ?? "";
+        // A load that still runs must not replace the user's choice.
+        this.viewModeGeneration++;
         this.viewModeState.set(mode);
-        void folderViewModeService.setViewMode(categoryPath, mode);
+        // A category name of a session-only page comes from private content; it is not saved.
+        if (!isSessionOnlyPage(this.page)) void folderViewModeService.setViewMode(categoryPath, mode);
     }
 
     private syncViewModeLoad(): void {
@@ -201,7 +203,8 @@ export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelSta
         const categoryPath = this.categoryPath;
         if (!provider || categoryPath === undefined) return undefined;
         const items = await provider.list(categoryPath);
-        return items.slice(0, 200).map(copyItem);
+        const parent = parentRowFor(provider, categoryPath);
+        return (parent ? [parent, ...items] : items).slice(0, 200).map(copyItem);
     }
 
     selectItem(item: ITreeProviderItem): void {
@@ -214,8 +217,14 @@ export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelSta
         const page = this.page;
         const provider = host?.host.provider;
         if (!page || !host || !provider) throw new Error("Folder View action unavailable: no provider host is attached.");
-        host.host.selectionState.update((state) => { state.selectedHref = item.href; });
-        const url = provider.getNavigationUrl(item) ?? item.href;
+        const up = isParentRowOf(provider, this.categoryPath ?? provider.rootPath, item);
+        // A board/archive parent path is not an item href, so only the local tree selects it.
+        if (!up || treeActionPolicy(provider).localFilesystem) {
+            host.host.selectionState.update((state) => { state.selectedHref = item.href; });
+        }
+        const url = up
+            ? encodeCategoryLink({ type: provider.type, url: provider.sourceUrl, category: item.href })
+            : provider.getNavigationUrl(item) ?? item.href;
         await app.events.openRawLink.sendAsync(createLinkData(url, {
             pageId: this.id,
             sourceId: host.editor.id,
@@ -243,7 +252,8 @@ export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelSta
         if (!this.page || !this.providerHost?.host.provider) {
             throw new Error("Folder View action unavailable: no provider host is attached.");
         }
-        await this.listItems();
+        // No mounted view: nothing is stale, a view loads when it mounts.
+        if (this.queue.hasRequestHandler) await this.queue.execute({ type: "reload" });
     }
 
     /** Decoded link metadata. Null if filePath is not a valid tree-category:// link. */

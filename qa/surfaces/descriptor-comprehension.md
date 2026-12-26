@@ -14,8 +14,8 @@ The gate in [gate.md](gate.md) runs separately and is not repeated here.
   turns out to be wrong is recorded in the run log, not fixed here.
 - **Read-only.** The runner reads properties and calls `$help`, `$describe` and `helpSearch` only. It never
   calls a method that changes state. Every answer describes the calls the agent *would* make.
-- **Source of truth.** Every key fact below is quoted from the baseline dump
-  `doc/tasks/US-2281-descriptor-baseline/baseline.txt` (kind, and whether the fact sits in a member line, a
+- **Source of truth.** Every key fact below is quoted from the 2026-12-06 baseline dump of
+  `qa/tools/descriptor-report.mjs`, deleted since; run the tool for a new one (kind, and whether the fact sits in a member line, a
   body, the root overview or the entry text). After trimming, diff the named kind's old and new text to find
   out why a question got worse.
 - **Scoring is Claude's.** Score each answer against its key: **C** correct, **P** partial, **W** wrong.

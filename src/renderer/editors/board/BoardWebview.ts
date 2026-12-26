@@ -1,7 +1,7 @@
 import color from "../../theme/color";
 import { pages } from "../../api/pages";
 import { CapabilityError } from "../../api/capability-error";
-import { isFocusInSidebar } from "../../core/utils/focus-utils";
+import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Panel/Panel.css";
@@ -12,6 +12,7 @@ import { BoardFrameSession } from "./frame/BoardFrameSession";
 import { BoardFrameEndpoint } from "./frame/BoardFrameEndpoint";
 import { BoardFrameComposition } from "./frame/board-frame-composition";
 import { RETIRE_MESSAGES } from "./frame/board-frame-retire-messages";
+import { reportBoardStartFailure } from "./report-board-start-failure";
 
 export interface BoardWebviewProps {
     model: BoardEditorModel;
@@ -50,7 +51,7 @@ export class BoardWebview extends VanillaView<BoardWebviewProps> {
         });
         const endpoint = new BoardFrameEndpoint(this.session, {
             retireError: (method, reason) => {
-                if (method === "save") return new Error(RETIRE_MESSAGES[reason].save);
+                if (method === "save" || method === "content.flush") return new Error(RETIRE_MESSAGES[reason].save);
                 if (method === "aiVision.request") return new Error(RETIRE_MESSAGES[reason].aiVision);
                 const [code, text] = RETIRE_MESSAGES[reason].capability;
                 return new CapabilityError(code, text);
@@ -61,7 +62,9 @@ export class BoardWebview extends VanillaView<BoardWebviewProps> {
             focusFrame: () => this.focusFrame(), getPageVisibility: () => this.getPageVisibility(),
         });
         ensureBoardThemeSubscription();
-        void this.composition.start();
+        void this.composition.start().catch((error: unknown) => {
+            if (this.session?.isAlive) reportBoardStartFailure(this.props.model, this.props.boardRoot, error);
+        });
     }
 
     protected onDispose(): void {
@@ -84,7 +87,7 @@ export class BoardWebview extends VanillaView<BoardWebviewProps> {
     }
 
     private focusFrame(): void {
-        if (!isFocusInSidebar()) this.session?.frame?.contentWindow?.focus();
+        if (!isPageAutoFocusBlocked()) this.session?.frame?.contentWindow?.focus();
     }
 
     public sendToolbarControl(event: ToolbarAction): void {

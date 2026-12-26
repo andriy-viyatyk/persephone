@@ -442,7 +442,7 @@ class CustomEditorRegistry extends TModel<CustomEditorRegistryState> {
         await boardRegistry.load();
         const bundledManifests = new Map(boardRegistry.bundled().map((board) => [BoardRoot.from(board.root).key, board.manifest]));
         const installedBoards = boardInstallRegistry.listInstalled()
-            .filter((installed) => !boardRegistry.isTrusted(installed.root));
+            .filter((installed) => !boardRegistry.isTrusted(installed.root) && !boardRegistry.isSuppressed(installed.root));
         const makeSource = (root: string, manifest: NormalizedBoardManifest | null, origin: BoardRefreshSource["origin"]): BoardRefreshSource => {
             const boardName = manifest?.name?.trim() || fpBasename(root);
             const settingsNamespace = stableBoardIdentity(manifest);

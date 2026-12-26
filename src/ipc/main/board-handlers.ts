@@ -8,31 +8,34 @@ import type {
     PublishedBoardVersions,
 } from "../api-param-types";
 import type { BoardHostText, BoardI18nContext, BoardThemePalette } from "../board-bridge/boot";
-import type { BoardSnapshot } from "../board-snapshot-channels";
+import type { BoardFileAccessGrants, BoardSnapshot } from "../board-snapshot-channels";
 import { errMessage } from "../../shared/utils";
 import { boardHostService } from "../../main/board-host/BoardHostService";
-import * as boardLog from "../../main/board-log";
-import { getBoardStorageKey } from "../../main/board-storage";
-import { publishedBoardsService } from "../../main/published-boards-service";
-import { boardDownloadService } from "../../main/board-download-service";
-import { boardTrustService } from "../../main/board-trust-service";
-import { boardSnapshotBroadcaster } from "../../main/board-snapshot-broadcaster";
-import { moduleServiceSupervisor } from "../../main/module-service-supervisor";
-import { clearHtmlPreview, setHtmlPreview } from "../../main/html-preview-protocol";
-import { boardFileAccess } from "../../main/board-file-access";
-import { getMcpUrl } from "../../main/mcp-http-server";
-import { bindSessionSourceToBoard } from "../../main/session-src-protocol";
+import * as boardLog from "../../main/board/board-log";
+import { getBoardStorageKey } from "../../main/board/board-storage";
+import { publishedBoardsService } from "../../main/board/published-boards-service";
+import { boardDownloadService } from "../../main/board/board-download-service";
+import { boardTrustService } from "../../main/board/board-trust-service";
+import { boardSnapshotBroadcaster } from "../../main/board/board-snapshot-broadcaster";
+import { moduleServiceSupervisor } from "../../main/module-service/module-service-supervisor";
+import { clearHtmlPreview, setHtmlPreview } from "../../main/app/html-preview-protocol";
+import { boardFileAccess } from "../../main/board/board-file-access";
+import { getMcpUrl } from "../../main/mcp/mcp-http-server";
+import { bindSessionSourceToBoard } from "../../main/network/session-src-protocol";
 import type { NormalizedBoardPermissions } from "../../shared/board/board-permissions";
 import type { BoardServiceUseDeclaration } from "../../shared/board/board-service-declarations";
 import type { BoardServiceProvider } from "../board-bridge/port-protocol";
 import { bindDomain } from "./endpoint-registry";
 import { boardCheckoutService } from "../../main/board-catalog/board-checkout";
-import { boardCatalogService } from "../../main/board-catalog/catalog-service";
+import { boardCatalogResults } from "../../main/board-catalog/board-catalog-results";
+import { catalogSourceService } from "../../main/catalog/catalog-source-service";
 import { boardPublishService } from "../../main/board-catalog/board-publish";
 import { boardReleaseService } from "../../main/board-catalog/board-release";
 import { onDemandCatalogService } from "../../main/catalog/on-demand-catalog-service";
+import { catalogOperations } from "../../main/catalog/catalog-operations";
 import { catalogInstallService } from "../../main/catalog/catalog-install-service";
 import { catalogPublishKindService } from "../../main/catalog/catalog-publish-kind-service";
+import { onDemandCatalogKinds } from "../../shared/catalog/catalog-kinds";
 
 export function initBoardHandlers(): void {
     bindDomain<BoardsApi>({
@@ -59,8 +62,8 @@ export function initBoardHandlers(): void {
         getBoardStorageKey: async (_event, boardRoot: string): Promise<string> => {
             return getBoardStorageKey(boardRoot);
         },
-        unregisterBoard: async (_event, host: string): Promise<void> => {
-            boardHostService.unregisterBoard(host);
+        unregisterBoard: async (event, host: string): Promise<void> => {
+            boardHostService.unregisterBoard(event.sender.id, host);
         },
         updateBoardTheme: async (_event, theme: BoardThemePalette): Promise<void> => {
             boardHostService.setTheme(theme);
@@ -88,6 +91,9 @@ export function initBoardHandlers(): void {
         },
         setBoardBusy: async (event, ownerId: BoardOwnerId, busy: boolean): Promise<void> => {
             boardHostService.setBoardBusy(event.sender.id, ownerId, busy);
+        },
+        isBoardOwnerBusy: async (_event, ownerId: BoardOwnerId): Promise<boolean> => {
+            return boardHostService.isBoardOwnerBusy(ownerId);
         },
         setBoardCallTimeout: async (_event, timeoutMs: number): Promise<void> => {
             boardHostService.setBoardCallTimeout(timeoutMs);
@@ -144,13 +150,18 @@ export function initBoardHandlers(): void {
             trusted: boolean,
             expectedPermissions?: NormalizedBoardPermissions,
             expectedUses?: BoardServiceUseDeclaration[],
+            acceptedFileAccess?: BoardFileAccessGrants,
         ): Promise<string[]> => {
             return boardTrustService.setTrust(
                 boardRoot,
                 trusted,
                 expectedPermissions,
                 expectedUses,
+                acceptedFileAccess,
             );
+        },
+        moveBoardTrust: async (_event, fromRoot: string, toRoot: string): Promise<string[]> => {
+            return boardTrustService.moveTrust(fromRoot, toRoot);
         },
         getBoardSnapshot: async (): Promise<BoardSnapshot> => {
             // refresh() re-reads manifests (agents edit them on disk) and republishes;
@@ -207,6 +218,9 @@ export function initBoardHandlers(): void {
                 intent,
             );
         },
+        boardMayContact: async (_event, boardRoot: string, spelling: string, hostedPath?: string): Promise<boolean> => {
+            return boardFileAccess.mayContact(boardRoot, spelling, "location", hostedPath);
+        },
         bindBoardSessionSource: async (_event, handle: string, boardRoot: string): Promise<string> => {
             const grant = await boardTrustService.getGrant(boardRoot);
             if (!grant) throw new Error("This board is not trusted.");
@@ -221,8 +235,12 @@ export function initBoardHandlers(): void {
         setDisabledBundledBoards: async (_event, ids: string[]): Promise<void> => {
             await boardTrustService.setDisabledBundledBoards(ids);
         },
-        installGitBoard: async (_event, request) => boardCheckoutService.install(request),
-        switchGitBoard: async (_event, request) => boardCheckoutService.switch(request),
+        installGitBoard: async (event, request) => catalogOperations.run(event.sender, request.operationId,
+            (operation) => boardCheckoutService.install(request, operation)),
+        findUnrecordedGitBoard: async (_event, request) => boardCheckoutService.findUnrecordedInstall(request),
+        switchGitBoard: async (event, request) => catalogOperations.run(event.sender, request.operationId,
+            (operation) => boardCheckoutService.switch(request, operation)),
+        cancelCatalogOperation: async (event, operationId) => catalogOperations.cancel(event.sender, operationId),
         getGitBoardStatus: async (_event, request) => boardCheckoutService.status(request),
         discardGitBoardChanges: async (_event, request) => boardCheckoutService.discard(request),
         adoptGitBoard: async (_event, request) => boardCheckoutService.adopt(request),
@@ -230,29 +248,36 @@ export function initBoardHandlers(): void {
         listGitBoardReleases: async (_event, sourceKey, boardId) => boardCheckoutService.listReleases(sourceKey, boardId),
         listGitBoardCommits: async (_event, request) => boardCheckoutService.listCommits(request),
         listGitBoardBranches: async (_event, request) => boardCheckoutService.listBranches(request),
-        getBoardCatalogLastResult: async (_event, sourceKey) => boardCatalogService.getLastResult(sourceKey),
-        refreshBoardCatalog: async (_event, sourceKey) => boardCatalogService.refresh(sourceKey),
+        getBoardCatalogLastResult: async (_event, sourceKey) => boardCatalogResults.getLastResult(sourceKey),
+        refreshBoardCatalog: async (_event, sourceKey) => boardCatalogResults.refresh(sourceKey),
         loadOnDemandCatalog: async (_event, kind) => {
-            if (kind !== "toolset" && kind !== "siteExtension") throw new TypeError("Invalid on-demand catalog kind.");
+            if (!Object.hasOwn(onDemandCatalogKinds, kind)) throw new TypeError("Invalid on-demand catalog kind.");
             return onDemandCatalogService.load(kind);
         },
-        installCatalogItem: async (_event, request) => catalogInstallService.install(request),
+        loadOnDemandCatalogSource: async (_event, kind, sourceKey) => onDemandCatalogService.loadSource(kind, sourceKey),
+        listCatalogInstalls: async () => catalogInstallService.list(),
+        installCatalogItem: async (event, request) => catalogOperations.run(event.sender, request.operationId,
+            (operation) => catalogInstallService.install(request, operation)),
         getCatalogItemStatus: async (_event, request) => catalogInstallService.status(request),
-        switchCatalogItem: async (_event, request) => catalogInstallService.switch(request),
-        dropCatalogItemIndex: async (_event, request) => catalogInstallService.drop(request),
-        listBoardCatalogSources: async () => boardCatalogService.listBoardCatalogSources(),
-        addBoardCatalogSource: async (_event, input) => boardCatalogService.addSource(input),
-        setBoardCatalogSourceEnabled: async (_event, key, enabled) => boardCatalogService.setSourceEnabled(key, enabled),
-        moveBoardCatalogSource: async (_event, key, direction) => boardCatalogService.moveSource(key, direction),
-        removeBoardCatalogSource: async (_event, key) => boardCatalogService.removeSource(key),
+        updateCatalogItem: async (event, request) => catalogOperations.run(event.sender, request.operationId,
+            (operation) => catalogInstallService.update(request, operation)),
+        revertCatalogItem: async (_event, request) => catalogInstallService.revert(request),
+        uninstallCatalogItem: async (_event, request) => catalogInstallService.uninstall(request),
+        detachCatalogItems: async (_event, request) => catalogInstallService.detach(request),
+        listCatalogSources: async () => catalogSourceService.listSourceEntries(),
+        addCatalogSource: async (_event, input) => catalogSourceService.addSource(input),
+        setCatalogSourceEnabled: async (_event, key, enabled) => catalogSourceService.setSourceEnabled(key, enabled),
+        moveCatalogSource: async (_event, key, direction) => catalogSourceService.moveSource(key, direction),
+        removeCatalogSource: async (_event, key) => catalogSourceService.removeSource(key),
         listBoardPublishFiles: async (_event, request) => boardPublishService.listPublishFiles(request),
         publishGitBoard: async (_event, request) => boardPublishService.publish(request),
         setGitIdentity: async (_event, request) => boardPublishService.setGitIdentity(request),
-        listBoardPushFiles: async (_event, request) => boardReleaseService.listBoardPushFiles(request),
+        reviewBoardPush: async (_event, request) => boardReleaseService.reviewBoardPush(request),
         pushGitBoard: async (_event, request) => boardReleaseService.push(request),
         releaseGitBoard: async (_event, request) => boardReleaseService.release(request),
         listCatalogPublishFiles: async (_event, request) => catalogPublishKindService.listFiles(request),
         publishCatalogItem: async (_event, request) => catalogPublishKindService.publish(request),
+        reviewCatalogRelease: async (_event, request) => catalogPublishKindService.reviewRelease(request),
         releaseCatalogItem: async (_event, request) => catalogPublishKindService.release(request),
     });
 }

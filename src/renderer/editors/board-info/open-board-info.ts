@@ -1,6 +1,7 @@
 import { TComponentState } from "../../core/state/state";
 import { CONTENT_HOST_TRAIT } from "../base/editor-traits";
 import type { EditorModelInstance as EditorModel } from "../base/EditorModel";
+import { transferHostInto } from "../base/host-transfer";
 import type { PageModel } from "../../api/pages/PageModel";
 import { BoardInfoEditorModel, getDefaultBoardInfoEditorState } from "./BoardInfoEditorModel";
 
@@ -33,22 +34,20 @@ export async function transitionPageToBoardInfo(
 ): Promise<void> {
     const old = page.mainEditor;
     const hostTrait = old?.traits.get(CONTENT_HOST_TRAIT);
-    if (old && !hostTrait && !(await old.confirmRelease())) return; // simple/board-view veto
+    if (old && !hostTrait && !(await page.leave.ask(old))) return; // simple/board-view veto
     const model = new BoardInfoEditorModel(
         new TComponentState({
             ...getDefaultBoardInfoEditorState(),
             ...opts,
         }),
     );
-    if (old) model.switchFrom(old);
-    if (opts.boardRoot !== undefined || opts.title !== undefined) {
+    await transferHostInto(page, old, model as unknown as EditorModel, () => {
+        if (opts.boardRoot === undefined && opts.title === undefined) return;
         model.state.update((state) => {
             if (opts.boardRoot !== undefined) state.boardRoot = opts.boardRoot;
             if (opts.title !== undefined) state.title = opts.title;
         });
-    }
-    await model.restore();
-    await page.setMainEditor(model as unknown as EditorModel);
+    });
 }
 
 /**
@@ -71,6 +70,6 @@ export async function openBoardInfoPage(
         new TComponentState({ ...getDefaultBoardInfoEditorState(), ...opts }),
     );
     await model.restore();
-    const page = app.pages.lifecycle.addPage(model as unknown as EditorModel);
+    const page = app.pages.lifecycle.addPage(model as unknown as EditorModel, undefined, undefined, { sourceSession: false });
     return { pageId: page.id, onInstalled: (listener) => model.installed.subscribe(listener) };
 }

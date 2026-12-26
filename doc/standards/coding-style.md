@@ -39,6 +39,11 @@ For centrally owned application shortcuts, define the shared descriptor in
 `src/shared/keymap.ts`. Match events and render shortcut labels from that descriptor so the key,
 required modifiers, and displayed primary modifier stay aligned across platforms.
 
+A letter shortcut is a descriptor in `letterShortcuts` (`src/shared/shortcut-keys.ts`), matched with
+`isShortcutKey`, `isCtrlShortcut` / `isPlainCtrlShortcut` or `matchesShortcut`, never by comparing `event.key`:
+a non-Latin layout types another letter. In the helpers the typed Latin letter decides, and the physical key counts only when the layout types no Latin letter. Refuse Alt
+(AltGr types letters and can arrive as Ctrl+Alt); `isShortcutKey` checks no modifiers, so the call site does.
+
 ### Use TypeScript for All New Code
 
 ```typescript
@@ -101,7 +106,7 @@ content.
 
 Renderer components and editor chrome use native `VanillaView` classes and DOM events. Keep
 framework-specific rendering out of the renderer; use the model/view lifecycle and native slots
-described in [model-view-pattern.md](model-view-pattern.md).
+described in [model-view-pattern.md](model-view-pattern.md) and [vanilla-views.md](vanilla-views.md).
 
 ### Native root props
 
@@ -122,58 +127,39 @@ separate handwritten rest-prop blacklist. `dom-props.ts` also provides `setOrRem
 `toggleAttr`, and `cssLength` for shared DOM attribute and CSS-length operations. These helpers are
 in `uikit/shared/` and should be imported directly by path.
 
-### Hooks at Top Level
+### Callbacks on an update path
 
-```typescript
-function MyComponent() {
-  // Hooks first
-  const [value, setValue] = useState('');
-  const data = model.state.get().data;
+A callback that crosses a props or update boundary is a bound field, created once. See
+[Stable callbacks are fields](vanilla-views.md#stable-callbacks-are-fields).
 
-  // Then derived values
-  const isValid = value.length > 0;
+## Styling with static CSS
 
-  // Then callbacks
-  const handleSubmit = () => {
-    // ...
-  };
+Renderer styling is co-located static CSS. Do not add runtime-generated styles. Application code
+outside `src/renderer/uikit/` and `src/renderer/ui/` (editors, `components/` folders, feature code)
+**must not** pass `style=` or `className=` to UIKit components: compose UIKit primitives by props.
+The full set of UIKit authoring rules (data-attribute state model, controlled-component contract,
+trait-based data binding, naming) is in [`src/renderer/uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md);
+that file is the canonical authoring reference, and this section is the project-wide rule.
 
-  // Then render
-  return <div>...</div>;
-}
-```
+When an editor owns presentation for generated content or a third-party/native host, keep that CSS in
+a stylesheet beside the editor and scope it below a semantic editor root (for example,
+`MarkdownBlock.css` or `BrowserView.css`). Such styles are an editor boundary, not a new UIKit
+primitive or a generic styling escape hatch. Prefer existing UIKit layout and control props for the
+surrounding chrome.
 
-### Avoid Inline Functions in Render (for frequently re-rendered components)
+Inline styles are appropriate for measured layout, image dimensions, and third-party or native hosts.
+Static component presentation belongs in a co-located stylesheet and must preserve selector
+specificity, `data-*` state behavior, direct-child SVG sizing, keyframes, theme-token resolution, and
+computed-style precedence. `theme/root.css` owns the static application geometry;
+`theme/global-styles.ts` owns the theme-dependent native stylesheet.
 
-```typescript
-// GOOD - callback defined outside render
-const handleClick = useCallback(() => {
-  doSomething();
-}, []);
+### Co-located CSS
 
-return <Button onClick={handleClick} />;
-
-// OK for simple cases or rarely re-rendered
-return <Button onClick={() => doSomething()} />;
-```
-
-## Styling with Emotion and co-located CSS
-
-> **Where Emotion is allowed:** Emotion is the styling tool for `src/renderer/uikit/` (the standalone component library) and for the chrome surfaces inside `src/renderer/ui/` (page tab strip, sidebar, navigation bar — one-of-a-kind app chrome). Application code outside those scopes — including `editors/`, `components/` (KEEP folders), and feature code — **must not** use `styled.*`, `import { css }`, or pass `style=` / `className=` to UIKit components. Compose UIKit primitives by props instead. For the full set of UIKit authoring rules (data-attribute state model, controlled-component contract, trait-based data binding, naming, etc.), see [`src/renderer/uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md) — that file is the canonical authoring reference; this section is the project-wide rule.
-
-When an editor owns presentation for generated content or a third-party/native host, keep that CSS in a stylesheet beside the editor and scope it below a semantic editor root (for example, `MarkdownBlock.css` or `BrowserView.css`). Such styles are an editor boundary, not a new UIKit primitive or a generic styling escape hatch. Prefer existing UIKit layout and control props for the surrounding chrome; reserve native `style` values for runtime geometry or integration details that cannot be expressed semantically.
-
-### Co-located CSS for converted components
-
-Emotion remains valid for existing UIKit and one-of-a-kind `ui/` chrome until an explicit
-conversion task migrates that surface. A converted component has one styling system for its DOM
-subtree: plain CSS, not a mixture of Emotion and static CSS. The stylesheet is co-located and
-imported by its owner (`Component/Component.tsx` imports `Component/Component.css`); it is plain
-Vite CSS, not a CSS module, runtime class-name generator, or second global style registry.
-
-The existing editor-local CSS files are the precedent for co-location and loading only. Their
-class-root selectors and pre-existing literal values are not the model for UIKit scoping or token
-usage. New component styles must begin at the required root selector:
+A component has one styling system for its DOM subtree: plain Vite CSS, not a CSS module, a runtime
+class-name generator, or a second global style registry. The stylesheet is co-located and imported by
+its owner (`uikit/Button/ButtonView.ts` imports `Button.css`). Editor-local stylesheets are a model
+for co-location and loading only: their class-root selectors and literal values are not the model for
+UIKit scoping or token usage. New component styles must begin at the required root selector:
 
 ```css
 @layer uikit {
@@ -187,14 +173,13 @@ usage. New component styles must begin at the required root selector:
 }
 ```
 
-Use the established `data-part` vocabulary for stable internal regions; do not rename existing
-part names, use generated Emotion classes, or rely on generic global selectors. Direct-child
-selectors are appropriate when the old Emotion rule depended on DOM shape. An owning parent may
-target a descendant's `[data-type]` or `[data-part]` from its own stylesheet, as existing
-`AudioPlayer`, `FileSearch`, `global-styles`, `CollapsiblePanelStack`, and DataGrid patterns do.
-That is an owner relationship, not a public styling escape hatch. Converted UIKit components still
-omit public `style` and `className` props, although their implementation may set a narrowly typed
-custom property on its own raw root element.
+Use the established `data-part` vocabulary for stable internal regions; do not rename existing part
+names or rely on generic global selectors. Direct-child selectors are appropriate when the rule
+depends on DOM shape. An owning parent may target a descendant's `[data-type]` or `[data-part]` from
+its own stylesheet, as `CollapsiblePanelStack`, `DataGrid`, and `theme/global-styles.ts` do. That is an
+owner relationship, not a public styling escape hatch. UIKit components omit public `style` and
+`className` props, although their implementation may set a narrowly typed custom property on its own
+raw root element.
 
 When an author stylesheet sets `display` on a component root, add a same-layer counter-rule using
 that root selector: `<root-selector>[hidden] { display: none; }`. The user-agent `[hidden]` rule can
@@ -229,20 +214,10 @@ remain inline when the owning task records why no static CSS consumer exists.
 ### Keyframes and cascade layers
 
 Keyframes belong in the owning component stylesheet and use the stable global form
-`persephone-<component-kebab-name>-<animation-kebab-name>`. Do not render a `<style>` element from
-a component or use generic names such as `spin`, `pulse`, or `loading`. Preserve the original
-duration, timing, iteration, fill behavior, and motion. The four current migration targets are:
-
-| Source | Stable name |
-| --- | --- |
-| Dialog `pulse` | `persephone-dialog-pulse` |
-| ProgressBar `indeterminateSlide` | `persephone-progress-bar-indeterminate-slide` |
-| Spinner `spin` | `persephone-spinner-spin` |
-| Notification `notification-slide-in` | `persephone-notification-slide-in` |
-
-`notification-slide-in` in `Notification.tsx` and `browser-loading-pulse` in
-`editors/browser/BrowserView.css` are grandfathered legacy names until their owning migrations;
-they are not names for new stylesheets.
+`persephone-<component-kebab-name>-<animation-kebab-name>`, as `persephone-spinner-spin` in
+`uikit/Spinner/Spinner.css`. Do not render a `<style>` element from a component or use generic names
+such as `spin`, `pulse`, or `loading`. `notification-slide-in`, `browser-loading-pulse`, and
+`recording-pulse` do not follow this form; do not copy them.
 
 The layer order is declared once at startup in `src/renderer/theme/style-layers.css`:
 
@@ -250,89 +225,42 @@ The layer order is declared once at startup in `src/renderer/theme/style-layers.
 @layer base, uikit, app, editor;
 ```
 
-New styles use `uikit` for UIKit, `app` for shell/coupled chrome, and `editor` for converted
-editor-local CSS; `base` is reserved for reset and token infrastructure. Layer order is stable
-even when lazy chunks load later. Existing Emotion and grandfathered styles remain unlayered
-legacy CSS until their owner migrates; related owner/descendant rules must migrate together or
-retain an explicitly reviewed specificity relationship. Within a layer preserve the old order:
-base layout/paint, variants and sizes, hover/focus, then selected/active/disabled overrides.
+New styles use `uikit` for UIKit, `app` for shell/coupled chrome, and `editor` for editor-local CSS;
+`base` is reserved for reset and token infrastructure. Layer order is stable even when lazy chunks
+load later. Unlayered CSS outranks every layer, so related owner and descendant rules must be in
+layers together or keep an explicitly reviewed specificity relationship. Within a layer keep this
+order: base layout and paint, variants and sizes, hover and focus, then selected, active, and disabled
+overrides.
 
-Before completing a conversion, compare default, hover, focus, selected, disabled, loading, and
-variant states, including direct-child SVG sizing and equal-specificity rules. Typecheck cannot
-detect a cascade or insertion-order regression.
-
-### Legacy Emotion shape for unconverted components
-
-For unconverted UIKit and one-of-a-kind app-chrome components with multiple child elements, create
-**one styled component** for the root element and style all children using nested class selectors.
-This is the legacy shape retained until that component has a conversion task. Converted components
-use the co-located CSS convention above. Editor components use their scoped stylesheet convention.
-
-```typescript
-// GOOD - single styled root with nested classes
-const MyComponentRoot = styled.div({
-  display: 'flex',
-  flexDirection: 'column',
-  padding: 16,
-
-  "& .header": {
-    fontSize: 18,
-    fontWeight: 600,
-    marginBottom: 8,
-  },
-
-  "& .content": {
-    flex: 1,
-    overflow: "auto",
-  },
-
-  "& .button": {
-    padding: "8px 16px",
-    cursor: "pointer",
-    "&:hover": {
-      opacity: 0.9,
-    },
-    "&.primary": {
-      backgroundColor: color.background.selection,
-    },
-  },
-});
-
-function MyComponent() {
-  return (
-    <MyComponentRoot>
-      <div className="header">Title</div>
-      <div className="content">...</div>
-      <button className="button primary">Click</button>
-    </MyComponentRoot>
-  );
-}
-
-// BAD - multiple styled components (harder to read)
-const Header = styled.div({ fontSize: 18, fontWeight: 600 });
-const Content = styled.div({ flex: 1, overflow: "auto" });
-const Button = styled.button({ padding: "8px 16px" });
-```
+After a stylesheet change, compare default, hover, focus, selected, disabled, loading, and variant
+states, including direct-child SVG sizing and equal-specificity rules. Typecheck cannot detect a
+cascade or insertion-order regression.
 
 ### Use Theme Colors — No Hardcoded Colors
 
-All colors must come from the `color` object. Never use hex codes, `rgb()`/`rgba()`, or CSS named colors in styled components or inline styles.
+All UI colors must come from the theme. Never use hex codes, `rgb()`/`rgba()`, or CSS named colors in
+stylesheets or inline styles. In CSS use `var(--color-...)`; in TypeScript use the `color` object.
+Colors written into user content (such as annotation ink and generated diagrams) live as named
+constants in their renderer module; panel and chrome colors still come from `color`.
+
+```css
+/* GOOD - uses theme variables */
+[data-type="button"] {
+    color: var(--color-text-default);
+    background-color: var(--color-bg-default);
+}
+
+/* BAD - hardcoded colors break theming */
+[data-type="button"] {
+    color: rgba(204, 204, 204, 1);
+    background-color: #1f1f1f;
+}
+```
 
 ```typescript
-import color from '../../theme/color';
+import color from "../../theme/color";
 
-// GOOD - uses theme tokens
-const Header = styled.div({
-  backgroundColor: color.background.default,
-  color: color.text.default,
-  borderBottom: `1px solid ${color.border.default}`,
-});
-
-// BAD - hardcoded colors break theming
-const Header = styled.div({
-  backgroundColor: '#1f1f1f',
-  color: 'rgba(204, 204, 204, 1)',
-});
+element.style.borderColor = color.border.default; // for values set from code
 ```
 
 If a needed color doesn't exist in `color`, add it to `color.ts` and all theme definitions in `src/renderer/theme/themes/`.
@@ -360,14 +288,16 @@ const nodefs = require("fs");
 **Why:** These modules are the single source of truth for file and path operations. The `file-path` module provides archive-aware path functions (for `zip!inner/path` and `.asar` path support). The `app.fs` module routes archive paths to the appropriate service. Centralizing all usage ensures consistent behavior and makes it easy to review/change path and file logic.
 
 **Exceptions (allowed direct usage):**
-- `file-path.ts` itself — the one module that wraps `require("path")`
+- `file-path.ts` itself — wraps `require("path")`, and `statSync` for the archive `!` rule (`fs.ts` imports it)
 - `fs.ts` itself — the one module that wraps `require("fs")`
 - `archive-service.ts` — low-level archive I/O provider that `fs.ts` routes to (using `fs.ts` would create circular dependency)
 - `src/renderer/api/file-watcher.ts` — synchronous `statSync` snapshot used to keep `FileWatcher.stat` current
-- `path-watch.ts` — synchronous folder recovery probe; importing `app.fs` would create a cycle
 - `content/providers/FileProvider.ts` — low-level binary I/O provider that intentionally bypasses `app.fs` archive transparency
 - `content/providers/file-write-session.ts` — staged chunked-write file handle (open "wx", positional write, rename) next to the target; app.fs has no handle API and must not route this through archive transparency
-- `content/providers/CacheFileProvider.ts` — low-level cache I/O provider for content pipe cache files
+- `api/editor-cache.ts` — cache files of a page (read, copy, delete)
+- `api/editor-draft-store.ts` — atomic writes of unsaved-work drafts
+- `api/data-files.ts` — staged copy over an existing file (`copyFileOver`)
+- `src/shared/node/durable-file.ts` — the atomic writer of data files, pure Node code shared by main and renderer
 - `content/tree-providers/FileTreeProvider.ts` — filesystem tree provider that intentionally bypasses `app.fs` archive transparency (archive browsing is handled by ArchiveTreeProvider)
 - `editors/base/folder-markers.ts` — synchronous local marker probe used by the folder matcher; path operations still go through `file-path`
 - `content/tree-providers/ArchiveTreeProvider.ts` — archive tree provider, uses `path.basename`/`path.extname` on plain filenames (not archive-aware path operations)
@@ -375,10 +305,16 @@ const nodefs = require("fs");
 - `core/startup-environment.ts` — reads `appSettings.json` synchronously once before `app.fs` is initialized
 - `theme/custom-theme-catalog.ts` — `loadSync()` reads custom theme files before first paint and before `app.fs` is initialized
 - `i18n/startup.ts` — reads built-in and user language-pack directories synchronously before UI startup; settings are read only by `startup-environment.ts`
-- `src/main/path-watch-service.ts` — the sole owner of `fs.watch()`; renderer consumers subscribe through `src/renderer/api/path-watch.ts`
+- `src/main/os/path-watch-service.ts` — the sole owner of `fs.watch()`, with its disk facts in `path-watch-paths.ts`; renderer consumers subscribe through `src/renderer/api/path-watch.ts`
 - Other files that use `require("fs")` for low-level operations not covered by `app.fs` (e.g., `fs.createReadStream`)
 
 When in doubt: if `app.fs` or `file-path` can do the job, use them.
+
+Never call `rmSync` with `recursive` in `src/` (an ESLint rule): in Electron it follows junctions and deletes what
+they point to. Use `fs.removeDir` or `fs.promises.rm`.
+
+For `fs` without Electron's `.asar` patch the renderer imports `originalFs` from `core/utils/original-fs.ts`. A plain
+`require("original-fs")` works in dev and breaks the production build (an ESLint rule).
 
 ### Bypassing Vite Bundling with `require()`
 
@@ -398,22 +334,26 @@ This pattern is used in `McpConnectionManager.ts` for the MCP SDK client modules
 
 ### One Component Per File
 
-```typescript
-// Button.tsx
-export function Button() { ... }
-export interface ButtonProps { ... }
-
-// Types can be in same file or separate types.ts
-```
-
-### Index Files for Exports
+A view and its props live in one file named for the component, such as `uikit/Divider/DividerView.ts`:
 
 ```typescript
-// index.ts
-export { Button } from './Button';
-export type { ButtonProps } from './Button';
-export { Input } from './Input';
+export interface DividerOwnProps {
+    orientation?: "horizontal" | "vertical";
+}
+
+export class DividerView extends VanillaView<DividerProps> {
+    public constructor(props: DividerProps) {
+        super(props, document.createElement("div"));
+    }
+}
+
+// Types can be in the same file or a separate types.ts
 ```
+
+### Import from the Defining File
+
+Import a component from the file that defines it (`uikit/Divider/DividerView`). Do not add barrel
+files. Only `uikit/DataGrid` and `uikit/Menu` have an `index.ts` surface.
 
 ### Import Order
 
@@ -423,7 +363,7 @@ export { Input } from './Input';
 // 2. Internal absolute imports (if configured)
 
 // 3. Relative imports - parents first
-import { Button } from '../../uikit/Button/Button';
+import { ButtonView } from '../../uikit/Button/ButtonView';
 import { pages } from '../../api/pages';
 
 // 4. Relative imports - siblings/children
@@ -438,12 +378,11 @@ import type { MyType } from './types';
 
 | Type | Convention | Example |
 |------|------------|---------|
-| Component | PascalCase | `TextEditor`, `PageTab` |
-| Hook | camelCase with `use` | `useHighlightedText` |
+| Component | PascalCase | `Spinner`, `PageTab` |
 | Function | camelCase | `formatDate`, `handleClick` |
-| Constant | UPPER_SNAKE_CASE | `MAX_TABS`, `DEFAULT_ENCODING` |
-| Interface/Type | PascalCase | `EditorModel`, `EditorProps` |
-| File (native view) | PascalCaseView.ts | `TextEditorView.ts` |
+| Constant | UPPER_SNAKE_CASE | `MAX_PAGE_HISTORY_ENTRIES`, `DEFAULT_WIDTH` |
+| Interface/Type | PascalCase | `EditorModel`, `EditorDescriptor` |
+| File (native view) | PascalCaseView.ts | `SpinnerView.ts` |
 | File (utility) | kebab-case.ts | `csv-utils.ts` |
 | Folder | kebab-case | `data-grid`, `text-editor` |
 
@@ -476,7 +415,7 @@ console.error(error);
 
 **Dialogs/notifications from internal UI vs. scripts.** Internal UI code (editors, components, models)
 that needs a modal confirmation imports `showConfirmationDialog` from
-`src/renderer/api/dialogs/ConfirmationDialog` directly — that is the real modal popup (precedent:
+`src/renderer/api/dialogs/ConfirmationDialog.ts` directly — that is the real modal popup (precedent:
 `editors/base/script-panel/ScriptPanel.ts`, `editors/git-tree/GitChangesView.ts`).
 For toasts, use the `ui` singleton's `ui.notify(message, "error")` (the global alerts bar). The
 `app.ui.confirm` / `app.ui.*` surface is the **script-facing** Object Model API (it routes to the script's
@@ -498,6 +437,9 @@ err instanceof Error ? err.message : String(err)   // verbose
 (err as Error)?.message || String(err)             // defensive but repetitive
 ```
 
+For a rejected `ipcRenderer.invoke` shown to the user, use `ipcErrorMessage(e)` from the same file: it also removes
+Electron's `Error invoking remote method` framing.
+
 `errMessage` lives in `shared/` because main, the renderer, and the board shim all need it.
 It deliberately checks for a string `.message` property **before** falling back to `String(e)`,
 rather than testing `instanceof Error` first: errors that cross the main↔renderer IPC boundary
@@ -505,7 +447,14 @@ rather than testing `instanceof Error` first: errors that cross the main↔rende
 a real message, and `String()` would render them as `"[object Object]"`.
 
 One place it cannot be used: code inside a template literal that is *itself* worker source
-(`main/worker-host.ts`'s `WORKER_CODE`). That string has no access to host imports.
+(`main/processes/worker-host.ts`'s `WORKER_CODE`). That string has no access to host imports.
+
+### Decode Streamed Text Once
+
+A chunk of a socket, pipe or request body can end inside a multi-byte character, so never call
+`chunk.toString()` per chunk. Use `stream.setEncoding("utf8")`, or collect the buffers and decode
+once at the end. Where another consumer needs the same stream as bytes, decode with a
+`StringDecoder` from `node:string_decoder`.
 
 ### Reporting a Failure as a Toast
 
@@ -627,8 +576,8 @@ worker.on("message", (msg) => { /* relay to the renderer */ });
 worker.terminate();
 ```
 
-Two existing hosts follow this shape: `main/worker-host.ts` (script `app.runAsync`) and
-`main/search-service.ts` (file-content search). Both also show the packaging constraint — a
+Two existing hosts follow this shape: `main/processes/worker-host.ts` (script `app.runAsync`) and
+`main/processes/search-service.ts` (file-content search). Both also show the packaging constraint — a
 worker bundle is loaded as **source** via `fs.readFileSync` + `{ eval: true }` rather than
 `new Worker(path)`, because a worker bootstraps its own Node environment whose module loader
 cannot be relied on to read an entry inside the packaged asar. Under `eval`, every surviving
@@ -638,8 +587,8 @@ must not import `electron`.
 ### Main-process service lifecycles
 
 Main-process services with app-level startup or shutdown work are declared in the ordered table in
-`src/main/main-services.ts`. Keep Electron application event listeners and direct composition-root
-operations in `src/main/main-setup.ts`; run setup and ready rows at their existing phase boundaries.
+`src/main/app/main-services.ts`. Keep Electron application event listeners and direct composition-root
+operations in `src/main/app/main-setup.ts`; run setup and ready rows at their existing phase boundaries.
 The table order owns startup order, and ordinary quit disposal follows the reverse table order.
 Use separate setup phases where a direct composition-root operation, such as certificate selection,
 must stay between table starts.

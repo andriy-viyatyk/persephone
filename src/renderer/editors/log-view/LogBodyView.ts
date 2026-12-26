@@ -1,6 +1,6 @@
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { applyPanelAttributes, createPanelElement, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { MeasuredRowGrid } from "../../uikit/DataGrid";
 import type { MeasuredRowCellFunc, MeasuredRowGridOptions, Percent } from "../../uikit/DataGrid";
@@ -140,8 +140,14 @@ export class LogBodyView extends VanillaView<LogBodyViewProps> {
         const previous = this.projection;
         this.projection = next;
         this.applyProjection(next);
-        if (previous.entriesVersion !== next.entriesVersion || previous.entryCount !== next.entryCount) {
+        const newVersion = previous.entriesVersion !== next.entriesVersion;
+        if (newVersion || previous.entryCount !== next.entryCount) {
             this.applyRowsAndAutoScroll(next.entryCount, next.renderChange);
+        }
+        // The message strip resizes the list and a full parse replaces the rows: neither scrolls.
+        const messageToggled = Boolean(previous.error) !== Boolean(next.error);
+        if (this.isAtBottom.value && (messageToggled || (newVersion && next.renderChange === "all"))) {
+            this.scheduleScrollToBottom();
         }
         if (previous.showTimestamps !== next.showTimestamps) {
             // showTimestamps is a global entry format toggle read by every LogEntryWrapperView.
@@ -208,8 +214,13 @@ export class LogBodyView extends VanillaView<LogBodyViewProps> {
     private clearScrollTimers(): void { for (const timer of this.scrollTimers) clearTimeout(timer); this.scrollTimers = []; }
 
     private applyProjection(projection: LogProjection): void {
-        const showMessage = Boolean(projection.error) || projection.entryCount === 0;
-        this.listHost.style.display = showMessage ? "none" : "";
+        const hasEntries = projection.entryCount > 0;
+        const showMessage = Boolean(projection.error) || !hasEntries;
+        this.listHost.style.display = hasEntries ? "" : "none";
+        // Below the list the message is a short strip; alone it fills the area.
+        applyPanelAttributes(this.messageHost, resolvePanelAttributes(hasEntries
+            ? { name: "log-view-message", shrink: false, paddingX: "lg", paddingY: "xs" }
+            : { name: "log-view-message", flex: 1, align: "center", justify: "center" }));
         this.messageHost.style.display = showMessage ? "" : "none";
         this.messageHost.replaceChildren();
         if (projection.error) this.messageHost.append(createTextElement(projection.error, { color: "warning", preWrap: true }));

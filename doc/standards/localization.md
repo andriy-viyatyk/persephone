@@ -57,7 +57,7 @@ For app-pack authoring and repair, see the [language-pack agent guide](../../ass
 and the [shipped language glossary](../../assets/guides/agents/languages-glossary.md).
 
 New or changed English messages must reach every built-in pack in `assets/languages/` before the
-task or epic closes; see "Translations at completion" in [agents-common.md](../agents-common.md).
+task or epic closes; see [Translations at completion](task-completion.md#translations-at-completion).
 `npm run i18n:check` lists the missing and stale keys per pack.
 
 Language packs use schema version 1: BCP-47 `code`, localized `name`, English `englishName`,

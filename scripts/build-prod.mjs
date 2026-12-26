@@ -10,6 +10,7 @@ import "./check-capability-contract.mjs";
  *   .vite/build/main.js           – main process (CJS)
  *   .vite/build/preload.js        – preload script (CJS)
  *   .vite/build/preload-webview.js – webview preload (CJS)
+ *   .vite/build/preload-dns-opt-out.js – preload of browser sessions (CJS)
  *   .vite/build/board-shim.js     – board bridge shim (IIFE, inlined into board HTML)
  *   .vite/build/site-extension-runtime.js – site-extension AiVision runtime (IIFE, EPIC-120 PoC)
  *   .vite/build/search-worker.js  – file-search worker thread (CJS, run via eval)
@@ -18,6 +19,7 @@ import "./check-capability-contract.mjs";
 
 import { build } from "vite";
 import { builtinModules } from "node:module";
+import { exitIfDevServerRuns } from "./lib/dev-build-guard.mjs";
 
 const nodeExternals = [
     "electron",
@@ -50,6 +52,8 @@ function nodeEsmEntryConfig(name, input, outDir, { bundleDependencies = false } 
         },
     };
 }
+
+await exitIfDevServerRuns("the build");
 
 // ── 1. Main process ──────────────────────────────────────────────────
 
@@ -131,6 +135,27 @@ await build({
     },
 });
 
+// ── 3a. Preload of browser sessions ───────────────────────────────────
+
+console.log("\n🔨 Building preload-dns-opt-out...");
+await build({
+    configFile: false,
+    build: {
+        outDir: ".vite/build",
+        emptyOutDir: false,
+        minify: false,
+        rollupOptions: {
+            input: { "preload-dns-opt-out": "src/preload-dns-opt-out.ts" },
+            output: {
+                format: "cjs",
+                entryFileNames: "[name].js",
+                chunkFileNames: "[name].js",
+            },
+            external: nodeExternals,
+        },
+    },
+});
+
 // ── 3b. Board shim ───────────────────────────────────────────────────
 //
 // The board bridge shim (EPIC-037 / US-771) runs in a plain browser context
@@ -200,7 +225,7 @@ await build({
         emptyOutDir: false,
         minify: false,
         rollupOptions: {
-            input: { "search-worker": "src/main/search-worker.ts" },
+            input: { "search-worker": "src/main/processes/search-worker.ts" },
             output: {
                 format: "cjs",
                 entryFileNames: "[name].js",

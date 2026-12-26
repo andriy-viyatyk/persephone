@@ -2,7 +2,7 @@ import { hrefKey, sameHref } from "./href-utils";
 import { createComponentModelDriver, type ComponentModelDriver } from "../../core/state/model";
 import { TraitSet, traited, type Traited } from "../../core/traits/traits";
 import { isTraitTypeId, TraitTypeId, type TraitDragPayload } from "../../core/traits";
-import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy, treeDragSourceId } from "../../content/tree-providers/tree-provider-capabilities";
 import {
     TreeProviderViewModel,
     type TreeProviderViewProps,
@@ -10,7 +10,7 @@ import {
     defaultTreeProviderViewState,
 } from "./TreeProviderViewModel";
 import type { TreeProviderNode } from "./tree-provider-node";
-import { createTreeProviderItemIconElement, subscribeFileIconElements } from "../icons/icon-elements";
+import { createTreeProviderItemIconElement, itemLocationText, subscribeFileIconElements } from "../icons/icon-elements";
 import { t } from "../../../shared/i18n/t";
 import { TREE_ITEM_KEY } from "../../uikit/Tree/types";
 import type { TreeProps } from "../../uikit/Tree/types";
@@ -30,6 +30,7 @@ import "../../uikit/Text/Text.css";
 import "./TreeProviderView.css";
 import { isProviderResolutionError, ProviderUnavailableError } from "../../content/registry";
 import { errMessage } from "../../../shared/utils";
+import { isPlainCtrlShortcut, letterShortcuts } from "../../../shared/shortcut-keys";
 import { clearTreeDragSource, registerTreeDragSource } from "./tree-drag-source";
 
 type ViewProps = TreeProviderViewProps;
@@ -416,7 +417,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
             if (state.loadingHrefs.some(href => hrefKey(href) === key)) {
                 return createTextElement(t("menus.loading"), { variant: "default", size: "sm", color: "light" });
             }
-            const error = state.loadErrors[key];
+            const error = node.data.isDirectory ? state.loadErrors[key] : undefined;
             if (error) {
                 const props = {
                     name: "tree-provider-folder-retry",
@@ -492,7 +493,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
     };
 
     private readonly getTooltip = (node: TreeProviderNode): SlotText =>
-        this.props.getTooltip?.(node.data) ?? node.data.href;
+        this.props.getTooltip?.(node.data) ?? itemLocationText(node.data);
 
     private readonly getSecondaryLabel = (
         node: TreeProviderNode,
@@ -528,7 +529,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
         if (!items.length) return null;
         clearTreeDragSource(this.dragToken);
         this.dragToken = registerTreeDragSource(provider);
-        return { items, sourceId: provider.sourceUrl, treeDragToken: this.dragToken };
+        return { items, sourceId: treeDragSourceId(provider), treeDragToken: this.dragToken };
     };
 
     private readonly onOsDragStart = (
@@ -555,7 +556,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
 
     private readonly onRootKeyDown = (event: KeyboardEvent): void => {
         if (this.model.onTreeKeyDown(event)) return;
-        if (event.ctrlKey && event.key === "f") {
+        if (isPlainCtrlShortcut(event, letterShortcuts.find)) {
             event.preventDefault();
             event.stopPropagation();
             this.model.showSearch();

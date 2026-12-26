@@ -15,14 +15,18 @@ import { createLinkData } from "../../../shared/link-data";
 import { LinkTreeProvider } from "./LinkTreeProvider";
 import { englishMessage, t, untranslated } from "../../../shared/i18n/t";
 import type { ILinkSource, LinkItem, LinkEditorData, LinkViewMode } from "./linkTypes";
-import { LinkCollection, type LinkFilterCriteria } from "./link-collection";
+import { LinkCollection, isInCategory, movedCategoryPath, normalizeCategory, type LinkFilterCriteria } from "./link-collection";
 import { LinkImporter } from "./link-importer";
 import { showEditLinkDialog } from "./EditLinkDialog";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
+import { pageImageRoute, type ImageRoute } from "./routed-src";
+import { isBoardContextSourceId } from "../base/editor-ids";
+import {
+    isSessionOnlyPage, mayLoadDirectly, pageSourceSession, type SourceSession,
+} from "../../api/pages/page-source-session";
 
 const IMPORT_ALL = englishMessage("links.importAll");
-import type { ImageRoute } from "./routed-src";
-import { isBoardContextSourceId } from "../base/editor-ids";
+const MAX_LISTED_FOLDERS = 5;
 
 export type ExpandedPanel = "tags" | "categories" | "hostnames";
 
@@ -33,6 +37,8 @@ export interface LinkEditorEmbedding {
     adjustOpenLink(data: ILinkData): void;
     extraMenuItems(link: LinkItem): MenuItem[];
     imageRoute(): ImageRoute | null;
+    /** What a link or an image opened out of the embedded list carries: the embedding page's record. */
+    sourceSession(): SourceSession | undefined;
 }
 
 /**
@@ -128,27 +134,26 @@ export class LinkEditor
     gridModel: GridModelCapability | null = null;
     containerElement: HTMLElement | null = null;
 
-
-    /**
-     * Route fetches through the embedding page's session when its network is routed (for example, a browser bookmark editor on Tor or a proxied profile), so remote link images do not use a direct connection.
-     * bookmarks editor on a Tor page or a proxied profile) so remote link images
-     * are fetched through that page's session instead of leaking direct. A
-     * function, not a value: `torStatus` and the profile's network change after
-     * this editor is wired up, and this model outlives every blank tab in the page.
-     * Left null for standalone `.links.json` editors and direct pages.
-     */
-
     /** Current routing for remote images, read fresh at render time. */
     get imageProxy(): ImageRoute | null {
-        return this.embedding?.imageRoute() ?? null;
+        return this.embedding ? this.embedding.imageRoute() : pageImageRoute(this.page);
+    }
+
+    /** What a link or an image opened out of this collection carries. */
+    get linkSourceSession(): SourceSession | undefined {
+        return this.embedding ? this.embedding.sourceSession() : pageSourceSession(this.page);
     }
 
     /**
-     * True when this editor is embedded in a Tor browser page. Gates anything
+     * True when this editor is embedded in a Tor browser page or its page is session only. Gates anything
      * that would leave a trace on disk — e.g. arming a favicon download.
      */
     get isPrivatePage(): boolean {
-        return !!this.imageProxy?.private;
+        // An embedded list has no page of its own: the embedding answers.
+        if (this.embedding) {
+            return !!this.embedding.imageRoute()?.private || !!this.embedding.sourceSession()?.route;
+        }
+        return isSessionOnlyPage(this.page) || !mayLoadDirectly(this.page);
     }
 
     // Save debounce — today's pattern:
@@ -183,11 +188,14 @@ export class LinkEditor
         return this.embedding?.extraMenuItems(link) ?? [];
     }
 
-    /** The trait extracted the host (switch away) — flush the pending serialize
-     *  while the host is still attached, then drop the host-bound tree provider. */
+    /** The trait extracted the host (switch away): drop the host-bound tree provider.
+     *  The pending serialize was flushed by the slot before the extract. */
     protected onHostExtracted(): void {
-        this.onDataChanged();
         this.treeProviderHost.reset();
+    }
+
+    protected override flushPendingEdits(): void {
+        if (this.hasUnserializedChanges) this.onDataChanged();
     }
 
     protected untitledName(): string {
@@ -212,6 +220,11 @@ export class LinkEditor
         const link = this.state.get().data.links.find((l) => l.href === href);
         if (link?.id) this.selectLink(link.id);
     };
+
+    /** The collection's file, else this editor: two unsaved collections never share a drag identity. */
+    get dragSourceId(): string {
+        return this._host?.state.get().filePath || this.id;
+    }
 
     // ── Host adoption ───────────────────────────────────────────────────
 
@@ -238,7 +251,7 @@ export class LinkEditor
             (saved) => {
                 this.state.update((s) => {
                     if (saved.expandedPanel !== undefined) s.expandedPanel = saved.expandedPanel;
-                    if (saved.selectedCategory !== undefined) s.selectedCategory = saved.selectedCategory;
+                    if (saved.selectedCategory !== undefined) s.selectedCategory = normalizeCategory(saved.selectedCategory);
                     if (saved.selectedTag !== undefined) s.selectedTag = saved.selectedTag;
                     if (saved.selectedHostname !== undefined) s.selectedHostname = saved.selectedHostname;
                 });
@@ -338,15 +351,13 @@ export class LinkEditor
         return sourceId === "link-hostname";
     }
 
-    // ────────────────────────────────────────────────────────────────────
-    // ────────────────────────────────────────────────────────────────────
-
     // ── Serialization: state → file content ─────────────────
 
     private onDataChanged = () => {
         const { data, error } = this.state.get();
         if (error) return;
-        if (!this._host) return;
+        if (!this.documentHost) return;
+        if (this.lastSerializedData === null) return; // nothing was loaded, so nothing to write back
         if (data !== this.lastSerializedData) {
             this.lastSerializedData = data;
             const content = this.collection.serialize();
@@ -394,7 +405,7 @@ export class LinkEditor
 
     setSelectedCategory = (category: string): void => {
         this.state.update((s) => {
-            s.selectedCategory = category;
+            s.selectedCategory = normalizeCategory(category);
             // Selecting a category folder is a fresh selection in the Collections
             // tree — drop any selected-link highlight so the category shows as the
             // selected node (last click wins). The category panel highlights
@@ -514,17 +525,19 @@ export class LinkEditor
 
     private createLinkItem(link?: Partial<LinkItem>): LinkItem {
         const defaults = this.getLinkDefaults();
-        const category = link?.category || defaults.category || "";
-        const tags = link?.tags?.length ? link.tags : defaults.tags || [];
-        const title = link?.title || defaults.title || "";
+        // Defaults only for omitted values: an empty string or list the caller gave stays empty.
+        const category = normalizeCategory(link?.category ?? defaults.category);
+        const tags = link?.tags ?? defaults.tags ?? [];
+        const title = link?.title ?? defaults.title ?? "";
         return {
             id: crypto.randomUUID(),
             title,
             href: link?.href ?? "",
             category,
             tags,
-            isDirectory: false,
+            isDirectory: link?.isDirectory ?? false,
             imgSrc: link?.imgSrc,
+            target: link?.target,
         };
     }
 
@@ -538,55 +551,42 @@ export class LinkEditor
         items: ILink[],
         opts?: { moveExistingToCategory?: string },
     ): Promise<void> => {
-        let movedCount = 0;
         const SCAN_LIMIT = 100;
-        const onExistingMoved = (link: LinkItem, category: string): void => {
-            const current = this.getLinkById(link.id);
-            if (current && current.category !== category) {
-                this.moveLinkToCategory(current.id, category);
-                movedCount++;
-            }
-        };
-        let prepared = await this.importer.prepare(
-            items,
-            this.state.get().data.links,
-            opts?.moveExistingToCategory,
-            onExistingMoved,
-            SCAN_LIMIT,
-        );
+        const target = opts?.moveExistingToCategory;
+        let prepared = await this.importer.prepare(items, this.state.get().data.links, target, SCAN_LIMIT);
 
         if (prepared.limitReached) {
             const choice = await ui.confirm(
                 t("links.importFolderLimit", { count: SCAN_LIMIT }),
                 { title: t("links.importFolderTitle"), buttons: [IMPORT_ALL, DialogButton.cancel] },
+                this.page,
             );
             if (choice !== IMPORT_ALL) return;
-            prepared = await this.importer.prepare(
-                items,
-                this.state.get().data.links,
-                opts?.moveExistingToCategory,
-                onExistingMoved,
-                0,
-            );
+            prepared = await this.importer.prepare(items, this.state.get().data.links, target, 0);
         }
 
-        const allLinks = prepared.links;
-
-        if (!allLinks.length) {
-            app.ui.notify(
-                movedCount
-                    ? t("links.movedLinks", { count: movedCount })
-                    : t("links.allLinksAlreadyExist"),
-                "info",
-            );
-            return;
+        // Nothing changes before this point, so Cancel leaves the collection as it was.
+        let moved = 0;
+        for (const { id, category } of prepared.moves) {
+            if (this.collection.moveToCategory(id, category)) moved++;
         }
+        const added = prepared.links;
+        if (added.length) this.collection.addMany(added.map((link) => this.createLinkItem(link)));
+        if (moved || added.length) this.publish();
 
-        this.collection.addMany(allLinks.map((link) => this.createLinkItem(link)));
-        this.publish();
-
-        if (allLinks.length > 1) {
-            app.ui.notify(t("links.importedLinks", { count: allLinks.length }), "info");
+        const { unreadable } = prepared;
+        if (unreadable.length) {
+            const names = unreadable.slice(0, MAX_LISTED_FOLDERS);
+            const remaining = unreadable.length - names.length;
+            if (remaining > 0) names.push(t("menus.andMoreItems", { count: remaining }));
+            ui.notify(t("links.foldersNotImported", { names: names.join(", ") }), "warning", undefined, this.page);
+        }
+        if (added.length > 1) {
+            ui.notify(t("links.importedLinks", { count: added.length }), "info", undefined, this.page);
+        } else if (!added.length && moved) {
+            ui.notify(t("links.movedLinks", { count: moved }), "info", undefined, this.page);
+        } else if (!added.length && !unreadable.length) {
+            ui.notify(t("links.allLinksAlreadyExist"), "info", undefined, this.page);
         }
     };
 
@@ -602,6 +602,7 @@ export class LinkEditor
             const bt = await ui.confirm(
                 t("links.deleteLinkConfirmation", { label }),
                 { title: t("links.deleteLinkTitle"), buttons: [DialogButton.delete, DialogButton.cancel] },
+                this.page,
             );
             this.containerElement?.focus();
             if (bt !== DialogButton.delete) return;
@@ -622,34 +623,25 @@ export class LinkEditor
     };
 
     moveCategory = async (fromCategory: string, toCategory: string): Promise<void> => {
-        if (!fromCategory) return;
-        if (fromCategory === toCategory) return;
-        if (toCategory.startsWith(fromCategory + "/")) return;
-
-        const leafName = fromCategory.split("/").pop() || "";
-        const newCategory = toCategory ? `${toCategory}/${leafName}` : leafName;
-
-        if (newCategory === fromCategory) return;
-
-        const links = this.state.get().data.links;
-        const count = links.filter(
-            (l) => l.category === fromCategory || l.category.startsWith(fromCategory + "/"),
-        ).length;
+        fromCategory = normalizeCategory(fromCategory);
+        const newCategory = movedCategoryPath(fromCategory, toCategory);
+        if (newCategory === undefined) return;
+        const count = this.state.get().data.links.filter((l) => isInCategory(l.category, fromCategory)).length;
+        if (!count) return;
 
         const result = await ui.confirm(
             t("links.moveCategoryConfirmation", { count, ...{ fromCategory, toCategory: newCategory } }),
             { title: t("links.moveCategoryTitle"), buttons: [DialogButton.move, DialogButton.cancel] },
+            this.page,
         );
 
         if (result !== DialogButton.move) return;
 
-        this.collection.moveCategory(fromCategory, toCategory);
+        if (this.collection.moveCategory(fromCategory, toCategory) === undefined) return;
         this.publish((s) => {
-            const sel = s.selectedCategory;
-            if (sel === fromCategory) {
-                s.selectedCategory = newCategory;
-            } else if (sel.startsWith(fromCategory + "/")) {
-                s.selectedCategory = newCategory + sel.slice(fromCategory.length);
+            const selected = s.selectedCategory;
+            if (selected && isInCategory(selected, fromCategory)) {
+                s.selectedCategory = newCategory + selected.slice(fromCategory.length);
             }
         });
     };
@@ -710,6 +702,7 @@ export class LinkEditor
             categories: state.categories,
             tags: state.tags,
             imageProxy: this.imageProxy,
+            raiser: this.page,
         });
 
         this.containerElement?.focus();
@@ -766,6 +759,7 @@ export class LinkEditor
             // sourceLink.selectedTag === undefined and falls back to the full,
             // unfiltered link list. Mirrors navigateToTrack's re-propagation.
             ...(sourceId === "link-tag" ? { selectedTag: this.state.get().selectedTag } : undefined),
+            sourceSession: this.linkSourceSession,
             ...(this.page ? { pageId: this.page.id, fallbackTarget: EditorId.monaco, title: item.title } : undefined),
         });
         void app.events.openRawLink.sendAsync(data);
@@ -775,7 +769,9 @@ export class LinkEditor
         const url = link.href;
         if (!url) return;
 
-        const linkData = createLinkData(url, { target: link.target || undefined });
+        const linkData = createLinkData(url, {
+            target: link.target || undefined, sourceSession: this.linkSourceSession,
+        });
 
         // Let owner (e.g., Browser) modify linkData before pipeline dispatch
         this.embedding?.adjustOpenLink(linkData);
@@ -795,7 +791,8 @@ export class LinkEditor
      *  waiting for the serialize debounce counts too, so a close right after
      *  an edit prompts instead of dropping it. */
     get modified(): boolean {
-        return this._host ? this._host.modified || this.hasUnserializedChanges : super.modified;
+        const host = this.documentHost;
+        return host ? host.modified || this.hasUnserializedChanges : super.modified;
     }
 
     private get hasUnserializedChanges(): boolean {

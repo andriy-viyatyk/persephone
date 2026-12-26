@@ -16,6 +16,7 @@
         min-width: var(--textarea-min-width, auto);
         max-width: var(--textarea-max-width, none);
         flex: var(--textarea-flex, initial);
+        position: relative;
     }
 
     [data-type="textarea"][data-size="sm"] { font-size: var(--font-sm, 12px); }
@@ -24,11 +25,13 @@
     [data-type="textarea"]:active { border-color: var(--color-border-active, currentColor); }
     [data-type="textarea"][data-readonly]:focus,
     [data-type="textarea"][data-readonly]:active { border-color: var(--color-border-light, currentColor); }
-    [data-type="textarea"]:empty::before {
+    [data-type="textarea"][data-empty]::before {
         content: attr(data-placeholder);
         color: var(--color-text-light, currentColor);
         pointer-events: none;
     }
+    /* An emptied field keeps a `<br>` for the caret: out of the flow, the placeholder cannot push it aside. */
+    [data-type="textarea"][data-empty]:has(> br)::before { position: absolute; }
     [data-type="textarea"][data-disabled] { opacity: 0.5; pointer-events: none; }
 
     [data-type="textarea"][data-variant="ghost"] {

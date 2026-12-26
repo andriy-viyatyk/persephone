@@ -13,14 +13,6 @@ export const parseString = (value: unknown): string | undefined => {
     return value.toString();
 };
 
-export const parseNumber = (value: unknown): number | undefined => {
-    if (!hasToString(value)) return undefined;
-    if (typeof value === "number") return value;
-    if (typeof value === "boolean") return value ? 1 : 0;
-    const int = parseInt(value.toString(), 10);
-    return isNaN(int) ? undefined : int;
-};
-
 export const parseBoolean = (value: unknown): boolean | undefined => {
     if (value === null || value === undefined) return undefined;
     if (typeof value === "string" && ["false", "no", "0"].includes(value.toLowerCase())) return false;

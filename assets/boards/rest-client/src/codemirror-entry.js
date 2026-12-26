@@ -1,4 +1,4 @@
-export { EditorState } from "@codemirror/state";
+export { EditorState, Compartment, Transaction } from "@codemirror/state";
 export { EditorView, keymap, lineNumbers, highlightActiveLineGutter } from "@codemirror/view";
 export { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 export { bracketMatching, foldGutter, foldKeymap, indentUnit, syntaxHighlighting, HighlightStyle } from "@codemirror/language";

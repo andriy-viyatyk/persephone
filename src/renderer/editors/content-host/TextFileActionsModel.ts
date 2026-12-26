@@ -1,7 +1,6 @@
 import { t } from "../../../shared/i18n/t";
 import { ui } from "../../api/ui";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
-import { pages } from "../../api/pages";
 
 import type { TextFileModel } from "./TextFileModel";
 
@@ -20,28 +19,29 @@ export class TextFileActionsModel {
     };
 
     confirmRelease = async (): Promise<boolean> => {
-        if (this.model.skipSave) {
-            return true;
-        }
-
-        const { modified, title, temp } = this.model.state.get();
-        if (!modified || temp) {
-            return true;
-        }
-
-        pages.navigation.showPage(this.model.state.get().id);
-        const confirmBt = await ui.confirm(
-            t("editors.doYouWantToSaveChanges", { title }),
-            { title: t("editors.unsavedChanges"), buttons: [DialogButton.save, DialogButton.dontSave, DialogButton.cancel] },
-        );
-
-        switch (confirmBt) {
-            case DialogButton.save:
-                return await this.model.io.saveFile();
-            case DialogButton.dontSave:
+        // Asks again while text that arrived during a save is still unsaved.
+        for (;;) {
+            const pull = this.model.remoteEdits.pull();
+            if (pull) await pull;
+            if (this.model.skipSave) {
                 return true;
-            default:
-                return false;
+            }
+
+            const { modified, title, temp } = this.model.state.get();
+            if (!modified || temp) {
+                return true;
+            }
+
+            this.model.page?.documentPages?.show(this.model.state.get().id);
+            const confirmBt = await ui.confirm(
+                t("editors.doYouWantToSaveChanges", { title }),
+                { title: t("editors.unsavedChanges"), buttons: [DialogButton.save, DialogButton.dontSave, DialogButton.cancel], defaultButton: DialogButton.save },
+                this.model.page,
+            );
+
+            if (confirmBt === DialogButton.dontSave) return true;
+            if (confirmBt !== DialogButton.save) return false;
+            if (!(await this.model.io.saveFile())) return false;
         }
     };
 }

@@ -4,7 +4,7 @@ import type { BoardSettingDeclaration, BoardSettingValue } from "../../../shared
 import { readBoardManifest } from "../boards/board-manifest-io";
 import { resolveBoardNamespace } from "../boards/board-namespace";
 import { fpJoin, fpNormalizeForCompare } from "../../core/utils/file-path";
-import { settings } from "../settings";
+import { settings } from "../settings/settings";
 import { api } from "../../../ipc/renderer/api";
 import { errMessage } from "../../../shared/utils";
 import { SerialQueue } from "../../../shared/serial-queue";
@@ -57,7 +57,7 @@ function validateValue(value: BoardSettingValue, declaration: BoardSettingDeclar
 /**
  * Whether a legacy path is the same folder the board already falls back to on its own.
  *
- * `assets/boards/excalidraw/index.html` resolves an empty `library-path` to
+ * `assets/boards/excalidraw/src/library-store.js` resolves an empty `library-path` to
  * `<userData>/data/excalidraw-lib`, and the legacy draw editor created exactly that folder and
  * stored its absolute path. Importing it would pin a machine-specific path that means precisely
  * what empty already means — and a pinned absolute path is the one thing that stops board
@@ -110,7 +110,10 @@ function migrateLegacyExcalidrawLibraryPath(
             }
         }
         settings.set(EXCALIDRAW_LIBRARY_MIGRATED_KEY, true);
-    })();
+    })().catch((error: unknown) => {
+        legacyExcalidrawLibraryPathMigration = undefined;
+        throw error;
+    });
 
     return legacyExcalidrawLibraryPathMigration;
 }

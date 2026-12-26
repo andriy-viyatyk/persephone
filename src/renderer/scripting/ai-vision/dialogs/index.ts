@@ -5,6 +5,7 @@ import { createBoardVarsStorageDialogId } from "../../../api/dialogs/CreateBoard
 import { inputDialogId } from "../../../api/dialogs/InputDialog";
 import { librarySetupDialogId } from "../../../api/dialogs/LibrarySetupDialog";
 import { namespaceCollisionDialogId } from "../../../api/dialogs/NamespaceCollisionDialog";
+import { PrivateDialogAdapter } from "./private";
 import { openUrlDialogId } from "../../../api/dialogs/OpenUrlDialog";
 import { passwordDialogId } from "../../../api/dialogs/PasswordDialog";
 import { registerToolsetDialogId } from "../../../api/dialogs/RegisterToolsetDialog";
@@ -61,12 +62,17 @@ const MEMBERS: IAiVisionDescriptor["members"] = [
 export class DialogsNode {
     private readonly adapters = new WeakMap<DialogEntry, DialogAdapter>();
 
+    /** `hidePrivate` is off only for the user's own scripts. */
+    constructor(private readonly hidePrivate = true) {}
+
     private getAdapter(entry: DialogEntry): DialogAdapter {
         const cached = this.adapters.get(entry);
         if (cached) return cached;
         const factory = adapterFactories.get(entry.viewId as unknown as symbol);
         // Degrade, never throw: an unadapted dialog must not blind the agent to the whole stack.
-        const adapter = factory ? factory(entry) : new UnknownDialogAdapter(entry);
+        const adapter = entry.hiddenFromAgents && this.hidePrivate
+            ? new PrivateDialogAdapter(entry)
+            : factory ? factory(entry) : new UnknownDialogAdapter(entry);
         this.adapters.set(entry, adapter);
         return adapter;
     }
@@ -80,7 +86,7 @@ export class DialogsNode {
             kind: "Dialogs",
             summary: "Open app dialogs, in display order.",
             members: MEMBERS,
-            help: "dialogs[i].click(value) takes an exact button id, else a unique exact label; cancel() dismisses. A dialog asks the USER: if they have not said which button, never choose one that discards work or data — report the question and its options. With no dialog open, dialogs[0] fails; read dialogs first.",
+            help: "dialogs[i].click(value) takes an exact button id, else a unique exact label; cancel() dismisses. A dialog asks the USER: if they have not said which button, never choose one that discards work or data — report the question and its options. With no dialog open, dialogs[0] fails; read dialogs first. A dialog of the user's private page shows no text; only cancel() works. Ask the user first.",
             children: () => this.children(),
             index: (key) => this.index(key),
         };

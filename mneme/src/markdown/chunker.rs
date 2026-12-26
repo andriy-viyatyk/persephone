@@ -1,4 +1,4 @@
-//! Markdown chunker — split a document body into chunks by heading, with a size cap (D8).
+//! Markdown chunker — split a document body into chunks by heading, with a size cap.
 //!
 //! Uses `pulldown-cmark` events (not a line `^#` split) so a `#` inside a fenced code block
 //! is not mistaken for a heading and setext headings are handled. A section longer than the
@@ -7,8 +7,7 @@
 
 use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
 
-/// Section size cap in characters (~500 tokens). Tunable when the real tokenizer lands
-/// (US-657) — a token-based cap can replace this behind the same `chunk_markdown` surface.
+/// Section size cap in characters (about 500 tokens).
 pub const MAX_CHUNK_CHARS: usize = 2000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,16 +110,6 @@ pub fn chunk_markdown(body: &str) -> Vec<Chunk> {
         }
     }
     chunks
-}
-
-/// Plain-text chunker (fixed ≤cap windows, no headings) — for future non-`.md` indexing.
-/// Non-md indexing itself is deferred (US-651); included here so the surface exists.
-pub fn chunk_plain(body: &str) -> Vec<Chunk> {
-    split_capped(body.trim(), MAX_CHUNK_CHARS)
-        .into_iter()
-        .enumerate()
-        .map(|(ordinal, text)| Chunk { ordinal, heading: None, text })
-        .collect()
 }
 
 /// Split `text` into windows of at most `cap` characters, preferring line boundaries; a single

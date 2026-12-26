@@ -12,21 +12,15 @@
  * Gated by the "git.enabled" setting via the renderer git API — when off, no
  * git activity happens at all.
  */
-import { TComponentState } from "../../core/state/state";
-import { TModel } from "../../core/state/model";
-import { settings } from "../../api/settings";
+import { GitRepoModel, type GitRead, type GitRepoState } from "./GitRepoModel";
 import { git } from "../../api/git";
 import { ui } from "../../api/ui";
 import type { GitRefs, GitAheadBehind, GitPullOptions } from "../../../ipc/git-ipc";
 import { t } from "../../../shared/i18n/t";
 
-export interface GitBranchesState {
+export interface GitBranchesState extends GitRepoState {
     /** Repository refs (branches / remotes / tags / current). */
     refs: GitRefs;
-    /** A refs fetch is in flight. */
-    loading: boolean;
-    /** Probe result — `false` → git unavailable; tree renders empty. */
-    gitOk: boolean;
     /** Ahead/behind counts for the current branch vs its upstream. */
     aheadBehind: GitAheadBehind;
     /** A push is in flight (drives the Push button busy state). */
@@ -38,116 +32,67 @@ export interface GitBranchesState {
 }
 
 const EMPTY_REFS: GitRefs = { localBranches: [], remotes: [], remoteBranches: [], tags: [] };
+const NO_UPSTREAM: GitAheadBehind = { ahead: 0, behind: 0, hasUpstream: false };
 
 const defaultGitBranchesState: GitBranchesState = {
     refs: EMPTY_REFS,
     loading: false,
     gitOk: true,
-    aheadBehind: { ahead: 0, behind: 0, hasUpstream: false },
+    aheadBehind: NO_UPSTREAM,
     pushing: false,
     fetching: false,
     pulling: false,
 };
 
-export class GitBranchesModel extends TModel<GitBranchesState> {
+export class GitBranchesModel extends GitRepoModel<GitBranchesState> {
+    /** Newest ahead/behind request, from a full read or from `reloadAheadBehind`. */
+    private abTicket = 0;
 
     constructor() {
-        super(new TComponentState<GitBranchesState>({ ...defaultGitBranchesState }));
+        super(defaultGitBranchesState);
     }
 
-    private repoRoot: string | undefined;
-
-    /** Set true by `markStale()` when a repo change happened while this panel was
-     *  hidden; cleared by the next `reload()`. The owning editor reloads on reveal
-     * only when stale (visibility-aware refresh). */
-    private _stale = false;
-    get stale(): boolean {
-        return this._stale;
-    }
-    /** Mark the refs possibly out-of-date without fetching (the panel is collapsed). */
-    markStale(): void {
-        this._stale = true;
+    protected clear(s: GitBranchesState): void {
+        s.refs = EMPTY_REFS;
+        s.aheadBehind = NO_UPSTREAM;
+        this.abTicket++; // Drops counts still being read for what was just emptied.
     }
 
-    /** Point the model at a repo. Resets the refs when the target changes. */
-    configure(repoRoot: string | undefined): void {
-        if (this.repoRoot === repoRoot) return;
-        this.repoRoot = repoRoot;
-        this._stale = false;
-        this.write((s) => {
-            s.refs = EMPTY_REFS;
-            s.loading = false;
-        });
+    protected async load(root: string): Promise<GitRead<GitBranchesState>> {
+        const ticket = ++this.abTicket;
+        const [refs, aheadBehind] = await Promise.all([git.refs(root), git.aheadBehind(root)]);
+        if (refs.error) return { error: refs.error };
+        return {
+            apply: (s) => {
+                s.refs = refs;
+                if (ticket === this.abTicket) s.aheadBehind = aheadBehind;
+            },
+        };
     }
-
-    /** Reload the refs (probe + for-each-ref). Always re-fetches. */
-    reload = async (): Promise<void> => {
-        this._stale = false;
-        const gitEnabled = settings.get("git.enabled");
-        if (!gitEnabled || !this.repoRoot) {
-            this.write((s) => {
-                s.gitOk = gitEnabled;
-                s.refs = EMPTY_REFS;
-                s.loading = false;
-            });
-            return;
-        }
-        this.write((s) => { s.loading = true; });
-        const probe = await git.probe();
-        if (!this.isLive) return;
-        if (!probe.installed) {
-            this.write((s) => {
-                s.gitOk = false;
-                s.refs = EMPTY_REFS;
-                s.loading = false;
-            });
-            return;
-        }
-        // Load refs and ahead/behind in parallel — both are cheap reads.
-        const [refs, ab] = await Promise.all([
-            git.refs(this.repoRoot),
-            git.aheadBehind(this.repoRoot),
-        ]);
-        if (!this.isLive) return;
-        this.write((s) => {
-            s.gitOk = true;
-            s.refs = refs;
-            s.aheadBehind = ab;
-            s.loading = false;
-        });
-    };
 
     /** Fetch all remotes, then reload refs and ahead/behind counts.
      *  Sets `fetching` for the duration; toasts on failure. Never throws. The
      *  `finally` guarantees the busy flag clears even if `reload()` throws, so the
      *  toolbar button can't get stuck disabled. */
     fetch = async (): Promise<void> => {
-        if (!this.repoRoot) return;
+        const root = this.repoRoot;
+        if (!root) return;
         this.write((s) => { s.fetching = true; });
         try {
-            const r = await git.fetch(this.repoRoot);
-            if (!r.ok) void ui.notify(t("menus.failFetch", { error: r.error ?? "unknown error" }), "error");
-            await this.reload();
+            await this.mutate(() => git.fetch(root), "menus.failFetch");
         } finally {
             this.write((s) => { s.fetching = false; });
         }
     };
 
-    /** Push the current branch to its upstream. When there is no upstream,
-     *  passes `setUpstream:true` to create one (`-u origin <branch>`). Sets `pushing`
+    /** Push the current branch to its upstream (main creates a missing upstream). Sets `pushing`
      *  for the duration; toasts on failure or rejection. Reloads afterward. Never throws.
      *  The `finally` guarantees the busy flag clears even if `reload()` throws. */
     push = async (): Promise<void> => {
         if (!this.repoRoot) return;
-        const ab = this.state.get().aheadBehind;
-        // Hint the service to set upstream when the cached state shows none. The
-        // service ALSO probes the upstream fresh at push time, so a just-created
-        // branch whose cached ahead/behind is still stale is still handled — this
-        // hint is belt-and-suspenders, not the source of truth.
-        const setUpstream = !ab.hasUpstream;
         this.write((s) => { s.pushing = true; });
         try {
-            const r = await git.push(this.repoRoot, { setUpstream });
+            const r = await git.push(this.repoRoot);
             if (!r.ok) {
                 const msg = r.rejected
                     ? t("menus.pushRejected")
@@ -194,14 +139,9 @@ export class GitBranchesModel extends TModel<GitBranchesState> {
         if (!this.repoRoot) return;
         const s0 = this.state.get();
         if (s0.fetching || s0.pushing || s0.pulling) return;
+        const ticket = ++this.abTicket;
         const ab = await git.aheadBehind(this.repoRoot);
-        if (!this.isLive) return;
+        if (ticket !== this.abTicket) return;
         this.write((s) => { s.aheadBehind = ab; });
     };
-
-    /** State write guarded against late async writes after dispose. */
-    private write(fn: (s: GitBranchesState) => void): void {
-        if (!this.isLive) return;
-        this.state.update(fn);
-    }
 }

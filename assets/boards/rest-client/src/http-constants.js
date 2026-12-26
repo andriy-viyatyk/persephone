@@ -9,6 +9,7 @@ export const COMMON_HEADERS = Object.freeze([
 ]);
 
 export const BODY_TYPES = Object.freeze(["none", "form-data", "form-urlencoded", "raw", "binary"]);
+export const RAW_LANGUAGES = Object.freeze(["plaintext", "json", "javascript", "html", "xml"]);
 export const CONTENT_TYPES = Object.freeze({
     json: "application/json", javascript: "application/javascript", html: "text/html", xml: "application/xml",
 });

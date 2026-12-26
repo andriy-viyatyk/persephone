@@ -2,18 +2,10 @@ import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { createStore, restoreStore } from "../../editors/env-vars/helpers.mjs";
 import { closePendingDialog, waitForDialog } from "../../helpers/shell-helpers.mjs";
+import { treePageIds } from "./helpers.mjs";
 
 const PRIMARY = "trees/tree-board";
 const FOREIGN = "trees/foreign-tree-board";
-
-async function treePageIds(ctx, type) {
-    const result = [];
-    for (const page of await ctx.app.pages.all) {
-        try { if (await ctx.app.pages[page.id].panels.explorer.providerType === type) result.push(page.id); }
-        catch { /* Ignore pages without a board tree panel. */ }
-    }
-    return result;
-}
 
 async function bridgeOutcome(page, expression) {
     return page.editor.evaluate(`async () => { try { await (${expression}); return { message: null, code: null }; } catch (error) { return { message: error?.message ?? String(error), code: error?.code ?? null }; } }`);

@@ -1,5 +1,7 @@
 import path from "node:path";
 
+// `integration-test/run.mjs` loads this file with Node type stripping: only erasable TypeScript, no relative import.
+
 /** Precedes the JSON configuration in the test host's argv. Electron can append its own switches
  *  after a utility process's arguments, so the host finds its configuration by this marker. */
 export const TEST_HOST_CONFIG_MARKER = "--persephone-test-host-config";
@@ -20,6 +22,24 @@ export function buildTestInstanceOptions(options: TestInstanceOptions): string[]
         ...(options.desktop ? [`${DESKTOP_PREFIX}=${options.desktop}`] : []),
     ];
 }
+
+/**
+ * Chromium switches of an owned test instance. Both must be on the command line (`app.commandLine.appendSwitch` from
+ * the main script is too late), and the app sets no other `--disable-features` (Chromium keeps only one).
+ *
+ * Keep the app's cookie encryption out of the desktop keyring (US-2429). On Linux Chromium gets its key from GNOME
+ * Keyring, both directly (libsecret) and through the xdg Secret portal; a keyring locked by automatic login makes every
+ * persistent session wait behind its unlock prompt, so navigations and fetches time out. The test profile is thrown
+ * away, so a fixed key is enough: `--password-store=basic` turns off the libsecret route, and disabling the
+ * `DbusSecretPortal` feature turns off the portal route, which ignores the password store. Windows and macOS ignore both.
+ *
+ * `CalculateNativeWinOcclusion` (Windows): with it, a window on another virtual desktop or behind the lock screen counts
+ * as covered, and board frames, which run in their own process, get no animation frames, also in unseen mode.
+ */
+export const CHROMIUM_SWITCHES: readonly string[] = [
+    "--password-store=basic",
+    "--disable-features=DbusSecretPortal,CalculateNativeWinOcclusion",
+];
 
 /** The internal options the test host passes to the app it launches. One list, so the controller's
  *  own `--test-*` parser, the launch operands, second-instance handling and the host agree. */

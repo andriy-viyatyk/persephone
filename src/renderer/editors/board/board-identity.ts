@@ -32,12 +32,17 @@ export class BoardIdentity {
 
     public displayName(root: string, fallback = fpBasename(root)): string {
         this.warm(root);
-        return boardDisplayText(root, undefined, boardMetadataKeys.name, fallback);
+        return boardDisplayText(root, boardMetadataKeys.name, fallback);
     }
 
     public manifestName(root: string): string {
         this.warm(root);
         return this.manifestNames.get(root) || fpBasename(root);
+    }
+
+    /** The board's name: translated when a pack has it, else the manifest name, else the folder name. */
+    public name(root: string): string {
+        return this.displayName(root, this.manifestName(root));
     }
 
     public glyph(root?: string, size?: number): Element {
@@ -49,7 +54,12 @@ export class BoardIdentity {
         this.warmedRoots.add(root);
         void readBoardManifest(root).then((manifest) => {
             if (!manifest) return;
-            this.manifestNames.set(root, manifest.name?.trim() || fpBasename(root));
+            const name = manifest.name?.trim() || fpBasename(root);
+            if (this.manifestNames.get(root) !== name) {
+                this.manifestNames.set(root, name);
+                // A surface that already resolved the table gets no event from it.
+                for (const listener of this.listeners) listener({ kind: "text", root, reason: "resolve" });
+            }
             return ensureBoardDisplayText(root, manifest);
         }).catch(() => {});
     }

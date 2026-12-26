@@ -1,84 +1,94 @@
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { InputView } from "../../uikit/Input/InputView";
-import { DialogView } from "../../uikit/Dialog/DialogView";
-import { DialogContentView } from "../../uikit/Dialog/DialogContentView";
+import { DialogFrameView } from "../../uikit/Dialog/DialogFrameView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { t } from "../../../shared/i18n/t";
 import type { AddRepositoryDialogModel } from "./AddRepositoryDialog";
-import "../../uikit/Dialog/Dialog.css";
 import "../../uikit/Input/Input.css";
 
 export class AddRepositoryDialogView extends VanillaView<DialogViewProps> {
     private readonly model: AddRepositoryDialogModel;
-    private readonly dialog: DialogView;
+    private readonly frame: DialogFrameView;
+    private readonly form: HTMLFormElement;
     private readonly inputs: InputView[];
     private readonly submit: ButtonView;
     private readonly cancel: ButtonView;
-    private readonly status = document.createElement("div");
+    private readonly status: HTMLDivElement;
     constructor(props: DialogViewProps) {
         const model = props.model as AddRepositoryDialogModel;
-        const dialog = new DialogView({
-            name: "add-repository-dialog",
-            children: document.createElement("div"),
-            autoFocus: true,
-            onEscape: model.closeDialog,
-            onBackdropClick: model.closeDialog,
-        });
-        super(props, dialog.root);
-        this.model = model;
-        this.dialog = this.child(dialog);
         const repository = model.state.get().repositories;
-        this.inputs = [
-            this.child(new InputView({
+        const inputs = [
+            new InputView({
                 name: "board-catalog-url",
                 value: "",
                 onChange: repository.setUrl,
-            })),
-            this.child(new InputView({
+            }),
+            new InputView({
                 name: "board-catalog-branch",
                 value: "main",
                 onChange: repository.setBranch,
-            })),
-            this.child(new InputView({
+            }),
+            new InputView({
                 name: "board-catalog-name",
                 value: "",
                 onChange: repository.setName,
-            })),
+            }),
         ];
-        this.submit = this.child(new ButtonView({
+        const submit = new ButtonView({
             name: "board-catalog-add",
             type: "submit",
             variant: "primary",
             children: t("settings.boardCatalogAdd"),
-        }));
-        this.cancel = this.child(new ButtonView({
+        });
+        const cancel = new ButtonView({
             name: "repositories-add-cancel",
             children: t("common.cancel"),
             onClick: model.closeDialog,
-        }));
-    }
-    protected onMount(): void {
-        const repository = this.model.state.get().repositories;
+        });
         const form = document.createElement("form");
         form.dataset.type = "repositories-add-form";
         const labels = [t("settings.boardCatalogUrlLabel"), t("settings.boardCatalogBranchLabel"), t("settings.boardCatalogNameLabel")];
-        this.inputs.forEach((input, index) => {
+        inputs.forEach((input, index) => {
             const label = document.createElement("label");
             label.textContent = labels[index];
             label.append(input.root);
             form.append(label);
-            input.mount();
         });
-        this.status.dataset.name = "board-catalog-error";
-        form.append(this.status);
+        const status = document.createElement("div");
+        status.dataset.name = "board-catalog-error";
         const buttons = createPanelElement({
             direction: "row",
             gap: "sm",
         });
-        buttons.append(this.submit.root, this.cancel.root);
-        form.append(buttons);
+        buttons.dataset.part = "dialog-actions";
+        buttons.append(submit.root, cancel.root);
+        form.append(status, buttons);
+        const frame = new DialogFrameView({
+            name: "add-repository-dialog",
+            title: t("tools.addRepositoryTitle"),
+            width: 550,
+            body: form,
+            views: [...inputs, submit, cancel],
+            onCancel: model.closeDialog,
+            cancelOnBackdrop: true,
+            // Without this the frame focuses the dialog: the buttons are in the body, so there is no `cancel` button.
+            initialFocus: () => inputs[0].root.querySelector<HTMLInputElement>("input"),
+        });
+        super(props, frame.root);
+        this.model = model;
+        this.frame = this.child(frame);
+        this.form = form;
+        this.status = status;
+        this.inputs = inputs; // the views are owned by the frame
+        this.submit = submit;
+        this.cancel = cancel;
+    }
+    protected onMount(): void {
+        const repository = this.model.state.get().repositories;
+        const form = this.form;
+        this.frame.mount();
         this.listen(form, "submit", (event) => {
             event.preventDefault();
             const focused = document.activeElement instanceof HTMLElement && form.contains(document.activeElement) ? document.activeElement : undefined;
@@ -86,17 +96,6 @@ export class AddRepositoryDialogView extends VanillaView<DialogViewProps> {
                 if (!added && !this.isDisposed && focused?.isConnected) focused.focus();
             });
         });
-        const content = this.child(new DialogContentView({
-            title: t("tools.addRepositoryTitle"),
-            onClose: this.model.closeDialog,
-            width: 550,
-            children: form,
-        }));
-        this.dialog.root.replaceChildren(content.root);
-        content.mount();
-        this.submit.mount();
-        this.cancel.mount();
-        this.dialog.mount();
         this.own(repository.state.subscribe(() => this.render()));
         this.render();
     }

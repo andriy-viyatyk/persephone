@@ -92,5 +92,9 @@ and `log-dialog-checkbox`.
 
 ## Errors and limits
 
-Malformed JSONL or entries with an unsupported shape may render as an error or plain text. Use the
-managed push API for interactive dialogs and preserve the returned dialog id when reading its result.
+A line that cannot be read (broken JSON, or no `type` or `id`) is skipped. The other lines are shown,
+and a message below the list names the first such line. While the page has unsaved changes, lines that
+another program appends to the file are not loaded; save or reload the page.
+
+Use the managed push API for interactive dialogs and
+preserve the returned dialog id when reading its result.

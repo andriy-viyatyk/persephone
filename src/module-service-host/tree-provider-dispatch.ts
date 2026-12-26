@@ -42,8 +42,6 @@ function isTreeProviderImplementation(value: unknown): value is TreeProviderImpl
     return ["mkdir", "rename", "delete", "watch"].every((method) => value[method] === undefined || typeof value[method] === "function");
 }
 
-export { isValidBoardTreePath as isValidTreePath } from "../shared/board/board-tree-path";
-
 function validMetadata(value: Record<string, unknown>): boolean {
     return (value.size === undefined || (typeof value.size === "number" && Number.isSafeInteger(value.size) && value.size >= 0))
         && (value.mtime === undefined || (typeof value.mtime === "string" && isIsoTimestamp(value.mtime)));

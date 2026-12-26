@@ -1,13 +1,13 @@
 ---
 title: "Image Viewer"
 audience: both
-summary: "Image viewer with zoom, pan, clipboard paste, format-preserving save, and Excalidraw handoff."
+summary: "View and annotate images, zoom and pan, copy marked images, and save the original or a PNG."
 editorId: "image-view"
 ---
 
 # Image Viewer
 
-Image Viewer opens raster images with zoom, pan, fit-to-window, clipboard copy, and save choices.
+Image Viewer opens raster images with zoom, pan, fit-to-window, annotation tools, clipboard copy, and save choices.
 
 ## How to Open
 
@@ -22,7 +22,7 @@ Viewer is a specialized route rather than a general `pages.addEditorPage` target
 +---------------------------------------------------------------------+
 | [Save] [Open] [Copy]                                                |  image actions grouped on the right side of the toolbar
 +---------------------------------------------------------------------+
-| [Image viewport]                                                    |  rendered image below the toolbar
+| [Annotation panel] [Image viewport]                                 |  panel appears while drawing or pinned
 +---------------------------------------------------------------------+
 ```
 
@@ -41,6 +41,15 @@ Viewer is a specialized route rather than a general `pages.addEditorPage` target
 +---------------------------------------------------------------------+
 ```
 
+The annotation panel is hidden until you hold **Ctrl** (or **Cmd** on macOS). Pin keeps it visible after you release the key. When visible, controls run down the left edge of the image: drawing tools, widths, colors, then Undo, Clear, and Pin.
+
+Panel element names are `annotation-tool-pencil`, `annotation-tool-line`, `annotation-tool-arrow`,
+`annotation-tool-rectangle`, `annotation-tool-highlighter`, `annotation-width-2`,
+`annotation-width-4`, `annotation-width-8`, `annotation-color-black`, `annotation-color-white`,
+`annotation-color-red`, `annotation-color-orange`, `annotation-color-yellow`, `annotation-color-green`,
+`annotation-color-blue`, `annotation-color-purple`, `annotation-undo`, `annotation-clear`, and
+`annotation-pin`.
+
 ### Drawn controls without `elements`
 
 - Image save destination controls — no entry: native save dialog controls.
@@ -48,9 +57,21 @@ Viewer is a specialized route rather than a general `pages.addEditorPage` target
 
 ## Viewing and transfer
 
-Zoom with the mouse wheel or zoom actions, pan while zoomed, and reset to fit-to-window. Copy uses
-PNG data. **Save as .png** re-encodes; **Save original** preserves source bytes. **Open in Drawing**
-sends the image to the bundled Excalidraw board for annotation. If no board provides the `image.edit`
+Zoom with the mouse wheel or zoom actions, pan with any mouse button, and reset to fit-to-window.
+A fitted image is fitted again when the window, split or side panel changes size; an image you have
+zoomed or moved keeps its zoom.
+Hold **Ctrl** (or **Cmd** on macOS) to show the annotation panel and draw. Choose Pencil, Line,
+Arrow, Rectangle, or Highlighter, then choose one of the black, white, red, orange, yellow, green,
+blue, or purple inks. Stroke widths are Thin, Medium, and Thick. Your last tool, color, and width are
+remembered for new images. **Undo** removes the last mark, **Clear** removes all marks, and
+**Ctrl+Z** (**Cmd+Z** on macOS) while drawing undoes the last mark. Click **Pin** to keep the panel
+open after releasing the modifier. **Ctrl+C** (**Cmd+C** on macOS) copies the image with its marks;
+Copy and **Save as PNG** also include them. **Save original** preserves the original source bytes
+without marks.
+
+Marks can extend beyond the image edge; that adds white space around the marked area. Marks survive
+restart. Closing a marked image asks whether to discard its annotations. **Open in Drawing** sends a
+marked image as a flattened picture to the bundled Excalidraw board for further drawing. If no board provides the `image.edit`
 capability, Persephone shows **No image editor is registered. Enable the board in Tools & Editors or
 install a replacement.**
 
@@ -81,7 +102,9 @@ if (page.editor.id === "image-view") {
 
 ## Errors and limits
 
-Unsupported or corrupt image data cannot be rendered. If a remote image cannot be fetched and no
-cached copy is available, Persephone shows a load-failure notification. Saving as PNG changes the
+An unsupported or damaged image still opens as a page but shows no picture. Drawing is off while the
+image can't be read; marks saved earlier are kept and return when it can be read. If a web image can't be fetched
+(for example, after a restart when its link has expired), the page shows its cached copy. With no cached copy,
+Persephone shows a load-failure notification. Saving as PNG changes the
 encoding; use Save original when byte-for-byte preservation matters. `read()` fails until an image is
 loaded and always re-encodes pixels as PNG rather than preserving the source format.

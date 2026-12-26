@@ -1,5 +1,5 @@
-import { getRefSessionId } from "./ref";
-import { resolveActionablePoint, runOnLocator, type ActionablePoint, type ElementLocator, type MouseActionOptions } from "./locator";
+import { actOn } from "./action-pipeline";
+import { runOnLocator, type ActionablePoint, type ElementLocator, type MouseActionOptions } from "./locator";
 import type { IAutomationTarget, ISyntheticInputHost } from "./types";
 
 /** Focus a visible, stable element without sending pointer input. */
@@ -8,10 +8,6 @@ export async function focusElement(
     locator: ElementLocator,
     options: MouseActionOptions = {},
 ): Promise<Pick<ActionablePoint, "cdp" | "sessionId">> {
-    const action = await resolveActionablePoint(target, locator, { ...options, hitTest: false });
-    await target.focusWebview(options.tabId);
-    const baseCdp = target.cdp(options.tabId);
-    const sessionId = "ref" in locator ? getRefSessionId(baseCdp, locator.ref) : undefined;
     const body = `
         if (typeof this.focus !== 'function') return false;
         try { this.focus({ preventScroll: true }); } catch { return false; }
@@ -19,7 +15,13 @@ export async function focusElement(
         while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
         return active === this;
     `;
-    const focused = await runOnLocator<boolean>(baseCdp, locator, "action", options.nth, body);
-    if (!focused) throw new Error("The target element could not receive DOM focus.");
-    return { cdp: action.cdp, sessionId: sessionId ?? action.sessionId };
+    const focused = await actOn(target, locator, { ...options, hitTest: false }, {
+        focus: true,
+        act: async (action) => {
+            const held = await runOnLocator<boolean>(action.cdp, locator, "action", options.nth, body);
+            if (!held) throw new Error("The target element could not receive DOM focus.");
+            return { cdp: action.cdp, sessionId: action.sessionId };
+        },
+    });
+    return focused!; // actOn returns nothing only for a checkable step
 }

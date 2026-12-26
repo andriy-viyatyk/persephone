@@ -81,4 +81,5 @@ state. Verified elements include `env-vars-grid`, `env-vars-profile-tabs`, `env-
 ## Errors and limits
 
 Locked encrypted values cannot be edited until the user unlocks the store. Environment variables are
-board-scoped; they are not ordinary files inside the board directory.
+board-scoped; they are not ordinary files inside the board directory. If the variables file cannot be
+read (for example, another program locks it), an error is shown instead of empty values.

@@ -68,7 +68,8 @@ export interface ILinkSource {
         subscribe<R>(listener: (value: R) => void, selector: (state: ILinkSourceSnapshot) => R): () => void;
     };
     readonly collection: LinkCollection;
-    publish(): void;
+    /** The identity a drag from this collection carries. */
+    readonly dragSourceId: string;
     addLink(link?: Partial<LinkItem>): LinkItem;
     importLinks(
         items: ILink[],
@@ -78,6 +79,8 @@ export interface ILinkSource {
     updateLink(id: string, updates: Partial<Omit<LinkItem, "id">>): void;
     deleteLink(id: string, skipConfirm?: boolean): Promise<void>;
     moveLinkToCategory(linkId: string, category: string): void;
+    /** Asks first, then moves the category with its subcategories into `to`. */
+    moveCategory(from: string, to: string): Promise<void>;
     pinLink(id: string): void;
     unpinLink(id: string): void;
     getPinnedLinks(): LinkItem[];

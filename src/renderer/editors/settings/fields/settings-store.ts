@@ -1,5 +1,5 @@
-import { settingDefault, type AppSettingsKey, type AppSettingsState } from "../../../api/settings-schema";
-import { settings } from "../../../api/settings";
+import { settingDefault, type AppSettingsKey, type AppSettingsState } from "../../../api/settings/settings-schema";
+import { settings } from "../../../api/settings/settings";
 import {
     getBoardSetting,
     setBoardSetting,

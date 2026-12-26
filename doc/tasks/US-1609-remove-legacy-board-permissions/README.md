@@ -19,10 +19,10 @@ undeclared manifest stays the easiest way to get full access.
 - `NormalizedBoardPermissions` is `{kind:"flags"; flags}` | `{kind:"legacy"; service}`
   (`src/shared/board-manifest-utils.ts`).
 - The legacy branches enforce "everything allowed". Known sites:
-  - `src/main/board-file-access.ts` (`effectiveFileSystem`);
-  - `src/main/session-src-protocol.ts` (network and app scripting);
-  - `src/main/permission-policy-service.ts` (device permissions → `APP_ALLOW`);
-  - `src/main/board-trust-service.ts` (flag checks, trust records, `canStartService`);
+  - `src/main/board/board-file-access.ts` (`effectiveFileSystem`);
+  - `src/main/network/session-src-protocol.ts` (network and app scripting);
+  - `src/main/permissions/permission-policy-service.ts` (device permissions → `APP_ALLOW`);
+  - `src/main/board/board-trust-service.ts` (flag checks, trust records, `canStartService`);
   - `src/renderer/editors/board/request-board-trust.ts` (legacy → object-form transition prompt);
   - `board-permission-copy.ts` ("Unrestricted" copy).
 - The trust records in `trustedBoards.json` hold `kind: "legacy"` grants. These came from the

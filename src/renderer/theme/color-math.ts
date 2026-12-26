@@ -203,10 +203,3 @@ export function withAlpha(value: string, alpha: number): string {
     const color = parseColor(value);
     return color ? formatColor({ ...color, a: Math.max(0, Math.min(1, alpha)) }) : value;
 }
-
-/** Alpha-composite two colors and serialize the resulting sRGB color. */
-export function compositeColorString(foreground: string, background: string): string {
-    const first = parseColor(foreground);
-    const second = parseColor(background);
-    return first && second ? formatColor(compositeColor(first, second)) : foreground;
-}

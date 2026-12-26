@@ -1,0 +1,17 @@
+/* The icon of a symbolic link or junction: the item's own icon with an arrow over its bottom left corner. */
+[data-link-mark] {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+[data-link-mark] > :last-child {
+    position: absolute;
+    left: -2px;
+    bottom: -1px;
+    border-radius: 2px;
+    background: var(--color-bg-default);
+    color: var(--color-icon-default);
+}

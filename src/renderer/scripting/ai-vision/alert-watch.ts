@@ -23,7 +23,7 @@ export function initAlertEventFeed(): void {
             if (reported.has(alert.key)) continue;
             reported.add(alert.key);
             if (alert.type === "error" || alert.type === "warning") {
-                logAlertRaised(alert.key, alert.type, alert.message);
+                logAlertRaised(alert.key, alert.type, alert.message, alert.hiddenFromAgents);
             }
         }
         // `getAlertId()` wraps at a million, so keys are reused eventually. Forgetting a key once

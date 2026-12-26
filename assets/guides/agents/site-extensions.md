@@ -276,6 +276,9 @@ The result is one of these closed shapes, with no extra fields:
 - `{ kind: "links", title, items: [{ title, url }] }`: 1–500 links.
 - `{ kind: "message", text }`: a 1–500 character notification.
 
+On a page with a proxy or Tor route, results stay on that route: `url` opens as a tab of the same
+page, `video` and `links` return `error`, and `markdown` text opens as source.
+
 Titles and item labels are at most 120 characters; URLs are at most 4,096 and must be absolute
 HTTP(S) without credentials. Total serialized results are capped at 2 MiB UTF-8. A single video opens
 immediately; for multiple videos agents receive `choice-required`, a token, and bounded labels.
@@ -306,7 +309,7 @@ trust changes and stale choices in the live app. Incognito and Tor do not inject
 - `requestRulesChangedSinceTrust`: whether ordered request rules differ from the grant (`undefined`
   if there is no valid host list).
 
-`siteExtensions.remove(id)` asks the user to confirm and returns `{ removed, revokedTrust }`.
+`siteExtensions.remove(id)` asks the user, then returns `{ removed, revokedTrust, folderKept? }` (published ones stay).
 The same list can be seen and managed in **Tools & Editors → Site extensions**.
 
 ## Verify, then use the model

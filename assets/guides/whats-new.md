@@ -12,7 +12,218 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ## Version 5.0.26 (Upcoming)
 
-*No changes yet.*
+### New Features
+
+- **Private pages ask less and allow less.** Tor pages get no notifications and no protected (DRM) content, and an Incognito page asks before it plays protected content.
+- **Deleted files go to the Recycle Bin.** Deleting local files and folders in Explorer, folder pages, library folders and the Mneme tree now moves them to the Recycle Bin (Trash on Linux). If an item can't go there, a separate question comes before it is deleted permanently. Boards' `trashFile` now fails in that case instead of deleting.
+- **Annotate images in Image Viewer.** Hold Ctrl (Cmd on macOS) to draw with a pencil, lines, arrows, rectangles, or a highlighter; choose colors and widths, pin the tools, undo or clear, then copy or save the marked image. Marks survive restart, and drawing past an edge adds white space.
+- **Terminal is built in.** The Terminal board now ships with Persephone: local shells in a Persephone tab with nothing to install (SSH sessions still need the SSH board). **Open Terminal here** on a folder opens it in that folder; switch back to your external terminal in **Settings → Terminal**. A Terminal board installed earlier from the catalog stays on disk but is no longer used, and Board Info offers to remove it.
+- **Record microphone and computer audio in full stereo quality.** Install the new Audio Recorder board from the catalog to record either source or both, then review, crop, and save the result as MP3. Board authors can use the unfiltered 48 kHz stereo capture in `audio@1` with bridge `1.78.0`.
+- **Web-app tests can assert a failure in one line.** `ctx.expect.rejects(fn, { message, code })` passes when the call fails and gives you the error.
+
+### Improvements
+
+- **Stronger file encryption.** Each save uses its own random salt and more key rounds (`ENC-v002`). Old files open as before and change when you unlock and save them. **5.0.25 and earlier cannot open a file saved this way:** update every computer that shares it.
+- **A script's `console` output appears in the Log View.** `console.log`, `info`, `warn` and `error` are shown there once the script used `ui` (not for scripts on private pages). `ui.preventConsoleLog()`, `preventConsoleWarn()` and `preventConsoleError()`, which had no effect before, turn it off.
+- **REST Client reads more commands.** Paste cURL for bash, cmd or PowerShell, or a fetch call, into the URL field; a notice names the parts that were not applied.
+- **Git work with the built-in Git is faster on Windows.** Publishing or releasing to a catalog takes about a fifth less time.
+- **`persephone-test --attach` refuses an app older than 5.0.25** and says so before it changes anything.
+- **A new blank board starts from better files.** It uses the app's toolbar and button styles and has an example backend script that needs no Node install.
+
+### Bug Fixes
+
+- **Catalog installs and updates are safer.** You can cancel a download, a failed change puts the old files back, and items behind a linked folder or mapped drive work.
+- **Push and Release show what they send.** Changed files are listed before anything is pushed, and executable files stay executable.
+- **Removing keeps your work.** Uninstalling a board you published from this computer keeps its folder, and removing a toolset stops its running tools in all windows.
+- **A board page agrees with itself.** After Save As or a rename a board works on the new file only, and what you type in a board's toolbar or in another of its views is no longer lost. Links open in a tab that shows the board, and a disabled or missing board says why.
+- **Boards reach other computers only when allowed.** A board is refused a network path, proxy or content source outside its permissions before anything is contacted, and an installed board asks you before it takes content from a Tor or proxied page.
+- **Tor and proxy stay with what you take out of a page.** Source, DOM, resources and links of a Tor or proxied page no longer load over your direct connection.
+- **A private page ends completely.** Closing or moving an Incognito or Tor page asks before a download is lost, its unsaved downloads are deleted, and its Save dialog adds nothing to Windows' recent files.
+- **Agents no longer read your private dialogs.** Dialogs, menus and notifications of your Incognito and Tor pages show an agent no content.
+- **Browser fixes.** A download link no longer removes the site's actions or denies an open permission request, a crashed page says so and offers Reload, the find bar no longer shows another tab's matches, and pressing Escape no longer lets a page open tabs or pop-ups.
+- **No route, no requests.** A page of a browser profile that does not exist, or opened while the settings file cannot be read, loads nothing; deleting a profile stops its open pages; and a Tor page sends nothing until Tor is connected.
+- **Mneme keeps documents safe.** Parallel edits, other encodings and interrupted writes no longer damage documents, a tool can't delete a whole root, and one bad root no longer stops the others: its row shows why.
+- **Mneme indexes in the background.** A long Reindex no longer stops after a minute, writes are reported as done while indexing runs, a downloaded model works without a restart, one unreadable folder or file no longer breaks its root, failures of indexing or the model show their reason, a save asks before it overwrites an agent's change, and a removed document is marked deleted.
+- **Board trust follows the board.** A rename no longer accepts a pending permission change or forgets remembered files, and a different board put into a trusted folder is asked about. A change of a board's `name` or `author` asks again too.
+- **Saving no longer loses text.** Text typed while a file is saved or reloaded stays, saving over a file that changed on disk asks **Overwrite / Reload / Compare**, characters the file's encoding cannot hold ask to save as UTF-8, and a file that could not be read is not overwritten by an empty page. Scripts and agents get an error from `save()` instead of a dialog.
+- **Unsaved changes survive restarts intact.** Edits of files that are not UTF-8 and of files inside archives now come back after a restart, a move to another window and Duplicate, and you are told when they cannot be written.
+- **Encrypted files keep your edits.** Locking and unlocking no longer drop unsaved text, Change Password no longer encrypts the file twice (see the File Encryption guide to rescue such a file), Save As of an unlocked file stays encrypted, and only Save writes the file.
+- **REST Client keeps what you type into a new or empty collection,** and a collection with missing fields or repeated ids can be edited, saved and sent.
+- **The last edit is no longer lost in Excalidraw, REST Client and boards.** A change made just before `Ctrl+S`, closing the tab, reloading or switching the editor is now saved. Board authors: other content-host boards get this with `persephone.host.onFlush()` (bridge `1.81.0`).
+- **The Excalidraw library is shared, not overwritten.** Items added in one drawing or window are no longer removed by another, and a library file that cannot be read is never replaced. Installing a library from the web works. Board authors: `writeFile()` can refuse to overwrite a file that changed, with its `expected` option (bridge `1.82.0`).
+- **REST Client's "Copy as" is safe and complete.** A copied command carries every body type and runs nothing else; a request that the format cannot carry is refused with the reason.
+- **REST Client keeps your place.** Typing, the caret, selection, scroll position and open menus stay when a response arrives, and invalid JSON in the headers blocks only that request.
+- **REST Client tells text from binary by content,** and every response can be saved to a file.
+- **A cURL link that needs a local file sends nothing** and says so.
+- **Excalidraw never overwrites a drawing it can't read.** It shows the reason and **Open as text**; opening no longer marks a drawing as modified, the background and grid are saved, and the toolbar is translated.
+- **Excalidraw follows the app theme** until you pick the other one with its button.
+- **Link collections.** A saved link to a folder opens the folder, can be edited and is listed under its tags and host, and dragging it to another collection adds one link instead of the folder's files. Categories are stored in one form (no stray slashes or empty parts), imported links keep their order, links of a collection that was never saved can be dragged, and keys of the file that Persephone does not know are kept.
+- **Delete takes only the rows you see.** Delete, copy, cut and drag in a tree leave out selected rows that the search or a closed folder hides, and a question about several items names them.
+- **Linked folders open as folders.** Junctions and symbolic links to folders are marked with an arrow, and deleting one removes the link only.
+- **File search skips exactly the folders you name** (`out` no longer skips `layout`), and results of a file can always be collapsed. Enter runs one search.
+- **Git Diff follows the repository.** Staged and HEAD are read again after a stage, commit or checkout, and a renamed file compares with its old name.
+- **Git uses your SSH and password programs** (`GIT_SSH_COMMAND`, `GIT_ASKPASS` and the like), and signature or encoding settings no longer break the history.
+- **Files dropped onto a Mneme folder are imported,** and Persephone asks before it replaces a document.
+- **Folder view modes chosen in two windows are both kept,** and a failed save shows a message.
+- **The `..` row can't be deleted.** It can no longer be selected, renamed, deleted or dragged, and `Ctrl+A` leaves it out.
+- **New File, New Folder and Rename no longer overwrite.** A name that already exists or isn't valid is refused, and the dialog stays open with the reason.
+- **The Grid keeps every CSV column.** A CSV opened directly in the Grid shows and saves all its columns. In Edit Columns, swapping or shifting keys keeps the values, and adding a column works.
+- **A failed download save loses nothing.** The old file and the finished download are both kept, and **Save again…** lets you retry while Persephone is running.
+- **Dialogs work from the keyboard.** A dialog takes focus when it opens, confirmations start on **Cancel** or **No** (unsaved changes on **Save**), Enter on **Cancel** cancels, app shortcuts wait until the dialog closes, and dialogs that had empty titles now show them. Scripts can choose the focused button with `defaultButton` in `app.ui.confirm`, and retry or drop a failed download with `app.downloads.saveAgain` and `discardDownload`.
+- **Focus returns after menus and dialogs,** to where you were typing, and Escape keeps working in a dialog after an action in it fails.
+- **A tab drops onto another window where the windows overlap,** and board and browser-session windows with many tabs show both scroll buttons.
+- **Menus and lists give the keyboard back.** Closing a menu, popup, dropdown or the Menu Bar returns the caret to where you were typing, a second click on the button closes what it opened, one `Escape` closes one thing, innermost first, and the new page list keeps the highlighted row while its items load.
+- **Dropdown, tag and category lists open when you ask:** by click, typing or the arrow keys (dropdowns also by `Enter` or `Space`), no longer by `Tab`.
+- **More works from the keyboard.** `Space` toggles checkboxes, buttons show where the keyboard is, and `Arrow Right` / `Arrow Left` open and close submenus.
+- **Long dialogs scroll** and keep their title and buttons, and **Cancel** works while a rename or new file is running.
+- **A new error is always shown;** older ones wait and are counted under the stack.
+- **Fitted images fit again** when the window or panel changes size, and a sideways touchpad swipe scrolls the tabs.
+- **Dropdowns and popups close when expected.** Tab closes a dropdown list, and a second click on the tab's sessions button, the pipe status or the File Diff revision picker closes its popup.
+- **A typed tag or category is saved with the link,** also when you press **Save** or `Ctrl+Enter` right after typing it.
+- **Explorer shows what is on disk.** A folder that was collapsed while many files changed at once no longer lists deleted items when you open it again.
+- **Small interface fixes.** Tooltips work after you drag a file out of Explorer, list rows keep their icons, and a new notification shows even behind three errors.
+- **Ctrl+wheel zooms SVG and Mermaid previews without zooming the app.**
+- **The window close button's × is easy to see on hover.** It is now white on red in every theme, like Windows' own title bar; it used to be gray and faded into the red.
+- **Moving a tab to another window keeps its latest changes.** Unsaved text or image annotations made just before the move could be missing in the new window.
+- **Boards can capture computer audio on Linux under Wayland.** The capture used to fail to start. It still needs at least one Persephone window that is shown, not minimized or hidden in the tray.
+- **A damaged archive no longer closes the window on Linux.** An error inside a WebAssembly program, such as the archive reader or a board's library, ended the whole window. It is now reported like any other error.
+- **An open folder with an unusual `.asar` file no longer freezes the app on Linux.** A file with this ending that is not a real archive stopped Persephone as soon as it appeared in a watched folder.
+- **A page that follows a moved file shows its current text,** also when another program changed the file right after the move.
+- **A page you just switched to no longer takes the keyboard from the open new page list,** so what you type stays in its filter.
+- **No error message for a missing file icon.** On Linux, a file type without a system icon could show "Failed to get file icon". The default icon is used.
+- **A failed download names the reason only.** The message no longer shows the path of a temporary file, and says when a folder with that name is in the way.
+- **Boards record again after a quick cancel.** Starting a capture right after cancelling one that was still opening could leave it silent, with no error.
+- **Pages opened from Incognito or Tor pages are not saved.** Source, images, links and other pages taken out of a private page now last only until Persephone closes.
+- **Agents can't see private pages in the network log.** Incognito and Tor requests are no longer listed there.
+- **Private pages keep more to themselves.** The usual link hints in Tor and proxied pages no longer make your computer look up site names outside the proxy. Text copied in Incognito, Tor and session-only pages stays out of clipboard history, and your Incognito links no longer open in a page an agent opened.
+- **Clearing or deleting a browser profile removes its search history too,** and an open page of a deleted proxied profile stays on its proxy.
+- **Only your click starts Cinema mode,** never the page itself.
+- **Boards' `content.open()` follows their permissions.** It now respects the internet-only network permission, reads a download from an Incognito or Tor page through that page's session, and needs full file access for Mneme documents the board was not opened with (bridge `1.80.0`).
+- **Sign-in data stays with its site on redirects.** `Authorization` and cookies are no longer sent when a request is redirected to another site.
+- **`.env` files are never published.** Boards, toolsets and site extensions leave them out in any letter case; one already tracked blocks Push and Release until deleted or renamed.
+- **Markdown from the web can't load local files.** Mermaid diagrams in it show as code.
+- **Links with percent codes work in Markdown.** Links and images containing codes like `%20` now open and load correctly.
+- **Programs are no longer picked up from the current folder.** Terminal, Tor and VLC paths in Settings must be a name on `PATH` or a full path.
+- **A file that can't be read is no longer an empty page.** It shows the reason and **Retry**, and can't be saved over. Scripts and agents see `page.loadError`, and reading or writing `page.content` of such a page throws.
+- **Saving inside archives is safe.** Entries saved at the same time all keep their edits, and an archive is fully saved or unchanged; a save that can't be done safely is refused and the edit stays in the tab. A damaged archive shows an error instead of an empty tree.
+- **Names with `!` work,** and `file://` and relative Markdown links to network shares open.
+- **Drafts and encodings.** A log that never pauses is still kept for restart, and a file converted to UTF-8 by another program is read and saved as UTF-8.
+- **Pasted cURL commands open the right address** when they have options that take a value, such as `-u`, `-o` or several `-d`.
+- **One large file no longer stops a TypeScript project from loading.** It is skipped and named.
+- **Large non-ASCII text from agents arrives intact.** Big writes over MCP could damage characters outside plain English; output from processes and services is decoded correctly too.
+- **Script errors show their name and line again.** The line counts from the start of the script or selection you ran.
+- **Paths in Cyrillic, Greek or CJK open.** This covers links to folders, boards, toolsets and wikis.
+- **`localhost:3000` and `myserver:8080` open from the URL bar.** They are treated as addresses, not as searches or unknown schemes.
+- **Automation clicks no longer hit the neighbour.** When a page or toolbar shifts just as the pointer arrives, a click from a script or an agent now follows the element. The "Element is clipped by body" error now names what really covers it.
+- **A page dialog you answer yourself no longer blocks automation** on that browser tab.
+- **Emptying a CSV in the Grid keeps its header row.**
+- **A cell edit in the Grid changes only that cell.** The rest of the file stays as it was: spacing, line breaks, number spelling, CSV quoting, blank lines, short rows, repeated or empty CSV headers and large numbers. The Grid is read-only while it can't read the text or the file is locked.
+- **The Grid keeps your CSV delimiter.** The **CSV Options** button shows it, detection ignores quoted text, and a delimiter you choose stays with the document.
+- **The Grid shows columns that were missing.** A JSON or JSONL key found in only a few rows is now a column (up to about 1,000; the status bar counts the rest). A new row in a list of plain values or arrays is a value or an array.
+- **A failed editor switch keeps your document** and its unsaved edits, and a change made in Env Vars or the Log view just before switching is no longer lost.
+- **Text typed while an editor switch loads is not lost.** Persephone asks what to do with it.
+- **A web image comes back after a restart.** If its address no longer works, the page shows the cached copy.
+- **Markdown search keeps the current match** marked when the file or the theme changes.
+- **Rows added in the Grid survive Compare mode.**
+- **Grid edits land in the right cell.** Typing in a focused cell that is scrolled out of view, pasting a block with empty cells, and editing while the rows change no longer lose or misplace values. Text that is not a number becomes `0` in a number column.
+- **Agents get an error instead of a false success.** A path to something that isn't declared, a call that can't run and an assignment that a board or page refuses are now errors that say what is available.
+- **Agent callouts appear above dialogs,** and pointing at a hidden control says so instead of flashing.
+- **The web-app test runner can't pass by mistake.** Un-awaited calls, wrong-type matchers, test files that can't load and empty selections now fail, so a suite that was green may turn red. Tests an aborted run never reached are kept for `--rerun-failed`.
+- **A damaged data file is no longer lost.** Settings, open tabs, trusted boards, board storage and other data files are written safely; one that cannot be read is kept as a `.bad` copy and you are told, and one locked by another program is not overwritten. A setting changed in the app and another in the file at the same moment both stay.
+- **A file its editor can't load opens in the Text editor** with a message, and `Ctrl+S` and the close question work while an editor switch is still loading.
+- **Link actions change the link you chose.** Files whose links have no ids, and two links with one address, work; a category no longer shows links of categories with longer names; clearing an image saves.
+- **Link categories behave safely.** Moving one asks first, **Delete** and **New File** are no longer offered for it, and items dropped on **All** go to the root.
+- **Importing links keeps each link's target editor,** and a cancelled import changes nothing.
+- **Folders and searches say when they fail.** Folder pages and trees show the reason with **Retry** instead of looking empty, a failed file search shows its error, and pasting items into the folder they are already in says so.
+- **Git diff never puts another revision into your file** when a revision loads late or after Undo.
+- **Git Reset touches only the selected files,** also for names with `[ ]`, and refuses when a folder or
+  junction that took a file's place holds something you did not select.
+- **Failed Git commands are reported as failed,** including a commit stopped by a hook and a pull that
+  leaves conflicts.
+- **Git lists are correct.** Merge commits show their files, renamed files and non-English names are listed
+  properly, and a staged rename can be unstaged.
+- **Git Tree keeps the loaded history** when you save a file, and shows a message when a repository cannot
+  be read instead of an empty list.
+- **Commit works on a detached HEAD,** and can be retried after a failed commit on a new branch.
+- **Dragging to copy inside Explorer asks before it overwrites.**
+- **Explorer delete, copy and move spare other files.** Delete permanently no longer deletes what junctions point to, two items with one name no longer overwrite each other, links in a copied folder are skipped and named, and an incomplete move keeps the source.
+- **Back and Forward open the right file after Save As or rename,** and an archive entry renamed from its tab stays editable.
+- **Text that can't be read exactly isn't silently changed.** Files above 20 MB open in their own encoding, and saving over bytes that are not valid text asks first.
+- **Changing a Grid column to "number" keeps other values.** Only values that are wholly a decimal number are converted, you are asked about the rest, and large numbers stay exact.
+- **A locked board settings or variables file gives an error, not empty values.**
+- **The Script Panel no longer overwrites a newer library script** without asking, and shows changes made on disk.
+- **A failed window recording is kept** for 7 days, and the message names the file.
+- **Replacing or removing no longer loses your folders.** A board download from Board Info that replaces an existing folder keeps that folder until the new board is in place. Removing a toolset or site extension that you published from your own folder only unregisters it; the folder stays.
+- **Pasting an item onto itself through another tree no longer deletes it.**
+- **Toolsets and site extensions from catalogs can be released and removed.** The Release dialog takes release notes, a failed update goes back even offline, deleting a folder by hand no longer blocks the catalog, and changing the site extensions folder no longer leaves installs stuck.
+- **A failed board download, install or update leaves nothing half-finished,** and every installed board can be renamed and uninstalled, also after its catalog drops it.
+- **Proxy and Tor pages stay on their route.** A page loads nothing until its route is set. Site action results no longer leave it: a link opens as a tab of the same page, videos and link lists are refused. A Tor page can no longer open services on your own computer (`localhost`).
+- **Private pages end cleanly.** Closing an Incognito or Tor page or its window, or moving it to another window, ends its session and stops its running downloads.
+- **Permission bars keep working.** A bar stays while the page changes its address without loading a new page, and one from a page that is still loading works. Saved site permissions of a profile with capitals, spaces or non-English letters in its name can be listed and revoked again.
+- **Pop-up windows with unsaved changes can be closed.** Closing one asks once, and **Allow** in the blocked-popup bar now also covers blocked pop-up windows.
+- **A page can't get extra automatic downloads by reloading itself,** and the **×** on a failed or cancelled download removes only that row.
+- **Agents no longer lose the result of a slow call.** A tool, script or command that takes longer than
+  about 25 seconds, or stops at a dialog, returns an id to read the result with, and a long script result
+  can be read in full without running the script again.
+- **Scripts return their last expression in any layout,** syntax errors give a line and column, and
+  scripts that overlap each keep their own `ui`.
+- **MCP Inspector keeps servers apart and stays connected.** Saved servers with the same command and
+  other arguments are separate, arguments can be quoted, a warning no longer ends the connection, and long
+  lists are complete. An agent whose MCP session expired now starts a new one.
+- **Starting and quitting keep your windows.** Starting the app twice in quick succession no longer loses the other windows, a cancelled quit leaves the app usable, and quit no longer hangs on a failing part.
+- **A failed tab move keeps the tab.** If another window can't take it, the tab stays or comes back with its text; moving the only tab keeps its window until the new one has it.
+- **Closing a window is safer.** One that is still saving, or finishing a recording, is given time, and closing to the tray while tabs load no longer leaves them unloaded.
+- **The last navigation wins.** Two quick opens in one tab show the later one, and text typed while a file loads is asked about before it is replaced.
+- **Reloading a window ends what its scripts started,** such as running commands.
+- **A second launch reads `--profile` in any position.**
+- **A failed update check is tried again,** and a running app checks daily.
+- **File errors are reported.** `app.fs.delete` and `app.fs.mkdir` now fail when they can't do the job, and **Link Script Library** says when it can't use a folder.
+- **More dialog fixes.** The file-already-exists question can be answered with the mouse during a transfer, and `Ctrl+Enter` saves from the title field of Edit Link.
+- **Dialogs show a small icon beside the title,** such as a padlock on the password dialog.
+- **Reloading a window also ends what boards left running.** Commands and watches of a board that is not busy end with the reload (for example after a language change); a busy board stays busy.
+- **Accepting a board's permission change keeps your remembered files and folders.** The dialog says how many.
+- **A search says what it could not read,** and one unreadable file or folder no longer stops it.
+- **The Tor port setting takes effect.** It is written to the `SocksPort` line of `tor/torrc` when Tor starts.
+- **A long-paused video can be continued,** also after more than 30 minutes.
+- **Clipboard history stores only the copy it was told about.** A copy replaced before Persephone read it is skipped, so one marked as not to be stored no longer slips in.
+- **Browser automation rejects unknown keys.** `pressKey`, `keyDown` and `keyUp` fail on a wrong key or modifier name; names work in any case (also `Ctrl`, `ControlOrMeta`), `+` can be pressed, `Shift+1` types `!`, and held modifiers apply to clicks, wheel and drags.
+- **Check, drag and element screenshots are reliable.** `check()`/`uncheck()` wait for the control and use its label at once, you can drag to a target outside the view, and an element screenshot waits, scrolls to the element and shows the right area; a missing element is an error.
+- **Automation keeps waiting while a page changes.** `waitFor` and `role=` actions go on while the page re-renders or navigates.
+- **A snapshot no longer breaks other waits and history.** Response waits and a board's console history keep working after `snapshot()`, the history survives a board reload, and bodies of responses in cross-site iframes are returned.
+- **A delayed one-time route no longer reaches the real server.**
+- **`waitForURL` honors `waitUntil` when the URL already matches,** also with a `#hash`.
+- **Snapshots say what they do with field values.** `snapshot()` shows them, with password fields masked; `values: false` leaves all of them out.
+- **Short clipboard text no longer garbles test reports.** A web-app test run could change test names and statuses when the copied text was very short.
+- **Damaged images open in the Image Viewer** and no longer disturb saving the session when you close the app. Drawing is off while an image can't be read, and its saved marks are kept.
+- **Marks on an image that appears after the page opened land where you draw them.**
+- **Compare mode no longer marks a file as modified when it changes on disk,** keeps the file's line endings, and a locked right side is read-only.
+- **A board on a file keeps its page state after a restart** (`persephone.pageState`).
+- **Letter shortcuts work with non-Latin keyboard layouts,** such as Ukrainian or Greek, in Markdown, image drawing, the browser, file trees and boards.
+- **Links to headings in Cyrillic and other scripts work** in Markdown; older links still work.
+- **Board text settings no longer lose characters** while you type, and a failed save keeps your text and shows a message.
+- **Failed Browser Profiles actions and path fields in Settings show a message.**
+- **`persephone.var.show()` shows the variables editor** also when the file is already open as text.
+- **Terminals survive heavy output.** A flood of output, also while its page is away or reconnecting, no longer ends the terminals, and an agent can run commands in a reconnected one.
+- **The terminal leaves your shell alone.** Your prompt, `$?` and exit codes, the Enter key and history behave as usual, and PowerShell works under Windows' default execution policy.
+- **Terminal links and endings.** Links with their own text open and show the real address on hover, the exit message comes after the last output, and **Restart** keeps the terminal's place and folder.
+- **Watched files and folders come back.** Open files, Explorer, the script library and Git views follow a folder that was deleted and made again, or a network share that went away and returned.
+- **A damaged or locked window-size file no longer stops the start.** Persephone uses the defaults and tells you.
+- **A crashed window loads again when it is shown,** instead of staying blank.
+- **A lost microphone is reported.** Voice typing and Transcript say so, and dictation still transcribes what you said.
+- **Making Persephone the browser takes effect at once** and no longer leaves a `$null` file behind.
+- **Boards hold up less and recover more.** A slow board service stop no longer delays other boards, an open file of a board's provider notices changes again after its service restarts, and a board behind a junction uses its own remembered files and folders.
+- **For board and script authors:** bridge `1.90.0` says why an audio capture can't open and closes one that loses its microphone. `app.fs.watch` no longer ends when the path is deleted: it reports `deleted`, waits, and sends `rescan` when the path is back.
+- **The Log View keeps every line.** Lines that another program or a script adds or changes are no longer missed or written over, a line that can't be read is named below the list and hides nothing, and grids of scripts follow new data and columns.
+- **Scripts have the members that agents see.** `highlight()` and `elements` work on editors, the tab, the sidebar, the editor switcher and compare mode, and so do `page.panels.explorer` / `search` / `boards` / `git`. Agents and boards are refused these on private pages.
+- **Script results keep `BigInt`, `Map` and `Set`,** and a worker can read values through `proxy` (`await proxy.count`).
+- **Automation keys and typing reach the right element.** Keys go into the cross-site iframe that was named or has the focus, `type` and `clear` wait for a read-only field and then say so, a stale ref fails at once, and `keyUp` reports the released modifier.
+- **Automation waits end when they should.** `waitForNavigation` follows a page that is still loading with a loaded iframe, a blocked page or frame no longer makes a wait overrun its timeout, and navigation results keep the `#fragment`.
+- **MCP Inspector sends arguments as the schema types them,** encodes resource template values, shows structured results and names failed lists. Turning the MCP server off and on quickly no longer leaves it off.
+- **Web-app test runs say what happened.** A crash of the tested app is reported at once with its exit code, and `--rerun-failed` keeps saved failures that did not run.
+- **Opening from a terminal or Explorer works for more names.** A relative name on a network share and a `file:` address now open.
+- **A screen snip always ends cleanly.** Cancelling with `Alt+F4` or a failure brings the windows back, a failure shows a message, and dragging past the left or top edge captures exactly the marked area. A file copied to the clipboard keeps a space at the start of its name.
+- **Mneme documents with any name open.** Names with a space, brackets, `#` or `%` open from the tree, search results and links, and old links keep working.
+- **Mneme search and service are sturdier.** A large `topK`, a filter over a very large root, a folder name with `_` in a filter and a quick second save now work. Mneme listens only on this computer, Persephone shows why it did not start, and it stops when Persephone is gone, also after a crash.
 
 ---
 
@@ -48,6 +259,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### Bug Fixes
 
+- **A test that keeps its process busy no longer fails with "fetch failed".** In web-app tests, a call made after long blocking work (more than about 5 seconds) now reaches the app.
 - **Board Info pages survive a restart.** A Board Info page no longer comes back as an empty tab after the app restarts.
 - **Board tree pages show their name.** A tree a board opens in its own page shows the tree's title on the tab instead of "Empty".
 - **CSV columns keep their header order.** Number-like column names such as `2024` no longer jump to the front of the grid.

@@ -1,6 +1,6 @@
-import { settings } from "../../../api/settings";
-import type { AppSettingsKey } from "../../../api/settings-schema";
-import { settingRange } from "../../../api/settings-schema";
+import { settings } from "../../../api/settings/settings";
+import type { AppSettingsKey } from "../../../api/settings/settings-schema";
+import { settingRange } from "../../../api/settings/settings-schema";
 import { createComponentModelDriver, type ComponentModelDriver } from "../../../core/state/model";
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";

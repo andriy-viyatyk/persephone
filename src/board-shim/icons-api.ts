@@ -1,6 +1,5 @@
 import type { HostFrameChannel } from "./board-host-frame-channel";
-
-const FILE_ICONS_BATCH = 500;
+import { BOARD_FILE_ICONS_MAX_NAMES } from "../ipc/board-bridge/frame-protocol";
 
 export function createIconsApi(deps: { hostFrame: HostFrameChannel }) {
     const { hostFrame } = deps;
@@ -20,9 +19,9 @@ export function createIconsApi(deps: { hostFrame: HostFrameChannel }) {
             if (url) found.set(name, url);
             else missing.push(name);
         }
-        for (let start = 0; start < missing.length; start += FILE_ICONS_BATCH) {
+        for (let start = 0; start < missing.length; start += BOARD_FILE_ICONS_MAX_NAMES) {
             const generation = fileIconCacheGeneration;
-            const reply = await fileIconsRpc(missing.slice(start, start + FILE_ICONS_BATCH));
+            const reply = await fileIconsRpc(missing.slice(start, start + BOARD_FILE_ICONS_MAX_NAMES));
             const cacheable = generation === fileIconCacheGeneration;
             for (const [name, index] of Object.entries(reply.icons)) {
                 const url = reply.urls[index];

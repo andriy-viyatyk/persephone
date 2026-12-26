@@ -1,6 +1,7 @@
 import { isTestInstance } from "../test-mode/instance-options";
 import { errMessage } from "../../shared/utils";
-import { boardCatalogService } from "./catalog-service";
+import { catalogSourceService } from "../catalog/catalog-source-service";
+import { boardCatalogResults } from "./board-catalog-results";
 
 const FIRST_REFRESH_MS = 5_000;
 const REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1_000;
@@ -33,12 +34,12 @@ export class CatalogScheduler {
         if (this.disposed || this.running) return;
         this.running = true;
         try {
-            await boardCatalogService.initialize();
-            const sources = await boardCatalogService.listSources();
+            await catalogSourceService.initialize();
+            const sources = await catalogSourceService.listSources();
             for (const source of sources) {
                 if (this.disposed) break;
                 if (!source.enabled) continue;
-                try { await boardCatalogService.refresh(source.key); }
+                try { await boardCatalogResults.refresh(source.key); }
                 catch (error) { console.warn(`Background catalog refresh failed for ${source.key}: ${errMessage(error)}`); }
             }
         } catch (error) {

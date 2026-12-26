@@ -7,7 +7,6 @@ import { parseGuideUrl } from "../../shared/guides/guide-links";
 import {
     effectivePathOf,
     resolveUrlToPipeDescriptor,
-    splitUrlFragment,
     virtualPipeDescriptor,
 } from "./link-utils";
 import { registerScheme, type SchemeHookContext } from "./scheme-registry";
@@ -15,17 +14,44 @@ import { editorCatalog } from "../editors/base/editor-catalog";
 import { isBoardEditorId } from "../../shared/board/board-editor-id";
 import { getGuidePage } from "../guides";
 import { editorRegistry } from "../editors/base/editorRegistry";
+import { app } from "../api/app";
+import { resolveSourceSession } from "../api/pages/page-source-session";
+import { mnemeConnection } from "../api/mneme/mneme-connection";
+import { mnemeClient } from "../api/mneme/mneme-client";
+import { MNEME_PREFIX, toMnemeAddress, toMnemeHref } from "../../shared/mneme-link";
 
 async function parsePassThrough(data: ILinkData, context: SchemeHookContext): Promise<void> {
     data.url = data.href;
     await context.handoff();
 }
 
+/**
+ * Old links hold the raw name. The one place that falls back to it: only when the raw text differs from the decoded
+ * address, the decoded document does not exist and the raw one does. A failed `stat` never means "missing".
+ */
+async function mnemeTarget(link: string): Promise<{ address: string; fragment?: string }> {
+    const target = toMnemeAddress(link);
+    const raw = link.slice(MNEME_PREFIX.length);
+    const client = mnemeConnection.getClient();
+    if (raw === target.address || !client) return target;
+    // A folder does not count: `C` must not win over the document `C# notes.md`.
+    const isDocument = async (address: string) => {
+        const stat = await mnemeClient.stat(client, address);
+        return stat.exists && !stat.isDir;
+    };
+    try {
+        if (!(await isDocument(target.address)) && await isDocument(raw)) return { address: raw };
+    } catch {
+        // Mneme cannot answer: keep the decoded form.
+    }
+    return target;
+}
+
 async function parseMneme(data: ILinkData, context: SchemeHookContext): Promise<void> {
     // Scheme dispatch selects this parser from a present href.
-    const split = splitUrlFragment(data.href!);
-    data.url = split.url;
-    if (split.fragment) data.fragment ??= split.fragment;
+    const { address, fragment } = await mnemeTarget(data.href!);
+    data.url = toMnemeHref(address);
+    if (fragment) data.fragment ??= fragment;
     await context.handoff();
 }
 
@@ -122,7 +148,7 @@ async function resolveData(data: ILinkData, context: SchemeHookContext): Promise
 
 async function resolveMneme(data: ILinkData, context: SchemeHookContext): Promise<void> {
     // Scheme resolution runs after the parser supplies the URL.
-    const path = data.url!.slice("mneme://".length);
+    const path = toMnemeAddress(data.url!).address;
     data.target = data.target || editorRegistry.resolveId(path) || EditorId.monaco;
     data.pipeDescriptor = {
         provider: { type: "mneme", config: { path } },
@@ -168,6 +194,22 @@ async function resolveGuide(data: ILinkData, context: SchemeHookContext): Promis
 
 async function resolveHttp(data: ILinkData, context: SchemeHookContext): Promise<void> {
     // Scheme resolution runs after the parser supplies the URL.
+    // A link out of routed content opens in a browser page on the same route, whatever editor it asks for.
+    const source = resolveSourceSession(data.sourceSession, false, app.pages.query.focusedPage);
+    const named = data.browserMode !== undefined && data.browserMode !== "internal";
+    if (source?.route && !named && !data.sessionHandle) {
+        data.sourceSession = source;
+        // A request with a method, headers or body cannot be carried by a browser page.
+        if (data.target === "http.request.open" || (data.method && data.method !== "GET") || data.body !== undefined) {
+            data.action = { kind: "notice", message: t("browser.linkRouteUnavailable"), level: "warning" };
+            return;
+        }
+        data.pipeDescriptor = resolveUrlToPipeDescriptor(data.url!, data) ?? undefined;
+        if (data.pipeDescriptor) data.pipe = context.createPipe(data.pipeDescriptor);
+        data.action = { kind: "browser" };
+        return;
+    }
+
     if (data.target === "http.request.open") {
         const title = requestTitle(data.url!);
         const payload = {

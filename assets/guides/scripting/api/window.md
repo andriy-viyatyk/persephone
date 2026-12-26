@@ -116,7 +116,9 @@ The shared page automation methods are also available here, including `check()`,
 `clear()`, `drag()`, `mouseDown()`, `mouseMove()`, `mouseUp()`, `wheel()`, `fillForm()`,
 `setInputFiles()`, `keyDown()`, `keyUp()`, `waitForResponse()`,
 `dialogs()`, `handleDialog()`, `consoleMessages()`, and `pageErrors()`. `snapshot()` accepts
-`root`, `interactive`, `maxNodes`, and `maxChars`; element methods accept either a CSS selector or
+`root`, `interactive`, `maxNodes`, `maxChars`, and `values` (`false` leaves field values and
+editable text out; password fields are masked, and one switched to plain text is recognized only by
+its `autocomplete`, `name` or `id`); element methods accept either a CSS selector or
 `{ ref: "eN" }` from a snapshot. `waitFor()` accepts exactly one of `selector`, `text`, `textGone`,
 or `time`, with an optional `timeout` in milliseconds. Mouse and keyboard actions use trusted input
 and check target actionability by default. See [Browser, board, and window page automation](page-editor-facades.md#browser-board-and-window-page-automation)

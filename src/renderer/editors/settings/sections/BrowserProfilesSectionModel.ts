@@ -1,5 +1,5 @@
-import { settings } from "../../../api/settings";
-import type { BrowserProfile } from "../../../api/settings-schema";
+import { settings } from "../../../api/settings/settings";
+import type { BrowserProfile } from "../../../api/settings/settings-schema";
 import type { BrowserNetwork } from "../../../../ipc/browser-network-ipc";
 import { browserProfiles } from "../../../api/browser-profiles";
 import { ui } from "../../../api/ui";
@@ -9,6 +9,8 @@ import { api } from "../../../../ipc/renderer/api";
 import type { BrowserPermissionDecisionEntry } from "../../../../ipc/browser-ipc";
 import { TAG_COLORS } from "../../../theme/palette-colors";
 import { t } from "../../../../shared/i18n/t";
+import { ipcErrorMessage } from "../../../../shared/utils";
+import { guard } from "../../../core/utils/guard";
 
 export interface BrowserProfilesSectionProps {
     profiles: BrowserProfile[];
@@ -46,21 +48,25 @@ export class BrowserProfilesSectionModel extends TComponentModel<BrowserProfiles
 
     handleRemoveProfile = async (name: string) => {
         const result = await ui.confirm(
-            t("settings.deleteProfileConfirmation", { name }),
+            t(browserProfiles.sharesData(name) ? "settings.deleteSharedProfileConfirmation" : "settings.deleteProfileConfirmation", { name }),
                 { title: t("settings.deleteProfileTitle"), buttons: [DialogButton.delete, DialogButton.cancel] },
         );
         if (result !== DialogButton.delete) return;
-        await browserProfiles.remove(name);
+        try {
+            await browserProfiles.remove(name);
+        } catch (error: unknown) {
+            ui.notify(t("settings.failedDeleteProfile", { name, error: ipcErrorMessage(error) }), "error");
+        }
     };
 
-    getPermissionDecisions = (name: string): Promise<BrowserPermissionDecisionEntry[]> =>
-        browserProfiles.listPermissionDecisions(name);
+    getPermissionDecisions = (name: string): Promise<BrowserPermissionDecisionEntry[] | undefined> =>
+        guard(t("browser.sitePermissions"), () => browserProfiles.listPermissionDecisions(name));
 
-    removePermissionDecision = (name: string, entry: BrowserPermissionDecisionEntry): Promise<boolean> =>
-        browserProfiles.removePermissionDecision(name, entry);
+    removePermissionDecision = (name: string, entry: BrowserPermissionDecisionEntry): Promise<boolean | undefined> =>
+        guard(t("browser.sitePermissions"), () => browserProfiles.removePermissionDecision(name, entry));
 
-    clearPermissionDecisions = (name: string): Promise<boolean> =>
-        browserProfiles.clearPermissionDecisions(name);
+    clearPermissionDecisions = (name: string): Promise<boolean | undefined> =>
+        guard(t("browser.sitePermissions"), () => browserProfiles.clearPermissionDecisions(name));
 
     handleClearData = async (profileName: string) => {
         const label = profileName || t("settings.defaultProfile");
@@ -69,7 +75,13 @@ export class BrowserProfilesSectionModel extends TComponentModel<BrowserProfiles
                 { title: t("settings.clearProfileDataTitle"), buttons: [DialogButton.clear, DialogButton.cancel] },
         );
         if (result !== DialogButton.clear) return;
-        await browserProfiles.clearData(profileName);
+        this.state.update((state) => { if (state.clearedProfile === profileName) state.clearedProfile = null; });
+        try {
+            await browserProfiles.clearData(profileName);
+        } catch (error: unknown) {
+            ui.notify(t("settings.failedClearProfileData", { name: label, error: ipcErrorMessage(error) }), "error");
+            return;
+        }
         if (!this.isLive) return;
         this.state.update((state) => { state.clearedProfile = profileName; });
         if (this.clearedTimer !== undefined) clearTimeout(this.clearedTimer);

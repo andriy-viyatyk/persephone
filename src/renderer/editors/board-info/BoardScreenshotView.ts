@@ -7,6 +7,9 @@ import {
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Panel/Panel.css";
 
+// The image is loaded straight from the catalog URL, not fetched through main or stored by the app,
+// so screenshots are the one part of a catalog that may be missing offline.
+
 /** 16:10 — the shape board authors are asked to capture. */
 const ASPECT = 0.625;
 const ASPECT_RATIO = "16 / 10";
@@ -62,19 +65,13 @@ export class BoardScreenshotView extends VanillaView<BoardScreenshotViewProps> {
             height: 32,
             opacity: 0.35,
         });
-        this.root.append(this.image, this.placeholder);
         this.listen(this.image, "error", this.handleError);
-        this.lastUrl = this.props.url;
         this.applyContent(this.props);
     }
 
     protected onUpdate(props: BoardScreenshotViewProps): void {
         applyPanelAttributes(this.root, resolvePanelAttributes(screenshotPanelProps(props)));
         this.root.dataset.type = "board-screenshot";
-        if (props.url !== this.lastUrl) {
-            this.failed = false;
-            this.lastUrl = props.url;
-        }
         this.applyContent(props);
     }
 
@@ -84,14 +81,18 @@ export class BoardScreenshotView extends VanillaView<BoardScreenshotViewProps> {
     };
 
     private applyContent(props: BoardScreenshotViewProps): void {
-        this.image.src = props.url ?? "";
+        // Assigned only on change, so an update does not reload (or re-fail) the image.
+        if (props.url !== this.lastUrl) {
+            this.failed = false;
+            this.lastUrl = props.url;
+            if (props.url) this.image.src = props.url;
+            else this.image.removeAttribute("src");
+        }
         this.applyVisibility();
     }
 
     private applyVisibility(): void {
         const showImage = Boolean(this.props.url) && !this.failed;
-        this.image.hidden = !showImage;
-        if (showImage) this.placeholder.removeAttribute("hidden");
-        else this.placeholder.setAttribute("hidden", "");
+        this.root.replaceChildren(showImage ? this.image : this.placeholder);
     }
 }

@@ -1,4 +1,4 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import type { IArchiveEditor, IArchiveEntry } from "../../api/types/archive-editor";
 import type { ArchiveEditor } from "../../editors/archive/ArchiveEditor";
 import type { IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
@@ -19,13 +19,13 @@ const ARCHIVE_MEMBERS: readonly IAiMember[] = [
 const ARCHIVE_HELP = `Encrypted archives are not supported (no password option); reader errors are thrown.
 The archive sidebar panel is under page.panels.`;
 
-export class ArchiveEditorFacade extends EditorFacadeBase<ArchiveEditor> implements IAiVisible, IArchiveEditor {
+export class ArchiveEditorFacade extends ElementEditorFacade<ArchiveEditor> implements IAiVisible, IArchiveEditor {
     constructor(
         private readonly editor: ArchiveEditor,
         readonly id: "archive-view",
         readonly name: string,
     ) {
-        super(id, name);
+        super(id, name, ARCHIVE_ELEMENTS, { all: true });
         this.setEditor(editor);
     }
 
@@ -37,8 +37,6 @@ export class ArchiveEditorFacade extends EditorFacadeBase<ArchiveEditor> impleme
             identitySummaries: { id: "Editor id: archive-view.", name: "Editor display name." },
             identityIndex: 0,
             help: ARCHIVE_HELP,
-            elements: ARCHIVE_ELEMENTS,
-            highlightOptions: { all: true },
             summarize: () => ({
                 kind: "ArchiveEditor",
                 id: this.id,

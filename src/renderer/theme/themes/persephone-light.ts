@@ -28,6 +28,7 @@ export const persephoneLight: ThemeDefinition = {
         "--color-bg-webview": "#ffffff",
         "--color-bg-backdrop": "rgba(0, 0, 0, 0.3)",
         "--color-bg-media-controls": "rgba(0, 0, 0, 0.8)",
+        "--color-bg-window-close": "#c42b1c",
 
         // text
         "--color-text-default": "#2c3e50",
@@ -43,6 +44,7 @@ export const persephoneLight: ThemeDefinition = {
         "--color-icon-disabled": "#b4c0ca",
         "--color-icon-selection": "#ffffff",
         "--color-icon-active": "#1e8449",
+        "--color-icon-window-close": "#ffffff",
 
         // border
         "--color-border-active": "#1e8449",

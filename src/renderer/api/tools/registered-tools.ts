@@ -78,6 +78,7 @@ const defaultState: RegisteredToolsState = {
 
 class RegisteredTools extends TModel<RegisteredToolsState> {
     private initialized = false;
+    private initialization: Promise<void> | undefined;
     private pathsSub: (() => void) | undefined;
     private refreshGeneration = 0;
     private latestRefresh: Promise<void> = Promise.resolve();
@@ -92,11 +93,16 @@ class RegisteredTools extends TModel<RegisteredToolsState> {
     }
 
     /** Call before reading model state. Idempotent — loads the registry then enumerates. */
-    async ensureInitialized(): Promise<void> {
-        if (this.initialized) return;
-        this.initialized = true;
-        await toolsTrust.load();
-        await this.refresh();
+    ensureInitialized(): Promise<void> {
+        this.initialization ??= (async () => {
+            await toolsTrust.load();
+            await this.refresh();
+            this.initialized = true;
+        })().catch((error: unknown) => {
+            this.initialization = undefined; // the next caller loads again
+            throw error;
+        });
+        return this.initialization;
     }
 
     /** Read-only initialization state for consumers that must fail closed without loading. */

@@ -1,4 +1,5 @@
 import { EditorFacadeBase } from "./EditorFacadeBase";
+import type { ILinkEditor } from "../../api/types/link-editor";
 import type { LinkEditor } from "../../editors/link-editor";
 import type { LinkItem } from "../../editors/link-editor/linkTypes";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
@@ -8,7 +9,7 @@ const LINK_EDITOR_MEMBERS: readonly IAiMember[] = [
     { name: "categories", kind: "property", summary: "All category names." },
     { name: "tags", kind: "property", summary: "All tag names." },
     { name: "linksCount", kind: "property", summary: "Total links." },
-    { name: "addLink", kind: "method", signature: "addLink(url, title?, category?)", summary: "Add a link." },
+    { name: "addLink", kind: "method", signature: "addLink(url, title?, category?)", summary: "Add a link. An omitted title or category takes the current filter; pass \"\" for none." },
     { name: "deleteLink", kind: "method", signature: "deleteLink(id)", summary: "Delete a link at once, without a confirmation.", caution: "deletes the link" },
     { name: "updateLink", kind: "method", signature: "updateLink(id, data: { title?, category?, url? })", summary: "Update a link's title, category or url." },
 ];
@@ -23,8 +24,8 @@ const LINK_EDITOR_HELP = "";
  * - `href` is exposed as `url`, `pinned` is computed from state
  * - Delete operations skip confirmation dialogs
  */
-export class LinkEditorFacade extends EditorFacadeBase<LinkEditor> implements IAiVisible {
-    constructor(private readonly editor: LinkEditor, readonly id: string, readonly name: string) { super(id, name); this.setEditor(editor); }
+export class LinkEditorFacade extends EditorFacadeBase<LinkEditor> implements IAiVisible, ILinkEditor {
+    constructor(private readonly editor: LinkEditor, readonly id: "link-view", readonly name: string) { super(id, name); this.setEditor(editor); }
 
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
@@ -58,7 +59,7 @@ export class LinkEditorFacade extends EditorFacadeBase<LinkEditor> implements IA
     }
 
     addLink(url: string, title?: string, category?: string): void {
-        this.editor.addLink({ href: url, title: title ?? "", category: category ?? "" });
+        this.editor.addLink({ href: url, title, category });
     }
 
     deleteLink(id: string): void {

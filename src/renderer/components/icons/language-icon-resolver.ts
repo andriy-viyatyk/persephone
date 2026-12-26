@@ -212,7 +212,8 @@ export function resolveFileIcon(fileName: string, language?: string): ResolvedFi
     return { kind: "default" };
 }
 
-export function prepareFileIcon(fileName: string): void { void systemIconModel.prepareIcon(fileName); }
+/** Fetch the OS icon in the background. Some systems have none for an extension; that is not an error to show. */
+export function prepareFileIcon(fileName: string): void { void prepareFileIconAsync(fileName); }
 
 /** Like `prepareFileIcon`, but resolves once the OS icon is cached (or its fetch failed). */
 export async function prepareFileIconAsync(fileName: string): Promise<void> {

@@ -45,14 +45,14 @@ async function generateBoardAuthoringGuide(assetsRoot: string, boardRoot: string
     const boardGuidePath = fpJoin(boardRoot, "CLAUDE.md");
     const temporaryPath = fpJoin(boardRoot, "CLAUDE.md.tmp");
 
-    await fs.delete(boardGuidePath);
     try {
         const [header, guide] = await Promise.all([fs.read(headerPath), fs.read(guidePath)]);
         const content = `${header.trimEnd()}\n\n${filterBoardGuideExclusions(guide)}`;
         await fs.write(temporaryPath, content);
         await fs.rename(temporaryPath, boardGuidePath);
     } catch (err) {
-        await fs.delete(temporaryPath);
+        // A leftover temp file must not replace the real error.
+        await fs.delete(temporaryPath).catch((): void => undefined);
         console.error("Failed to generate the blank-board CLAUDE.md from assets/guides/agents/boards/index.md.", err);
         throw err;
     }

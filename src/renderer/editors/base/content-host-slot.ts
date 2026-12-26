@@ -8,6 +8,7 @@ import { Subscription } from "../../core/state/events";
 import { CONTENT_HOST_TRAIT, type IContentHostTrait } from "./editor-traits";
 import type { EditorModelInstance as EditorModel, EditorRestoreOptions, EditorStateBase } from "./EditorModel";
 import { TextFileModel } from "../content-host/TextFileModel";
+import type { RemoteEditPull } from "../content-host/remote-edits";
 
 export interface ContentHostSlotOwner<T extends EditorStateBase = EditorStateBase> {
     readonly editorId: string;
@@ -37,6 +38,10 @@ export interface ContentHostSlotOptions<T extends EditorStateBase = EditorStateB
     readonly onAttached?: (host: TextFileModel) => void;
     readonly onExtracted?: () => void;
     readonly onHostStateChanged?: (host: TextFileModel) => void;
+    /** Writes the editor's still-pending text into the host. Synchronous. */
+    readonly flushPendingEdits?: () => void;
+    /** Asks for text the editor holds in another frame; see `remote-edits.ts`. */
+    readonly pullRemoteEdits?: RemoteEditPull;
 }
 
 export interface ContentHostTransferOptions {
@@ -51,6 +56,11 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
     private readonly echoGuard = createEchoGuard<string>();
     private readonly contentHandlers = new Set<{ readonly handler: (content: string) => void }>();
     private contentFanout: (() => void) | undefined;
+    /** True once the load hook ran for the current host (not merely adopted). */
+    private _loaded = false;
+    /** The host given to another editor that is not installed yet: still this editor's document. */
+    private _lent: TextFileModel | null = null;
+    private loanUnsubs: Array<() => void> = [];
 
     constructor(
         private readonly owner: ContentHostSlotOwner<T>,
@@ -58,6 +68,8 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
     ) {
         const trait: IContentHostTrait = {
             extractContentHost: () => this.extract(),
+            adoptContentHost: (host) => this.owner.adoptHost(host),
+            releaseContentHost: () => this.release(),
         };
         owner.traits.add(CONTENT_HOST_TRAIT, trait);
     }
@@ -70,12 +82,17 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
         return this._pendingDescriptor;
     }
 
+    /** The editor's document: its own host, or the one it lent to an editor that is not installed yet. */
+    get document(): TextFileModel | null {
+        return this._host ?? this._lent;
+    }
+
     get modified(): boolean {
-        return this._host?.modified ?? false;
+        return this.document?.modified ?? false;
     }
 
     descriptor(): HostDescriptor | undefined {
-        return this._host?.getDescriptor();
+        return this.document?.getDescriptor();
     }
 
     stash(descriptor: HostDescriptor | undefined): void {
@@ -83,8 +100,13 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
     }
 
     adopt(host: TextFileModel): void {
+        this.endLoan();
         this._host = host;
         this.teardownSubscriptions();
+        const flush = this.options.flushPendingEdits;
+        if (flush) this.registerSubscription(host.addPendingEditsHook(() => flush()));
+        const pull = this.options.pullRemoteEdits;
+        if (pull) this.registerSubscription(host.remoteEdits.add(pull));
         this.registerSubscription(host.state.subscribe(() => {
             this.owner.descriptorChanged.send(undefined);
             this.options.onHostStateChanged?.(host);
@@ -123,10 +145,28 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
         if (!host) {
             throw new Error(`Host already extracted from ${this.options.displayName()} editor`);
         }
+        // The owner's waiting edit goes into the host it is leaving.
+        this.options.flushPendingEdits?.();
         this.teardownSubscriptions();
         this.options.onExtracted?.();
         this._host = null;
+        this._loaded = false;
+        this._lent = host;
+        // The session save still follows the document, and a save still takes this editor's waiting text.
+        this.loanUnsubs = [host.state.subscribe(() => this.owner.descriptorChanged.send(undefined))];
+        const flush = this.options.flushPendingEdits;
+        if (flush) this.loanUnsubs.push(host.addPendingEditsHook(() => flush()));
+        const pull = this.options.pullRemoteEdits;
+        if (pull) this.loanUnsubs.push(host.remoteEdits.add(pull));
         return host;
+    }
+
+    /** Drop the host without flushing or running hooks: nothing is written into it. */
+    release(): void {
+        this.endLoan();
+        this.teardownSubscriptions();
+        this._host = null;
+        this._loaded = false;
     }
 
     transferFrom(oldEditor: EditorModel, options?: ContentHostTransferOptions): TextFileModel | null {
@@ -142,11 +182,17 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
             state.id = oldEditor.id;
         });
         this.owner.adoptHost(host);
-        this.options.onAttached?.(host);
+        this.attach(host);
+        this._loaded = true;
         return host;
     }
 
     async restore(options?: EditorRestoreOptions): Promise<TextFileModel | null> {
+        const current = this._host;
+        if (current && this._loaded && current.state.get().restored) {
+            this.stash(undefined);
+            return current;
+        }
         let host = this._host;
         if (!host) {
             host = this._pendingDescriptor
@@ -159,13 +205,30 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
         }
         if (!host.state.get().restored) await host.restore(options);
         this.owner.adoptHost(host);
-        this.options.onAttached?.(host);
+        this.attach(host);
+        this._loaded = true;
         this.stash(undefined);
         return host;
     }
 
     bootstrap(): void {
-        if (this._host) this.options.onAttached?.(this._host);
+        if (!this._host) return;
+        this.attach(this._host);
+        this._loaded = true;
+    }
+
+    /** The load hook runs on read text only: now, or when the failed load succeeds. */
+    private attach(host: TextFileModel): void {
+        if (!host.loadError) {
+            this.options.onAttached?.(host);
+            return;
+        }
+        const off = host.source.loadError.subscribe(() => {
+            if (host.loadError) return;
+            off();
+            this.options.onAttached?.(host);
+        });
+        this.registerSubscription(off);
     }
 
     registerSubscription(unsubscribe: () => void): void {
@@ -178,9 +241,12 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
     }
 
     write(content: string, byUser?: boolean): void {
-        if (!this._host) return;
-        this.echoGuard.arm(content);
-        this._host.changeContent(content, byUser);
+        // A late debounced write, a log append or a board write would replace cipher text with plain
+        // text that has no password.
+        const target = this.document;
+        if (!target || target.encrypted || target.loadError) return;
+        if (this._host) this.echoGuard.arm(content); // no content subscription while lent
+        target.changeContent(content, byUser);
     }
 
     subscribeContent(handler: (content: string) => void): (() => void) | undefined {
@@ -239,18 +305,32 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
     }
 
     async confirmRelease(closing?: boolean): Promise<boolean> {
-        return this._host ? this._host.confirmRelease(closing) : true;
+        const document = this.document;
+        return document ? document.confirmRelease(closing) : true;
     }
 
     async saveState(): Promise<void> {
-        await this._host?.io.saveState();
+        const document = this.document;
+        if (!document) return;
+        // A debounced edit is part of the draft that Duplicate copies.
+        document.flushPendingEdits();
+        await document.io.saveState();
     }
 
+    /** Disposes only the slot's own host: a lent one belongs to the editor that took it. */
     async dispose(): Promise<void> {
+        this.endLoan();
         this.teardownSubscriptions();
         if (this._host) {
             await this._host.dispose();
             this._host = null;
+            this._loaded = false;
         }
+    }
+
+    private endLoan(): void {
+        for (const unsubscribe of this.loanUnsubs) unsubscribe();
+        this.loanUnsubs = [];
+        this._lent = null;
     }
 }

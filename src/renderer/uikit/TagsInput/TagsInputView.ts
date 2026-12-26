@@ -186,13 +186,7 @@ export class TagsInputView extends VanillaView<TagsInputProps> {
         this.inputView?.update(this.inputProps(this.props));
     };
 
-    private readonly handleAddBlur = (finalValue?: string): void => {
-        if (finalValue === undefined) {
-            this.draft = "";
-            this.inputView?.update(this.inputProps(this.props));
-            return;
-        }
-
+    private readonly handleAddBlur = (finalValue: string): void => {
         const separator = this.props.separator ?? ":";
         const trimmed = finalValue.trim();
         const cleaned = trimmed.endsWith(separator)

@@ -5,13 +5,12 @@ import { selectLatestCatalogReleases } from "../../shared/board/catalog-release"
 import { isNonBoardTagRef } from "../../shared/catalog/catalog-kinds";
 import { compareVersions } from "../../shared/version-utils";
 import type { CatalogBoardResult, CatalogRefreshResult, CatalogRefreshState, CatalogRelease } from "../../shared/board/catalog-result";
-import type { CatalogSource } from "../../shared/board/catalog-source";
-import { CatalogRepository, type CatalogRepositoryData } from "./catalog-repository";
+import type { CatalogSource } from "../../shared/catalog/catalog-source";
+import { BoardCatalogRepository, type BoardCatalogRepositoryData } from "./board-catalog-repository";
 import { CatalogResultStore } from "./result-store";
-import { catalogErrorCodeOf, redactCatalogErrorDetail } from "../../shared/board/catalog-error";
-import { GIT_FETCH_DEADLINE_MS } from "../git/git-runner";
+import { catalogErrorCodeOf, redactCatalogErrorDetail } from "../../shared/catalog/catalog-error";
 
-function validateRelease(data: CatalogRepositoryData, location: CatalogRepositoryData["manifestLocations"][number]):
+function validateRelease(data: BoardCatalogRepositoryData, location: BoardCatalogRepositoryData["manifestLocations"][number]):
     { manifest: NormalizedBoardManifest } | { error: string } {
     if (location.error) return { error: location.error };
     if (!location.manifestBlobId) return { error: "board-manifest.json blob was not found." };
@@ -23,7 +22,7 @@ function validateRelease(data: CatalogRepositoryData, location: CatalogRepositor
     return "error" in parsed ? { error: parsed.error } : { manifest: parsed.manifest };
 }
 
-function createRelease(data: CatalogRepositoryData, location: CatalogRepositoryData["manifestLocations"][number], tagInfo: CatalogRepositoryData["tags"][number]): CatalogRelease {
+function createRelease(data: BoardCatalogRepositoryData, location: BoardCatalogRepositoryData["manifestLocations"][number], tagInfo: BoardCatalogRepositoryData["tags"][number]): CatalogRelease {
     const outcome = validateRelease(data, location);
     return {
         id: location.id,
@@ -41,14 +40,14 @@ function createRelease(data: CatalogRepositoryData, location: CatalogRepositoryD
 
 export class CatalogRefreshFlow {
     constructor(
-        private readonly repository: CatalogRepository,
+        private readonly repository: BoardCatalogRepository,
         private readonly results: CatalogResultStore,
     ) {}
 
-    async refresh(sourceKey: string, source: CatalogSource, options: { deadlineMs?: number } = {}): Promise<CatalogRefreshState> {
+    async refresh(sourceKey: string, source: CatalogSource): Promise<CatalogRefreshState> {
         const previous = await this.results.load(sourceKey);
         try {
-            const data = await this.refreshRepository(sourceKey, source, options);
+            const data = await this.refreshRepository(sourceKey, source);
             const locationsByTag = new Map(data.manifestLocations.map((location) => [location.tag, location]));
             const releasesByBoard = new Map<string, CatalogRelease[]>();
             for (const tag of data.tags) {
@@ -107,12 +106,7 @@ export class CatalogRefreshFlow {
                 ...(previous.result ? { result: previous.result } : {}),
                 lastError: failure,
             };
-            try {
-                await this.results.save(sourceKey, state);
-            } catch (saveError) {
-                const saveMessage = redactCatalogErrorDetail(errMessage(saveError));
-                throw new Error(`Catalog refresh failed (${failure.message}) and its error state could not be persisted: ${saveMessage}`, { cause: saveError });
-            }
+            await this.results.save(sourceKey, state);
             return state;
         }
     }
@@ -121,13 +115,13 @@ export class CatalogRefreshFlow {
         return this.results.load(sourceKey);
     }
 
-    private async refreshRepository(sourceKey: string, source: CatalogSource, options: { deadlineMs?: number }): Promise<CatalogRepositoryData> {
+    private async refreshRepository(sourceKey: string, source: CatalogSource): Promise<BoardCatalogRepositoryData> {
         try {
-            return await this.repository.refresh(sourceKey, source, { deadlineMs: options.deadlineMs ?? GIT_FETCH_DEADLINE_MS });
+            return await this.repository.refresh(sourceKey, source);
         } catch (error) {
             if (!(error instanceof Error) || error.name !== "CorruptCatalogRepositoryError") throw error;
             await this.repository.removeRepository(sourceKey);
-            return this.repository.refresh(sourceKey, source, { deadlineMs: options.deadlineMs ?? GIT_FETCH_DEADLINE_MS });
+            return this.repository.refresh(sourceKey, source);
         }
     }
 }

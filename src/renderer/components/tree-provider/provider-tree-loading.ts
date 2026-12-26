@@ -18,6 +18,8 @@ export class ProviderTreeLoading {
     private readonly pending = new Set<string>();
     private readonly loadingHrefs: string[] = [];
     private readonly loadErrors: Record<string, string> = {};
+    /** Loaded folders that were not listed since the last full rebuild, by key. See `expireLoaded`. */
+    private readonly expired = new Map<string, string>();
     private batchVersion = 0;
 
     constructor(
@@ -25,8 +27,29 @@ export class ProviderTreeLoading {
         private readonly callbacks: ProviderTreeLoadingCallbacks,
     ) {}
 
+    /**
+     * A full rebuild lists the open folders again. A collapsed one keeps its old children, so the next load
+     * (when it is opened, revealed or searched) must read it again instead of trusting them.
+     */
+    expireLoaded(tree: TreeProviderNode): void {
+        this.expired.clear();
+        const walk = (node: TreeProviderNode): void => {
+            for (const child of node.items ?? []) {
+                if (child.items === undefined) continue;
+                this.expired.set(hrefKey(child.data.href), child.data.href);
+                walk(child);
+            }
+        };
+        walk(tree);
+    }
+
+    loadExpired(): Promise<void> {
+        return this.loadMany([...this.expired.values()]);
+    }
+
     async load(href: string, force = false): Promise<void> {
         if (!this.callbacks.canLoad()) return;
+        force ||= this.expired.has(hrefKey(href));
         const tree = this.callbacks.getTree();
         const node = findNode(tree, href);
         if (!tree || !node || !node.data.isDirectory || (node.items !== undefined && !force)) return;
@@ -57,6 +80,7 @@ export class ProviderTreeLoading {
                 return;
             }
             this.markLoaded(href);
+            this.expired.delete(key);
             this.callbacks.onLoaded(updateNodeChildren(latest, href, loadedNode.items ?? []));
         } catch (error) {
             if (operation.isCurrent() && this.versions.get(key) === version) {

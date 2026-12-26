@@ -92,8 +92,9 @@ hooks or attempting cleanup that needs the stopped environment.
 
 Failed `<beforeAll>` and `<afterAll>` identities are saved in version 1 `last-failed.json`.
 `--rerun-failed` expands either identity to the discovered tests in its file, then applies normal
-filters and skip rules. A missing file is reported as stale. Real test descriptors using either
-reserved-looking name conservatively select the whole file too.
+filters and skip rules. `<module import>`, the identity of a file that could not load, names the whole
+file in the same way. A missing file is reported as stale. Real test descriptors using one of these
+reserved-looking names conservatively select the whole file too.
 
 `tests.log` includes `hook-start` and `hook-result` events with file, identity, hook, duration,
 success or error, and step; per-attempt hooks also include the attempt number. `report.md`,

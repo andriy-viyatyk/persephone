@@ -3,8 +3,8 @@
  * Sends Chrome DevTools Protocol commands via IPC to the main process,
  * which forwards them through Electron's webContents.debugger API.
  */
-import { BrowserChannel, type BrowserInitScriptId, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyboardInputEvent, type CdpAttachOptions, type NavigationWaitResult, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserResponseResult, type BrowserCookie, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitOptions, type BrowserDownloadResult, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest, type BrowserRouteId } from "../../ipc/browser-ipc";
-import { errMessage } from "../../shared/utils";
+import { BrowserChannel, type BrowserInitScriptId, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyContext, type BrowserKeyboardInputEvent, type CdpAttachOptions, type NavigationWaitResult, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserResponseResult, type BrowserCookie, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitOptions, type BrowserDownloadResult, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest, type BrowserRouteId, type CdpOwnedFrames } from "../../ipc/browser-ipc";
+import { ipcErrorMessage } from "../../shared/utils";
 
 const { ipcRenderer } = require("electron");
 
@@ -27,6 +27,11 @@ export class CdpSession {
     /** Send a raw CDP command. Auto-attaches if not yet attached. */
     async send(method: string, params?: object, sessionId?: string): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
         return invokeUnwrapped(BrowserChannel.cdpSend, this.regKey, method, params, sessionId);
+    }
+
+    /** The attached iframe sessions of this target; empty for a board. */
+    ownedFrames(): Promise<CdpOwnedFrames> {
+        return invokeUnwrapped(BrowserChannel.cdpOwnedFrames, this.regKey);
     }
 
     addInitScript(source: string): Promise<BrowserInitScriptId> {
@@ -70,8 +75,8 @@ export class CdpSession {
     }
 
     /** Send a keyboard event through Electron input when this key resolves to an app or browser target. */
-    async sendInputEvent(input: BrowserKeyboardInputEvent): Promise<boolean> {
-        return invokeUnwrapped(BrowserChannel.cdpSendInputEvent, this.regKey, input);
+    async sendInputEvent(input: BrowserKeyboardInputEvent, context: BrowserKeyContext): Promise<boolean> {
+        return invokeUnwrapped(BrowserChannel.cdpSendInputEvent, this.regKey, input, context);
     }
 
     /**
@@ -123,7 +128,7 @@ async function invokeUnwrapped<T>(channel: string, ...args: unknown[]): Promise<
     try {
         return await ipcRenderer.invoke(channel, ...args);
     } catch (error: unknown) {
-        throw new Error(errMessage(error).replace(/^Error invoking remote method '[^']*': (?:Error: )?/, ""), { cause: error });
+        throw new Error(ipcErrorMessage(error), { cause: error });
     }
 }
 

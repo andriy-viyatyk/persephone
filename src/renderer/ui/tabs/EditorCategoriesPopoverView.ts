@@ -1,8 +1,9 @@
+import { isDialogSubmitKey } from "../../uikit/Dialog/dialog-keys";
 import { t } from "../../../shared/i18n/t";
 import { app } from "../../api/app";
 import { boardRegistry } from "../../api/boards/board-registry";
-import { settings } from "../../api/settings";
-import type { AppSettingsKey } from "../../api/settings-schema";
+import { settings } from "../../api/settings/settings";
+import type { AppSettingsKey } from "../../api/settings/settings-schema";
 import { uiPreferences } from "../../api/ui-preferences";
 import { createLinkData } from "../../../shared/link-data";
 import { encodePersephoneBoardLink } from "../../content/persephone-board-link";
@@ -17,10 +18,15 @@ import { buildRootsTree, type RootsTreeNode } from "../../components/roots-tree-
 import { pages } from "../../api/pages";
 import { InputView } from "../../uikit/Input/InputView";
 import { ButtonView } from "../../uikit/Button/ButtonView";
+import { highlightAfterQuery } from "../../uikit/shared/list-navigation";
 import "./EditorCategoriesPopoverView.css";
 
 const MIN_WIDTH = 280;
 const MIN_HEIGHT = 200;
+
+/** The same item in the same category; an item can be listed in more than one. */
+const sameRow = (left: HTMLElement, right: HTMLElement): boolean => left.dataset.itemRef === right.dataset.itemRef
+    && left.dataset.categoryId === right.dataset.categoryId;
 
 export interface EditorCategoriesPopoverProps { host: HTMLElement; onClose: () => void }
 
@@ -36,6 +42,7 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
     public constructor(props: EditorCategoriesPopoverProps) {
         super(props, props.host as HTMLDivElement);
         this.root.dataset.name = "editor-categories-popover";
+        this.root.dataset.keepsKeyboard = ""; // see `isFocusInKeyboardPopover`
         this.root.setAttribute("aria-label", t("shell.editorCategoryPopoverLabel"));
     }
 
@@ -61,11 +68,10 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
         this.listen(this.root, "keydown", this.onKeyDown);
         this.root.append(this.header, this.resizeHandle);
         this.own(boardRegistry.subscribeMembership(this.refreshBoards));
-        this.own(boardIdentity.onChanged(() => this.renderList()));
+        this.own(boardIdentity.onChanged(() => this.refreshList()));
         const settingsKeys = ["editor-categories", "browser-profiles"] as const satisfies readonly AppSettingsKey[];
-        for (const key of settingsKeys) this.own(settings.watch(key, () => this.renderList()));
+        for (const key of settingsKeys) this.own(settings.watch(key, () => this.refreshList()));
         this.refreshBoards();
-        this.renderList();
         queueMicrotask(() => filterView.inputElement.focus());
     }
 
@@ -73,7 +79,17 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
         this.query = value;
         this.filterView?.update(this.filterProps());
         this.renderList();
+        this.setActiveRow(highlightAfterQuery(this.rows().length, () => false));
     };
+
+    private rows(): HTMLButtonElement[] {
+        return Array.from(this.root.querySelectorAll<HTMLButtonElement>("[data-part=row]"));
+    }
+
+    private setActiveRow(index: number | null): void {
+        this.activeIndex = index ?? -1;
+        this.rows().forEach((row, at) => row.toggleAttribute("data-active", at === this.activeIndex));
+    }
 
     private filterProps(): ConstructorParameters<typeof InputView>[0] {
         return {
@@ -133,10 +149,25 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
     /** Every trusted board is eligible, whatever file types it declares. */
     private readonly refreshBoards = (): void => {
         this.eligibleBoards = boardRegistry.roots("trusted");
-        this.renderList();
+        this.refreshList();
     };
 
+    /** The data changed while the list is open: the highlighted row stays, and so does the keyboard in the list. */
+    private refreshList(): void {
+        const rows = this.rows();
+        const focused = rows.find((row) => row === document.activeElement);
+        const kept = focused ?? rows[this.activeIndex];
+        const highlighted = this.activeIndex >= 0;
+        this.renderList();
+        if (!kept) return;
+        const current = this.rows();
+        const same = current.findIndex((row) => sameRow(row, kept));
+        if (highlighted) this.setActiveRow(same >= 0 ? same : highlightAfterQuery(current.length, () => false));
+        if (focused) (current[same] ?? this.filterView?.inputElement)?.focus();
+    }
+
     private renderList(): void {
+        this.activeIndex = -1; // the rows are new
         if (this.list) this.releaseChild(this.list);
         this.list?.root.remove();
         const eligible = getCreatableItems(settings.get("browser-profiles")).map((item) => ({
@@ -187,8 +218,8 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
             onDrop: () => {},
             onActivate: (row) => {
                 const item = allRows.find((candidate) => candidate.ref === row.ref);
+                this.props.onClose(); // first: the new page takes the keyboard
                 item?.create();
-                this.props.onClose();
             },
             rowDataName: "editor-category-popover-item",
         });
@@ -201,15 +232,15 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
     private readonly onKeyDown = (event: KeyboardEvent): void => {
         if (event.key === "Escape") { event.preventDefault(); this.props.onClose(); return; }
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            const rows = Array.from(this.root.querySelectorAll<HTMLButtonElement>("[data-part=row]"));
+            const rows = this.rows();
             if (!rows.length) return;
             event.preventDefault();
-            this.activeIndex = this.activeIndex < 0
+            const next = this.activeIndex < 0
                 ? event.key === "ArrowDown" ? 0 : rows.length - 1
                 : (this.activeIndex + (event.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
-            rows[this.activeIndex].focus();
-            rows.forEach((row, index) => row.toggleAttribute("data-active", index === this.activeIndex));
-        } else if (event.key === "Enter") {
+            rows[next].focus();
+            this.setActiveRow(next);
+        } else if (isDialogSubmitKey(event)) {
             const active = this.root.querySelector<HTMLButtonElement>("[data-part=row][data-active]")
                 ?? this.root.querySelector<HTMLButtonElement>("[data-part=row]");
             if (active) { event.preventDefault(); active.click(); }

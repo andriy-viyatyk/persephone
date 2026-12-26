@@ -1,11 +1,10 @@
 import { SERVICE_CHANNEL_OPEN_TIMEOUT_MS } from "../../../ipc/module-service-channels";
 import { api } from "../../../ipc/renderer/api";
 import type { BoardServiceProvider } from "../../../ipc/board-bridge/port-protocol";
-import { errMessage } from "../../../shared/utils";
-import { codedError } from "../../../shared/coded-error";
+import { codedError, toCodedError } from "../../../shared/coded-error";
 import { openDomServiceChannel } from "../../../shared/service-channel-node";
 import type { ServiceChannel } from "../../../shared/service-channel";
-import { serviceChannelPorts } from "../service-channel-ports";
+import { serviceChannelPorts } from "../module-service/service-channel-ports";
 
 const DESCRIBE_TIMEOUT_MS = 4000;
 const MAX_TRANSLATE_CHANNELS = 4;
@@ -182,7 +181,7 @@ export class TextTranslationProvider {
             });
             if (!state.cancelled && !state.settled) state.resolve(response as T);
         } catch (error) {
-            if (!state.settled) state.reject(codedError("service-error", errMessage(error, "Translation operation failed.")));
+            if (!state.settled) state.reject(toCodedError(error, "service-error", { fallbackMessage: "Translation operation failed." }));
         } finally {
             if (timeout) clearTimeout(timeout);
             removeMessage();

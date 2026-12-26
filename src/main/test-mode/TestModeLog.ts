@@ -3,8 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { browserGuests, type BrowserContentsAttachment } from "../browser/BrowserGuestRegistry";
 import { browserPopups } from "../browser/BrowserPopupRegistry";
-import { openWindows } from "../open-windows";
-import { subscribeNetworkLog, type NetworkOutcome } from "../network-logger";
+import { openWindows } from "../windows/open-windows";
+import { subscribeNetworkLog, type NetworkOutcome } from "../network/network-logger";
 import { TEST_MODE_LOG_FILES } from "../../ipc/test-host-protocol";
 
 const MAX_CONSOLE_MESSAGE_CHARS = 8_192;

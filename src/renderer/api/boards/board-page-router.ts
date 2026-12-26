@@ -17,6 +17,7 @@ import { editorCatalog } from "../../editors/base/editor-catalog";
 import { boardEditorId, parseBoardEditorId } from "../../../shared/board/board-editor-id";
 import { readBoardManifest } from "./board-manifest-io";
 import { asBoardHostEditor } from "./board-host-editor";
+import { boardRegistry } from "./board-registry";
 import { OPEN_CONTEXT_TRAIT } from "./board-open-context";
 import type { PageModel } from "../pages/PageModel";
 import type { NavigatePageToOptions } from "../pages/PageNavigator";
@@ -26,6 +27,7 @@ import type {
     PageOpenInterceptor,
 } from "../pages/PagesLifecycleModel";
 import type { PagesModel } from "../pages/PagesModel";
+import { resolveSourceSession, type SourceSessionRequest } from "../pages/page-source-session";
 
 interface BoardOpenOptions extends OpenFileOptions {
     normalizedManifest?: NormalizedBoardManifest | null;
@@ -96,9 +98,10 @@ export class BoardPageRouter implements PageOpenInterceptor {
 
     private resolveBoardRootForOpen(target?: string, filePath?: string): string | undefined {
         const boardRoot = target ? parseBoardEditorId(target) : null;
-        if (boardRoot !== null) return boardRoot;
-        if (target !== EditorId.boardView || !filePath) return undefined;
-        return decodePersephoneBoardLink(filePath)?.boardRoot;
+        const requestedRoot = boardRoot !== null
+            ? boardRoot
+            : target === EditorId.boardView && filePath ? decodePersephoneBoardLink(filePath)?.boardRoot : undefined;
+        return requestedRoot ? boardRegistry.replacementRoot(requestedRoot) ?? requestedRoot : undefined;
     }
 
     private enqueueBoardSource(
@@ -154,7 +157,7 @@ export class BoardPageRouter implements PageOpenInterceptor {
 
     addBundledBoardPage = async (
         boardRoot: string,
-        options?: { title?: string; onPageCreated?: (page: PageModel) => void },
+        options?: { title?: string; onPageCreated?: (page: PageModel) => void; sourceSession?: SourceSessionRequest },
     ): Promise<PageModel> => {
         const editorId = boardEditorId(boardRoot);
         const normalizedManifest = await readBoardManifest(boardRoot);
@@ -168,10 +171,11 @@ export class BoardPageRouter implements PageOpenInterceptor {
         });
         if (existingPage) return existingPage;
 
+        const source = resolveSourceSession(options?.sourceSession, false, this.model.query.focusedPage);
         const fileName = untitledFileNameForMasks(normalizedManifest?.fileMasks);
         const language = getLanguageByExtension(fpExtname(fileName))?.id ?? "plaintext";
         const title = options?.title ?? fileName;
-        const editor = await buildEditorById(editorId);
+        const editor = await buildEditorById(editorId, undefined, undefined, { sessionOnly: !!source?.privacy });
         const host = (editor as EditorModel).contentHost;
         if (!host) throw new Error(`Bundled board did not create a content host: ${boardRoot}`);
         host.state.update((state) => {
@@ -182,7 +186,9 @@ export class BoardPageRouter implements PageOpenInterceptor {
             state.title = title;
         });
         await editor.restore();
-        return this.model.lifecycle.addPage(editor as EditorModel, undefined, options?.onPageCreated);
+        return this.model.lifecycle.addPage(editor as EditorModel, undefined, options?.onPageCreated, {
+            sourceSession: source ?? false,
+        });
     };
 
     /** Open the trusted capability handler board in this renderer and return its page. */
@@ -190,11 +196,12 @@ export class BoardPageRouter implements PageOpenInterceptor {
         boardRoot: string,
         title: string,
         onPageCreated: (page: PageModel) => void,
+        sourceSession?: SourceSessionRequest,
     ): Promise<PageModel> => {
         const entry = customEditorRegistry.findByRoot(boardRoot);
         const bundledContentHost = entry?.origin === "bundled" && entry.editorKind === "content-host";
         if (bundledContentHost) {
-            return this.addBundledBoardPage(boardRoot, { title, onPageCreated });
+            return this.addBundledBoardPage(boardRoot, { title, onPageCreated, sourceSession });
         }
 
         const url = encodePersephoneBoardLink(boardRoot);
@@ -211,6 +218,7 @@ export class BoardPageRouter implements PageOpenInterceptor {
             target: EditorId.boardView,
             title,
             onPageCreated,
+            sourceSession,
         });
         if (!page) {
             throw new Error(`The capability handler board did not open: ${boardRoot}`);
@@ -290,14 +298,17 @@ export class BoardPageRouter implements PageOpenInterceptor {
         });
     };
 
-    /** Open pages whose MAIN editor runs a board, in tab order. */
-    findPagesByBoardRoot = (boardRoot?: string): PageModel[] => {
-        const key = boardRoot === undefined ? undefined : BoardRoot.from(boardRoot).key;
-        return this.model.state.get().pages.filter((page) => {
-            const host = asBoardHostEditor(page.mainEditor);
-            return !!host?.boardRoot && (key === undefined || BoardRoot.from(host.boardRoot).key === key);
-        });
+    /** Whether the page's MAIN editor runs this board now. */
+    hostsBoard = (page: PageModel, boardRoot: string): boolean => {
+        const root = asBoardHostEditor(page.mainEditor)?.boardRoot;
+        return !!root && BoardRoot.from(root).equals(boardRoot);
     };
+
+    /** Open pages whose MAIN editor runs a board, in tab order. */
+    findPagesByBoardRoot = (boardRoot?: string): PageModel[] =>
+        this.model.state.get().pages.filter((page) => boardRoot === undefined
+            ? !!asBoardHostEditor(page.mainEditor)?.boardRoot
+            : this.hostsBoard(page, boardRoot));
 
     private isFullPlayerBoardPage(
         page: PageModel | undefined,

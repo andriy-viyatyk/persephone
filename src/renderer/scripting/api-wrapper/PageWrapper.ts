@@ -9,10 +9,13 @@ import { editorCatalog } from "../../editors/base/editor-catalog";
 import type { BrowserEditor } from "../../editors/browser/BrowserEditor";
 import type { ScriptOutputFlags } from "../ScriptContext";
 import type { IAiChild, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
-import { agentMayAccessBrowserPage, privateBrowserRefusal } from "../../editors/browser/agent-access";
+import { agentMayAccessBrowserPage, SESSION_ONLY_REFUSAL } from "../../editors/browser/agent-access";
+import { assertCallerMayAccessPage, pageAgentRefusal } from "../page-caller-access";
+import type { IPage } from "../../api/types/page";
 import { editorFacadeRegistry, type IEditorFacade } from "./editor-facade-registry";
 import type { IAiCallContext } from "../ai-vision/root";
-import { scriptRunOrigin } from "../script-origin";
+import { isAgentCaller, scriptRunOrigin } from "../script-origin";
+import { codedError } from "../../../shared/coded-error";
 import { PageEditorSwitchesNode } from "../ai-vision/page-editor-switches";
 import { PageHistoryNode } from "../ai-vision/page-history";
 import { PagePanelsNode } from "../ai-vision/page-panels";
@@ -21,6 +24,8 @@ import { isArchiveFile, isArchivePath, isPlainLocalPath } from "../../core/utils
 import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import type { ExplorerEditor } from "../../editors/explorer/ExplorerEditorModel";
 import { editorlessPageTitle } from "../../editors/explorer/page-explorer";
+import { pageLoadState } from "../../api/pages/page-load-state";
+import { mayLoadDirectly } from "../../api/pages/page-source-session";
 
 const PAGE_MEMBERS: readonly IAiMember[] = [
     { name: "id", kind: "property", summary: "Stable page id (pages[\"<id>\"])." },
@@ -35,6 +40,7 @@ const PAGE_MEMBERS: readonly IAiMember[] = [
         summary: "The page's text (text-based editors; empty for browser and image pages). Assign with \"value\".",
         help: "A read or assignment is the raw source; success does not mean a structured editor rendered it. Parse JSON before writing structured content, and to check the rendered editor, activate the page and use window.screen.snapshot().",
     },
+    { name: "loadError", kind: "property", summary: "Why the page's content could not be loaded, or undefined." },
     { name: "pipe", kind: "property", node: true, summary: "Content pipe status." },
     { name: "language", kind: "property", writable: true, summary: "Language id; assigning returns { ok: true }. Asked where it is changed, use page.tab.highlight(\"tab-language\")." },
     { name: "tab", kind: "property", node: true, summary: "This page's tab and its controls." },
@@ -47,7 +53,7 @@ const PAGE_MEMBERS: readonly IAiMember[] = [
     { name: "runScript", kind: "method", signature: "runScript()", summary: "Run this page's JavaScript/TypeScript content; returns the output text.", caution: "runs code", help: "Run by an agent, the script is agent-origin: the same private-page limits as script.execute." },
     {
         name: "save", kind: "method", signature: "save() -> boolean",
-        summary: "Save the page; returns whether it saved.",
+        summary: "Save the page; returns whether it saved. Throws without writing when the file changed on disk or its encoding cannot hold the text; the error says what to do.",
         help: "An untitled page opens Save As and returns dialog attention while the user chooses; a cancelled dialog returns false. A page with no file content (no content host) throws.",
     },
 ];
@@ -59,6 +65,7 @@ A page can have NO editor: a tab stays open when its editor is closed under it (
 board is deleted) and shows as "Empty". It is listed and can be activated, pinned, moved and closed;
 its editor id is empty, it has no .editor child, content and language read empty, and
 pages.navigatePageTo(pageId, filePath) opens a file into it.
+routed: true marks a page of, or out of, a Tor or proxied browser page: it loads no remote content by itself.
 `;
 
 interface IBrowserPrivacyState {
@@ -76,7 +83,7 @@ interface IBrowserPrivacyState {
  *. `model` is therefore nullable, and every member falls back to what such a page
  * genuinely has rather than throwing or pretending an editor is present.
  */
-export class PageWrapper implements IAiVisible {
+export class PageWrapper implements IAiVisible, Omit<IPage, "editor" | "grouped"> {
     constructor(
         private readonly pageId: string,
         private readonly releaseList: Array<() => void>,
@@ -88,8 +95,30 @@ export class PageWrapper implements IAiVisible {
         private readonly scriptEditorId?: string,
     ) {}
 
-    /** The page, looked up on every call. Undefined once it has been closed during the run. */
-    private get page(): PageModel | undefined { return pages.query.findPage(this.pageId); }
+    /** Lookup with no check: identity and tab facts only. Undefined once the page has been closed during the run. */
+    private get rawPage(): PageModel | undefined { return pages.query.findPage(this.pageId); }
+
+    /** The page was opened out of a private page by the user. */
+    get sessionRefused(): boolean { return this.rawPage?.sourceSession?.privacy === "user"; }
+
+    private get refusedForCaller(): boolean {
+        return this.sessionRefused && isAgentCaller(this.callContext?.origin);
+    }
+
+    /** Everything else. A new member that reads through this, mainEditor or contentEditor is covered: the call
+     *  tree is stopped by `restricted`, a script that reads a member directly by this throw. */
+    private get page(): PageModel | undefined {
+        if (this.refusedForCaller) throw codedError("private-page", SESSION_ONLY_REFUSAL);
+        return this.rawPage;
+    }
+
+    /** For the nodes and members that an agent may not use on any private page, not only a session-only one. */
+    private readonly assertAccess = (): void => assertCallerMayAccessPage(this.rawPage, this.callContext?.origin);
+
+    private guardedPage(): PageModel | undefined {
+        this.assertAccess();
+        return this.page;
+    }
 
     /** The page's current main editor. The page is the identity, so an editor switch or a navigation
      *  that replaces it is visible to the next member read. */
@@ -98,7 +127,10 @@ export class PageWrapper implements IAiVisible {
     /** The editor the content-level members (title, content, language, data ...) read: the script's own
      *  editor when it is a secondary editor of the page, otherwise the main editor. */
     private get contentEditor(): EditorModel | null {
-        const page = this.page;
+        return this.contentEditorOf(this.page);
+    }
+
+    private contentEditorOf(page: PageModel | undefined): EditorModel | null {
         if (!page) return null;
         if (this.scriptEditorId) return page.editors.find((e) => e.id === this.scriptEditorId) ?? null;
         return page.mainEditor;
@@ -109,6 +141,8 @@ export class PageWrapper implements IAiVisible {
     }
 
     private contentOf(editor: EditorModel): string {
+        // A document that was never read has no text to give, not even an empty one.
+        editor.contentHost?.assertLoaded();
         return editor.contentHost?.state.get().content ?? "";
     }
 
@@ -120,11 +154,13 @@ export class PageWrapper implements IAiVisible {
     }
 
     /** False for a page whose editor was closed while the tab stayed open. */
-    get hasEditor(): boolean { return !!this.mainEditor; }
+    get hasEditor(): boolean { return !!this.rawPage?.mainEditor; }
 
     get id(): string { return this.pageId; }
-    get ready(): Promise<void> { return this.page?.restore.ready ?? Promise.resolve(); }
+    get ready(): Promise<void> { return this.rawPage?.restore.ready ?? Promise.resolve(); }
     get title(): string {
+        // No throw: a page listing still works.
+        if (this.refusedForCaller) return "Private page";
         const e = this.contentEditor;
         if (!e) {
             const page = this.page;
@@ -132,9 +168,9 @@ export class PageWrapper implements IAiVisible {
         }
         return e.contentHost?.state.get().title ?? e.title;
     }
-    get modified(): boolean { return this.contentEditor?.modified ?? false; }
-    get pinned(): boolean { return this.page?.pinned ?? false; }
-    get pinSide(): "left" | "right" | undefined { return this.page?.pinSide; }
+    get modified(): boolean { return this.contentEditorOf(this.rawPage)?.modified ?? false; }
+    get pinned(): boolean { return this.rawPage?.pinned ?? false; }
+    get pinSide(): "left" | "right" | undefined { return this.rawPage?.pinSide; }
     get filePath(): string | undefined {
         const e = this.contentEditor;
         return e?.contentHost ? e.contentHost.filePath : e?.filePath;
@@ -158,6 +194,13 @@ export class PageWrapper implements IAiVisible {
     get content(): string {
         const e = this.contentEditor;
         return e ? this.contentOf(e) : "";
+    }
+
+    get loadError(): string | undefined {
+        const page = this.page;
+        if (!page) return undefined;
+        const state = pageLoadState(page);
+        return state.status === "waiting" || state.status === "error" ? state.message : undefined;
     }
 
     get pipe(): IContentPipe | undefined {
@@ -188,6 +231,7 @@ export class PageWrapper implements IAiVisible {
     }
 
     get editor(): IEditorFacade {
+        this.mainEditor?.contentHost?.assertLoaded();
         const id = this.currentEditorId();
         if (!id) return editorFacadeRegistry.create("", null, "None");
         const name = editorCatalog.describe(id)?.label
@@ -197,14 +241,16 @@ export class PageWrapper implements IAiVisible {
     }
 
     get editorSwitches(): PageEditorSwitchesNode {
-        return new PageEditorSwitchesNode(() => this.page ?? null);
+        return new PageEditorSwitchesNode(() => this.guardedPage() ?? null, this.assertAccess);
     }
 
     get history(): PageHistoryNode {
-        return new PageHistoryNode(() => this.page);
+        return new PageHistoryNode(() => this.guardedPage());
     }
 
-    get tab(): PageTabNode { return new PageTabNode(() => this.page ?? null); }
+    get tab(): PageTabNode {
+        return new PageTabNode(() => this.rawPage ?? null, () => this.refusedForCaller, this.assertAccess);
+    }
 
     // An editorless page has no editor to hold a script data bag. Hand back a fresh object so a
     // read or write is harmless rather than a TypeError mid-iteration; it does not persist.
@@ -212,11 +258,16 @@ export class PageWrapper implements IAiVisible {
         const e = this.contentEditor;
         return e?.contentHost?.scriptData ?? e?.scriptData ?? {};
     }
-    get panels(): PagePanelsNode { return new PagePanelsNode(() => this.page ?? null); }
+    get panels(): PagePanelsNode {
+        return new PagePanelsNode(() => this.guardedPage() ?? null, this.assertAccess);
+    }
 
     get grouped(): PageWrapper {
         const pageId = this.id;
+        if (this.refusedForCaller) throw codedError("private-page", SESSION_ONLY_REFUSAL);
         if (!pages.query.getGroupedPage(pageId)?.mainEditor) pages.layout.requireGroupedText(pageId);
+        // An existing partner of a session-only or routed page is marked before the script writes into it.
+        else pages.layout.inheritGroupedSource(pageId);
         const grouped = pages.query.getGroupedPage(pageId);
         if (!grouped) throw new Error("requireGroupedText: failed to materialize text host");
         return new GroupedPageWrapper(grouped.id, this.releaseList, this.outputFlags, this.callContext);
@@ -236,22 +287,23 @@ export class PageWrapper implements IAiVisible {
     }
 
     private browserState(): IBrowserPrivacyState | undefined {
-        const main = this.mainEditor;
+        const main = this.rawPage?.mainEditor;
         return main && main.editorId === EditorId.browserView
             ? main.state.get() as IBrowserPrivacyState
             : undefined;
     }
 
     private aiRestricted(): string | undefined {
-        const state = this.browserState();
-        return !state || agentMayAccessBrowserPage(state) ? undefined : privateBrowserRefusal(state);
+        return pageAgentRefusal(this.rawPage);
     }
 
     private aiChildren(): IAiChild[] {
-        const editor = this.editor;
+        if (this.sessionRefused) return [];
+        // A failed document has no facade to offer; a listing never throws.
+        const editor = this.mainEditor?.contentHost?.loadError ? undefined : this.editor;
         // No `.editor` child on an empty page: there is nothing to drive, and offering one would
         // read as "this page has an editor". `navigatePageTo` is what makes the tab useful again.
-        const children: IAiChild[] = editor.id
+        const children: IAiChild[] = editor?.id
             ? [{
                 segment: ".editor",
                 kind: editor.aiVision.kind,
@@ -266,20 +318,29 @@ export class PageWrapper implements IAiVisible {
         const pageId = this.id;
         if (pages.query.isGrouped(pageId)) {
             const grouped = pages.query.getGroupedPage(pageId);
-            if (grouped) children.push({ segment: ".grouped", kind: "Page", summary: `grouped beside this page: "${grouped.title}"` });
+            if (grouped) children.push({ segment: ".grouped", kind: "Page", summary: `grouped beside this page: "${grouped.sourceSession?.privacy === "user" ? "Private page" : grouped.title}"` });
         }
         return children;
     }
 
     private aiSummary(): Record<string, unknown> {
-        const editorId = this.editor.id;
+        if (this.sessionRefused) {
+            return {
+                kind: "Page", id: this.id, title: "Private page", pinned: this.pinned, pinSide: this.pinSide,
+                active: pages.query.activePage?.id === this.id,
+            };
+        }
+        const editorId = this.currentEditorId();
         const workspaceFolder = this.workspaceFolder;
         const summary: Record<string, unknown> = {
             kind: "Page", id: this.id, title: this.title, editor: editorId || null,
             language: this.language, filePath: this.filePath, modified: this.modified,
             pinSide: this.pinSide, pinned: this.pinned, active: pages.query.activePage?.id === this.id,
         };
+        if (this.rawPage && !mayLoadDirectly(this.rawPage)) summary.routed = true;
         if (workspaceFolder) summary.workspaceFolder = workspaceFolder;
+        const loadError = this.loadError;
+        if (loadError) summary.loadError = loadError;
         if (!editorId) {
             // A folder-browsing page is editorless BY DESIGN — `openFile(folderPath)` opens
             // exactly this, an empty page whose Explorer panel is rooted at the folder. The
@@ -326,7 +387,7 @@ export class PageWrapper implements IAiVisible {
         if (!contentHost) {
             throw new Error(`Page ${JSON.stringify(this.id)} has no file content to save.`);
         }
-        return contentHost.saveFile(false);
+        return contentHost.saveFile(false, "throw");
     }
 }
 

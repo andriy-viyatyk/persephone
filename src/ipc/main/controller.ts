@@ -27,6 +27,7 @@ import { initRecordingHandlers } from "./recording-handlers";
 import { initRendererEvents } from "./renderer-events";
 import { initShellHandlers } from "./shell-handlers";
 import { initSiteExtensionsHandlers } from "./site-extension-handlers";
+import { initToolsetHandlers } from "./toolset-handlers";
 import { initVoiceTypingHandlers } from "./voice-typing-handlers";
 import { initWindowHandlers } from "./window-handlers";
 
@@ -63,6 +64,7 @@ const init = (): void => {
         initModuleServiceSettingsHandlers,
         initVoiceTypingHandlers,
         initSiteExtensionsHandlers,
+        initToolsetHandlers,
         initPathWatchHandlers,
         initRendererEvents,
     ].forEach(register => register());

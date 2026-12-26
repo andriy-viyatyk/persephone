@@ -32,7 +32,7 @@ A member line is the signature plus one sentence, about 100 characters after the
 is for, not how it works.
 
 - **Signatures keep parameter and option names and drop obvious types.** Drop `Promise<void>`, `: void` and
-  primitive types (`: string`, `: number`, `: boolean`). Keep a type when its name says something (`IPageSummary`),
+  primitive types (`: string`, `: number`, `: boolean`). Keep a type when its name says something (`ILinkData`),
   and keep literal unions an agent must choose from (`'primary' | 'largest'`).
 - **Detail goes to the member's own help.** Anything longer — option semantics, edge cases, return shapes, examples —
   goes in `IAiMember.help` (ai-vision 1.6), which `<path>.<member>.$help` returns and member lists never print.
@@ -143,7 +143,18 @@ sources with the TypeScript parser only (no program, no type checker) and fails 
   alias key needs its hidden row.
 - **Namespace pairs.** `NAMESPACE_PAIRS` compares a namespace descriptor with its `.d.ts` interface in both
   directions. To cover another namespace, add one line there with the descriptor. Element rows that ai-vision
-  generates (`<x>.members` of a `createElements(...)` result) are not compared.
+  generates (`<x>.members` of a `createElements(...)` result) are not compared here.
+- **A member is a real getter or method.** A script reads the object, not the descriptor, so `provide` serves only
+  what a script must not have. Each name that a `provide` block in `api-wrapper/` or `ai-vision/` (not `dialogs`,
+  `menus`) compares needs a `MEMBER_ALLOWLIST` reason; `<x>.provide` of a `createElements` result is allowed only in
+  the namespaces, and each of those needs `elements` / `highlight` reasons. A new alias provider states its `reason`.
+- **Element rows.** A class that extends `ElementEditorFacade` or `PageElementNode` gets `elements` and `highlight`
+  as rows and as the base's public members, so a removed member fails on each class.
+- **Declared for scripts.** Every visible row of a registered facade, a sub-facade and a page node is in its `.d.ts`
+  interface: the `implements I…` clause (with `extends` and `Omit`), `declared` for `PageWrapper` and `PageCollectionWrapper`,
+  and `IBrowserX` for `BrowserXFacade`. A `hidden` row and an allow-listed one are exempt.
+- **Page nodes.** `PAGE_NODE_CLASSES` pairs `PageWrapper`, `PageCollectionWrapper`, the page nodes and the panel
+  classes with their member tables, both directions. A new node goes there.
 - **Namespace coverage.** Every file in `scripting/ai-vision/namespaces/` is named by a pair or listed in
   `NAMESPACE_FILES_WITHOUT_INTERFACE` with a reason: today `index.ts` (registration), `events.ts` and
   `clipboard.ts` (agent-only nodes with no script interface), `ui-elements.ts` and `ui-guide.ts`. A new namespace file

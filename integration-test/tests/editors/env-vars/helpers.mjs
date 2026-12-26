@@ -1,4 +1,5 @@
 import path from "node:path";
+import { PROFILE_ROOT } from "../../../lib/config.mjs";
 import { closeOwnedPages } from "../../helpers/shell-helpers.mjs";
 import { comparablePath } from "../../helpers/path-comparison.mjs";
 
@@ -6,7 +7,7 @@ export async function createStore(ctx, folder, filename, content = "{}\n") {
     const filePath = ctx.fixture(`${folder}/${filename}`);
     let originalPath = await ctx.app.settings.get("board-vars.file");
     const originalPathComparison = typeof originalPath === "string" ? comparablePath(originalPath) : "";
-    const fixturePathPrefix = comparablePath(path.join("integration-test", ".profile", "work", "us-2052", "_")).slice(0, -1);
+    const fixturePathPrefix = comparablePath(path.join("integration-test", path.basename(PROFILE_ROOT), "work", "us-2052", "_")).slice(0, -1);
     if (originalPathComparison.includes(fixturePathPrefix)) {
         await ctx.app.settings.set("board-vars.file", "");
         originalPath = "";
@@ -42,7 +43,7 @@ export async function closeEnvPage(ctx, page) {
 }
 
 export async function restoreStore(ctx, store, page) {
-    await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
+    await ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
     await closeEnvPage(ctx, page);
     if (page?.settingsPageId) await closeOwnedPages(ctx, [page.settingsPageId]);
     if (store?.originalPath !== undefined) await ctx.app.settings.set("board-vars.file", store.originalPath);

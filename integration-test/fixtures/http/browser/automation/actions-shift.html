@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Shifting toolbar</title>
+<style>#bar { display: flex; } #bar button { flex: 0 0 120px; height: 40px; }</style></head>
+<body>
+<div id="bar"><button id="target">Target</button></div>
+<script>
+    // The first pointer move over the toolbar adds a button in front, so the target leaves the pointer.
+    window.results = [];
+    const bar = document.querySelector("#bar");
+    bar.addEventListener("click", (event) => window.results.push(event.target.id));
+    bar.addEventListener("mousemove", () => {
+        const late = document.createElement("button");
+        late.id = "late";
+        late.textContent = "Late";
+        bar.prepend(late);
+    }, { once: true });
+</script>
+</body>
+</html>

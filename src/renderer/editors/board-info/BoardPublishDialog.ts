@@ -6,7 +6,6 @@ import { BoardPublishModel, type BoardPublishAction } from "./BoardPublishModel"
 import { CatalogPublishDialogView } from "../../components/catalog-publish/CatalogPublishDialogView";
 import { CatalogPublishModel, type CatalogPublishOutcomeDisplay, type CatalogPublishPolicy } from "../../components/catalog-publish/CatalogPublishModel";
 import { t } from "../../../shared/i18n/t";
-import { openExternal } from "../../api/shell/shell-calls";
 
 export const boardPublishDialogId = Symbol("boardPublishDialog");
 
@@ -38,7 +37,7 @@ function boardPolicy(coordinator: BoardPublishModel, action: BoardPublishAction)
         getState: () => {
             const current = state();
             return { action: current.action, sources: current.sources.map((source) => ({ key: source.key, label: source.label })),
-                sourceKey: current.sourceKey, files: current.files, selected: current.selected, version: current.version,
+                sourceKey: current.sourceKey, files: current.files, changed: current.changed, selected: current.selected, version: current.version,
                 notes: current.notes, message: current.message, pullRequest: current.pullRequest, loading: current.loading,
                 busy: current.busy, error: current.error, outcome: current.outcome, identityRequired: current.identityRequired,
                 identityName: current.identityName, identityEmail: current.identityEmail, versionSuggestionInvalid: current.versionSuggestionInvalid };
@@ -49,7 +48,7 @@ function boardPolicy(coordinator: BoardPublishModel, action: BoardPublishAction)
         setVersion: coordinator.setVersion, setNotes: coordinator.setNotes, setMessage: coordinator.setMessage,
         setPullRequest: coordinator.setPullRequest, setIdentityName: coordinator.setIdentityName, setIdentityEmail: coordinator.setIdentityEmail,
         submit: async () => { await coordinator.submit(); }, retryAsPullRequest: async () => { coordinator.setPullRequest(true); await coordinator.submit(); },
-        configureIdentityAndRetry: () => coordinator.configureIdentityAndRetry(), openExternal,
+        configureIdentityAndRetry: () => coordinator.configureIdentityAndRetry(),
         dataNames: {
             dialog: "board-publish-dialog", file: "board-publish-file", version: "board-release-version", notes: "board-release-notes",
             message: "board-push-message", pullRequest: "board-publish-pull-request", error: "board-publish-error",
@@ -65,8 +64,12 @@ function boardPolicy(coordinator: BoardPublishModel, action: BoardPublishAction)
                     : result.kind === "refused" ? t("board.publishRefused")
                         : t("board.publishPullRequestCreated", { branch: result.branch, detail: result.url ?? result.reason ?? "" });
             const url = result.kind === "pull-request" ? result.url : undefined;
+            const notUpdated = result.kind === "pull-request" && result.manifestWarning
+                ? t("board.publishManifestNotUpdated", { detail: result.manifestWarning, version: state().version }) : undefined;
             const guidance = result.kind === "conflict" ? t("board.publishConflictGuidance")
-                : actionName() === "release" && result.kind === "pull-request" ? t("board.releasePullRequestGuidance", { version: state().version }) : undefined;
+                : actionName() === "release" && result.kind === "pull-request"
+                    ? [notUpdated, t("board.releasePullRequestGuidance", { version: state().version })].filter(Boolean).join(" ")
+                    : notUpdated;
             return { text: display, kind: result.kind, url, guidance };
         },
     };

@@ -14,7 +14,6 @@ interface NetworkRequestRecord {
 
 export interface NetworkCollector { wc: WebContents; records: NetworkRequestRecord[]; sessions: Set<string | undefined>; cleanup: () => void; ready?: Promise<void> }
 const networkCollectors = new Map<string, NetworkCollector>();
-const ownedFrameSessions = new WeakMap<WebContents, Map<string, string>>();
 
 function rememberNetworkRecord(collector: NetworkCollector, record: NetworkRequestRecord): void {
     const existingIndex = collector.records.findIndex(item => item.sessionId === record.sessionId && item.requestId === record.requestId);
@@ -31,6 +30,7 @@ export async function ensureNetworkCollector(key: string, wc: WebContents, cdp: 
         if (!isRecord(raw) || !collector.sessions.has(sessionId)) return;
         if (method === "Network.requestWillBeSent" && typeof raw.requestId === "string" && isRecord(raw.request)) {
             rememberNetworkRecord(collector, {
+                sessionId,
                 requestId: raw.requestId,
                 url: typeof raw.request.url === "string" ? raw.request.url : "",
                 method: typeof raw.request.method === "string" ? raw.request.method : "GET",
@@ -83,69 +83,12 @@ export function boundedResponseBody(
     return { body: binary ? bounded.toString("base64") : bounded.toString("utf8"), base64Encoded: binary, truncated };
 }
 
-/** Drop a cached OOPIF session that stopped answering (its frame swapped process or detached). */
-export function forgetOwnedFrameSession(wc: WebContents, sessionId: string | undefined): void {
-    const cached = ownedFrameSessions.get(wc);
-    if (!cached) return;
-    for (const [targetId, cachedSessionId] of cached) {
-        if (cachedSessionId === sessionId) cached.delete(targetId);
-    }
-}
-
-/** Flattened OOPIF sessions attached by target id are reused across waits. */
-export async function getOwnedTargetSessions(wc: WebContents, rootSessionId?: string): Promise<Set<string | undefined>> {
-    const owned: Set<string | undefined> = new Set([rootSessionId]);
-    const targetInfo = await wc.debugger.sendCommand("Target.getTargetInfo", {}, rootSessionId);
-    const rootTargetId = targetInfo?.targetInfo?.targetId;
-    if (typeof rootTargetId !== "string") return owned;
-    const { targetInfos = [] } = await wc.debugger.sendCommand("Target.getTargets");
-    const byId = new Map<string, { targetId: string; type: string; parentId?: string }>();
-    let cached = ownedFrameSessions.get(wc);
-    if (!cached) { cached = new Map(); ownedFrameSessions.set(wc, cached); }
-    for (const item of targetInfos) {
-        if (isRecord(item) && typeof item.targetId === "string" && typeof item.type === "string") {
-            byId.set(item.targetId, { targetId: item.targetId, type: item.type, parentId: typeof item.parentId === "string" ? item.parentId : undefined });
-        }
-    }
-    const isDescendant = (target: { parentId?: string }): boolean => {
-        let parentId = target.parentId;
-        const seen = new Set<string>();
-        while (parentId && !seen.has(parentId)) {
-            if (parentId === rootTargetId) return true;
-            seen.add(parentId);
-            const parent = byId.get(parentId);
-            // Target.getTargets spans the whole app: never walk up through a browser tab's
-            // webview, or the app window would own every tab's iframes (private tabs included).
-            if (!parent || parent.type === "webview") return false;
-            parentId = parent.parentId;
-        }
-        return false;
-    };
-    for (const targetId of cached.keys()) {
-        if (!byId.has(targetId)) cached.delete(targetId);
-    }
-    const pending = [...byId.values()].filter(target => target.type === "iframe" && isDescendant(target));
-    for (const target of pending) {
-        const existing = cached.get(target.targetId);
-        if (existing) { owned.add(existing); continue; }
-        try {
-            const attached = await wc.debugger.sendCommand("Target.attachToTarget", { targetId: target.targetId, flatten: true });
-            if (typeof attached?.sessionId === "string") {
-                cached.set(target.targetId, attached.sessionId);
-                owned.add(attached.sessionId);
-            }
-        } catch { /* A frame can disappear between enumeration and attach. */ }
-    }
-    return owned;
-}
-
 export function clearKey(key: string): void {
     networkCollectors.get(key)?.cleanup();
     networkCollectors.delete(key);
 }
 
 export function onTargetDetached(wc: WebContents): void {
-    ownedFrameSessions.delete(wc);
     for (const [key, collector] of networkCollectors) {
         if (collector.wc !== wc) continue;
         collector.cleanup();

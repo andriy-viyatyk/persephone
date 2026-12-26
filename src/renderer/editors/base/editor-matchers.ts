@@ -4,7 +4,7 @@ import type { EditorMatcher, Tier } from "./editorRegistry";
 import { isGitRepoDir } from "./folder-markers";
 import { fpBasename, fpExtname, isArchiveFile } from "../../core/utils/file-path";
 import { getLanguageByExtension } from "../../core/utils/language-mapping";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 
 // Match tiers keep the existing score roles explicit; query ordering belongs to QUERY_RULES.
 // Monaco's lowest switch-option tier.

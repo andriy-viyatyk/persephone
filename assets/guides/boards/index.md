@@ -19,7 +19,7 @@ Boards let you build fully custom HTML-page applications that can live anywhere 
 +---------------------------------------------------------------------+
 | [Install location] [Browse]                                         |  install mode
 | [catalog tiles: Download / Cancel / Retry / Register]               |  install-mode catalog body
-| [Open] [Uninstall / Unregister]                                      |  properties-mode action row
+| [Open] [Uninstall / Unregister / Disable / Enable]                   |  properties-mode action row
 | [metadata]                                                          |  properties details
 | [ZIP versions: Retry / Update or Install]                            |  ZIP fallback version list
 | [Git status and Versions / Branches / Commits tabs]                  |  Git source and release/branch/commit lists
@@ -39,6 +39,7 @@ Boards let you build fully custom HTML-page applications that can live anywhere 
 - Open board → `board-info-open`
 - Uninstall → `board-info-uninstall`
 - Unregister → `board-info-unregister`
+- Disable / Enable a bundled board → `board-info-disable`, `board-info-enable`
 - Retry published versions → `board-info-versions-retry`
 - Update or Install version → `board-info-version-install`
 - Git Versions / Branches / Commits → `board-info-source-versions`, `board-info-source-branches`, `board-info-source-commits` (Git source tab row)
@@ -48,7 +49,7 @@ Boards let you build fully custom HTML-page applications that can live anywhere 
 - Discard local changes → `board-info-source-discard` (Git source action row when tracked changes exist)
 - Publish a local board → `board-info-publish` (local Board Info source area)
 - Push Git changes / Release a version → `board-info-push`, `board-info-release` (Git source action row)
-- Publish/Push/Release dialogs: source → `board-publish-source`; reviewed file rows → `board-publish-file` (scope checkboxes to `board-publish-file-row`); pull-request option → `board-publish-pull-request`; release version → `board-release-version`; message/notes → `board-push-message`, `board-release-notes`; missing identity fields → `board-git-name`, `board-git-email`; outcome, error and progress → `board-publish-outcome`, `board-publish-error`, `board-publish-progress`; pull-request actions → `board-publish-open-pull-request`, `board-publish-retry-pull-request`.
+- Publish/Push/Release dialogs: source → `board-publish-source`; reviewed file rows → `board-publish-file` (scope checkboxes to `board-publish-file-row`); changed files sent automatically → `board-publish-changed-row`; pull-request option → `board-publish-pull-request`; release version → `board-release-version`; message/notes → `board-push-message`, `board-release-notes`; missing identity fields → `board-git-name`, `board-git-email`; outcome, error and progress → `board-publish-outcome`, `board-publish-error`, `board-publish-progress`; pull-request actions → `board-publish-open-pull-request`, `board-publish-retry-pull-request`.
 
 ### When Board Info asks for trust confirmation
 
@@ -82,8 +83,9 @@ included in the offline installation. Right-click it in the Built-in list and ch
 remove its file association and its image/diagram handoff capabilities. If no replacement board is
 installed, those actions show **No image editor is registered** or **No diagram editor is
 registered**. A disabled bundled board stays in the Built-in list, greyed out and no longer
-creatable. Any page that already has it open shows the untrusted screen while it is disabled.
-Right-click it and choose **Enable** to bring it back. The change takes effect immediately, with no
+creatable. A page that already has it open says that the board is disabled and offers **Enable**.
+You can also right-click it and choose **Enable**, or use **Disable** / **Enable** in its Board
+properties, which show **Bundled with Persephone**. The change takes effect immediately, with no
 restart.
 
 The three parts:
@@ -92,7 +94,7 @@ The three parts:
 |------|-----------|
 | **Frontend** | `index.html` + your CSS/JS. Owns all UI and state. |
 | **Backend** | Scripts in `scripts/` (any language — `.js`, `.py`, `.ps1`, `.sh`, …). They run as real OS processes with your privileges. |
-| **Channel** | `persephone.execute(commandLine)` — or `persephone.executeNode(script, args?)` to guarantee a Node backend with nothing installed on your machine (see below). The page calls a script, the script prints JSON to stdout, the page parses it and renders. |
+| **Channel** | `persephone.executeNode(script, args?)` for a JavaScript script (no Node install needed), or `persephone.execute(commandLine)` for any other command. The page calls a script, the script prints JSON to stdout, the page parses it and renders. |
 
 ## Where do boards live?
 

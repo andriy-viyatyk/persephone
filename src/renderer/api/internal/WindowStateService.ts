@@ -1,5 +1,5 @@
 import rendererEvents from "../../../ipc/renderer/renderer-events";
-import { appWindow } from "../window";
+import { appWindow } from "../window/window";
 
 /**
  * Window state service for window state IPC subscriptions.

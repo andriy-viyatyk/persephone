@@ -28,7 +28,7 @@ export interface IWindowMoveResult {
  * A `defaultPath` carrying a directory is an explicit choice and beats the remembered folder;
  * a bare file name in it is only a suggested name. `location` is a weak preference used until
  * the user has picked a folder for that dialog kind, after which the memory wins. See
- * `main/dialog-folder-memory.ts`.
+ * `main/windows/dialog-folder-memory.ts`.
  */
 export interface OpenFileDialogParams {
     title?: string;
@@ -98,9 +98,13 @@ export interface DownloadEntry {
     status: "downloading" | "awaitingPath" | "completed" | "failed" | "cancelled";
     startTime: number;
     error?: string;
+    /** The save failed and the finished file is still held: it can be saved again. */
+    canSaveAgain?: boolean;
     /** Set for a download from an incognito or Tor page: the id of that browser page. Such an entry is never
      *  written to disk, reaches only the window hosting the page, and is listed only in that page's popup. */
     privateOwnerId?: string;
+    /** The download came over Tor or a proxy: what is opened from the file must not load directly. */
+    routed?: boolean;
 }
 
 export interface BrowserUrlMaskClaim {
@@ -139,6 +143,7 @@ export interface PublishedBoardInfo {
     editorKind?: BoardEditorKind;
     standalone?: boolean;
     minAppVersion?: string;
+    retiredInAppVersion?: string;
     /** Screenshot file name inside the board's catalog folder (e.g. `"screenshot.png"`).
      *  A bare name by contract — never a path or a URL; see `isSafeAssetName`. */
     screenshot?: string;
@@ -174,6 +179,7 @@ export interface PublishedBoardVersion {
     date?: string;
     notes?: string;
     minAppVersion?: string;
+    retiredInAppVersion?: string;
     archive: PublishedBoardArchive;
 }
 
@@ -200,6 +206,13 @@ export interface RecordingSessionRequest { region: RecordingRegion }
 export interface RecordingSessionStartResult { recordingId: string; chromeMediaSourceId: string; path: string }
 export interface RecordingFinalizeRequest { recordingId: string; extension: "mp4" | "webm" }
 export interface RecordingSessionChunk { recordingId: string; chunk: Uint8Array }
+export interface RecordingFinalizeResult {
+    /** The kept file (a `.partial` name when it could not be renamed). Absent: nothing was recorded. */
+    path?: string;
+    renameError?: string;
+    /** The last flush or close failed, so the end of the file may be missing. */
+    writeError?: string;
+}
 
 interface VideoStreamSessionConfigOptions {
     /** Custom request headers forwarded to the source URL. */

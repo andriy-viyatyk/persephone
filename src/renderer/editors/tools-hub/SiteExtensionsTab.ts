@@ -1,11 +1,12 @@
 import { pages } from "../../api/pages";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
-import { siteExtensionStore, type SiteExtensionListingWithTrust } from "../../api/site-extensions";
-import { sameSiteExtensionPermissions, siteExtensionTrust } from "../../api/site-extension-trust";
-import { confirmAndRemoveSiteExtension, confirmAndTrustSiteExtension, siteExtensionFolder } from "../../api/site-extension-management";
-import { settings } from "../../api/settings";
-import { loadSiteExtensionCatalogSurface, type SiteExtensionCatalogSurface, updateSiteExtensionFromCatalog } from "../../api/site-extension-catalog-updates";
+import { siteExtensionStore, type SiteExtensionListingWithTrust } from "../../api/site-extensions/site-extensions";
+import { sameSiteExtensionPermissions, siteExtensionTrust } from "../../api/site-extensions/site-extension-trust";
+import { confirmAndRemoveSiteExtension, confirmAndTrustSiteExtension, siteExtensionFolder } from "../../api/site-extensions/site-extension-management";
+import { settings } from "../../api/settings/settings";
+import type { CatalogItemSurface } from "../../api/catalog/catalog-item-lifecycle";
+import { catalogLifecycles } from "../../api/catalog/catalog-lifecycles";
 import { ui } from "../../api/ui";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
@@ -26,7 +27,6 @@ import "../../uikit/Text/Text.css";
 import "./SiteExtensionsTab.css";
 import type { ToolsHubStatus, ToolsHubStatusScope } from "./tools-hub-status";
 import { CatalogPublishSurface } from "./CatalogPublishSurface";
-import { siteExtensionCatalogKind } from "../../../shared/catalog/catalog-kinds";
 import { fpJoin } from "../../core/utils/file-path";
 
 type RowView = ButtonView | IconButtonView | SwitchView | CatalogInstalledDetailsView;
@@ -44,11 +44,13 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
     private openRootAction?: IconButtonView;
     private helpAction?: IconButtonView;
     private entries: SiteExtensionListingWithTrust[] = [];
-    private catalogSurface: SiteExtensionCatalogSurface = { records: [], updates: new Map(), sourceNames: new Map() };
+    private catalogSurface: CatalogItemSurface = { records: [], updates: new Map(), unlisted: new Set(), sourceNames: new Map() };
+    private readonly lifecycle = catalogLifecycles.siteExtension;
     private query = "";
     private reloadRequired = false;
     private alive = false;
-    private readonly publishSurface = new CatalogPublishSurface(() => this.renderEntries());
+    private refreshGeneration = 0;
+    private readonly publishSurface = new CatalogPublishSurface(() => { if (this.alive) this.renderEntries(); });
     private extensionRoot = "";
 
     public constructor(props: { status: ToolsHubStatus }) {
@@ -64,7 +66,7 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
             size: "sm",
             icon: "refresh",
             title: t("tools.refresh"),
-            onClick: () => void this.refresh(),
+            onClick: () => this.loadCatalog(),
         }));
         this.openRootAction = this.child(new IconButtonView(this.openRootProps()));
         this.helpAction = this.child(new IconButtonView({
@@ -87,10 +89,20 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
         this.root.append(content);
 
         // The mirror follows main's broadcasts, so this also covers changes made in other windows.
-        this.own(siteExtensionTrust.subscribeSnapshot(() => { void this.refresh(); }));
-        this.own(settings.watch("site-extensions.path", () => { void this.refresh(); }));
-        void this.refresh();
+        this.own(siteExtensionTrust.subscribeSnapshot(this.refreshAfterChange));
+        this.own(settings.watch("site-extensions.path", this.refreshAfterChange));
+        this.own(this.lifecycle.subscribeInstalls(this.refreshAfterChange));
+        this.loadCatalog();
     }
+
+    /** Opening the tab and its Refresh button load the catalog, also after a failed load. */
+    private loadCatalog(): void {
+        void this.lifecycle.onDemand.load().catch((): undefined => undefined).then(() => this.refresh());
+    }
+
+    private readonly refreshAfterChange = (): void => {
+        void this.lifecycle.onDemand.loadAfterReset().then(() => this.refresh());
+    };
 
     protected onDispose(): void {
         this.alive = false;
@@ -123,11 +135,13 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
     });
 
     private async refresh(): Promise<void> {
+        if (!this.alive) return;
+        const generation = ++this.refreshGeneration;
         try {
             const [entries, catalogSurface, extensionRoot] = await Promise.all([
-                siteExtensionStore.listWithTrust(), loadSiteExtensionCatalogSurface(), siteExtensionStore.getRoot(),
+                siteExtensionStore.listWithTrust(), this.lifecycle.surface(), siteExtensionStore.getRoot(),
             ]);
-            if (!this.alive) return;
+            if (!this.alive || generation !== this.refreshGeneration) return;
             this.entries = entries;
             this.catalogSurface = catalogSurface;
             this.extensionRoot = extensionRoot;
@@ -135,7 +149,7 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
             this.loadError = "";
             this.renderEntries();
         } catch (error) {
-            if (this.alive) {
+            if (this.alive && generation === this.refreshGeneration) {
                 this.loadError = errMessage(error, t("tools.siteExtensionsLoadFailed"));
                 this.updateStatus();
             }
@@ -238,11 +252,10 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
                 source: this.catalogSurface.sourceNames.get(catalogRecord.sourceKey) ?? catalogRecord.sourceKey,
                 installedVersion: catalogRecord.version, updateVersion: update?.release.version,
                 onUpdate: () => this.perform(async () => {
-                    const result = await updateSiteExtensionFromCatalog(entry.id);
-                    if (result.installed) await siteExtensionStore.list();
+                    await this.lifecycle.update(entry.id);
                 }),
-                onRelease: () => this.publishSurface.open({ kind: "siteExtension", id: entry.id, root: catalogRecord.root,
-                    path: catalogRecord.path, action: "release", record: catalogRecord, onChanged: async () => { await this.refresh(); } }),
+                onRelease: () => this.publishSurface.open(catalogRecord.root,
+                    () => this.lifecycle.openRelease(catalogRecord, async () => { await this.refresh(); })),
             }));
             this.rowViews.push(installed);
             const source = panel({}, installed.root);
@@ -260,8 +273,8 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
         if (!catalogRecord && listing?.status === "valid" && this.extensionRoot && !this.publishSurface.isBusy(fpJoin(this.extensionRoot, entry.id))) {
             const localRoot = fpJoin(this.extensionRoot, entry.id);
             this.addButton(actions, `catalog-publish-site-extension-${entry.id}`, t("tools.catalogPublishSiteExtension"), async () => {
-                await this.publishSurface.open({ kind: "siteExtension", id: entry.id, root: localRoot,
-                    path: siteExtensionCatalogKind.defaultPath(entry.id), action: "publish", onChanged: async () => { await this.refresh(); } });
+                await this.publishSurface.open(localRoot,
+                    () => this.lifecycle.openPublish({ id: entry.id, root: localRoot }, async () => { await this.refresh(); }));
             });
         }
         bottom.append(actions);

@@ -1,12 +1,13 @@
 import type { IpcMainEvent } from "electron";
-import { openWindows } from "../../main/open-windows";
+import { openWindows } from "../../main/windows/open-windows";
+import { isPrivateCopySource } from "../../main/clipboard/private-copy";
 import {
     clearTranscriptLoopbackGrant,
     clearVoiceTypingMediaGrant,
     armTranscriptLoopbackGrant,
     armVoiceTypingMediaGrant,
-} from "../../main/media-grants";
-import { requireAppWindow } from "../../main/ipc-sender-policies";
+} from "../../main/media/media-grants";
+import { requireAppWindow } from "../../main/ipc/ipc-sender-policies";
 import { getPlatformFeature } from "../../shared/platform-features";
 import type { VoiceTypingApi } from "../contracts/voice-typing";
 import { bindDomain } from "./endpoint-registry";
@@ -41,7 +42,7 @@ export function initVoiceTypingHandlers(): void {
                 throw new TypeError("Invalid voice typing result.");
             }
             return openWindows.requireOpenWindow(event.sender)
-                .insertVoiceTypingText(request.sessionId, request.text, request.deferClipboard);
+                .insertVoiceTypingText(request.sessionId, request.text, !!request.deferClipboard, isPrivateCopySource);
         }
     }, {
         setVoiceTypingConfig: { policy: requireAppWindow, deny: () => new Error("permission-denied") },

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { CatalogKindDescription } from "../../shared/catalog/catalog-kind";
@@ -8,14 +9,16 @@ import type { CatalogDocument } from "../../shared/catalog/catalog-format";
 import { parseKindCatalogReleaseTag } from "../../shared/catalog/catalog-release";
 import { isGitObjectId } from "../../shared/git-object-id";
 import { errMessage } from "../../shared/utils";
-import { classifyCatalogError } from "../../shared/board/catalog-error";
-import { getDataFolder } from "../utils";
+import { CATALOG_OBJECT_MISSING, classifyCatalogError } from "../../shared/catalog/catalog-error";
+import { codedError } from "../../shared/coded-error";
 import { emptyTreeIdFor, parseBatchCheck, parseTreeEntry } from "../git/git-output";
-import { GIT_FETCH_DEADLINE_MS, runGit, runGitInDirectory, type GitRunOptions, type GitTarget } from "../git/git-runner";
+import { GIT_NETWORK_DEADLINE_MS, gitTransferLimits, runGit, runGitInDirectory, type GitRunOptions, type GitTarget } from "../git/git-runner";
 import { parseCatalogTreeChecks, parseTreeDiffOutput, readCatalogManifestTexts } from "./catalog-manifest-batch";
+import { catalogSourceFolder } from "./catalog-source-folder";
 
 const MAX_TAG_OUTPUT_BYTES = 32 * 1024 * 1024;
 const TAG_FIELD_COUNT = 8;
+const CLONE_PREFIX = "catalog.git.new-";
 
 export interface CatalogTag {
     tag: string;
@@ -83,11 +86,23 @@ export interface CatalogRepositoryPolicy {
 /** Resolve the existing per-source bare repository path using a safe opaque source key. */
 export function catalogRepositoryDirectory(key: string): string {
     if (!/^[a-f0-9]{16}$/.test(key)) throw new TypeError("Invalid catalog source key.");
-    return path.join(getDataFolder(), "board-sources", key, "catalog.git");
+    return path.join(catalogSourceFolder(key), "catalog.git");
 }
 
 function repoGit(target: GitTarget, args: string[], options: Omit<GitRunOptions, "noLazyFetch"> = {}): Promise<string> {
     return runGit(target, args, { noLazyFetch: true, ...options });
+}
+
+/** Fetch named blobs into the repository of `target`. */
+export async function fetchRepositoryBlobs(target: GitTarget, objectIds: string[],
+    limits: Pick<GitRunOptions, "signal" | "silenceMs" | "watchDirectory" | "deadlineMs">): Promise<void> {
+    try {
+        await repoGit(target, ["-c", "fetch.negotiationAlgorithm=noop", "fetch", "--progress", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "origin", "--stdin"],
+            { ...limits, input: `${objectIds.join("\n")}\n` });
+    } catch (error) {
+        if (!/not our ref/i.test(errMessage(error))) throw error;
+        throw codedError(CATALOG_OBJECT_MISSING, `The repository no longer has a file of this version: ${errMessage(error)}`);
+    }
 }
 
 function parseTagOutput(output: string): { tag: string; objectType: string; object: string; peeledType: string; peeled: string; date: string; subject: string; body: string }[] {
@@ -117,35 +132,62 @@ export class CatalogRepository {
         return { repo: this.repoPath(key) };
     }
 
-    private async ensureClone(key: string, source: CatalogRepositorySource, deadlineMs: number): Promise<string> {
+    private async ensureClone(key: string, source: CatalogRepositorySource): Promise<string> {
         const repoPath = this.repoPath(key);
         const parent = path.dirname(repoPath);
         await fs.mkdir(parent, { recursive: true });
-        if (!(await this.exists(repoPath))) {
-            try {
-                await runGitInDirectory(parent, [
-                    "clone", "-q", "--bare", "--filter=blob:none", "--single-branch", "--branch", source.branch,
-                    "--no-tags", "--", source.url, "catalog.git",
-                ], { noLazyFetch: true, deadlineMs });
-            } catch (error) {
-                if (classifyCatalogError(errMessage(error)) === "branch-not-found" && await this.remoteHasNoRefs(parent, source.url, deadlineMs)) {
-                    throw new EmptyCatalogRepositoryError("The repository has no commits yet.", { cause: error });
-                }
-                throw error;
-            }
-        } else {
-            await this.assertHealthy(repoPath);
-        }
+        if (await this.exists(repoPath)) await this.assertHealthy(repoPath);
+        else await this.cloneInto(repoPath, source);
         return repoPath;
+    }
+
+    /** Clone beside the final name and rename, so a clone that was cut off is never taken for the repository. */
+    private async cloneInto(repoPath: string, source: CatalogRepositorySource): Promise<void> {
+        const parent = path.dirname(repoPath);
+        for (const name of await fs.readdir(parent)) {
+            if (name.startsWith(CLONE_PREFIX)) await this.removeClone(path.join(parent, name));
+        }
+        const name = `${CLONE_PREFIX}${randomUUID()}`;
+        const temporary = path.join(parent, name);
+        try {
+            await runGitInDirectory(parent, [
+                "clone", "--progress", "--bare", "--filter=blob:none", "--single-branch", "--branch", source.branch,
+                "--no-tags", "--", source.url, name,
+            ], { noLazyFetch: true, ...gitTransferLimits(temporary, true) });
+            await this.renameClone(temporary, repoPath);
+        } catch (error) {
+            await this.removeClone(temporary);
+            if (classifyCatalogError(errMessage(error)) === "branch-not-found" && await this.remoteHasNoRefs(parent, source.url)) {
+                throw new EmptyCatalogRepositoryError("The repository has no commits yet.", { cause: error });
+            }
+            throw error;
+        }
+    }
+
+    private async removeClone(folder: string): Promise<void> {
+        await fs.rm(folder, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })
+            .catch((error: unknown) => console.warn(`[catalog repository] unfinished clone not removed: ${errMessage(error)}`));
+    }
+
+    /** A scanner can hold a file of the new clone for a moment. */
+    private async renameClone(from: string, to: string): Promise<void> {
+        for (let attempt = 0; ; attempt += 1) {
+            try { await fs.rename(from, to); return; }
+            catch (error) {
+                const code = (error as NodeJS.ErrnoException).code;
+                if (attempt >= 5 || (code !== "EPERM" && code !== "EBUSY")) throw error;
+                await new Promise((resolve) => setTimeout(resolve, 200));
+            }
+        }
     }
 
     /** Prepare the registered source clone and return the freshly fetched branch tip without requiring a catalog. */
     async preparePublishTip(key: string, source: CatalogRepositorySource): Promise<string> {
-        const repoPath = await this.ensureClone(key, source, GIT_FETCH_DEADLINE_MS);
+        const repoPath = await this.ensureClone(key, source);
         await repoGit({ repo: repoPath }, [
-            "fetch", "--atomic", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin",
+            "fetch", "--progress", "--atomic", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin",
             `+refs/heads/${source.branch}:refs/heads/${source.branch}`,
-        ], { deadlineMs: GIT_FETCH_DEADLINE_MS });
+        ], gitTransferLimits(repoPath, true));
         return this.resolveBranchTip(repoPath, source.branch);
     }
 
@@ -155,42 +197,38 @@ export class CatalogRepository {
         await this.preparePublishTip(key, source);
         const ref = this.policy.branchRef(branch);
         await repoGit({ repo: repoPath }, [
-            "fetch", "--atomic", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin",
+            "fetch", "--progress", "--atomic", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin",
             `+refs/heads/${branch}:${ref}`,
-        ], { deadlineMs: GIT_FETCH_DEADLINE_MS });
+        ], gitTransferLimits(repoPath, true));
         const tip = (await repoGit({ repo: repoPath }, ["rev-parse", "--verify", `${ref}^{commit}`])).trim();
         if (!isGitObjectId(tip)) throw new Error(`Branch "${branch}" did not resolve to a commit.`);
         return tip;
     }
 
-    async fetchObjectBlobs(key: string, objectIds: string[], worktreePath?: string): Promise<void> {
-        await this.fetchMissingBlobs(
-            { repo: this.repoPath(key), ...(worktreePath === undefined ? {} : { root: worktreePath }) }, objectIds,
-        );
+    async fetchObjectBlobs(key: string, objectIds: string[], signal?: AbortSignal): Promise<void> {
+        await this.fetchMissingBlobs({ repo: this.repoPath(key) }, objectIds, signal);
     }
 
-    async refresh(key: string, source: CatalogRepositorySource, options: { deadlineMs?: number } = {}): Promise<CatalogRepositorySnapshot> {
-        const deadlineMs = options.deadlineMs ?? GIT_FETCH_DEADLINE_MS;
-        const repoPath = await this.ensureClone(key, source, deadlineMs);
+    async refresh(key: string, source: CatalogRepositorySource): Promise<CatalogRepositorySnapshot> {
+        const repoPath = await this.ensureClone(key, source);
         await repoGit({ repo: repoPath }, [
-            "fetch", "--atomic", "--prune", "--prune-tags", "--no-tags", "--filter=blob:none", "origin",
+            "fetch", "--progress", "--atomic", "--prune", "--prune-tags", "--no-tags", "--filter=blob:none", "origin",
             `+refs/heads/${source.branch}:refs/heads/${source.branch}`, "+refs/tags/*:refs/tags/*",
             ...NON_BOARD_TAG_NAMESPACES.map((namespace) => `^refs/tags/${namespace}/*`),
-        ], { deadlineMs });
-        return this.readSnapshot(key, source, deadlineMs, "board", `refs/heads/${source.branch}`);
+        ], gitTransferLimits(repoPath, true));
+        return this.readSnapshot(key, source, "board", `refs/heads/${source.branch}`);
     }
 
-    async refreshKind(key: string, source: CatalogRepositorySource, namespace: NonBoardTagNamespace, options: { deadlineMs?: number } = {}): Promise<CatalogRepositorySnapshot> {
-        const deadlineMs = options.deadlineMs ?? GIT_FETCH_DEADLINE_MS;
-        const repoPath = await this.ensureClone(key, source, deadlineMs);
+    async refreshKind(key: string, source: CatalogRepositorySource, namespace: NonBoardTagNamespace): Promise<CatalogRepositorySnapshot> {
+        const repoPath = await this.ensureClone(key, source);
         const branchRef = this.policy.privateCatalogRef?.(namespace);
         if (!branchRef) throw new TypeError("On-demand catalog ref policy is not configured.");
         await repoGit({ repo: repoPath }, [
-            "fetch", "--atomic", "--prune", "--no-prune-tags", "--no-tags", "--refmap=", "--filter=blob:none", "origin",
+            "fetch", "--progress", "--atomic", "--prune", "--no-prune-tags", "--no-tags", "--refmap=", "--filter=blob:none", "origin",
             `+refs/heads/${source.branch}:${branchRef}`,
             `+refs/tags/${namespace}/*:refs/tags/${namespace}/*`,
-        ], { deadlineMs });
-        return this.readSnapshot(key, source, deadlineMs, "on-demand", branchRef, namespace);
+        ], gitTransferLimits(repoPath, true));
+        return this.readSnapshot(key, source, "on-demand", branchRef, namespace);
     }
 
     async removeRepository(key: string): Promise<void> {
@@ -208,9 +246,9 @@ export class CatalogRepository {
     }
 
     /** True when the remote answers but advertises no refs at all: a repository without any commit. */
-    private async remoteHasNoRefs(directory: string, url: string, deadlineMs: number): Promise<boolean> {
+    private async remoteHasNoRefs(directory: string, url: string): Promise<boolean> {
         try {
-            return (await runGitInDirectory(directory, ["ls-remote", "--", url], { noLazyFetch: true, deadlineMs })).trim() === "";
+            return (await runGitInDirectory(directory, ["ls-remote", "--", url], { noLazyFetch: true, deadlineMs: GIT_NETWORK_DEADLINE_MS })).trim() === "";
         } catch {
             return false;
         }
@@ -253,7 +291,6 @@ export class CatalogRepository {
     private async readSnapshot(
         key: string,
         source: CatalogRepositorySource,
-        deadlineMs: number,
         mode: "board" | "on-demand",
         branchRef: string,
         namespace?: NonBoardTagNamespace,
@@ -265,7 +302,7 @@ export class CatalogRepository {
         if (entry && entry.type !== "blob") throw new InvalidCatalogError(`${kind.catalogFile} is not a blob.`);
         // A branch with no catalog file is a valid, empty catalog: publishing creates the file.
         const catalog = entry?.type === "blob"
-            ? await this.readCatalogDocument(repo, entry.object, kind, deadlineMs)
+            ? await this.readCatalogDocument(repo, entry.object, kind)
             : { schemaVersion: 1 as const, entries: [] };
 
         const tagOutput = await repoGit(repo, ["for-each-ref", "--format=%(refname)%00%(objecttype)%00%(objectname)%00%(*objecttype)%00%(*objectname)%00%(creatordate:iso-strict)%00%(contents:subject)%00%(contents:body)%00", "refs/tags"], { maxOutputBytes: MAX_TAG_OUTPUT_BYTES });
@@ -292,7 +329,7 @@ export class CatalogRepository {
         tags.sort((left, right) => left.tag.localeCompare(right.tag));
         const manifestLocations = await this.resolveManifestLocations(key, tags, catalog);
         const requested = [...new Set(manifestLocations.flatMap((location) => location.manifestBlobId ? [location.manifestBlobId] : []))];
-        await this.fetchMissingBlobs(repo, requested, deadlineMs);
+        await this.fetchMissingBlobs(repo, requested);
         const { texts: manifestTexts, errors: manifestErrors } = await readCatalogManifestTexts(
             repo, this.repoPath(key), requested,
             { manifestFile: kind.manifestFile, maxManifestBytes: this.policy.maxManifestBytes },
@@ -305,8 +342,8 @@ export class CatalogRepository {
         return entry?.name === fileName ? entry : undefined;
     }
 
-    private async readCatalogDocument(target: GitTarget, objectId: string, kind: CatalogKindDescription, deadlineMs: number): Promise<CatalogDocument> {
-        await this.fetchMissingBlobs(target, [objectId], deadlineMs);
+    private async readCatalogDocument(target: GitTarget, objectId: string, kind: CatalogKindDescription): Promise<CatalogDocument> {
+        await this.fetchMissingBlobs(target, [objectId]);
         const check = (await repoGit(target, ["cat-file", "--batch-check"], { input: `${objectId}\n` })).trim();
         const object = parseBatchCheck(check).get(objectId);
         if (object?.type !== "blob" || object.size === undefined || object.size > MAX_CATALOG_BYTES) {
@@ -316,13 +353,12 @@ export class CatalogRepository {
         catch (error) { throw new InvalidCatalogError(`${kind.catalogFile} is invalid: ${errMessage(error)}`); }
     }
 
-    private async fetchMissingBlobs(target: GitTarget, objectIds: string[], deadlineMs = GIT_FETCH_DEADLINE_MS): Promise<void> {
+    private async fetchMissingBlobs(target: GitTarget, objectIds: string[], signal?: AbortSignal): Promise<void> {
         if (objectIds.length === 0) return;
         const checks = parseBatchCheck(await repoGit(target, ["cat-file", "--batch-check"], { input: `${objectIds.join("\n")}\n` }));
         const missing = objectIds.filter((oid) => checks.get(oid)?.type === "missing");
         if (missing.length === 0) return;
-        await repoGit(target, ["-c", "fetch.negotiationAlgorithm=noop", "fetch", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "origin", "--stdin"],
-            { deadlineMs, input: `${missing.join("\n")}\n` });
+        await fetchRepositoryBlobs(target, missing, { ...gitTransferLimits(target.repo, true), signal });
     }
 
     private async resolveManifestLocations(key: string, tags: CatalogTag[], catalog: CatalogDocument): Promise<CatalogManifestLocation[]> {

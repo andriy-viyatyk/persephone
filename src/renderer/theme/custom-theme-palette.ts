@@ -81,5 +81,7 @@ export const CUSTOM_THEME_PALETTE = {
         backdrop: "#000000", // Modal backdrop independent of theme polarity.
         webview: "#ffffff", // Fixed white web document surface.
         selectionText: "#ffffff", // Text and icons on accent-filled selections, in both modes.
+        windowClose: "#c42b1c", // Window close button hover: Windows' fixed title-bar red.
+        windowCloseIcon: "#ffffff", // The close glyph on that red.
     },
 } as const;

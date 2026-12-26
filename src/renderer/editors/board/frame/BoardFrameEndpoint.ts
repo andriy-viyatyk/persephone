@@ -45,7 +45,7 @@ export class BoardFrameEndpoint {
 
     constructor(private readonly session: BoardFrameSession, private readonly options: BoardFrameEndpointOptions) {
         this.session.onRetire((retirement) => {
-            const methods: (keyof HostToBoardRequests)[] = ["save", "aiVision.request", "capabilities.intent"];
+            const methods: (keyof HostToBoardRequests)[] = ["save", "aiVision.request", "capabilities.intent", "content.flush"];
             for (const method of methods) this.pending.failWhere(
                 (meta) => meta.generation === retirement.generation && meta.method === method,
                 this.options.retireError(method, retirement.reason),

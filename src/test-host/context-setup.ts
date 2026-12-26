@@ -5,6 +5,7 @@ import type { TestContext } from "./context.js";
 import type { TestIdentity } from "./test-identity.js";
 import type { TestWindowOwner } from "./test-window.js";
 import type { TestLifetime } from "./test-timeout.js";
+import { formatStep } from "./step-format.js";
 
 export interface TestSetupDetails extends TestIdentity { profileDirectory: string; attach: boolean; }
 export interface TestMcpAdapter { rawCall(path?: string, args?: unknown, options?: { timeout?: number; maxLength?: number }): Promise<unknown>; listTools(): Promise<unknown>; }
@@ -21,8 +22,12 @@ export async function loadContextSetup(modulePath: string | undefined): Promise<
     return async (context, test, getClient, testWindow, lifetime) => {
         const adapter = (): TestMcpAdapter => {
             return {
-                async rawCall(apiPath, args, options) { lifetime.assertActive(); const result = await testWindow.rawCall(getClient(), apiPath, args, options); lifetime.assertActive(); return result; },
-                async listTools() { lifetime.assertActive(); const result = await getClient().listTools(); lifetime.assertActive(); return result; },
+                rawCall(apiPath, args, options) {
+                    return lifetime.track(formatStep("call", apiPath, args), async () => { lifetime.assertActive(); const result = await testWindow.rawCall(getClient(), apiPath, args, options); lifetime.assertActive(); return result; });
+                },
+                listTools() {
+                    return lifetime.track("listTools", async () => { lifetime.assertActive(); const result = await getClient().listTools(); lifetime.assertActive(); return result; });
+                },
             };
         };
         const extensions = await (setup as SetupModule)({ context, test, getClient: adapter });

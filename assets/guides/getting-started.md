@@ -27,7 +27,7 @@ persephone.exe https://example.com
 persephone.exe diff before.txt after.txt
 ```
 
-Quote paths that contain spaces. If Persephone is already running, inputs open in that instance. Upgrading from an older version with the removed default-text-app option releases those associations.
+A relative name is taken from the folder you run the command in, also on a network share, and `file:` addresses work too. Quote paths that contain spaces. If Persephone is already running, inputs open in that instance. Upgrading from an older version with the removed default-text-app option releases those associations.
 
 ### Linux
 
@@ -64,7 +64,7 @@ Each application profile has its own settings, sessions and data: `%APPDATA%\per
 
 Named profiles default to MCP port 7965, Mneme 7800, video streaming 7966 and Tor SOCKS 9052.
 These are configurable per profile; multiple named profiles use the same defaults, so change ports
-when running their services simultaneously. An existing customized Tor configuration is preserved.
+when running their services simultaneously. An existing customized Tor configuration is preserved, except its `SocksPort` line, which follows the setting.
 
 For advanced launches, `--profile-dir <path>` stores a named profile's data in a specific folder
 instead of the platform default profile folder. It requires `--profile <name>` and accepts paths
@@ -123,11 +123,33 @@ editor when available, or the guide contents otherwise.
 - Press `Ctrl+O` to open file dialog
 - Drag and drop files onto the window
 - Use recent files in the sidebar
+- `file://` links and relative Markdown links that lead to a network share open when you click them
+- A pasted cURL (bash, cmd or PowerShell) or fetch command opens its address, reading options that take a
+  value (`-u`, `-o`, several `-d`, `-G` and so on); with headers or data it opens as content rather than as
+  a web page. A command that needs a local file sends nothing and says so; paste it into the URL field of the
+  [REST Client](editors/rest-client.md) to send the file
+- A file that cannot be read (in use, no permission, drive or share away, too large) shows the reason and a
+  **Retry** button instead of an empty page, and cannot be saved over. Opening it again also tries again.
+  A web page opened as content that fails (offline, 404) shows the same, and a Mneme document waits until
+  Mneme connects
 
 ### Saving Files
 - Press `Ctrl+S` to save
 - Press `Ctrl+Shift+S` to Save As
 - Unsaved changes show a dot on the tab
+- If the file changed on disk after you opened or last saved it, saving asks first: **Overwrite**, **Reload**
+  (in the Text Editor, Undo brings your text back), **Compare** (both side by side) or **Cancel**
+- If the file's encoding cannot hold some characters of your text, saving offers **Save as UTF-8**
+- If a file holds bytes that are not valid text in its encoding, they show as `�`, and the first save that
+  would replace them asks **File Was Not Read Exactly**; use Save As to keep the original
+- A background save (for example a board you are not looking at) asks nothing: a notification says the file
+  **was not saved**, and clicking it saves with the question
+- Unsaved changes survive a restart, whatever the file's encoding, also for files inside archives and for
+  encrypted files (they reopen locked). If Persephone cannot write or read them, it warns you
+- Text that keeps arriving without a pause (a streaming log) is still kept for restart, within about 10 seconds
+- A file that another program converted to UTF-8 is read and saved as UTF-8
+- A file or folder with `!` in its name works like any other (except a name such as `data.zip!old` on a UNC
+  path, which is taken for an archive entry)
 
 ### Closing Files
 - Press `Ctrl+W` to close current tab
@@ -149,7 +171,7 @@ Text Editor.
 
 ## Checking for Updates
 
-Persephone checks for updates once every 24 hours and notifies you; it never installs updates automatically. **Download** opens the Windows setup `.exe` or Linux `.deb`. **Open release page** is shown when no matching installer asset is available.
+Persephone checks for updates once every 24 hours and notifies you; it never installs updates automatically. A check that fails is tried again. **Download** opens the Windows setup `.exe` or Linux `.deb`. **Open release page** is shown when no matching installer asset is available.
 
 To manually check for updates:
 1. Click the app button (persephone icon) in the top-left corner to open the Menu Bar
@@ -182,6 +204,17 @@ You can also cycle through themes with `Ctrl+Alt+]` (next) and `Ctrl+Alt+[` (pre
 Your theme preference is saved automatically and applied on next launch. New settings start with the Persephone theme; a valid theme already saved in your settings continues to be used.
 
 The Settings page also has a "View Settings File" button for `appSettings.json` (Windows: `%APPDATA%\persephone\data\appSettings.json`; Linux: `~/.config/persephone/data/appSettings.json` by default; named or custom profiles use their own data root). Edits take effect immediately, including MCP and Mneme changes. Persephone rewrites the file's setting comments on each save.
+
+### A settings or data file with an error
+
+If `appSettings.json` has an error at start, Persephone keeps it beside the original as
+`appSettings.json.<time>.bad`, uses the defaults and names the line. Save the fixed text as
+`appSettings.json` and it applies at once. An error made while Persephone runs leaves the current
+settings in use, with a message naming the line; a copy is kept before a changed setting is saved.
+
+Persephone's other data files (open tabs, trusted boards, site permissions, board storage and so on)
+that cannot be read are kept beside the original the same way, with a message; the newest 3 copies of
+each file stay. A file locked by another program is not overwritten.
 
 ## Window Behavior
 

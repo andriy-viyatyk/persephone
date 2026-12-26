@@ -15,6 +15,7 @@ guide to read for which task. It is intentionally short — read it once per ses
 - **`main` is process-wide.** `call` resolves `main.windows`, `main.mcp`, `main.tor`,
   `main.boards`, `main.downloads`, `main.networkLog`, `main.runtime`, `main.watchers`, and the settings-gated
   `main.script.execute(code)` branch in the main process. `windows[i].main` is invalid.
+  `main.networkLog` does not list Incognito or Tor pages.
 - **Windows → pages → editors.** A window holds tabbed **pages**; each page renders through an
   **editor** (`monaco` text, `grid-json`, `md-view`, `browser-view`,
   `board-view`, …). `call` at `pages` / `windows` shows what's open; paths under `windows[i]`

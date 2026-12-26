@@ -1,3 +1,4 @@
+import { pointsToFolder } from "../../core/traits/linkTraits";
 import type { IPageHost } from "../../api/pages/IPageHost";
 import type { ITreeProvider, ILink } from "../../api/types/io.tree";
 import { fpBasename, fpDirname } from "../../core/utils/file-path";
@@ -87,7 +88,7 @@ export async function navigateToSourceItem(
     });
 }
 
-/** Enumerate siblings using the same source selection rules shared by boards and Video Player. */
+/** Enumerate siblings with the source selection rules of board source navigation, for `captureBoardSourceContext`. */
 export async function getSiblingItems(
     options: GetSiblingItemsOptions,
 ): Promise<{ items: ILink[]; currentIndex: number } | null> {
@@ -107,7 +108,7 @@ export async function getSiblingItems(
         allItems = await provider.list(parentPath);
     }
 
-    const items = allItems.filter((item) => !item.isDirectory && (options.include?.(item) ?? true));
+    const items = allItems.filter((item) => !pointsToFolder(item) && (options.include?.(item) ?? true));
     if (items.length === 0) return null;
     const current = currentHref || sourceLink?.href || "";
     return {
@@ -181,7 +182,14 @@ export async function captureBoardSourceContext(
     }
     const provider = findSourceProvider(page, sourceLink.sourceId);
     if (!provider) return undefined;
-    const result = await getSiblingItems({ ...options, page, sourceLink, currentHref });
+    let result: Awaited<ReturnType<typeof getSiblingItems>>;
+    try {
+        result = await getSiblingItems({ ...options, page, sourceLink, currentHref });
+    } catch (error: unknown) {
+        // The context is optional: a folder that cannot be listed must not stop the open.
+        console.warn("Board source context unavailable", error);
+        return undefined;
+    }
     if (!result) return undefined;
 
     const all = result.items;

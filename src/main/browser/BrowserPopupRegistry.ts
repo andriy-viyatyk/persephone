@@ -3,10 +3,12 @@ import type { BrowserWindow, WebContents } from "electron";
 import { browserGuestKey, parseBrowserGuestKey, type BrowserEvent, type BrowserPopupSnapshot } from "../../ipc/browser-ipc";
 import { browserGuests } from "./BrowserGuestRegistry";
 import type { UserActivation } from "./user-activation";
+import type { BrowserPopupGate } from "./popup-gate";
+import { guardPopupUnload } from "./unload-guard";
 import type { BrowserContentsAttachment } from "./BrowserGuestRegistry";
-import { clearCdpTargetState } from "../cdp-service";
-import { clearNetworkLog } from "../network-logger";
-import { onWebContentsGone } from "../webcontents-lifetime";
+import { clearCdpTargetState } from "../cdp/cdp-service";
+import { clearNetworkLog } from "../network/network-logger";
+import { onWebContentsGone } from "../ipc/webcontents-lifetime";
 
 // Keep agent close requests bounded while allowing ordinary beforeunload handlers to run.
 const POPUP_CLOSE_TIMEOUT_MS = 3000;
@@ -35,6 +37,7 @@ interface PopupEntry {
     readonly window: BrowserWindow;
     readonly webContents: WebContents;
     readonly activation: UserActivation;
+    readonly popups: BrowserPopupGate;
     readonly pageId?: string;
     readonly editorId: string;
     readonly listeners: Array<{ event: string; handler: (...args: never[]) => void }>;
@@ -93,19 +96,21 @@ export class BrowserPopupRegistry {
         openerId: string;
         immediateOpener: WebContents;
         sender: WebContents;
-        activation: UserActivation;
+        popups: BrowserPopupGate;
     }): string | undefined {
-        const { window, rootKey, openerId, immediateOpener, sender, activation } = args;
+        const { window, rootKey, openerId, immediateOpener, sender, popups } = args;
         const contents = window.webContents;
         if (window.isDestroyed() || contents.isDestroyed() || sender.isDestroyed() || immediateOpener.isDestroyed()) return undefined;
         let id = randomUUID();
         while (this.entries.has(id) || [...browserGuests.entries()].some(([, guest]) => guest.internalTabId === id)) id = randomUUID();
         const rootGuest = browserGuests.get(rootKey);
         const entry: PopupEntry = {
-            id, openerId, rootKey, sender, immediateOpener, window, webContents: contents, activation,
+            id, openerId, rootKey, sender, immediateOpener, window, webContents: contents, activation: popups.activation, popups,
             pageId: rootGuest?.pageId, editorId: parseBrowserGuestKey(rootKey)?.editorId ?? "", listeners: [], removed: false,
         };
         this.entries.set(id, entry);
+        // An agent's closePopup() keeps its contract: no box, and a refusing page rejects after the deadline.
+        guardPopupUnload(window, () => entry.closing !== undefined);
         this.publishAttachment(this.attachment(entry, "attach"));
         const on = (event: string, handler: (...args: never[]) => void): void => {
             (contents as unknown as { on(name: string, callback: (...args: never[]) => void): void }).on(event, handler);
@@ -142,6 +147,11 @@ export class BrowserPopupRegistry {
     has(id: string, rootKey: string, sender: WebContents): boolean {
         const entry = this.entries.get(id);
         return !!entry && entry.rootKey === rootKey && entry.sender === sender && this.isLive(entry);
+    }
+
+    /** The user's "Allow popups" for a popup window that was refused one. */
+    allowPopups(id: string, rootKey: string, sender: WebContents): void {
+        if (this.has(id, rootKey, sender)) this.entries.get(id)?.popups.grant();
     }
 
     sendEvent(rootKey: string, sender: WebContents, type: BrowserEvent["type"], data: BrowserEvent["data"]): void {

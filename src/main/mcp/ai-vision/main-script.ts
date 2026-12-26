@@ -1,18 +1,21 @@
 import * as electron from "electron";
 import { shapeResult } from "ai-vision";
 import { errMessage } from "../../../shared/utils";
-import { boardDownloadService } from "../../board-download-service";
-import { getBoardRegistrationSnapshot } from "../../board-protocol-service";
-import { getNetworkLogMetadata, getNetworkLogSnapshot, clearNetworkLog } from "../../network-logger";
-import { downloadService } from "../../download-service";
-import { openWindows } from "../../open-windows";
-import { publishedBoardsService } from "../../published-boards-service";
-import { boardCatalogService } from "../../board-catalog/catalog-service";
+import { compileScriptBody } from "../../../shared/script-compiler";
+import { describeScriptArg } from "../../../shared/script-values";
+import { boardDownloadService } from "../../board/board-download-service";
+import { getBoardRegistrationSnapshot } from "../../board/board-protocol-service";
+import { networkLogs } from "../../network/network-logger";
+import { downloadService } from "../../downloads/download-service";
+import { openWindows } from "../../windows/open-windows";
+import { publishedBoardsService } from "../../board/published-boards-service";
+import { boardCatalogResults } from "../../board-catalog/board-catalog-results";
+import { catalogSourceService } from "../../catalog/catalog-source-service";
 import { boardCheckoutService } from "../../board-catalog/board-checkout";
 import { boardPublishService } from "../../board-catalog/board-publish";
 import { boardReleaseService } from "../../board-catalog/board-release";
-import { torService } from "../../tor-service";
-import { capabilityRouter } from "../../capability-router";
+import { torService } from "../../network/tor-service";
+import { capabilityRouter } from "../../capability/capability-router";
 
 export const MAIN_SCRIPT_TIMEOUT_MS = 10_000;
 
@@ -26,25 +29,17 @@ export interface MainScriptResult {
     result: unknown;
     isError: boolean;
     timedOut?: boolean;
+    /** `result` was cut; the counts say how much is missing. */
+    truncated?: boolean;
+    totalLength?: number;
+    shown?: number;
+    total?: number;
     consoleLogs: MainConsoleLogEntry[];
-}
-
-function serializeArg(arg: unknown): string {
-    if (arg === undefined) return "undefined";
-    if (arg === null) return "null";
-    if (typeof arg === "string") return arg;
-    if (typeof arg === "number" || typeof arg === "boolean" || typeof arg === "bigint") return String(arg);
-    if (arg instanceof Error) return `${arg.name}: ${arg.message}`;
-    try {
-        return JSON.stringify(arg) ?? String(arg);
-    } catch (error) {
-        return errMessage(error, "Unserializable value");
-    }
 }
 
 function createConsole(consoleLogs: MainConsoleLogEntry[]): Console {
     const write = (level: MainConsoleLogEntry["level"], args: unknown[]) => {
-        consoleLogs.push({ level, args: args.map(serializeArg), timestamp: Date.now() });
+        consoleLogs.push({ level, args: args.map(describeScriptArg), timestamp: Date.now() });
     };
     return {
         log: (...args: unknown[]) => write("log", args),
@@ -54,77 +49,24 @@ function createConsole(consoleLogs: MainConsoleLogEntry[]): Console {
     } as Console;
 }
 
-function findLastTopLevelSemicolon(script: string): number {
-    let quote: "'" | '"' | "`" | undefined;
-    let escaped = false;
-    let depth = 0;
-    let last = -1;
-    for (let index = 0; index < script.length; index++) {
-        const character = script[index];
-        if (quote) {
-            if (escaped) escaped = false;
-            else if (character === "\\") escaped = true;
-            else if (character === quote) quote = undefined;
-            continue;
-        }
-        if (character === "'" || character === '"' || character === "`") {
-            quote = character;
-        } else if ("([{".includes(character)) {
-            depth++;
-        } else if (")]}".includes(character)) {
-            depth = Math.max(0, depth - 1);
-        } else if (character === ";" && depth === 0) {
-            last = index;
-        }
-    }
-    return last;
-}
-
-function hasTopLevelReturn(script: string): boolean {
-    return script.split("\n").some(line => /^\s*return\b/.test(line));
-}
-
-function isExpression(text: string): boolean {
-    return !!text && !/^(const|let|var|if|for|while|do|switch|function|class|try|throw|return)\b/.test(text) && !/[}\]]\s*$/.test(text);
-}
-
-function statementBody(script: string): string {
-    const trimmed = script.trim();
-    if (hasTopLevelReturn(trimmed)) return trimmed;
-
-    let end = trimmed.length;
-    while (end > 0 && /\s/.test(trimmed[end - 1])) end--;
-    if (trimmed[end - 1] === ";") end--;
-    const withoutTrailingSemicolon = trimmed.slice(0, end).trimEnd();
-    const semicolon = findLastTopLevelSemicolon(withoutTrailingSemicolon);
-    const lastExpression = withoutTrailingSemicolon.slice(semicolon + 1).trim();
-    if (!isExpression(lastExpression)) return trimmed;
-    return `${trimmed}\nreturn (${lastExpression});`;
-}
-
-function evaluateMainScript(code: string, scope: Record<string, unknown>): Promise<unknown> {
-    const names = Object.keys(scope);
-    const values = Object.values(scope);
-    const expressionSource = `return (async function () { return (${code}); }).call(this);`;
+async function evaluateMainScript(code: string, scope: Record<string, unknown>): Promise<unknown> {
+    const { body, errorPosition } = await compileScriptBody(code);
     let evaluator: (...args: unknown[]) => Promise<unknown>;
     try {
-        evaluator = new Function(...names, expressionSource) as (...args: unknown[]) => Promise<unknown>;
-    } catch {
-        const statementSource = `return (async function () { ${statementBody(code)} }).call(this);`;
-        evaluator = new Function(...names, statementSource) as (...args: unknown[]) => Promise<unknown>;
+        evaluator = new Function(...Object.keys(scope), `return (async function () { ${body}\n}).call(this);`) as
+            (...args: unknown[]) => Promise<unknown>;
+    } catch (error) {
+        if (error instanceof SyntaxError && errorPosition) error.message += ` ${errorPosition}`;
+        throw error;
     }
-    return evaluator(...values);
+    return evaluator(...Object.values(scope));
 }
 
 function createScope(consoleLogs: MainConsoleLogEntry[]): Record<string, unknown> {
     const boardProtocol = {
         getRegistrations: getBoardRegistrationSnapshot,
     };
-    const networkLogger = {
-        getSnapshot: getNetworkLogSnapshot,
-        get: getNetworkLogMetadata,
-        clear: clearNetworkLog,
-    };
+    const networkLogger = { ...networkLogs.forAgent };
     return {
         electron,
         openWindows,
@@ -132,7 +74,8 @@ function createScope(consoleLogs: MainConsoleLogEntry[]): Record<string, unknown
         downloadService,
         boardDownloadService,
         publishedBoardsService,
-        boardCatalogService,
+        catalogSourceService,
+        boardCatalogResults,
         boardCheckoutService,
         boardPublishService,
         boardReleaseService,
@@ -173,7 +116,7 @@ export async function executeMainScript(code: string): Promise<MainScriptResult>
         if (outcome.type === "error") {
             return { result: errMessage(outcome.error), isError: true, consoleLogs };
         }
-        return { result: shapeResult(outcome.value).result, isError: false, consoleLogs };
+        return { ...shapeResult(outcome.value), isError: false, consoleLogs };
     } catch (error) {
         return { result: errMessage(error), isError: true, consoleLogs };
     } finally {

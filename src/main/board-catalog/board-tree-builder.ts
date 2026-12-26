@@ -2,8 +2,9 @@ import { MAX_CATALOG_BYTES, validateCatalogBoardPath } from "../../shared/board/
 import { parseBoardCheckoutManifest } from "../../shared/board/board-checkout";
 import { BOARD_GIT_IDENTITY_MISSING, BOARD_PUBLISH_CONFLICT } from "../../shared/board/board-publish";
 import { boardCatalogKind } from "../../shared/board/catalog-kind";
+import type { CatalogReleaseReview } from "../../shared/catalog/catalog-publish";
 import { codedError } from "../../shared/coded-error";
-import { catalogRepository } from "./catalog-repository";
+import { boardCatalogRepository } from "./board-catalog-repository";
 import { boardPublishFileReview } from "./board-publish-review";
 import type { CatalogBoardLocation } from "./board-location";
 import { CatalogTreeBuilder, type CatalogCommitRequest, type CatalogTreeLocation, type FolderSnapshot } from "../catalog/catalog-tree-builder";
@@ -23,7 +24,7 @@ const catalogTreeBuilder = new CatalogTreeBuilder({
     incompatibleCatalog: () => codedError(BOARD_PUBLISH_CONFLICT, "The branch has an incompatible catalog.json entry."),
     identityMissing: () => codedError(BOARD_GIT_IDENTITY_MISSING, "Git user.name and user.email must be configured before publishing."),
     review: boardPublishFileReview,
-    fetchObjectBlobs: (sourceKey, objects) => catalogRepository.fetchObjectBlobs(sourceKey, objects),
+    fetchObjectBlobs: (sourceKey, objects) => boardCatalogRepository.fetchObjectBlobs(sourceKey, objects),
 });
 
 function neutralLocation(location: CatalogBoardLocation): CatalogTreeLocation {
@@ -32,8 +33,12 @@ function neutralLocation(location: CatalogBoardLocation): CatalogTreeLocation {
 
 /** Board path, manifest, catalog and error policy adapter for the neutral Git tree builder. */
 export class BoardTreeBuilder {
-    buildFolderTree(location: CatalogBoardLocation, files: string[], overrides?: ReadonlyMap<string, string>, preserved?: ReadonlyMap<string, { mode: string; object: string }>): Promise<string> {
-        return catalogTreeBuilder.buildFolderTree(neutralLocation(location), files, overrides, preserved);
+    buildFolderTree(location: CatalogBoardLocation, files: string[], overrides?: ReadonlyMap<string, string>, preserved?: ReadonlyMap<string, { mode: string; object: string }>, modeTree?: string): Promise<string> {
+        return catalogTreeBuilder.buildFolderTree(neutralLocation(location), files, overrides, preserved, modeTree);
+    }
+
+    reviewFolder(location: CatalogBoardLocation, boardPath: string, base: string): Promise<CatalogReleaseReview> {
+        return catalogTreeBuilder.reviewFolder(neutralLocation(location), boardPath, base);
     }
 
     buildCommit(location: CatalogBoardLocation, request: BoardCommitRequest): Promise<string> {
@@ -62,10 +67,6 @@ export class BoardTreeBuilder {
 
     pathObstruction(location: CatalogBoardLocation, tip: string, catalogPath: string): Promise<string | undefined> {
         return catalogTreeBuilder.pathObstruction(neutralLocation(location), tip, catalogPath);
-    }
-
-    trackedPaths(location: CatalogBoardLocation, treeHash: string): Promise<string[]> {
-        return catalogTreeBuilder.trackedPaths(neutralLocation(location), treeHash);
     }
 
     requireIdentity(location: CatalogBoardLocation): Promise<void> {

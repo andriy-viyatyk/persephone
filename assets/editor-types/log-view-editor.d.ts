@@ -1,3 +1,4 @@
+import type { IElementHighlights } from "./element-highlights";
 export interface ILogEntrySnapshot {
     readonly type: string;
     readonly id: string;
@@ -23,7 +24,7 @@ export type ILogDialogResult =
     | { readonly id: string; readonly status: "unresolved" }
     | { readonly id: string; readonly status: "resolved"; readonly entry: ILogEntrySnapshot };
 
-export interface ILogViewEditor {
+export interface ILogViewEditor extends IElementHighlights {
     readonly id: "log-view";
     readonly name: string;
     readonly entries: ILogEntrySnapshot[] | undefined;
@@ -35,11 +36,4 @@ export interface ILogViewEditor {
     dialogResult(id: string): ILogDialogResult | undefined;
     clear(): void;
     toggleTimestamps(): void;
-    readonly elements: readonly {
-        readonly name: string;
-        readonly purpose: string;
-        readonly selector: string;
-        readonly visible: boolean;
-    }[];
-    highlight(name: string, message?: string): Promise<unknown>;
 }

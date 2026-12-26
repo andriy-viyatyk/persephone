@@ -1,30 +1,48 @@
 import { errMessage } from "../../../../shared/utils";
-import type { Column } from "../../../uikit/DataGrid";
-import type { CsvCodecOptions, GridCodec } from "./GridCodec";
+import { getGridDataWithColumns, getRowKey } from "../utils/grid-utils";
+import { exactColumns, exactNumberReplacer, hasExactNumbers, parseExactJson } from "../utils/exact-numbers";
+import { failedDocument, textLayout, wrapPlainRows, type GridCodec } from "./GridCodec";
+import { JsonSource } from "./json-source";
 
-export const jsonlCodec: GridCodec<CsvCodecOptions> = {
+export const jsonlCodec: GridCodec = {
     parse(content) {
-        const rows: unknown[] = [];
+        const items: unknown[] = [];
+        /** Lines that are one number a double cannot hold. */
+        const exactLines = new Set<number>();
+        let exact = false;
         const lines = content.split("\n");
         for (let i = 0; i < lines.length; i++) {
             const line = lines[i].trim();
             if (!line) continue;
             try {
-                const parsed: unknown = JSON.parse(line);
-                rows.push(
-                    typeof parsed === "object" && parsed !== null
-                        ? parsed
-                        : { value: parsed },
-                );
+                const parsed = parseExactJson(line);
+                exact ||= parsed.exact;
+                if (typeof parsed.value === "string" && !line.startsWith("\"")) exactLines.add(items.length);
+                items.push(parsed.value);
             } catch (error) {
-                // No partial rows: the grid would show a truncated table, and an edit would
-                // re-serialize only the lines before the bad one, dropping the rest of the file.
-                return { rows: [], error: new Error(`Line ${i + 1}: ${errMessage(error)}`) };
+                // No partial rows: an edit would drop everything after the bad line.
+                return failedDocument(`Line ${i + 1}: ${errMessage(error)}`);
             }
         }
-        return { rows };
-    },
-    serialize(rows: readonly unknown[], _columns: readonly Column[]): string {
-        return rows.map((row) => JSON.stringify(row)).join("\n");
+
+        const { rows, unwrap, newRow } = wrapPlainRows(items, (i) => exactLines.has(i));
+        const { eol, finalBreak } = textLayout(content);
+
+        const source = new JsonSource(content, true, rows.length, eol);
+
+        return {
+            rows,
+            columns: exactColumns(getGridDataWithColumns(rows).columns, rows),
+            newRow,
+            serialize(liveRows) {
+                const values = liveRows.map(unwrap);
+                const keep = exact || hasExactNumbers(liveRows);
+                return source.write(liveRows.map(getRowKey), values, keep, false, () => {
+                    const replacer = keep ? exactNumberReplacer : undefined;
+                    const text = values.map((value) => JSON.stringify(value, replacer)).join(eol);
+                    return text && finalBreak ? text + eol : text;
+                });
+            },
+        };
     },
 };

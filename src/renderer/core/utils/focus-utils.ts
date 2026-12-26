@@ -24,3 +24,11 @@ export function isFocusInSidebar(): boolean {
         '[data-name="secondary-views-container"]',
     );
 }
+
+/**
+ * True while the keyboard is in a popover that keeps it (`data-keeps-keyboard` on its root): a page that finishes
+ * loading must not take the next keys. Such a popover closes before it opens a page, so that page can take the focus.
+ */
+export function isFocusInKeyboardPopover(): boolean {
+    return !!document.activeElement?.closest("[data-keeps-keyboard]");
+}

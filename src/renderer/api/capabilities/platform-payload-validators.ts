@@ -1,6 +1,6 @@
 import type { CapabilityId } from "../types/capabilities";
 import { validateCertificateViewPayload } from "../certificate-view";
-import { validateThemeEditPayload } from "../theme-edit";
+import { validateThemeEditPayload } from "../theme/theme-edit";
 
 /** The one place a platform capability's payload shape is checked, keyed by bare capability id. */
 export const PLATFORM_PAYLOAD_VALIDATORS: Readonly<Record<string, (payload: unknown) => void>> = {

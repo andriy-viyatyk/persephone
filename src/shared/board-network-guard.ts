@@ -32,6 +32,18 @@ export function isPrivateAddress(address: string, isIP: (address: string) => num
     return true;
 }
 
+/** The address that a connection really reaches: IPv4 written as IPv6, and the unspecified IPv4 address. */
+function reachedAddress(address: string): string {
+    const value = address.toLowerCase();
+    const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(value);
+    if (hex) {
+        const [high, low] = [parseInt(hex[1], 16), parseInt(hex[2], 16)];
+        return reachedAddress(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`);
+    }
+    if (value.startsWith("::ffff:")) return reachedAddress(value.slice(7));
+    return value === "0.0.0.0" ? "127.0.0.1" : value;
+}
+
 /** Create a DNS lookup callback that can return only addresses already checked by the caller. */
 export function pinnedLookup(addresses: BoardNetworkAddress[]) {
     return (
@@ -60,6 +72,8 @@ export async function assertBoardNetworkAllowed(
     url: URL,
     policy: BoardNetworkPolicy,
     dependencies: { lookup: (host: string, options: { all: true; verbatim: true }) => Promise<BoardNetworkAddress[]>; isIP: (address: string) => number },
+    /** `resolveNames: false` for a routed request: the proxy resolves the name, so no local lookup may see it. */
+    options: { resolveNames?: boolean } = {},
 ): Promise<BoardNetworkAddress[]> {
     if (policy.network === false) throw BoardGrant.deny("network");
     const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
@@ -71,15 +85,18 @@ export async function assertBoardNetworkAllowed(
         throw BoardGrant.deny("appScripting");
     }
     const family = dependencies.isIP(targetHost);
+    const unresolved = !family && options.resolveNames === false;
     const addresses = family ? [{ address: targetHost, family }]
-        : await dependencies.lookup(targetHost, { all: true, verbatim: true });
-    if (!addresses.length) throw new Error(`DNS resolution returned no addresses for ${targetHost}.`);
+        : unresolved ? (/(^|\.)localhost\.?$/i.test(targetHost) ? [{ address: "127.0.0.1", family: 4 }] : [])
+            : await dependencies.lookup(targetHost, { all: true, verbatim: true });
+    if (!addresses.length && !unresolved) throw new Error(`DNS resolution returned no addresses for ${targetHost}.`);
     const mcpFamily = dependencies.isIP(mcpHost);
     const mcpAddresses = mcpFamily ? [{ address: mcpHost, family: mcpFamily }]
         : await dependencies.lookup(mcpHost, { all: true, verbatim: true })
             .catch((): { address: string; family: number }[] => []);
     if (!policy.appScripting && port === Number(mcp.port || (mcp.protocol === "https:" ? 443 : 80))
-        && addresses.some(({ address }) => mcpAddresses.some((mcpAddress) => address === mcpAddress.address))) {
+        && addresses.some(({ address }) => mcpAddresses.some(
+            (mcpAddress) => reachedAddress(address) === reachedAddress(mcpAddress.address)))) {
         throw BoardGrant.deny("appScripting");
     }
     if (policy.network === "internet" && addresses.some(({ address }) => isPrivateAddress(address, dependencies.isIP))) {
@@ -90,3 +107,16 @@ export async function assertBoardNetworkAllowed(
 import { BoardGrant, type BoardNetworkPolicy } from "./board/board-grant";
 
 export type { BoardNetworkPolicy } from "./board/board-grant";
+
+/** A proxy that a board names is its destination: the rule of a target, and only the checked addresses are connected to. */
+export async function assertBoardProxyAllowed(
+    host: string,
+    port: number,
+    policy: BoardNetworkPolicy,
+    dependencies: Parameters<typeof assertBoardNetworkAllowed>[2],
+): Promise<{ host: string; addresses: BoardNetworkAddress[] }> {
+    // An http: URL writes every IPv4 spelling (decimal, hex, short) as dotted numbers.
+    const url = new URL(`http://${host.includes(":") && !host.startsWith("[") ? `[${host}]` : host}:${port}/`);
+    const addresses = await assertBoardNetworkAllowed(url, policy, dependencies);
+    return { host: url.hostname.replace(/^\[|\]$/g, ""), addresses };
+}

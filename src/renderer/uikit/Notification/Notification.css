@@ -1,4 +1,17 @@
 @layer uikit {
+    [data-type="alerts-more"] {
+        position: absolute;
+        z-index: 1000;
+        pointer-events: none;
+        padding: var(--space-xs, 2px) var(--space-md, 8px);
+        border-radius: var(--radius-md, 4px);
+        background-color: var(--color-bg-overlay);
+        color: var(--color-text-default);
+        font-size: var(--font-sm, 12px);
+    }
+
+    [data-type="alerts-more"][hidden] { display: none; }
+
     [data-type="alerts-bar"] {
         display: contents;
     }

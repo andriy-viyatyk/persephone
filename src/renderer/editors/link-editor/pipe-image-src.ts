@@ -21,7 +21,6 @@
  * are actually released.
  */
 
-import { isArchivePath } from "../../core/utils/file-path";
 import { pipeFromSourcePath } from "../../content/rebuild-pipe";
 import { subscribeProviderAvailability } from "../../content/registry";
 import { reportProviderError } from "../../content/source-recovery";
@@ -40,16 +39,6 @@ const pending = new Map<string, Promise<string | null>>();
 const failed = new Set<string>();
 subscribeProviderAvailability(() => failed.clear());
 
-/**
- * True when `src` must be read through a content pipe rather than handed to the DOM.
- *
- * Only archive entries qualify today. Plain local paths are deliberately excluded: the
- * renderer loads them natively with lazy loading, and routing them here would read every
- * visible image fully into memory for no gain.
- */
-export function isPipeImageSrc(src: string | null | undefined): boolean {
-    return !!src && isArchivePath(src);
-}
 /** Memory-only lookup. Returns the blob URL, or null if not read yet / unreadable. */
 export function getPipeImageSrcSync(src: string | null | undefined): string | null {
     if (!src) return null;

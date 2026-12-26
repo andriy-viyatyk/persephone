@@ -13,9 +13,10 @@ import type {
     BrowserSessionState,
 } from "../../shared/browser-session/browser-session-types";
 import type { BrowserSessionPageMethod, RendererRpcMethods } from "../../ipc/renderer-rpc";
-import { openWindows } from "../open-windows";
-import { RENDERER_REQUEST_NO_TIMEOUT, requestRenderer } from "../renderer-rpc";
-import { onWebContentsGone } from "../webcontents-lifetime";
+import { openWindows } from "../windows/open-windows";
+import { WINDOW_READY_TIMEOUT_MS } from "../windows/window-readiness";
+import { RENDERER_REQUEST_NO_TIMEOUT, requestRenderer } from "../ipc/renderer-rpc";
+import { onWebContentsGone } from "../ipc/webcontents-lifetime";
 import { BrowserSessionNavigationLock } from "./BrowserSessionNavigationLock";
 import { BrowserSessionWindow } from "./BrowserSessionWindow";
 
@@ -195,7 +196,11 @@ export class BrowserSessionService {
         let target = openWindows.getLastFocusedNormalRenderer();
         if (!target) {
             const created = openWindows.createWindow();
-            await created.whenReady;
+            try {
+                await openWindows.waitUntilReady(created.index, { timeoutMs: WINDOW_READY_TIMEOUT_MS });
+            } catch {
+                throw sessionError("not-found", "No Persephone window is available.");
+            }
             target = created.window?.window.webContents;
         }
         if (!target || target.isDestroyed()) throw sessionError("not-found", "No Persephone window is available.");

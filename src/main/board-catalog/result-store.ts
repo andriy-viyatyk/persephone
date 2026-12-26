@@ -1,7 +1,7 @@
-import { JsonFileStore } from "../json-file-store";
+import { JsonFileStore } from "../storage/json-file-store";
 import type { CatalogBoardResult, CatalogRefreshResult, CatalogRefreshState } from "../../shared/board/catalog-result";
-import { assertCatalogSourceKey, parseCatalogSource } from "../../shared/board/catalog-source";
-import { classifyCatalogError, isCatalogErrorCode, redactCatalogErrorDetail, type CatalogErrorCode } from "../../shared/board/catalog-error";
+import { assertCatalogSourceKey, parseCatalogSource } from "../../shared/catalog/catalog-source";
+import { classifyCatalogError, isCatalogErrorCode, redactCatalogErrorDetail, type CatalogErrorCode } from "../../shared/catalog/catalog-error";
 
 const stores = new Map<string, JsonFileStore<CatalogRefreshState>>();
 
@@ -71,6 +71,8 @@ function storeFor(key: string): JsonFileStore<CatalogRefreshState> {
         store = new JsonFileStore<CatalogRefreshState>(`board-sources/${key}/refresh.json`, {
             validate: (raw, ctx) => validateState(raw, key, ctx),
             defaultValue: () => ({}),
+            notice: null, // a cache: the next refresh writes it again
+            onSaveError: "warn", // and a failed write must not fail the source list or a refresh
         });
         stores.set(key, store);
     }
@@ -80,7 +82,6 @@ function storeFor(key: string): JsonFileStore<CatalogRefreshState> {
 export class CatalogResultStore {
     load(key: string): Promise<CatalogRefreshState> {
         return storeFor(key).load().then(async (loaded) => {
-            if (loaded.status === "invalid") throw new Error(`Catalog refresh state for ${key} is invalid.`);
             if (loaded.dirty) await storeFor(key).save(loaded.value);
             return loaded.value;
         });

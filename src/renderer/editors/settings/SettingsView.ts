@@ -1,5 +1,5 @@
 import { app } from "../../api/app";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { ui } from "../../api/ui";
 import { customEditorRegistry, type BoardSettingsRegistration } from "../../api/boards/custom-editor-registry";
 import { boardSettingsDisplayName, ensureBoardDisplayNames } from "../../api/boards/board-display-text";
@@ -448,9 +448,15 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
     };
 
     private readonly handleOpenSettingsFile = (): void => {
-        const filePath = settings.settingsFilePath;
-        if (filePath) void app.events.openRawLink.sendAsync(createLinkData(filePath));
+        void this.openSettingsFile();
     };
+
+    private async openSettingsFile(): Promise<void> {
+        // A failure is reported by the settings file; the path is still opened.
+        await settings.ensureExists().catch((): void => undefined);
+        const filePath = settings.settingsFilePath;
+        if (filePath) await app.events.openRawLink.sendAsync(createLinkData(filePath));
+    }
 }
 
 export type { SettingsEditor } from "./SettingsEditor";

@@ -74,7 +74,7 @@ npm run dist:linux
 `linux_x64` koffi build. electron-builder warns but continues when a helper is missing, so build both crates
 first. The desktop entry `com.viyatyk.persephone.desktop` (from `desktopName`, `syncDesktopName`) offers
 "Open With" for plain text and folders and passes `%U`; `file://` operands are converted to paths in
-`src/main/launch-operand.ts`. URL handling stays with the app's own handler entry
+`src/main/app/launch-operand.ts`. URL handling stays with the app's own handler entry
 (`browser-registration-linux.ts`). The `afterSign` hook (`scripts/vmp-sign.mjs`) does not run for Linux
 targets, and returns early on Linux if it ever does: VMP signing exists only for Windows and macOS.
 
@@ -210,14 +210,24 @@ Setup notes:
 - **Screen size:** 1920x1080, set in GNOME with `gdctl set --persistent ...`; the Hyper-V console window follows it.
 - **UI tests:** run the suite in the VM over SSH from a login shell (`bash -lc`, so `npm` is on PATH) with the
   session variables above. Without `npm start` in the VM, run `npm run build-prod` and then
-  `npm run test:ui -- --prod --area <area>`. The build replaces the dev bundle, so run `npm start` again afterwards.
-  Unlock the login keyring first, for dev, `--prod` and installed-package runs alike: Persephone encrypts cookies
-  through GNOME Keyring, the automatic login leaves it locked, and every persistent session waits behind GNOME's
-  unlock prompt, so browser pages and catalog fetches time out (type the VM password into it once per boot, for
-  example with `vm.ps1 type`; US-2429 tracks removing this step). A run started by `systemd-run --user` needs
+  `npm run test:ui -- --prod --area <area>`. The build replaces the dev bundle, so it refuses to run while `npm start` is running; run `npm start` again afterwards.
+  The login keyring can stay locked: the test host starts the app with `--password-store=basic` and
+  `--disable-features=DbusSecretPortal` (`src/test-host/launcher.ts`), so a test instance never asks GNOME Keyring
+  for its cookie key (US-2429). An app you start yourself (`npm start`, `--open`, an installed package) still
+  does: the automatic login leaves the keyring locked, and every persistent session then waits behind GNOME's unlock
+  prompt, so browser pages and catalog fetches time out until you type the VM password into it (for example with
+  `vm.ps1 type`). A run started by `systemd-run --user` needs
   `-p RemainAfterExit=yes` for `--keep-open`: otherwise the unit's exit kills the retained app. Catalog features
   (and their `--with git` tests) use the bundled Git, which a dev checkout keeps in `.cache/dugite-git/linux-x64`:
   run `npm run git:fetch -- linux-x64` once in the Linux checkout (`vm.ps1 sync` copies only the Windows bundle).
+- **A full UI run in the VM** (`--workers 2`): start it with `systemd-run --user`, so a lost SSH
+  connection does not end it. `vm.ps1 sync` leaves files that were deleted on Windows: move them away first, or old tests
+  and sources take part. When `package-lock.json` changed, run `npm ci`, `node node_modules/electron/install.js`, the
+  `chrome-sandbox` commands above, and build both Rust helpers again. Two test apps need 6.5 GB available; the VM has it
+  after `sudo systemctl stop docker.socket docker containerd snapd.socket snapd kdump-tools` and
+  `echo 0 | sudo tee /sys/kernel/kexec_crash_size` (512 MB kept for crash dumps), until its next start. A test app that
+  stops answering may wait behind a native error box that another window covers: `gdb -p <main pid>` shows
+  `gtk_dialog_run`.
 - **GitHub Linux CI** (`.github/workflows/linux-ci.yml`) runs only on demand: the Actions tab, or
   `gh workflow run linux-ci.yml --ref <branch>`. The VM is the usual Linux check.
 

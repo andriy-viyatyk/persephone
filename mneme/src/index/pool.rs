@@ -1,9 +1,9 @@
-//! Per-root concurrency wrapper (US-659): one writer + a read-only connection pool.
+//! Per-root concurrency wrapper: one writer + a read-only connection pool.
 //!
-//! [`super::IndexDb`] is a single SQLite connection. Holding it behind one `Mutex` (US-654/658)
-//! serializes *reads* against the writer, so a search blocks for the whole of a bulk reindex.
+//! [`super::IndexDb`] is a single SQLite connection. Holding it behind one `Mutex`
+//! serializes *reads* against the writer, so a search would wait for every write.
 //! [`RootIndex`] splits that: writes still serialize through `Mutex<IndexDb>`, but reads check
-//! out a read-only `IndexDb` from a [`ReadPool`] over the same WAL DB file — so searches/reads
+//! out a read-only `IndexDb` from a pool over the same WAL DB file — so searches/reads
 //! run concurrently with the writer and see the last committed snapshot (eventually consistent
 //! during a reindex). `sqlite-vec`'s auto-extension applies to every connection, so KNN works on
 //! pooled readers too.
@@ -24,7 +24,7 @@ const READ_POOL: usize = 4;
 /// A bounded pool of read-only [`IndexDb`] connections over one root's index DB. `read` checks
 /// one out (blocking only if all are busy) and returns it when the closure completes — even on
 /// panic, via the lease guard.
-pub struct ReadPool {
+struct ReadPool {
     tx: Sender<IndexDb>,
     rx: Receiver<IndexDb>,
 }
@@ -55,7 +55,7 @@ impl ReadPool {
     }
 
     /// Run `f` with a checked-out read-only connection. Blocks only while every connection is busy.
-    pub fn read<R>(&self, f: impl FnOnce(&IndexDb) -> R) -> R {
+    fn read<R>(&self, f: impl FnOnce(&IndexDb) -> R) -> R {
         let db = self.rx.recv().expect("read pool connection");
         let lease = Lease { db: Some(db), tx: &self.tx };
         f(lease.db.as_ref().expect("leased connection"))
@@ -63,12 +63,11 @@ impl ReadPool {
 }
 
 /// One root's index: a serialized writer plus a read-only pool. The serving path
-/// ([`crate::indexer::IndexManager`]) holds these as `Arc<RootIndex>`.
+/// ([`crate::roots::Roots`]) holds these as `Arc<RootIndex>`.
 pub struct RootIndex {
     writer: Mutex<IndexDb>,
     readers: ReadPool,
     db_path: PathBuf,
-    root_name: String,
 }
 
 impl RootIndex {
@@ -81,7 +80,6 @@ impl RootIndex {
             writer: Mutex::new(writer),
             readers,
             db_path,
-            root_name: root_name.to_string(),
         })
     }
 
@@ -99,10 +97,6 @@ impl RootIndex {
     pub fn db_path(&self) -> &Path {
         &self.db_path
     }
-
-    pub fn root_name(&self) -> &str {
-        &self.root_name
-    }
 }
 
 #[cfg(test)]
@@ -117,7 +111,8 @@ mod tests {
 
     fn scratch() -> PathBuf {
         let n = SEQ.fetch_add(1, Ordering::SeqCst);
-        let dir = std::env::temp_dir().join(format!("mneme-pool-{}-{n}", std::process::id()));
+        // `CARGO_TARGET_TMPDIR` exists only for integration tests.
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/tmp/pool-{n}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -137,13 +132,9 @@ mod tests {
         let count = root.read(|db| db.doc_count().unwrap());
         assert_eq!(count, 1);
         // vec0 auto-extension is present on the read-only connection (KNN substrate).
-        let vec_rows = root.read(|db| {
-            db.chunk_texts_for("a.md").unwrap(); // read path works
-            // count chunks_vec via a search that touches the vtable indirectly:
-            db.doc_has_vectors("a.md").unwrap()
-        });
-        // No model → no vectors written, but the chunks_vec virtual table must still be queryable.
-        assert!(!vec_rows, "doc has chunks but no vectors yet");
+        let hits = root.read(|db| db.search_vector(&vec![0.0; 768], &Default::default(), 5).unwrap());
+        assert!(hits.is_empty(), "no vectors written");
+        assert!(!root.read(|db| db.doc_has_vectors("a.md").unwrap()), "doc has chunks without vectors");
     }
 
     #[test]

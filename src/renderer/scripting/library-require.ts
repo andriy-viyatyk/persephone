@@ -1,8 +1,8 @@
-import { settings } from "../api/settings";
-import { MODULE_CONTEXT_PREFIX } from "./script-globals";
+import { settings } from "../api/settings/settings";
+import { wrapModuleCode } from "./script-globals";
 
 const fs = require("fs") as typeof import("fs");
-import { fpJoin, fpResolve } from "../core/utils/file-path";
+import { fpIsInside, fpJoin, fpResolve } from "../core/utils/file-path";
 
 let extensionsRegistered = false;
 
@@ -51,20 +51,20 @@ export function registerLibraryExtensions(
             transforms: ["typescript", "imports"],
             filePath: filename,
         });
-        (module as NodeModule & { _compile(code: string, filename: string): void })._compile(MODULE_CONTEXT_PREFIX + compiled, filename);
+        (module as NodeModule & { _compile(code: string, filename: string): void })._compile(wrapModuleCode(compiled), filename);
     };
 
     require.extensions[".js"] = (module: NodeModule, filename: string) => {
         // Only transpile .js files inside the library folder
         const transform = getSucraseTransform();
         const libraryPath = getLibraryPath();
-        if (transform && globalThis.__activeScriptContext__ && libraryPath && fpResolve(filename).startsWith(fpResolve(libraryPath))) {
+        if (transform && globalThis.__activeScriptContext__ && libraryPath && fpIsInside(libraryPath, filename, { allowSame: false })) {
             const code = fs.readFileSync(filename, "utf-8");
             const { code: compiled } = transform(code, {
                 transforms: ["imports"],
                 filePath: filename,
             });
-            (module as NodeModule & { _compile(code: string, filename: string): void })._compile(MODULE_CONTEXT_PREFIX + compiled, filename);
+            (module as NodeModule & { _compile(code: string, filename: string): void })._compile(wrapModuleCode(compiled), filename);
             return;
         }
 
@@ -98,7 +98,7 @@ export function evictRequiredModule(resolvedPath: string): void {
 export function clearLibraryRequireCache(libraryPath: string): void {
     const normalizedLibPath = fpResolve(libraryPath);
     for (const key of Object.keys(require.cache)) {
-        if (key.startsWith(normalizedLibPath)) {
+        if (fpIsInside(normalizedLibPath, key, { allowSame: false })) {
             evictRequiredModule(key);
         }
     }

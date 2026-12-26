@@ -1,36 +1,34 @@
-import { focusAfterPaint } from "../../core/utils/scheduling";
+import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { CheckboxView } from "../../uikit/Checkbox/CheckboxView";
-import { DialogContentView } from "../../uikit/Dialog/DialogContentView";
-import { DialogView } from "../../uikit/Dialog/DialogView";
 import { InputView } from "../../uikit/Input/InputView";
 import { LabelView } from "../../uikit/Label/LabelView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
-import type {
-    LibrarySetupDialogModel,
-    LibrarySetupDialogState,
-} from "../../api/dialogs/LibrarySetupDialog";
+import type { LibrarySetupDialogModel } from "../../api/dialogs/LibrarySetupDialog";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Checkbox/Checkbox.css";
-import "../../uikit/Dialog/Dialog.css";
 import "../../uikit/Input/Input.css";
 import "../../uikit/Label/Label.css";
 
+function librarySetupButtons(model: LibrarySetupDialogModel): DialogFrameButton[] {
+    const state = model.state.get();
+    return [
+        { id: "link", name: "library-setup-link",
+          label: state.linking ? t("dialogs.libraryLinking") : t("dialogs.libraryLink"),
+          disabled: !state.folderPath.trim() || state.linking, onClick: () => { void model.link(); } },
+        { id: "cancel", name: "library-setup-cancel", cancel: true, label: t("dialogs.buttonCancel"),
+          onClick: () => { void model.close(undefined); } },
+    ];
+}
+
 export class LibrarySetupDialogView extends VanillaView<DialogViewProps> {
     private readonly model: LibrarySetupDialogModel;
-    private readonly dialogView: DialogView;
-    private readonly contentView: DialogContentView;
+    private readonly frame: DialogFrameView;
     private readonly folderInput: InputView;
-    private readonly folderLabel: LabelView;
-    private readonly browseButton: ButtonView;
     private readonly copyExamplesCheckbox: CheckboxView;
-    private readonly linkButton: ButtonView;
-    private readonly cancelButton: ButtonView;
-    private folderElement: HTMLInputElement | undefined;
 
     public constructor(props: DialogViewProps) {
         const model = props.model as LibrarySetupDialogModel;
@@ -78,65 +76,29 @@ export class LibrarySetupDialogView extends VanillaView<DialogViewProps> {
                 ),
             ],
         );
-        const linkButton = new ButtonView({
-            name: "library-setup-link",
-            onClick: () => { void model.link(); },
-            disabled: !state.folderPath.trim() || state.linking,
-            children: state.linking ? t("dialogs.libraryLinking") : t("dialogs.libraryLink"),
-        });
-        const cancelButton = new ButtonView({
-            name: "library-setup-cancel",
-            onClick: () => { void model.close(undefined); },
-            children: t("dialogs.buttonCancel"),
-        });
-        const buttonsPanel = createPanelElement(
-            { direction: "row", justify: "end", gap: "sm", padding: "md" },
-            [linkButton.root, cancelButton.root],
-        );
-        const contentChildren = document.createDocumentFragment();
-        contentChildren.append(bodyPanel, buttonsPanel);
-        const contentView = new DialogContentView({
+        const frame = new DialogFrameView({
+            name: "library-setup-dialog",
             title: state.title ?? t("dialogs.libraryTitle"),
             icon: "folder-open",
-            onClose: () => { void model.close(undefined); },
             minWidth: 400,
             maxWidth: 600,
-            children: contentChildren,
-        });
-        const dialogView = new DialogView({
-            name: "library-setup-dialog",
-            autoFocus: false,
-            onKeyDown: (event) => model.handleKeyDown(event),
-            onEscape: () => { void model.close(undefined); },
-            children: contentView.root,
+            body: bodyPanel,
+            views: [folderInput, folderLabel, browseButton, copyExamplesCheckbox],
+            buttons: librarySetupButtons(model),
+            onCancel: () => { void model.close(undefined); },
+            onSubmit: () => { void model.link(); },
+            initialFocus: () => folderInput.root.querySelector<HTMLInputElement>("input"),
         });
 
-        super(props, dialogView.root);
+        super(props, frame.root);
         this.model = model;
-        this.dialogView = this.child(dialogView);
-        this.contentView = this.child(contentView);
-        this.folderInput = this.child(folderInput);
-        this.folderLabel = this.child(folderLabel);
-        this.browseButton = this.child(browseButton);
-        this.copyExamplesCheckbox = this.child(copyExamplesCheckbox);
-        this.linkButton = this.child(linkButton);
-        this.cancelButton = this.child(cancelButton);
-        this.own(model.disposeView);
+        this.frame = this.child(frame);
+        this.folderInput = folderInput; // owned by the frame
+        this.copyExamplesCheckbox = copyExamplesCheckbox; // owned by the frame
     }
 
     protected onMount(): void {
-        this.folderInput.mount();
-        this.folderLabel.mount();
-        this.browseButton.mount();
-        this.copyExamplesCheckbox.mount();
-        this.linkButton.mount();
-        this.cancelButton.mount();
-        this.contentView.mount();
-        this.dialogView.mount();
-        this.folderElement = this.folderInput.root.querySelector<HTMLInputElement>("input") ?? undefined;
-        this.bind(this.model.state, (state) => state.title, (title) => {
-            this.contentView.setTitle(title);
-        });
+        this.frame.mount();
         this.bind(this.model.state, (state) => state.folderPath, (folderPath) => {
             this.folderInput.update({
                 name: "library-setup-folder",
@@ -144,7 +106,7 @@ export class LibrarySetupDialogView extends VanillaView<DialogViewProps> {
                 onChange: this.model.setFolderPath,
                 placeholder: t("dialogs.libraryFolderPlaceholder"),
             });
-            this.syncLinkButton();
+            this.frame.setButtons(librarySetupButtons(this.model));
         });
         this.bind(this.model.state, (state) => state.copyExamples, (copyExamples) => {
             this.copyExamplesCheckbox.update({
@@ -154,17 +116,8 @@ export class LibrarySetupDialogView extends VanillaView<DialogViewProps> {
                 children: t("dialogs.libraryCopyExamples"),
             });
         });
-        this.bind(this.model.state, (state) => state.linking, () => this.syncLinkButton());
-        this.own(focusAfterPaint(this.folderElement));
-    }
-
-    private syncLinkButton(): void {
-        const state: LibrarySetupDialogState = this.model.state.get();
-        this.linkButton.update({
-            name: "library-setup-link",
-            onClick: () => { void this.model.link(); },
-            disabled: !state.folderPath.trim() || state.linking,
-            children: state.linking ? t("dialogs.libraryLinking") : t("dialogs.libraryLink"),
+        this.bind(this.model.state, (state) => state.linking, () => {
+            this.frame.setButtons(librarySetupButtons(this.model));
         });
     }
 }

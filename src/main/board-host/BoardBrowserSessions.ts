@@ -16,9 +16,9 @@ import { BoardRoot } from "../../shared/board/board-root";
 import { codedError } from "../../shared/coded-error";
 import type { BrowserSessionEvent, BrowserSessionOwner } from "../../shared/browser-session/browser-session-types";
 import { errMessage } from "../../shared/utils";
-import * as boardLog from "../board-log";
-import { boardFileAccess } from "../board-file-access";
-import { boardTrustService } from "../board-trust-service";
+import * as boardLog from "../board/board-log";
+import { boardFileAccess } from "../board/board-file-access";
+import { boardTrustService } from "../board/board-trust-service";
 import { browserSessions } from "../browser-session/BrowserSessionService";
 import type { BoardFrameSessionId } from "../../shared/board/board-ids";
 import type { BoardBridgeConnection } from "./BoardBridgeConnection";
@@ -174,6 +174,7 @@ export class BoardBrowserSessions {
     /** The injection reader: runs on every injection against the current grant, with real-path containment. */
     private async readScript(boardRoot: string, id: string): Promise<string> {
         try {
+            await boardTrustService.recheckBoardAt(boardRoot);
             const declaration = boardTrustService.getGrantFromSnapshot(boardRoot)?.browserSession(id);
             if (!declaration) throw codedError("permission-denied", "The board no longer declares this browser session.");
             let real: string;

@@ -12,6 +12,13 @@
         overflow-wrap: anywhere;
     }
 
+    .catalog-publish-changed-row {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-sm);
+        overflow-wrap: anywhere;
+    }
+
     .catalog-publish-field {
         flex-direction: column;
         align-items: stretch;

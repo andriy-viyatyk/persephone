@@ -1,10 +1,10 @@
 import { t } from "../../../shared/i18n/t";
 import { createLinkData } from "../../../shared/link-data";
-import { getPlatformFeature } from "../../../shared/platform-features";
+import { isOpenTerminalHereAvailable } from "../../api/terminal";
 import { app } from "../../api/app";
 import { api } from "../../../ipc/renderer/api";
 import { libraryService } from "../../api/library-service";
-import { menuFolders, type MenuFolder } from "../../api/menu-folders";
+import { menuFolders, type MenuFolder } from "../../api/window/menu-folders";
 import {
     isBuiltinFolder,
     openTabsId,
@@ -12,8 +12,8 @@ import {
     scriptLibraryId,
     toolsEditorsId,
     type BuiltinFolderId,
-} from "../../api/menu-bar";
-import { settings } from "../../api/settings";
+} from "../../api/window/menu-bar";
+import { settings } from "../../api/settings/settings";
 import { FileTreeProvider } from "../../content/tree-providers/FileTreeProvider";
 import { TreeProviderView } from "../../components/tree-provider/TreeProviderView";
 import type {
@@ -37,6 +37,7 @@ export interface MenuBarFolderUiContext {
     openFolderInTab: (folder: MenuFolder) => void;
     openFolderPathInTab: (folderPath: string | undefined) => void;
     clearRecentFiles: () => Promise<void>;
+    takeKeyboard: () => void;
 }
 
 export interface MenuBarRightViewHandle {
@@ -80,7 +81,7 @@ const genericMenu = (context: MenuBarFolderUiContext, folder: MenuFolder): MenuI
             onClick: () => { if (folder.path) api.showFolder(folder.path); },
         },
     ];
-    if (getPlatformFeature("terminal.launch").available) {
+    if (isOpenTerminalHereAvailable()) {
         items.push({
             id: "open-terminal-here",
             label: t("shell.openTerminalHere"),
@@ -151,6 +152,7 @@ const libraryProps = (context: MenuBarFolderUiContext) => ({
     onClose: context.onClose,
     expandState: context.expandStateMap.get(scriptLibraryId),
     onExpandStateChange: (state: TreeProviderViewSavedState) => context.expandStateMap.set(scriptLibraryId, state),
+    onFolderLinked: context.takeKeyboard,
 });
 
 export const BUILTIN_FOLDER_UI: Record<BuiltinFolderId, FolderUiEntry> = {
@@ -212,12 +214,13 @@ export const BUILTIN_FOLDER_UI: Record<BuiltinFolderId, FolderUiEntry> = {
         },
         props: (context) => libraryProps(context),
         create: (props) => new ScriptLibraryPanelView(props as ReturnType<typeof libraryProps>) as VanillaView<unknown>,
+        // The panel builds, replaces and removes its tree while it lives: read the model on each call.
         capture: (view) => {
-            const model = (view as ScriptLibraryPanelView).model;
-            return model ? {
-                buildTree: () => { void model.buildTree(); },
-                showSearch: () => model.showSearch(),
-            } : {};
+            const library = view as ScriptLibraryPanelView;
+            return {
+                buildTree: () => { void library.model?.buildTree(); },
+                showSearch: () => library.model?.showSearch(),
+            };
         },
     },
 };

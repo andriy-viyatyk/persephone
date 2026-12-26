@@ -7,7 +7,7 @@
 
 ## Overview
 
-Roadmap item **3.2** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§3.6), the
+Roadmap item **3.2** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§3.6), the
 structural follow-up to BUG-1 and BUG-2 (fixed locally by US-2317, commit `d29929a7`). Main-process page policy asks
 "whose browser page is this webContents" in several ways: downloads ask `browserGuests`, then `browserPopups.getOwner`;
 the permission prompt handler scans guests only; the CDP, network-log and registration-key helpers in
@@ -16,7 +16,7 @@ the permission prompt handler scans guests only; the CDP, network-log and regist
 session leave through Tor or a proxy" (two Tor predicates) and "which origin to name" in host-drawn surfaces (three
 implementations). Unseen-mode visibility is relayed main → renderer → guest although main owns the state.
 
-Findings: BRW-1, BRW-7, BRW-8, BRW-11 (area report [04](../reviews/refactoring-2026-12/04-browser.md)).
+Findings: BRW-1, BRW-7, BRW-8, BRW-11 (area report [04](../reviews/archive/refactoring-2026-12/04-browser.md)).
 
 ## Goals
 

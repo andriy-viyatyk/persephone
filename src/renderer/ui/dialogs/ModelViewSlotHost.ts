@@ -2,15 +2,22 @@ import { TGlobalState } from "../../core/state/state";
 import type { IDialogViewData } from "../../api/dialogs/dialog-types";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { getDialogView, type DialogViewCtor, type DialogViewProps } from "../../api/dialogs/dialog-view-registry";
+import { alertsBarModel } from "../../uikit/Notification/AlertsBar";
+import { errMessage } from "../../../shared/utils";
+import { t } from "../../../shared/i18n/t";
 
 interface ModelViewSlot {
     readonly root: HTMLElement;
     readonly nativeView: VanillaView<DialogViewProps>;
     readonly nativeCtor: DialogViewCtor;
+    /** Its error text may hold the content of a private page. */
+    readonly hidden: boolean | undefined;
 }
 
 export class ModelViewSlotHost<D extends IDialogViewData, K> extends VanillaView<undefined> {
     private readonly slots = new Map<K, ModelViewSlot>();
+    /** Keys whose view failed: their entry is being closed and is not built again. */
+    private readonly failed = new Set<K>();
 
     public constructor(
         private readonly state: TGlobalState<D[]>,
@@ -42,27 +49,51 @@ export class ModelViewSlotHost<D extends IDialogViewData, K> extends VanillaView
             }
         }
         this.disposeSlots(removed);
+        for (const key of this.failed) {
+            if (!currentKeys.has(key)) this.failed.delete(key);
+        }
 
         for (const data of dataItems) {
             const key = this.keyFor(data);
-            let slot = this.slots.get(key);
-            const nativeCtor = getDialogView(data.viewId);
+            if (this.failed.has(key)) continue;
+            try {
+                let slot = this.slots.get(key);
+                const nativeCtor = getDialogView(data.viewId);
 
-            if (slot && slot.nativeCtor !== nativeCtor) {
-                this.slots.delete(key);
-                this.disposeSlots([slot]);
-                slot = undefined;
-            }
+                if (slot && slot.nativeCtor !== nativeCtor) {
+                    this.slots.delete(key);
+                    this.disposeSlots([slot]);
+                    slot = undefined;
+                }
 
-            if (!slot) {
-                slot = this.createSlot(data, nativeCtor);
-                this.slots.set(key, slot);
-            } else {
-                this.updateSlot(slot, data);
+                if (!slot) {
+                    slot = this.createSlot(data, nativeCtor);
+                    this.slots.set(key, slot);
+                } else {
+                    this.updateSlot(slot, data);
+                }
+            } catch (error) {
+                this.fail(key, data, error);
             }
         }
 
         this.reorder(dataItems);
+    }
+
+    /** One view that throws must not stop the others: remove it, report it, and close its entry. */
+    private fail(key: K, data: D, error: unknown): void {
+        const slot = this.slots.get(key); // update() failed on a shown view
+        if (slot) {
+            this.slots.delete(key);
+            this.disposeSlots([slot]);
+        }
+        this.failed.add(key);
+        // No console.error: addAlert logs an "error" message once, and not for a hidden one.
+        void alertsBarModel.addAlert(
+            t("dialogs.failedToShow", { error: errMessage(error) }), "error", false, data.hiddenFromAgents);
+        // Later: closing writes the state this reconcile reads, and the caller of showDialog may still set up its
+        // model. `onClose`, not `close()`: `canClose` must not keep a dialog that has no view.
+        queueMicrotask(() => data.model.onClose?.(undefined));
     }
 
     private createSlot(
@@ -81,8 +112,17 @@ export class ModelViewSlotHost<D extends IDialogViewData, K> extends VanillaView
         const root = nativeView.root;
         this.root.append(root);
 
-        const slot: ModelViewSlot = { root, nativeView, nativeCtor };
-        nativeView.mount();
+        const slot: ModelViewSlot = { root, nativeView, nativeCtor, hidden: data.hiddenFromAgents };
+        try {
+            nativeView.mount();
+        } catch (error) {
+            try {
+                nativeView.dispose();
+            } finally {
+                root.remove();
+            }
+            throw error;
+        }
         return slot;
     }
 
@@ -94,28 +134,25 @@ export class ModelViewSlotHost<D extends IDialogViewData, K> extends VanillaView
     }
 
     private disposeSlots(slots: ModelViewSlot[]): void {
-        let firstError: unknown;
-        let hasError = false;
         for (const slot of slots) {
             try {
                 slot.nativeView.dispose();
-                slot.root.remove();
             } catch (error) {
-                if (!hasError) {
-                    hasError = true;
-                    firstError = error;
-                }
+                // Reported like a throwing state listener, without stopping this pass.
+                if (!slot.hidden) setTimeout(() => { throw error; }, 0);
+            } finally {
+                slot.root.remove();
             }
         }
-        if (hasError) throw firstError;
     }
 
     private reorder(dataItems: D[]): void {
-        dataItems.forEach((data, index) => {
+        let position = 0;
+        for (const data of dataItems) {
             const slot = this.slots.get(this.keyFor(data));
-            if (!slot) return;
-            const current = this.root.children[index];
+            if (!slot) continue; // a failed item must not shift the others: moving a dialog blurs it
+            const current = this.root.children[position++];
             if (current !== slot.root) this.root.insertBefore(slot.root, current ?? null);
-        });
+        }
     }
 }

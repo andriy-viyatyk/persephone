@@ -1,4 +1,5 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
+import type { IHtmlEditor } from "../../api/types/html-editor";
 import type { HtmlEditor } from "../../editors/html";
 import { writePngToFile } from "../../editors/shared/image-actions";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
@@ -31,9 +32,9 @@ const HTML_EDITOR_HELP = `The preview is a sandboxed html-preview:// iframe. ele
  * - Minimal read-only facade — exposes the raw HTML source from the host.
  * - Stays sync; no queue.execute requests.
  */
-export class HtmlEditorFacade extends EditorFacadeBase<HtmlEditor> implements IAiVisible {
-    constructor(private readonly editor: HtmlEditor, readonly id: string, readonly name: string) {
-        super(id, name);
+export class HtmlEditorFacade extends ElementEditorFacade<HtmlEditor> implements IAiVisible, IHtmlEditor {
+    constructor(private readonly editor: HtmlEditor, readonly id: "html-view", readonly name: string) {
+        super(id, name, HTML_ELEMENTS);
         this.setEditor(editor);
     }
 
@@ -45,7 +46,6 @@ export class HtmlEditorFacade extends EditorFacadeBase<HtmlEditor> implements IA
             identitySummaries: { id: "Current editor id.", name: "Editor display name." },
             identityIndex: 0,
             help: HTML_EDITOR_HELP,
-            elements: HTML_ELEMENTS,
             summarize: () => ({
                 kind: "HtmlEditor", id: this.id, name: this.name,
                 htmlLength: this.html?.length,

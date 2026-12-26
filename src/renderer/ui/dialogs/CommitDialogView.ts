@@ -1,7 +1,4 @@
-import { TDialogModel } from "../../core/state/model";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { DialogContentView } from "../../uikit/Dialog/DialogContentView";
-import { DialogView } from "../../uikit/Dialog/DialogView";
+import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
 import { InputView } from "../../uikit/Input/InputView";
 import { TextareaView } from "../../uikit/Textarea/TextareaView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
@@ -9,38 +6,50 @@ import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import {
-    actionButtonLabel,
+    branchMissing,
+    actionButtonLabelKey,
     type CommitDialogModel,
-    type CommitDialogProps,
-    type CommitResult,
 } from "../../api/dialogs/CommitDialog";
 import { DialogButton, builtInDialogButtonLabel } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Button/Button.css";
-import "../../uikit/Dialog/Dialog.css";
 import "../../uikit/Textarea/Textarea.css";
 
-type CommitModel = TDialogModel<CommitDialogProps, CommitResult | undefined> & CommitDialogModel;
+function commitButtons(model: CommitDialogModel): DialogFrameButton[] {
+    const state = model.state.get();
+    const canCommit = !!state.message?.trim() && !branchMissing(state);
+    const branchChanged = !!state.branch?.trim() && state.branch.trim() !== (state.originalBranch ?? "");
+    return (state.buttons ?? ["Commit", "Cancel"]).map((button) => {
+        const cancel = button === DialogButton.cancel;
+        const key = cancel ? undefined : actionButtonLabelKey(button, branchChanged);
+        const label = key ? t(key) : builtInDialogButtonLabel(button) ?? button;
+        return {
+            id: button,
+            label,
+            cancel,
+            disabled: !cancel && (!canCommit || !!state.committing),
+            onClick: cancel
+                ? () => { void model.close(undefined); }
+                : () => { void model.submit(button, label); },
+        };
+    });
+}
 
 export class CommitDialogView extends VanillaView<DialogViewProps> {
-    private readonly model: CommitModel;
-    private readonly dialogView: DialogView;
-    private readonly contentView: DialogContentView;
+    private readonly model: CommitDialogModel;
+    private readonly frame: DialogFrameView;
     private readonly branchInput: InputView;
     private readonly nameInput: InputView;
     private readonly emailInput: InputView;
     private readonly messageInput: TextareaView;
-    private readonly buttonsPanel: HTMLDivElement;
-    private readonly buttonViews = new Map<number, ButtonView>();
 
     public constructor(props: DialogViewProps) {
-        const model = props.model as CommitModel;
+        const model = props.model as CommitDialogModel;
         const state = model.state.get();
         const branchInput = new InputView({
             name: "commit-branch",
             value: state.branch ?? "",
             onChange: model.setBranch,
-            invalid: !state.branch?.trim(),
+            invalid: branchMissing(state),
             placeholder: t("dialogs.commitBranchPlaceholder"),
         });
         const nameInput = new InputView({
@@ -62,7 +71,6 @@ export class CommitDialogView extends VanillaView<DialogViewProps> {
             placeholder: t("dialogs.commitMessagePlaceholder"),
             minHeight: 120,
             maxHeight: 300,
-            autoFocus: true,
         });
         const bodyPanel = createPanelElement(
             { direction: "column", paddingX: "xxl", paddingTop: "xl", paddingBottom: "sm", gap: "md" },
@@ -85,59 +93,39 @@ export class CommitDialogView extends VanillaView<DialogViewProps> {
                 messageInput.root,
             ],
         );
-        const buttonsPanel = createPanelElement(
-            { direction: "row", justify: "end", gap: "sm", padding: "md" },
-        );
-        const contentChildren = document.createDocumentFragment();
-        contentChildren.append(bodyPanel, buttonsPanel);
-        const contentView = new DialogContentView({
+        const frame = new DialogFrameView({
+            name: "commit-dialog",
             title: state.title ?? t("dialogs.commitTitle"),
             icon: "git",
-            onClose: () => { void model.close(undefined); },
             width: 520,
-            children: contentChildren,
-        });
-        const dialogView = new DialogView({
-            name: "commit-dialog",
-            autoFocus: false,
-            onKeyDown: (event) => model.handleKeyDown(event),
-            onEscape: () => { void model.close(undefined); },
-            children: contentView.root,
+            body: bodyPanel,
+            views: [branchInput, nameInput, emailInput, messageInput],
+            buttons: commitButtons(model),
+            onCancel: () => { void model.close(undefined); },
+            onKeyDown: model.handleKeyDown,
+            initialFocus: () => messageInput.root,
         });
 
-        super(props, dialogView.root);
+        super(props, frame.root);
         this.model = model;
-        this.dialogView = this.child(dialogView);
-        this.contentView = this.child(contentView);
-        this.branchInput = this.child(branchInput);
-        this.nameInput = this.child(nameInput);
-        this.emailInput = this.child(emailInput);
-        this.messageInput = this.child(messageInput);
-        this.buttonsPanel = buttonsPanel;
-        this.own(() => this.disposeButtons());
-        this.own(model.disposeView);
+        this.frame = this.child(frame);
+        this.branchInput = branchInput; // the inputs are owned by the frame
+        this.nameInput = nameInput;
+        this.emailInput = emailInput;
+        this.messageInput = messageInput;
     }
 
     protected onMount(): void {
-        this.branchInput.mount();
-        this.nameInput.mount();
-        this.emailInput.mount();
-        this.messageInput.mount();
-        this.contentView.mount();
-        this.syncButtons();
-        this.dialogView.mount();
-        this.bind(this.model.state, (state) => state.title, (title) => {
-            this.contentView.setTitle(title);
-        });
+        this.frame.mount();
         this.bind(this.model.state, (state) => state.branch ?? "", (branch) => {
             this.branchInput.update({
                 name: "commit-branch",
                 value: branch,
                 onChange: this.model.setBranch,
-                invalid: !branch.trim(),
+                invalid: branchMissing({ branch, originalBranch: this.model.state.get().originalBranch }),
                 placeholder: t("dialogs.commitBranchPlaceholder"),
             });
-            this.syncButtons();
+            this.frame.setButtons(commitButtons(this.model));
         });
         this.bind(this.model.state, (state) => state.name ?? "", (name) => {
             this.nameInput.update({
@@ -163,65 +151,12 @@ export class CommitDialogView extends VanillaView<DialogViewProps> {
                 placeholder: t("dialogs.commitMessagePlaceholder"),
                 minHeight: 120,
                 maxHeight: 300,
-                autoFocus: true,
             });
-            this.syncButtons();
+            this.frame.setButtons(commitButtons(this.model));
         });
-        this.bind(this.model.state, (state) => state.buttons ?? [], () => this.syncButtons());
-        this.bind(this.model.state, (state) => state.committing ?? false, () => this.syncButtons());
-    }
-
-    private syncButtons(): void {
-        const state = this.model.state.get();
-        const buttons = state.buttons ?? ["Commit", "Cancel"];
-        const canCommit = !!state.message?.trim() && !!state.branch?.trim();
-        const branchChanged = !!state.branch?.trim()
-            && state.branch.trim() !== (state.originalBranch ?? "");
-
-        for (const [index, buttonView] of this.buttonViews) {
-            if (index < buttons.length) continue;
-            buttonView.dispose();
-            buttonView.root.remove();
-            this.buttonViews.delete(index);
-        }
-
-        buttons.forEach((button, index) => {
-            const disabled = button !== DialogButton.cancel && (!canCommit || !!state.committing);
-            let buttonView = this.buttonViews.get(index);
-            const defaultLabel = builtInDialogButtonLabel(button) ?? button;
-            const actionLabel = actionButtonLabel(button, branchChanged);
-            const label = button === DialogButton.cancel
-                ? defaultLabel
-                : actionLabel === "Create Branch & Commit"
-                    ? t("dialogs.commitCreateBranch")
-                    : actionLabel === "& Push"
-                        ? t("dialogs.commitPush")
-                        : actionLabel === button ? defaultLabel : actionLabel;
-            const nextProps = {
-                onClick: button === DialogButton.cancel
-                    ? () => { void this.model.close(undefined); }
-                    : () => { void this.model.submit(button, label); },
-                disabled,
-                children: label,
-            };
-            if (!buttonView) {
-                buttonView = new ButtonView(nextProps);
-                buttonView.mount();
-                this.buttonViews.set(index, buttonView);
-            } else {
-                buttonView.update(nextProps);
-            }
-            if (this.buttonsPanel.children[index] !== buttonView.root) {
-                this.buttonsPanel.append(buttonView.root);
-            }
+        this.bind(this.model.state, (state) => state.buttons, () => this.frame.setButtons(commitButtons(this.model)));
+        this.bind(this.model.state, (state) => state.committing ?? false, () => {
+            this.frame.setButtons(commitButtons(this.model));
         });
-    }
-
-    private disposeButtons(): void {
-        for (const buttonView of this.buttonViews.values()) {
-            buttonView.dispose();
-            buttonView.root.remove();
-        }
-        this.buttonViews.clear();
     }
 }

@@ -1,6 +1,6 @@
 import { app } from "../../api/app";
 import { autoloadService } from "../../api/autoload-service";
-import { windowRecording } from "../../api/window-recording";
+import { windowRecording } from "../../api/window/window-recording";
 import { rendererProfileName } from "../../../shared/application-profile";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
@@ -38,7 +38,7 @@ export class AppHeaderView extends VanillaView<AppHeaderViewProps> {
     private readonly zoomButton = document.createElement("button");
     private readonly toggleWindowButton = createWindowToggleButton((button, listener) => this.listen(button, "click", listener), () => app.window.toggleWindow());
     /** Retained so the theme binding can rebuild its glyph. */
-    private readonly menuButton = document.createElement("button");
+    readonly menuButton = document.createElement("button");
     private quickSettingsOpen = false;
     private readonly toggleSnipMenu = (): void => {
         this.quickSettingsOpen = !this.quickSettingsOpen;

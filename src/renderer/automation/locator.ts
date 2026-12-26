@@ -1,7 +1,10 @@
 import { callOnRef, getRefSessionId, resolveRef } from "./ref";
 import { errMessage } from "../../shared/utils";
 import type { IAutomationTarget, IInputSession } from "./types";
-import { DESCRIBE_ELEMENT_SOURCE, FRAME_OFFSETS_FN, HIT_TEST_SOURCE, NODE_IDENTITY_SOURCE } from "./page-scripts";
+import { isTransientLocatorError, transientLocatorReason } from "./context-loss";
+import {
+    DESCRIBE_ELEMENT_SOURCE, FIELD_KIND_SOURCE, FRAME_OFFSETS_FN, HIT_TEST_SOURCE, NODE_IDENTITY_SOURCE, type FieldKind,
+} from "./page-scripts";
 import { VISIBLE_FN } from "../../shared/automation-page-primitives";
 import {
     hasInvalidRegexFlags, LOCATOR_ENGINE_NAMES, ROLE_NAME_SOURCE, SELECTOR_KEY,
@@ -85,29 +88,51 @@ export interface ActionablePoint {
     sessionId?: string;
     /** The hover reveal ran, so `nth` indexed all matches (the list the reveal used), not only the visible ones. */
     selectedAmongAll?: boolean;
+    /** `checkable` only: the control already has the wanted state, and the rest of the point is empty. */
+    alreadyInState?: true;
+    /** `checkable` only: the point is on the control's label, because the control itself cannot be pressed. */
+    viaLabel?: true;
+    /** The point in the element's own document, before the offsets of its frames. */
+    documentPoint?: { x: number; y: number };
+    /** `editable` only: how the element takes text. */
+    field?: FieldKind;
 }
 
 function actionabilityFunction(): string {
     // checkHit=false (programmatic operations such as select) keeps the other checks but skips
     // the receives-pointer-events test: nothing is dispatched at a point.
-    return `async function(resolve, selector, nth, force, position, checkHit = true, selectAmongAll = false) {
+    return `async function(resolve, selector, nth, force, position, checkHit = true, selectAmongAll = false, extra = {}) {
+        const requireStable = extra.requireStable !== false;
+        const checkable = extra.checkable ?? null;
         const describe = ${DESCRIBE_ELEMENT_SOURCE};
         const identity = ${NODE_IDENTITY_SOURCE};
         const hitTest = ${HIT_TEST_SOURCE};
         ${VISIBLE_FN}
         let el = this;
         if (resolve !== null) {
-            if (!force) {
+            if (!force && !checkable) {
                 const allMatches = resolve('query');
                 if (allMatches.length > 0 && !allMatches.some(displayed)) throw new Error('ACTIONABILITY_TRANSIENT: Element is not visible.');
             }
             if (nth != null && (!Number.isInteger(nth) || nth < 0))
                 throw new Error('ACTIONABILITY_FATAL: { nth } must be a non-negative integer.');
-            const { selected } = selectTargets(resolve, 'action', { nth, force: force || (selectAmongAll && nth != null), ambiguous: (count, all) =>
+            const { selected } = selectTargets(resolve, 'action', { nth, force: force || (selectAmongAll && nth != null), allowHidden: checkable !== null, ambiguous: (count, all) =>
                 'ACTIONABILITY_FATAL: Ambiguous selector ' + JSON.stringify(selector) + ': ' + count + ' visible matches (' + all.slice(0, 5).map((m, i) => i + ': ' + describe(m)).join('; ') + (all.length > 5 ? '; …' : '') + '). Use a ref, narrow the selector, or pass { nth } (zero-based among visible matches).' });
             el = selected[0];
+            if (!el && checkable && resolve('query').length > 0) throw new Error('ACTIONABILITY_TRANSIENT: Element is not visible.');
         }
         if (!el) throw new Error('ACTIONABILITY_TRANSIENT: Element not found.');
+        if (checkable) {
+            if (el.localName !== 'input' || !/^(checkbox|radio)$/.test(el.type)) throw new Error('ACTIONABILITY_FATAL: check and uncheck require a checkbox or radio input.');
+            if (!checkable.checked && el.type === 'radio') throw new Error('ACTIONABILITY_FATAL: A radio button cannot be unchecked.');
+            if (el.checked === checkable.checked) return { alreadyInState: true };
+            if (!force && (el.disabled || el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true')) throw new Error('ACTIONABILITY_TRANSIENT: Element is disabled.');
+        }
+        /* Before the waits: an element that can never take text fails at once, also with force. */
+        const field = extra.editable ? (${FIELD_KIND_SOURCE})(el) : undefined;
+        /* The waiting checks on one node, then the first of \`points(bounds)\` that receives pointer events
+           (and passes \`blocked\`). Returns the box and that point, or throws the transient reason. */
+        const attempt = async (el, points, requireEnabled, blocked) => {
         if (!force) {
             if (!el.isConnected) throw new Error('ACTIONABILITY_TRANSIENT: Element is detached.');
             if (!displayed(el)) throw new Error('ACTIONABILITY_TRANSIENT: Element is not visible.');
@@ -126,26 +151,33 @@ function actionabilityFunction(): string {
             /* Stable means the same box for two consecutive frames: a CSS transition (the sidebar panel
                stack animates flex) can still sit at its start value one frame after the state change. */
             const sameBox = (a, b) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
-            const first = el.getBoundingClientRect();
-            await waitFrame();
-            if (!el.isConnected) throw new Error('ACTIONABILITY_TRANSIENT: Element is detached.');
-            const second = el.getBoundingClientRect();
-            await waitFrame();
-            if (!el.isConnected) throw new Error('ACTIONABILITY_TRANSIENT: Element is detached.');
-            const third = el.getBoundingClientRect();
-            if (!sameBox(first, second) || !sameBox(second, third))
-                throw new Error('ACTIONABILITY_TRANSIENT: Element is unstable.');
-            if (el.disabled || el.getAttribute('aria-disabled') === 'true')
+            if (requireStable) {
+                const first = el.getBoundingClientRect();
+                await waitFrame();
+                if (!el.isConnected) throw new Error('ACTIONABILITY_TRANSIENT: Element is detached.');
+                const second = el.getBoundingClientRect();
+                await waitFrame();
+                if (!el.isConnected) throw new Error('ACTIONABILITY_TRANSIENT: Element is detached.');
+                const third = el.getBoundingClientRect();
+                if (!sameBox(first, second) || !sameBox(second, third))
+                    throw new Error('ACTIONABILITY_TRANSIENT: Element is unstable.');
+            }
+            if (requireEnabled && (el.disabled || el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true'))
                 throw new Error('ACTIONABILITY_TRANSIENT: Element is disabled.');
         }
         const bounds = el.getBoundingClientRect();
-        const localX = position?.x ?? bounds.width / 2;
-        const localY = position?.y ?? bounds.height / 2;
-        if (!Number.isFinite(localX) || !Number.isFinite(localY) || localX < 0 || localY < 0 || localX > bounds.width || localY > bounds.height)
-            throw new Error('ACTIONABILITY_FATAL: position must be inside the element border box.');
-        if (!force && checkHit) {
+        let failed = null;
+        for (const point of points(bounds)) {
+            const localX = point.x, localY = point.y;
+            if (!Number.isFinite(localX) || !Number.isFinite(localY) || localX < 0 || localY < 0 || localX > bounds.width || localY > bounds.height)
+                throw new Error('ACTIONABILITY_FATAL: position must be inside the element border box.');
+            if (force || !checkHit) return { bounds, localX, localY };
             const x = localX + bounds.left, y = localY + bounds.top;
             const { hit, reaches } = hitTest(el, x, y);
+            if (reaches && !blocked?.(hit)) return { bounds, localX, localY };
+            failed ??= { x, y, hit, reaches };
+        }
+        const { x, y, hit, reaches } = failed;
             if (!reaches) {
                 /* Hit an ancestor: a scrolling ancestor clips the element although it is inside the
                    window (the window-only check above did not scroll). Scroll it into view; the retry
@@ -157,10 +189,14 @@ function actionabilityFunction(): string {
                     if (container instanceof Element) {
                         const style = getComputedStyle(container);
                         const rect = container.getBoundingClientRect();
-                        const left = rect.left + container.clientLeft;
-                        const top = rect.top + container.clientTop;
-                        const right = left + container.clientWidth;
-                        const bottom = top + container.clientHeight;
+                        /* The overflow of html and body applies to the window, not to their own boxes: a body
+                           with only positioned content is 0 px high and clips nothing. */
+                        const doc = container.ownerDocument;
+                        const isRoot = container === doc.body || container === doc.documentElement;
+                        const left = isRoot ? 0 : rect.left + container.clientLeft;
+                        const top = isRoot ? 0 : rect.top + container.clientTop;
+                        const right = isRoot ? innerWidth : left + container.clientWidth;
+                        const bottom = isRoot ? innerHeight : top + container.clientHeight;
                         const clipsX = style.overflowX !== 'visible' && (x < left || x > right);
                         const clipsY = style.overflowY !== 'visible' && (y < top || y > bottom);
                         if (clipsX || clipsY) {
@@ -169,17 +205,49 @@ function actionabilityFunction(): string {
                     }
                     ancestor = container instanceof Element ? container.parentNode : null;
                 }
-                throw new Error('ACTIONABILITY_TRANSIENT: Element does not receive pointer events; covered by ' + describe(hit) + '.');
+            }
+            throw new Error('ACTIONABILITY_TRANSIENT: Element does not receive pointer events; covered by ' + describe(hit) + '.');
+        };
+        const at = node => bounds => [{ x: position?.x ?? bounds.width / 2, y: position?.y ?? bounds.height / 2 }];
+        let reached;
+        let viaLabel = false;
+        try {
+            reached = await attempt(el, at(el), extra.requireEnabled !== false);
+        } catch (error) {
+            if (!checkable || force || !String(error?.message).includes('ACTIONABILITY_TRANSIENT:')) throw error;
+            const label = [...(el.labels ?? [])].find(candidate => displayed(candidate) && candidate.getBoundingClientRect().width > 0 && candidate.getBoundingClientRect().height > 0)
+                ?? el.closest('label');
+            if (!label) throw error;
+            /* A link or button inside the label must not get the click that is meant for the control. */
+            const interactive = hit => {
+                for (let node = hit; node && node !== label; node = node.parentElement ?? node.getRootNode().host) {
+                    if (node !== el && node.matches?.('a[href],button,input,select,textarea,summary,[role=button],[role=link]')) return true;
+                }
+                return false;
+            };
+            const labelPoints = bounds => {
+                const y = bounds.height / 2, inset = Math.min(10, bounds.width / 2);
+                return [{ x: bounds.width / 2, y }, { x: inset, y }, { x: bounds.width - inset, y }];
+            };
+            try {
+                reached = await attempt(label, labelPoints, false, interactive);
+                viaLabel = true;
+            } catch (labelError) {
+                if (!String(labelError?.message).includes('ACTIONABILITY_TRANSIENT:')) throw labelError;
+                throw error;
             }
         }
+        const { bounds, localX, localY } = reached;
         const x = bounds.left + localX, y = bounds.top + localY;
         ${FRAME_OFFSETS_FN}
-        return { x, y, frameOffsets, width: bounds.width, height: bounds.height, description: describe(el), identity: identity(el) };
+        return { x, y, frameOffsets, width: bounds.width, height: bounds.height, description: describe(el), identity: identity(el), ...(viaLabel ? { viaLabel: true } : {}), ...(field ? { field } : {}) };
     }`;
 }
 
 export interface HitTargetRecheck {
     matchesResolvedTarget: boolean;
+    /** The element is the same, but its box no longer holds the point. */
+    movedAway?: boolean;
     description: string;
 }
 
@@ -193,11 +261,48 @@ export async function recheckHitTarget(action: ActionablePoint, nth?: number): P
             return { matchesResolvedTarget: false, description: action.description };
         }
     }
-    return runOnLocator<HitTargetRecheck>(action.cdp, action.locator, "action", nth, `const el = this; ${body}`, {
+    return runOnResolved<HitTargetRecheck>(action, nth, body, { matchesResolvedTarget: false, description: "unknown element" });
+}
+
+/** Run `body` (page code with `el` in scope) on the element of a selector locator that was resolved. */
+function runOnResolved<T extends JsonValue | HitTargetRecheck>(action: ActionablePoint, nth: number | undefined, body: string, missing: T): Promise<T> {
+    return runOnLocator<T>(action.cdp, action.locator, "action", nth, `const el = this; ${body}`, {
         strict: false,
         force: action.selectedAmongAll === true && nth !== undefined,
-        missing: { value: { matchesResolvedTarget: false, description: "unknown element" } },
+        // A control that is pressed through its label is usually hidden.
+        allowHidden: action.viaLabel === true,
+        missing: { value: missing as JsonValue },
     });
+}
+
+/**
+ * Whether the element of a resolved point is still under it: one read, no scroll, no wait.
+ * False also when the page cannot answer.
+ */
+export async function isStillAt(
+    target: IAutomationTarget,
+    action: ActionablePoint,
+    options: Pick<MouseActionOptions, "tabId" | "position" | "nth">,
+): Promise<boolean> {
+    const body = `const identity = ${NODE_IDENTITY_SOURCE};
+        const rect = el.getBoundingClientRect();
+        ${FRAME_OFFSETS_FN}
+        return { same: identity(el) === ${action.identity}, left: rect.left, top: rect.top, width: rect.width, height: rect.height, frameOffsets };`;
+    interface IState { same: boolean; left: number; top: number; width: number; height: number; frameOffsets: Array<{ x: number; y: number }> }
+    try {
+        const state = "ref" in action.locator
+            ? await callOnRef(action.cdp, action.locator.ref, `function() { const el = this; ${body} }`, true) as IState
+            : await runOnResolved(action, options.nth, body, null) as unknown as IState | null;
+        if (!state?.same) return false;
+        const sessionId = "ref" in action.locator ? getRefSessionId(target.cdp(options.tabId), action.locator.ref) : undefined;
+        const point = target.inputCdp(options.tabId, sessionId).mapPoint({
+            x: state.left + (options.position?.x ?? state.width / 2),
+            y: state.top + (options.position?.y ?? state.height / 2),
+        }, state.frameOffsets);
+        return Math.abs(point.x - action.x) <= 1 && Math.abs(point.y - action.y) <= 1;
+    } catch {
+        return false;
+    }
 }
 
 /** Page code shared by both recheck branches; expects `el` (the element the locator resolved to) in scope. */
@@ -206,14 +311,25 @@ function recheckTail(action: ActionablePoint): string {
         const identity = ${NODE_IDENTITY_SOURCE};
         const hitTest = ${HIT_TEST_SOURCE};
         const { hit } = hitTest(el, ${JSON.stringify(action.x)}, ${JSON.stringify(action.y)});
-        return { matchesResolvedTarget: identity(el) === ${action.identity}, description: describe(hit) };`;
+        /* A late layout change (a toolbar that gets one more button) leaves a neighbour under the point. */
+        const point = ${JSON.stringify(action.viaLabel ? null : action.documentPoint ?? null)};
+        const box = el.getBoundingClientRect();
+        const movedAway = point !== null && (point.x < box.left - 1 || point.x > box.right + 1 || point.y < box.top - 1 || point.y > box.bottom + 1);
+        return { matchesResolvedTarget: identity(el) === ${action.identity}, movedAway, description: describe(hit) };`;
 }
 
 /** Resolve a locator and wait for the selected element to be actionable. */
 export async function resolveActionablePoint(
     target: IAutomationTarget,
     locator: ElementLocator,
-    options: MouseActionOptions & { hitTest?: boolean; hoverFirst?: boolean; onNotVisible?: () => Promise<void> } = {},
+    options: MouseActionOptions & {
+        hitTest?: boolean; requireEnabled?: boolean; hoverFirst?: boolean; onNotVisible?: () => Promise<void>;
+        checkable?: { checked: boolean };
+        /** Report how the element takes text (`field`), and fail at once when it cannot. */
+        editable?: boolean;
+        /** Take a box that is never stable as it is after this long. Without it a stable box is required. */
+        stableWaitMs?: number;
+    } = {},
 ): Promise<ActionablePoint> {
     const baseCdp = target.cdp(options.tabId);
     const sessionId = "ref" in locator ? getRefSessionId(baseCdp, locator.ref) : undefined;
@@ -223,21 +339,29 @@ export async function resolveActionablePoint(
     let lastReason: string;
     let triedNotVisibleAction = false;
     let revealed = false;
+    let unstableSince: number | undefined;
+    let requireStable = true;
     while (true) {
+        const extra = JSON.stringify({ requireStable, requireEnabled: options.requireEnabled, checkable: options.checkable, editable: options.editable });
         try {
             const result = "ref" in locator
-                ? await callOnRef(baseCdp, locator.ref, `function() { return (${actionabilityFunction()}).call(this, null, null, null, ${Boolean(options.force)}, ${JSON.stringify(options.position ?? null)}, ${options.hitTest !== false}); }`, true)
+                ? await callOnRef(baseCdp, locator.ref, `function() { return (${actionabilityFunction()}).call(this, null, null, null, ${Boolean(options.force)}, ${JSON.stringify(options.position ?? null)}, ${options.hitTest !== false}, false, ${extra}); }`, true)
                 : await evaluateWithCandidates(input.cdp, locator.selector,
-                    `(resolve) => (${actionabilityFunction()}).call(null, resolve, ${JSON.stringify(locator.selector)}, ${JSON.stringify(options.nth ?? null)}, ${Boolean(options.force)}, ${JSON.stringify(options.position ?? null)}, ${options.hitTest !== false}, ${revealed})`);
+                    `(resolve) => (${actionabilityFunction()}).call(null, resolve, ${JSON.stringify(locator.selector)}, ${JSON.stringify(options.nth ?? null)}, ${Boolean(options.force)}, ${JSON.stringify(options.position ?? null)}, ${options.hitTest !== false}, ${revealed}, ${extra})`);
+            if (result.alreadyInState) {
+                return { x: 0, y: 0, width: 0, height: 0, description: "", identity: 0, locator, cdp: input.cdp, sessionId: input.sessionId, alreadyInState: true };
+            }
             const point = input.mapPoint({ x: result.x, y: result.y }, result.frameOffsets);
-            return { ...result, ...point, locator, cdp: input.cdp, sessionId: input.sessionId, selectedAmongAll: revealed && options.nth !== undefined };
+            return { ...result, ...point, documentPoint: { x: result.x, y: result.y }, locator, cdp: input.cdp, sessionId: input.sessionId, selectedAmongAll: revealed && options.nth !== undefined };
         } catch (error: unknown) {
             const message = errMessage(error, "Mouse action failed.");
             if (message.includes("ACTIONABILITY_FATAL:")) throw new Error(message.replace("ACTIONABILITY_FATAL: ", ""), { cause: error });
             if (message.includes("ACTIONABILITY_TRANSIENT:")) {
                 lastReason = message.replace("ACTIONABILITY_TRANSIENT: ", "");
-            } else if ("ref" in locator && /stale|removed|detached|No node with given id/i.test(message)) {
+            } else if ("ref" in locator && /detached|No node with given id/i.test(message)) {
                 lastReason = "Element is detached.";
+            } else if (!("ref" in locator) && isTransientLocatorError(error)) {
+                lastReason = transientLocatorReason(error);
             } else {
                 throw error;
             }
@@ -246,6 +370,13 @@ export async function resolveActionablePoint(
                 // Best effort: a reveal that cannot be applied (no unique hidden match, a detached
                 // debugger) leaves the normal retry and its "not visible" hint in charge.
                 await options.onNotVisible().then(() => { revealed = true; }, (): undefined => undefined);
+            }
+            if (lastReason === "Element is unstable." && requireStable && options.stableWaitMs !== undefined) {
+                unstableSince ??= Date.now();
+                if (Date.now() - unstableSince >= options.stableWaitMs || Date.now() >= deadline) {
+                    requireStable = false;
+                    continue;
+                }
             }
             if (Date.now() >= deadline) {
                 const hoverHint = lastReason === "Element is not visible."

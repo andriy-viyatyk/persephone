@@ -9,6 +9,8 @@ export interface IPendingScriptResult {
     readonly pendingReason: PendingScriptReason;
     readonly message?: string;
     readonly attention?: { readonly text?: unknown; readonly items?: readonly IAttentionItem[] };
+    /** Set when the pending run is not a script; chooses the noun in the text. Not part of the marker block. */
+    readonly subject?: "call";
 }
 
 /**
@@ -27,14 +29,26 @@ export function isPendingScriptResult(value: unknown): value is IPendingScriptRe
  * The one producer of script.execute / script.result's pending marker. `running` carries the "await
  * script.result(...)" message; `dialog` carries the attention the agent must answer.
  */
-export function pendingScriptResult(runId: string, reason: "running"): IPendingScriptResult;
+export function pendingScriptResult(runId: string, reason: "running", subject?: "script" | "call"): IPendingScriptResult;
 export function pendingScriptResult(runId: string, reason: "dialog", attention: NonNullable<IPendingScriptResult["attention"]>): IPendingScriptResult;
-export function pendingScriptResult(runId: string, reason: PendingScriptReason, attention?: IPendingScriptResult["attention"]): IPendingScriptResult {
-    if (reason === "dialog") return { pending: true, runId, pendingReason: reason, attention };
-    return { pending: true, runId, pendingReason: reason, message: `Script is still running; await script.result(${JSON.stringify(runId)}).` };
+export function pendingScriptResult(runId: string, reason: PendingScriptReason, extra?: IPendingScriptResult["attention"] | "script" | "call"): IPendingScriptResult {
+    if (reason === "dialog") return { pending: true, runId, pendingReason: reason, attention: extra as IPendingScriptResult["attention"] };
+    const isCall = extra === "call";
+    return {
+        pending: true, runId, pendingReason: reason,
+        message: `${isCall ? "Call" : "Script"} is still running; await script.result(${JSON.stringify(runId)}).`,
+        ...(isCall ? { subject: "call" as const } : {}),
+    };
 }
 
 /** The agent-visible marker block of a pending script result: the three keys, in this order, nothing else. */
 export function pendingScriptMarker(result: IPendingScriptResult): { pending: true; runId: string; pendingReason: PendingScriptReason } {
     return { pending: true, runId: result.runId, pendingReason: result.pendingReason };
+}
+
+/** The run id of a completed script result that did not fit `maxLength` and can be read again. */
+export function cutScriptRunId(value: unknown): string | undefined {
+    if (!value || typeof value !== "object") return undefined;
+    const { runId, isError, pending } = value as { runId?: unknown; isError?: unknown; pending?: unknown };
+    return typeof runId === "string" && typeof isError === "boolean" && pending === undefined ? runId : undefined;
 }

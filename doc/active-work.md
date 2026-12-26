@@ -8,16 +8,11 @@ Overview of all active and planned epics and tasks.
 
 ## Active
 
-
 ## Planned
 
 - *(no epic)*
-  - [ ] US-2422: Site page (andriy-viyatyk.github.io): adding your own catalog repos and publishing to them — the user writes it from the shipped UI; was the last task of EPIC-251 (completed 2026-12-13); the in-app guide `catalog-repositories` already covers the topic
   - [ ] [US-2269: Promotion follow-ups (tracking)](tasks/US-2269-promotion-follow-ups/README.md) — what US-2265 left open: 3 maintainer waits + Glama rating, Glama Auto-Release and ai-vision npm keywords (user), optional articles/pitches
-  - [ ] US-2391: UI test `capabilities/audio` "computer capture delivers the fake loopback fixture" fails on Linux (Ubuntu VM) on the baseline (found by EPIC-246; also fails on a HEAD copy before EPIC-246, passed on the VM on 2026-11-27): `openCapture({ source: "computer" })` returns an id but the capture indicator never shows (audio.test.mjs:158); no error in the main or console logs — not investigated
   - [ ] [US-2139: Board hotkeys](tasks/US-2139-board-hotkeys/README.md) — recorded idea, not investigated: a board declares an action with a default hotkey, the user can rebind it, and it works with no board page open
-  - [ ] US-2429: Linux UI tests hang behind a locked GNOME login keyring (found 2026-12-20 in the Ubuntu VM): every persistent session of a dev/test instance (`defaultSession`, `persist:browser-*`) blocks its first network request until the keyring unlock prompt is answered, so all browser-page navigations and catalog fetches time out (in-memory partitions work). Workaround: type the VM password into the prompt once per boot. Proposed fix, not investigated: owned test instances on Linux pass Chromium's `--password-store=basic` (through the Linux platform backend), since the test profile is throwaway; then drop the unlock step from `doc/linux-development.md`
-  - [ ] US-2430: UI tests `boards/catalog` "rolls back then updates an open installed board…" and "confirming catalog uninstall removes files…" fail on the Ubuntu VM (pass on Windows; found 2026-12-20): `ctx.app.boards.installPublished(…)` / `uninstallBoard(…)` are awaited for their final value while their confirmation dialog ("Board is open", "Delete board") opens, and on the slower VM the call reply comes back as `{ pending: true }` (the action waits on a dialog), which the test host turns into "is still pending". Not investigated: decide whether such calls should be made with `{ dialog: true }` and their outcome read from state afterwards (as the site-extension update test does), or whether the app's pending reply is too eager
 
 ## Scheduled
 
@@ -52,22 +47,10 @@ The **Scheduled** section holds tasks with a not-before date, written as `**YYYY
 start of the entry and sorted by date. Agents reading the dashboard should mention any entry whose
 date has passed. When it is due, move it to Active or Planned.
 
-### Starting work
+### Starting and completing work
 
-1. Move an epic or task from **Planned** to **Active**
-2. Mark the task `[ ]` → `[x]` when done
-
-### Completing a standalone task (no epic)
-
-1. Mark task `[x]` in Active section
-2. Move it to [`/doc/tasks/completed.md`](tasks/completed.md)
-3. Remove from this dashboard
-
-### Completing an epic
-
-1. All tasks under the epic should be `[x]`
-2. Move the entire epic block (with tasks) to [`/doc/epics/completed.md`](epics/completed.md)
-3. Remove from this dashboard
+Move an epic or task from **Planned** to **Active** when it starts. `[ ]` means not reviewed, `[x]` means reviewed.
+The completion steps are in [standards/task-completion.md](standards/task-completion.md).
 
 ### Creating new work
 

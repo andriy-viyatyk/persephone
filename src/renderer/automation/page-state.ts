@@ -1,11 +1,11 @@
 const { ipcRenderer } = require("electron"); // eslint-disable-line @typescript-eslint/no-var-requires
 import { BrowserChannel, type NetworkLogEntry } from "../../ipc/browser-ipc";
-import { callOnRef, getRefSessionId, parseRef } from "./ref";
+import { parseRef } from "./ref";
 import { resolveElementLocator } from "./locator";
-import { FRAME_OFFSETS_FN } from "./page-scripts";
-import { evaluateWithCandidates } from "./selector-execution";
+import { actOn } from "./action-pipeline";
+import { SCREENSHOT_STABLE_WAIT_MS } from "../../shared/automation-timeouts";
 import { errMessage } from "../../shared/utils";
-import type { IAutomationTarget, ITabInfoTarget } from "./types";
+import type { IAutomationTarget, ISyntheticInputHost, ITabInfoTarget } from "./types";
 import type { LocatorInput } from "./locator";
 
 
@@ -14,6 +14,8 @@ export interface ScreenshotOptions {
     tabId?: string; target?: LocatorInput; fullPage?: boolean; format?: ScreenshotFormat; quality?: number;
     /** Zero-based among visible matches when a `target` selector matches several. */
     nth?: number;
+    /** How long to wait for the `target` element. */
+    timeout?: number;
     /** Facade supplied to enforce host-specific capture behavior. */
     host?: "browser" | "board" | "app";
     returnUndefinedIfUnavailable?: boolean;
@@ -26,10 +28,12 @@ export interface ScreenshotResult {
 }
 
 export async function takeScreenshot(
-    target: IAutomationTarget,
+    target: IAutomationTarget & ISyntheticInputHost,
     tabId?: string,
     options: ScreenshotOptions = {},
 ): Promise<ScreenshotResult | undefined> {
+    // Errors of finding the element are the caller's answer, not an unavailable capture.
+    let locating = false;
     try {
         const format = options.format ?? "png";
         if (format !== "png" && format !== "jpeg") throw new Error("Screenshot format must be png or jpeg.");
@@ -51,37 +55,31 @@ export async function takeScreenshot(
             if ("ref" in locator && parseRef(locator.ref).frameIndex !== null) {
                 throw new Error("Element screenshots inside a cross-origin iframe are not supported — pass the iframe element's own ref from the parent document");
             }
-            const sessionId = "ref" in locator ? getRefSessionId(cdp, locator.ref) : undefined;
-            const box = "ref" in locator
-                ? await callOnRef(cdp, locator.ref, `function() {
-                    const rect = this.getBoundingClientRect();
-                    ${FRAME_OFFSETS_FN}
-                    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, frameOffsets };
-                }`, true)
-                : await evaluateWithCandidates(cdp, locator.selector, `(resolve) => {
-                    // Same strictness as every other action: count visible matches, { nth } picks one.
-                    const nth = ${JSON.stringify(options.nth ?? null)};
-                    const { all, selected } = selectTargets(resolve, 'action', { nth, ambiguous: count => 'Ambiguous screenshot selector: ' + count + ' visible matches. Use a ref, narrow the selector, or pass { nth }.' });
-                    if (!all.length) throw new Error('Screenshot element not found or not visible.');
-                    if (!selected.length) throw new Error('No visible match at { nth: ' + nth + ' }.');
-                    const chosen = selected[0];
-                    const rect = chosen.getBoundingClientRect();
-                    if (!(rect.width > 0 && rect.height > 0)) throw new Error('Screenshot element is not visible.');
-                    ${FRAME_OFFSETS_FN}
-                    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, frameOffsets };
-                }`);
-            if (!(box.width > 0 && box.height > 0)) throw new Error("Screenshot element is not visible.");
-            const input = target.inputCdp(tabId, sessionId);
-            const point = input.mapPoint({ x: box.x, y: box.y }, box.frameOffsets);
-            params.clip = { x: point.x, y: point.y, width: box.width, height: box.height, scale: 1 };
+            locating = true;
+            await actOn(target, locator, {
+                tabId, nth: options.nth, timeout: options.timeout,
+                // A disabled or covered element is a valid capture target.
+                hitTest: false, requireEnabled: false, hoverFirst: false, stableWaitMs: SCREENSHOT_STABLE_WAIT_MS,
+            }, {
+                act: async (action) => {
+                    // The clip is in document coordinates; on a board, main adds the iframe's rect to a viewport clip.
+                    const scroll = options.host === "board" ? undefined : (await cdp.send("Page.getLayoutMetrics")).cssVisualViewport;
+                    params.clip = {
+                        x: action.x - action.width / 2 + (scroll?.pageX ?? 0),
+                        y: action.y - action.height / 2 + (scroll?.pageY ?? 0),
+                        width: action.width, height: action.height, scale: 1,
+                    };
+                },
+            });
+            locating = false;
         }
         const { data } = await cdp.send("Page.captureScreenshot", params);
         if (!data) return undefined;
         return { type: "image", data, mimeType: format === "jpeg" ? "image/jpeg" : "image/png" };
     } catch (error: unknown) {
         const message = errMessage(error, "Screenshot failed.");
-        if (options.returnUndefinedIfUnavailable && /Protocol error|Debugger is not attached|WebContents not found/i.test(message)) return undefined;
-        if (options.returnUndefinedIfUnavailable && !/fullPage|Screenshot|screenshot|quality|jpeg|png|cross-origin|mutually exclusive/i.test(message)) return undefined;
+        if (options.returnUndefinedIfUnavailable && /Protocol error|Debugger is not attached|WebContents not found|target closed while handling command/i.test(message)) return undefined;
+        if (!locating && options.returnUndefinedIfUnavailable && !/fullPage|Screenshot|screenshot|quality|jpeg|png|cross-origin|mutually exclusive/i.test(message)) return undefined;
         throw error;
     }
 }

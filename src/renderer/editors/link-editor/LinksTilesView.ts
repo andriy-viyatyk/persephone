@@ -1,6 +1,7 @@
 import type { ILink } from "../../api/types/io.tree";
 import { getFaviconPathSync, getHostname } from "../../components/icons/favicon-cache";
 import { TraitTypeId, setTraitDragData } from "../../core/traits";
+import { linkAsItem } from "./link-collection";
 import { isArchivePath } from "../../core/utils/file-path";
 import color from "../../theme/color";
 import type { IconName } from "../../theme/icon-registry";
@@ -9,11 +10,13 @@ import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
 import { PooledRowHost, type PooledRowView, type RowAdapter } from "../../uikit/shared/pooled-row-host";
 import { createIconElement } from "../../uikit/shared/slots";
+import { itemLocationText } from "../../components/icons/icon-elements";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { LinkViewMode } from "./linkTypes";
 import type { LinksTilesProps } from "./LinksTiles";
 import { FaviconRowTracker } from "./FaviconRowTracker";
 import { getPipeImageSrcSync, resolvePipeImageSrc } from "./pipe-image-src";
+import { isRemoteFileUrl } from "../../content/link-utils";
 import { resolveRoutedSrc, type ImageRoute } from "./routed-src";
 import { t } from "../../../shared/i18n/t";
 import "../../uikit/IconButton/IconButton.css";
@@ -55,7 +58,7 @@ interface CellRecord extends PooledRowView {
     failedSrc?: string;
     imageSource: string | null;
     imageProxy?: ImageRoute | null;
-    dragSourceId?: string;
+    dragSourceId?: LinksTilesProps["dragSourceId"];
     additionalIcon?: IconName;
     onDragStartOverride?: LinksTilesProps["onDragStartOverride"];
     onSelect?: LinksTilesProps["onSelect"];
@@ -207,8 +210,13 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
     }
 
     private ensureImageResolution(source: string): void {
+        // A tile is shown without a click: it must not read an archive on another host.
+        if (isRemoteFileUrl(source)) return;
         const generation = this.imageGeneration;
-        void resolvePipeImageSrc(source).then(() => this.repaintImage(source, generation));
+        // No repaint for an unreadable source: it would ask again, without end, and freeze the window.
+        void resolvePipeImageSrc(source).then((blobUrl) => {
+            if (blobUrl) this.repaintImage(source, generation);
+        });
     }
 
     private createCell(row: number, col: number): CellRecord {
@@ -350,9 +358,10 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
         const props = this.props;
         const getId = props.getId ?? defaultGetId;
         const dimensions = TILE_DIMENSIONS[props.viewMode];
-        const selected = props.selectedIds
+        const isParent = link === props.parentRow;
+        const selected = !isParent && (props.selectedIds
             ? props.selectedIds.has(getId(link))
-            : getId(link) === props.selectedId;
+            : getId(link) === props.selectedId);
         const dropTarget = !!props.dropTargetId && getId(link) === props.dropTargetId;
         const imageSource = this.imageSource(link.imgSrc, props.imageProxy);
 
@@ -363,14 +372,14 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
         record.dropTarget = dropTarget;
         record.isDragging = false;
         record.imageProxy = props.imageProxy;
-        record.dragSourceId = props.dragSourceId;
+        record.dragSourceId = isParent ? undefined : props.dragSourceId;
         record.additionalIcon = props.getAdditionalIcon?.(link);
         record.onDragStartOverride = props.onDragStartOverride;
         record.onSelect = props.onSelect;
         record.onEdit = props.onEdit;
         record.onDelete = props.onDelete;
         record.onDoubleClick = props.onDoubleClick;
-        record.onContextMenu = props.onContextMenu;
+        record.onContextMenu = isParent ? undefined : props.onContextMenu;
         record.onDragEnter = props.onItemDragEnter;
         record.onDragOver = props.onItemDragOver;
         record.onDragLeave = props.onItemDragLeave;
@@ -380,15 +389,15 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
 
         record.tileRoot.style.display = "flex";
         record.tileRoot.draggable = !!record.dragSourceId;
-        record.tileRoot.title = link.href || link.title;
+        record.tileRoot.title = itemLocationText(link) || link.title;
         record.tileRoot.style.opacity = record.isDragging ? "0.4" : "";
         record.imageHost.style.height = `${dimensions.imageHeight}px`;
         record.titleElement.textContent = link.title || t("links.untitled");
         this.syncPanelState(record);
         this.syncImage(record, link);
         this.syncAdditionalIcon(record);
-        this.syncActionButton(record, "edit", !!record.onEdit);
-        this.syncActionButton(record, "delete", !!record.onDelete);
+        this.syncActionButton(record, "edit", !!record.onEdit && !isParent);
+        this.syncActionButton(record, "delete", !!record.onDelete && !isParent);
         this.syncOverlay(record);
     }
 
@@ -459,6 +468,7 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
 
     private syncAdditionalIcon(record: CellRecord): void {
         record.additionalIconHost.replaceChildren();
+        record.additionalIconHost.style.display = record.additionalIcon ? "flex" : "none";
         if (record.additionalIcon) {
             record.additionalIconHost.append(createIconElement(record.additionalIcon, { width: 14, height: 14 }));
         }
@@ -553,8 +563,8 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
             )) return;
             if (!event.dataTransfer) return;
             setTraitDragData(event.dataTransfer, TraitTypeId.ILink, {
-                items: [current.link],
-                sourceId: current.dragSourceId,
+                items: [linkAsItem(current.link)],
+                sourceId: typeof current.dragSourceId === "function" ? current.dragSourceId() : current.dragSourceId,
             });
             current.isDragging = true;
             current.tileRoot.style.opacity = "0.4";

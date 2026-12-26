@@ -8,7 +8,7 @@
 
 ## Overview
 
-Roadmap item **1.1** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§3.1). The `call`
+Roadmap item **1.1** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§3.1). The `call`
 transport (`src/main/mcp/tools/call-tools.ts`), the renderer MCP entry (`src/renderer/api/mcp/call-command.ts`), the
 request log (`src/renderer/api/mcp/request-log.ts`) and the test runner (`src/test-host/`) each keep a private
 path-regex list of member facts: which members wait past 30 s, which need startup restore, which carry sensitive
@@ -19,8 +19,8 @@ This epic gives those facts one owner and one declaration next to the member, ha
 state in `_meta`, and extends the describe-table lint check so the declarations cannot drift again (guardrail 10).
 
 Findings: SCR-1, AUT-6, AUT-7, SCR-10 (area reports
-[06](../reviews/refactoring-2026-12/06-scripting-ai-vision.md) and
-[05](../reviews/refactoring-2026-12/05-automation-test-runner.md)). Bug: BUG-6.
+[06](../reviews/archive/refactoring-2026-12/06-scripting-ai-vision.md) and
+[05](../reviews/archive/refactoring-2026-12/05-automation-test-runner.md)). Bug: BUG-6.
 
 ## Goals
 

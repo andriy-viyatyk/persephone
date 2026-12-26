@@ -5,6 +5,7 @@ import { BOARD_PERMISSION_INTRODUCTION, FULL_ACCESS_LABEL, PERMISSION_CHANGE_TIT
 import { cancelDialog, closeWithResult, descriptor, dialogState, requireButton, type DialogAdapter, type DialogEntry } from "./shared";
 import { DialogButton } from "../../../api/dialogs/dialog-buttons";
 import { BoardGrant } from "../../../../shared/board/board-grant";
+import { englishMessage } from "../../../../shared/i18n/t";
 
 const TRUST_BOARD = "Trust Board";
 const ACCEPT_PERMISSIONS = "Accept";
@@ -18,6 +19,7 @@ const MEMBERS = [
     { name: "permissions", kind: "property", summary: "Proposed permission set." },
     { name: "permissionLines", kind: "property", summary: "Permission lines as the user sees them; in a change, marked \"✓ \" kept, \"+ \" added, \"- \" removed." },
     { name: "change", kind: "property", summary: "Granted and proposed sets when permissions changed." },
+    { name: "rememberedNote", kind: "property", summary: "In a permission change, the remembered files and folders that Accept keeps, with their paths; absent when there are none." },
     { name: "serviceDeclared", kind: "property", summary: "Whether a service entry is declared." },
     { name: "capabilities", kind: "property", summary: "Capability ids the board declares." },
     { name: "linkHandlerSchemes", kind: "property", summary: "URL schemes the board handles; such links open it carrying untrusted data." },
@@ -67,7 +69,19 @@ export class TrustBoardDialogAdapter implements DialogAdapter {
     }
     get change(): TrustBoardDialogProps["change"] {
         const change = dialogState<TrustBoardDialogProps>(this.entry).change;
-        return change ? { ...change, changes: change.changes.map((item) => ({ ...item })) } : undefined;
+        if (!change) return undefined;
+        const { remembered } = change;
+        return {
+            ...change,
+            changes: change.changes.map((item) => ({ ...item })),
+            ...(remembered ? { remembered: { folderGrants: [...remembered.folderGrants], fileGrants: [...remembered.fileGrants] } } : {}),
+        };
+    }
+    get rememberedNote(): string | undefined {
+        const remembered = this.state.change?.remembered;
+        if (!remembered) return undefined;
+        const paths = [...remembered.folderGrants, ...remembered.fileGrants];
+        return [englishMessage("board.permissionChangeRememberedKept", { count: paths.length }), ...paths].join("\n");
     }
     get serviceDeclared(): boolean { return dialogState<TrustBoardDialogProps>(this.entry).serviceDeclared; }
     get capabilities(): readonly string[] { return dialogState<TrustBoardDialogProps>(this.entry).capabilities; }

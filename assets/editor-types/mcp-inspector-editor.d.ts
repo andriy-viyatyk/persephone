@@ -1,3 +1,4 @@
+import type { IElementHighlights } from "./element-highlights";
 /**
  * IMcpInspectorEditor — script interface for MCP Inspector pages.
  *
@@ -11,7 +12,7 @@
  * console.log(inspector.connectionStatus); // "connected"
  * console.log(inspector.serverName);       // "persephone"
  */
-export interface IMcpInspectorEditor {
+export interface IMcpInspectorEditor extends IElementHighlights {
     readonly id: "mcp-view";
     readonly name: string;
     // -- Connection status (read-only) --
@@ -37,7 +38,7 @@ export interface IMcpInspectorEditor {
     /** Server instructions received during initialization (empty when disconnected). */
     readonly instructions: string;
 
-    /** Last error message (empty when no error). */
+    /** Connection error, a transport warning, or a failed list request (empty when none). */
     readonly errorMessage: string;
 
     // -- Connection parameters (read/write) --

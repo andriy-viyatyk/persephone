@@ -3,6 +3,7 @@ import { dialogsState } from "../../api/dialogs/dialogs-state";
 import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";
 import { showInputDialog } from "../../api/dialogs/InputDialog";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
+import { pages } from "../../api/pages";
 
 const { ipcRenderer } = require("electron"); // eslint-disable-line @typescript-eslint/no-var-requires
 
@@ -21,9 +22,10 @@ export function installBoardDialogController(): () => void {
         // dialogs(), so the user sees only the board's own message.
         const message = record.message;
         const before = new Set(dialogsState.get());
+        const raiser = pages.query.findPage(record.pageId);
         const answer = record.type === "prompt"
-            ? showInputDialog({ title: record.title, message, value: record.defaultPrompt, allowEmpty: true, buttons: [DialogButton.ok, DialogButton.cancel] }).then(result => ({ accept: result?.button === DialogButton.ok, text: result?.value }))
-            : showConfirmationDialog({ title: record.title, message, buttons: record.type === "alert" ? [DialogButton.ok] : [DialogButton.ok, DialogButton.cancel] }).then(result => ({ accept: result === DialogButton.ok, text: undefined as string | undefined }));
+            ? showInputDialog({ title: record.title, message, value: record.defaultPrompt, allowEmpty: true, buttons: [DialogButton.ok, DialogButton.cancel] }, raiser).then(result => ({ accept: result?.button === DialogButton.ok, text: result?.value }))
+            : showConfirmationDialog({ title: record.title, message, buttons: record.type === "alert" ? [DialogButton.ok] : [DialogButton.ok, DialogButton.cancel] }, raiser).then(result => ({ accept: result === DialogButton.ok, text: undefined as string | undefined }));
         const dialog = dialogsState.get().find(item => !before.has(item));
         closeActive = () => { dialog?.model.close(undefined); };
         void answer.then(result => {

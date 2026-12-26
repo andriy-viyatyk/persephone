@@ -96,6 +96,7 @@ export const mnemeCatalog = {
     loadModel: { message: "Load model" },
     docsCount: { message: { one: "{count} doc", other: "{count} docs" }, note: "Number of documents in a Mneme root." },
     backgroundIndexingFailed: { message: "Background indexing failed — check the {product} log; try Reindex." },
+    indexProblem: { message: "Indexing problem: {error}", note: "Last problem of an indexing pass of a Mneme root; {error} is the service's English reason." },
     phaseScanning: { message: "scanning" },
     phaseEmbedding: { message: "embedding" },
     phaseIdle: { message: "idle" },
@@ -103,4 +104,7 @@ export const mnemeCatalog = {
     phaseDone: { message: "done" },
     phaseCancelled: { message: "cancelled" },
     phaseError: { message: "error" },
+    rootOpening: { message: "Opening the root…", note: "Mneme root whose folder and search index are being opened." },
+    rootUnavailable: { message: "Root unavailable: {error}" },
+    rootNoIndex: { message: "Search is unavailable: {error}", note: "Mneme root whose files work but whose search index cannot be opened." },
 } satisfies Record<string, EnglishCatalogEntry>;

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>US-2482 Reload loop</title>
+</head>
+<body>
+    <script>
+        const name = new URLSearchParams(location.search).get("name");
+        const count = Number(sessionStorage.getItem(name) ?? 0) + 1;
+        sessionStorage.setItem(name, String(count));
+        if (count <= 4) {
+            // Started after the load, so the download does not abort the navigation that opens the page.
+            addEventListener("load", () => setTimeout(() => {
+                const link = document.createElement("a");
+                link.href = `/download?name=${name}`;
+                document.body.append(link);
+                link.click();
+                setTimeout(() => location.reload(), 1000);
+            }, 500));
+        } else {
+            document.title = "done";
+        }
+    </script>
+</body>
+</html>

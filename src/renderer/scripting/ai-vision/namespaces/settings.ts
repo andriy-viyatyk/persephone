@@ -1,6 +1,6 @@
 import { pages } from "../../../api/pages";
 import { ui } from "../../../api/ui";
-import type { AppSettingsKey, BrowserProfile } from "../../../api/settings-schema";
+import type { AppSettingsKey, BrowserProfile } from "../../../api/settings/settings-schema";
 import type { ISettings } from "../../../api/types/settings";
 import { createElements } from "ai-vision/dom";
 import { englishMessage } from "../../../../shared/i18n/t";
@@ -116,7 +116,7 @@ const settingsElements = createElements(SETTINGS_ELEMENTS, highlightSettingsElem
 
 const SETTINGS_ELEMENT_MEMBERS: readonly IAiMember[] = settingsElements.members.map((member) =>
     member.name === "highlight"
-        ? { ...member, signature: "highlight(name: string, message?: string) -> { id, found, count, selector, highlighted?, error? }" }
+        ? { ...member, signature: "highlight(name: string, message?: string) -> { id, found, count, selector, highlighted?, reason?, error? }" }
         : member,
 );
 

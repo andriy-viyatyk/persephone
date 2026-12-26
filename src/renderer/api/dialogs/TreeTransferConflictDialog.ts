@@ -20,18 +20,15 @@ export class TreeTransferConflictDialogModel extends TDialogModel<TreeTransferCo
         this.signal = signal;
         this.cancelTransfer = cancelTransfer;
         signal.addEventListener("abort", this.abortHandler, { once: true });
+        this.own(() => signal.removeEventListener("abort", this.abortHandler));
     }
 
     setApplyToAll = (applyToAll: boolean) => this.state.update((state) => { state.applyToAll = applyToAll; });
-    choose = (action: TreeConflictAction) => {
-        this.signal.removeEventListener("abort", this.abortHandler);
-        return this.close({ action, applyToAll: this.state.get().applyToAll });
-    };
+    choose = (action: TreeConflictAction) => this.close({ action, applyToAll: this.state.get().applyToAll });
     cancel = () => {
         this.cancelTransfer();
         if (!this.signal.aborted) void this.close(undefined);
     };
-    disposeView = () => this.signal.removeEventListener("abort", this.abortHandler);
 }
 
 export function showTreeTransferConflictDialog(
@@ -42,5 +39,5 @@ export function showTreeTransferConflictDialog(
     const model = new TreeTransferConflictDialogModel(
         new TComponentState({ conflict, applyToAll: false }), signal, cancelTransfer,
     );
-    return showDialog({ viewId: treeTransferConflictDialogId, model }) as Promise<TreeTransferConflictChoice | undefined>;
+    return showDialog({ viewId: treeTransferConflictDialogId, model });
 }

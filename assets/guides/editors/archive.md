@@ -71,5 +71,11 @@ elements are `archive-refresh` and `archive-collapse-all`.
 
 ## Errors and limits
 
-Unsupported or corrupt archives may fail to list. The built-in editor does not write or edit archive
-contents; extract an entry, edit the extracted file, and rebuild it with an external archive tool.
+A damaged or unreadable archive shows an error instead of an empty tree.
+
+The archive tree does not edit the archive, but a text entry of a ZIP-based archive opened from it can be
+edited and saved back; other formats are read-only. Saving several entries of one archive at the same time,
+also from two windows or scripts, keeps all edits, and the archive is either fully saved or unchanged. A save
+is refused with a message, and the edit stays in the tab, when the archive is open in another program or
+read-only, has other hard links, is in a folder that does not allow new files, or holds file names that are
+not UTF-8. If an entry is removed, its tab is marked deleted.

@@ -1,7 +1,7 @@
 import { t } from "../../../../shared/i18n/t";
-import { externalExecutableSetting } from "../../../api/external-executable-settings";
-import { settings } from "../../../api/settings";
-import { settingRange } from "../../../api/settings-schema";
+import { externalExecutableSetting } from "../../../api/settings/external-executable-settings";
+import { settings } from "../../../api/settings/settings";
+import { settingRange } from "../../../api/settings/settings-schema";
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
 import { createExecutablePathField } from "../fields/ExecutablePathField";

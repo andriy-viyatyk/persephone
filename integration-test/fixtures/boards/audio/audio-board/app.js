@@ -9,6 +9,8 @@ function summarize(chunks) {
   const times = chunks.map((chunk) => chunk.timeMs);
   const sizes = chunks.map((chunk) => chunk.data.byteLength);
   const sampleRates = chunks.map((chunk) => chunk.sampleRate);
+  const channels = chunks.map((chunk) => chunk.channels ?? 1);
+  const exactTimeSteps = times.every((time, index) => index === 0 || Math.abs(time - times[index - 1] - sizes[index - 1] / (channels[index - 1] * sampleRates[index - 1] * 2) * 1000) < 0.01);
   let sumSquares = 0;
   let samples = 0;
   for (const chunk of chunks) {
@@ -23,6 +25,8 @@ function summarize(chunks) {
     count: chunks.length,
     sizes,
     sampleRates,
+    channels,
+    exactTimeSteps,
     epoch: epochs[0] ?? null,
     validEpoch: Number.isInteger(epochs[0]),
     oneEpoch: epochs.every((epoch) => epoch === epochs[0]),
@@ -68,6 +72,11 @@ function closeCapture(id) {
   const state = captures.get(id);
   captures.delete(id);
   state?.channel.close();
+}
+
+function captureState(id) {
+  const error = captures.get(id)?.error;
+  return error ? { code: error.code, message: error.message } : null;
 }
 
 async function invalidCapture(options) {
@@ -155,6 +164,7 @@ const model = {
       { name: "openCapture", kind: "method", summary: "Open and retain an audio capture channel." },
       { name: "readCapture", kind: "method", summary: "Read a bounded chunk summary without returning PCM." },
       { name: "closeCapture", kind: "method", summary: "Close one retained capture channel." },
+      { name: "captureState", kind: "method", summary: "Return the code and message a capture channel closed with, or null." },
       { name: "invalidCapture", kind: "method", summary: "Return the code from rejected capture options." },
       { name: "play", kind: "method", summary: "Play a generated buffer and return its ended status." },
       { name: "invalidPlayback", kind: "method", summary: "Return the code from invalid playback input." },
@@ -167,6 +177,7 @@ const model = {
   openCapture,
   readCapture,
   closeCapture,
+  captureState,
   invalidCapture,
   play,
   invalidPlayback,

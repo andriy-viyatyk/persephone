@@ -1,4 +1,4 @@
-import { settings } from "../api/settings";
+import { settings } from "../api/settings/settings";
 import { clearLibraryRequireCache, registerLibraryExtensions } from "./library-require";
 
 class ScriptLibrary {

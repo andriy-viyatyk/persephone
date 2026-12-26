@@ -1,20 +1,23 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { clipboard, ClipboardItem, nativeImage } from "electron";
+import { nativeImage } from "electron";
 import type { BoardCallRequest } from "../../../ipc/board-bridge/port-protocol";
 import type { OpenFileDialogParams, OpenFolderDialogParams, SaveFileDialogParams } from "../../../ipc/api-param-types";
-import { BoardGrantDeniedError } from "../../../shared/board/board-grant";
+import { BoardGrant, BoardGrantDeniedError } from "../../../shared/board/board-grant";
+import { isBoardDataImageLink } from "../../../shared/board/board-link-target";
 import { isValidBoardTreePath } from "../../../shared/board/board-tree-path";
 import { isBoardOpenTreeRequest, isBoardRefreshTreeRequest } from "../../../shared/board/board-tree-request";
-import { boardFileAccess } from "../../board-file-access";
-import { showOpenFileDialog, showOpenFolderDialog, showSaveFileDialog } from "../../native-dialogs";
+import { boardFileAccess } from "../../board/board-file-access";
+import { isPrivateCopySource } from "../../clipboard/private-copy";
+import { writeClipboardPng, writeClipboardText } from "../../clipboard/system-clipboard";
+import { showOpenFileDialog, showOpenFolderDialog, showSaveFileDialog } from "../../windows/native-dialogs";
 import { errMessage } from "../../../shared/utils";
 import { isPositiveIntegerTimeout, resolveBoardCallTimeout } from "../../../shared/ai-vision-timeout";
 import { boardThemeMethodOf } from "../../../shared/board/board-call-route";
-import { comparePathKey } from "../../utils";
+import { comparePathKey } from "../../core/utils";
 import { BoardRpcError, fileAccessError } from "./errors";
-import { ownerWindow, hostRequest } from "./context";
+import { ownerWindow, requireOwnerWindow, hostRequest } from "./context";
 import { toBytes } from "./file-bytes";
 import type { BoardBridgeConnection } from "../BoardBridgeConnection";
 import type { BoardJobRetention } from "../BoardJobRetention";
@@ -23,6 +26,14 @@ import { refreshBoardTrees } from "./refresh-tree";
 import { answerBoardGuidesCall, routeBoardCallPath } from "./main-owned-call";
 
 const MAX_TS_PROJECTS_PER_FRAME = 8;
+
+/** The native dialog contacts the computer of its start folder, so that is checked first. */
+async function assertDialogStart(entry: BoardBridgeConnection, params: unknown): Promise<void> {
+    const start = (params as { defaultPath?: unknown } | undefined)?.defaultPath;
+    if (typeof start === "string" && !await boardFileAccess.mayContact(entry.root, start, "location", entry.hostedFilePath)) {
+        throw new BoardRpcError("permission-denied", BoardGrant.deny("fileSystem").message);
+    }
+}
 
 export interface AppHandlerDependencies {
     retention: BoardJobRetention;
@@ -84,12 +95,14 @@ openRawLink: { handle: async (entry, href, rawOptions) => {
         }
         const trimmedHref = href.trim();
         const isAbsolutePath = path.isAbsolute(href);
-        const isPngDataUrl = /^data:image\/png;base64,/i.test(trimmedHref);
+        // The options are validated further down, so the editor is read defensively here.
+        const editorOption = (rawOptions as { editor?: unknown } | null | undefined)?.editor;
+        const isImageData = isBoardDataImageLink(trimmedHref, typeof editorOption === "string" ? editorOption : undefined);
         let parsedUrl: URL | undefined;
-        if (!isAbsolutePath && !isPngDataUrl) {
+        if (!isAbsolutePath && !isImageData) {
             try { parsedUrl = new URL(trimmedHref); } catch { /* Not a URL; reject below. */ }
         }
-        if (!isAbsolutePath && !isPngDataUrl && !parsedUrl) {
+        if (!isAbsolutePath && !isImageData && !parsedUrl) {
             throw new BoardRpcError(
                 "invalid-argument",
                 "openRawLink accepts only absolute paths or valid absolute URLs.",
@@ -130,10 +143,15 @@ openRawLink: { handle: async (entry, href, rawOptions) => {
             try { target = fileURLToPath(trimmedHref); }
             catch (error: unknown) { throw new BoardRpcError("invalid-argument", errMessage(error, "Invalid file URL.")); }
         }
+        // The renderer looks a path up with no permission check, so another computer is refused here.
+        if (!isImageData && !await boardFileAccess.mayContact(entry.root, target, "link", entry.hostedFilePath)) {
+            throw new BoardRpcError("permission-denied", BoardGrant.deny("fileSystem").message);
+        }
         ownerWindow(entry.hostWebContents)?.focus();
         await dependencies.hostRequest(entry, "openRawLink", {
             target, editor, revealLine, highlightText, reuseKey, inPlace, boardRoot: entry.root,
-            ...(inPlace ? { ownerId: entry.ownerId } : {}),
+            // Also names the calling page, whose "session only" flag the open inherits.
+            ownerId: entry.ownerId,
         });
         return undefined;
     } },
@@ -142,7 +160,9 @@ openTree: { handle: async (entry, rawRequest) => {
             throw new BoardRpcError("invalid-argument", "Invalid openTree request.");
         }
         ownerWindow(entry.hostWebContents)?.focus();
-        await dependencies.hostRequest(entry, "openTree", { ...rawRequest, boardRoot: entry.root });
+        await dependencies.hostRequest(entry, "openTree", {
+            ...rawRequest, boardRoot: entry.root, ownerId: entry.ownerId,
+        });
         return undefined;
     } },
 refreshTree: { handle: async (entry, rawRequest) => {
@@ -170,29 +190,32 @@ openBoard: { handle: async (entry, folder) => {
         return undefined;
     } },
 openFileDialog: { permission: "dialog", handle: async (entry, params) => {
-        const result = await showOpenFileDialog(ownerWindow(entry.hostWebContents), (params as OpenFileDialogParams) ?? {});
+        await assertDialogStart(entry, params);
+        const result = await showOpenFileDialog(requireOwnerWindow(entry.hostWebContents), (params as OpenFileDialogParams) ?? {});
         await boardFileAccess.recordPickedPaths(entry.root, result, false);
         return result;
     } },
 saveFileDialog: { permission: "dialog", handle: async (entry, params) => {
-        const result = await showSaveFileDialog(ownerWindow(entry.hostWebContents), (params as SaveFileDialogParams) ?? {});
+        await assertDialogStart(entry, params);
+        const result = await showSaveFileDialog(requireOwnerWindow(entry.hostWebContents), (params as SaveFileDialogParams) ?? {});
         await boardFileAccess.recordPickedPaths(entry.root, result, false);
         return result;
     } },
 openFolderDialog: { permission: "dialog", handle: async (entry, params) => {
-        const result = await showOpenFolderDialog(ownerWindow(entry.hostWebContents), (params as OpenFolderDialogParams) ?? {});
+        await assertDialogStart(entry, params);
+        const result = await showOpenFolderDialog(requireOwnerWindow(entry.hostWebContents), (params as OpenFolderDialogParams) ?? {});
         await boardFileAccess.recordPickedPaths(entry.root, result, true);
         return result;
     } },
-clipboardWriteImage: { handle: async (_entry, data) => {
+clipboardWriteImage: { handle: async (entry, data) => {
         const bytes = toBytes(data, "clipboard.writeImage");
         const image = nativeImage.createFromBuffer(Buffer.from(bytes));
         if (image.isEmpty()) throw new Error("clipboard.writeImage got bytes that are not a readable image.");
-        await clipboard.write([new ClipboardItem({ "image/png": new Blob([new Uint8Array(image.toPNG())], { type: "image/png" }) })]);
+        await writeClipboardPng(image.toPNG(), isPrivateCopySource(entry.hostWebContents));
     } },
-clipboardWriteText: { handle: async (_entry, text) => {
+clipboardWriteText: { handle: async (entry, text) => {
         if (typeof text !== "string") throw new Error("clipboard.writeText needs a string.");
-        await clipboard.writeText(text);
+        await writeClipboardText(text, isPrivateCopySource(entry.hostWebContents));
     } },
 registerTypeScriptProject: { handle: async (entry, requested) => {
         if (typeof requested !== "string" || !requested.trim()) throw new BoardRpcError("invalid-argument", "A project folder path is required.");

@@ -8,6 +8,7 @@ import { DotView } from "../../uikit/Dot/DotView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { PopoverView } from "../../uikit/Popover/PopoverView";
 import { BrowserSessionsPopoverContent, sessionSite } from "./BrowserSessionsPopoverView";
+import { nextElementId } from "../../uikit/shared/element-id";
 
 export interface PageTabSessionsButtonProps { page: PageModel }
 
@@ -34,6 +35,7 @@ export class PageTabSessionsButton extends VanillaView<PageTabSessionsButtonProp
                 this.togglePopover();
             },
         });
+        this.button.root.dataset.id = nextElementId("tab-sessions");
         this.dot = new DotView({ name: "tab-sessions-attention", color: "warning", size: "xs" });
     }
 

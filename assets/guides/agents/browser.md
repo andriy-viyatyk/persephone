@@ -67,7 +67,7 @@ All three hosts share these operations:
 
 | Member | Purpose |
 |---|---|
-| `snapshot` | Accessibility tree; accepts `root`, `interactive`, `maxNodes`, `maxChars`. |
+| `snapshot` | Accessibility tree; accepts `root`, `interactive`, `maxNodes`, `maxChars`, `values`. Field values are shown, password fields masked (a revealed one only when its autocomplete, name or id tells it); `values: false` leaves all values out. |
 | `click`, `hover` | Pointer actions; trusted CDP input by default. |
 | `type`, `select`, `check`, `uncheck`, `clear` | Edit fields and toggles. |
 | `pressKey`, `keyDown`, `keyUp` | Trusted keyboard input and held-key sequences. |
@@ -192,6 +192,10 @@ CORS, limits, cleanup, and target coverage.
 `window.screen` covers the complete visible app window, including the active page. It refuses to
 automate while that page is a user-owned incognito or Tor page, also from `script.execute`. Use `pages` to switch pages.
 
+A page opened out of a private page is session only (see [Pages](./pages.md#privacy)): refused when it
+comes from the user's private page, readable when it comes from yours. Dialogs, menus and notifications of the user's
+private page show you no content.
+
 ## Page models and WebMCP tools
 
 A regular browser page may expose its own model at `pages[id].editor.app`. WebMCP tools registered
@@ -228,6 +232,7 @@ limits remain even when `maxLength` is raised.
 
 | If you need to... | Read | Object-model path |
 |---|---|---|
-| Choose selectors, act on elements, read locator state and text, or wait for a page predicate | [Selectors, locator reads, and waits](./browser-automation.md) | `guides.agents["browser-automation"]` |
+| Choose selectors, act on elements, or read locator state and text | [Actions, selectors, and locator reads](./browser-automation.md) | `guides.agents["browser-automation"]` |
+| Wait for elements, navigation, responses or a page predicate, or handle dialogs | [Waits, navigation, and events](./browser-waits.md) | `guides.agents["browser-waits"]` |
 | Build a reusable page model | [Site extensions](./site-extensions.md) | `guides.agents["site-extensions"]` |
 | Write repeatable app-side web tests | [Web-app regression tests](./web-app-tests/index.md) | `guides.agents["web-app-tests"].index` |

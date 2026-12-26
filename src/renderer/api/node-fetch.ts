@@ -14,14 +14,18 @@
 
 import type { IFetchOptions } from "./types/app";
 import { TorChannel } from "../../ipc/tor-ipc";
-import { settings } from "./settings";
+import { settings } from "./settings/settings";
 import { agentFor, parseProxy, type ProxyRoute } from "./proxy-tunnel";
-import { assertBoardNetworkAllowed, pinnedLookup } from "../../shared/board-network-guard";
+import {
+    assertBoardNetworkAllowed, assertBoardProxyAllowed, pinnedLookup, type BoardNetworkAddress,
+} from "../../shared/board-network-guard";
 import type { BoardNetworkPolicy } from "../../shared/board/board-grant";
+import { isRedirectStatus, redirectHop, type RedirectHop } from "../../shared/http-redirect";
 
 const https = require("https") as typeof import("https");
 const http = require("http") as typeof import("http");
 const zlib = require("zlib") as typeof import("zlib");
+const { pipeline } = require("stream") as typeof import("stream");
 const dns = require("dns").promises as typeof import("dns/promises");
 const net = require("net") as typeof import("net");
 const { ipcRenderer } = require("electron") as typeof import("electron");
@@ -43,6 +47,18 @@ const insecureHttpsAgent = new https.Agent({
     timeout: 60000,
     rejectUnauthorized: false,
 });
+
+function createDecompressor(contentEncoding: string | undefined): NodeJS.ReadWriteStream | undefined {
+    if (contentEncoding === "gzip") return zlib.createGunzip();
+    if (contentEncoding === "deflate") return zlib.createInflate();
+    if (contentEncoding === "br") return zlib.createBrotliDecompress();
+    if (contentEncoding === "zstd") {
+        // createZstdDecompress was added in Node 23; not yet in @types/node.
+        const z = zlib as typeof zlib & { createZstdDecompress(): NodeJS.ReadWriteStream };
+        return z.createZstdDecompress();
+    }
+    return undefined;
+}
 
 export function nodeFetch(
     url: string,
@@ -70,8 +86,11 @@ export function nodeFetch(
     })();
 }
 
+/** Marks the Tor route: a proxy that the caller named is also SOCKS5 or HTTP. */
+type TorRoute = ProxyRoute & { viaTor: true };
+
 interface TorRouteLease {
-    route: ProxyRoute;
+    route: TorRoute;
     release(): void;
 }
 
@@ -93,7 +112,7 @@ async function acquireTorRoute(signal?: AbortSignal): Promise<TorRouteLease> {
     if (!signal) {
         const result = await acquire;
         if (result.success === false) throw new Error(result.error);
-        return { route: { kind: "socks5", host: "127.0.0.1", port: result.socksPort }, release };
+        return { route: torRoute(result.socksPort), release };
     }
     let abortListener: (() => void) | undefined;
     const aborted = new Promise<never>((_resolve, reject) => {
@@ -103,13 +122,17 @@ async function acquireTorRoute(signal?: AbortSignal): Promise<TorRouteLease> {
     try {
         const result = await Promise.race([acquire, aborted]);
         if (result.success === false) throw new Error(result.error);
-        return { route: { kind: "socks5", host: "127.0.0.1", port: result.socksPort }, release };
+        return { route: torRoute(result.socksPort), release };
     } catch (error: unknown) {
         void acquire.then((result) => { if (result.success) release(); }, () => {});
         throw error;
     } finally {
         if (abortListener) signal.removeEventListener("abort", abortListener);
     }
+}
+
+function torRoute(port: number): TorRoute {
+    return { kind: "socks5", host: "127.0.0.1", port, viaTor: true };
 }
 
 function releaseWithBody(response: Response, release: () => void, signal?: AbortSignal): Response {
@@ -156,10 +179,19 @@ function doFetch(
         const urlObj = new URL(url);
         const isHttps = urlObj.protocol === "https:";
 
-        const prepare = async (): Promise<{ addresses?: { address: string; family: number }[] }> => {
-            if (!boardPolicy) return {};
-            const addresses = await assertBoardNetworkAllowed(urlObj, boardPolicy, { lookup: dns.lookup, isIP: net.isIP });
-            return route ? {} : { addresses };
+        const prepare = async (): Promise<{ addresses?: BoardNetworkAddress[]; route?: ProxyRoute }> => {
+            if (!boardPolicy) return { route };
+            const dependencies = { lookup: dns.lookup, isIP: net.isIP };
+            let checked = route;
+            // Persephone's own Tor is not the board's choice. A named proxy is checked before anything else is asked.
+            if (route && !("viaTor" in route)) {
+                checked = { ...route, ...await assertBoardProxyAllowed(route.host, route.port, boardPolicy, dependencies) };
+            }
+            // A Tor exit cannot reach the local network; a proxy the board named can, so its names are checked here.
+            const addresses = await assertBoardNetworkAllowed(
+                urlObj, boardPolicy, dependencies, { resolveNames: !(route && "viaTor" in route) },
+            );
+            return { route: checked, ...(route ? {} : { addresses }) };
         };
 
         void prepare().then((pinned) => {
@@ -169,8 +201,8 @@ function doFetch(
             return;
         }
         const isPinnedBoardRequest = Boolean(boardPolicy && !route && pinned.addresses);
-        const agent = route
-            ? agentFor(route, isHttps, rejectUnauthorized)
+        const agent = pinned.route
+            ? agentFor(pinned.route, isHttps, rejectUnauthorized)
             : isPinnedBoardRequest
                 ? isHttps
                     ? new https.Agent({ keepAlive: false, rejectUnauthorized })
@@ -194,10 +226,7 @@ function doFetch(
         const lib = isHttps ? https : http;
         const req = lib.request(reqOptions, (res) => {
             // Handle redirects (301, 302, 303, 307, 308)
-            if (
-                res.statusCode &&
-                [301, 302, 303, 307, 308].includes(res.statusCode)
-            ) {
+            if (res.statusCode && isRedirectStatus(res.statusCode)) {
                 const location = res.headers.location;
 
                 if (!location) {
@@ -218,48 +247,25 @@ function doFetch(
                 res.resume();
                 res.on("end", () => {});
 
-                const redirectUrl = location.startsWith("http")
-                    ? location
-                    : new URL(location, url).toString();
-
-                // 303 always switches to GET; 301/302 switch POST to GET
-                const newMethod =
-                    res.statusCode === 303 ||
-                    (method === "POST" && [301, 302].includes(res.statusCode))
-                        ? "GET"
-                        : method;
-
-                const redirectHeaders = { ...headers };
-                const redirectUrlObj = new URL(redirectUrl);
-
-                // Update Host header for the new target
-                redirectHeaders["Host"] = redirectUrlObj.host;
-
-                // Update Sec-Fetch-Site if present
-                const isCrossOrigin = urlObj.origin !== redirectUrlObj.origin;
-                if (redirectHeaders["Sec-Fetch-Site"]) {
-                    redirectHeaders["Sec-Fetch-Site"] = isCrossOrigin
-                        ? "cross-site"
-                        : "same-origin";
-                }
-
-                // Strip body-related headers on method change to GET
-                if (newMethod === "GET") {
-                    delete redirectHeaders["Content-Length"];
-                    delete redirectHeaders["Content-Type"];
-                    delete redirectHeaders["Origin"];
+                let hop: RedirectHop;
+                try {
+                    hop = redirectHop({ url, method, headers }, res.statusCode, location);
+                } catch (error: unknown) {
+                    res.destroy();
+                    reject(error);
+                    return;
                 }
 
                 // Cancel the original body stream if switching to GET
-                if (body && typeof body !== "string" && newMethod === "GET") {
+                if (hop.dropBody && body && typeof body !== "string") {
                     body.cancel().catch(() => {});
                 }
 
                 doFetch(
-                    redirectUrl,
-                    newMethod,
-                    redirectHeaders,
-                    newMethod === "GET" ? null : body,
+                    hop.url,
+                    hop.method,
+                    hop.headers,
+                    hop.dropBody ? null : body,
                     timeout,
                     maxRedirects - 1,
                     rejectUnauthorized,
@@ -277,30 +283,21 @@ function doFetch(
                 responseHeaders.set(k, Array.isArray(v) ? v.join(", ") : v || "");
             }
 
+            // Some status codes have no body
+            const hasBody = method !== "HEAD" &&
+                res.statusCode &&
+                res.statusCode !== 101 &&
+                res.statusCode !== 103 &&
+                res.statusCode !== 204 &&
+                res.statusCode !== 205 &&
+                res.statusCode !== 304;
+
             // Decompression
-            const contentEncoding = res.headers["content-encoding"];
+            const decompressor = hasBody ? createDecompressor(res.headers["content-encoding"]) : undefined;
             let responseStream = res as NodeJS.ReadableStream;
-
-            if (contentEncoding === "gzip") {
-                responseStream = res.pipe(zlib.createGunzip());
-            } else if (contentEncoding === "deflate") {
-                responseStream = res.pipe(zlib.createInflate());
-            } else if (contentEncoding === "br") {
-                responseStream = res.pipe(zlib.createBrotliDecompress());
-            } else if (contentEncoding === "zstd") {
-                // createZstdDecompress was added in Node 23; not yet in @types/node.
-                const z = zlib as typeof zlib & { createZstdDecompress(): NodeJS.ReadWriteStream };
-                responseStream = res.pipe(z.createZstdDecompress());
-            }
-
-            // The response/readable stream owns these callbacks until it ends or is
-            // cancelled; they are request-lifetime resources, not view/model resources.
-            if (responseStream !== res) {
-                responseStream.on("error", (err) => {
-                    console.error("nodeFetch decompression error:", err);
-                    res.destroy();
-                });
-            }
+            // pipeline, not pipe: a source that is cut off must fail the decompressed stream. It also destroys
+            // the response when decompression fails. The body's "error" listener reports the error.
+            if (decompressor) responseStream = pipeline(res, decompressor, () => {});
 
             // Remove content-encoding since we've decompressed
             responseHeaders.delete("content-encoding");
@@ -353,7 +350,6 @@ function doFetch(
                         (responseStream as NodeJS.ReadableStream & { destroy?(): void }).destroy?.();
                     }
                     res.destroy();
-                    responseStream.removeAllListeners();
                 },
             });
             signal?.addEventListener("abort", () => {
@@ -372,15 +368,6 @@ function doFetch(
                     }
                 }
             }, { once: true });
-
-            // Some status codes have no body
-            const hasBody = method !== "HEAD" &&
-                res.statusCode &&
-                res.statusCode !== 101 &&
-                res.statusCode !== 103 &&
-                res.statusCode !== 204 &&
-                res.statusCode !== 205 &&
-                res.statusCode !== 304;
 
             resolve(
                 new Response(hasBody ? readableStream : null, {

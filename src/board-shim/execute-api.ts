@@ -6,7 +6,6 @@ import type { MainPortChannel } from "./main-port-channel";
 
 export function createExecuteApi(deps: { mainPort: MainPortChannel }) {
     const { mainPort } = deps;
-    let idCounter = 0;
     const runnerHandlers = new Map<string, (channel: RunnerInboundChannel, msg: RunnerInboundMsg) => void>();
     mainPort.on(RunnerChannel.stdout, (payload) => runnerHandlers.get(payload.jobId)?.(RunnerChannel.stdout, payload));
     mainPort.on(RunnerChannel.stderr, (payload) => runnerHandlers.get(payload.jobId)?.(RunnerChannel.stderr, payload));
@@ -14,7 +13,7 @@ export function createExecuteApi(deps: { mainPort: MainPortChannel }) {
     mainPort.on(RunnerChannel.error, (payload) => runnerHandlers.get(payload.jobId)?.(RunnerChannel.error, payload));
 
     function createHandle(command: string, options?: IExecuteOptions, extra?: { node?: boolean; args?: string[] }): IExecuteHandle {
-        const jobId = `b_${++idCounter}_${Date.now()}`;
+        const jobId = `b_${crypto.randomUUID()}`;
         return createExecuteHandle({
             jobId,
             label: "persephone.execute",

@@ -1,9 +1,8 @@
 import { app } from "../../api/app";
 import { fs } from "../../api/fs";
-import { ui } from "../../api/ui";
 import { boardRegistry } from "../../api/boards/board-registry";
 import { boardLifecycle } from "../../api/boards/board-lifecycle";
-import { toolsTrust } from "../../api/tools/tools-trust";
+import { removeToolsetFromTools } from "../../api/catalog/toolset-removal";
 import { registeredTools } from "../../api/tools/registered-tools";
 import { createLinkData } from "../../../shared/link-data";
 import { encodePersephoneBoardLink } from "../../content/persephone-board-link";
@@ -466,13 +465,8 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
             id: "remove-from-tools",
             label: t("explorer.removeFromTools"),
             icon: createIconElement("remove", { width: 14, height: 14 }),
-            onClick: () => { void this.removeToolset(root); },
+            onClick: () => { void removeToolsetFromTools(root); },
         }];
-    }
-
-    private async removeToolset(root: string): Promise<void> {
-        await toolsTrust.untrust(root);
-        ui.notify(t("shell.removedFromTools"), "info");
     }
 
     private async deleteBoard(root: string): Promise<void> {
@@ -481,7 +475,7 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
         const confirmed = await showConfirmationDialog({
             title: onDisk ? t("api.deleteBoardTitle") : t("explorer.removeMissingBoardTitle"),
             message: onDisk
-                ? t("api.deleteBoardConfirmation", { name })
+                ? t("api.deleteBoardConfirmation", { name, path: root })
                 : t("explorer.removeMissingBoardConfirmation", { name }),
             buttons: [dialogButton(onDisk ? DialogButton.delete : DialogButton.remove), dialogButton(DialogButton.cancel)],
         });

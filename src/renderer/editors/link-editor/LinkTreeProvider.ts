@@ -6,6 +6,8 @@ import type {
     ITreeTagInfo,
     ICategorySegment,
 } from "../../api/types/io.tree";
+import type { TreeLinkCapability } from "../../content/tree-providers/tree-provider-capabilities";
+import { isInCategory, linkAsItem } from "./link-collection";
 import { encodeCategoryLink, relativeCategorySegments } from "../../content/tree-providers/tree-provider-link";
 import { getHostname } from "../../components/icons/favicon-cache";
 import { fpBasename } from "../../core/utils/file-path";
@@ -25,12 +27,28 @@ export class LinkTreeProvider implements ITreeProvider {
     readonly hasHostnames = true;
     readonly pinnable = true;
 
+    /** The items are links, not files: two can share an href, so these take the item. */
+    readonly links: TreeLinkCapability = {
+        deleteLink: async (item) => {
+            if (item.id !== undefined) await this.source.deleteLink(item.id, true);
+        },
+        moveLinks: async (items, category) => {
+            for (const item of items) {
+                if (item.id !== undefined) this.source.moveLinkToCategory(item.id, category);
+            }
+        },
+    };
+
     constructor(
         private readonly source: ILinkSource,
         sourceUrl: string,
     ) {
         this.sourceUrl = sourceUrl;
         this.displayName = sourceUrl ? fpBasename(sourceUrl) : untranslated("Links");
+    }
+
+    get dragSourceId(): string {
+        return this.source.dragSourceId;
     }
 
     // =========================================================================
@@ -50,7 +68,7 @@ export class LinkTreeProvider implements ITreeProvider {
             if (cat === categoryPath) {
                 // Direct child — leaf link item
                 items.push(this.linkToItem(link));
-            } else if (cat.startsWith(prefix)) {
+            } else if (isInCategory(cat, categoryPath)) {
                 // Sub-category — extract direct child name
                 const rest = cat.slice(prefix.length);
                 const childName = rest.split("/")[0];
@@ -93,7 +111,7 @@ export class LinkTreeProvider implements ITreeProvider {
         }
         const link = data.links.find(l => l.href === path);
         if (link) {
-            return { exists: true, isDirectory: !!link.isDirectory };
+            return { exists: true, isDirectory: false };
         }
         return { exists: false, isDirectory: false };
     }
@@ -139,12 +157,14 @@ export class LinkTreeProvider implements ITreeProvider {
     async updateItem(href: string, changes: Partial<ILink>): Promise<ILink> {
         const link = this.source.state.get().data.links.find(l => l.href === href);
         if (!link) throw new Error(`Link not found: ${href}`);
+        const { title, href: nextHref, category, tags } = changes;
         this.source.updateLink(link.id, {
-            title: changes.title,
-            href: changes.href,
-            category: changes.category,
-            tags: changes.tags,
-            imgSrc: changes.imgSrc,
+            title,
+            href: nextHref,
+            category,
+            tags,
+            // A key that is present clears the field, so pass imgSrc only when the caller did.
+            ...("imgSrc" in changes ? { imgSrc: changes.imgSrc } : {}),
         });
         const updated = this.source.getLinkById(link.id);
         return this.linkToItem(updated);
@@ -204,8 +224,7 @@ export class LinkTreeProvider implements ITreeProvider {
      * target category rather than duplicated.
      */
     async importLinks(items: ILink[], targetCategory: string): Promise<void> {
-        const links = items.map(i => ({ ...i, category: targetCategory }));
-        await this.source.importLinks(links, { moveExistingToCategory: targetCategory });
+        await this.source.importLinks(items, { moveExistingToCategory: targetCategory });
     }
 
     /**
@@ -215,8 +234,7 @@ export class LinkTreeProvider implements ITreeProvider {
      * Example: renameCategoryPath("A/B", "C") → "A/B"→"C/B", "A/B/D"→"C/B/D"
      */
     async renameCategoryPath(sourcePath: string, targetCategory: string): Promise<void> {
-        const changed = this.source.collection.moveCategory(sourcePath, targetCategory);
-        if (changed) this.source.publish();
+        await this.source.moveCategory(sourcePath, targetCategory);
     }
 
     // =========================================================================
@@ -297,11 +315,11 @@ export class LinkTreeProvider implements ITreeProvider {
 
     private linkToItem(link: LinkItem): ILink {
         return {
-            ...link,
+            ...linkAsItem(link),
             title: link.title || link.href,
             category: link.category || "",
             tags: link.tags || [],
-            isDirectory: !!link.isDirectory,
+            isDirectory: false,
         };
     }
 }

@@ -1,7 +1,15 @@
-import { promises as nodeFs } from "node:fs";
+import { cpSync, promises as nodeFs, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import JSZip from "jszip";
 import { test } from "../../../lib/context.mjs";
-import { closePages, openExplorerFixture } from "../../helpers/sidebar-helpers.mjs";
+import {
+    closePages,
+    elementShown,
+    elementText,
+    explorerRowRef,
+    explorerTreeRows,
+    openExplorerFixture,
+    selectedExplorerRows,
+} from "../../helpers/sidebar-helpers.mjs";
 import { shellPagePath } from "../../helpers/shell-helpers.mjs";
 
 export default [
@@ -51,6 +59,123 @@ export default [
             ctx.expect(await ctx.app.fs.exists(renamedPath)).toBe(true);
         } finally {
             await closePages(ctx, [fixture.pageId]);
+        }
+    }),
+
+    test("a missing Explorer root shows an error and recovers", async (ctx) => {
+        const folder = "us-2471/missing-root";
+        const root = ctx.fixture(folder);
+        const away = `${root}-away`;
+        let pageId;
+        const waitForError = async () => {
+            await ctx.waitFor(() => elementShown(ctx, '[data-name="tree-provider-error"]'), Boolean,
+                { timeout: 15000, message: "the tree shows the error panel" });
+            ctx.expect(await elementText(ctx, '[data-name="tree-provider-error"]')).toContain("ENOENT");
+        };
+        const waitForRow = (name) => ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes(name),
+            { timeout: 15000, message: `the tree shows ${name}` });
+        // Windows reports no event when a watched root is renamed, only when it is deleted: keep a copy
+        // aside, delete the root, and put the copy back with one rename.
+        const takeRootAway = () => {
+            cpSync(root, away, { recursive: true });
+            rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+        };
+        try {
+            rmSync(away, { recursive: true, force: true });
+            const fixture = await openExplorerFixture(ctx, folder, {
+                "sub/inner.txt": "Inner.\n",
+                "top.txt": "Top.\n",
+            });
+            pageId = fixture.pageId;
+            await fixture.pageRoot.panels.explorer.expand(ctx.fixture(`${folder}/sub`));
+            await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, "inner.txt") });
+            await ctx.waitFor(() => selectedExplorerRows(ctx), (rows) => rows.join() === "inner.txt");
+
+            takeRootAway();
+            await waitForError();
+
+            renameSync(away, root);
+            await waitForRow("inner.txt");
+            await ctx.waitFor(() => selectedExplorerRows(ctx), (rows) => rows.join() === "inner.txt");
+
+            takeRootAway();
+            await waitForError();
+            await ctx.restartApp();
+            await waitForError();
+
+            renameSync(away, root);
+            await ctx.app.window.screen.click('[data-name="tree-provider-retry"]');
+            await waitForRow("inner.txt");
+
+            writeFileSync(ctx.fixture(`${folder}/later.txt`), "Later.\n");
+            await waitForRow("later.txt");
+        } finally {
+            await closePages(ctx, [pageId]);
+            rmSync(away, { recursive: true, force: true });
+            rmSync(root, { recursive: true, force: true });
+        }
+    }, { requires: ["launch"] }),
+
+    test("a file that became a folder is shown as a folder", async (ctx) => {
+        const folder = "us-2471/type-change";
+        const swap = ctx.fixture(`${folder}/watched/swap`);
+        let pageId;
+        try {
+            const fixture = await openExplorerFixture(ctx, folder, {
+                "watched/swap": "A file first.\n",
+                "watched/keep.txt": "Keep.\n",
+            });
+            pageId = fixture.pageId;
+            const explorer = fixture.pageRoot.panels.explorer;
+            await explorer.expand(ctx.fixture(`${folder}/watched`));
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("swap"));
+
+            // One synchronous block: the next relist sees only the final state.
+            rmSync(swap);
+            mkdirSync(swap);
+            writeFileSync(ctx.fixture(`${folder}/watched/added.txt`), "Added.\n");
+
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("added.txt"),
+                { timeout: 15000, message: "the watched folder lists added.txt" });
+            writeFileSync(ctx.fixture(`${folder}/watched/swap/child.txt`), "Child.\n");
+            await explorer.expand(swap);
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("child.txt"),
+                { message: "swap is a folder row and opens" });
+            ctx.expect(await elementShown(ctx, '[data-name="tree-provider-folder-retry"]')).toBe(false);
+        } finally {
+            await closePages(ctx, [pageId]);
+            rmSync(ctx.fixture(folder), { recursive: true, force: true });
+        }
+    }),
+
+    test("an .asar file created and deleted in an open folder shows in the Explorer", async (ctx) => {
+        const folder = "us-2508/asar-watch";
+        const archive = ctx.fixture(`${folder}/watched/made.asar`);
+        let pageId;
+        // The test process may run on Electron, whose patched fs refuses an `.asar` file that is not an archive.
+        const removeArchive = () => {
+            const noAsar = process.noAsar;
+            process.noAsar = true;
+            try { rmSync(archive, { force: true }); } finally { process.noAsar = noAsar; }
+        };
+        try {
+            removeArchive();
+            const fixture = await openExplorerFixture(ctx, folder, { "watched/keep.txt": "Keep.\n" });
+            pageId = fixture.pageId;
+            await fixture.pageRoot.panels.explorer.expand(ctx.fixture(`${folder}/watched`));
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("keep.txt"));
+
+            // Plain text under the archive extension, and no other file: nothing else makes the tree relist.
+            writeFileSync(archive, "Not an archive.\n");
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("made.asar"),
+                { timeout: 15000, message: "the tree shows the new .asar file" });
+            removeArchive();
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => !rows.includes("made.asar"),
+                { timeout: 15000, message: "the deleted .asar file leaves the tree" });
+        } finally {
+            await closePages(ctx, [pageId]);
+            removeArchive();
+            rmSync(ctx.fixture(folder), { recursive: true, force: true });
         }
     }),
 

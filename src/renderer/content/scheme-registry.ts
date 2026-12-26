@@ -3,11 +3,12 @@ import { BoardRoot } from "../../shared/board/board-root";
 import { OwnershipRegistry } from "../../shared/ownership-registry";
 import type { IContentPipe, IPipeDescriptor } from "../api/types/io.pipe";
 import {
-    createPipeFromDescriptor,
     type RegistrationOptions,
     type RegistrationResult,
 } from "./registry";
+import { createPipeFromDescriptor } from "./ContentPipe";
 import { handoff } from "./link-handoff";
+import type { SourceLinkData } from "./link-utils";
 
 export type SchemePhase = "open" | "source-path";
 
@@ -201,13 +202,16 @@ export async function dispatchRegisteredSchemeResolve(
 }
 
 /** Resolve a registered source path without entering the page-opening event pipeline. */
-export async function resolveRegisteredSourcePath(path: string): Promise<IContentPipe | undefined> {
+export async function resolveRegisteredSourcePath(
+    path: string,
+    seed: Pick<SourceLinkData, "sessionHandle" | "boardNetworkPolicy"> = {},
+): Promise<IContentPipe | undefined> {
     const registration = schemeOwnership.get(schemeOf(path) ?? "")?.value;
     if (!registration) return undefined;
     const hooks = registration.hooks;
 
     const canonicalPath = canonicalizeScheme(path);
-    const data: ILinkData = { href: canonicalPath, handled: false };
+    const data: SourceLinkData = { ...seed, href: canonicalPath, handled: false };
     let resolved = false;
     const resolveContext = createHookContext("source-path", data, async () => false);
     const parseContext = createHookContext("source-path", data, async () => {

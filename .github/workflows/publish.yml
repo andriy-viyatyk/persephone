@@ -18,15 +18,15 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Build Rust launcher
-        run: cargo build --release
+        run: cargo build --release --locked
         working-directory: launcher
 
       - name: Build Rust snip tool
-        run: cargo build --release
+        run: cargo build --release --locked
         working-directory: snip-tool
 
       - name: Build Mneme service
-        run: cargo build --release
+        run: cargo build --release --locked
         working-directory: mneme
 
       - name: Setup Node.js
@@ -106,8 +106,8 @@ jobs:
       - name: Build Linux helpers
         run: |
           set -euo pipefail
-          cargo build --release --manifest-path mneme/Cargo.toml
-          cargo build --release --manifest-path snip-tool/Cargo.toml
+          cargo build --release --locked --manifest-path mneme/Cargo.toml
+          cargo build --release --locked --manifest-path snip-tool/Cargo.toml
           test -f mneme/target/release/mneme
           test -f snip-tool/target/release/persephone-snip
         shell: bash

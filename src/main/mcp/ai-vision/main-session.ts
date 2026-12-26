@@ -1,5 +1,5 @@
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
-import type { DesktopAwarenessService } from "../../desktop-awareness";
+import type { DesktopAwarenessService } from "../../windows/desktop-awareness";
 
 const SESSION_MEMBERS: readonly IAiMember[] = [
     { name: "locked", kind: "property", summary: "Whether the current desktop session is locked." },

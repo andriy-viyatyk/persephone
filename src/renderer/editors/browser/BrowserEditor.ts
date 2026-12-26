@@ -1,6 +1,10 @@
 import { EditorId } from "../../../shared/editor-ids";
 import { PAGE_ZOOM_DEFAULT, isValidPageZoom } from "../../../shared/browser-zoom";
 import { getPartitionString } from "../../../shared/browser-partition";
+import { downloads, unsavedDownloads } from "../../api/downloads";
+import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";
+import { DialogButton } from "../../api/dialogs/dialog-buttons";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 import { englishMessage, t } from "../../../shared/i18n/t";
 import { TComponentState } from "../../core/state/state";
 import {
@@ -13,11 +17,11 @@ import { Subscription, globalKeyDown } from "../../core/state/events";
 import { pages } from "../../api/pages";
 import { IncognitoIcon, TorIcon } from "../../theme/language-icons";
 import { GlobeIcon } from "../../theme/icons";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { errMessage } from "../../../shared/utils";
 import { BrowserWebviewModel } from "./BrowserWebviewModel";
-import { BrowserTranslationController } from "./BrowserTranslationController";
-import { BrowserSiteExtensionController } from "./BrowserSiteExtensionController";
+import { BrowserTranslationController } from "./translation/BrowserTranslationController";
+import { BrowserSiteExtensionController } from "./site-extensions/BrowserSiteExtensionController";
 import { BrowserUrlBarModel } from "./BrowserUrlBarModel";
 import { BrowserBookmarksModel } from "./BrowserBookmarksModel";
 import { resolveBrowserProfile } from "./browser-profile";
@@ -38,13 +42,15 @@ import {
 } from "./browser-state";
 import { BrowserNavigationModel } from "./BrowserNavigationModel";
 import { isPrivateBrowserSession } from "./agent-access";
-import { BrowserPageRemote } from "./BrowserPageRemote";
+import { privateSessionPrivacy } from "../../../shared/browser-agent-access";
+import { mergeSourceSession, type SourceSession } from "../../../shared/source-session";
+import { BrowserPageRemote } from "./page-model/BrowserPageRemote";
 import { BrowserFindModel } from "./BrowserFindModel";
 import { BrowserPromptsModel } from "./BrowserPromptsModel";
 import { BrowserShortcutTable } from "./BrowserShortcutTable";
-import { BrowserClipboardRecorder } from "./BrowserClipboardRecorder";
-import { BrowserPageClock } from "./BrowserPageClock";
-import { BrowserTestRun } from "./BrowserTestRun";
+import { BrowserClipboardRecorder } from "./test-run/BrowserClipboardRecorder";
+import { BrowserPageClock } from "./test-run/BrowserPageClock";
+import { BrowserTestRun } from "./test-run/BrowserTestRun";
 import { BrowserGuestChannel } from "./BrowserGuestChannel";
 import { BrowserAgentGate } from "./BrowserAgentGate";
 import { BrowserPopupModel } from "./BrowserPopupModel";
@@ -52,7 +58,7 @@ import { BrowserSitePermissionsModel } from "./BrowserSitePermissionsModel";
 import { BrowserPageLinkOpener } from "./BrowserPageLinkOpener";
 import { fs as appFs } from "../../api/fs";
 import type { IAudibleEditor } from "../base/audible-editor";
-import { BrowserTestPowerAdoption } from "./BrowserTestPowerAdoption";
+import { BrowserTestPowerAdoption } from "./test-run/BrowserTestPowerAdoption";
 import { isWindows } from "../../../shared/platform";
 
 export interface BrowserNewOptions { profileName?: string; incognito?: boolean; tor?: boolean; url?: string; openedByAgent?: boolean; }
@@ -81,8 +87,10 @@ export class BrowserEditor extends EditorModel<
             editor.configureMode(options); editor.navigation.applyRememberedSearchEngine();
             if (options.url && !options.tor) editor.navigation.navigate(options.url);
             await editor.restore({ retryTorOnFailure: true });
-            const networkError = editor.state.get().networkError;
-            if (networkError) throw new Error(t("browser.browserProxyOpenFailed", { error: networkError }));
+            const { route } = editor.state.get();
+            if (route.status === "failed") {
+                throw new Error(route.reason ? route.error : t("browser.browserProxyOpenFailed", { error: route.error }));
+            }
             return { editor };
         } catch (error) {
             await editor.dispose(); return { refused: errMessage(error) };
@@ -100,11 +108,23 @@ export class BrowserEditor extends EditorModel<
         });
     }
 
-    matches(options: Pick<BrowserNewOptions, "incognito" | "profileName" | "openedByAgent">): boolean {
+    matches(options: Pick<BrowserNewOptions, "incognito" | "profileName" | "openedByAgent" | "tor">): boolean {
         const state = this.state.get();
+        // A Tor page takes links of its own owner, and only while it is connected.
+        if (options.tor) {
+            return !!state.isTor && state.torStatus === "connected" && !!state.openedByAgent === !!options.openedByAgent;
+        }
         return options.incognito
-            ? !!state.isIncognito && (!options.openedByAgent || state.openedByAgent)
+            // An Incognito page takes links of its own owner only.
+            ? !!state.isIncognito && !!state.openedByAgent === !!options.openedByAgent
             : !isPrivateBrowserSession(state) && (options.profileName === undefined || (state.profileName ?? "") === options.profileName);
+    }
+
+    /** What content taken out of this page carries: its privacy and its route, as they are now. */
+    get sourceSession(): SourceSession | undefined {
+        const privacy = privateSessionPrivacy(this.state.get());
+        const route = this.network.sourceRoute;
+        return mergeSourceSession(privacy ? { privacy } : undefined, route ? { route } : undefined);
     }
 
     readonly editorId = EditorId.browserView;
@@ -145,6 +165,11 @@ export class BrowserEditor extends EditorModel<
     readonly pageClipboard: BrowserClipboardRecorder;
     /** "This inner tab is being released" (tab closed, or the editor is disposing). Runs before the tab leaves `state.tabs` and before its guest goes. Subscribers run in constructor order; see the ordering note in the constructor. Handlers must not assume the tab is the last one. */
     readonly tabReleased = new Subscription<string>();
+    /** The document of an inner tab is gone: a new one committed, an error page replaced it, or the page crashed.
+     *  Sent only by `BrowserWebviewModel`. A navigation that only starts keeps the document. */
+    readonly documentLeft = new Subscription<string>();
+    /** Another inner tab is shown; carries the id of the tab that was left. */
+    readonly activeTabLeft = new Subscription<string>();
     private readonly shortcuts: BrowserShortcutTable;
     private keyDownSub: () => void;
     private readonly incognitoId = crypto.randomUUID();
@@ -157,6 +182,7 @@ export class BrowserEditor extends EditorModel<
         // Tab release order (subscribers run in the order constructed below). Two rules only:
         //  A. automation input release (BrowserPopupModel) runs before the guest goes (it sits before every guest-touching subscriber);
         //  B. siteExtensions is constructed before pageRemote, so extensions cancel before the page model clears.
+        //     The same order holds for `documentLeft`.
         // Everything else is independent. A new per-tab collaborator subscribes in its own constructor.
         this.guest = new BrowserGuestChannel(() => this.id);
         this.agentGate = new BrowserAgentGate(this);
@@ -183,11 +209,11 @@ export class BrowserEditor extends EditorModel<
             goHome: () => this.navigation.goHome(),
             isFocused: () => pages.query.focusedPage === this.page,
         });
-        let activeActionTab = state.get().activeTabId;
+        let shownTab = state.get().activeTabId;
         this.own(state.subscribe(() => {
-            const next = state.get().activeTabId;
-            if (next !== activeActionTab) this.siteExtensions.onActiveTabChanged(activeActionTab);
-            activeActionTab = next;
+            const left = shownTab;
+            shownTab = state.get().activeTabId;
+            if (shownTab !== left) this.activeTabLeft.send(left);
         }));
         this.siteExtensions = new BrowserSiteExtensionController(this);
         this.translation = new BrowserTranslationController(this);
@@ -201,10 +227,32 @@ export class BrowserEditor extends EditorModel<
         this.pageClock = new BrowserPageClock(this);
         this.pageClipboard = new BrowserClipboardRecorder(this);
         this.own(() => this.tabReleased.dispose());
+        this.own(() => this.documentLeft.dispose());
+        this.own(() => this.activeTabLeft.dispose());
         this.own(() => this.testRun.dispose());
         this.webview.init();
         this.keyDownSub = globalKeyDown.subscribe((event) => this.handleBrowserShortcut(event, "global"));
         this.own(this.keyDownSub);
+    }
+
+    /** Downloads this page would lose with its session; only private entries carry an owner. */
+    private get unsavedDownloadCount(): number {
+        return unsavedDownloads(downloads.state.get().downloads, this.id).length;
+    }
+
+    override get unsavedSessionData(): boolean { return this.unsavedDownloadCount > 0; }
+
+    override needsReleaseConfirmation(): boolean { return this.unsavedSessionData; }
+
+    override confirmRelease(): Promise<boolean> { return this.confirmSessionLoss(); }
+
+    override async confirmSessionLoss(): Promise<boolean> {
+        const count = this.unsavedDownloadCount;
+        if (!count) return true;
+        return await showConfirmationDialog({
+            title: t("browser.downloadsTitle"),
+            message: t("browser.downloadsLoseQuestion", { count }),
+        }, editorRaiser(this)) === DialogButton.yes; // default buttons Yes / Cancel, focus on Cancel
     }
 
     /** Electron session partition string, derived from profile state. */
@@ -217,7 +265,7 @@ export class BrowserEditor extends EditorModel<
     /** Put the profile session on its configured route before the first navigation. */
     armProfileNetwork = async (): Promise<void> => this.network.armProxy();
     showNetworkInfoDialog = async (): Promise<void> => this.network.showInfoDialog();
-    retryProfileNetwork = async (): Promise<void> => { try { await this.network.armProxy(); } catch { /* `networkError` carries the error-panel reason. */ } };
+    retryProfileNetwork = async (): Promise<void> => { try { await this.network.armProxy(); } catch { /* `route` carries the error-panel reason. */ } };
     releaseTab = (internalTabId: string): void => this.tabReleased.send(internalTabId);
 
     async dispose(): Promise<void> {
@@ -234,10 +282,11 @@ export class BrowserEditor extends EditorModel<
         this.network.dispose();
         await super.dispose();
 
-        // Clear this profile's page caches (HTTP, code, shader, shared dictionaries)
+        // Clear this profile's HTTP, code, shader and shared-dictionary caches
         // to free disk space; site data stays.
         // Skip incognito/tor: no persist: prefix means no disk storage.
-        if (!isPrivateBrowserSession(s)) {
+        // Skip a moved page: its target page is using the profile.
+        if (!isPrivateBrowserSession(s) && !this.movedOut) {
             this.guest.clearCache(this.partition);
         }
     }
@@ -260,7 +309,7 @@ export class BrowserEditor extends EditorModel<
             try {
                 await this.armProfileNetwork();
             } catch {
-                // Recorded in `networkError` by the sub-model.
+                // Recorded in `route` by the sub-model.
             }
         }
 
@@ -323,7 +372,7 @@ export class BrowserEditor extends EditorModel<
                 // Re-assign fresh IDs to restored tabs
                 s.tabs = data.tabs.map((t) => ({
                     ...t,
-                    loading: false, audible: false, canGoBack: false, canGoForward: false,
+                    loading: false, audible: false, canGoBack: false, canGoForward: false, crashed: false,
                     id: createInternalTabId(),
                     groupId: t.groupId || createTabGroupId(),
                     zoomPercent: isValidPageZoom(t.zoomPercent) ? t.zoomPercent : PAGE_ZOOM_DEFAULT,
@@ -338,10 +387,13 @@ export class BrowserEditor extends EditorModel<
                 if (data.url && s.tabs[0]) s.tabs[0].url = data.url;
                 if (data.pageTitle && s.tabs[0]) s.tabs[0].pageTitle = data.pageTitle;
             }
+            // Never persisted or copied: the new partition has no route until its model sets one.
+            s.route = { status: "arming" };
             s._anyTabAudible = false;
             if (!data.tabs?.length && s.tabs.length) {
                 s.tabs[0].loading = false;
                 s.tabs[0].audible = false;
+                s.tabs[0].crashed = false;
                 s.tabs[0].canGoBack = false;
                 s.tabs[0].canGoForward = false;
             }
@@ -400,6 +452,7 @@ export class BrowserEditor extends EditorModel<
                 s._anyTabAudible = s.tabs.some((t) => t.audible);
             }
             if (updates.muted !== undefined) tab.muted = updates.muted;
+            if (updates.crashed !== undefined) tab.crashed = updates.crashed;
 
             if (internalTabId === s.activeTabId && updates.pageTitle !== undefined)
                 s.title = browserPageTitle(s, tab.pageTitle);

@@ -1,61 +1,75 @@
 import { compareVersions } from "../../shared/version-utils";
-import { catalogErrorCodeOf, redactCatalogErrorDetail } from "../../shared/board/catalog-error";
+import { catalogErrorCodeOf, redactCatalogErrorDetail } from "../../shared/catalog/catalog-error";
 import { annotateCatalogDuplicates } from "../../shared/catalog/catalog-result";
 import type { OnDemandCatalogEntry, OnDemandCatalogKind, OnDemandCatalogRelease, OnDemandCatalogSourceResult } from "../../shared/catalog/catalog-result";
-import { siteExtensionCatalogKind, toolsetCatalogKind } from "../../shared/catalog/catalog-kinds";
+import { CATALOG_SOURCE_UNAVAILABLE } from "../../shared/catalog/catalog-install";
+import { onDemandCatalogKinds } from "../../shared/catalog/catalog-kinds";
+import { isCoded } from "../../shared/coded-error";
+import type { RegisteredCatalogSource } from "./catalog-source-registry";
 import { summarizeCatalogManifest } from "../../shared/catalog/catalog-summary";
 import { selectLatestKindCatalogReleases } from "../../shared/catalog/catalog-release";
 import { errMessage } from "../../shared/utils";
-import { catalogOperationQueue } from "../board-catalog/catalog-operation-queue";
-import { boardCatalogService } from "../board-catalog/catalog-service";
+import { catalogOperationQueue } from "./catalog-operation-queue";
+import { catalogSourceService } from "./catalog-source-service";
 import { onDemandCatalogRepository } from "./on-demand-catalog-repository";
 import type { CatalogRepositorySnapshot } from "./catalog-repository";
 
-const catalogKindPolicy = {
-    toolset: toolsetCatalogKind,
-    siteExtension: siteExtensionCatalogKind,
-} as const;
-
-/** Read-only on-demand catalog projection. It shares source serialization with board operations. */
+/**
+ * Read-only on-demand catalog projection. It shares source serialization with board operations.
+ * A disabled source is not loaded, so toolsets and site extensions are not installed or updated from it;
+ * status, revert, uninstall, publish and release still work.
+ */
 export class OnDemandCatalogService {
     async load(kind: OnDemandCatalogKind): Promise<OnDemandCatalogSourceResult[]> {
-        if (kind !== "toolset" && kind !== "siteExtension") throw new TypeError("Invalid on-demand catalog kind.");
+        this.assertKind(kind);
         const [sources, sourceEntries] = await Promise.all([
-            boardCatalogService.listSources(),
-            boardCatalogService.listBoardCatalogSources(),
+            catalogSourceService.listSources(),
+            catalogSourceService.listSourceEntries(),
         ]);
         const displayNames = new Map(sourceEntries.map((source) => [source.key, source.displayName]));
         const enabledSources = sources.filter((source) => source.enabled);
         const loaded = await Promise.all(enabledSources.map(async (source): Promise<OnDemandCatalogSourceResult | undefined> => {
+            const displayName = displayNames.get(source.key) ?? source.name ?? source.url;
             try {
-                return await catalogOperationQueue.runSource(source.key, async () => {
-                    let current;
-                    try { current = await boardCatalogService.requireSource(source.key, { enabled: true }); }
-                    catch (error) {
-                        const unavailable = `Catalog source ${source.key} is disabled, not registered, or is being removed.`;
-                        if (errMessage(error) === unavailable) return undefined;
-                        throw error;
-                    }
-                    try {
-                        const snapshot = await onDemandCatalogRepository.refresh(kind, current.key, current);
-                        const entries = this.projectEntries(kind, snapshot);
-                        return {
-                            sourceKey: current.key,
-                            sourceName: displayNames.get(current.key) ?? current.name ?? current.url,
-                            catalogPresent: snapshot.catalogPresent,
-                            entries,
-                            loadedAt: new Date().toISOString(),
-                            error: null,
-                        };
-                    } catch (error) {
-                        return this.sourceError(current.key, displayNames.get(current.key) ?? current.name ?? current.url, error);
-                    }
-                });
+                return await this.loadOne(kind, source, displayName);
             } catch (error) {
-                return this.sourceError(source.key, displayNames.get(source.key) ?? source.name ?? source.url, error);
+                if (isCoded(error) && error.code === CATALOG_SOURCE_UNAVAILABLE) return undefined;
+                return this.sourceError(source.key, displayName, error);
             }
         }));
         return annotateCatalogDuplicates(loaded.filter((result): result is OnDemandCatalogSourceResult => result !== undefined));
+    }
+
+    /** One source only, so that no other repository is fetched. Throws when the source cannot be used. */
+    async loadSource(kind: OnDemandCatalogKind, sourceKey: string): Promise<OnDemandCatalogSourceResult> {
+        this.assertKind(kind);
+        const source = await catalogSourceService.requireSource(sourceKey, { enabled: true });
+        const entry = (await catalogSourceService.listSourceEntries()).find((item) => item.key === sourceKey);
+        return this.loadOne(kind, source, entry?.displayName ?? source.name ?? source.url);
+    }
+
+    private assertKind(kind: OnDemandCatalogKind): void {
+        if (!Object.hasOwn(onDemandCatalogKinds, kind)) throw new TypeError("Invalid on-demand catalog kind.");
+    }
+
+    private loadOne(kind: OnDemandCatalogKind, source: RegisteredCatalogSource, displayName: string): Promise<OnDemandCatalogSourceResult> {
+        return catalogOperationQueue.runSource(source.key, async () => {
+            const current = await catalogSourceService.requireSource(source.key, { enabled: true });
+            try {
+                const snapshot = await onDemandCatalogRepository.refresh(kind, current.key, current);
+                const entries = this.projectEntries(kind, snapshot);
+                return {
+                    sourceKey: current.key,
+                    sourceName: displayName,
+                    catalogPresent: snapshot.catalogPresent,
+                    entries,
+                    loadedAt: new Date().toISOString(),
+                    error: null,
+                };
+            } catch (error) {
+                return this.sourceError(current.key, displayName, error);
+            }
+        });
     }
 
     private sourceError(sourceKey: string, sourceName: string, error: unknown): OnDemandCatalogSourceResult {
@@ -64,7 +78,7 @@ export class OnDemandCatalogService {
     }
 
     private projectEntries(kind: OnDemandCatalogKind, snapshot: CatalogRepositorySnapshot): OnDemandCatalogEntry[] {
-        const policy = catalogKindPolicy[kind];
+        const policy = onDemandCatalogKinds[kind];
         const locations = new Map(snapshot.manifestLocations.map((location) => [location.tag, location]));
         const releasesById = new Map<string, OnDemandCatalogRelease[]>();
         const releaseErrorsById = new Map<string, { tag: string; version: string; error: string }[]>();

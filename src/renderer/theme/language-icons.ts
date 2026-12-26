@@ -185,11 +185,6 @@ export const LinkIcon = createIconWithViewBox("0 0 32 32")(
     `<g><rect x="4" y="10" width="14" height="12" rx="6" stroke="#4DD0E1" stroke-width="2" fill="none" /><rect x="14" y="10" width="14" height="12" rx="6" stroke="#4DD0E1" stroke-width="2" fill="none" opacity="0.7" /><rect x="14" y="12" width="4" height="8" rx="1" fill="#4DD0E1" opacity="0.3" /></g>`
 );
 
-export const BrowserIcon = createIconWithViewBox("0 0 32 32")(
-    `<g><circle cx="16" cy="16" r="12" stroke="#4DD0E1" stroke-width="2" fill="none" /><ellipse cx="16" cy="16" rx="5" ry="12" stroke="#4DD0E1" stroke-width="1.5" fill="none" opacity="0.8" /><path d="M4.5 12H27.5M4.5 20H27.5" stroke="#4DD0E1" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.6" /></g>`,
-);
-
-
 /** Incognito (spy hat + glasses) icon using currentColor. */
 export const IncognitoIcon = createIconWithViewBox("0 0 32 32")(
     `<g><path d="M6 17h20" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" /><path d="M10 17V12a6 6 0 0 1 12 0v5" stroke="currentColor" stroke-width="2" fill="none" /><circle cx="11.5" cy="22" r="3.5" stroke="currentColor" stroke-width="1.5" fill="none" /><circle cx="20.5" cy="22" r="3.5" stroke="currentColor" stroke-width="1.5" fill="none" /><path d="M15 22h2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none" /></g>`,

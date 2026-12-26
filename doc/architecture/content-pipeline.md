@@ -1,5 +1,8 @@
 # Content Delivery Pipeline
 
+A text document's pipe, drafts, save and encryption are in [Text documents](text-documents.md); what a board
+adds to the pipeline and how content reaches a board is in [Board content delivery](board-content-delivery.md).
+
 ## Overview
 
 The content delivery pipeline (`/src/renderer/content/`) is a unified I/O layer that decouples editors from data sources. Instead of editors reading files directly, all content flows through composable pipes that combine a data source (provider) with data effects (transformers). This makes it possible to open a file inside a ZIP archive, decrypt it on the fly, and save it back -- all transparent to the editor.
@@ -11,7 +14,7 @@ The pipeline replaces scattered file I/O calls across the codebase. It handles e
 The content registry is split by the kind of extension point it owns:
 
 - `registry.ts` maps persisted provider and transformer type names to factories and
-  reconstructs `IContentPipe` instances from `IPipeDescriptor`. It contains the built-in
+  supplies the factories that `createPipeFromDescriptor()` (`ContentPipe.ts`) uses. It contains the built-in
   provider/transformer registrations and is also the target of the script-facing
   `io.registerProvider()` API.
 - `scheme-registry.ts` maps URL schemes to paired parse and resolve hooks. It normalizes scheme
@@ -35,31 +38,17 @@ The content registry is split by the kind of extension point it owns:
 The `pages.openUrl` validation boundary asks `scheme-registry.ts` whether a scheme is registered,
 so adding a platform or script scheme does not require a second hand-maintained allow-list. Plain
 filesystem paths and archive `archive.zip!entry` paths are intentionally fallbacks rather than
-scheme registrations; the archive adapter is registered after the file fallback so LIFO dispatch
-evaluates archive paths ahead of plain files.
+scheme registrations; the file adapter takes both, and the pipe resolution splits an archive path.
 
-### Board provider and scheme registrations
+### `!` in names
 
-A trusted or bundled board contributes providers through the manifest's `contentProviders` array. Each
-declaration pairs a persisted provider `type` with one or more URL `schemes`; the type is registered
-verbatim and the scheme registry resolves those schemes through the normal Layer 1/Layer 2 hooks.
-Board provider types must contain `/`, because un-namespaced provider types are reserved for the
-platform. The board author therefore owns the stable namespace (`acme/torrent`, for example); it is
-not derived from the mutable board display name or install path.
-
-Provider types and schemes have one owner. Platform registrations and the hard-reserved names
-(`http`, `https`, `file`, `data`, `blob`, `mneme`, and every `persephone-*` scheme) cannot be
-claimed by a board. Among board registrations, the first registration wins; a later collision is
-rejected and retained as a Board Info registration issue with the existing owner. A trust refresh
-rebuilds board-owned registrations, so untrusted, disabled, or removed boards no longer own their names.
-New independent registration issues produce a toast once and remain in Board Info; unchanged
-refreshes do not repeat the toast.
-`permissions: ["contentProviders"]` discloses the requested surface and participates in service
-lifecycle metadata; the `contentProviders` array is the functional provider-registration axis.
-
-The same registered-scheme lookup is used by `pages.openUrl` and by browser page-initiated
-navigation. A registered custom scheme is therefore routed into `openRawLink` rather than being
-left for Chromium's navigation machinery.
+`findArchiveSeparator` in `core/utils/file-path.ts` is the one rule for whether a `!` separates an archive from
+its entry; other code calls `isArchivePath` / `parseArchivePath` and never tests for `!` itself. A `!` counts only
+after a known archive extension. In an absolute local path the disk then decides: a segment that exists under its
+full name is a real name; else the separator is the `!` whose left side is an existing file, else the first one, so
+a missing archive is still an archive path. UNC and device paths, URLs and relative paths are never looked at (these
+functions run while a document is shown), so a real name such as `data.zip!old` on a share reads as an entry. An
+answer from the disk is remembered for the current turn only.
 
 ## 3-Layer Pipeline
 
@@ -106,17 +95,30 @@ the URL.
 
 | Adapter | Detects | Owner |
 |--------|---------|---------------|
-| cURL/fetch auxiliary parser | `curl ` or `fetch(` prefix | `parsers.ts` |
+| cURL/fetch auxiliary parser | `looksLikeHttpCommand()` (`shared/http-command/`) | `parsers.ts` |
 | Registered scheme dispatcher | Platform schemes such as `https://`, `data:`, `mneme://`, `persephone-guide://`, `persephone-board://`, and `tree-category://`; script schemes use the same hook contract | `scheme-registry.ts` + `builtin-schemes.ts` |
-| Archive fallback | `!` separator (via `isArchivePath`) | `parsers.ts` |
 | File fallback | Everything else, including plain paths and `file://` URLs | `parsers.ts` |
 
+A command is untrusted text and opening it sends the request, so the app reads no local file for it: a command
+that names one is not opened, and a notice says why (`core/utils/http-request.ts`).
+
 The scripting/MCP `pages.openUrl` boundary applies the same pipeline-input validation before
-dispatch. In addition to HTTP(S), `file://`, Windows/UNC paths, and `data:` URLs, it accepts the
+dispatch. In addition to HTTP(S), `file://`, Windows/UNC paths, and `data:` URLs, it accepts
 any URL whose scheme is currently registered. Built-in schemes are loaded before validation;
 script registrations are session-scoped and are therefore accepted by the same registry lookup.
 
-**Fragment extraction.** A trailing `#fragment` on an incoming href is an in-document anchor, not part of the path, so the file, archive, `mneme://`, and `persephone-guide://` parsers split it off into the ephemeral `data.fragment` hint (URL-decoded, without the `#`) before resolving. This is done **only for real URLs** (`file://`, `mneme://`, `persephone-guide://`), never for a bare filesystem path: in a URL a literal `#` must be percent-encoded as `%23`, which makes the split unambiguous, whereas `#` is a legal character in Windows file and folder names (`C:\notes\C#\readme.md`). The HTTP parser leaves fragments in the URL, where the browser handles them.
+**Fragment extraction.** A trailing `#fragment` on an incoming href is an in-document anchor, not part of the path, so the file, `mneme://`, and `persephone-guide://` parsers split it off into the ephemeral `data.fragment` hint (URL-decoded, without the `#`) before resolving. This is done **only for real URLs** (`file://`, `mneme://`, `persephone-guide://`), never for a bare filesystem path: in a URL a literal `#` must be percent-encoded as `%23`, which makes the split unambiguous, whereas `#` is a legal character in Windows file and folder names (`C:\notes\C#\readme.md`). The HTTP parser leaves fragments in the URL, where the browser handles them.
+
+**Mneme names.** A Mneme document has three text forms, and `src/shared/mneme-link.ts` is the only encoder and
+decoder. The *address* `{root}/{path}` is what the MCP tools, `MnemeProvider` config and tree categories take. The
+*link* `mneme://…`, percent-encoded where a character would break a link or Markdown, is what the rest of the app
+holds. The server's *resource URI* `mneme://{root}/{path}` is unencoded and stays at the MCP boundary. Older stored
+links hold the raw name: the `mneme://` parser alone opens the raw form, when the decoded document does not exist and
+the raw one does.
+
+**`file://` links.** `normalizeFileUrl()` (`link-utils.ts`) turns a link into a native path, a host into a UNC
+path; a literal `#` or `?` stays part of the name. `isRemoteFileUrl()` marks a link to a share: only an act of the
+user may read it, so link tiles and board content resources, which read by themselves, refuse it.
 
 Scheme hooks can use `context.handoff()` after preparing their data. In the open phase the shared
 `link-handoff.ts` helper resets `data.handled`, calls the existing delegate, then marks the data
@@ -128,7 +130,7 @@ opening pages, launching URLs, or invoking capabilities themselves.
 
 ### Layer 2 — Resolvers
 
-Registered in `resolvers.ts` via `registerResolvers()`. Each resolver uses `resolveUrlToPipeDescriptor()` (from `link-utils.ts`) to create a pipe descriptor, then `createPipeFromDescriptor()` (from `registry.ts`) to instantiate the pipe. It enriches the `ILinkData` object and forwards content outcomes on `app.events.openContent`; non-content outcomes are returned as typed actions for the action dispatcher. Each parser and resolver subscriber enters through `runOpenStep()`, which clears any action supplied by a caller before that step runs.
+Registered in `resolvers.ts` via `registerResolvers()`. Each resolver uses `resolveUrlToPipeDescriptor()` (from `link-utils.ts`) to create a pipe descriptor, then `createPipeFromDescriptor()` (from `ContentPipe.ts`) to instantiate the pipe. It enriches the `ILinkData` object and forwards content outcomes on `app.events.openContent`; non-content outcomes are returned as typed actions for the action dispatcher. Each parser and resolver subscriber enters through `runOpenStep()`, which clears any action supplied by a caller before that step runs.
 
 - **File resolver** (fallback) -- resolves file paths and archive paths (with "!") to pipe descriptors. Resolves target editor via `editorRegistry.resolveId()`. Explicit **browser intent** (`data.target === "browser"` or a `browserMode` is set) normalizes the path to a `file://` URL via `toFileUrl()` and records a browser action. A plain (non-virtual, non-archive) path is `stat`-ed via `app.fs.stat()` and, if it is a **directory**, records a folder-page action. The executor creates an empty page with the Explorer panel rooted at the folder, then assigns its id to the ephemeral `data.openedPageId` output. Directories never produce a content pipe. `openedPageId` is an output for callers such as `pages.openPath()`; it is not an input and is stripped before link data can be persisted.
 - **HTTP resolver** -- resolves HTTP/HTTPS URLs to pipe descriptors. A content-extension set decides whether a URL is content or should open in the browser; once it is content, the normal editor registry resolves the built-in editor and the merged resolver may select an eligible board. URLs without recognized extensions (or explicit browser intent) record a browser action. cURL/fetch requests with `Accept` headers use header-based editor resolution.
@@ -143,7 +145,8 @@ Registered in `resolvers.ts` via `registerResolvers()`. Each resolver uses `reso
 execution. `browser.ts` owns browser-page routing, browser mode and OS-default policy; it also
 preserves board `openExternal` grant checks, board logging, unattributed-popup confirmation, and
 internal fallback behavior. `folder-page.ts` creates directory pages and reports `openedPageId`.
-`capability.ts` invokes `image.edit` and `http.request.open` with their existing feedback. `notice.ts`
+`capability.ts` invokes `image.edit` and `http.request.open` with their existing feedback, and runs a board
+link handler (`capabilities.invokeLinkHandler`). `notice.ts`
 shows already-translated warning or error messages. The `content` action is a no-op marker; content
 continues through `openContent` to `open-handler.ts`. `cleanForStorage()` removes `action`, and
 `StoredLinkData` does not include it.
@@ -152,7 +155,7 @@ continues through `openContent` to `open-handler.ts`. `cleanForStorage()` remove
 |---|---|---|
 | `browser` | `browser.ts` | Routes to a Browser page, configured profile, internal Browser, or OS handler under the existing board policy. |
 | `folder-page` | `folder-page.ts` | Creates an Explorer-rooted page and records `openedPageId`. |
-| `capability` | `capability.ts` | Invokes `image.edit` or `http.request.open` and reports failures. |
+| `capability` | `capability.ts` | Invokes `image.edit`, `http.request.open` or a board link handler and reports failures. |
 | `notice` | `notice.ts` | Shows a warning or error notice. |
 | `content` | No-op | Continues through the existing content hand-off to `openContent`. |
 
@@ -179,13 +182,14 @@ Normal page creation and navigation forward the ephemeral **navigation hints** t
 
 Most hints are consumed only on a **fresh editor build**, never on a reuse/activate path, so they cannot perturb an already-open page. `fragment` is the deliberate exception: an anchor link into a document that happens to be open already is still a jump request, so it is applied on every exit of both open paths — including the editor-reuse early returns and `openFile`'s existing-page dedupe — through the optional `EditorModel.revealFragment?(fragment)` hook (same opt-in shape as `onNavigationReuse?()`; editors without in-document anchors simply don't implement it). A fragment also does **not** join `revealLine`/`highlightText` in forcing the Monaco text editor: those hints address lines and therefore need Monaco, whereas an anchor must keep the language preview editor (e.g. the Markdown view) that renders the headings it points at.
 
-The `sourceLink` (`StoredLinkData`, the persistence-safe subset of `ILinkData`) is stored in `IEditorState.sourceLink` and persisted across app restarts. It records the page's origin (URL, target editor, title, ILink metadata, HTTP fields, etc.) but is informational only — it does not affect page content or I/O.
+The `sourceLink` (`StoredLinkData`, the persistence-safe subset of `ILinkData`) is stored in `IEditorState.sourceLink` and persisted across app restarts. It records the page's origin (URL, target editor, title, ILink metadata, HTTP fields, etc.). It is not informational only: Back/Forward, retry and boards rebuild the pipe from it, so a text document's source is changed through one method that rebases the link: see [Text documents](text-documents.md). `pipeForStoredSource()` (`rebuild-pipe.ts`) ignores a stored descriptor for a local path other than the stored file path, and rebases the link on the pipe it builds.
 
 ## Content Pipe
 
-The content pipe implementation uses lazy original reads for write transforms and a paired source/cache owner for text pages.
+The content pipe implementation uses lazy original reads for write transforms and keeps a text page's unsaved work in a separate draft store, not in a second pipe (see [Text documents](text-documents.md)).
 
-`IContentPipe` is the central abstraction. It composes one `IProvider` with zero or more `ITransformer` instances.
+`IContentPipe` is the central abstraction. It composes one `IProvider` with zero or more `ITransformer` instances. The interfaces are in
+`src/renderer/api/types/io.pipe.d.ts`, `io.provider.d.ts` and `io.transformer.d.ts`.
 
 ### Read flow
 
@@ -232,6 +236,22 @@ Transformers are walked in reverse order. Each receives the new data and a lazy 
 
 `writeText()` encodes the string first: `encodeString() → writeBinary()`.
 
+### Archive entries
+
+A pipe on an archive entry has one `ArchiveEntryProvider` and no `archive` transformer. Its stored form is
+unchanged: a `file` provider plus a first `archive` transformer. `content/archive-entry-form.ts` converts between
+the two for `createPipe()`, `createPipeFromDescriptor()` and `toDescriptor()`, so code that asks for the stored
+type uses `toDescriptor()`, and code that asks whether a pipe reads a local file uses `isFileBackedPipe()`. The
+provider's `sourceUrl` is the archive file. Its `stat()` answers for the entry, with the archive's `mtime`, and
+carries the archive's `stamp`.
+
+`archiveService` is the only writer of an archive; `ArchiveTransformer.write` only builds bytes. Every change runs
+through its `rewrite()`: one at a time per archive, across windows by a Web Lock (`core/utils/window-lock.ts`);
+reads take no window lock. The archive is **fully saved or unchanged**: a complete sibling is renamed over it
+(`replaceExistingFile`), after a check that the archive did not change meanwhile. It is never written in place: an
+archive with several hard links, or in a folder where no file can be created, is refused, as are a locked or
+read-only one and one whose entry names cannot be kept. A missing archive is not created.
+
 Board providers may opt into transactional chunked writes by declaring `writable: true` and
 implementing `writeBegin(config, { signal })`, `writeChunk(handle, bytes, { signal })`,
 `writeCommit(handle, { signal })`, and `writeAbort(handle)`. The renderer exposes these through
@@ -251,7 +271,10 @@ copying lives in `copyPipeContent(sourcePipe, targetPipe, { signal, onBytes })`
 (`copy-pipe-content.ts`): size check, range chunking, buffered fallback, and write-session commit or
 abort; the caller owns both pipes. Public types and small helpers are in `tree-transfer-model.ts`.
 Tree UI entry points call `runTreeTransfer` (`components/tree-provider/tree-drop-actions.ts`, which
-takes an options object) for different-tree operations; same-tree rename and local-to-local copy keep
+takes an options object) for different-tree operations. `isTransferOntoItself`
+(`tree-provider-capabilities.ts`) is the one rule for an item that would be written onto itself (same
+backing store, same path): `runTreeTransfer` leaves it out and `TransferRun` skips it, so it is never
+deleted as a moved source. Among the other operations, same-tree rename and local-to-local copy keep
 their provider fast paths. When the target provider supports chunked writes, files stream through
 bounded reads and writes; otherwise the existing bounded write path applies.
 
@@ -263,252 +286,40 @@ source, and a `deleteMode` on a directory without `linkKind` is accepted.
 
 ### Conditional capabilities
 
-- `writable` -- true only if the provider is writable AND all transformers implement `write`.
+- `writable` -- true only if the provider is writable and no transformer declares `writable: false` (the archive
+  transformer does for a format other than ZIP).
 - `watch` -- delegates to `provider.watch()` if supported. Returns a `() => void` disposer.
-
-### Following moved file sources
-
-Local file watches are owned by the main-process `PathWatchService`; renderer providers subscribe
-through the shared path-watch client. The service reports a `moved` change only after validating
-that the old path is missing and the destination exists. Moves initiated by Persephone register
-an intent before the filesystem operation. External file renames can be followed when the same OS
-watcher reports the destination and its file identity (`dev` and `ino`) matches the subscribed
-file. The board bridge translates this internal event to its existing deleted/created contract.
-
-Renderer subscriptions can opt folder watches into recovery after removal. The client probes the
-original path with bounded exponential backoff, subscribes again when it is a directory, and emits
-a rescan after acknowledgment to cover the gap. Disposal cancels recovery; errors and revocations
-remain terminal. Explorer, the script library, and script folder watches opt in; file-source and
-board watches remain terminal on removal. Recovering and terminal subscriptions use separate
-local leases.
-
-`FileProvider.watch()` forwards a confirmed move as `("moved", { newPath })`. Pipe owners use
-`watchSourceMove()` to handle it separately from ordinary change/recovery notifications. They
-rebind with `IContentPipe.cloneForMovedSource(newPath)`, which creates a provider for the new path
-and updates path-aware transformers such as `ArchiveTransformer` while preserving other
-transformers and encoding. Text editors replace the primary pipe through `PipePair`, rebuilding
-the cache pipe while retaining its transformer chain; text and image editors update their source
-metadata without rereading the already-open content. The old watch is disposed as the owner
-rebinds to the new source.
-
-### Missing providers and recovery
-
-`createProviderFromDescriptor()` preserves a valid descriptor even when its provider type is not
-currently registered. It returns a restorable `MissingProvider` whose `toDescriptor()` returns the
-original descriptor unchanged; an operation rejects with a typed error naming the provider and,
-when available, its declaring board. A malformed descriptor (not an object or without a string
-`type`) still throws immediately.
-
-The placeholder waits for provider declarations to finish their initial load, then resolves a
-trusted or bundled board's registered factory on demand and caches the resulting delegate. This
-lets a pipe restored while its board was untrusted recover on a later operation after registration
-is refreshed, without replacing the pipe or its descriptor. The delegate's optional capabilities
-are forwarded dynamically: `stat()` falls back to reading and measuring when needed, and ranged
-stream support appears only after the delegate exposes it. Registry availability notifications
-remain available to watchers so persisted pages can retry after declarations change. `ProxyProvider`
-owns lazy service acquisition; the registry does not acquire a service lease or impose an additional
-deadline on provider reads.
 
 ## Built-in Providers
 
 | Provider | Type | Writable | Watch | Description |
 |----------|------|----------|-------|-------------|
 | `FileProvider` | `file` | Yes | Yes | Local file read/write via `fs`. Debounced watch (300ms). |
-| `HttpProvider` | `http` | No | No | HTTP/HTTPS fetch via `nodeFetch`; adds the content-pipe default User-Agent only when the caller supplied none. Supports method, headers, body. Re-fetches on each read (no internal caching). |
-| `CacheFileProvider` | `cache` | Yes | No | Cache directory file (`{userData}/cache/{pageId}.txt`). Used as provider for cache pipes. |
-| `GuideProvider` | `guide` | No | No | Read-only access to application-shipped Markdown guides through `persephone-guide://`; strips front matter and returns UTF-8 body bytes. |
+| `ArchiveEntryProvider` | `archive-entry` | ZIP formats | Yes | One entry of an archive through `archiveService`; watches the archive file. Stored as `file` + `archive`. |
+| `HttpProvider` | `http` | No | No | HTTP/HTTPS fetch via `nodeFetch`; adds the content-pipe default User-Agent only when the caller supplied none. Supports method, headers, body. Keeps the result of the first full read; `createReadStream()` fetches again, and a `clone()` starts empty. |
+| `GuideProvider` | `guide` | No | No | Read-only access to application-shipped Markdown guides through `persephone-guide://`; strips front matter and returns UTF-8 body bytes. Reads through `GuideSource` (`src/renderer/guides/guide-source.ts`). |
+| `DataUrlProvider` | `data` | No | No | Decodes a `data:` URL; the content is in the descriptor. |
+| `MnemeProvider` | `mneme` | Yes | Yes | One Mneme document. Writes text with `write` and binary content with `upload`; watches the resource; `stat()` gives size and `mtime`; raises `SourceWaitingError` while Mneme is not connected. |
 | `ProxyProvider` | board-declared type | Depends on service | Service-defined | Renderer-side delegate to a trusted board's module service over that window's optional `MessagePort` lease. Whole-resource fallback reads and writes are bounded by the buffered payload limit; providers may also expose ranged reads. Provider-operation deadlines and control-request classification are defined by the renderer policy. |
 
-All providers implement `toDescriptor()` for serialization and `sourceUrl` for display/identity. `HttpProvider` builds request headers at call time so its default `CONTENT_USER_AGENT` is not written into the descriptor; an explicitly supplied User-Agent, including one with different casing, wins. `nodeFetch` remains header-neutral because REST requests must send exactly the headers the user supplied. `GuideProvider` is the intentional encoding exception: its packaged corpus has a known UTF-8 encoding, so it decodes the source to remove front matter before returning body bytes.
+A source that was opened through a session (a `session-src` handle) is never fetched without one.
 
-## Board stream-host delivery
-
-`editorKind: "stream-host"` is the no-materialization custom-editor variant. Persephone owns the
-page's `IContentPipe` but does not create the text-host or cache-file path used by `content-host`,
-and it does not call `ensureContentPath()` for the board. `persephone.host.streamUrl()` is available
-to both content-host and stream-host pages and returns an origin-local
-`board://<host>/__pipe/<pageId>` URL.
-
-The range path deliberately stays renderer-mediated because the renderer owns the composed pipe:
-
-```
-board fetch(Range)
-  → board:// protocol handler in main
-  → BoardPipeService → board-pipe:read IPC
-  → board-pipe-handler in the owning renderer
-  → page's IContentPipe
-  → byte reply back through main
-```
-
-The handler parses one inclusive byte range, returns `206` with `Content-Range` and
-`Accept-Ranges: bytes`, and returns `416` with `bytes */<total>` for an unsatisfiable range. A
-transformer-free provider with `createReadStream()` is read directly for bounded chunks; transformed
-pipes and providers without a stream are read through a bounded in-memory buffer. Each IPC chunk is
-limited to 1 MiB and fallback buffering is limited to 256 MiB. A board-backed `ProxyProvider` uses
-that direct ranged path when its service implementation supplies `readRange`; otherwise a range is
-buffered before it is sent to the board. Cancellation releases the pending request even when the
-provider does not observe the signal; cooperative providers can also stop their underlying work.
-
-## Board content resources
-
-`persephone.content.open(link, options?)` resolves a file path, `file:` URL, archive entry,
-HTTP(S) URL, `data:` URL, or registered board scheme without creating a page. It eagerly resolves
-the logical post-transform size, then returns `{ url, size, contentType }`, where `url` is an
-origin-local `board://<host>/__pipe/resource/<opaque-id>` endpoint for in-frame consumers such as
-`fetch`, media elements, and pdf.js. The endpoint supports byte ranges and is owned by the calling
-board frame/page: reload, replacement, and page close revoke it and release pending reads. Because
-size resolution can wait on an unbounded provider read, a positive `timeoutMs` is an explicit
-escape hatch; it aborts and disposes the pending resource.
-
-## Media editor delivery
-
-For pipe-backed sources, the video/audio editor keeps the page's `IContentPipe` as the source of
-truth. HLS (`.m3u8`) URLs remain direct player sources; local and HTTP sources use a main-side HTTP
-streaming session, while archive entries and other non-local sources use the same session backed by
-the owning renderer's pipe. The editor publishes that pipe under a fresh opaque resource id in the
-renderer-local board-pipe handler; the main process claims the id for the requesting renderer when
-creating the session, rejecting ids already registered as resources. The session reads ranges by
-that id, including transformed/archive data, so the player does not need a materialized source
-file. Sessions are transient: replacing the source or disposing the editor deletes the session and
-unregisters its resource, and the streaming URL is not persisted. When a page id is available, it
-is retained only as cleanup metadata. VLC uses the session URL for non-HLS sources, keeping the
-in-app player and external player on the same source.
-
-The video editor classifies HLS, HTTP, local-file and pipe-backed sources in one start flow. A
-reopen can transfer a newly resolved pipe to the existing editor only when its pipe-backed source
-is in a failed state; healthy sources leave the fresh pipe with the page lifecycle to dispose.
-Pipe-backed video, image and text editors use `source-watch.ts` to subscribe to source changes,
-provider recovery, and moved-file events through one disposer. Each editor supplies callbacks for
-its existing behavior; moved sources are rebuilt with the archive-entry path preserved. The helper
-reuses `source-recovery.ts` for typed provider-error reporting, which deduplicates repeated
-notifications when its caller supplies the previous error message. Video stream-session lifecycle,
-including request ids and pipe-resource registration, is owned by `VideoStreamSession` in the video
-editor folder.
-
-Window recordings are written as temporary MP4 or WebM files under the app data `recordings`
-folder, then opened through the normal video-editor path when requested by the user. A recorder-
-owned recording page offers Save as… and Discard. Closing that page deletes its unsaved file after
-the last duplicate page closes; app quit, window close, and moving the page to another window keep
-the file. Startup cleanup removes interrupted partials and completed temporary recordings older
-than seven days.
+All providers implement `toDescriptor()` for serialization and `sourceUrl` for display/identity. `FileProvider.stat()` answers `exists: false` only when the file is really not there; a locked or denied file, or a drive or share that is away, throws. `HttpProvider` builds request headers at call time so its default `CONTENT_USER_AGENT` is not written into the descriptor; an explicitly supplied User-Agent, including one with different casing, wins. `nodeFetch` remains header-neutral because REST requests must send exactly the headers the user supplied. `GuideProvider` is the intentional encoding exception: its packaged corpus has a known UTF-8 encoding, so it decodes the source to remove front matter before returning body bytes.
 
 ## Built-in Transformers
 
 | Transformer | Type | Persistent | Description |
 |-------------|------|------------|-------------|
-| `ArchiveTransformer` | `archive` | Yes | Extracts an archive entry through `archiveService`; writes replace an entry in ZIP-based archives via jszip (dynamic import). |
+| `ArchiveTransformer` | `archive` | Yes | The stage that scripts build and the stored form names; a `file` pipe of the same archive becomes an `ArchiveEntryProvider`. |
 | `DecryptTransformer` | `decrypt` | No | AES-GCM encrypt/decrypt via `shell.encryption`. Non-persistent -- password must never be serialized to disk. |
 
 The `persistent` flag controls whether the transformer appears in `toDescriptor()` output. Non-persistent transformers are excluded from serialization but still participate in `clone()` (in-memory only).
 
-## Dual-Pipe Model
-
-`TextFileIOModel` maintains two pipes for each text page:
-
-```
-Primary pipe:  FileProvider("report.json") → [ArchiveTransformer, DecryptTransformer]
-               ↕ read/write source file
-
-Cache pipe:    CacheFileProvider(pageId) → [ArchiveTransformer, DecryptTransformer]
-               ↕ auto-save unsaved changes
-```
-
-The `PipePair` owner creates the cache via `primaryPipe.cloneWithProvider(new CacheFileProvider(id))`. This ensures the cache pipe shares the same transformer chain -- encrypted files stay encrypted in cache, archive entries stay in ZIP format. It replaces the primary and cache atomically and owns disposal of both.
-
-When the primary pipe changes (e.g., after decryption adds a `DecryptTransformer`), `PipePair.setPrimary()` rebuilds the cache pipe before releasing the old pair. `TextFileIOModel` owns watcher setup around that operation.
-
-## Encoding Detection
-
-[`decodeBuffer()`](../../src/renderer/core/utils/text-encoding.ts) detects text encoding with this priority:
-
-1. **BOM detection** (O(1)) -- UTF-8-BOM (`EF BB BF`), UTF-16LE (`FF FE`), UTF-16BE (`FE FF`)
-2. **Large file skip** -- files >20MB default to UTF-8 (skip detection)
-3. **Explicit override** -- if encoding was previously detected and passed in
-4. **jschardet** -- statistical detection when confidence is above `DETECTION_MIN_CONFIDENCE` (`0.05`). jschardet 4 uses lower scores for valid single-byte encodings than earlier releases, so the threshold is intentionally low; UTF-8 and ASCII usually score much higher.
-5. **UTF-8 probe** -- decode as UTF-8 and check for replacement characters (`U+FFFD`)
-6. **Fallback** -- Windows-1251 on Windows. Elsewhere, use a supported legacy charset parsed from
-   `LC_ALL`, `LC_CTYPE`, or `LANG`; if none is supported, use UTF-8.
-
-The detector recognizes Windows-1252 and BOM-less UTF-16 when jschardet identifies them. The detected encoding is stored on the pipe (`pipe.encoding`) and persisted in `IPipeDescriptor` so that write-back uses the same encoding. `encodeString()` handles the reverse, including BOM insertion for UTF-8-BOM and UTF-16 variants. The threshold is defined in `text-encoding.ts` as `DETECTION_MIN_CONFIDENCE`.
-
-## Clone-and-Try Pattern
-
-Pipes are immutable-by-convention. When a transformation needs to be tested before committing (e.g., decryption with a user-provided password), use the clone-and-try pattern:
-
-1. `clone()` the active pipe (deep copies provider and all transformers via descriptors)
-2. `addTransformer()` or `removeTransformer()` on the clone
-3. Attempt `readText()` on the clone
-4. **Success** -- pass the clone to `TextFileIOModel.setPrimary()`; `PipePair` swaps the pair and disposes the old pipes
-5. **Failure** -- dispose the clone, keep the original pipe unchanged
-
-Example from `TextFileEncryptionModel.decript()`:
-
-```typescript
-const candidate = pipe.clone();
-candidate.addTransformer(new DecryptTransformer(password));
-try {
-    const plaintext = await candidate.readText();
-    this.model.io.setPrimary(candidate); // swap source and matching cache
-} catch {
-    candidate.dispose();               // discard on failure
-}
-```
-
-The same pattern is used for locking (removing `DecryptTransformer`) and removing encryption entirely.
-
-## Pipe Serialization
-
-Pipes serialize to `IPipeDescriptor` for session persistence (stored in `IEditorState.pipe`):
-
-```typescript
-interface IPipeDescriptor {
-    provider: IProviderDescriptor;       // { type, config }
-    transformers: ITransformerDescriptor[]; // [{ type, config }, ...]
-    encoding?: string;                   // detected encoding
-}
-```
-
-Key rules:
-- Only transformers with `persistent === true` are included. `DecryptTransformer` (password) is excluded.
-- `createPipeFromDescriptor()` in `registry.ts` reconstructs a pipe from its descriptor using registered factories.
-- Provider and transformer types are registered at module load time in `registry.ts` (e.g., `registerProvider("file", ...)`, `registerTransformer("archive", ...)`). Script-owned provider registrations can replace earlier script-owned entries; platform-owned entries remain first-wins and report a duplicate.
-
-## Key Files
-
-| File | Purpose |
-|------|---------|
-| `/src/renderer/content/ContentPipe.ts` | `ContentPipe` class -- pipe implementation |
-| `/src/renderer/content/PipePair.ts` | Paired TextFile source/cache pipe lifetime owner |
-| `/src/renderer/content/registry.ts` | Provider/transformer factory registry, `createPipeFromDescriptor()` |
-| `/src/renderer/content/scheme-registry.ts` | Parse/resolve registry for platform and script URL schemes, including source-path reconstruction |
-| `/src/renderer/content/builtin-schemes.ts` | Built-in URL-scheme hooks and browser/content resolution |
-| `/src/renderer/content/parsers.ts` | Layer 1 -- scheme dispatch plus plain-file/archive and cURL/fetch adapters |
-| `/src/renderer/content/resolvers.ts` | Layer 2 -- fallback resolver and registered-scheme dispatch |
-| `/src/renderer/content/open-actions/dispatch.ts` | Layer 3 -- executes typed non-content actions recorded by parser/resolver steps |
-| `/src/renderer/content/link-handoff.ts` | Shared handled-state sequence for scheme hand-offs |
-| `/src/renderer/content/rebuild-pipe.ts` | Rebuilds pipes from persisted source paths or source links, preferring saved pipe descriptors where available |
-| `/src/renderer/content/source-recovery.ts` | Provider-availability recovery watches and shared typed provider-error reporting |
-| `/src/renderer/content/link-utils.ts` | URL → pipe descriptor resolution and shared URL path/fragment helpers |
-| `/src/renderer/content/open-handler.ts` | Layer 3 -- page creation from pipe |
-| `/src/renderer/core/utils/text-encoding.ts` | Shared text codec: encoding detection (`decodeBuffer`) and encoding (`encodeString`) |
-| `/src/renderer/content/providers/FileProvider.ts` | Local file provider |
-| `/src/renderer/content/providers/HttpProvider.ts` | HTTP/HTTPS provider |
-| `/src/renderer/content/providers/CacheFileProvider.ts` | Cache file provider |
-| `/src/renderer/content/providers/GuideProvider.ts` | Read-only application guide provider |
-| `/src/renderer/guides/guide-source.ts` | Renderer `GuideSource` over the packaged guide corpus |
-| `/src/renderer/guides/index.ts` | Shared renderer guide index and page/tree accessors |
-| `/src/renderer/content/transformers/ArchiveTransformer.ts` | Archive entry transformer (`archive`; ZIP-based writes supported) |
-| `/src/renderer/content/transformers/DecryptTransformer.ts` | AES-GCM encryption transformer |
-| `/src/renderer/api/types/io.pipe.d.ts` | `IContentPipe`, `IPipeDescriptor` type definitions |
-| `/src/renderer/api/types/io.provider.d.ts` | `IProvider`, `IProviderDescriptor` type definitions |
-| `/src/renderer/api/types/io.transformer.d.ts` | `ITransformer`, `ITransformerDescriptor` type definitions |
-| `/src/renderer/editors/content-host/TextFileIOModel.ts` | Dual-pipe model (primary + cache) |
-| `/src/renderer/editors/content-host/TextFileEncryptionModel.ts` | Clone-and-try encryption operations |
-| `/src/renderer/scripting/api-wrapper/IoNamespace.ts` | Script `io` namespace exposing pipe APIs |
-
 ## Related Documentation
 
-- [Architecture Overview](./overview.md) -- Section 5 covers the pipeline at a high level
+- [Architecture Overview](./overview.md#content-delivery-pipeline) -- the pipeline in one paragraph
+- [Text documents](./text-documents.md) -- the pipe of a document, drafts, save and encryption
+- [Board content delivery](./board-content-delivery.md) -- board providers, stream hosts, content resources, media
 - [Editors](./editors.md) -- Editor system that consumes pipes
 - [Scripting](./scripting.md) -- Script `io` namespace for pipe access
 - [Pages Architecture](./pages-architecture.md) -- Page lifecycle and pipe ownership

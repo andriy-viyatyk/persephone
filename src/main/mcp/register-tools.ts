@@ -1,11 +1,6 @@
 import { McpServerInstance } from "./sdk";
 import { IMcpToolDef, ToolArgs } from "./types";
 
-/**
- * The generic pass-through: strip `windowIndex` (it selects the target window, it is not
- * a tool parameter), forward everything else to the renderer under the tool's method,
- * and map the response. This is the whole implementation of ~30 of the tools.
- */
 /** Register a group of data-defined tools on a server instance. */
 export function registerTools(server: McpServerInstance, defs: IMcpToolDef[]): void {
     for (const def of defs) {

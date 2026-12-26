@@ -14,7 +14,7 @@ import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { DotView } from "../../uikit/Dot/DotView";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { openMenu, type MenuHandle } from "../../uikit/Menu/attach-menu";
+import { MenuToggle } from "../../uikit/Menu/MenuToggle";
 import type { MenuItem } from "../../core/events/context-menu";
 import { SwitchWidgetView } from "../base/PageToolbarView";
 import { PageHistoryButtonsView } from "../base/PageHistoryButtonsView";
@@ -49,7 +49,7 @@ export class BoardToolbarView extends VanillaView<{
     private readonly historyButtons: PageHistoryButtonsView;
     private readonly switchWidget: SwitchWidgetView;
     private readonly boardControls: BoardToolbarControls;
-    private menu: MenuHandle | undefined;
+    private readonly menu = new MenuToggle();
     private dot: DotView | undefined;
     private boardRoot: string | undefined;
 
@@ -149,8 +149,7 @@ export class BoardToolbarView extends VanillaView<{
     }
 
     protected onDispose(): void {
-        this.menu?.dispose();
-        this.menu = undefined;
+        this.menu.dispose();
         if (this.dot) {
             this.releaseChild(this.dot);
             this.dot = undefined;
@@ -187,7 +186,7 @@ export class BoardToolbarView extends VanillaView<{
         });
         // The dot is the only cue that an update exists now that Properties is one level
         // down, so an update landing while the menu is open must reach the open menu too.
-        this.menu?.update({ name: "board-menu", items: this.menuItems(), placement: "bottom-end" });
+        this.menu.update(() => ({ name: "board-menu", items: this.menuItems(), placement: "bottom-end" }));
         if (hasUpdate && !this.dot) {
             this.dot = this.child(new DotView({
                 name: "board-toolbar-update-dot", color: "info", size: "xs", bordered: true,
@@ -228,12 +227,10 @@ export class BoardToolbarView extends VanillaView<{
     }
 
     private openBoardMenu(): void {
-        this.menu?.dispose();
-        this.menu = openMenu(this.moreButton.root, {
+        this.menu.toggle(this.moreButton.root, {
             name: "board-menu",
             items: this.menuItems(),
             placement: "bottom-end",
-            onClose: () => { this.menu = undefined; },
         });
     }
 

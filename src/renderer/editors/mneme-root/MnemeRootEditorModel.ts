@@ -5,19 +5,25 @@ import { MEMORY_ICON_COLOR } from "../../theme/palette-colors";
 import type { IPageHost } from "../../api/pages/IPageHost";
 import type { EditorDescriptor } from "../../../shared/persistence";
 import type { TreeProviderViewSavedState } from "../../components/tree-provider/TreeProviderViewModel";
-import { mnemeConnection } from "../../api/mneme-connection";
-import { mnemeClient } from "../../api/mneme-client";
-import type { WikiSearchHit } from "../../api/mneme-types";
+import { mnemeConnection } from "../../api/mneme/mneme-connection";
+import { mnemeClient } from "../../api/mneme/mneme-client";
+import { mnemeRootState } from "../../api/mneme/mneme-types";
+import type { WikiRootState, WikiSearchHit } from "../../api/mneme/mneme-types";
 import { decodeMnemeFolderLink } from "../../content/mneme-folder-link";
 import type { MnemeTreeProvider } from "../../content/tree-providers/MnemeTreeProvider";
 import { createTreeProvider } from "../../content/tree-providers/tree-provider-factory";
-import { fpJoin } from "../../core/utils/file-path";
+import { fpJoin, fpNormalizeForCompare } from "../../core/utils/file-path";
+import { LatestRequest } from "../../core/utils/latest-request";
+import { toMnemeHref } from "../../../shared/mneme-link";
 import { editorRegistry } from "../base/editorRegistry";
 import { untranslated } from "../../../shared/i18n/t";
 
 /** Search mode passed to `search`. Hybrid (FTS + vector) is the default; it
  *  degrades to text until the embedding model is provisioned. */
 export type MnemeSearchMode = "text" | "vector" | "hybrid";
+
+/** How often the page rechecks `list_roots` while its root is not ready. */
+const ROOT_RECHECK_MS = 3000;
 
 export interface MnemeRootEditorState extends EditorStateBase {
     /** State-type discriminator. */
@@ -29,6 +35,9 @@ export interface MnemeRootEditorState extends EditorStateBase {
     resolving: boolean;
     /** Set when the root can't be resolved (not registered / not connected). */
     error?: string;
+    /** State of the resolved root, and why it is not ready. */
+    rootState: WikiRootState;
+    rootReason?: string;
 
     // --- Sidebar tree (persisted across restart / cross-window) ---
     /** Tree expansion snapshot for the `mneme-tree` panel — re-applied after the
@@ -73,11 +82,6 @@ function rootFolderName(rootFolder: string): string {
     return rootFolder.replace(/[/\\]+$/, "").split(/[/\\]/).pop() || "Mneme";
 }
 
-/** Normalize a filesystem path for case-insensitive, separator-agnostic compare. */
-function normPath(p: string): string {
-    return p.replace(/[\\/]+/g, "/").replace(/\/+$/, "").toLowerCase();
-}
-
 export const getDefaultMnemeRootEditorState = (): MnemeRootEditorState => ({
     // Per-instance UUID — keys this editor in `page.editors[]`. Two roots open at
     // once are two distinct instances, each contributing its own `mneme-tree` panel.
@@ -88,6 +92,7 @@ export const getDefaultMnemeRootEditorState = (): MnemeRootEditorState => ({
     rootFolder: "",
     rootName: "",
     resolving: false,
+    rootState: "ready",
     searchQuery: "",
     searchMode: "hybrid",
     searching: false,
@@ -130,6 +135,11 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
     /** Connection-status subscription, so a late connection self-resolves. */
     private _statusSub: (() => void) | null = null;
 
+    /** Runs only while the root is not ready. */
+    private _recheckTimer: ReturnType<typeof setInterval> | null = null;
+
+    private readonly searchRequest = new LatestRequest();
+
     getIconElement = (): SVGElement | undefined => MemoryIcon.createElement({ color: MEMORY_ICON_COLOR });
 
     /** The `.mneme` directory represented by this editor, only while the
@@ -169,7 +179,7 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
     matchesNavigationTarget(target: string | undefined, filePath: string): boolean {
         if (target !== EditorId.mnemeRoot) return false;
         const link = decodeMnemeFolderLink(filePath);
-        return !!link && normPath(link.rootFolder) === normPath(this.state.get().rootFolder);
+        return !!link && fpNormalizeForCompare(link.rootFolder) === fpNormalizeForCompare(this.state.get().rootFolder);
     }
 
     /** Manual close (the panel "x"): detach + dispose this editor only. */
@@ -202,7 +212,8 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
      *  provider. `ensureStatusSub` makes it self-heal if Mneme connects late. */
     async restore(): Promise<void> {
         if (!this.state.get().rootFolder) return;
-        this.state.update((s) => { s.rootName = ""; });
+        this.stopRecheck();
+        this.state.update((s) => { s.rootName = ""; s.rootState = "ready"; s.rootReason = undefined; });
         this.restoreFromState();
     }
 
@@ -237,8 +248,63 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
     private ensureStatusSub(): void {
         if (this._statusSub) return;
         this._statusSub = mnemeConnection.onStatusChange((status) => {
-            if (status === "connected" && !this.state.get().rootName) void this.resolveRoot();
+            if (status !== "connected") return;
+            if (this.state.get().rootName) void this.refreshRootState();
+            else void this.resolveRoot();
         });
+    }
+
+    private setRootState(rootState: WikiRootState, reason: string | undefined): void {
+        this.state.update((s) => { s.rootState = rootState; s.rootReason = reason; });
+        if (rootState === "ready") this.stopRecheck();
+        // `_statusSub` is null after `dispose`: a late answer must not start a timer that nothing stops.
+        else if (this._statusSub) this._recheckTimer ??= setInterval(() => { void this.refreshRootState(); }, ROOT_RECHECK_MS);
+    }
+
+    private stopRecheck(): void {
+        if (!this._recheckTimer) return;
+        clearInterval(this._recheckTimer);
+        this._recheckTimer = null;
+    }
+
+    /** The folder is not (or no longer) a registered root: drop all that belongs to one. */
+    private showNotRegistered(): void {
+        this.stopRecheck();
+        this.searchRequest.cancel();
+        const provider = this.treeProvider;
+        this.treeProvider = null;
+        this.state.update((s) => {
+            s.resolving = false;
+            s.error = "Not a registered Mneme root.";
+            s.rootName = "";
+            s.rootState = "ready";
+            s.rootReason = undefined;
+            s.results = [];
+            s.searching = false;
+            s.hasSearched = false;
+            s.searchNote = undefined;
+            s.searchError = undefined;
+            s.tagVocab = [];
+            s.tagVocabLoaded = false;
+        });
+        provider?.dispose();
+    }
+
+    /** Re-read the state of the resolved root; a failed call changes nothing. */
+    private async refreshRootState(): Promise<void> {
+        const rootName = this.state.get().rootName;
+        const client = mnemeConnection.getClient();
+        if (!rootName || !client) return;
+        try {
+            const roots = (await mnemeClient.listRoots(client))?.roots;
+            // The editor can be disposed or restored while the call is in flight.
+            if (!roots || !this._statusSub || this.state.get().rootName !== rootName) return;
+            const match = roots.find((r) => r.name === rootName);
+            if (match) this.setRootState(mnemeRootState(match), match.error);
+            else this.showNotRegistered();
+        } catch {
+            // Keep the last known state; the timer or the next connection asks again.
+        }
     }
 
     /** Resolve the root name by matching `rootFolder` against the sidecar's
@@ -256,13 +322,15 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
         this.state.update((s) => { s.resolving = true; s.error = undefined; });
         try {
             const roots = (await mnemeClient.listRoots(client))?.roots ?? [];
-            const target = normPath(rootFolder);
-            const match = roots.find((r) => normPath(r.folder) === target);
+            const target = fpNormalizeForCompare(rootFolder);
+            const match = roots.find((r) => fpNormalizeForCompare(r.folder) === target);
             if (!match) {
-                this.state.update((s) => { s.resolving = false; s.error = "Not a registered Mneme root."; });
+                this.showNotRegistered();
                 return;
             }
             this.treeProvider = createTreeProvider({ type: "mneme", rootPath: match.name });
+            // Before the name, so the tree does not list a root that cannot answer.
+            this.setRootState(mnemeRootState(match), match.error);
             this.state.update((s) => {
                 s.resolving = false;
                 s.error = undefined;
@@ -340,18 +408,6 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
         const query = searchQuery.trim();
         if (!query || !rootName) return;
 
-        const client = mnemeConnection.getClient();
-        if (!client) {
-            this.state.update((s) => {
-                s.searching = false;
-                s.hasSearched = true;
-                s.results = [];
-                s.searchNote = undefined;
-                s.searchError = "Mneme is not connected.";
-            });
-            return;
-        }
-
         // Build the payload, omitting empty filters so the tool gets a clean request.
         const args: Record<string, unknown> = { query, mode: searchMode, subtree: rootName, topK: 20 };
         if (filterTags.length) args.tags = filterTags;
@@ -359,28 +415,41 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
         if (dateFrom || dateTo) args.dateRange = { from: dateFrom || null, to: dateTo || null };
 
         this.state.update((s) => { s.searching = true; s.searchError = undefined; });
-        try {
-            const data = await mnemeClient.search(client, args);
+        const show = (results: WikiSearchHit[], searchNote: string | undefined, searchError?: string) => {
             this.state.update((s) => {
-                s.results = data?.results ?? [];
-                s.searchNote = data?.note;
+                s.results = results;
+                s.searchNote = searchNote;
+                s.searchError = searchError;
                 s.hasSearched = true;
+                s.searching = false;
             });
-        } catch {
-            this.state.update((s) => {
-                s.results = [];
-                s.searchNote = undefined;
-                s.searchError = "Search failed.";
-                s.hasSearched = true;
-            });
-        } finally {
-            this.state.update((s) => { s.searching = false; });
-        }
+        };
+        await this.searchRequest.run(async () => {
+            await this.refreshRootState();
+            // The root can have been removed meanwhile.
+            if (this.state.get().rootName !== rootName || this.state.get().rootState !== "ready") return null;
+            const client = mnemeConnection.getClient();
+            if (!client) return { error: "Mneme is not connected." };
+            return { data: await mnemeClient.search(client, args) };
+        }, (answer) => {
+            if (!answer) {
+                this.state.update((s) => { s.searching = false; });
+            } else if ("error" in answer) {
+                show([], undefined, answer.error);
+            } else {
+                // A search hit names the address (`tree` and `timeline` name resource URIs); the page holds links.
+                const results = (answer.data?.results ?? []).map((hit) =>
+                    ({ ...hit, uri: toMnemeHref(hit.uri) }));
+                show(results, answer.data?.note);
+            }
+        }, () => show([], undefined, "Search failed."));
     }
 
     async dispose(): Promise<void> {
         this._statusSub?.();
         this._statusSub = null;
+        this.stopRecheck();
+        this.searchRequest.cancel();
         this.treeProvider?.dispose();
         this.treeProvider = null;
         // Do NOT dispose mnemeConnection — it is shared across the app.

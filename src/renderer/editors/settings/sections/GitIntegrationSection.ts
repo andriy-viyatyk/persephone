@@ -1,5 +1,5 @@
-import { settings } from "../../../api/settings";
-import { normalizeGitBinaryPreference, settingOptions } from "../../../api/settings-schema";
+import { settings } from "../../../api/settings/settings";
+import { normalizeGitBinaryPreference, settingOptions } from "../../../api/settings/settings-schema";
 import { git } from "../../../api/git";
 import { createComponentModelDriver, TComponentModel, type ComponentModelDriver } from "../../../core/state/model";
 import { DotView } from "../../../uikit/Dot/DotView";

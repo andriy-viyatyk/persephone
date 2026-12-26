@@ -3,7 +3,7 @@ import type { IContentPipe } from "../../api/types/io.pipe";
 import { pipeFromLink } from "../rebuild-pipe";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
-import type { TransferEntry, TreeTransferCapability } from "./tree-provider-capabilities";
+import { isTransferOntoItself, type TransferEntry, type TreeTransferCapability } from "./tree-provider-capabilities";
 import { copyPipeContent } from "./copy-pipe-content";
 import {
     checkSignal, isDirectory, sameKind,
@@ -99,6 +99,11 @@ export class TransferRun {
     private async planItem(plan: PlannedItem, item: ILink, path: string): Promise<void> {
         const { signal, move } = this.options;
         try {
+            if (isTransferOntoItself(this.source.provider, item, this.target.provider, this.target.folderPath)) {
+                plan.result.status = "skipped";
+                plan.result.failures.push(t("menus.itemsAlreadyInFolder", { count: 1 }));
+                return;
+            }
             const { stat, kind } = await this.sourceCapability.stat(path);
             if (!stat.exists) throw new Error(t("dialogs.treeTransferSourceMissing", { path }));
             const entry: TransferEntry = { link: item, path, name: item.title, kind, size: stat.size };

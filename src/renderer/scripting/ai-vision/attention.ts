@@ -1,6 +1,6 @@
 import { errMessage } from "../../../shared/utils";
 import type { IAttentionItem, ICallAttention } from "../../../shared/mcp-result-type";
-import type { ICallRequest, ICallResult } from "ai-vision";
+import type { ICallResult } from "ai-vision";
 import { pages } from "../../api/pages";
 import { LogViewEditor } from "../../editors/log-view";
 import { isDialogEntry, isDialogResolved } from "../../editors/log-view/log-entry-types";
@@ -11,6 +11,12 @@ import { MenusNode, type MenuItemInfo } from "./menus";
 import { eventLog } from "./event-log";
 
 export const PENDING_DIALOG_GRACE_MS = 250;
+
+const PRIVATE_DIALOG_TEXT = "Attention: a dialog of a private page of the user is open. Its title, text and buttons are"
+    + " hidden from agents. The user must answer it: tell them, then wait with events.wait(). dialogs[i].cancel()"
+    + " dismisses it and can throw away what the user is typing, so ask them first.";
+const PRIVATE_MENU_TEXT = "Attention: a popup menu of a private page of the user is open; its items are hidden from"
+    + " agents. menus[0].close() dismisses it.";
 
 export const DIALOG_FALLBACK_TEXT =
     "A blocking dialog is open, but the dialogs node is not available yet; use window.screen.snapshot() and window.screen.click(...) to inspect and answer it.";
@@ -84,41 +90,12 @@ export function watchForPendingDialog(): DialogWatcher {
     };
 }
 
-/** Resolve an MCP call while observing renderer UI that may block the action. */
-export async function resolveWithAttention(
-    request: ICallRequest,
-    resolve: () => Promise<ICallResult>,
-    eventCursor = 0,
-): Promise<ICallResult> {
-    if (request.path === "script.execute" || request.path.startsWith("script.execute(")) {
-        return withAttentionAndEvents(await resolve(), eventCursor);
-    }
-    const watcher = watchForPendingDialog();
-    try {
-        const original = resolve();
-        // A pending response returns before the action's promise settles; prevent a later rejection
-        // from becoming unhandled while the original action remains alive in the renderer.
-        void original.catch((): undefined => undefined);
-        const raced = await Promise.race([original, watcher.pending]);
-        if ("pending" in raced && raced.pending === true) {
-            return withEvents({
-                path: request.path,
-                pending: true,
-                attention: collectAttention() ?? DIALOG_FALLBACK_ATTENTION,
-            }, eventCursor);
-        }
-        return withAttentionAndEvents(raced, eventCursor);
-    } finally {
-        watcher.dispose();
-    }
-}
-
-function withAttentionAndEvents(result: ICallResult, cursor: number): ICallResult {
+export function withAttentionAndEvents(result: ICallResult, cursor: number): ICallResult {
     const attention = collectAttention();
     return withEvents(attention ? { ...result, attention } : result, cursor);
 }
 
-function withEvents(result: ICallResult, cursor: number): ICallResult {
+export function withEvents(result: ICallResult, cursor: number): ICallResult {
     // A renderer restart creates a fresh EventLog whose sequence starts at 1; an old main-side
     // cursor ahead of this log can otherwise suppress every new event forever.
     const effectiveCursor = cursor > eventLog.lastSeq ? 0 : cursor;
@@ -152,7 +129,7 @@ function collectLogViewAttention(): IAttentionSection[] {
     const unresolvedKeys = new Set<string>();
     for (const page of pages.query.pages) {
         const editor = page.mainEditor;
-        if (!(editor instanceof LogViewEditor)) continue;
+        if (page.sourceSession?.privacy === "user" || !(editor instanceof LogViewEditor)) continue;
         for (const entry of editor.getEntriesSnapshot()) {
             if (!isDialogEntry(entry) || isDialogResolved(entry)) continue;
             const key = `${page.id}:${entry.id}`;
@@ -176,6 +153,7 @@ function collectLogViewAttention(): IAttentionSection[] {
 
 function formatDialog(dialogsNode: DialogsNode, index: number): IAttentionSection {
     try {
+        if (dialogsState.get()[index]?.hiddenFromAgents) return { text: PRIVATE_DIALOG_TEXT, item: { kind: "dialog" } };
         const adapter = dialogsNode.index(index);
         if (!adapter) return { text: DIALOG_FALLBACK_TEXT, item: { kind: "dialog" } };
         return {
@@ -217,6 +195,7 @@ function formatPopupText(menusNode: MenusNode): string {
     try {
         const adapter = menusNode.index(0);
         if (!adapter) return "Attention: a popup menu is open, but its menu node is no longer available.";
+        if (adapter.isHidden) return PRIVATE_MENU_TEXT;
         const items = adapter.items;
         const labels = items.map((item) => `${item.label}${item.enabled ? "" : " (disabled)"}`);
         const actions = items

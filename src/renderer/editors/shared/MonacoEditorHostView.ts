@@ -23,7 +23,7 @@ export interface MonacoEditorHostProps {
  * `current[start, currentEnd)` is replaced by `next[start, nextEnd)`. The boundaries never split
  * a CRLF pair or a surrogate pair, so they are valid model offsets.
  */
-function findChangedSpan(current: string, next: string): { start: number; currentEnd: number; nextEnd: number } {
+export function findChangedSpan(current: string, next: string): { start: number; currentEnd: number; nextEnd: number } {
     const shortest = Math.min(current.length, next.length);
     let start = 0;
     while (start < shortest && current.charCodeAt(start) === next.charCodeAt(start)) start++;
@@ -164,6 +164,20 @@ export class MonacoEditorHostView extends VanillaView<MonacoEditorHostProps> {
                 }]);
                 editor.pushUndoStop();
             }
+        } finally {
+            this.suppressOnChange = previousSuppression;
+        }
+    }
+
+    /** Replace the whole text: no undo back to the old one, and line endings are read from the new text. */
+    public resetValue(value: string): void {
+        const editor = this.assertReady();
+        const model = editor.getModel();
+        if (!model || model.getValue() === value) return;
+        const previousSuppression = this.suppressOnChange;
+        this.suppressOnChange = true;
+        try {
+            editor.setValue(value);
         } finally {
             this.suppressOnChange = previousSuppression;
         }

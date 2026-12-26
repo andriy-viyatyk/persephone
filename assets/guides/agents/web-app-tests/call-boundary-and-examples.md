@@ -92,8 +92,8 @@ so it never throws over the test's original result.
 
 Matcher failures are recorded as the current test step. `toThrow` accepts a synchronous function and
 optionally a string, regular expression, or error constructor to match. `toHaveProperty` accepts a
-dotted path and an optional expected value. Pass ordinary values to `expect`; await a stand-in or
-read one of its properties first.
+dotted path and an optional expected value. Pass ordinary values to `expect`, not promises or
+stand-ins; await them or read a property first.
 
 Use modifiers to focus, skip, or document a known failure:
 
@@ -347,5 +347,5 @@ field names are rejected. `allInnerTexts` returns each page `innerText` in resol
 `waitForFunction` accepts `args`, `timeout` (default 10 seconds, capped at 28 seconds), and
 `polling` (`"raf"` or a numeric interval from 10 to 10,000 ms). The function source runs in the
 page and can change it; its result must be JSON-serializable. The test host's request deadline is
-30 seconds by default, so keep the wait below that bound. See [browser locator and wait details](../browser-automation.md)
+30 seconds by default, so keep the wait below that bound. See [browser wait details](../browser-waits.md)
 for selector matching, strictness, hidden-role limitations, and result-field limits.

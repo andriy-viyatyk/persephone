@@ -2,6 +2,8 @@ import type { EditorModelInstance as EditorModel } from "../../editors/base/Edit
 import type { IAiCallContext } from "../ai-vision/root";
 import type { IAiVisible } from "ai-vision";
 import { GenericEditorFacade } from "./GenericEditorFacade";
+import type { ScriptOrigin } from "../script-origin";
+import type { IGenericEditorId } from "../../api/types/page";
 
 type RegisteredEditorFacadeFactory = (
     editor: EditorModel,
@@ -10,7 +12,11 @@ type RegisteredEditorFacadeFactory = (
     callContext?: IAiCallContext,
 ) => IEditorFacade;
 
-export type IEditorFacade = IAiVisible & { readonly id: string };
+export type IEditorFacade = IAiVisible & {
+    readonly id: string;
+    /** Facades that answer about a page's controls ask who is calling. */
+    bindCaller?(origin: ScriptOrigin | undefined): void;
+};
 
 interface EditorFacadeRegistration {
     idOrPrefix: string;
@@ -49,13 +55,16 @@ export const editorFacadeRegistry = {
         callContext?: IAiCallContext,
     ): IEditorFacade {
         if (editor) {
-            const exact = exactFactories.get(id);
-            if (exact) return exact(editor, id, name, callContext);
-            const family = familyFactories.find(entry =>
-                id.startsWith(entry.idOrPrefix) && entry.guard?.(id));
-            if (family) return family.factory(editor, id, name, callContext);
+            const factory = exactFactories.get(id)
+                ?? familyFactories.find(entry => id.startsWith(entry.idOrPrefix) && entry.guard?.(id))?.factory;
+            if (factory) {
+                const facade = factory(editor, id, name, callContext);
+                facade.bindCaller?.(callContext?.origin);
+                return facade;
+            }
         }
-        return new GenericEditorFacade(id, name);
+        // The id is whatever the page's editor has; the `.d.ts` lists the ids that have no facade of their own.
+        return new GenericEditorFacade(id as IGenericEditorId, name);
     },
 };
 

@@ -17,7 +17,10 @@ Choose `executeNode()` for work initiated by the visible board page: it starts w
 its process normally ends with the frame. Choose a declared `service` for background or
 platform-owned work that must survive a page reload, serve requests with no board page open, or
 have supervised lifecycle status. A service is platform-started lazily in a utility process and
-can use `persephone.storage` for shared per-board JSON state.
+can use `persephone.storage` for shared per-board JSON state (`delete(key)`: `true` if the key
+existed; `keys()`: sorted). A damaged store is kept as a `.bad`
+copy, the user is told, and the board starts with empty storage; a store locked by another program
+makes the call reject.
 
 A manifest may declare a board-relative ESM entry and its bridge requirement:
 
@@ -130,10 +133,10 @@ the provider is in use and is not persisted with the page's pipe descriptor.
 Provider types must contain `/` because un-namespaced types are reserved for the platform. The
 type is persisted in page state, so renaming it orphans old pages. Types and schemes are
 one-owner, first-trusted-board-wins registrations; a loser and its owner are reported in Board
-Info. New independent registration issues produce a toast once; unchanged issues do not toast again
-on refresh. Reserved schemes are `http`, `https`, `file`, `data`, `blob`, `mneme`, and every
-`persephone-*` name. Provider registration is service-owned; there is no `contentProviders`
-permission flag. The service requires `service: true`.
+Info. A new registration issue toasts once. The board's frames can `content.open()` its schemes (bridge 1.88.0;
+`stat` must give `size`). Reserved schemes are `http`, `https`, `file`, `data`, `blob`, `mneme`, and every
+`persephone-*` name. There is no `contentProviders` permission flag; the service needs
+`service: true`.
 
 ### Tree providers
 
@@ -159,10 +162,10 @@ watch(config, path, onChange) {
 ```
 
 Each Explorer watches its root and effectively expanded folders beneath visible ancestors. The
-host ignores the callback payload and re-lists the folder. Return a synchronous disposer;
-Persephone disposes it on collapse, removal, page close, or owner loss, and replays desired watches
-after restart. Trees without `watch` remain browsable. The board owns change detection, polling,
-and cleanup; Persephone does not poll.
+host ignores the callback payload and re-lists it. Return a synchronous disposer;
+Persephone disposes it on collapse, removal, page close, or owner loss, and replays watches
+after restart. Trees without `watch` stay browsable. The board finds the changes;
+Persephone does not poll. Content watches are replayed too, and the open document is read again.
 Declare `minBridgeVersion: "1.68.0"` when using tree watches.
 
 From a board frame, `persephone.openTree({ type, config, rootPath, title? })` opens its Explorer.

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "name": "Terminal",
+  "author": "Persephone",
+  "permissions": {
+    "execute": false,
+    "service": false,
+    "fileSystem": false,
+    "openExternal": false,
+    "appScripting": false,
+    "network": false,
+    "clipboardRead": true,
+    "camera": false,
+    "microphone": false,
+    "geolocation": false,
+    "notifications": false,
+    "themes": false
+  }
+}

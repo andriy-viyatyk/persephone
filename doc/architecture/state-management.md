@@ -35,7 +35,7 @@ status.
 | `TOneState<T>` | Simple reactive value (standalone or inside a model) | Anywhere |
 | `TGlobalState<T>` | Application-wide state intent marker | `api/` modules |
 | `TComponentState<T>` | Component-scoped state | `TComponentModel` instances |
-| `TModel<T>` | Stateful business logic (non-React) | Models, services |
+| `TModel<T>` | Stateful business logic | Models, services |
 | `TComponentModel<T, P>` | Component model with props, state, handlers, and synchronously maintained derived fields; driven by an explicit lifecycle adapter | `VanillaView` classes |
 | `TDialogModel<T, R>` | Dialog/modal with async result | Dialogs |
 | `EditorModel<T, R>` | Editor instance (every editor subclasses this) | Editors |
@@ -124,7 +124,8 @@ this.state.update(s => { s.resultsVersion += 1; });
 
 The view then depends on `resultsVersion` rather than the array, and reads the rows from the model
 when it rebuilds. Batch the producer as well where you control it — one state write per flush
-rather than per item. `components/file-search/FileSearchModel.ts` does both.
+rather than per item. `components/file-search/FileSearchModel.ts` does both. Its owner keeps to the same rule:
+`ExplorerEditorModel` holds the saved search rows in a plain field, never in state, and the set of collapsed files.
 
 When a versioned update changes only part of a rendered collection, publish its invalidation scope
 next to the version in the same state write. A consumer can use an index list, a contiguous range,
@@ -284,10 +285,18 @@ For dialog/modal patterns with async result.
 
 ```typescript
 class MyDialog extends TDialogModel<State, Result> {
-    // close(result) resolves the result promise
+    // close(result) ends the dialog
     // canClose(result) — optional guard before closing
 }
 ```
+
+`showDialog` and `showPopper` (`api/dialogs/dialogs-state.ts`) settle a model once: the first close wins, the view is
+removed, `model.dispose()` runs and then the result promise resolves (also when a view throws while it goes).
+`showDialog` reads the result type from the model. After an `await`, a model checks `isLive`; listeners it holds are
+registered with `own()`. `runBusy(flag, work, onError)` is the busy and retry block: the flag stays set on success and
+is cleared on a failure, and the message to the user stays with the caller.
+
+The steps for a new dialog are in [Adding a dialog](../standards/component-guide.md#adding-a-dialog).
 
 ### ComponentQueue
 
@@ -300,6 +309,21 @@ and rejects requests that are still pending when the editor closes.
 The queue may receive commands before its view mounts, so registration drains them in FIFO order.
 Keep command payloads typed at the editor boundary and use model methods/state for durable values;
 the queue is for transient DOM or view operations, not a second state store.
+
+`execute` waits until a view registers a handler. A model that only needs a mounted view to redo
+something (a reload) checks `hasRequestHandler` first and returns when there is none.
+
+### LatestRequest
+
+`core/utils/latest-request.ts` is the helper for "the latest request wins": use it when an async load
+can be started again before the previous one answers (a folder listing, a chosen revision).
+`run(load, apply, onError?)` calls `apply` or `onError` only if no newer `run` and no `cancel()`
+happened; without `onError`, a current failure rejects the returned promise. Call `cancel()` on
+dispose, and use one instance per independent target. It does not cache or queue; use it instead of
+a new hand-written counter.
+
+`CoalescedRequest` (`core/utils/coalesced-request.ts`) is for a repeated load of one value, such as a status poll:
+at most one load runs, and a `run` during it asks for one more after it.
 
 ## EditorModel Pattern
 
@@ -330,13 +354,13 @@ class GridEditor extends EditorModel<GridState> {
 
 The retained content and settings model is `TextFileModel`; consumers and host transfer use the concrete model:
 
-- `TextFileModel` — file-backed (owns file I/O, encryption, pipe, cache)
+- `TextFileModel` — file-backed (owns file I/O, encryption, the source pipe, its draft and source state)
 
 Editors compose one via `this.contentHost` and read content through it. Switching editor types is a host-ownership transfer — the new editor inherits the existing host (and its content + I/O + encryption state) untouched.
 
 ### Host-centric git detection
 
-`TextFileModel` carries an optional `gitRepo: { root: string; branch: string } | null | undefined` in its state (`undefined` = not yet checked, `null` = checked and not a repo). With Git integration enabled (the default), detection runs **once** as `filePath` resolves — `git rev-parse --show-toplevel` through the renderer git API (`api/git.ts`, directory-keyed cache) over the main-process `git-service.ts`. The main-process `git-binary.ts` selects a recent-enough system Git for working-copy operations when available, otherwise it uses the bundled Git. Because the host is transferred on every editor switch (not re-created), detection never re-runs as the user switches Monaco → Preview → Diff. Editors read this fact off the shared host rather than detecting per-editor — see the host-state-driven switch offer for `file-diff` in [editors.md](editors.md#editor-switching). When `git.enabled` is off, the subsystem is inert: no `rev-parse` and no Git spawns.
+`TextFileModel` carries an optional `gitRepo: { root: string; branch: string; commonDir: string } | null | undefined` in its state (`undefined` = not yet checked, `null` = checked and not a repo). With Git integration enabled (the default), detection runs **once** as `filePath` resolves — `git rev-parse --show-toplevel` through the renderer git API (`api/git.ts`, directory-keyed cache) over the main-process `main/git/working-copy-status.ts`. The main-process `git-binary.ts` selects a recent-enough system Git for working-copy operations when available, otherwise it uses the bundled Git. Because the host is transferred on every editor switch (not re-created), detection never re-runs as the user switches Monaco → Preview → Diff. Editors read this fact off the shared host rather than detecting per-editor — see the host-state-driven switch offer for `file-diff` in [editor switching](editors/switching.md#editor-switching). When `git.enabled` is off, the subsystem is inert: no `rev-parse` and no Git spawns.
 
 ### Content Pipe State (IPipeDescriptor)
 
@@ -350,11 +374,14 @@ interface IPipeDescriptor {
 }
 ```
 
-**Dual pipe pattern:** `TextFileIOModel` maintains two pipes — `primaryPipe` (source file/URL) and `cachePipe` (auto-save) — through the `PipePair` owner. Both share the same transformer chain. The primary pipe's descriptor is stored in `IEditorState.pipe` for restore. The cache pipe is reconstructed on restore from the primary descriptor + `CacheFileProvider`, and primary replacement atomically refreshes the pair.
+**Never read:** `TextFileModel.loadError` (observable on `source`) says that the text is unknown, not empty. See
+[source state](./text-documents.md#source-state-and-save).
+
+**Unsaved text:** the pipe's descriptor is stored in `IEditorState.pipe` for restore. Unsaved text is not in the state file: it is in the host's draft (`EditorDraftStore`). See [text-documents.md](./text-documents.md#text-document-pipe-drafts-save-and-encryption).
 
 **Non-persistent transformers:** `DecryptTransformer` is marked `persistent: false` — it is excluded from serialized descriptors. After restart, encrypted files show as encrypted (user must re-enter password).
 
-**Pipe registry:** `src/renderer/content/registry.ts` maps type strings to factory functions for deserialization (`createPipeFromDescriptor()`).
+**Pipe registry:** `src/renderer/content/registry.ts` maps type strings to factory functions for deserialization; `createPipeFromDescriptor()` in `ContentPipe.ts` builds a pipe with them.
 
 ## Disposable Pattern
 
@@ -468,7 +495,7 @@ intercept events before app handlers. Its `subscribe()` also returns `() => void
 The Object Model (`/src/renderer/api/`) uses these primitives internally. Each API module owns its state and exposes it through typed interfaces.
 
 ```typescript
-// api/settings.ts — uses TGlobalState internally
+// api/settings/settings.ts — uses TGlobalState internally
 class Settings implements ISettings {
     readonly onChanged;
     private _state = new TGlobalState<SettingsState>(defaults);
@@ -516,11 +543,10 @@ by a subscriber to `settings.onChanged`. Both write paths therefore have to emit
 
 The consequence worth internalizing: **every renderer window has its own watcher and its own
 subscribers, so a global service can be started or stopped once per open window.** Anything
-`onChanged` actuates must be idempotent — `startMneme`/`startMcpHttpServer` guard on a running
-instance *and* on an in-flight start promise (the flag alone leaves a window in which two callers
-both reach `listen()` on the same port), and the stop functions no-op when nothing is running. The MCP stop path
-also awaits an in-flight start promise before its no-server guard, so disabling MCP during startup cannot leave a
-server running after `mcp.enabled` becomes false.
+`onChanged` actuates must be idempotent. `startMneme` guards on a running instance *and* on an
+in-flight start promise (the flag alone leaves a window in which two callers both reach `listen()` on the
+same port), and the stop functions no-op when nothing is running. `setMcpEnabled` and `stopMcpHttpServer`
+run one change at a time in arrival order (a `SerialQueue`), so a quick off and on ends with the last wish.
 This is not a new constraint introduced by file watching; every window already actuated these at
 startup. File watching only makes it easy to hit.
 
@@ -533,7 +559,7 @@ never loads the settings file, so a value it depends on has to travel over IPC �
 eagerly is only worth it when main must *act* the moment the value changes, as the MCP server and
 Mneme do. When main instead needs the value at a specific decision point, the cheaper shape is to
 let the renderer resolve it and send the answer along with whatever message it was already
-sending. `window.close-to-tray` works this way: the renderer folds it into its `setCanQuit` reply
+sending. `window.close-to-tray` works this way: the renderer folds it into its `resolveWindowClose` answer
 when a window is closing, so there is no mirrored copy in main to keep in sync, no per-window
 divergence, and no startup window in which a stale default would be consulted. Prefer this
 whenever the decision point is already a renderer→main message.
@@ -546,6 +572,13 @@ renderer state primitive. `api/ui-preferences.ts` hydrates a validated scalar sn
 write updates that cache immediately and sends the last value as-is to the main process for
 best-effort JSON persistence. Page-specific persisted state still wins during restore; learned
 preferences are used only when a genuinely new page first creates its lazy layout model.
+
+### Settings storage
+
+Configuration that a user or an agent may read and edit belongs in `appSettings.json`, including lists such as
+`tab-recent-languages` and default choices such as `browser-search-engine`. Window and UI geometry belongs in
+`uiPreferences`. The schema and migration are in `settings-schema.ts`; scalar preference access is owned by
+`ui-preferences.ts`.
 
 ## Using State in Components
 

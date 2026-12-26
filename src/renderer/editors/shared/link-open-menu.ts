@@ -3,7 +3,8 @@ import type { MenuItem } from "../../uikit/Menu/types";
 import { IncognitoIcon } from "../../theme/language-icons";
 import { DEFAULT_BROWSER_COLOR } from "../../theme/palette-colors";
 import { createLinkData } from "../../../shared/link-data";
-import { settings } from "../../api/settings";
+import type { SourceSession } from "../../../shared/source-session";
+import { settings } from "../../api/settings/settings";
 import { t } from "../../../shared/i18n/t";
 
 function createDirectMenuIcon(component: { createElement?: () => SVGElement }): SVGElement {
@@ -29,14 +30,14 @@ function profileMenuId(name: string): string {
 export function appendLinkOpenMenuItems(
     menuItems: MenuItem[],
     href: string,
-    options?: { startGroup?: boolean; disabled?: boolean },
+    options?: { startGroup?: boolean; disabled?: boolean; sourceSession?: SourceSession },
 ): void {
     const disabled = options?.disabled ?? false;
 
     const fireOpenRawLink = async (browserMode: string) => {
         const { app } = await import("../../api/app");
         await app.events.openRawLink.sendAsync(
-            createLinkData(href, { target: "browser", browserMode }),
+            createLinkData(href, { target: "browser", browserMode, sourceSession: options?.sourceSession }),
         );
     };
 

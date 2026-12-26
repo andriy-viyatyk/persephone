@@ -257,7 +257,7 @@ export class BoardSourceModel {
 
     private async readStatus(entry: InstalledBoardEntry): Promise<BoardCheckoutStatus> {
         const { source, commit, treeHash } = requireGitCheckout(entry);
-        return api.getGitBoardStatus({ sourceKey: source, boardId: entry.id, root: entry.root, commit, treeHash });
+        return api.getGitBoardStatus({ sourceKey: source, boardId: entry.id, root: entry.root, path: entry.path, commit, treeHash });
     }
 
     private async loadReleases(force: boolean): Promise<void> {
@@ -277,7 +277,7 @@ export class BoardSourceModel {
         const generation = this.generation;
         this.state.update((state) => { state.branchesState = "loading"; state.error = undefined; });
         try {
-            const branches = await api.listGitBoardBranches({ sourceKey: entry.source, boardId: entry.id, root: entry.root });
+            const branches = await api.listGitBoardBranches({ sourceKey: entry.source, boardId: entry.id, root: entry.root, path: entry.path });
             if (this.isCurrent(generation)) this.state.update((state) => { state.branches = branches; state.branchesState = "idle"; });
         } catch (error) { this.setListError("branchesState", error, generation); }
     }
@@ -288,7 +288,7 @@ export class BoardSourceModel {
         const generation = this.generation;
         this.state.update((state) => { state.commitsState = "loading"; state.error = undefined; });
         try {
-            const commits = await api.listGitBoardCommits({ sourceKey: entry.source, boardId: entry.id, root: entry.root });
+            const commits = await api.listGitBoardCommits({ sourceKey: entry.source, boardId: entry.id, root: entry.root, path: entry.path });
             if (this.isCurrent(generation)) this.state.update((state) => { state.commits = commits; state.commitsState = "idle"; });
         } catch (error) { this.setListError("commitsState", error, generation); }
     }

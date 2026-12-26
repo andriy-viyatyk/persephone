@@ -1,13 +1,13 @@
 import type { IpcMainEvent } from "electron";
 import { BOARD_PIPE_REPLY_CHANNEL, type BoardPipeReadReply } from "../board-pipe-channels";
-import { boardPipeService } from "../../main/board-pipe-service";
-import { guardedIpcOn } from "../../main/ipc-sender-guard";
+import { boardPipeService } from "../../main/board/board-pipe-service";
+import { guardedIpcOn } from "../../main/ipc/ipc-sender-guard";
 import { BoardRoot } from "../../shared/board/board-root";
 import type { BoardPipesApi } from "../contracts/board-pipes";
 import { bindDomain } from "./endpoint-registry";
-import { getBoardRootForHost } from "../../main/board-protocol-service";
-import { boardTrustService } from "../../main/board-trust-service";
-import { boardFileAccess } from "../../main/board-file-access";
+import { getBoardRootForHost } from "../../main/board/board-protocol-service";
+import { boardTrustService } from "../../main/board/board-trust-service";
+import { boardFileAccess } from "../../main/board/board-file-access";
 export function initBoardPipeHandlers(): void {
     bindDomain<BoardPipesApi>({
         registerBoardPipePage: async (

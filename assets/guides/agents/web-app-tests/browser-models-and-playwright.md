@@ -32,6 +32,33 @@ await ctx.expect.poll(() => site.app.heading()).toBe("Mock list");
 `toMatchObject` takes an object. Numeric comparisons and `toHaveLength` take numbers. `toThrow`
 takes a synchronous function and may also take a string, `RegExp`, or `Error` constructor.
 
+A matcher that cannot judge the received value throws, with or without `.not`: `toContain` needs a
+string or an iterable (and a string as expected value for a string), `toContainEqual` an iterable,
+`toHaveLength` a numeric `length`, `toHaveProperty` anything but `null`/`undefined`, `toMatch` a
+string, `toMatchObject` an object, the four comparisons a number or bigint, and `toThrow` a function.
+In `expect.poll` a wrong type means "not yet", so the poll goes on.
+
+Never give a promise to `ctx.expect`; write `ctx.expect(await ...)`. `toThrow` fails on an async
+function; use `ctx.expect.rejects`.
+
+`ctx.expect.rejects(fn, { message?, code? })` passes when the call that `fn` makes fails: `fn` throws, or
+its promise or stand-in call rejects. It resolves with the caught error. `message` is a text the error
+message contains, or a `RegExp`; `code` equals `error.code`. Give `message` or `code`: without them any
+error passes, also one caused by a typo in `fn`.
+
+```js
+await ctx.expect.rejects(() => site.click('role=button[name="Missing"]', { timeout: 500 }),
+    { message: "Timed out after 500 ms" });
+```
+
+Pass a function, not a promise or a stand-in. `.catch` on a stand-in is refused, so `rejects` is the way to
+assert that a call fails. An environment stop or an ended test is never accepted; an app exit or a request
+timeout is accepted only with a matching `message`.
+
+Await every host call (`ctx.call`, a stand-in method, `ctx.waitFor`, `ctx.expect.poll`, `ctx.expect.rejects`, and the other
+`ctx` operations). A test body or hook that returns while one was never awaited, or is still running,
+fails and names it. Starting a call now and awaiting it later is allowed.
+
 Polling accepts only `timeout`, `interval`, and `message`:
 
 ```js

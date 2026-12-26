@@ -1,20 +1,22 @@
 //! Service configuration.
 //!
-//! The full config the service will eventually use is defined here; US-652 only acts on
-//! `roots` (+ their `include`/`ignore` globs). Later tasks read the fields they own:
-//! `model` (US-656/657), `transport` (US-655).
+//! Sources, in increasing precedence: built-in defaults → TOML file → the environment variables
+//! `MNEME_ROOTS`, `MNEME_MODEL` and `MNEME_TRANSPORT` → the `--port` flag (applied by the caller).
+//! `MNEME_ROOTS` replaces the list of roots; the other two override the keys that they name.
 //!
-//! Sources, in increasing precedence: built-in defaults → TOML file → `MNEME_`-prefixed
-//! env vars → CLI flags (applied by the caller). Config-path precedence is resolved in
-//! `main.rs`: `--config` flag → `$MNEME_CONFIG` → `dirs::config_dir()/persephone-mneme/mneme.toml`.
-//! The `persephone-mneme` app-data base is intentionally specific (avoids clashing with any
-//! third-party `mneme`); US-656's model-cache dir should use the same base.
+//! The config file is `--config`, else `$MNEME_CONFIG` (both resolved in `main.rs`), else
+//! `<os-config-dir>/persephone-mneme/mneme.toml`. Models are cached under
+//! `<os-config-dir>/persephone/data/mneme/models` (`model::cache_base`).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
+use toml_edit::ImDocument;
 
 use crate::error::{MnemeError, Result};
+use crate::store::replace::replace_file;
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct Config {
@@ -44,7 +46,7 @@ pub fn default_include() -> Vec<String> {
     vec!["*.md".to_string()]
 }
 
-/// Embedding-model config — read by US-656/657, inert in US-652.
+/// Embedding model: name, precision, cache folder.
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct ModelConfig {
     pub name: Option<String>,
@@ -52,17 +54,20 @@ pub struct ModelConfig {
     pub precision: Option<String>,
 }
 
-/// Transport config — single Streamable HTTP channel (US-655 wires the server).
-/// Local default binds loopback with no auth; a token is only meaningful for a
-/// non-loopback bind (networked/Azure).
+/// Transport config — single Streamable HTTP channel. The server listens on this computer only
+/// (see [`listen_host`]) and has no authentication.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct TransportConfig {
     #[serde(default = "default_bind")]
     pub bind: String,
     #[serde(default = "default_port")]
     pub port: u16,
-    #[serde(default)]
-    pub token: Option<String>,
+    /// Accepted and without effect: there is no access token. The value is not kept.
+    #[serde(default, skip_serializing)]
+    pub token: Option<IgnoredAny>,
+    /// Keys that Mneme does not know, for the warning at start.
+    #[serde(flatten, skip_serializing)]
+    pub unknown: BTreeMap<String, IgnoredAny>,
 }
 
 fn default_bind() -> String {
@@ -79,6 +84,7 @@ impl Default for TransportConfig {
             bind: default_bind(),
             port: default_port(),
             token: None,
+            unknown: BTreeMap::new(),
         }
     }
 }
@@ -90,6 +96,8 @@ pub fn load(path: &Path) -> Result<Config> {
 
     let mut figment = figment::Figment::new();
     if path.exists() {
+        // A syntax error is reported here, without the quote of the line (it can hold a secret).
+        read_toml(path)?;
         figment = figment.merge(Toml::file(path));
     }
     figment = figment.merge(Env::prefixed("MNEME_"));
@@ -98,15 +106,71 @@ pub fn load(path: &Path) -> Result<Config> {
         .map_err(|e| MnemeError::Config(e.to_string()))
 }
 
-/// Write the config back to a TOML file (US-655 `add_root`/`remove_root` persist
-/// runtime root changes). figment reads TOML but does not serialize, so this uses `toml`
-/// directly. Creates the parent directory if needed.
-pub fn save(path: &Path, cfg: &Config) -> Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+/// The parsed config file. The error of a syntax error is one line that names the file and the line.
+fn read_toml(path: &Path) -> Result<ImDocument<String>> {
+    let text = std::fs::read_to_string(path)?;
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    ImDocument::parse(text.to_string()).map_err(|e| {
+        let line = e
+            .span()
+            .map(|span| format!("line {}: ", line_of(text, span.start)))
+            .unwrap_or_default();
+        let reason = e.message().lines().collect::<Vec<_>>().join("; ");
+        MnemeError::Config(format!("{}: {line}{reason}", path.display()))
+    })
+}
+
+/// The number of the line that holds the byte at `offset`.
+fn line_of(text: &str, offset: usize) -> usize {
+    text.as_bytes()[..offset.min(text.len())]
+        .iter()
+        .filter(|&&byte| byte == b'\n')
+        .count()
+        + 1
+}
+
+/// The host to listen on when `bind` names this computer only: `localhost`, 127.0.0.0/8 or `::1`,
+/// each also in brackets. Without the brackets.
+pub fn loopback_host(bind: &str) -> Option<String> {
+    let bare = bind
+        .strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .unwrap_or(bind);
+    if bare.eq_ignore_ascii_case("localhost") {
+        return Some("localhost".to_string());
     }
-    let text = toml::to_string_pretty(cfg).map_err(|e| MnemeError::Config(e.to_string()))?;
-    std::fs::write(path, text)?;
+    bare.parse::<std::net::IpAddr>()
+        .ok()
+        .filter(|ip| ip.is_loopback())
+        .map(|ip| ip.to_string())
+}
+
+/// [`loopback_host`], or why Mneme does not start: `path` is the config file that may hold `bind`.
+pub fn listen_host(path: &Path, bind: &str) -> Result<String> {
+    if let Some(host) = loopback_host(bind) {
+        return Ok(host);
+    }
+    let place = match bind_line(path, bind) {
+        Some(line) => format!("Line {line} of {}", path.display()),
+        None => "MNEME_TRANSPORT".to_string(),
+    };
+    Err(MnemeError::Config(format!(
+        "Mneme listens only on this computer. {place} sets bind = \"{bind}\". \
+         Set it to \"127.0.0.1\" or remove it."
+    )))
+}
+
+/// The line of `[transport] bind` in the file, when the file is where `bind` came from.
+fn bind_line(path: &Path, bind: &str) -> Option<usize> {
+    let document = read_toml(path).ok()?;
+    let item = document.get("transport")?.get("bind")?;
+    (item.as_str() == Some(bind))
+        .then(|| line_of(document.raw(), item.span().map_or(0, |s| s.start)))
+}
+
+/// Replace the text of the config file. The only writer is [`crate::roots`].
+pub(crate) fn write_file(path: &Path, text: &str) -> Result<()> {
+    replace_file(path, text.as_bytes())?;
     Ok(())
 }
 

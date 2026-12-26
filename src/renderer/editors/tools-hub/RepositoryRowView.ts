@@ -1,5 +1,5 @@
 import { app } from "../../api/app";
-import { catalogSourceWebUrl } from "../../../shared/board/catalog-source";
+import { catalogSourceWebUrl } from "../../../shared/catalog/catalog-source";
 import { createLinkData } from "../../../shared/link-data";
 import { t } from "../../../shared/i18n/t";
 import { ContextMenuEvent } from "../../core/events/context-menu";

@@ -6,7 +6,7 @@ import {
     setBoardStorageValue,
     validateBoardStorageKey,
     validateBoardStorageValue,
-} from "../../board-storage";
+} from "../../board/board-storage";
 
 const handlers = {
 storageGet: { handle: (entry, key) => getBoardStorageValue(entry.root, validateBoardStorageKey(key)) },

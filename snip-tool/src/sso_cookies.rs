@@ -20,7 +20,7 @@ use windows_sys::Win32::System::Com::{
     COINIT_MULTITHREADED,
 };
 
-use crate::clipboard::json_escape;
+use crate::json;
 
 /// IID_IProofOfPossessionCookieInfoManager (ProofOfPossessionCookieInfo.h).
 /// windows-sys declares the interface only as an opaque pointer, so its vtable
@@ -56,9 +56,9 @@ pub fn run(uri: Option<String>) {
             json.push(',');
         }
         json.push_str("{\"name\":\"");
-        json.push_str(&json_escape(name));
+        json.push_str(&json::escape(name));
         json.push_str("\",\"data\":\"");
-        json.push_str(&json_escape(data));
+        json.push_str(&json::escape(data));
         json.push_str("\"}");
     }
     json.push_str("]}");

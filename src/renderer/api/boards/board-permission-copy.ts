@@ -6,23 +6,6 @@ import type { BoardBrowserSessionDeclaration } from "../../../shared/board/board
 import { PLATFORM_TERMINAL_CAPABILITY_ID } from "../../../shared/capability-constants";
 
 export const BOARD_PERMISSION_INTRODUCTION = englishMessage("board.permissionIntroduction");
-export const LEGACY_PERMISSION_EXPLANATION = englishMessage("board.legacyPermissionExplanation");
-
-export function legacyBoardDeprecationWarning(boardName: string): string {
-    return englishMessage("board.legacyBoardDeprecationWarning", {
-        boardName,
-        manifest: "board-manifest.json",
-    });
-}
-
-export function legacyBoardsDeprecationToast(boardNames: readonly string[]): string {
-    if (boardNames.length === 1) return legacyBoardDeprecationWarning(boardNames[0]);
-    return englishMessage("board.legacyBoardsDeprecationToast", {
-        count: boardNames.length,
-        boardNames: boardNames.join(", "),
-        manifest: "board-manifest.json",
-    } as never);
-}
 
 export function legacyBoardDeprecationWarningForUi(boardName: string): string {
     return t("board.legacyBoardDeprecationWarning", {
@@ -42,7 +25,6 @@ export function legacyBoardsDeprecationToastForUi(boardNames: readonly string[])
 
 // Agent-only durable note. Keep this source literal English and out of the UI catalog.
 export const LEGACY_BOARD_AGENT_DEPRECATION_NOTE = "This board's permissions are deprecated because its manifest omits the permissions object or uses the historical array form. Add an object-form permissions block to board-manifest.json.";
-export const FULL_ACCESS_DETAIL = englishMessage("board.fullAccessDetail");
 export const FULL_ACCESS_LABEL = englishMessage("board.fullAccess");
 
 const FLAG_COPY: Record<keyof BoardPermissionFlags, MessageKey | ""> = {

@@ -1,6 +1,8 @@
 import path from "node:path";
 import { pathsAreCaseInsensitive } from "../shared/platform";
 
+export { isWholeFileName, MODULE_IMPORT_NAME } from "../shared/test-saved-failures.js";
+
 export interface TestIdentity { file: string; name: string; }
 
 export function normalizeTestFile(file: string): string {

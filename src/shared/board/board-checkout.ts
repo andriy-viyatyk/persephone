@@ -16,10 +16,13 @@ export interface ResolvedBoardCheckout {
     pinned: boolean;
 }
 
-export interface BoardCheckoutStatus extends CatalogCheckoutStatus {}
+export interface BoardCheckoutStatus extends CatalogCheckoutStatus {
+    /** Catalog folder the checked-out files come from; differs from the record after a switch that was not recorded. */
+    path?: string;
+}
 
 export type BoardAdoptionResult =
-    | { kind: "adopted"; tag: string; commit: string; treeHash: string; changes: BoardCheckoutStatus }
+    | { kind: "adopted"; tag: string; commit: string; treeHash: string; path: string; changes: BoardCheckoutStatus }
     | { kind: "no-release" };
 
 export interface BoardCommitEntry {
@@ -45,22 +48,6 @@ export interface BoardReleaseEntry {
     error?: string;
     prerelease: boolean;
 }
-
-export interface BoardCatalogSourceEntry {
-    key: string;
-    url: string;
-    branch: string;
-    isDefault: boolean;
-    name?: string;
-    enabled: boolean;
-    displayName: string;
-    lastRefreshedAt?: string;
-    lastError?: { at: string; code: import("./catalog-error").CatalogErrorCode; message: string };
-}
-
-export type AddCatalogSourceResult =
-    | { ok: true; source: BoardCatalogSourceEntry }
-    | { ok: false; code: import("./catalog-error").CatalogErrorCode; message: string };
 
 export const BOARD_LOCAL_CHANGES = "BOARD_LOCAL_CHANGES" as const;
 export const BOARD_INCOMPATIBLE = "BOARD_INCOMPATIBLE" as const;

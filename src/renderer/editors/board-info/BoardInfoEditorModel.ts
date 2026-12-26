@@ -43,7 +43,8 @@ import type { PublishedCatalogEntry } from "../../../shared/board/published-cata
 import type { BoardSettingDeclaration } from "../../../shared/board/board-settings-declarations";
 import { BoardColorIcon } from "../../theme/icons";
 import { errMessage } from "../../../shared/utils";
-import { moduleServiceStatus } from "../../api/module-service-status";
+import { DraftReadError } from "../../api/editor-draft-store";
+import { moduleServiceStatus } from "../../api/module-service/module-service-status";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
 import { englishMessage, t } from "../../../shared/i18n/t";
 import { BoardInfoSourceController } from "./BoardInfoSourceController";
@@ -83,6 +84,8 @@ export interface BoardPropsInfo {
     permissions?: import("../../../shared/board/board-permissions").NormalizedBoardPermissions;
     proposedPermissions?: import("../../../shared/board/board-permissions").NormalizedBoardPermissions;
     isBundled: boolean;
+    /** A bundled board that the user turned off. */
+    isDisabled?: boolean;
     permissionChanges?: BoardPermissionChange[];
     permissionChangePending?: boolean;
     standalone?: boolean;
@@ -135,6 +138,9 @@ export interface BoardPropsInfo {
     installedVersion?: string;
     /** `boardRoot` no longer points at a board folder (deleted externally). */
     missing?: boolean;
+    replacementRoot?: string;
+    replacementName?: string;
+    trustedButReplaced: boolean;
 }
 
 export interface BoardInfoEditorState extends EditorStateBase {
@@ -292,7 +298,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
     // ── Host accessors / holder (mirrors BoardContentEditorModel) ────────
 
     override get contentHost(): TextFileModel | null {
-        return this.contentHostSlot.host;
+        return this.contentHostSlot.document;
     }
 
     override get displayTitle(): string {
@@ -384,10 +390,10 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
     override async restore(): Promise<void> {
         await super.restore();
         try {
-            // Only a persisted host is loaded here; a host already transferred in by switchFrom is kept as is
-            // (no second adopt, which would overwrite a title set by transitionPageToBoardInfo).
-            if (!this.contentHostSlot.host) await this.contentHostSlot.restore();
+            await this.contentHostSlot.restore();
         } catch (err) {
+            // An unreadable draft becomes the "restore failed" page with Retry.
+            if (err instanceof DraftReadError) throw err;
             ui.notify(errMessage(err, "Failed to restore the file."), "error");
         }
         this.contentHostSlot.stash(undefined);
@@ -436,6 +442,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
                     name: fpBasename(root),
                     root,
                     trusted: false,
+                    trustedButReplaced: false,
                     isCatalogInstall: false,
                     isBundled: false,
                     missing: true,
@@ -452,6 +459,8 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
         if (manifest) await ensureBoardDisplayText(root, manifest); if (reloadRegistry) await boardRegistry.reload();
         if (!this.isCurrentPropertiesLoad(root, generation)) return;
         const permissionSnapshot = boardRegistry.permissionSnapshot(root);
+        const replacementRoot = boardRegistry.replacementRoot(root);
+        const replacement = replacementRoot ? boardRegistry.bundled().find((board) => board.root === replacementRoot) : undefined;
         const fileAccessGrants = boardRegistry.fileAccess(root);
         const assoc = manifest?.association ?? null;
         const minBridgeVersion = normalizeVersionRequirement(manifest?.minBridgeVersion);
@@ -475,6 +484,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
             permissions: permissionSnapshot?.permissions,
             proposedPermissions: permissionSnapshot?.manifestPermissions ?? manifest?.permissions,
             isBundled: boardRegistry.isBundled(root),
+            isDisabled: boardRegistry.isDisabledBundled(root),
             permissionChanges: permissionSnapshot?.manifestChanged ? permissionSnapshot.changes : undefined,
             permissionChangePending: permissionSnapshot?.manifestChanged,
             standalone: manifest?.standalone,
@@ -517,6 +527,9 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
             catalogId: reg?.id,
             ...owningSourceProps(reg),
             installedVersion: reg?.version ?? manifest?.version,
+            replacementRoot,
+            replacementName: replacement?.manifest.name ?? replacement?.id,
+            trustedButReplaced: boardRegistry.isSuppressed(root),
         };
         this.state.update((s) => {
             s.props = props;
@@ -570,6 +583,12 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
     /** Remove action for a LOCAL (non-catalog) board: untrust + unpin only — the folder is left on
      *  disk (it is the user's only copy; deleting it would be unrecoverable). Guarded by the
      *  busy/open-pages precondition. Board unloaded from the page afterwards (page not closed). */
+    setBundledEnabled(enabled: boolean): void {
+        const root = this.state.get().props?.root;
+        const id = root ? boardRegistry.bundledId(root) : undefined;
+        if (id) boardRegistry.setBundledDisabled(id, !enabled);
+    }
+
     async unregister(): Promise<void> {
         const props = this.state.get().props;
         if (!props) return;
@@ -591,11 +610,11 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
         const root = this.state.get().props?.root ?? this.state.get().boardRoot;
         if (!root) return;
         const source = this.currentSource();
-        if (source.kind === "folder" || this.contentHostSlot.host || source.path !== this.displayTitle) {
+        if (source.kind === "folder" || this.contentHost || source.path !== this.displayTitle) {
             // Content-host: lossless host transfer. Host-less simple board: the
             // captured `filePath` (this editor's `filePath`) lets `switchMainEditor` rebuild the
             // board over the file, returning to the file-viewing board rather than a plain board.
-            await this.page?.switchMainEditor(boardEditorId(root));
+            await this.page?.switchMainEditor(boardEditorId(root), "user");
         } else {
             await app.events.openRawLink.sendAsync(
                 createLinkData(encodePersephoneBoardLink(root), { pageId: this.page?.id ?? "" }),
@@ -671,10 +690,10 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
         }
         this.installed.send(root); // resolves app.boards.installPublished's interactive flow
         if (source.kind === "folder") {
-            await this.page?.switchMainEditor(boardEditorId(root));
+            await this.page?.switchMainEditor(boardEditorId(root), "user");
         } else if (this.contentHostSlot.host || source.path !== this.displayTitle) {
             // File page ("+"): lossless host transfer into the board editor.
-            await this.page?.switchMainEditor(boardEditorId(root));
+            await this.page?.switchMainEditor(boardEditorId(root), "user");
         } else {
             // Standalone open (hub/toast): flip this page into properties mode for the board.
             this.state.update((s) => { s.boardRoot = root; });

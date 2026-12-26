@@ -1,11 +1,12 @@
 import { isGitObjectId } from "../../shared/git-object-id";
 import { pushRefspecs } from "../git/git-push";
-import { GIT_PUSH_DEADLINE_MS, runGit } from "../git/git-runner";
+import { GIT_PUSH_DEADLINE_MS, gitTransferLimits, runGit } from "../git/git-runner";
 import type { CatalogTreeLocation } from "./catalog-tree-builder";
 import { catalogGitTarget } from "./catalog-index-store";
 
 export interface CatalogRemotePushOptions { atomic?: boolean; didLand?: () => Promise<boolean>; }
-export interface CatalogLinkTarget { branch: string; commit: string; tree: string; version: string; expectedPath?: string; }
+/** `checkBranchTip`: on another branch link what its tip holds (Push). Without it `commit` is linked (a release's tag). */
+export interface CatalogLinkTarget { branch: string; commit: string; tree: string; version: string; expectedPath?: string; checkBranchTip?: boolean; }
 export interface CatalogLinkSource { key: string; branch: string; }
 export interface CatalogLinkErrors {
     refreshFailed(detail: string | undefined): Error;
@@ -36,6 +37,13 @@ export async function readCatalogRemoteTag(location: CatalogTreeLocation, tag: s
     return object?.split(/\s+/)[0];
 }
 
+/** Make a remote tag's commit and trees available locally. */
+export async function fetchCatalogRemoteTag(location: CatalogTreeLocation, tag: string): Promise<void> {
+    await runGit(catalogGitTarget({ repo: location.repo, root: location.root.path, index: location.index }),
+        ["fetch", "--progress", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin", `+refs/tags/${tag}:refs/tags/${tag}`],
+        { noLazyFetch: false, ...gitTransferLimits(location.repo, true) });
+}
+
 export async function catalogRemoteBranchContains(location: CatalogTreeLocation, branch: string, commit: string): Promise<boolean> {
     const target = catalogGitTarget({ repo: location.repo, root: location.root.path, index: location.index });
     const output = await runGit(target, ["ls-remote", "origin", `refs/heads/${branch}`], { noLazyFetch: false, deadlineMs: GIT_PUSH_DEADLINE_MS });
@@ -58,9 +66,8 @@ export async function linkCatalogCheckout<TState>(
     const itemPath = policy.itemPath(state, location.id);
     if (!itemPath || (target.expectedPath !== undefined && itemPath !== target.expectedPath)) throw errors.itemAbsent();
     const onDefaultBranch = target.branch === source.branch;
-    const tip = onDefaultBranch ? target.commit : await policy.branchTip(source, target.branch);
-    if (await policy.pathTree(location, tip, itemPath) !== target.tree) throw errors.treeChanged(onDefaultBranch);
-    const commit = onDefaultBranch ? target.commit : tip;
+    const commit = target.checkBranchTip && !onDefaultBranch ? await policy.branchTip(source, target.branch) : target.commit;
+    if (await policy.pathTree(location, commit, itemPath) !== target.tree) throw errors.treeChanged(onDefaultBranch);
     try { await policy.install(location, { commit, tree: target.tree, version: target.version }); }
     catch (error) { throw errors.installFailed ? errors.installFailed(error) : error; }
     return { commit, treeHash: target.tree, version: target.version };

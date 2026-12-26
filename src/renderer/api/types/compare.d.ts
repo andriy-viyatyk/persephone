@@ -1,4 +1,4 @@
-import type { IHighlightResult } from "./ui";
+import type { IElementHighlights } from "./element-highlights";
 
 /** One active compare-mode pair with explicit left and right page identity. */
 export interface IComparePair {
@@ -11,15 +11,8 @@ export interface IComparePair {
 }
 
 /** Compare mode exposed from the pages collection. */
-export interface ICompareMode {
+export interface ICompareMode extends IElementHighlights {
     readonly pairs: readonly IComparePair[];
     enter(pageId: string): void;
     exit(pageId: string): void;
-    readonly elements: readonly {
-        readonly name: string;
-        readonly purpose: string;
-        readonly selector: string;
-        readonly visible: boolean;
-    }[];
-    highlight(name: string, message?: string): Promise<IHighlightResult>;
 }

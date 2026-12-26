@@ -4,6 +4,8 @@ import { dismissOverlays } from "../../uikit/shared/overlayLayer";
 import type { HtmlEditor } from "./HtmlEditor";
 import { api } from "../../../ipc/renderer/api";
 import { errMessage } from "../../../shared/utils";
+import { createTextElement } from "../../uikit/Text/text-style";
+import { mayLoadDirectly } from "../../api/pages/page-source-session";
 
 // Injected into the previewed HTML. The nested browser document owns both listeners
 // until navigation replaces that document; they are not host view/model resources.
@@ -46,6 +48,8 @@ export interface HtmlBodyViewProps {
 
 export class HtmlBodyView extends VanillaView<HtmlBodyViewProps> {
     private readonly iframe: HTMLIFrameElement;
+    /** Shown instead of the preview on a routed page. */
+    private readonly notice = createTextElement(t("editors.notShownRouted"), { size: "md", color: "light" });
     private model: HtmlEditor;
     private hostContentSubscription: (() => void) | undefined;
     private hostPipeSubscription: (() => void) | undefined;
@@ -62,8 +66,16 @@ export class HtmlBodyView extends VanillaView<HtmlBodyViewProps> {
         const iframe = document.createElement("iframe");
         iframe.setAttribute("sandbox", "allow-scripts allow-same-origin");
         iframe.title = t("editors.htmlPreview");
-        super(props, iframe);
+        const root = document.createElement("div");
+        root.style.display = "flex";
+        root.style.flexDirection = "column";
+        root.style.flex = "1";
+        root.style.minHeight = "0";
+        super(props, root);
         this.iframe = iframe;
+        this.notice.style.padding = "16px";
+        this.notice.hidden = true;
+        this.root.append(this.notice, iframe);
         this.model = props.model;
     }
 
@@ -109,6 +121,17 @@ export class HtmlBodyView extends VanillaView<HtmlBodyViewProps> {
     }
 
     private applyContent(content: string, resourceRoot = this.model.resourceRoot()): void {
+        // The preview document loads its own resources over the direct connection. Asked on every apply, so a
+        // later mark counts.
+        const shown = mayLoadDirectly(this.model.page);
+        this.notice.hidden = shown;
+        this.iframe.style.display = shown ? "" : "none";
+        if (!shown) {
+            this.appliedContent = undefined;
+            this.revision++;
+            this.iframe.removeAttribute("src");
+            return;
+        }
         // Assigning the preview URL navigates the nested document — it reloads the
         // preview and re-runs its scripts. The previous view wrote the attribute only when
         // the value actually changed, and `onUpdate` fires on every shell re-render, so an

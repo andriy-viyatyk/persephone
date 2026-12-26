@@ -39,11 +39,6 @@ export interface MultiSelectOwnProps<T = IListBoxItem> {
     emptyMessage?: SlotText;
     // ── Dropdown chrome ────────────────────────────────────────────────────────
 
-    /**
-     * When true, the dropdown gains a resize handle at the bottom-right corner.
-     * Forwarded to the inner Popover.
-     */
-    resizable?: boolean;
     /** Match the popover width to the trigger width. Default: true. */
     matchAnchorWidth?: boolean;
     // ── Trigger appearance ────────────────────────────────────────────────────
@@ -80,12 +75,10 @@ export interface MultiSelectProps<T = IListBoxItem>
 
 export interface MultiSelectState {
     open: boolean;
-    popoverResized: boolean;
 }
 
 export const defaultMultiSelectState: MultiSelectState = {
     open: false,
-    popoverResized: false,
 };
 
 // =============================================================================
@@ -96,17 +89,6 @@ export class MultiSelectModel<T = IListBoxItem> extends TComponentModel<
     MultiSelectState,
     MultiSelectProps<T>
 > {
-    // --- refs ---
-    inputRef: HTMLInputElement | null = null;
-    rootRef: HTMLDivElement | null = null;
-
-    setInputRef = (el: HTMLInputElement | null) => {
-        this.inputRef = el;
-    };
-    setRootRef = (el: HTMLDivElement | null) => {
-        this.rootRef = el;
-    };
-
     // --- ids ---
     private _elementId = "";
     /** Fed by the view from `nextElementId("multiselect")` — provides stable IDs for accessibility references. */
@@ -145,88 +127,15 @@ export class MultiSelectModel<T = IListBoxItem> extends TComponentModel<
         this.hasAppliedProps = true;
     };
 
-    // --- state transitions ---
+    // --- open / close ---
 
-    /*
-     * Draft mutators, not setters: they mutate an immer draft and never call `state.update`
-     * themselves, so every path that opens or closes produces exactly **one** write. That is not
-     * tidiness — `ListBoxView` picks its scroll entry point from a single `onUpdate` carrying both a
-     * moved row set and a moved highlight, and two writes make the second one report no content
-     * change (uikit/CLAUDE.md, "Scrolling after a change that resizes the content").
-     *
-     * `closeInto` also resets the resize override because that override is only needed while the
-     * list is open.
-     */
-
-    private openInto(s: MultiSelectState): void {
-        s.open = true;
-    }
-
-    private closeInto(s: MultiSelectState): void {
-        s.open = false;
-        s.popoverResized = false;
-    }
-
-    // --- handlers ---
-
-    private tryOpen = () => {
-        if (this.props.disabled) return;
-        if (this.state.get().open) return;
-        this.state.update((s) => this.openInto(s));
+    openList = (): void => {
+        if (this.props.disabled || this.state.get().open) return;
+        this.state.update((s) => { s.open = true; });
     };
 
-    onInputClick = () => {
-        this.tryOpen();
-    };
-
-    onInputFocus = () => {
-        // Don't auto-open on focus — only on explicit click / keyboard.
-    };
-
-    onChevronMouseDown = (e: MouseEvent) => {
-        // Prevent the input from losing focus when the chevron is pressed.
-        e.preventDefault();
-    };
-
-    onChevronClick = () => {
-        if (this.props.disabled) return;
-        // `open` is read before the write, never negated inside the producer: immer runs the
-        // producer against the previous state, and "reset `popoverResized` on the close leg only"
-        // is not expressible as `s.open = !s.open`.
-        const open = this.state.get().open;
-        this.state.update((s) => (open ? this.closeInto(s) : this.openInto(s)));
-        this.inputRef?.focus();
-    };
-
-    onPopoverClose = () => {
-        this.state.update((s) => this.closeInto(s));
-    };
-
-    onPopoverResize = () => {
-        this.state.update((s) => {
-            s.popoverResized = true;
-        });
-    };
-
-    onInputKeyDown = (e: KeyboardEvent) => {
-        if (this.props.disabled) return;
-        const open = this.state.get().open;
-        switch (e.key) {
-            case "ArrowDown":
-            case "Enter":
-            case " ":
-                if (!open) {
-                    e.preventDefault();
-                    this.state.update((s) => this.openInto(s));
-                }
-                break;
-            case "Escape":
-                if (open) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    this.state.update((s) => this.closeInto(s));
-                }
-                break;
-        }
+    closeList = (): void => {
+        if (!this.state.get().open) return;
+        this.state.update((s) => { s.open = false; });
     };
 }

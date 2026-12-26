@@ -1,19 +1,22 @@
 //! Mneme CLI entry.
 //!
-//! `serve` is a stub until US-655 wires the MCP HTTP server; `status` exercises config
-//! loading + the Document Store walk end-to-end. All logs go to stderr; stdout is reserved
-//! for the (future) server's single startup readiness line.
+//! A root that cannot be opened does not end a command: it is reported with its reason. All logs
+//! go to stderr; stdout is reserved for command output and the server's single readiness line.
 
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
 
 use clap::{Parser, Subcommand};
 use tracing_subscriber::EnvFilter;
 
-use persephone_mneme::config;
-use persephone_mneme::embed::LazyEmbedder;
-use persephone_mneme::indexer::IndexManager;
+use persephone_mneme::config::{self, Config};
+use persephone_mneme::embed::{EmbedWorker, LazyEmbedder};
+use persephone_mneme::error::MnemeError;
 use persephone_mneme::model;
+use persephone_mneme::roots::{Roots, RootsMode, RootsOptions, Timing};
+use persephone_mneme::store::address::ScopeAddress;
 use persephone_mneme::store::DocumentStore;
 
 #[derive(Parser)]
@@ -31,11 +34,14 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Run the MCP server (Streamable HTTP, loopback) — text-search mode.
+    /// Run the MCP server (Streamable HTTP, loopback).
     Serve {
         /// Override the configured port.
         #[arg(long)]
         port: Option<u16>,
+        /// Stop when standard input reaches its end (the program that started Mneme is gone).
+        #[arg(long)]
+        exit_with_parent: bool,
     },
     /// Reconcile the index with the files on disk (synchronous, foreground).
     Reindex {
@@ -44,7 +50,7 @@ enum Command {
     },
     /// Watch every root and reconcile on change; runs until interrupted (Ctrl-C).
     Watch,
-    /// Load config and report roots + indexable file counts.
+    /// Load config and report roots, file counts and the model.
     Status,
     /// Download and verify the configured embedding model into the cache (FTS works without it).
     ModelUpdate {
@@ -91,10 +97,25 @@ fn main() -> std::process::ExitCode {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(e) => {
             tracing::error!("{e}");
-            eprintln!("error: {e}");
+            // The last line of stderr: the program that started Mneme shows it as the reason.
+            let reason = e.to_string().lines().collect::<Vec<_>>().join(" ");
+            let _ = writeln!(std::io::stderr(), "error: {reason}");
             std::process::ExitCode::FAILURE
         }
     }
+}
+
+/// The roots of a one-shot or foreground command. Nothing is written to the config file.
+fn open_roots(cfg: &Config, mode: RootsMode) -> Arc<Roots> {
+    Roots::open(RootsOptions {
+        config_path: None,
+        roots: cfg.roots.clone(),
+        model: cfg.model.clone(),
+        mode,
+        timing: Timing::default(),
+        embed: EmbedWorker::start(LazyEmbedder::new(cfg.clone())),
+        notifier: None,
+    })
 }
 
 /// Resolve the config file path (CLI flag, else `$MNEME_CONFIG`, else the OS default).
@@ -133,14 +154,21 @@ fn init_logging(verbose: bool, log_file: Option<PathBuf>) {
     } else {
         LevelFilter::WARN // quiet host console: warnings + errors only (full detail in mneme.log)
     };
+    // `log_internal_errors(false)`: a closed stderr (the parent is gone) must not end the process.
     let stderr_layer = tracing_subscriber::fmt::layer()
+        .log_internal_errors(false)
         .with_writer(std::io::stderr)
         .with_filter(stderr_cap);
     let registry = tracing_subscriber::registry().with(filter).with(stderr_layer);
 
     match writer {
         Some(writer) => registry
-            .with(tracing_subscriber::fmt::layer().with_ansi(false).with_writer(writer))
+            .with(
+                tracing_subscriber::fmt::layer()
+                    .log_internal_errors(false)
+                    .with_ansi(false)
+                    .with_writer(writer),
+            )
             .init(),
         None => registry.init(),
     }
@@ -190,51 +218,62 @@ fn run(cli: Cli) -> persephone_mneme::error::Result<()> {
     let config_path = resolve_config_path(&cli);
 
     let mut cfg = config::load(&config_path)?;
-    let store = DocumentStore::open(&cfg)?;
 
     match cli.command {
-        Command::Serve { port } => {
+        Command::Serve {
+            port,
+            exit_with_parent,
+        } => {
             if let Some(p) = port {
                 cfg.transport.port = p;
             }
             let bind = cfg.transport.bind.clone();
             let port = cfg.transport.port;
             tracing::info!(
-                roots = store.registry().configs().len(),
+                roots = cfg.roots.len(),
                 "config loaded from {}",
                 config_path.display()
             );
-            // serve reopens its own store/index manager; release this one first.
-            drop(store);
-            persephone_mneme::mcp::serve(cfg, config_path, &bind, port)?;
+            persephone_mneme::mcp::serve(cfg, config_path, &bind, port, exit_with_parent)?;
         }
         Command::Reindex { path } => {
-            let embedder = LazyEmbedder::new(cfg.clone());
-            let mgr = IndexManager::open(store.registry().configs(), &cfg.model, embedder)?;
+            let roots = open_roots(&cfg, RootsMode::Index);
+            let named = path.is_some();
             let targets: Vec<String> = match path.as_deref() {
                 // The indexer reconciles a whole root; a "{root}/sub" scope maps to its root.
-                Some(p) => vec![p.split('/').next().unwrap_or(p).to_string()],
-                None => mgr.root_names(),
+                Some(p) => vec![ScopeAddress::parse(p)?.root],
+                None => roots.all().iter().map(|r| r.name().to_string()).collect(),
             };
+            let mut failed = 0;
             for root in targets {
                 // Live progress to stderr (stdout is reserved); \r overwrites the line in place.
-                let s = mgr.reconcile_root_cb(&root, |pr| {
+                let result = roots.reindex(&root, Default::default(), |pr| {
                     eprint!("\r  {root}: {} {}/{}        ", pr.phase.as_str(), pr.processed, pr.total);
-                })?;
+                });
+                let s = match result {
+                    Ok(s) => s,
+                    Err(e) if named => return Err(e),
+                    Err(e) => {
+                        eprintln!("  {root}: {e}");
+                        failed += 1;
+                        continue;
+                    }
+                };
                 eprintln!();
                 println!(
                     "  {root}: {} scanned, {} indexed, {} refreshed, {} skipped, {} vectorized, {} deleted, {} error(s)",
                     s.scanned, s.indexed, s.refreshed, s.skipped, s.vectorized, s.deleted, s.errors
                 );
             }
+            if failed > 0 {
+                return Err(MnemeError::Internal(format!("{failed} root(s) not reindexed")));
+            }
         }
         Command::Watch => {
-            let roots = store.registry().configs();
-            let embedder = LazyEmbedder::new(cfg.clone());
-            let _mgr = IndexManager::start(roots, &cfg.model, embedder, None)?;
+            let roots = open_roots(&cfg, RootsMode::Serve);
             eprintln!(
                 "mneme watch: watching {} root(s); press Ctrl-C to stop.",
-                roots.len()
+                roots.all().len()
             );
             loop {
                 std::thread::park();
@@ -242,21 +281,26 @@ fn run(cli: Cli) -> persephone_mneme::error::Result<()> {
         }
         Command::Status => {
             println!("config: {}", config_path.display());
-            let roots = store.registry().configs();
+            let store = DocumentStore::new(open_roots(&cfg, RootsMode::Folders));
+            let roots = store.roots().all();
             if roots.is_empty() {
                 println!("(no roots configured)");
             }
             for r in roots {
-                let count = store.list(Some(&r.name)).map(|v| v.len()).unwrap_or(0);
-                println!(
-                    "  {}  ->  {}  [{} indexable file(s)]",
-                    r.name,
-                    r.folder.display(),
-                    count
-                );
+                let detail = match r.folder() {
+                    Ok(_) => {
+                        let count = store.list(Some(r.name())).map(|v| v.len()).unwrap_or(0);
+                        format!("{count} file(s)")
+                    }
+                    Err(_) => r.state().1.unwrap_or_default(),
+                };
+                println!("  {}  ->  {}  [{detail}]", r.name(), r.config().folder.display());
             }
-            // Model status
-            let ms = model::status(&cfg.model);
+            // Model status. Not polled, so it checks the content; `status` shows the result.
+            let ms = model::ModelStore::for_config(&cfg.model).map(|store| {
+                let _ = store.verify();
+                store.status()
+            });
             match ms {
                 Ok(ms) => {
                     println!(
@@ -297,14 +341,15 @@ fn run(cli: Cli) -> persephone_mneme::error::Result<()> {
         Command::Search { query, mode, top_k } => {
             use persephone_mneme::index::SearchFilter;
 
-            let top_k = top_k.unwrap_or(10);
-            let embedder = LazyEmbedder::new(cfg.clone());
-            let mgr = IndexManager::open(store.registry().configs(), &cfg.model, embedder)?;
+            let top_k = top_k
+                .unwrap_or(10)
+                .min(persephone_mneme::index::MAX_SEARCH_RESULTS);
+            let roots = open_roots(&cfg, RootsMode::Index);
             let filter = SearchFilter::default();
 
             // Embed the query for vector/hybrid via the worker; with no model, fall back to text.
             let qv = if mode == "vector" || mode == "hybrid" {
-                mgr.embed_handle().embed_query(&query)?
+                roots.embed_handle().embed_query(&query, Duration::from_secs(600))?
             } else {
                 None
             };
@@ -315,15 +360,20 @@ fn run(cli: Cli) -> persephone_mneme::error::Result<()> {
             };
 
             let mut hits = Vec::new();
-            for name in mgr.root_names() {
-                if let Some(h) = mgr.handle(&name) {
-                    let lane = match (effective, &qv) {
-                        ("vector", Some(v)) => h.read(|db| db.search_vector(v, &filter, top_k))?,
-                        ("hybrid", Some(v)) => h.read(|db| db.search_hybrid(&query, v, &filter, top_k))?,
-                        _ => h.read(|db| db.search_text(&query, &filter, top_k))?,
-                    };
-                    hits.extend(lane);
-                }
+            for root in roots.all() {
+                let h = match root.index() {
+                    Ok(index) => index,
+                    Err(e) => {
+                        eprintln!("not searched: {e}");
+                        continue;
+                    }
+                };
+                let lane = match (effective, &qv) {
+                    ("vector", Some(v)) => h.read(|db| db.search_vector(v, &filter, top_k))?,
+                    ("hybrid", Some(v)) => h.read(|db| db.search_hybrid(&query, v, &filter, top_k))?,
+                    _ => h.read(|db| db.search_text(&query, &filter, top_k))?,
+                };
+                hits.extend(lane);
             }
             if effective == "hybrid" {
                 hits.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));

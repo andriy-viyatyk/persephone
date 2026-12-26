@@ -1,47 +1,23 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8" />
-    <title></title>
-    <!-- Shared base: page background, themed scrollbars, monospace default. Linked
-         first; the board's own styles below build on it. Style with the --p-*
-         contract (fallbacks keep the page readable before the palette applies). -->
+    <title>Board</title>
+    <!-- Shared base first: page, text, scrollbars and the .p-* toolbar and button classes.
+         The board's own styles follow and build on the --p-* theme variables. -->
     <link rel="stylesheet" href="./board-base.css" />
-    <style>
-        body { padding: var(--p-space-xl, 16px); }
-        h1 { font-size: var(--p-font-xl, 20px); margin: 0 0 var(--p-space-lg, 12px); }
-        p { color: var(--p-text-muted, #9aa0a6); }
-        button {
-            font: inherit;
-            padding: var(--p-space-sm, 6px) var(--p-space-lg, 12px);
-            border: 1px solid var(--p-accent, #0078d4);
-            background: var(--p-accent, #0078d4);
-            color: var(--p-accent-text, #ffffff);
-            border-radius: var(--p-radius-md, 4px);
-            cursor: pointer;
-        }
-        /* Mirror Persephone's primary button: keep the accent fill, brighten on
-           hover / dim on press (always-readable, unlike swapping to another color). */
-        button:hover { filter: brightness(1.1); }
-        button:active { filter: brightness(0.9); }
-        #out {
-            margin-top: var(--p-space-lg, 12px);
-            padding: var(--p-space-lg, 12px);
-            background: var(--p-panel, #252526);
-            border: 1px solid var(--p-border, #3c3c3c);
-            border-radius: var(--p-radius-md, 4px);
-            white-space: pre-wrap;
-            word-break: break-word;
-            min-height: 48px;
-        }
-    </style>
+    <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-    <h1></h1>
-    <p></p>
-
-    <button id="run"></button>
-    <div id="out"></div>
+    <header class="p-toolbar">
+        <h1 class="p-toolbar-title" id="title"></h1>
+        <span class="p-spacer"></span>
+        <button type="button" class="p-btn primary" id="run"></button>
+    </header>
+    <main>
+        <p id="description"></p>
+        <div id="out" role="status"></div>
+    </main>
 
     <script src="./app.js"></script>
 </body>

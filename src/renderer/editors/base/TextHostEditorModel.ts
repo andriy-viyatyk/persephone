@@ -7,8 +7,6 @@ import type { IState } from "../../core/state/state";
 import { TextFileModel, newTextFileModel } from "../content-host/TextFileModel";
 import { editorRegistry } from "./editorRegistry";
 import { fpBasename } from "../../core/utils/file-path";
-import { ui } from "../../api/ui";
-import { errMessage } from "../../../shared/utils";
 import { ContentHostSlot } from "./content-host-slot";
 
 /** Title rule shared by host adoption and `displayTitle`: host title, file name, current title, untitled. */
@@ -42,6 +40,11 @@ export abstract class TextHostEditorModel<
         return this.contentHostSlot.host;
     }
 
+    /** The document, also while it is lent to an editor that is not installed yet. */
+    protected get documentHost(): TextFileModel | null {
+        return this.contentHostSlot.document;
+    }
+
     constructor(
         modelState: IState<T> | (new (defaultState: T) => IState<T>),
         defaultState?: T,
@@ -56,6 +59,7 @@ export abstract class TextHostEditorModel<
                 resolveTextHostDisplayTitle(hostTitle, filePath, currentTitle, this.untitledName()),
             onAttached: (host) => this.onHostAttached(host),
             onExtracted: () => this.onHostExtracted(),
+            flushPendingEdits: () => this.flushPendingEdits(),
         });
     }
 
@@ -78,13 +82,18 @@ export abstract class TextHostEditorModel<
         // Override in subclasses.
     }
 
+    /** Write what this editor still holds (debounced) into the host, synchronously. No drafts. */
+    protected flushPendingEdits(): void {
+        // Override in subclasses.
+    }
+
     /** Title fallback when neither host nor editor state carries one. */
     protected untitledName(): string {
         return "untitled";
     }
 
     get contentHost(): TextFileModel | null {
-        return this.contentHostSlot.host;
+        return this.contentHostSlot.document;
     }
 
     override get displayTitle(): string {
@@ -94,7 +103,7 @@ export abstract class TextHostEditorModel<
 
     /** Host accessor for body, toolbar and facade consumption. */
     get host(): TextFileModel | null {
-        return this.contentHostSlot.host;
+        return this.contentHostSlot.document;
     }
 
     findCompatibleEditors(): string[] {
@@ -140,20 +149,13 @@ export abstract class TextHostEditorModel<
     }
 
     async restore(options?: EditorRestoreOptions): Promise<void> {
-        // A persisted-host failure must reach restorePage(), which keeps its descriptor as a recovery placeholder.
-        const fromPersistedHost = this.contentHostSlot.pendingDescriptor !== undefined;
         try {
             await this.contentHostSlot.restore(options);
         } catch (err) {
             // Cancelled while loading: the page is closing, so there is nothing to report.
             if (options?.signal?.aborted) return;
-            if (fromPersistedHost) throw err;
-            ui.notify(
-                errMessage(err, `Failed to restore ${this.displayName} editor.`),
-                "error",
-            );
-            this.adoptHost(newTextFileModel(""));
-            this.contentHostSlot.stash(undefined);
+            // The caller decides: give-back (transfer), Text editor (direct open), restore-failed page (session).
+            throw err;
         }
     }
 

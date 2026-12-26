@@ -1,0 +1,12 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Cinema forge frame fixture</title></head>
+<body style="margin:0">
+    <script>
+        window.addEventListener("load", () => {
+            parent.postMessage({ namespace: "persephone:cinema", version: 1, type: "enter", sessionId: "forged" }, "*");
+            parent.postMessage({ fixture: "sent" }, "*");
+        });
+    </script>
+</body>
+</html>

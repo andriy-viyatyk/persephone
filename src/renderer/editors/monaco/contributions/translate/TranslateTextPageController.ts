@@ -17,6 +17,7 @@ import { registerDialogView } from "../../../../api/dialogs/dialog-view-registry
 import { showDialog } from "../../../../api/dialogs/dialogs-state";
 import { TranslateTextDialogView, type TranslateTextDialogModel, type TranslateTextDialogState, type TranslationChoice } from "./TranslateTextDialogView";
 import type { MonacoEditor } from "../../MonacoEditor";
+import { pageSourceSession } from "../../../../api/pages/page-source-session";
 
 const translateDialogId = Symbol("translateTextDialog");
 const TARGET_PREFERENCE = "translation.text.lastTarget.v1";
@@ -125,6 +126,9 @@ export class TranslateTextPageController {
         }
         if (!this.selectedProvider) { void ui.notify(t("translation.noProvider"), "warning"); return; }
         const provider = this.selectedProvider;
+        // Read now: the source page may be closed by the time the translation finishes.
+        const sourceSession = pageSourceSession(app.pages.query.findPage(snapshot.pageId)) ?? false;
+        const raiser = { sourceSession: sourceSession || undefined };
         const scope = `translate-text:${snapshot.pageId}`;
         try {
             const description = await this.provider.describe(provider, scope).promise;
@@ -148,7 +152,7 @@ export class TranslateTextPageController {
                 }
             } catch {
                 detectionText = t("translation.detectionFailed");
-                void ui.notify(t("translation.detectionFailed"), "warning");
+                void ui.notify(t("translation.detectionFailed"), "warning", undefined, raiser);
             }
             const sources = sourceChoices(description, candidates, detected);
             const initialSource = detected || sources[0]?.code || "";
@@ -166,7 +170,7 @@ export class TranslateTextPageController {
                 progressVisible: false, progress: 0, progressMax: 0, progressText: "", busy: false,
             }, (from) => targetChoices(description, from));
             this.activeDialog = model;
-            const dialogResult = showDialog<"done" | undefined>({ viewId: translateDialogId, model });
+            const dialogResult = showDialog<"done" | undefined>({ viewId: translateDialogId, model, raiser });
             let currentOperation: TranslationOperation<unknown> | undefined;
             let cancelled = false;
             void dialogResult.then((result) => {
@@ -182,11 +186,11 @@ export class TranslateTextPageController {
             if (!chosen.value || cancelled) return;
             uiPreferences.write(TARGET_PREFERENCE, chosen.value.target);
             let route = findTranslationRoute(description.pairs, chosen.value.source, chosen.value.target);
-            if (!route) { model.cancelTranslation(); void ui.notify(t("translation.noRoute"), "warning"); return; }
+            if (!route) { model.cancelTranslation(); void ui.notify(t("translation.noRoute"), "warning", undefined, raiser); return; }
             if (!route.installed) {
                 const downloaded = await downloadTranslationRoute(this.provider, provider, scope, chosen.value.source, chosen.value.target, route, t("translation.dialogTitle"), (progress) => {
                     model.setProgress({ progressVisible: true, progress: progress.loaded, progressMax: progress.total, progressText: progress.text });
-                }, (operation) => { currentOperation = operation; }, () => cancelled);
+                }, (operation) => { currentOperation = operation; }, () => cancelled, raiser);
                 if (!downloaded || cancelled) { if (!cancelled) model.cancelTranslation(); return; }
                 model.setProgress({ progressVisible: false, progress: 0, progressMax: 0, progressText: "" });
                 route = findTranslationRoute(description.pairs, chosen.value.source, chosen.value.target) ?? route;
@@ -222,16 +226,23 @@ export class TranslateTextPageController {
                     if (code === "cancelled" || cancelled) return;
                     if (code === "not-ready" && !retryNotReady) {
                         retryNotReady = true;
-                        const freshRoute = findTranslationRoute(description.pairs, chosen.value.source, chosen.value.target);
-                        if (freshRoute && await downloadTranslationRoute(this.provider, provider, scope, chosen.value.source, chosen.value.target, freshRoute, t("translation.dialogTitle"), (progress) => {
-                            model.setProgress({ progressVisible: true, progress: progress.loaded, progressMax: progress.total, progressText: progress.text });
-                        }, (op) => { currentOperation = op; }, () => cancelled)) {
+                        // The description read before this run does not show a model removed since.
+                        const current = await this.provider.describe(provider, scope).promise
+                            .catch((describeError: unknown): undefined => { if (cancelled) return undefined; throw describeError; });
+                        if (!current || cancelled) return;
+                        const freshRoute = findTranslationRoute(current.pairs, chosen.value.source, chosen.value.target);
+                        if (!freshRoute) throw error;
+                        if (!freshRoute.installed) {
+                            if (!await downloadTranslationRoute(this.provider, provider, scope, chosen.value.source, chosen.value.target, freshRoute, t("translation.dialogTitle"), (progress) => {
+                                model.setProgress({ progressVisible: true, progress: progress.loaded, progressMax: progress.total, progressText: progress.text });
+                            }, (op) => { currentOperation = op; }, () => cancelled, raiser)) {
+                                if (!cancelled) model.cancelTranslation();
+                                return;
+                            }
                             model.setProgress({ progressVisible: false, progress: 0, progressMax: 0, progressText: "" });
-                            batchIndex--;
-                            continue;
                         }
-                        if (!cancelled) model.cancelTranslation();
-                        return;
+                        batchIndex--;
+                        continue;
                     }
                     throw error;
                 }
@@ -243,14 +254,15 @@ export class TranslateTextPageController {
                 : spans;
             const content = reconstructTranslation(selectedSource, relativeSpans, translated);
             const languageName = languageDisplayName(chosen.value.target);
-            app.pages.lifecycle.addEditorPage(EditorId.monaco, snapshot.language, `${snapshot.title} (${languageName})`, content);
-            if (failed) void ui.notify(t("translation.partialFailure", { count: failed }), "warning");
+            app.pages.lifecycle.addEditorPage(EditorId.monaco, snapshot.language, `${snapshot.title} (${languageName})`, content, undefined, { sourceSession });
+            if (failed) void ui.notify(t("translation.partialFailure", { count: failed }), "warning", undefined, raiser);
             model.close("done");
             this.activeDialog = undefined;
         } catch (error: unknown) {
             this.provider.cancelScope(scope);
             this.activeDialog?.cancelTranslation();
-            void ui.notify(t("translation.translationFailed", { message: errMessage(error, t("translation.unknownError")) }), "warning");
+            void ui.notify(t("translation.translationFailed", { message: errMessage(error, t("translation.unknownError")) }), "warning",
+                undefined, raiser);
         }
     }
 

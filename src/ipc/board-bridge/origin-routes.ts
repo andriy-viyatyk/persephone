@@ -26,9 +26,6 @@ export interface BoardDialogXhrRequest {
     view: string;
 }
 
-/** Response body: alert -> null, confirm -> boolean, prompt -> string | null. */
-export type BoardDialogXhrResult = string | boolean | null;
-
 /** Shape check of a parsed dialog body; `null` when any field is missing or mistyped. Authorization stays in main. */
 export function parseBoardDialogXhrRequest(input: unknown): (BoardDialogXhrRequest & { nonce: string }) | null {
     if (!input || typeof input !== "object") return null;

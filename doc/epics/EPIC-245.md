@@ -7,7 +7,7 @@
 
 ## Overview
 
-Roadmap item **3.3** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§3.6). In the main
+Roadmap item **3.3** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§3.6). In the main
 process, "which window" and "reveal a window" have several owners: the link-handler router keeps its own focus order
 and its own restore/show/focus, `BrowserSessionService.openInBrowserTab` writes a third reveal with `moveTop`, and
 `refreshBoardTrees` re-derives "live normal renderers" without the ready check. Launch inputs reach windows by three
@@ -17,8 +17,8 @@ own folder and manifest checks (US-2317, BUG-5). `open-windows.ts` grew from 455
 lines) owns geometry policy beside events, navigation guards, zoom and board identity. In the renderer, the startup
 gate ("wait until restored, unless closed") is spelled in four places and a startup placeholder has two retry paths.
 
-Findings: PLT-2, PLT-5, PLT-6, PLT-9 (area report [07](../reviews/refactoring-2026-12/07-platform-shell.md)) and BRT-5
-(area report [03](../reviews/refactoring-2026-12/03-board-runtime.md)).
+Findings: PLT-2, PLT-5, PLT-6, PLT-9 (area report [07](../reviews/archive/refactoring-2026-12/07-platform-shell.md)) and BRT-5
+(area report [03](../reviews/archive/refactoring-2026-12/03-board-runtime.md)).
 
 ## Goals
 

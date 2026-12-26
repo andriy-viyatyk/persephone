@@ -25,6 +25,7 @@ import {
     readGitTreeColumnLayout,
     writeGitTreeBottomPanelHeight,
 } from "./git-tree-preferences";
+import { createGitReadErrorLine } from "../../components/git-tree/git-read-error-line";
 import color from "../../theme/color";
 import { t } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
@@ -41,6 +42,7 @@ interface GitTreeSurfaceState {
     loading: boolean;
     gitOk: boolean;
     hasCommits: boolean;
+    error: string | undefined;
 }
 
 interface BranchToolbarState {
@@ -109,6 +111,7 @@ const selectGitTreeSurface = (state: GitTreeState): GitTreeSurfaceState => ({
     loading: state.loading,
     gitOk: state.gitOk,
     hasCommits: state.commits.length > 0,
+    error: state.error,
 });
 
 const selectToolbarState = (state: GitBranchesState): BranchToolbarState => ({
@@ -141,6 +144,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
     private bottomTabControl: SegmentedControlView | undefined;
     private activeBottomView: CommitInfoPanelView | CommitDiffPanelView | undefined;
     private activeBottomTab: "commit" | "diff" | undefined;
+    private readonly errorLine = createGitReadErrorLine("git-history-error");
 
     private containerHeight = 0;
     private loading = false;
@@ -202,7 +206,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
             this.toolbarDivider.root,
         );
         this.pageToolbar = this.child(new PageToolbarView(this.pageToolbarProps()));
-        this.root.append(this.pageToolbar.root);
+        this.root.append(this.pageToolbar.root, this.errorLine.element);
         this.pageToolbar.mount();
         this.repoTag.mount();
         this.pullButton.mount();
@@ -265,6 +269,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
         this.loading = state.loading;
         this.gitOk = state.gitOk;
         this.hasCommits = state.hasCommits;
+        this.errorLine.set(state.error);
         this.refreshButton.update({
             name: "git-tree-refresh",
             size: "sm",

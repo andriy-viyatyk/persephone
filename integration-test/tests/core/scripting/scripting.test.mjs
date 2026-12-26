@@ -1,19 +1,6 @@
 import { test } from "../../../lib/context.mjs";
-
-const closePages = async (ctx, pageIds) => {
-    for (const pageId of new Set(pageIds.filter(Boolean))) {
-        try {
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("pages.closePage", [pageId], { dialog: true });
-            const buttons = await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].buttons", undefined, { dialog: true }).catch(() => undefined);
-            const discard = buttons?.find((button) => /don't save|discard/i.test(button));
-            if (discard) await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].click", [discard], { dialog: true });
-        } catch {
-            // Cleanup must not hide the original test failure.
-        }
-    }
-};
-
-const pagePath = (pageId, member) => `pages[${JSON.stringify(pageId)}].${member}`;
+import { startRedirectOrigins } from "../../helpers/redirect-origins.mjs";
+import { closePages, pagePath } from "./helpers.mjs";
 
 export default [
     test("JavaScript and TypeScript transform their page and create grouped output", async (ctx) => {
@@ -75,6 +62,54 @@ export default [
         }
     }),
 
+    test("app.fetch drops credentials on a redirect to another origin", async (ctx) => {
+        const origins = await startRedirectOrigins();
+        const { a, b } = origins;
+        const redirect = (from, to) => `${from}?to=${encodeURIComponent(to)}`;
+        const fetchEcho = async (url) => {
+            const options = {
+                timeout: 5000,
+                headers: {
+                    authorization: "Bearer test", Cookie: "c=1", "PROXY-Authorization": "Basic x",
+                    "X-Api-Key": "k", host: "old.invalid",
+                },
+            };
+            return JSON.parse(await ctx.script([
+                "try {",
+                `    const response = await app.fetch(${JSON.stringify(url)}, ${JSON.stringify(options)});`,
+                "    return JSON.stringify(await response.json());",
+                "} catch (error) {",
+                "    return JSON.stringify({ error: error.message });",
+                "}",
+            ].join("\n")));
+        };
+        const expectNoCredentials = (headers) => {
+            ctx.expect(headers.authorization).toBe(undefined);
+            ctx.expect(headers.cookie).toBe(undefined);
+            ctx.expect(headers["proxy-authorization"]).toBe(undefined);
+        };
+        try {
+            const cross = await fetchEcho(redirect(`${a.origin}/redirect`, `${b.origin}/echo`));
+            expectNoCredentials(cross.headers);
+            ctx.expect(cross.headers["x-api-key"]).toBe("k");
+            ctx.expect(cross.headers.host).toBe(new URL(b.origin).host);
+
+            const relative = await fetchEcho(redirect(`${a.origin}/dir/redirect`, "httpdocs/echo"));
+            ctx.expect(relative.url).toBe("/dir/httpdocs/echo");
+            ctx.expect(relative.headers.authorization).toBe("Bearer test");
+            ctx.expect(relative.headers.cookie).toBe("c=1");
+
+            const back = await fetchEcho(redirect(`${a.origin}/redirect`, redirect(`${b.origin}/redirect`, `${a.origin}/echo`)));
+            ctx.expect(back.url).toBe("/echo");
+            expectNoCredentials(back.headers);
+
+            const refused = await fetchEcho(redirect(`${a.origin}/redirect`, "ftp://127.0.0.1/x"));
+            ctx.expect(/unsupported protocol/.test(refused.error)).toBe(true);
+        } finally {
+            await origins.close();
+        }
+    }),
+
     test("script log output is visible in grouped Log View with its levels", async (ctx) => {
         const openedPageIds = [];
         try {
@@ -120,6 +155,58 @@ export default [
         }
     }),
 
+    test("F5 shows the error name and script line on the output page", async (ctx) => {
+        const openedPageIds = [];
+        try {
+            const page = await ctx.app.pages.addEditorPage("monaco", "javascript", "us-2453-f5.js", "const a = 1;\nconst m = null;\n\nm.value;\nconst d = 1;");
+            openedPageIds.push(page.id);
+            await ctx.app.pages.showPage(page.id);
+            await ctx.app.window.screen.click(`[data-name="page-slot"][data-page-id=${JSON.stringify(page.id)}] [data-name="page-editor"]`);
+            await ctx.app.window.screen.pressKey("F5");
+
+            const grouped = await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[page.id].grouped,
+                (value) => Boolean(value?.id),
+            );
+            openedPageIds.push(grouped.id);
+            const output = await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[grouped.id].content,
+                (value) => typeof value === "string" && value.includes("reading 'value'"),
+            );
+            ctx.expect(output).toContain("TypeError: ");
+            ctx.expect(output).toContain("at script:4:");
+            ctx.expect(/http:\/\/|src\/renderer/.test(output)).toBe(false);
+        } finally {
+            await closePages(ctx, openedPageIds);
+        }
+    }),
+
+    test("script.execute reports the error name and script line", async (ctx) => {
+        const openedPageIds = [];
+        try {
+            const page = await ctx.app.pages.addEmptyPage();
+            openedPageIds.push(page.id);
+            await ctx.app.pages.showPage(page.id);
+            const rows = [
+                ["const a = 1;\nawait new Promise(r => setTimeout(r, 5));\nthrow new TypeError('late');", "javascript", ["TypeError: late", "script:3:"]],
+                ["\n\nnull.x;", "javascript", ["TypeError: ", "script:3:"]],
+                ["page.data.us2453.y();", "javascript", ["TypeError: ", "script:1:"]],
+                ["const a = null;\na.x;\n// trailing comment", "javascript", ["TypeError: ", "script:2:"]],
+                ["type T = {\n a: number\n};\nthrow new RangeError('ts');", "typescript", ["RangeError: ts", "script:4:"]],
+                ["const a = 1;\nconst b = 2;\nconst c = ;", "javascript", ["SyntaxError: ", "(3:11)"]],
+                ["throw { code: 7 };", "javascript", ['Error: {"code":7}']],
+            ];
+            for (const [code, language, expected] of rows) {
+                const failure = await ctx.app.script.execute(code, page.id, language);
+                ctx.expect(failure.isError).toBe(true);
+                for (const part of expected) ctx.expect(failure.text).toContain(part);
+                ctx.expect(/http:\/\/|src\/renderer/.test(failure.text)).toBe(false);
+            }
+        } finally {
+            await closePages(ctx, openedPageIds);
+        }
+    }),
+
     test("a failing expression script runs once and reports its error", async (ctx) => {
         const openedPageIds = [];
         try {
@@ -149,21 +236,21 @@ export default [
             openedPageIds.push(page.id);
             await ctx.app.pages.showPage(page.id);
 
-            const pending = await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call(pagePath(page.id, "runScript"), [], { dialog: true });
+            const pending = await ctx.call(pagePath(page.id, "runScript"), [], { dialog: true });
             ctx.expect(pending.pending).toBe(true);
             ctx.expect(await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass call options such as dialog. */ activeContext.call("dialogs[0].message", undefined, { dialog: true }),
+                (activeContext) => activeContext.call("dialogs[0].message", undefined, { dialog: true }).catch(() => ""),
                 (value) => value === "US-2032 script input",
             )).toBe("US-2032 script input");
-            ctx.expect(await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].value", undefined, { dialog: true })).toBe("dialog-answer");
-            ctx.expect(await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].click", ["OK"], { dialog: true })).toBe(true);
+            ctx.expect(await ctx.call("dialogs[0].value", undefined, { dialog: true })).toBe("dialog-answer");
+            ctx.expect(await ctx.call("dialogs[0].click", ["OK"], { dialog: true })).toBe(true);
 
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].content, (value) => value === "dialog-answer")).toBe("dialog-answer");
             const grouped = await ctx.app.pages[page.id].grouped;
             openedPageIds.push(grouped.id);
             ctx.expect(await ctx.app.pages[grouped.id].content).toBe("dialog-answer");
         } finally {
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
+            await ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
             await closePages(ctx, openedPageIds);
         }
     }),
@@ -198,6 +285,39 @@ export default [
             await ctx.script(`app.settings.set("script-library.path", ${JSON.stringify(previousLibraryPath)});`).catch(() => {});
             await ctx.app.fs.removeDir(ctx.fixture("us-2032/scripting/library"), true).catch(() => {});
             await closePages(ctx, openedPageIds);
+        }
+    }),
+
+
+    test("Small faults: the script library shows the folder set last", async (ctx) => {
+        const root = ctx.fixture("us-2500/library");
+        const script = (library) => ctx.fixture(`us-2500/library/${library}/script-panel/all/${library}.js`);
+        const first = ctx.fixture("us-2500/library/first");
+        const deep = ctx.fixture("us-2500/library/deep");
+        const small = ctx.fixture("us-2500/library/small");
+        const source = ctx.fixture("us-2500/library/source.txt");
+        const previousLibraryPath = await ctx.script("app.settings.get(\"script-library.path\")");
+        const openedPageIds = [];
+        try {
+            for (const library of ["first", "deep", "small"]) await ctx.app.fs.write(script(library), "return page.content;\n");
+            // A scan walks every folder, so this one ends long after the small one.
+            await ctx.app.fs.write(`${deep}/${"d/".repeat(30)}leaf.js`, "");
+            await ctx.app.fs.write(source, "source\n");
+            await ctx.script(`app.settings.set("script-library.path", ${JSON.stringify(first)});`);
+            const page = await ctx.app.pages.openFile(source);
+            openedPageIds.push(page.id);
+            await ctx.app.pages.showPage(page.id);
+            await ctx.app.pages[page.id].editor.toggleScriptPanel();
+            const scripts = () => ctx.app.pages[page.id].editor.scriptAvailableScripts;
+            await ctx.waitFor(scripts, (value) => Array.isArray(value) && value.includes(script("first")));
+
+            await ctx.script(`app.settings.set("script-library.path", ${JSON.stringify(deep)}); app.settings.set("script-library.path", ${JSON.stringify(small)});`);
+            await ctx.waitFor(scripts, (value) => value.includes(script("deep")) || value.includes(script("small")));
+            ctx.expect(await scripts()).toEqual([script("small")]);
+        } finally {
+            await ctx.script(`app.settings.set("script-library.path", ${JSON.stringify(previousLibraryPath)});`).catch(() => {});
+            await closePages(ctx, openedPageIds);
+            await ctx.app.fs.removeDir(root, true).catch(() => {});
         }
     }),
 ];

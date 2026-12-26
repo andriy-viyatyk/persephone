@@ -49,10 +49,6 @@ export function createPageApi(deps: { hostFrame: HostFrameChannel }) {
             return { success: false, error: errMessage(error, "The board failed to save its changes.") };
         }
     });
-    hostFrame.on("save.handlerSync", () => {
-        const active = activeSaveRegistration();
-        if (active) hostFrame.emit("saveHandler", { handlerId: active.id, registered: true });
-    });
     hostFrame.on("page.muteToggle", () => muteToggleListeners.emit());
     hostFrame.on("page.visibility", (data) => {
         if (typeof data.visible === "boolean") setPageVisibility(data.visible);

@@ -48,7 +48,9 @@ await site.route("**/api/items", response, {
 `method` accepts an HTTP method or a non-empty array of methods. `resourceTypes` accepts CDP
 resource types. `times` must be a positive integer; an exhausted route is removed. `unroute(pattern)`
 removes every registration with the same normalized pattern, regardless of its response or filters.
-`unroute()` and `unrouteAll()` clear every route on the selected tab.
+`unroute()` and `unrouteAll()` clear every route on the selected tab. A request that waits in a
+`delayMs` when its route is removed is sent on unchanged. A `times` route that has used up its count
+is no longer registered: the request it matched is still answered as configured, also after `unroute`.
 
 ## Fulfil, delay, or abort
 
@@ -77,7 +79,7 @@ continues the original request unchanged. Delay is not supported with abort. Abo
 
 The limits are 50 routes per page, 1 MiB per route body, 30,000 ms per delay, and 2,000 characters
 per URL pattern. Non-finite delays and invalid status, headers, base64, flags, methods, resource
-types, or unknown fields are rejected. Fetch interception is disabled when the page has no routes.
+types, or unknown fields are rejected. No request is intercepted when the page has no routes.
 
 ## CORS and preflight
 

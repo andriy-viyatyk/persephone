@@ -23,6 +23,8 @@ import { BoardRoot } from "../../../shared/board/board-root";
 import { boardGitCatalog } from "./board-git-catalog";
 import { selectBoardOffer } from "../../../shared/board/board-offer";
 import { projectPublishedCatalog, type PublishedCatalogEntry } from "../../../shared/board/published-catalog-projection";
+import { isBoardCatalogDiscoverable } from "../../../shared/board/board-retirement";
+import { Emitter } from "../../core/state/events";
 
 export interface PublishedBoardEntry {
     board: PublishedCatalogEntry;
@@ -77,6 +79,7 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
     /** Running app version, cached at load() so the sync compatibility check needs no await
      *  (and to avoid an import cycle with `app`). */
     private appVersion = "";
+    private readonly appVersionReady = new Emitter<void>();
 
     constructor() { super(null); }
 
@@ -96,6 +99,7 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
     async load(): Promise<void> {
         if (!this.appVersion) {
             this.appVersion = await api.getAppVersion();
+            this.appVersionReady.fire(undefined);
         }
         await Promise.all([boardGitCatalog.load(), boardInstallRegistry.isLoaded() ? undefined : boardInstallRegistry.load()]);
         await this.reload();
@@ -139,7 +143,7 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
 
     /** Catalog-ordered projection joining display, install, update, and grouping state. */
     listEntries(): PublishedBoardEntry[] {
-        const catalog = this.getCatalog();
+        const catalog = this.discoverableCatalog();
         const installedEntries = boardInstallRegistry.listInstalled();
         const installedById = new Map(installedEntries.map((entry) => [entry.id, entry]));
         const updatesByRoot = listBoardUpdatesByRoot(
@@ -206,7 +210,8 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
         const unsubscribeSnapshot = this.state.subscribe(listener);
         const unsubscribeSources = boardGitCatalog.subscribe(listener);
         const unsubscribeInstalls = boardInstallRegistry.subscribeInstalled(listener);
-        return () => { unsubscribeSnapshot(); unsubscribeSources(); unsubscribeInstalls(); };
+        const unsubscribeVersion = this.appVersionReady.event(listener);
+        return () => { unsubscribeSnapshot(); unsubscribeSources(); unsubscribeInstalls(); unsubscribeVersion(); };
     }
 
     /**
@@ -225,7 +230,7 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
     /** Compatible catalog boards whose masks match the given file name (sync, non-reactive).
      *  Used by model code (e.g. the Board Info editor) that computes matches directly. */
     catalogBoardsForFile(fileName: string): PublishedCatalogEntry[] {
-        return this.getCatalog().filter((board) => {
+        return this.discoverableCatalog().filter((board) => {
             if (!this.isBoardCompatible(board)) return false;
             return matchesCatalogMasks(board, fileName);
         });
@@ -240,7 +245,7 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
 
     /** Compatible catalog boards whose direct folder masks match the given absolute folder. */
     catalogBoardsForFolder(folderPath: string): PublishedCatalogEntry[] {
-        return this.getCatalog().filter((board) => this.isBoardCompatible(board)
+        return this.discoverableCatalog().filter((board) => this.isBoardCompatible(board)
             && matchesFolderEditorMasks(folderPath, board.folderEditorMasks ?? []));
     }
 
@@ -258,6 +263,15 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
         const offer = selectBoardOffer(board, boardGitCatalog.get(board.sourceKey), matchingInstalled,
             source?.enabled ?? false);
         return this.isCompatible(offer ? offer.minAppVersion : board.minAppVersion);
+    }
+
+    /** Catalog entries still advertised to this app version (retired boards removed). */
+    discoverableCatalog(): PublishedCatalogEntry[] {
+        return this.getCatalog().filter((board) => isBoardCatalogDiscoverable(board.retiredInAppVersion, this.appVersion));
+    }
+
+    isDiscoverable(board: PublishedCatalogEntry): boolean {
+        return isBoardCatalogDiscoverable(board.retiredInAppVersion, this.appVersion);
     }
 }
 

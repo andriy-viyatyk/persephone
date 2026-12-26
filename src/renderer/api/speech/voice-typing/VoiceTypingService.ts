@@ -1,7 +1,7 @@
 import { errMessage } from "../../../../shared/utils";
 import { api } from "../../../../ipc/renderer/api";
 import rendererEvents from "../../../../ipc/renderer/renderer-events";
-import { settings } from "../../settings";
+import { settings } from "../../settings/settings";
 import { ui } from "../../ui";
 import { t } from "../../../../shared/i18n/t";
 import {
@@ -143,6 +143,10 @@ export class VoiceTypingService {
     private showError(code: string, error?: unknown): void {
         if (code === "session-conflict") {
             ui.notify(t("voiceTyping.sessionConflict"), "warning");
+            return;
+        }
+        if (code === "microphone-lost") {
+            ui.notify(t("voiceTyping.microphoneLost"), "warning");
             return;
         }
         const key = code === "missing-provider" ? "voiceTyping.missingProvider"

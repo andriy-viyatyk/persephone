@@ -85,10 +85,9 @@ export async function armLostClickRecorder(cdp: CdpSession, sessionId?: string):
     };
 }
 
-export function assertClickWasDispatched(evidence: LostClickEvidence, clickCount: number): void {
+export function assertClickWasDispatched(evidence: LostClickEvidence): void {
     const hasClick = evidence.events.some(event => event.type === "click");
-    const requiresClick = clickCount === 1 || clickCount >= 2;
-    if (!evidence.complete || !requiresClick || hasClick) return;
+    if (!evidence.complete || hasClick) return;
     const down = evidence.events.find(event => event.type === "pointerdown");
     const up = evidence.events.find(event => event.type === "mouseup");
     // Certain evidence only: without both a recorded press and release the recorder may simply

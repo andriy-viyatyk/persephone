@@ -10,12 +10,12 @@ import type { EditorDescriptor } from "../../../shared/persistence";
 import type { IContentPipe } from "../../api/types/io.pipe";
 import { PlayerIcon } from "../../theme/icons";
 import { DEFAULT_BROWSER_COLOR } from "../../theme/palette-colors";
-import type { ParsedHttpRequest } from "../../core/utils/curl-parser";
-import { parseHttpRequest } from "../../core/utils/curl-parser";
+import type { ParsedHttpRequest } from "../../core/utils/http-request";
+import { readHttpRequest } from "../../core/utils/http-request";
 import { detectVideoFormat } from "./video-types";
 import type { VideoFormat, PlayerState } from "./video-types";
 import { api } from "../../../ipc/renderer/api";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { ui } from "../../api/ui";
 import { pages } from "../../api/pages";
 import { fpNormalizeForCompare } from "../../core/utils/file-path";
@@ -26,12 +26,13 @@ import {
     discard as discardRecording,
     isTemporaryRecording as isTemporaryRecordingPath,
     saveAs as saveRecordingAs,
-} from "../../api/window-recording";
+} from "../../api/window/window-recording";
 import { videoSessionStore } from "../../api/video-session-store";
 import { VideoStreamSession } from "./VideoStreamSession";
 import type { VideoStreamStartOptions } from "./VideoStreamSession";
 import { ViewPort } from "../base/view-port";
 import type { IAudibleEditor } from "../base/audible-editor";
+import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 interface VideoViewPort {
     mediaElement(): HTMLMediaElement | null;
@@ -105,6 +106,7 @@ export class VideoEditor extends EditorModel<VideoEditorState> implements IAudib
             getPipe: () => this.pipe,
             setPipe: (pipe) => { this.pipe = pipe; },
             getPageId: () => this.page?.id,
+            getRaiser: () => editorRaiser(this),
             getSourceLink: () => this.sourceLink,
             setLoading: (streamUrl) => this.state.update((current) => {
                 current.playerState = "loading";
@@ -157,7 +159,8 @@ export class VideoEditor extends EditorModel<VideoEditorState> implements IAudib
         if (!destination) return;
         await this.submitUrl(destination);
         this.state.update((state) => { state.filePath = destination; });
-        await deleteTemporary(sourcePath);
+        // The copy is saved; the seven-day startup cleanup removes a temporary file left behind.
+        await deleteTemporary(sourcePath).catch((): void => undefined);
     };
 
     discardTemporaryRecording = async (): Promise<void> => {
@@ -214,7 +217,12 @@ export class VideoEditor extends EditorModel<VideoEditorState> implements IAudib
     submitUrl = async (text: string) => {
         const trimmed = text.trim();
         if (!trimmed) return;
-        const parsed = parseHttpRequest(trimmed);
+        const read = readHttpRequest(trimmed);
+        if (read?.kind === "needsFile") {
+            void ui.notify(t("api.commandNeedsFile", { file: read.file }), "warning");
+            return;
+        }
+        const parsed = read?.request;
         await this.submitRequest(parsed ?? { url: trimmed, method: "GET", headers: {}, body: "" }, trimmed, !!parsed);
     };
 
@@ -268,10 +276,10 @@ export class VideoEditor extends EditorModel<VideoEditorState> implements IAudib
 
     /** Clean up streaming server sessions when the editor tab is closed. */
     async dispose(): Promise<void> {
-        // Dispose runs when the page is closed or navigated away — not on app quit, window
-        // close or a cross-window tab move — so an unsaved recording is deleted here, while a
-        // restored page keeps its file. Startup cleanup still removes leftovers after 7 days.
-        const unsavedRecording = this.isTemporaryRecording ? this.filePath : undefined;
+        // Dispose runs when the page is closed or navigated away, so an unsaved recording is deleted here;
+        // a page that moved to another window and a restored page keep their file. Startup cleanup still
+        // removes leftovers after 7 days.
+        const unsavedRecording = !this.movedOut && this.isTemporaryRecording ? this.filePath : undefined;
         this.viewPort.clear();
         try {
             await this.streamSession.dispose();
@@ -297,6 +305,7 @@ export class VideoEditor extends EditorModel<VideoEditorState> implements IAudib
     openInVlc = async () => {
         const { url, format, streamUrl } = this.state.get();
         if (!url) return;
+        const raiser = editorRaiser(this);
 
         try {
             const vlcUrl = format === "m3u8" ? url : streamUrl;
@@ -304,7 +313,7 @@ export class VideoEditor extends EditorModel<VideoEditorState> implements IAudib
             await api.openInVlc(vlcUrl, settings.get("vlc-path"));
         } catch (e: unknown) {
             const message = errMessage(e);
-            ui.textDialog({ title: t("editors.vlcError"), text: message, readOnly: true });
+            ui.textDialog({ title: t("editors.vlcError"), text: message, readOnly: true }, raiser);
         }
     };
 

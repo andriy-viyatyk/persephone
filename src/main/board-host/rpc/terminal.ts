@@ -1,8 +1,8 @@
 import type { BoardOpenTerminalRequest } from "../../../ipc/board-bridge/port-protocol";
 import { BoardGrant } from "../../../shared/board/board-grant";
 import { codedError } from "../../../shared/coded-error";
-import { boardTrustService } from "../../board-trust-service";
-import { openTerminalAt, validateTerminalRequest } from "../../terminal-launcher";
+import { boardTrustService } from "../../board/board-trust-service";
+import { openTerminalAt, validateTerminalRequest } from "../../terminal/terminal-launcher";
 import type { BoardBridgeConnection } from "../BoardBridgeConnection";
 import { hostRequest } from "./context";
 import { BoardRpcError, asBoardRpcError } from "./errors";
@@ -47,6 +47,7 @@ export function createTerminalHandlers() {
                 } catch (error: unknown) {
                     throw asBoardRpcError(error);
                 }
+                await boardTrustService.recheckBoardAt(entry.root);
                 requireLiveFrame(entry, token);
                 if (entry.hostWebContents !== hostWebContents) {
                     throw new BoardRpcError("cancelled", "The board host changed before the terminal could launch.");

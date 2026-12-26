@@ -7,7 +7,7 @@ import {
 } from "../../ipc/module-service-channels";
 import { errMessage } from "../../shared/utils";
 import { ServiceError, type RendererLease, type ServiceRecord } from "./record";
-import { onWebContentsGone } from "../webcontents-lifetime";
+import { onWebContentsGone } from "../ipc/webcontents-lifetime";
 import type { ModuleServiceProcess } from "./process";
 
 export interface LeaseCallbacks {
@@ -49,6 +49,9 @@ export async function transferRendererLease(
         };
         record.leases.set(target.id, lease);
         listenForLeaseLifecycle(record, lease, callbacks);
+        process.scope.addOnce("leases", (end) => {
+            for (const active of [...record.leases.values()]) failLease(record, active, end.leaseReason, callbacks, process);
+        });
     });
 
     try {

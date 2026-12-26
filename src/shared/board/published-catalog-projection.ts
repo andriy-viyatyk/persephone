@@ -1,5 +1,5 @@
 import type { PublishedBoardArchive, PublishedBoardInfo } from "../../ipc/api-param-types";
-import type { BoardCatalogSourceEntry } from "./board-checkout";
+import type { CatalogSourceEntry } from "../catalog/catalog-source";
 import type { CatalogRefreshState } from "./catalog-result";
 import { normalizeFileMasks, normalizeFolderMasks, normalizeFolderEditorMasks } from "./board-masks";
 import { isValidCatalogRelease } from "./board-offer";
@@ -20,7 +20,7 @@ export function publishedBoardIdentity(sourceKey: string, id: string): string {
 
 /** Project the enabled sources into the renderer's display catalog without changing the IPC contract. */
 export function projectPublishedCatalog(
-    sources: readonly BoardCatalogSourceEntry[],
+    sources: readonly CatalogSourceEntry[],
     resultFor: (sourceKey: string) => CatalogRefreshState | undefined,
     defaultCatalog: readonly PublishedBoardInfo[],
 ): PublishedCatalogEntry[] {
@@ -44,6 +44,7 @@ export function projectPublishedCatalog(
                 version: release.version,
                 name: manifest.name?.trim() || board.id,
                 ...(manifest.description !== undefined ? { description: manifest.description } : {}),
+                ...(manifest.retiredInAppVersion ? { retiredInAppVersion: manifest.retiredInAppVersion } : {}),
                 fileMasks: normalizeFileMasks(manifest.fileMasks),
                 folderMasks: normalizeFolderMasks(manifest.folderMasks),
                 folderEditorMasks: normalizeFolderEditorMasks(manifest.folderEditorMasks),

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "name": "Startup Messages Fixture",
+  "author": "Fixture Author",
+  "minBridgeVersion": "1.58.0",
+  "permissions": {
+    "execute": true
+  }
+}

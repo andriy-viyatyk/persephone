@@ -146,6 +146,30 @@ export default [
         }
     }),
 
+    test("flush: saving inside the delay writes the new shape", async (ctx) => {
+        const filePath = await resetDrawing(ctx);
+        const dataUrl = await readImageDataUrl(ctx);
+        let pageId;
+        try {
+            pageId = (await ctx.app.pages.openFile(filePath)).id;
+            await waitForBoardFrame(ctx, pageId);
+            await waitForRemoteModelValue(ctx, pageId, "editorIsMounted", (mounted) => mounted === true);
+
+            const editor = ctx.handle(ctx.app.pages[pageId].editor);
+            // The board's 500 ms delay becomes a minute, so only the flush can hand the scene over.
+            await editor.evaluate("() => { const real = window.setTimeout; window.setTimeout = (fn, ms, ...rest) => real(fn, ms === 500 ? 60000 : ms, ...rest); }");
+            await editor.app.addImage(dataUrl, { x: 40, y: 60 });
+            ctx.expect(await waitForRemoteModelValue(ctx, pageId, "elementCount", (count) => count === 2)).toBe(2);
+
+            ctx.expect(await ctx.app.pages[pageId].save()).toBe(true);
+            const savedScene = JSON.parse(await ctx.callText("fs.read", [filePath]));
+            ctx.expect(savedScene.elements.length).toBe(2);
+            ctx.expect(await ctx.app.pages[pageId].modified).toBe(false);
+        } finally {
+            await closePage(ctx, pageId);
+        }
+    }),
+
     test("switching an edited drawing to text and back preserves its scene", async (ctx) => {
         const filePath = await resetDrawing(ctx);
         const dataUrl = await readImageDataUrl(ctx);

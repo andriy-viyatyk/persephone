@@ -60,6 +60,10 @@ focusing the bar shows the full address for editing. A plain `http:` page (other
 and `127.0.0.1`) shows **Not secure** at the start of the bar: what you send or receive there can be
 read or changed on the network.
 
+A typed `localhost` or loopback address, or a name without a dot followed by a port
+(`myserver:8080`), opens over HTTP (HTTPS on port 443). After a name without a dot, a port below 1000
+other than 80 or 443 needs a trailing `/`.
+
 ### When URL suggestions are open
 
 ```
@@ -105,8 +109,12 @@ read or changed on the network.
 ```
 
 While this transient popup is open, Cancel uses `downloads-cancel`, failed or cancelled rows use
-`downloads-dismiss`, and completed rows use `downloads-show-in-folder`. The popup itself is also
+`downloads-dismiss`, and completed rows use `downloads-show-in-folder`. A row whose save failed also
+has `downloads-save-again`; its `downloads-dismiss` deletes the unsaved file. The popup itself is also
 transient and is not a permanent shell element.
+
+The **×** on any other failed or cancelled row removes only that row. Closing or moving an Incognito or
+Tor page asks before [its downloads are lost](network-and-agent.md#what-a-page-may-open-download-and-show).
 
 When the translation popover is open, its transient popover root is
 `[data-name="translation-source-popover"]` and its source-language selector is
@@ -157,7 +165,7 @@ or `undefined` for a non-HTTPS page or when Chromium has no chain yet. The curat
 Only requests from the active inner tab show here. The warning tint, icon, and brief pulse draw
 attention to a new request; **Allow** is the primary action. Allow and Block remember the choice for
 that site in a regular browser profile. Incognito and Tor keep choices only for the life of their
-session.
+session. The bar stays while the page changes its address without loading a new page.
 
 As in Chrome, an embedded frame from another site can't ask for notifications or external links,
 and it can't use the permission you gave the page around it. Camera, microphone, location and
@@ -204,7 +212,8 @@ or when the page leaves full screen → `browser-exclusive-access-notice`.
 
 The bar counts tabs and windows the page tried to open without a click in it. **Allow** lets the tab
 that was blocked open them from its current site until that tab moves to another site; other tabs and
-sites are not affected. A pop-up window follows the same rule: it needs a fresh click or key press inside
+sites are not affected. If a pop-up window of that tab was blocked too, **Allow** also covers that
+window on its current site. A pop-up window follows the same rule: it needs a fresh click or key press inside
 it for each tab or window it opens, and just gaining focus does not count.
 
 ### When the Tor overlay is open
@@ -221,3 +230,12 @@ it for each tab or window it opens, and just gaining focus does not count.
 - URL suggestion, search-engine, page, page-zoom, downloads-popup, bookmarks-drawer, and Tor popup contents — no entry: transient surfaces. The browser facade separately lists `site-certificate-view`, which is available in the HTTPS site-info popover.
 - Webview page controls — no entry: third-party browser content.
 
+## Session-only pages
+
+View Source, View Actual DOM, Show Resources, an image, a link from such a page, or a download a board
+claimed opens a **session-only** page, marked with the Incognito icon on its tab. It is not saved or
+listed in recent files, is gone when Persephone closes, and cannot be moved to another window or
+duplicated. **Save As** writes a file that stays, but the page remains session only. A link followed
+from it opens in Incognito, or in Tor when it came from a Tor page, unless you choose another destination. **Add to bookmarks** on a private page still
+saves the bookmark.
+Text you copy in a session-only page is not kept in Persephone's clipboard history.

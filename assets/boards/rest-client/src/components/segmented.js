@@ -35,6 +35,10 @@ export function createSegmented({ options, value, dataName, label }) {
         get: () => current,
         set: (next) => { current = next; sync(); },
     });
+    element.setLabel = (optionValue, text) => {
+        const button = buttons.find((item) => item.dataset.value === optionValue);
+        if (button) button.textContent = text;
+    };
     element.append(...buttons);
     sync();
     return element;

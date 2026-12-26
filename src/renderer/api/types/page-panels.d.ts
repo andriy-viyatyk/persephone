@@ -1,3 +1,5 @@
+import type { IElementHighlights } from "./element-highlights";
+
 /** A live sidebar panel contributed by one editor instance on a page. */
 export interface IPagePanel {
     /** Bare registered panel id. */
@@ -13,7 +15,7 @@ export interface IPagePanel {
 }
 
 /** Live sidebar panels and whole-sidebar controls for a page. */
-export interface IPagePanels {
+export interface IPagePanels extends IElementHighlights {
     /** Current rendered panel records, in sidebar order. */
     readonly items: readonly IPagePanel[];
     /** Observation of the sidebar's current visibility; readonly. */
@@ -35,32 +37,27 @@ export interface IPagePanels {
     readonly search: ISearchPanel | undefined;
     readonly boards: IBoardsPanel | undefined;
     readonly git: IGitPanel | undefined;
-    readonly rest: IPagePanelNode | undefined;
     readonly archive: IPagePanelNode | undefined;
     readonly fileHistory: IPagePanelNode | undefined;
-    readonly elements: readonly IPagePanelElement[];
-    highlight(name: string, message?: string): Promise<unknown>;
+    readonly clipboard: IPagePanelNode | undefined;
+    readonly "link-category": IPagePanelNode | undefined;
+    readonly "link-tags": IPagePanelNode | undefined;
+    readonly "link-hostnames": IPagePanelNode | undefined;
+    readonly "mneme-tree": IPagePanelNode | undefined;
 }
 
-export interface IPagePanelElement {
-    readonly name: string;
-    readonly purpose: string;
-    readonly selector: string;
-    readonly visible: boolean;
-}
-
-export interface IPagePanelNode {
+export interface IPagePanelNode extends IElementHighlights {
     readonly id: string;
     readonly label: string;
     readonly ownerEditorId: string;
     readonly expanded: boolean;
     readonly state: Record<string, unknown>;
-    readonly elements: readonly IPagePanelElement[];
     close?(): Promise<void>;
 }
 
 export interface IExplorerPanel extends IPagePanelNode {
     readonly rootPath: string | undefined;
+    /** The href of the item last opened or navigated to; not the set of selected rows. */
     readonly selectedHref: string | undefined;
     readonly providerType: string | undefined;
     readonly items: Promise<readonly Record<string, unknown>[] | undefined>;
@@ -83,6 +80,7 @@ export interface ISearchPanel extends IPagePanelNode {
     readonly results: readonly Record<string, unknown>[] | undefined;
     readonly totalMatches: number | undefined;
     readonly totalFiles: number | undefined;
+    readonly unreadableCount: number | undefined;
     openSearchResult(path: string, lineNumber?: number): Promise<void>;
 }
 
@@ -97,7 +95,7 @@ export interface IBoardsPanel extends IPagePanelNode {
     readonly toolsetCount: number | undefined;
     setTab(tab: "boards" | "tools"): void;
     openBoard(root: string): void;
-    openToolset(root: string): void;
+    openToolset(root: string): Promise<void>;
 }
 
 export interface IGitPanel extends IPagePanelNode {

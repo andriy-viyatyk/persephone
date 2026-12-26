@@ -28,6 +28,12 @@ export interface MenuProps extends PopoverPosition {
     name?: string;
     items: MenuItem[];
     open: boolean;
+    /** The button that opened the menu, when `elementRef` is a point beside it. */
+    anchor?: Element;
+    /** Highlight the first enabled row on opening (a submenu opened by key). */
+    highlightFirst?: boolean;
+    /** Arrow Left: close this submenu and return to the parent row. */
+    onBack?: () => void;
     /** Called after the user clicks a leaf item OR after Escape / click-outside.
      *  itemClicked=true when a leaf item was activated (so callers can cascade close). */
     onClose: (itemClicked: boolean) => void;
@@ -47,6 +53,13 @@ export function idOf(item: MenuItem, index: number): string {
     return item.id ?? `${index}:${item.label}`;
 }
 
+/** In the search field the arrows belong to the text, unless the caret cannot move that way. */
+function caretAtEdge(target: EventTarget | null, edge: "start" | "end"): boolean {
+    if (!(target instanceof HTMLInputElement)) return true;
+    const position = edge === "start" ? 0 : target.value.length;
+    return target.selectionStart === position && target.selectionEnd === position;
+}
+
 // =============================================================================
 // State
 // =============================================================================
@@ -56,6 +69,7 @@ export interface MenuState {
     hoveredId: string | null;
     subMenuItem: MenuItem | null;
     subMenuAnchor: Element | null;
+    subMenuByKey: boolean;
 }
 
 export const defaultMenuState: MenuState = {
@@ -63,6 +77,7 @@ export const defaultMenuState: MenuState = {
     hoveredId: null,
     subMenuItem: null,
     subMenuAnchor: null,
+    subMenuByKey: false,
 };
 
 // =============================================================================
@@ -79,6 +94,10 @@ export class MenuModel extends TComponentModel<MenuState, MenuProps> {
     };
     setSearchInputRef = (el: HTMLInputElement | null) => {
         this.searchInputRef = el;
+    };
+    private rowLocator: ((id: string) => HTMLElement | undefined) | undefined;
+    setRowLocator = (locator: ((id: string) => HTMLElement | undefined) | undefined) => {
+        this.rowLocator = locator;
     };
 
     // --- internal timer (not state — flipping it must not re-render) ---
@@ -118,9 +137,13 @@ export class MenuModel extends TComponentModel<MenuState, MenuProps> {
                     state.search = "";
                     state.subMenuItem = null;
                     state.subMenuAnchor = null;
+                    state.subMenuByKey = false;
                 }
                 if (initial) {
                     state.hoveredId = idOf(initial, props.items.indexOf(initial));
+                }
+                if (opening && props.highlightFirst) {
+                    state.hoveredId = this.prepared.find((row) => !row.item.disabled)?.id ?? null;
                 }
             });
         }
@@ -179,12 +202,26 @@ export class MenuModel extends TComponentModel<MenuState, MenuProps> {
         if (!item.items?.length) return;
         this.subTimerId = window.setTimeout(() => {
             this.subTimerId = null;
-            this.state.update((s) => {
-                s.subMenuItem = item;
-                s.subMenuAnchor = anchor;
-            });
+            this.openSubMenu(item, anchor, false);
         }, SUB_MENU_DELAY_MS);
     };
+
+    private openSubMenu(item: MenuItem, anchor: Element, byKey: boolean): void {
+        this.state.update((s) => {
+            s.subMenuItem = item;
+            s.subMenuAnchor = anchor;
+            s.subMenuByKey = byKey;
+        });
+    }
+
+    /** Open the submenu of the highlighted row, with the keyboard in it. */
+    private openSubMenuByKey(row: PreparedItem): void {
+        const anchor = this.rowLocator?.(row.id);
+        if (!anchor) return;
+        this.clearSubTimer();
+        this.onSubMenuClose(false); // one already open (by the pointer) mounts again, highlighted
+        this.openSubMenu(row.item, anchor, true);
+    }
 
     // --- handlers ---
 
@@ -193,10 +230,7 @@ export class MenuModel extends TComponentModel<MenuState, MenuProps> {
         if (item.items?.length) {
             // Click-to-open sub-menu (no delay).
             this.clearSubTimer();
-            this.state.update((s) => {
-                s.subMenuItem = item;
-                s.subMenuAnchor = anchor;
-            });
+            this.openSubMenu(item, anchor, false);
             return;
         }
         item.onClick?.();
@@ -210,6 +244,10 @@ export class MenuModel extends TComponentModel<MenuState, MenuProps> {
             s.subMenuAnchor = null;
         });
         if (itemClicked) this.props.onClose(true);
+    };
+
+    onSubMenuBack = () => {
+        this.onSubMenuClose(false);
     };
 
     onSearchChange = (v: string) => {
@@ -275,20 +313,25 @@ export class MenuModel extends TComponentModel<MenuState, MenuProps> {
         } else if (e.key === "PageUp") {
             e.preventDefault();
             move("PageUp");
+        } else if (e.key === "ArrowRight") {
+            const row = prepared[idx];
+            if (!row?.item.items?.length || row.item.disabled || !caretAtEdge(e.target, "end")) return;
+            e.preventDefault();
+            this.openSubMenuByKey(row);
+        } else if (e.key === "ArrowLeft") {
+            if (!this.props.onBack || !caretAtEdge(e.target, "start")) return;
+            e.preventDefault();
+            this.props.onBack();
         } else if (e.key === "Enter") {
-            const target = idx >= 0
-                ? prepared[idx].item
-                : prepared.length === 1
-                    ? prepared[0].item
-                    : null;
-            if (target && !target.disabled) {
-                e.preventDefault();
-                // For Enter we have no row anchor — fall back to list root for sub-menu placement.
-                this.activate(target, this.listRef ?? document.body);
-            }
+            const row = idx >= 0 ? prepared[idx] : prepared.length === 1 ? prepared[0] : undefined;
+            if (!row || row.item.disabled) return;
+            e.preventDefault();
+            if (row.item.items?.length) this.openSubMenuByKey(row);
+            else this.activate(row.item, this.listRef ?? document.body);
         } else if (e.key === "Escape") {
             e.preventDefault();
-            this.props.onClose(false);
+            if (this.state.get().subMenuItem) this.onSubMenuClose(false);
+            else this.props.onClose(false);
         }
     };
 

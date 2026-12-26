@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "name": "Terminal Drain Fixture",
+  "description": "Offline fixture that reads the output of a platform terminal session.",
+  "author": "Persephone test fixture",
+  "permissions": {},
+  "uses": [
+    { "id": "terminal", "version": 1 }
+  ]
+}

@@ -1,5 +1,6 @@
 import { pages } from "../../api/pages";
-import { settings } from "../../api/settings";
+import { resolveSourceSession } from "../../api/pages/page-source-session";
+import { settings } from "../../api/settings/settings";
 import { shell } from "../../api/shell";
 import { boardRegistry } from "../../api/boards/board-registry";
 import { api } from "../../../ipc/renderer/api";
@@ -23,6 +24,8 @@ export async function openBrowserAction(
         if (editor) {
             const { BrowserEditor } = await import("../../editors/browser/BrowserEditor");
             if (editor instanceof BrowserEditor) {
+                // A script names the page itself, so it needs the same access as for the page's members.
+                if (data.scriptCaller) editor.agentGate.requireAccess();
                 const tabMode = data.browserTabMode ?? "addTab";
                 // Browser actions are routed with a resolved URL.
                 if (tabMode === "navigate") editor.navigation.navigate(data.url!);
@@ -32,10 +35,18 @@ export async function openBrowserAction(
         return;
     }
 
+    // A link opened out of a session-only or routed page stays inside the app, on the same route, unless the user
+    // named another destination.
+    const sourceSession = resolveSourceSession(data.sourceSession, false, pages.query.focusedPage);
+    if (sourceSession && (browserMode === undefined || browserMode === "internal")) {
+        await pages.openUrlInBrowserTab(data.url!, { external: true, sourceSession });
+        return;
+    }
+
     if (browserMode === "os-default") {
         await launchExternal(data);
     } else if (browserMode === "incognito") {
-        await pages.openUrlInBrowserTab(data.url!, { incognito: true });
+        await pages.openUrlInBrowserTab(data.url!, { incognito: true, openedByAgent: data.scriptCaller === "agent" });
     } else if (browserMode?.startsWith("profile:")) {
         await pages.openUrlInBrowserTab(data.url!, { profileName: browserMode.slice("profile:".length) });
     } else if (browserMode === "internal") {
@@ -68,7 +79,7 @@ async function externalLaunchDecision(data: ILinkData): Promise<"allow" | "inter
             title: t("api.externalLinkTitle"),
             message: t("api.externalLinkUnattributed", { url: data.url ?? "" }),
             buttons: [dialogButton(OPEN_EXTERNAL_LINK), dialogButton(DialogButton.cancel)],
-        }) === OPEN_EXTERNAL_LINK ? "allow" : "deny";
+        }, data.sourceSession ? { sourceSession: data.sourceSession } : undefined) === OPEN_EXTERNAL_LINK ? "allow" : "deny";
     }
     if (boardRegistry.grant(data.boardRoot)?.allows("openExternal")) return "allow";
     const isWebLink = /^https?:\/\//i.test(data.url ?? "");

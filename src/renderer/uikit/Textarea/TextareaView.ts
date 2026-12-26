@@ -17,7 +17,7 @@ export interface TextareaOwnProps {
     disabled?: boolean;
     /** Read-only — shows content, suppresses editing, NOT dimmed. */
     readOnly?: boolean;
-    /** Single-line mode — Enter is suppressed; newlines in pasted text are stripped. Default: false. */
+    /** Single-line mode — Enter never inserts a line (Ctrl/Cmd+Enter is left to the host); newlines in pasted text are stripped. Default: false. */
     singleLine?: boolean;
     /** Minimum height in px (the control reserves at least this much vertical space). */
     minHeight?: number;
@@ -178,6 +178,7 @@ export class TextareaView extends VanillaView<TextareaProps> {
             }
             this.lastSyncedValue = value;
         }
+        this.syncEmpty();
 
         this.setLengthProperty("--textarea-min-height", minHeight);
         this.setLengthProperty("--textarea-max-height", maxHeight);
@@ -204,6 +205,7 @@ export class TextareaView extends VanillaView<TextareaProps> {
                 this.listen(this.root, "input", this.handleInput),
                 this.listen(this.root, "paste", this.handlePaste),
                 this.listen(this.root, "keydown", this.handleKeyDown),
+                this.listen(this.root, "beforeinput", this.handleBeforeInput),
             ];
         } else {
             this.detachEditableListeners();
@@ -243,43 +245,42 @@ export class TextareaView extends VanillaView<TextareaProps> {
         else this.root.style.setProperty(name, cssLength(value));
     }
 
-    private readonly handleInput = (event: Event): void => {
-        let text = (event.currentTarget as HTMLDivElement).innerText;
+    private readonly handleInput = (): void => {
+        let text = innerTextToString(this.root.innerText);
         if (this.props.singleLine && text.includes("\n")) {
             text = text.replace(/\n/g, "");
             this.root.innerText = text;
-        } else {
-            text = innerTextToString(text);
         }
+        this.syncEmpty();
         this.props.onChange?.(text);
     };
 
+    /** `:empty` fails on the `<br>` that the browser leaves in an emptied field. */
+    private syncEmpty(): void {
+        toggleAttr(this.root, "data-empty",
+            this.root.textContent === "" && this.root.getElementsByTagName("br").length <= 1);
+    }
+
+    /** The browser pastes into a multi-line field. A single line is inserted by command, so that Ctrl+Z takes it back. */
     private readonly handlePaste = (event: ClipboardEvent): void => {
         this.props.onPaste?.(event);
-        if (event.defaultPrevented) return;
-
+        if (event.defaultPrevented || !this.props.singleLine) return;
         event.preventDefault();
-        let text = event.clipboardData?.getData("text/plain") ?? "";
-        if (this.props.singleLine) text = text.replace(/\n/g, "");
-
-        const selection = window.getSelection();
-        if (!selection?.rangeCount) return;
-        selection.deleteFromDocument();
-        const node = document.createTextNode(text);
-        selection.getRangeAt(0).insertNode(node);
-        const range = document.createRange();
-        range.setStartAfter(node);
-        range.setEndAfter(node);
-        selection.removeAllRanges();
-        selection.addRange(range);
-
-        this.props.onChange?.(innerTextToString(this.root.innerText));
+        const text = (event.clipboardData?.getData("text/plain") ?? "").replace(/[\r\n]+/g, "");
+        if (text) document.execCommand("insertText", false, text); // fires `input`, which reports the value
     };
 
     private readonly handleKeyDown = (event: KeyboardEvent): void => {
         this.props.onKeyDown?.(event);
         if (event.defaultPrevented) return;
-        if (this.props.singleLine && event.key === "Enter") {
+        if (this.props.singleLine && event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
+            event.preventDefault();
+        }
+    };
+
+    /** Stops the line break of a modified Enter that no host handled. */
+    private readonly handleBeforeInput = (event: InputEvent): void => {
+        if (this.props.singleLine && (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph")) {
             event.preventDefault();
         }
     };

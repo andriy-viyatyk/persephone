@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { PROFILE_ROOT } from "../../lib/config.mjs";
+import { git as runGit, gitAsync } from "./git.mjs";
 
-const FIXTURE_ROOT = fileURLToPath(new URL("../../.profile/git-catalogs/", import.meta.url));
+const FIXTURE_ROOT = path.join(PROFILE_ROOT, "git-catalogs");
 
 export function git(args, options = {}) {
-    return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options }).trim();
+    return runGit(args, options).trim();
 }
 
 export function sourceKeyFor(url, branch = "main") {
@@ -21,6 +21,25 @@ export function sourceUrl(slug) {
 export function repoPathFor(ctx, sourceKey) {
     const profileDirectory = path.dirname(ctx.fixture("."));
     return path.join(profileDirectory, "data", "board-sources", sourceKey, "catalog.git");
+}
+
+/** The publish review rows of a publish, push or release dialog, as { path, checked }. */
+export async function readPublishReview(ctx, rowSelector) {
+    return ctx.call("window.screen.evaluate", [`() => Array.from(document.querySelectorAll(${JSON.stringify(rowSelector)}))
+        .map((row) => ({ path: row.lastElementChild.textContent, checked: row.querySelector('[data-type="checkbox"]').dataset.checked === 'true' }))`], { dialog: true });
+}
+
+/** Click the checkbox of the review row for exactly `file`; a text selector would also match longer paths. */
+export async function togglePublishFile(ctx, rowSelector, file) {
+    const before = (await readPublishReview(ctx, rowSelector)).find((row) => row.path === file);
+    if (!before) throw new Error(`No publish review row for "${file}".`);
+    await ctx.call("window.screen.evaluate", [`() => Array.from(document.querySelectorAll(${JSON.stringify(rowSelector)}))
+        .find((row) => row.lastElementChild.textContent === ${JSON.stringify(file)}).querySelector('[data-type="checkbox"]').click()`], { dialog: true });
+    await ctx.waitFor(
+        async () => (await readPublishReview(ctx, rowSelector)).find((row) => row.path === file)?.checked,
+        (checked) => checked === !before.checked,
+        { dialog: true },
+    );
 }
 
 export async function removeFixture(slug) {
@@ -44,25 +63,25 @@ export async function createRemote(slug, files, tags = []) {
     const bare = path.join(FIXTURE_ROOT, `${slug}.git`);
     const work = path.join(FIXTURE_ROOT, `${slug}-work`);
     await mkdir(work, { recursive: true });
-    git(["init", "--bare", bare]);
-    git(["init", work]);
-    git(["-C", work, "checkout", "-b", "main"]);
-    git(["-C", work, "config", "user.name", "Catalog Fixture"]);
-    git(["-C", work, "config", "user.email", "catalog-fixture@example.invalid"]);
+    await gitAsync(["init", "--bare", bare]);
+    await gitAsync(["init", work]);
+    await gitAsync(["-C", work, "checkout", "-b", "main"]);
+    await gitAsync(["-C", work, "config", "user.name", "Catalog Fixture"]);
+    await gitAsync(["-C", work, "config", "user.email", "catalog-fixture@example.invalid"]);
     for (const [relativePath, content] of Object.entries(files)) {
         const target = path.join(work, relativePath);
         await mkdir(path.dirname(target), { recursive: true });
         await writeFile(target, content, "utf8");
     }
-    git(["-C", work, "add", "--all"]);
-    git(["-C", work, "commit", "-m", "catalog fixture"]);
-    for (const tag of tags) git(["-C", work, "tag", tag]);
-    git(["-C", work, "remote", "add", "origin", bare]);
-    git(["-C", work, "push", "--all", "origin"]);
-    if (tags.length) git(["-C", work, "push", "origin", "--tags"]);
-    git(["--git-dir", bare, "config", "uploadpack.allowFilter", "true"]);
-    git(["--git-dir", bare, "config", "uploadpack.allowAnySHA1InWant", "true"]);
-    return { bare, work, commit: git(["-C", work, "rev-parse", "HEAD"]) };
+    await gitAsync(["-C", work, "add", "--all"]);
+    await gitAsync(["-C", work, "commit", "-m", "catalog fixture"]);
+    for (const tag of tags) await gitAsync(["-C", work, "tag", tag]);
+    await gitAsync(["-C", work, "remote", "add", "origin", bare]);
+    await gitAsync(["-C", work, "push", "--all", "origin"]);
+    if (tags.length) await gitAsync(["-C", work, "push", "origin", "--tags"]);
+    await gitAsync(["--git-dir", bare, "config", "uploadpack.allowFilter", "true"]);
+    await gitAsync(["--git-dir", bare, "config", "uploadpack.allowAnySHA1InWant", "true"]);
+    return { bare, work, commit: (await gitAsync(["-C", work, "rev-parse", "HEAD"])).trim() };
 }
 
 async function openRepositories(ctx) {
@@ -84,11 +103,11 @@ export async function addSourceThroughSettings(ctx, slug, name) {
     await ctx.call("window.screen.click", ['[data-name="board-catalog-add"]'], { dialog: true });
     await ctx.waitFor((active) => active.callText("dialogs[1].title", undefined, { dialog: true }).catch(() => ""), (title) => title === "Add Repository", { dialog: true });
     await ctx.call("dialogs[1].click", ["Add"], { dialog: true });
-    const failed = await ctx.waitFor((active) => active.call("window.screen.evaluate", ["() => { const dialog = document.querySelector('[data-name=\"add-repository-dialog\"]'); return dialog ? (dialog.querySelector('[data-name=\"board-catalog-error\"]')?.textContent || null) : false; }"], { dialog: true }), (value) => value !== null, { dialog: true });
+    const failed = await ctx.waitFor((active) => active.call("window.screen.evaluate", ["() => { const dialog = document.querySelector('[data-name=\"add-repository-dialog\"]'); return dialog ? (dialog.querySelector('[data-name=\"board-catalog-error\"]')?.textContent || null) : false; }"], { dialog: true }), (value) => value !== null, { dialog: true, timeout: 60000 }); // Git clones the repository
     if (failed) await ctx.call("window.screen.click", ['[data-name="repositories-add-cancel"]'], { dialog: true });
     const hasRow = await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="repositories-source-${key}"]'))`);
     if (hasRow) await waitForSourceRow(ctx, key);
-    return { key, url };
+    return { key, url, error: failed || undefined };
 }
 
 export async function waitForSourceRow(ctx, key) {

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Automation actions: check</title>
+    <style>
+        body { margin: 16px; font: 14px sans-serif; }
+        .row { position: relative; height: 34px; }
+        label { display: inline-block; }
+        #s1 { position: absolute; left: 0; top: 4px; opacity: 0; margin: 0; }
+        #deco1 { position: absolute; left: 0; top: 0; width: 24px; height: 24px; border: 1px solid black; background: #ddd; }
+        #l1 span.text { margin-left: 32px; }
+        #s2, #s6 { display: none; }
+        #s3 { appearance: none; width: 0; height: 0; margin: 0; padding: 0; border: 0; }
+        #s4 { position: absolute; left: -9999px; }
+        #s5 { position: absolute; left: 0; top: 4px; margin: 0; }
+        #l5 { position: absolute; left: 0; top: 0; width: 220px; height: 30px; }
+        #link-label { display: block; position: relative; width: 300px; height: 30px; }
+        #link-label a { position: absolute; left: 100px; top: 0; width: 100px; height: 30px; }
+        #hidden-link, #covered-check-hidden { display: none; }
+        #covered-area { position: relative; width: 240px; height: 34px; }
+        #overlay { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.2); }
+    </style>
+</head>
+<body>
+    <div class="row"><button id="start" type="button">Add late checkbox</button> <span id="late-slot"></span></div>
+    <form id="styled">
+        <div class="row"><label id="l1"><input id="s1" type="checkbox"><span id="deco1"></span><span class="text">Decorated</span></label></div>
+        <div class="row"><input id="s2" type="checkbox"><label for="s2">Display none</label></div>
+        <div class="row"><input id="s3" type="checkbox"><label for="s3">Zero size</label></div>
+        <div class="row"><input id="s4" type="checkbox"><label for="s4">Off screen</label></div>
+        <div class="row"><input id="s5" type="checkbox"><label id="l5" for="s5">Label over its control</label></div>
+        <div class="row"><label><input id="s6" type="checkbox">Wrapping label</label></div>
+    </form>
+    <div class="row"><input id="hidden-link" type="checkbox"><label id="link-label" for="hidden-link">I accept<a href="#followed">the terms</a></label></div>
+    <div id="covered-area">
+        <input id="covered-check-hidden" type="checkbox"><label for="covered-check-hidden">Covered control</label>
+        <div id="overlay"></div>
+    </div>
+    <div class="row"><input id="already" type="checkbox" checked><label for="already">Already checked</label></div>
+    <div class="row"><input id="locked" type="checkbox" disabled><label for="locked">Locked</label></div>
+    <script>
+        window.results = { overlayClicks: 0, presses: 0 };
+        document.getElementById("overlay").addEventListener("click", () => { window.results.overlayClicks++; });
+        window.addEventListener("mousedown", () => { window.results.presses++; }, true);
+        document.getElementById("start").addEventListener("click", () => setTimeout(() => {
+            const late = document.createElement("input");
+            late.type = "checkbox";
+            late.id = "late";
+            document.getElementById("late-slot").append(late);
+        }, 800));
+    </script>
+</body>
+</html>

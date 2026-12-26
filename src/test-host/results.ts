@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
+import { statSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { HostConfiguration } from "../ipc/test-host-protocol.js";
 import { errMessage } from "../shared/utils.js";
-import { normalizeTestFile, testIdentityKey } from "./test-identity.js";
+import { isWholeFileName, normalizeTestFile, testIdentityKey } from "./test-identity.js";
 import { EnvironmentStopError } from "./attention-policy.js";
 import type { StorageStateRedactor } from "./storage-state-redaction.js";
 import type { DownloadAttachment } from "./captured-downloads.js";
-import { isFailing, totals, type TestStatus } from "./run-summary.js";
+import { totals, type TestStatus } from "./run-summary.js";
+import { savedNotRunText, updateSavedFailures } from "../shared/test-saved-failures.js";
 
 export interface TestResult {
     file: string;
@@ -26,6 +28,25 @@ export interface TestResult {
     reason?: string;
     attempts?: Array<{ attempt: number; status: "passed" | "failed"; error?: string; location?: string; step?: string }>;
     location?: string;
+}
+
+/** Every result field says whose text it holds, so a new field does not compile until it is classed. */
+const RESULT_FIELDS: Record<keyof TestResult, "run" | "text" | "attempts"> = {
+    file: "run", name: "run", status: "run", durationMs: "run", location: "run", requirements: "run", screenshots: "run", failureBundle: "run",
+    step: "text", error: "text", skipReason: "text", reason: "text", cleanupErrors: "text", captureErrors: "text", attachments: "text",
+    attempts: "attempts",
+};
+const RESULT_OWN = new Set(Object.entries(RESULT_FIELDS).filter(([, kind]) => kind === "run").map(([key]) => key));
+const ATTEMPT_OWN = new Set(["attempt", "status", "location"]);
+
+export function redactAttempts(value: unknown, redactor: StorageStateRedactor): unknown {
+    return Array.isArray(value) ? value.map((attempt: object) => redactor.redactRecord(attempt, ATTEMPT_OWN)) : redactor.redact(value);
+}
+
+/** A copy for the report files; `result` is not changed. */
+export function redactResult(result: TestResult, redactor: StorageStateRedactor): TestResult {
+    const redacted = redactor.redactRecord(result, RESULT_OWN);
+    return result.attempts ? { ...redacted, attempts: redactAttempts(result.attempts, redactor) as TestResult["attempts"] } : redacted;
 }
 
 export interface FailedIdentity { file: string; name: string; }
@@ -56,23 +77,52 @@ export async function readFailedSelection(directory: string): Promise<RerunSelec
 }
 
 export async function prepareLogDirectory(directory: string, replaceDefault: boolean): Promise<void> {
-    if (replaceDefault) await fs.rm(directory, { recursive: true, force: true });
     await fs.mkdir(directory, { recursive: true });
+    if (!replaceDefault) return;
+    // The saved rerun list stays until a run that planned tests replaces it.
+    for (const entry of await fs.readdir(directory)) {
+        if (entry !== "last-failed.json") await fs.rm(path.join(directory, entry), { recursive: true, force: true });
+    }
+}
+
+type DiscoveredTests = Array<{ file: string; tests: Array<{ name: string }>; loadFailure?: unknown }>;
+export type TestsOfFile = (file: string) => readonly string[] | "gone" | "unknown";
+
+/** The tests of a saved entry's file, also for a file that this run did not discover. */
+export function testsOf(discovered: DiscoveredTests): TestsOfFile {
+    const files = new Map(discovered.map((group) => [identityKey(group.file, "<file>"), group]));
+    return (file) => {
+        const group = files.get(identityKey(file, "<file>"));
+        if (group) return group.loadFailure ? "unknown" : group.tests.map(({ name }) => name);
+        try { statSync(file); return "unknown"; }
+        catch (error) {
+            // Only a missing file is gone; one that cannot be read (a share that is offline) may come back.
+            const { code } = error as NodeJS.ErrnoException;
+            return code === "ENOENT" || code === "ENOTDIR" ? "gone" : "unknown";
+        }
+    };
 }
 
 export function selectForRerun(
-    discovered: Array<{ file: string; tests: Array<{ name: string }> }>,
+    discovered: DiscoveredTests,
     selection: RerunSelection | undefined,
 ): { selected: Set<string> | undefined; stale: FailedIdentity[] } {
     if (!selection) return { selected: undefined, stale: [] };
-    const files = new Map(discovered.map(({ file, tests }) => [identityKey(file, "<file>"), { file, tests }]));
+    const files = new Map(discovered.map((group) => [identityKey(group.file, "<file>"), group]));
     const available = new Set(discovered.flatMap(({ file, tests }) => tests.map(({ name }) => identityKey(file, name))));
+    const savedFileTests = testsOf(discovered);
     const selected = new Set<string>();
     const stale: FailedIdentity[] = [];
     for (const identity of selection.identities) {
-        if (identity.name === "<beforeAll>" || identity.name === "<afterAll>") {
-            const group = files.get(identityKey(identity.file, "<file>"));
-            if (!group) { stale.push(identity); continue; }
+        const group = files.get(identityKey(identity.file, "<file>"));
+        // A file that still cannot load is in the run anyway.
+        if (group?.loadFailure) continue;
+        if (!group) {
+            // A file that exists outside this run is neither stale nor selected.
+            if (savedFileTests(identity.file) === "gone") stale.push(identity);
+            continue;
+        }
+        if (isWholeFileName(identity.name)) {
             for (const descriptor of group.tests) selected.add(identityKey(group.file, descriptor.name));
             continue;
         }
@@ -89,25 +139,31 @@ export function matchesSelection(file: string, name: string, selected: Set<strin
 
 export async function writeReports(
     results: TestResult[],
-    options: { directory: string; target: string; startedAt: string; stale: FailedIdentity[]; setupFailure?: unknown; retainedApp?: { pid: number; url: string }; environmentStop?: string; redactor?: StorageStateRedactor },
-): Promise<void> {
+    options: { directory: string; target: string; startedAt: string; stale: FailedIdentity[]; setupFailure?: unknown; retainedApp?: { pid: number; url: string }; environmentStop?: string; redactor?: StorageStateRedactor; rerunList?: { testsOf: TestsOfFile } },
+): Promise<{ savedNotRun: number }> {
     await fs.mkdir(options.directory, { recursive: true });
     const summary = totals(results, Boolean(options.setupFailure));
-    const failedForRerun = results.filter((result) => isFailing(result) || (options.environmentStop && result.status === "not-run"));
-    const sanitizedResults = options.redactor?.redact(results) as TestResult[] | undefined ?? results;
+    const saved = options.rerunList ? await readSavedList(options.directory) : undefined;
+    const rerun = options.rerunList && saved
+        ? updateSavedFailures({ saved, results, completed: !options.setupFailure && !options.environmentStop, keyOf: testIdentityKey, testsOf: options.rerunList.testsOf })
+        : undefined;
+    const savedNotRun = rerun?.notRun ?? 0;
+    const { redactor } = options;
+    const sanitizedResults = redactor ? results.map((result) => redactResult(result, redactor)) : results;
     const setupFailureText = options.setupFailure ? options.redactor?.scrub(errMessage(options.setupFailure)) ?? errMessage(options.setupFailure) : undefined;
     const environmentStopText = options.environmentStop ? options.redactor?.scrub(options.environmentStop) ?? options.environmentStop : undefined;
     const payload = {
         runAt: options.startedAt,
         target: options.target,
         summary,
+        ...(savedNotRun ? { savedNotRun } : {}),
         ...(environmentStopText ? { environmentStop: environmentStopText } : {}),
         stale: options.stale,
         ...(setupFailureText ? { setupFailure: setupFailureText } : {}),
         ...(options.retainedApp ? { retainedApp: options.retainedApp } : {}),
         results: sanitizedResults,
     };
-    const lines = ["# Persephone test report", "", `Run: ${markdown(options.startedAt)}`, `Target: ${markdown(options.target)}`, "", `Passed: ${summary.passed}  Failed: ${summary.failed}  Skipped: ${summary.skipped}  Not run: ${summary.notRun}  Expected failure: ${summary.expectedFailure}  Unexpected pass: ${summary.unexpectedPass}  Flaky: ${summary.flaky}`, ...(environmentStopText ? ["", `Environment stop: ${markdown(environmentStopText)}`, "A not-run test may already have changed state."] : []), ""];
+    const lines = ["# Persephone test report", "", `Run: ${markdown(options.startedAt)}`, `Target: ${markdown(options.target)}`, "", `Passed: ${summary.passed}  Failed: ${summary.failed}  Skipped: ${summary.skipped}  Not run: ${summary.notRun}  Expected failure: ${summary.expectedFailure}  Unexpected pass: ${summary.unexpectedPass}  Flaky: ${summary.flaky}`, ...(environmentStopText ? ["", `Environment stop: ${markdown(environmentStopText)}`, "A not-run test may already have changed state."] : []), ...(savedNotRun ? ["", savedNotRunText(savedNotRun)] : []), ""];
     for (const result of sanitizedResults) {
         lines.push(`## ${markdown(result.status.toUpperCase())}: ${markdown(result.name)}`, "", `File: \`${markdown(result.file)}\``, `Duration: ${result.durationMs} ms`);
         if (result.step) lines.push(`Step: ${markdown(result.step)}`);
@@ -134,7 +190,18 @@ export async function writeReports(
     if (options.retainedApp) lines.push(`Owned app retained after failure: PID ${options.retainedApp.pid}, MCP ${markdown(options.retainedApp.url)}`, "");
     await atomicWrite(path.join(options.directory, "report.json"), `${JSON.stringify(payload, null, 2)}\n`);
     await atomicWrite(path.join(options.directory, "report.md"), `${lines.join("\n")}\n`);
-    await atomicWrite(path.join(options.directory, "last-failed.json"), `${JSON.stringify({ version: 1, failed: failedForRerun.map(({ file, name }) => ({ file: normalizeTestFile(file), name })) }, null, 2)}\n`);
+    if (rerun) await atomicWrite(path.join(options.directory, "last-failed.json"), `${JSON.stringify({ version: 1, failed: rerun.failed.map(({ file, name }) => ({ file: normalizeTestFile(file), name })) }, null, 2)}\n`);
+    return { savedNotRun };
+}
+
+/** The saved list before this run; undefined when it exists but cannot be read, so that it is not overwritten. */
+async function readSavedList(directory: string): Promise<FailedIdentity[] | undefined> {
+    try { return (await readFailedSelection(directory)).identities; }
+    catch (error) {
+        if (((error as Error).cause as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return [];
+        console.warn(`The saved list of failed tests was not updated. ${errMessage(error)}`);
+        return undefined;
+    }
 }
 
 function identityKey(file: string, name: string): string {

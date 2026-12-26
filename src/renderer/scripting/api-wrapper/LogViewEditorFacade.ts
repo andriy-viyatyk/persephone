@@ -1,5 +1,6 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import type {
+    ILogViewEditor,
     ILogDialogResult,
     ILogEntrySnapshot,
     ILogPushEntry,
@@ -48,7 +49,7 @@ push never blocks. Its input.* entries are inline questions, not dialogs: they n
 CSV in a grid: content is the CSV string plus contentType: "csv" (see push.$help).
 log-dialog-button and log-dialog-checkbox match every mounted control of that family. Open/copy controls are locations only; read data through entries.`;
 
-export class LogViewEditorFacade extends EditorFacadeBase<LogViewEditor> implements IAiVisible {
+export class LogViewEditorFacade extends ElementEditorFacade<LogViewEditor> implements IAiVisible, ILogViewEditor {
     private readonly resolveEditor: () => LogViewEditor | undefined;
 
     /**
@@ -64,7 +65,7 @@ export class LogViewEditorFacade extends EditorFacadeBase<LogViewEditor> impleme
         readonly name: string,
         private readonly ensure?: () => LogViewEditor,
     ) {
-        super(id, name);
+        super(id, name, LOG_VIEW_ELEMENTS, { all: true });
         this.resolveEditor = typeof editor === "function" ? editor : () => editor;
         this.setEditor(this.resolveEditor, ensure);
     }
@@ -83,8 +84,6 @@ export class LogViewEditorFacade extends EditorFacadeBase<LogViewEditor> impleme
                 name: "Editor display name.",
             },
             help: LOG_VIEW_HELP,
-            elements: LOG_VIEW_ELEMENTS,
-            highlightOptions: { all: true },
             summarize: () => ({
                 kind: "LogViewEditor",
                 id: this.id,

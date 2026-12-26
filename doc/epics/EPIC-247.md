@@ -7,7 +7,7 @@
 
 ## Overview
 
-Roadmap item **5.1** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§3.5, §3.8).
+Roadmap item **5.1** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§3.5, §3.8).
 The browser editor's renderer side regrew in four places. `BrowserSiteExtensionController` (821 lines) treats
 temporary extensions as a second branch inside one 170-line method (about 20 `selection.kind === "saved" ? … : …`
 branches), and still runs actions, publication and the fetch proxy by writing `SiteActionDocument` fields from
@@ -18,7 +18,7 @@ different subset; tab release in `BrowserEditor` is a hand-kept list with a dupl
 messages are split between the view and the model, and `BrowserEditor` still runs address resolution, search
 engines and navigation history.
 
-Findings: BRW-2, BRW-3, BRW-4, BRW-9, BRW-10 (area report [04](../reviews/refactoring-2026-12/04-browser.md)).
+Findings: BRW-2, BRW-3, BRW-4, BRW-9, BRW-10 (area report [04](../reviews/archive/refactoring-2026-12/04-browser.md)).
 
 ## Goals
 

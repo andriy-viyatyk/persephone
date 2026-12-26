@@ -2,6 +2,7 @@ import type { IProvider, IProviderDescriptor, IPipeStageStatus } from "../../api
 import { CONTENT_USER_AGENT } from "../../../shared/constants";
 import { errMessage } from "../../../shared/utils";
 import { RateMeter } from "../RateMeter";
+import { t } from "../../../shared/i18n/t";
 
 interface IActiveRead {
     readonly full: boolean;
@@ -24,6 +25,8 @@ export class HttpProvider implements IProvider {
     private readonly headers: Record<string, string>;
     private readonly body: string | undefined;
     private readonly sessionHandle: string | undefined;
+    /** A source once opened through a session is never fetched without one, also after a restart. */
+    private readonly viaSession: boolean;
     private readonly boardNetworkPolicy: import("../../../shared/board/board-grant").BoardNetworkPolicy | undefined;
     private boardSessionHandle: string | undefined;
     private boardSessionHandlePromise: Promise<string> | undefined;
@@ -46,6 +49,7 @@ export class HttpProvider implements IProvider {
             headers?: Record<string, string>;
             body?: string;
             sessionHandle?: string;
+            viaSession?: boolean;
             boardNetworkPolicy?: import("../../../shared/board/board-grant").BoardNetworkPolicy;
         },
     ) {
@@ -55,6 +59,7 @@ export class HttpProvider implements IProvider {
         this.headers = options?.headers ?? {};
         this.body = options?.body;
         this.sessionHandle = options?.sessionHandle;
+        this.viaSession = !!options?.viaSession || this.sessionHandle !== undefined;
         this.boardNetworkPolicy = options?.boardNetworkPolicy;
 
         try {
@@ -350,6 +355,7 @@ export class HttpProvider implements IProvider {
 
     private async fetchResponse(headers: Record<string, string>, signal?: AbortSignal): Promise<Response> {
         if (this.sessionHandle !== undefined) return this.fetchThroughSession(headers, signal);
+        if (this.viaSession) throw new Error(t("editors.sourceSessionEnded"));
         const { nodeFetch } = await import("../../api/node-fetch");
         return nodeFetch(this.url, {
             method: this.method,
@@ -405,6 +411,20 @@ export class HttpProvider implements IProvider {
         }, wait);
     }
 
+    /** True when every request of this provider is checked against a board policy. */
+    get appliesBoardNetworkPolicy(): boolean {
+        return this.boardNetworkPolicy !== undefined
+            && (this.sessionHandle === undefined || this.boardNetworkPolicy.boardRoot !== undefined);
+    }
+
+    /** A live copy keeps the session handle, which `toDescriptor` leaves out. */
+    clone(): HttpProvider {
+        return new HttpProvider(this.url, {
+            method: this.method, headers: this.headers, body: this.body, viaSession: this.viaSession,
+            sessionHandle: this.sessionHandle, boardNetworkPolicy: this.boardNetworkPolicy,
+        });
+    }
+
     toDescriptor(): IProviderDescriptor {
         return {
             type: "http",
@@ -413,6 +433,8 @@ export class HttpProvider implements IProvider {
                 ...(this.method !== "GET" && { method: this.method }),
                 ...(Object.keys(this.headers).length > 0 && { headers: this.headers }),
                 ...(this.body && { body: this.body }),
+                // The handle itself dies with its session and is never stored.
+                ...(this.viaSession && { viaSession: true }),
             },
         };
     }

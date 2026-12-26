@@ -2,6 +2,9 @@ import { app } from "../../api/app";
 import { createLinkData } from "../../../shared/link-data";
 import { createOpenWithMenuItem, isOnDiskPath } from "./open-with-editor";
 import { t } from "../../../shared/i18n/t";
+import { fpIsAbsolute } from "../../core/utils/file-path";
+import { pointsToFolder } from "../../core/traits/linkTraits";
+import { isUrlOrCurl } from "../../content/link-utils";
 
 /**
  * Register default context menu handlers for ILink items.
@@ -20,7 +23,7 @@ export function registerTreeContextMenuHandlers(): void {
         if (!item.href.startsWith("http://") && !item.href.startsWith("https://")) return;
 
         const { appendLinkOpenMenuItems } = await import("../../editors/shared/link-open-menu");
-        appendLinkOpenMenuItems(event.items, item.href, { startGroup: true });
+        appendLinkOpenMenuItems(event.items, item.href, { startGroup: true, sourceSession: event.sourceSession });
     });
 
     // "Open in RestClient" — for HTTP URLs and cURL links
@@ -28,18 +31,14 @@ export function registerTreeContextMenuHandlers(): void {
         const item = event.target;
         if (!item) return;
         const href = item.href.trim();
-        if (
-            !href.startsWith("http://") &&
-            !href.startsWith("https://") &&
-            !/^curl\s/i.test(href)
-        ) return;
+        if (!isUrlOrCurl(href)) return;
 
         event.items.push({
             id: "open-in-rest-client",
             label: t("menus.openInRestClient"),
             onClick: () =>
                 app.events.openRawLink.sendAsync(
-                    createLinkData(href, { target: "http.request.open" }),
+                    createLinkData(href, { target: "http.request.open", sourceSession: event.sourceSession }),
                 ),
         });
     });
@@ -51,8 +50,9 @@ export function registerTreeContextMenuHandlers(): void {
         if (item.href.startsWith("http://") || item.href.startsWith("https://")) return;
         // `mneme:` and board-tree links are not paths on disk; only on-disk items get OS-level actions.
         const onDisk = isOnDiskPath(item.href);
-        if (item.isDirectory) {
-            if (!onDisk) return;
+        if (pointsToFolder(item)) {
+            // A category of a link collection ("Work") has no scheme either, but it is not an absolute path.
+            if (!onDisk || !fpIsAbsolute(item.href)) return;
             event.items.push(
                 {
                     startGroup: true,

@@ -35,7 +35,7 @@ Key points:
   ```
 - **Lazy initialization** — the Log View page is created on the first `ui` access and auto-grouped with the source page
 - **Suppresses default output** — accessing `ui` automatically prevents the return value from being written to a grouped page (same as `preventOutput()`)
-- **Console forwarding** — when `ui` is active, `console.log/info/warn/error` are automatically forwarded to the Log View (`console.log` → lighter text, `console.info` → info, etc.). The native console is always called too. Suppress with `ui.preventConsoleLog()`, `ui.preventConsoleWarn()`, `ui.preventConsoleError()`.
+- **Console forwarding** — from the moment `ui` is used, and while the Log View page is open, `console.log/info/warn/error` are forwarded to it (not from scripts on private pages; `console` never opens the page) (`console.log` → lighter text, `console.info` → info, etc.). The native console is always called too. Suppress with `ui.preventConsoleLog()`, `ui.preventConsoleWarn()`, `ui.preventConsoleError()`.
 - **Logging levels** — `ui.log()` (lighter text), `ui.text()` (normal text), `ui.info()`, `ui.warn()`, `ui.error()`, `ui.success()`
 - **Fluent styled text** — logging methods return a builder for chaining: `ui.log("Status: ").append("OK").color("lime").bold().print()`
 - **Styled text arrays** — pass an array of `{ text, styles }` segments for custom formatting

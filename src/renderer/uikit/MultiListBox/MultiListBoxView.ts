@@ -78,6 +78,7 @@ export interface MultiListBoxProps<T = IListBoxItem>
 
 type CheckState = "true" | "mixed" | "false";
 
+const SEARCH_LIST_KEYS = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Enter"]);
 const defaultRowHeight = 24;
 const defaultMaxVisibleItems = 10;
 
@@ -155,49 +156,6 @@ export class MultiListBoxView<T = IListBoxItem> extends VanillaView<MultiListBox
         return this.driver.model;
     }
 
-    public setItems(items: MultiListBoxProps<T>["items"]): void {
-        this.applyTargeted({ items });
-    }
-
-    public setValue(value: MultiListBoxProps<T>["value"]): void {
-        this.applyTargeted({ value });
-    }
-
-    public setOnChange(onChange: MultiListBoxProps<T>["onChange"]): void {
-        this.applyTargeted({ onChange });
-    }
-
-    public setDisabled(disabled: MultiListBoxProps<T>["disabled"]): void {
-        this.applyTargeted({ disabled });
-    }
-
-    public setReadOnly(readOnly: MultiListBoxProps<T>["readOnly"]): void {
-        this.applyTargeted({ readOnly });
-    }
-
-    public setSearchSettings(
-        showSearch: MultiListBoxProps<T>["showSearch"],
-        filterMode: MultiListBoxProps<T>["filterMode"],
-        searchPlaceholder: MultiListBoxProps<T>["searchPlaceholder"],
-    ): void {
-        this.applyTargeted({ showSearch, filterMode, searchPlaceholder });
-    }
-
-    public setSelectAll(
-        selectAll: MultiListBoxProps<T>["selectAll"],
-        selectAllLabel: MultiListBoxProps<T>["selectAllLabel"],
-    ): void {
-        this.applyTargeted({ selectAll, selectAllLabel });
-    }
-
-    public setEmptyMessage(emptyMessage: MultiListBoxProps<T>["emptyMessage"]): void {
-        this.applyTargeted({ emptyMessage });
-    }
-
-    public setLayout(layout: Pick<MultiListBoxProps<T>, "rowHeight" | "maxVisibleItems" | "height">): void {
-        this.applyTargeted(layout, true);
-    }
-
     protected onMount(): void {
         this.searchRow = document.createElement("div");
         this.searchRow.dataset.part = "search";
@@ -232,6 +190,7 @@ export class MultiListBoxView<T = IListBoxItem> extends VanillaView<MultiListBox
         this.list.mount();
 
         this.listen(this.selectAllRow, "click", () => this.model.toggleSelectAll());
+        this.listen(this.input.inputElement, "keydown", this.onSearchKeyDown);
 
         this.applyRoot(this.props);
         applyRestProps(this.root, this.restProps(this.props), this.restPropsState);
@@ -251,15 +210,11 @@ export class MultiListBoxView<T = IListBoxItem> extends VanillaView<MultiListBox
         this.syncChildren();
     }
 
-    private applyTargeted(
-        changes: Partial<MultiListBoxProps<T>>,
-        sync = false,
-    ): void {
-        const props = { ...this.props, ...changes };
-        this.props = props;
-        this.driver.update(props);
-        if (sync) this.syncChildren();
-    }
+    /** The search box keeps the caret while its arrows and Enter act on the list. */
+    private readonly onSearchKeyDown = (event: KeyboardEvent): void => {
+        if (!SEARCH_LIST_KEYS.has(event.key) || event.ctrlKey || event.metaKey || event.isComposing) return;
+        this.list?.model.onKeyDown(event);
+    };
 
     // -----------------------------------------------------------------------
     // Root

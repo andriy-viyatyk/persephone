@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "name": "US-2599 Viewer",
+  "author": "Persephone test fixture",
+  "description": "Fixture: an installed content editor with no permissions, for the routed-page tests.",
+  "minBridgeVersion": "1.70.0",
+  "permissions": {
+    "execute": false,
+    "service": false,
+    "fileSystem": false,
+    "openExternal": false,
+    "appScripting": false,
+    "network": false,
+    "clipboardRead": false,
+    "camera": false,
+    "microphone": false,
+    "computerAudio": false,
+    "geolocation": false,
+    "notifications": false,
+    "themes": false
+  },
+  "fileMasks": ["*.us2599"],
+  "contentMasks": ["US2599-ROUTED"],
+  "editorName": "US-2599 Viewer",
+  "editorKind": "content-host",
+  "editorPriority": 200
+}

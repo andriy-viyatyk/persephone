@@ -13,6 +13,7 @@ common.d.ts
 compare.d.ts
 downloads.d.ts
 editors.d.ts
+element-highlights.d.ts
 env-vars-editor.d.ts
 events.d.ts
 file-diff-editor.d.ts

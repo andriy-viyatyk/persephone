@@ -5,6 +5,7 @@ export const defaultUikitText = {
     collapse: "Collapse",
     expand: "Expand",
     resetZoom: "Reset Zoom",
+    waitingNotifications: "Waiting notifications: {count}",
     searchPlaceholder: "Search...",
     noRows: "no rows",
     noResults: "no results",

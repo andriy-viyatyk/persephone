@@ -246,6 +246,12 @@ export class GuideNode {
                     + "For non-shell controls, read the owning node's elements for its selector.",
                 ),
             );
+        } else if (result.highlighted === 0 && state.status === "active" && this.activeStep === state) {
+            // No card, so no button that could answer the step.
+            this.fail(
+                state,
+                new Error(`Guide target ${JSON.stringify(state.target)} is not visible now. ${result.reason ?? ""}`.trim()),
+            );
         }
     }
 

@@ -1,6 +1,9 @@
 // Open in Windows Default App and Show in Folder launch external programs and stay uncovered.
+import fs from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
+import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { expectNoMarkersOnDisk, profileFolder, restartWithDiskCheck } from "../../helpers/profile-scan.mjs";
 import { activatePage, closeBrowserPage, closePage, fixturePage, openBrowserPage } from "../helpers.mjs";
 
 const DOWNLOAD_LINE = "Persephone download fixture.\n";
@@ -60,6 +63,47 @@ async function closeDownloadsPopup(ctx, pageId) {
 async function readDownload(ctx, savePath) {
     // callText preserves an exact file string that a valid JSON string could otherwise parse.
     return ctx.callText("fs.read", [savePath]);
+}
+
+/** Starts a slow download and creates its target file, holding "OLD", before the transfer ends. */
+async function startSlowDownloadOverExisting(ctx, name) {
+    const folder = path.join(await profileFolder(ctx), "test-downloads");
+    const target = path.join(folder, name);
+    const second = path.join(folder, name.replace(/\.txt$/, " (1).txt"));
+    removeTestFile(target);
+    removeTestFile(second);
+    await ctx.app.downloads.clearCompleted();
+    const page = await openBrowserPage(ctx, fixturePage(ctx, "downloads", "index.html"));
+    try {
+        await page.editor.waitFor({ selector: "#download-slow" });
+        await page.editor.evaluate(`() => {
+            document.querySelector("#download-slow").href = "/download?name=${name}&bytes=65536&chunks=32&ms=100";
+        }`);
+        await page.editor.click("#download-slow");
+        await waitForDownload(ctx, name, "downloading");
+        fs.mkdirSync(folder, { recursive: true });
+        fs.writeFileSync(target, "OLD", { encoding: "utf8", flag: "wx" });
+    } catch (error) {
+        await closeBrowserPage(ctx, page);
+        throw error;
+    }
+    return { page, folder, target, second };
+}
+
+/** Removes a test's own target, whether it was left read-only, a folder or a file. */
+function removeTestFile(file) {
+    if (!fs.existsSync(file)) return;
+    fs.chmodSync(file, 0o777);
+    fs.rmSync(file, { recursive: true, force: true });
+}
+
+async function waitForSettledDownload(ctx, filename) {
+    const entries = await ctx.waitFor(
+        (activeContext) => activeContext.app.downloads.downloads,
+        (downloads) => ["completed", "failed"].includes(newestDownload(downloads, filename)?.status),
+        { timeout: 20000 },
+    );
+    return newestDownload(entries, filename);
 }
 
 export default [
@@ -223,6 +267,177 @@ export default [
             if (openedPageId) {
                 try { await closePage(ctx, openedPageId); } catch { /* cleanup must not replace the test result */ }
             }
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    test("a download claimed from an Incognito page opens a session-only board page", async (ctx) => {
+        const marker = `us2443-claim-url-${Date.now()}`;
+        const root = fixtureBoard(ctx, "download-claim");
+        const known = new Set();
+        let page;
+        let boardPageId;
+        try {
+            await trustFixtureBoard(ctx, root);
+            page = await openBrowserPage(ctx, fixturePage(ctx, "downloads", "index.html"), { incognito: true });
+            await page.editor.waitFor({ selector: "#download-open" });
+            for (const item of await ctx.app.pages.all) known.add(item.id);
+            await page.editor.evaluate(`() => {
+                document.querySelector("#download-open").href = "/download?name=us2443-claim.txt&m=${marker}";
+            }`);
+            await page.editor.click("#download-open");
+
+            const pages = await ctx.waitFor((active) => active.app.pages.all,
+                (items) => items.some((item) => !known.has(item.id)), { timeout: 15000 });
+            boardPageId = pages.find((item) => !known.has(item.id)).id;
+            await activatePage(ctx, boardPageId);
+            ctx.expect((await ctx.app.pages[boardPageId].editor.boardRoot).endsWith("download-claim")).toBe(true);
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector(
+                '[data-name="page-tab"][data-page-id="${boardPageId}"] [data-name="tab-session-only"]'))`)).toBe(true);
+
+            const folder = await profileFolder(ctx);
+            const openedAt = Date.now();
+            await ctx.waitFor(() => Date.now() - openedAt > 2000, Boolean);
+            await expectNoMarkersOnDisk(ctx, folder, [marker]);
+            await restartWithDiskCheck(ctx, folder, [marker]);
+            await ctx.waitFor((active) => active.app.pages.all, (items) => items.length > 0);
+            ctx.expect((await ctx.app.pages.all).some((item) => item.id === boardPageId)).toBe(false);
+            await expectNoMarkersOnDisk(ctx, folder, [marker]);
+        } finally {
+            if (boardPageId) { try { await closePage(ctx, boardPageId); } catch { /* already gone after the restart */ } }
+            await closeBrowserPage(ctx, page);
+            await untrustBoard(ctx, root);
+        }
+    }, { requires: ["launch"] }),
+
+    test("a failed save keeps the old file and the download, and Save again completes it", async (ctx) => {
+        const name = "us2449-kept.txt";
+        const { page, target, second } = await startSlowDownloadOverExisting(ctx, name);
+        try {
+            // Windows refuses to rename over a read-only file; elsewhere a folder blocks the name.
+            if (process.platform === "win32") {
+                fs.chmodSync(target, 0o444);
+            } else {
+                fs.rmSync(target);
+                fs.mkdirSync(target);
+            }
+
+            const failed = await waitForSettledDownload(ctx, name);
+            ctx.expect(failed.status).toBe("failed");
+            if (process.platform === "win32") ctx.expect(fs.readFileSync(target, "utf8")).toBe("OLD");
+            ctx.expect(failed.error).toContain("Failed to save download");
+            ctx.expect(failed.error.includes(".part")).toBe(false);
+            ctx.expect(failed.canSaveAgain).toBe(true);
+
+            await ctx.app.downloads.clearCompleted();
+            const kept = newestDownload(await ctx.app.downloads.downloads, name);
+            ctx.expect(kept?.id).toBe(failed.id);
+
+            await openDownloadsPopup(ctx, page.id);
+            await activatePage(ctx, page.id);
+            await ctx.app.window.screen.click('[data-name="downloads-save-again"]');
+
+            const entries = await ctx.waitFor(
+                (activeContext) => activeContext.app.downloads.downloads,
+                (downloads) => downloads.find((item) => item.id === failed.id)?.status === "completed",
+            );
+            const completed = entries.find((item) => item.id === failed.id);
+            ctx.expect(completed.savePath).toBe(second);
+            ctx.expect(fs.readFileSync(second, "utf8")).toBe(expectedBody(65536));
+            if (process.platform === "win32") ctx.expect(fs.readFileSync(target, "utf8")).toBe("OLD");
+        } finally {
+            try {
+                const entry = (await ctx.app.downloads.downloads).find((item) => item.canSaveAgain);
+                if (entry) await ctx.app.downloads.discardDownload(entry.id);
+            } catch {
+                // Best-effort discard of a kept test download.
+            }
+            removeTestFile(target);
+            removeTestFile(second);
+            await closeDownloadsPopup(ctx, page.id);
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    test("saving over an existing file replaces it", async (ctx) => {
+        const name = "us2449-replace.txt";
+        const { page, folder, target, second } = await startSlowDownloadOverExisting(ctx, name);
+        try {
+            const settled = await waitForSettledDownload(ctx, name);
+            ctx.expect(settled.status).toBe("completed");
+            ctx.expect(settled.savePath).toBe(target);
+            ctx.expect(fs.readFileSync(target, "utf8")).toBe(expectedBody(65536));
+            const partial = fs.readdirSync(folder).filter((file) => file.startsWith("us2449-replace") && file.endsWith(".part"));
+            ctx.expect(partial.length).toBe(0);
+        } finally {
+            removeTestFile(target);
+            removeTestFile(second);
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    test("a self-reload does not renew the free download", async (ctx) => {
+        const name = "us2482-loop.txt";
+        await resetFixture(ctx, "loop");
+        const count = async () => (await ctx.app.downloads.downloads)
+            .filter((entry) => entry.url.includes(`name=${name}`)).length;
+        const settle = async () => {
+            const from = Date.now();
+            await ctx.waitFor(() => Date.now() - from > 1000, Boolean);
+        };
+        const clickWithoutGesture = (page) => page.editor.evaluate(`() => {
+            const link = document.createElement("a");
+            link.href = "/download?name=${name}";
+            document.body.append(link);
+            link.click();
+        }`);
+        let page;
+        try {
+            page = await openBrowserPage(ctx, `${fixturePage(ctx, "downloads", "reload-loop.html")}?name=${name}`);
+            await ctx.waitFor((active) => active.app.pages[page.id].editor.title, (title) => title === "done", { timeout: 20000 });
+            await settle();
+            ctx.expect(await count()).toBe(1);
+
+            await page.editor.reload();
+            await clickWithoutGesture(page);
+            await ctx.waitFor(count, (value) => value === 2);
+            await clickWithoutGesture(page);
+            await settle();
+            ctx.expect(await count()).toBe(2);
+        } finally {
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    test("dismiss removes one row", async (ctx) => {
+        const names = ["us2482-row-a.txt", "us2482-row-b.txt"];
+        await resetFixture(ctx, "rows");
+        const rows = async () => (await ctx.app.downloads.downloads).filter((entry) => names.includes(entry.filename.replace(/ \(\d+\)/, "")));
+        let page;
+        try {
+            page = await openBrowserPage(ctx, fixturePage(ctx, "downloads", "index.html"));
+            await page.editor.waitFor({ selector: "#download-slow" });
+            for (const name of names) {
+                await page.editor.evaluate(`() => {
+                    document.querySelector("#download-slow").href = "/download?name=${name}&bytes=65536&chunks=64&ms=100";
+                }`);
+                await page.editor.click("#download-slow");
+                const entry = await waitForDownload(ctx, name, "downloading");
+                await ctx.app.downloads.cancelDownload(entry.id);
+                await waitForDownload(ctx, name, "cancelled");
+            }
+
+            await openDownloadsPopup(ctx, page.id);
+            await activatePage(ctx, page.id);
+            await ctx.app.window.screen.click('[data-name="downloads-dismiss"]', { nth: 0 });
+            await ctx.waitFor(rows, (value) => value.length < 2);
+            const from = Date.now();
+            await ctx.waitFor(() => Date.now() - from > 1000, Boolean);
+            const left = await rows();
+            ctx.expect(left.length).toBe(1);
+            ctx.expect(left[0].status).toBe("cancelled");
+        } finally {
+            await closeDownloadsPopup(ctx, page?.id);
             await closeBrowserPage(ctx, page);
         }
     }),

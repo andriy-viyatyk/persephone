@@ -37,7 +37,7 @@ then choose the matching **Grid** option in the page toolbar.
 - Search → `grid-search`
 - Clear search → `grid-search-clear`
 - Edit Columns → `grid-columns`
-- CSV Options → `grid-csv-options`
+- CSV Options → `grid-csv-options` (the button shows the delimiter in use, such as `,-csv` or `;-csv`)
 - Column filter → `grid-column-filter`
 - Apply → `columns-options-apply`
 - Cancel → `columns-options-cancel`
@@ -64,7 +64,12 @@ switch to another editor and return to Grid or restart Persephone. Applied filte
 the Grid view too. Changing a column's filter mode clears only that column's incompatible filter;
 filters on other columns remain active.
 
-Column settings, filters, and sorting are remembered by column name. If you customized a
+Column settings, filters, and sorting are remembered by column name. Remembered settings never
+hide data: a column they do not know is shown at its place in the file. Changing the CSV
+delimiter or header row resets the column settings. Renaming a column in Edit Columns keeps its
+values and clears that column's filter and sort.
+
+If you customized a
 header-free CSV in an older version, its columns may have been saved as `0`, `1`, `2`, and so on;
 those old settings are not migrated to the current letter names, so you may need to set them again.
 
@@ -94,11 +99,28 @@ those old settings are not migrated to the current letter names, so you may need
 ## Data and editing
 
 JSON arrays of objects become rows and their properties become columns. A single JSON object is also
-accepted and becomes one row. Types are inferred as strings, numbers, or booleans; cell edits and
-paste operations validate those types. JSONL/NDJSON reads one object per line, while CSV detects its
-delimiter and can be configured with the CSV options button. A CSV without a header row uses
+accepted and becomes one row; it is saved as an object while that row is the only one. Plain values in
+a JSON array or a JSONL file (such as `5` or `"text"`) appear in a `value` column and are saved as plain
+values unless you fill other columns in that row. The columns are the keys of all rows, in the order in
+which they first appear. A file with more than 1,000 different keys shows the first 1,000 or so; the status
+bar says how many columns are not shown. Their values stay in the file. Types are inferred as strings, numbers, or booleans; cell edits and
+paste operations validate those types. JSONL/NDJSON reads one object per line. A CSV without a header row uses
 spreadsheet-style column names (`a`, `b`, `c`, …); a CSV with headers uses the names from its first
 row.
+
+A CSV header can be irregular and is saved as it was. A repeated name gets the column key `a (2)`,
+`a (3)`, and so on. A column with an empty header cell, or with fields past the end of the header, has
+a blank caption and a letter as its key. Renaming a column in **Edit Columns** writes the new
+name to the header row.
+
+A new row in a list of plain values is a plain value. A new row in a list of arrays is an array.
+
+In JSON and JSONL, a number too large or too precise for an ordinary number (for example a 20-digit id)
+is kept and edited as typed; a decimal of up to 17 significant digits is treated as an ordinary number.
+In a number column, invalid or emptied input writes `0` and **Delete** clears the cell to `null`, also
+for these numbers. Changing a column's type to number in **Edit Columns** converts only values that are a
+decimal number as a whole; other values (also codes such as `007`) stay as they are, and Persephone
+asks first, with their count. Large numbers stay exact.
 
 Use **Search** to find text across cells. Column-header filters use an options checklist by default;
 choose **Text** for a column in **Edit Columns** to filter with **contains**, **equals**, **starts
@@ -116,7 +138,23 @@ rows directly before the focused row in the file's own order, wherever the sort 
 a row added by moving past the last row goes at the end of the file. The new row stays where you
 inserted it while you fill it in, and takes its sorted place (or is hidden by the filter) when you
 next change the sort or filter. `Ctrl+Delete` deletes only the selected rows you can see; rows
-hidden by a filter are never deleted.
+hidden by a filter are never deleted. Deleting every row of a CSV with a header row keeps the header
+line; without a header row the file becomes empty.
+
+## What Grid writes to the file
+
+An edit changes only the values you edit, add or delete. The rest of the text stays as it is: spacing,
+line breaks, the final line break, number spelling, CSV quoting, blank lines and short CSV rows. In
+JSON and JSONL, key order and repeated keys stay too. New text follows the style of the file. A JSON
+file with no object to copy gets four-space indentation; new JSONL text is compact. When Grid can't
+change a row's text safely, it writes that row anew. In CSV, reordered columns are written in their
+new order with the next change.
+
+## CSV delimiter
+
+Grid looks for a comma, semicolon, tab or `|`, and ignores quoted text. The **CSV Options** button
+shows the delimiter in use. A delimiter that you or a script choose is kept with the document and is
+not detected again. It can't contain a quote or a line break.
 
 ## Copy and paste
 
@@ -141,5 +179,11 @@ without clicking, focusing, opening the filter popup, or changing filter state.
 Encrypted content cannot be displayed as a grid until you unlock the file.
 
 Grid requires data compatible with its selected language. A malformed JSON array/object, invalid JSONL
-line, or malformed CSV produces a parse error rather than a useful table. JSON objects must have
-consistent enough properties for meaningful columns; missing properties remain empty cells.
+line, or malformed CSV produces a parse error rather than a useful table. A JSON file that holds a
+single plain value (`5`, `"text"`, `null`) is not a table and shows an error too.
+
+While the text cannot be read, or the file is locked, the grid is read-only: nothing is written, and
+script calls that change rows, cells or columns throw an error. Correct the text in the Text editor, or
+unlock the file.
+
+Rows do not need the same properties; a missing property is an empty cell.

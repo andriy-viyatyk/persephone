@@ -1,7 +1,8 @@
-import { validateGitIdentity, type CatalogGitIdentity, type CatalogPublishFile } from "../../shared/catalog/catalog-publish";
+import { validateGitIdentity, type CatalogGitIdentity, type CatalogPublishFile, type CatalogPullRequestOutcome } from "../../shared/catalog/catalog-publish";
 import { errMessage } from "../../shared/utils";
 import { PushMoved, retryOnceWhenMoved } from "../git/git-push";
 import type { CatalogReviewLocation } from "./catalog-publish-review";
+import { finishAfterPush } from "./catalog-push-rules";
 
 export interface CatalogPublishListingPolicy<TLocation, TSource, TRequest> {
     readonly location: (request: TRequest) => TLocation;
@@ -47,15 +48,6 @@ export async function selectCatalogPublishFiles(
     return selected;
 }
 
-export async function linkCatalogPublish<TResult>(
-    identical: boolean,
-    perform: () => Promise<TResult>,
-    failure: (identical: boolean, detail: string, cause: unknown) => Error,
-): Promise<TResult> {
-    try { return await perform(); }
-    catch (error) { throw failure(identical, errMessage(error), error); }
-}
-
 export interface CatalogPublishInput {
     sourceKey: string;
     id: string;
@@ -67,9 +59,11 @@ export interface CatalogPublishInput {
 export interface CatalogPublishEntry { id: string; path: string; }
 export type CatalogPublishTip = string;
 export interface CatalogPublishResultDone { kind: "done"; commit: string; treeHash: string; version: string; branch: string; }
-export interface CatalogPublishResultPullRequest { kind: "pull-request"; branch: string; url?: string; reason?: string; }
+export type CatalogPublishResultPullRequest = CatalogPullRequestOutcome;
 export interface CatalogPublishResultRefused { kind: "refused"; }
 export type CatalogPublishResult = CatalogPublishResultDone | CatalogPublishResultPullRequest | CatalogPublishResultRefused;
+
+export type CatalogPullRequestDetails = Pick<CatalogPullRequestOutcome, "url" | "reason" | "manifestWarning">;
 
 export interface CatalogPublishPolicy<TLocation, TSource, TResult extends CatalogPublishResult> {
     readonly prepareTip: (sourceKey: string, source: TSource) => Promise<CatalogPublishTip>;
@@ -80,18 +74,17 @@ export interface CatalogPublishPolicy<TLocation, TSource, TResult extends Catalo
     readonly insertEntry: (catalogText: string | undefined, id: string, path: string) => string;
     readonly manifestOverride?: { file: string; text: string };
     readonly requireIdentity: (location: TLocation) => Promise<void>;
-    readonly buildFolderTree: (location: TLocation, files: string[], overrides?: Map<string, string>) => Promise<string>;
+    readonly buildFolderTree: (location: TLocation, files: string[], overrides?: Map<string, string>, modeTree?: string) => Promise<string>;
     readonly buildCommit: (location: TLocation, request: { tip: CatalogPublishTip; path: string; tree: string; catalogText: string; message: string }) => Promise<string>;
     readonly sourceBranch: (source: TSource) => string;
     readonly publishBranch: (location: TLocation, source: TSource, commit: string, input: CatalogPublishInput) => string;
     readonly push: (location: TLocation, refspec: string) => Promise<TResult | PushMoved | undefined>;
     readonly link: (location: TLocation, source: TSource, target: { branch: string; commit: string; tree: string; version: string; path: string }, identical: boolean) => Promise<TResult>;
-    readonly pullRequest: (location: TLocation, source: TSource, branch: string, commit: string, version: string) => Promise<{ url?: string; reason?: string }>;
-    readonly resultPullRequest: (branch: string, details: { url?: string; reason?: string }) => TResult;
+    readonly pullRequest: (location: TLocation, source: TSource, branch: string, commit: string, version: string) => Promise<CatalogPullRequestDetails>;
+    readonly resultPullRequest: (branch: string, details: CatalogPullRequestDetails) => TResult;
     readonly sameIdAtOtherPath: (id: string, path: string) => Error;
     readonly occupiedPath: (path: string) => Error;
     readonly obstructedPath: (path: string, obstruction: string) => Error;
-    readonly linkFailure: (detail: string) => Error;
     readonly pullRequestFailure: (branch: string, detail: string) => Error;
 }
 
@@ -106,38 +99,30 @@ export async function publishCatalog<TLocation, TSource, TResult extends Catalog
 ): Promise<TResult> {
     const overrides = policy.manifestOverride ? new Map([[policy.manifestOverride.file, policy.manifestOverride.text]]) : undefined;
     const folderTree = await policy.buildFolderTree(location, files, overrides);
-    let pushed = false;
-    try {
-        return await retryOnceWhenMoved<TResult>(async () => {
-            const tip = await policy.prepareTip(input.sourceKey, source);
-            const catalogText = await policy.readCatalog(location, tip);
-            const existing = policy.entryAt(catalogText, input.id);
-            if (existing && existing.path !== input.path) throw policy.sameIdAtOtherPath(input.id, existing.path);
-            const currentTree = await policy.pathTree(location, tip, input.path);
-            if (existing && currentTree === folderTree) return policy.link(location, source,
-                { branch: policy.sourceBranch(source), commit: tip, tree: folderTree, version, path: input.path }, true);
-            if (existing || currentTree) throw policy.occupiedPath(input.path);
-            const obstruction = await policy.pathObstruction(location, tip, input.path);
-            if (obstruction) throw policy.obstructedPath(input.path, obstruction);
-            const nextCatalog = policy.insertEntry(catalogText, input.id, input.path);
-            await policy.requireIdentity(location);
-            const commit = await policy.buildCommit(location, { tip, path: input.path, tree: folderTree, catalogText: nextCatalog, message: `Publish ${input.id} ${version}` });
-            const targetBranch = policy.publishBranch(location, source, commit, input);
-            const stopped = await policy.push(location, `${commit}:refs/heads/${targetBranch}`);
-            if (stopped) return stopped;
-            pushed = true;
-            try {
-                if (!input.pullRequest) return await policy.link(location, source,
-                    { branch: targetBranch, commit, tree: folderTree, version, path: input.path }, false);
-                return policy.resultPullRequest(targetBranch, await policy.pullRequest(location, source, targetBranch, commit, version));
-            } catch (error) {
-                throw input.pullRequest
-                    ? policy.pullRequestFailure(targetBranch, errMessage(error))
-                    : policy.linkFailure(errMessage(error));
-            }
-        });
-    } catch (error) {
-        if (pushed) throw policy.linkFailure(errMessage(error));
-        throw error;
-    }
+    return retryOnceWhenMoved<TResult>(async () => {
+        const tip = await policy.prepareTip(input.sourceKey, source);
+        const catalogText = await policy.readCatalog(location, tip);
+        const existing = policy.entryAt(catalogText, input.id);
+        if (existing && existing.path !== input.path) throw policy.sameIdAtOtherPath(input.id, existing.path);
+        const currentTree = await policy.pathTree(location, tip, input.path);
+        // A published folder keeps the file modes of the repository where the disk has none.
+        const tree = existing && currentTree && currentTree !== folderTree
+            ? await policy.buildFolderTree(location, files, overrides, currentTree) : folderTree;
+        if (existing && currentTree === tree) return finishAfterPush("Publish", () => policy.link(location, source,
+            { branch: policy.sourceBranch(source), commit: tip, tree, version, path: input.path }, true));
+        if (existing || currentTree) throw policy.occupiedPath(input.path);
+        const obstruction = await policy.pathObstruction(location, tip, input.path);
+        if (obstruction) throw policy.obstructedPath(input.path, obstruction);
+        const nextCatalog = policy.insertEntry(catalogText, input.id, input.path);
+        await policy.requireIdentity(location);
+        const commit = await policy.buildCommit(location, { tip, path: input.path, tree: folderTree, catalogText: nextCatalog, message: `Publish ${input.id} ${version}` });
+        const targetBranch = policy.publishBranch(location, source, commit, input);
+        const stopped = await policy.push(location, `${commit}:refs/heads/${targetBranch}`);
+        if (stopped) return stopped;
+        if (!input.pullRequest) return finishAfterPush("Publish", () => policy.link(location, source,
+            { branch: targetBranch, commit, tree: folderTree, version, path: input.path }, false));
+        try {
+            return policy.resultPullRequest(targetBranch, await policy.pullRequest(location, source, targetBranch, commit, version));
+        } catch (error) { throw policy.pullRequestFailure(targetBranch, errMessage(error)); }
+    });
 }

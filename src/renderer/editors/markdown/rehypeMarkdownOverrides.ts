@@ -1,15 +1,22 @@
 import type { Element, Root, RootContent } from "hast";
 import { resolveRelatedLink } from "../../core/utils/path-utils";
 import { parseGuideUrl, resolveGuideHref } from "../../../shared/guides/guide-links";
-import { isWebImageUrl } from "../../../shared/browser-navigation-policy";
+import { schemeOf } from "../../content/scheme-registry";
+import { applyUntrustedResourcePolicy, markdownOriginForPath, type MarkdownOrigin } from "./markdown-sanitize";
 
 interface RehypeMarkdownOverridesOptions {
     filePath?: string;
     wikiRoot?: string;
+    /** Absent: derived from `filePath`. */
+    origin?: MarkdownOrigin;
 }
 
-function decodeUrl(value: unknown): string | undefined {
-    if (typeof value !== "string") return undefined;
+const WEB_DOCUMENT_RE = /^https?:\/\//i;
+
+/** Schemes whose addresses are paths, not URLs: they are not URL-encoded by their authors. */
+const PATH_SCHEMES = new Set(["persephone-guide"]);
+
+function decodeUrl(value: string): string {
     try {
         return decodeURIComponent(value);
     } catch {
@@ -69,45 +76,44 @@ function iconPath(checked: boolean): Element {
     };
 }
 
+/**
+ * Resolve a link or image address. A URL keeps its percent-escapes; only paths are decoded, once.
+ */
+function rewriteLink(raw: string, filePath: string | undefined, wikiRoot: string | undefined): string {
+    const scheme = schemeOf(raw);
+    // The Markdown parser encodes backslashes.
+    if (scheme === "file") return raw.replace(/%5c/gi, "/");
+    if (scheme && scheme.length > 1) return PATH_SCHEMES.has(scheme) ? decodeUrl(raw) : raw;
+    if (raw.startsWith("#") || !filePath) return decodeUrl(raw);
+    const guide = parseGuideUrl(filePath);
+    // `scheme` here is a drive letter: a path, never resolved as a web or guide address.
+    if (WEB_DOCUMENT_RE.test(filePath)) {
+        if (scheme) return decodeUrl(raw);
+        try {
+            return new URL(raw, filePath).href;
+        } catch {
+            return raw;
+        }
+    }
+    if (guide) return resolveGuideHref(guide.path, raw) ?? decodeUrl(raw);
+    // `resolveRelatedLink` decodes a path once; a wiki root link keeps the extra decode it always had.
+    return resolveRelatedLink(filePath, wikiRoot && raw.startsWith("/") ? decodeUrl(raw) : raw, wikiRoot);
+}
+
 function rewriteLinkProperty(
     element: Element,
     property: "href" | "src",
     filePath: string | undefined,
     wikiRoot: string | undefined,
 ): void {
-    const decoded = decodeUrl(element.properties?.[property]);
-    if (decoded === undefined) return;
-    element.properties ??= {};
-    const guide = filePath ? parseGuideUrl(filePath) : undefined;
-    element.properties[property] = guide
-        ? resolveGuideHref(guide.path, decoded) ?? decoded
-        : resolveRelatedLink(filePath, decoded, wikiRoot);
+    const value = element.properties?.[property];
+    if (typeof value !== "string") return;
+    element.properties[property] = rewriteLink(value, filePath, wikiRoot);
 }
 
-const WEB_DOCUMENT_RE = /^https?:\/\//i;
-
-/**
- * An image in a Markdown document fetched from the web is page-chosen content drawn by the host
- * window: resolve it against the document URL and keep only web images. A `file:` or UNC source
- * would make the host open a local or SMB path on the document's behalf. Local documents keep
- * their local and UNC images.
- */
-function rewriteWebDocumentImage(element: Element, documentUrl: string): void {
-    // Raw, not decoded: the URL parser keeps the document's own percent-escapes intact.
-    const src = element.properties?.src;
-    if (typeof src !== "string") return;
-    let resolved: string | undefined;
-    try {
-        resolved = new URL(src, documentUrl).href;
-    } catch {
-        resolved = undefined;
-    }
-    element.properties ??= {};
-    if (resolved && isWebImageUrl(resolved)) element.properties.src = resolved;
-    else delete element.properties.src;
-}
-
-function walk(node: Root | Element, options: RehypeMarkdownOverridesOptions): void {
+function walk(node: Root | Element, options: RehypeMarkdownOverridesOptions, origin: MarkdownOrigin): void {
+    const { filePath, wikiRoot } = options;
+    const documentUrl = filePath && WEB_DOCUMENT_RE.test(filePath) ? filePath : undefined;
     for (let index = 0; index < node.children.length; index += 1) {
         const child = node.children[index] as RootContent;
         if (child.type !== "element") continue;
@@ -118,17 +124,16 @@ function walk(node: Root | Element, options: RehypeMarkdownOverridesOptions): vo
             continue;
         }
 
+        // Every element, so no loading attribute depends on a tag list.
+        if (origin !== "local") applyUntrustedResourcePolicy(properties, documentUrl, origin);
+
         if (child.tagName === "a") {
-            rewriteLinkProperty(child, "href", options.filePath, options.wikiRoot);
-        } else if (child.tagName === "img") {
-            if (options.filePath && WEB_DOCUMENT_RE.test(options.filePath)) {
-                rewriteWebDocumentImage(child, options.filePath);
-            } else {
-                rewriteLinkProperty(child, "src", options.filePath, options.wikiRoot);
-            }
+            rewriteLinkProperty(child, "href", filePath, wikiRoot);
+        } else if (child.tagName === "img" && origin === "local") {
+            rewriteLinkProperty(child, "src", filePath, wikiRoot);
         }
 
-        walk(child, options);
+        walk(child, options, origin);
     }
 }
 
@@ -137,6 +142,6 @@ export function rehypeMarkdownOverrides(
     options: RehypeMarkdownOverridesOptions = {},
 ) {
     return (tree: Root): void => {
-        walk(tree, options);
+        walk(tree, options, options.origin ?? markdownOriginForPath(options.filePath));
     };
 }

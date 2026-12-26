@@ -6,7 +6,7 @@ import type { EditorDescriptor } from "../../../shared/persistence";
 import type { EditorRestoreModule } from "../base/editorRegistry";
 import { app } from "../../api/app";
 import { BoardsPanelDiscovery } from "./BoardsPanelDiscovery";
-import type { BoardPanelEntry } from "../../api/boards/board-panel-discovery";
+import { isBoardPanelRootInside, type BoardPanelEntry } from "../../api/boards/board-panel-discovery";
 import { toolsTrust } from "../../api/tools/tools-trust";
 import { registeredTools } from "../../api/tools/registered-tools";
 import { readToolsManifest } from "../../api/tools/tools-manifest";
@@ -92,13 +92,10 @@ export class BoardsPanelEditor extends EditorModel<BoardsPanelEditorState> {
     }
 
     listToolsets(): Array<{ root: string; name: string }> {
-        if (!this.rootPath) return [];
-        const rootKey = this.rootPath.replace(/\\/g, "/").toLowerCase();
+        const rootPath = this.rootPath;
+        if (!rootPath) return [];
         return registeredTools.toolsets
-            .filter(toolset => {
-                const key = toolset.root.replace(/\\/g, "/").toLowerCase();
-                return key === rootKey || key.startsWith(rootKey + "/");
-            })
+            .filter(toolset => isBoardPanelRootInside(rootPath, toolset.root))
             .map(toolset => ({ root: toolset.root, name: toolset.name }));
     }
 

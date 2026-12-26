@@ -8,11 +8,32 @@ summary: "How do scripts access editor facades and automate browser, board, or w
 
 ## Editor facades
 
+### `elements` and `highlight()`
+
+Every editor facade below, except `link-view`, has the two members. `page.tab`,
+`page.editorSwitches`, `page.panels` (and each panel) and `app.pages.compare` have them too.
+
+- `elements` lists the curated controls: `name`, `purpose`, `where` (when known), `selector`, and
+  live `visible`.
+- `await highlight(name, message?)` shows the page and draws a ring around the control. The result
+  has `found`; repeated controls report how many were found and drawn.
+
+```javascript
+console.log(page.editor.elements.filter(e => e.visible).map(e => e.name));
+await page.editor.highlight("text-word-wrap-toggle", "Word wrap"); // a text (monaco) page
+```
+
+The editor of a page without a specific facade has neither member. An agent's or a board's script
+gets a `private-page` error from these members on the user's private pages; your own scripts do not.
+
+### Facades by editor id
+
 The current `page.editor` value exposes the following existing operation surfaces when its id is
 narrowed. A drawing page is a board page, so its `pages[i].editor` value is the board facade.
 
 - `monaco`: selection, cursor, insertion, replacement, line reveal, highlighting, and the
-  page-local `wordWrap` / `toggleWordWrap()` controls.
+  page-local `wordWrap` / `toggleWordWrap()` controls. Its `saveFile()` writes nothing and throws when the
+  file changed on disk or its encoding cannot hold the text; see [Save the page](page.md#save-the-page).
 - `grid-json`, `grid-csv`, `grid-jsonl`: rows, columns, cell editing, search, and row/column changes.
 - `link-view`: links, categories, tags, and link editing.
 - `md-view`: markdown preview state and rendered HTML.
@@ -39,10 +60,14 @@ narrowed. A drawing page is a board page, so its `pages[i].editor` value is the 
   and `openLog()`.
 - `tools-hub-view`: the active hub tab (`editors`, `search`, `tools`, or `site-extensions`) and `setTab()`.
 - `mneme-config`: Mneme service, root, reindex, and model state, with refresh/restart, root-config,
-  reindex, and model-update actions.
-- `mneme-root`: Mneme search query, mode, tag/date filters, result state, and search/filter actions.
-- `image-view`: image source, bounded inline PNG reads, PNG/original save, drawing export, and
-  clipboard copy.
+  reindex, and model-update actions. Each root has a `state` (`ready`, `opening`, `noIndex` or
+  `unavailable`) and, when it is not ready, an `error` with the reason. Failures are reported in
+  `reindex.errors` and `reindex.error` (indexing), `model.engine` and `model.engineError` (model engine),
+  and `model.download.error` (download).
+- `mneme-root`: Mneme search query, mode, tag/date filters, result state, `rootState` with its `error`, and
+  search/filter actions.
+- `image-view`: image source, bounded inline PNG reads, annotation state and controls, PNG/original
+  save, drawing export, and clipboard copy.
 - `video-view`: video/audio source and playback state, native media controls, and VLC handoff.
 - `file-diff`: selected original/modified revisions, staged-state detection, and read-only state.
 - `env-vars-view`: environment-variable namespaces, profiles, values, and encryption state.
@@ -84,6 +109,7 @@ The shared methods include `click`, `hover`, `mouseDown`, `mouseMove`, `mouseUp`
 Element actions accept a CSS selector or snapshot ref. Selectors matching multiple visible elements
 fail with the match count; pass `{ nth }` to choose one, or use a ref. Actions check that the target
 is attached, visible, stable, enabled, and receives the event. `{ force: true }` skips those checks.
+`type()` and `clear()` also need a field that is not read-only.
 Mouse and keyboard input is trusted by default. Pass `{ synthetic: true }` to supported input
 methods when a page specifically requires synthetic events. `select()` operates on native select
 elements programmatically; use trusted clicks and keys for custom dropdowns.
@@ -120,10 +146,15 @@ request history. See the [Browser editor guide](../../editors/browser/index.md) 
 
 Every facade's `$help` describes access through `page.editor` and gives its id-narrowing example.
 
-For an image page, `page.editor.read(options?)` returns a PNG image result with applied and original
-dimensions for inline MCP display. It defaults to a 2048-pixel maximum longer side, accepts a
-positive-integer `maxDimension`, works for inactive pages, and does not write a file. Use
-`savePngToFile(path)` when the image should be written to disk.
+For an image page, `page.editor.annotationState` reports the drawing mode, pin, selected tool, color,
+width, and mark count. Use `setAnnotationTool`, `setAnnotationColor`, `setAnnotationWidth`,
+`setAnnotationPinned`, `undoAnnotation`, and `clearAnnotations` to operate the same controls as the
+viewer; these methods also work on inactive pages. `read(options?)` returns a PNG with annotations
+and applied and original dimensions for inline MCP display. It defaults to a 2048-pixel maximum
+longer side, accepts a positive-integer `maxDimension`, works for inactive pages, and does not write
+a file. `savePngToFile(path)`, `saveAsPng()`, clipboard copy, and Drawing handoff include marks;
+`saveOriginal()` keeps the original source bytes. Annotations persist across restart and are part of
+the page's modified state, so closing a marked page asks before discarding them.
 
 The browser and board facades may also expose an optional remote model at `page.editor.app`. A
 trusted board publishes it with `persephone.aiVision.expose(root)`; a participating web page
@@ -203,9 +234,11 @@ The catalog path is always `boards/<id>`, and the included files must contain
 URL or reason; it does not link the board. After the change is merged, publish the same content
 again to link it.
 
-For an installed Git board, `listPushFiles()` reviews untracked candidates. Then call
+For an installed Git board, `listPushFiles()` reviews untracked candidates and `listPushChanges()` returns the
+tracked files that a Push or Release sends or keeps (`{ path, change: "modified" | "deleted" | "kept" }`). Then call
 `push({ include, message?, pullRequest? })` or `release({ include, version, notes?, pullRequest? })`.
-Tracked edits are included automatically by both actions. Release requires a strict SemVer version
+Tracked edits are included automatically by both actions. A pull-request result may carry
+`manifestWarning`: the branch is pushed, but the local manifest keeps the old version. Release requires a strict SemVer version
 higher than the current version and updates `board-manifest.json`. A Release pull request creates
 no tag; after merge, call `release()` again with the same version to tag the merged commit. A
 pull-request option pushes a branch; Persephone opens the request automatically when GitHub
@@ -231,8 +264,11 @@ The Grid facade is shared by JSON, CSV, and JSONL pages. It exposes copied `rows
 columns, and CSV options. Use `rowKeys[i]` with `rows[i]` when calling `editCell` or
 `deleteRows`; row keys are not added to the row objects themselves. Also use `addRows`,
 `addColumns`, `deleteColumns`, `setSearch`, and `clearSearch`; CSV pages support
-`setCsvDelimiter` and `setCsvWithColumns`. Data-changing methods are caution-marked in the `call`
-tree.
+`setCsvDelimiter` and `setCsvWithColumns`. A delimiter set with `setCsvDelimiter` is kept with the
+document; an empty text, a quote or a line break throws. Data-changing methods are caution-marked in the `call`
+tree. While the grid shows an error or the file is locked, the row, cell and column methods throw and
+nothing is written. In `rows`, a JSON or JSONL number too large or precise for a JavaScript number is a
+string; a column's `name` can be `""` (a CSV column without a header cell).
 
 The `filters` property is read-only. Built-in text filters have `type: "text"`; their `value` is
 `{ op, text }` for `contains`, `equals`, or `startsWith`, and `{ op }` for `blank` or `notBlank`.
@@ -260,9 +296,4 @@ current selection, and refreshes the listing. The Git Tree facade reports copied
 refs, and ahead/behind counts; it can refresh, load more history, open a changed path in File Diff,
 and reveal a branch, remote branch, or tag. Git commit, checkout, stage, and push operations are
 not facade methods.
-
-All of these surfaces expose a curated `elements` inventory to the `call` tree. Each element has a
-purpose and live `visible` state; `highlight(name, message?)` activates the owning page and points
-at the matching control. Repeated controls may highlight more than one mounted row, and the
-highlight result reports both the number found and the number drawn.
 

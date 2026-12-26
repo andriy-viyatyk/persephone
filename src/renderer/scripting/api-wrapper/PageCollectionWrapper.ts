@@ -15,9 +15,10 @@ import {
 } from "../../api/pages/open-url-validation";
 import { choiceRule, validateCallArguments } from "ai-vision";
 import type { IAiCallContext, IScriptCallContext } from "../ai-vision/root";
-import { originOpensAgentPages } from "../script-origin";
+import { isAgentCaller, originOpensAgentPages } from "../script-origin";
 import { FileTreeProvider } from "../../content/tree-providers/FileTreeProvider";
 import { fpDirname } from "../../core/utils/file-path";
+import { pageSourceSession, type SourceSessionRequest } from "../../api/pages/page-source-session";
 
 // AiVision: the kind-level description of this wrapper. Kept next to the members it
 // describes so a new method and its descriptor entry land in the same diff.
@@ -44,10 +45,10 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
         name: "closePage", kind: "method", signature: "closePage(pageId) -> boolean",
         summary: "Close a page; false when closing is refused or the unsaved-changes dialog is cancelled.",
         caution: "a discarded page's changes are lost",
-        help: "A modified page raises an unsaved-changes dialog, and the call returns dialog attention while it is open. Answer it with dialogs[i].click(button) or dialogs[i].cancel().",
+        help: "A modified page, or a private browser page with unsaved downloads, raises a dialog, and the call returns dialog attention while it is open. Answer it with dialogs[i].click(button) or dialogs[i].cancel().",
     },
     { name: "openFileWithDialog", kind: "method", signature: "openFileWithDialog()", summary: "Show the OS open-file dialog to the user." },
-    { name: "navigatePageTo", kind: "method", signature: "navigatePageTo(pageId, newFilePath, options?: { revealLine, highlightText, forceTextEditor })", summary: "Point an existing page, editorless ones included, at another file." },
+    { name: "navigatePageTo", kind: "method", signature: "navigatePageTo(pageId, newFilePath, options?: { revealLine, highlightText, forceTextEditor })", summary: "Point an existing page, editorless ones included, at another file. false when cancelled, closed or replaced by a newer navigation." },
     { name: "addEmptyPage", kind: "method", signature: "addEmptyPage()", summary: "New empty text page; returns its page summary." },
     {
         name: "addEditorPage", kind: "method", signature: "addEditorPage(editor, language, title, content?) -> page summary",
@@ -72,7 +73,7 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
     {
         name: "openUrlInBrowserTab", kind: "method", signature: "openUrlInBrowserTab(url, options?: { incognito, profileName, external }) -> string | null",
         summary: "Open a web page or search text in the built-in browser, reusing the active browser page as a new tab; returns the page id BEFORE the document loads.",
-        help: "With a browser page active, the URL opens as a new inner tab of that page. An action taken straight away can land on the old document and still report success: first await pages[pageId].editor.waitFor({ selector }) or ({ text }) for content you expect; waitForNavigation() can return at once because the old document is already complete. Read pages[pageId].title after the wait. For a URL naming a file, use pages.openUrl.",
+        help: "With a browser page active, the URL opens as a new inner tab of that page. An action taken straight away can land on the old document and still report success: first await pages[pageId].editor.waitFor({ selector }) or ({ text }) for content you expect; waitForNavigation() counts only a load that has not finished, so it can time out when the new document loaded before the call. Read pages[pageId].title after the wait. For a URL naming a file, use pages.openUrl.",
     },
     {
         name: "openUrl", kind: "method", signature: "openUrl(url, options?: { editor })",
@@ -119,7 +120,21 @@ export class PageCollectionWrapper implements IAiVisible {
         private readonly releaseList: Array<() => void>,
         /** The minting script context; its origin decides agent access and agent-opened pages. */
         private readonly callContext: IScriptCallContext,
+        /** The page the script runs for, when it has one. */
+        private readonly callerPageId?: string,
     ) {}
+
+    /**
+     * What this caller's opens ask for. An agent's never inherit "session only" from the focused page (the user
+     * may be typing in a private one while it works); a board's carry the privacy and route of the board's own
+     * page, and the board cannot say otherwise. The user's own scripts leave it to the safety net.
+     */
+    get sourceRequest(): SourceSessionRequest {
+        const { origin } = this.callContext;
+        if (!isAgentCaller(origin)) return undefined;
+        if (origin !== "board") return false;
+        return pageSourceSession(this.pages.query.findPage(this.callerPageId)) ?? false;
+    }
 
     /** MCP-originated context ("agent"): browser pages opened here are marked as the agent's own. */
     private get openedByAgent(): boolean { return originOpensAgentPages(this.callContext.origin); }
@@ -160,12 +175,14 @@ export class PageCollectionWrapper implements IAiVisible {
             const active = page.id === activeId ? " ← active" : "";
             const popover = page.id === popoverId ? " ← popover" : "";
             const pinSide = page.pinSide === "right" ? "right-pinned, " : "";
-            const editorId = page.editor.id || "no editor";
-            const workspace = page.workspaceFolder ? ` — workspace ${page.workspaceFolder}` : "";
+            // A user's session-only page is listed without title, editor or workspace.
+            const hidden = page.sessionRefused;
+            const editorId = hidden ? "private" : page.editor.id || "no editor";
+            const workspace = !hidden && page.workspaceFolder ? ` — workspace ${page.workspaceFolder}` : "";
             return {
                 segment: `[${i}]`,
                 kind: "Page",
-                summary: `"${page.title}" id=${page.id} (${pinSide}${editorId}${page.modified ? ", modified" : ""})${workspace}${active}${popover}`,
+                summary: `"${hidden ? "Private page" : page.title}" id=${page.id} (${pinSide}${editorId}${page.modified ? ", modified" : ""})${workspace}${active}${popover}`,
                 ...(restricted ? { restricted } : {}),
             };
         }));
@@ -173,7 +190,7 @@ export class PageCollectionWrapper implements IAiVisible {
     }
 
     get compare(): CompareModeNode {
-        return new CompareModeNode(this.pages);
+        return new CompareModeNode(this.pages, this.callContext.origin);
     }
 
     get logView(): LogViewEditorFacade {
@@ -194,7 +211,9 @@ export class PageCollectionWrapper implements IAiVisible {
     /** A per-call context never replaces the origin this collection was minted with. */
     withCallContext(callContext?: IAiCallContext): PageCollectionWrapper {
         if (callContext === this.callContext) return this;
-        return new PageCollectionWrapper(this.pages, this.releaseList, { ...callContext, origin: this.callContext.origin });
+        return new PageCollectionWrapper(
+            this.pages, this.releaseList, { ...callContext, origin: this.callContext.origin }, this.callerPageId,
+        );
     }
 
     // ── Queries ───────────────────────────────────────────────────────
@@ -243,7 +262,7 @@ export class PageCollectionWrapper implements IAiVisible {
     // ── Lifecycle ─────────────────────────────────────────────────────
 
     async openFile(filePath: string): Promise<PageWrapper | undefined> {
-        const page = await this.pages.openPath(filePath);
+        const page = await this.pages.openPath(filePath, { sourceSession: this.sourceRequest });
         return this.wrap(page);
     }
 
@@ -255,7 +274,9 @@ export class PageCollectionWrapper implements IAiVisible {
                 `pages.openFolder expects an existing directory; use pages.openFile to open a file. Path: ${JSON.stringify(folderPath)}`,
             );
         }
-        const page = await this.pages.openPath(provider.getFolderOpenUrl(folderPath));
+        const page = await this.pages.openPath(provider.getFolderOpenUrl(folderPath), {
+            sourceSession: this.sourceRequest,
+        });
         return this.wrap(page);
     }
 
@@ -281,11 +302,14 @@ export class PageCollectionWrapper implements IAiVisible {
         },
     ): Promise<boolean> {
         markPageAttended(pageId);
-        return this.pages.lifecycle.navigatePageTo(pageId, newFilePath, options);
+        const sourceSession = this.sourceRequest;
+        return this.pages.lifecycle.navigatePageTo(
+            pageId, newFilePath, sourceSession ? { ...options, sourceSession } : options,
+        );
     }
 
     addEmptyPage(): PageWrapper {
-        const page = this.pages.lifecycle.addEmptyPage();
+        const page = this.pages.lifecycle.addEmptyPage({ sourceSession: this.sourceRequest });
         return this.wrap(page);
     }
 
@@ -295,12 +319,14 @@ export class PageCollectionWrapper implements IAiVisible {
         title: string,
         content?: string,
     ): PageWrapper {
-        const page = this.pages.lifecycle.addEditorPage(editor, language, title, content);
+        const page = this.pages.lifecycle.addEditorPage(
+            editor, language, title, content, undefined, { sourceSession: this.sourceRequest },
+        );
         return this.wrap(page);
     }
 
     async addDrawPage(dataUrl: string, title?: string): Promise<PageWrapper> {
-        const page = await this.pages.lifecycle.addDrawPage(dataUrl, title);
+        const page = await this.pages.lifecycle.addDrawPage(dataUrl, title, { sourceSession: this.sourceRequest });
         return this.wrap(page);
     }
 
@@ -308,7 +334,7 @@ export class PageCollectionWrapper implements IAiVisible {
         links: (ILink | string)[],
         title?: string,
     ): PageWrapper {
-        const page = this.pages.lifecycle.openLinks(links, title);
+        const page = this.pages.lifecycle.openLinks(links, title, { sourceSession: this.sourceRequest });
         return this.wrap(page);
     }
 
@@ -316,7 +342,7 @@ export class PageCollectionWrapper implements IAiVisible {
         firstPath: string;
         secondPath: string;
     }): Promise<void> {
-        return this.pages.lifecycle.openDiff(params);
+        return this.pages.lifecycle.openDiff(params, { sourceSession: this.sourceRequest });
     }
 
     showAboutPage(): Promise<void> {
@@ -364,6 +390,7 @@ export class PageCollectionWrapper implements IAiVisible {
             ...(options?.profileName !== undefined ? { profileName: options.profileName } : {}),
             ...(options?.external !== undefined ? { external: options.external } : {}),
             ...(this.openedByAgent ? { openedByAgent: true } : {}),
+            sourceSession: this.sourceRequest,
         };
         return this.pages.openUrlInBrowserTab(href, internalOptions);
     }
@@ -378,10 +405,10 @@ export class PageCollectionWrapper implements IAiVisible {
         }
 
         const { app } = await import("../../api/app");
-        await app.openRawLink(
-            href,
-            options?.editor !== undefined ? { editor: options.editor } : undefined,
-        );
+        await app.openRawLink(href, {
+            ...(options?.editor !== undefined ? { editor: options.editor } : {}),
+            sourceSession: this.sourceRequest,
+        });
     }
 
     // ── Navigation ────────────────────────────────────────────────────

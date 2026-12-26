@@ -1,6 +1,7 @@
 import type { TimeoutExemptions } from "../timeout-exemptions";
 import type {
     RecordingFinalizeRequest,
+    RecordingFinalizeResult,
     RecordingSessionChunk,
     RecordingSessionRequest,
     RecordingSessionStartResult,
@@ -9,7 +10,7 @@ import type {
 export interface RecordingApi {
     startWindowRecording: (request: RecordingSessionRequest) => Promise<RecordingSessionStartResult>;
     appendWindowRecordingChunk: (request: RecordingSessionChunk) => Promise<void>;
-    finalizeWindowRecording: (request: RecordingFinalizeRequest) => Promise<string>;
+    finalizeWindowRecording: (request: RecordingFinalizeRequest) => Promise<RecordingFinalizeResult>;
     cancelWindowRecording: (recordingId: string) => Promise<void>;
 }
 

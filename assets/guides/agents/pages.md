@@ -29,10 +29,12 @@ normal Monaco fallback.
 
 - **Text-based pages** (monaco, markdown, grid, mermaid, svg, …) return `{ id, title, content }` — the source text.
 - **Image pages** (`image-view`, e.g. screen snips or opened image files) expose their pixels through
-  `page.editor.read()`, not `pages[i].content`. It returns a bounded PNG result that MCP `call`
+  `page.editor.read()`, not `pages[i].content`. It returns the displayed image with committed
+  annotations in a bounded PNG result that MCP `call`
   emits as metadata text plus a native image block, and works for background (non-active) pages too.
   The default maximum longer side is 2048 pixels; pass `maxDimension` for another positive-integer
-  bound. Use `page.editor.savePngToFile(path)` when the image belongs on disk.
+  bound. Use `page.editor.savePngToFile(path)` when the marked image belongs on disk; use
+  `page.editor.saveOriginal()` to preserve original source bytes without marks.
 - **Other non-text pages** (browser, board, video, PDF, …) expose their live behavior through
   `pages[i].editor`, `window.screen`, or the relevant `script.execute` facade.
 
@@ -55,7 +57,8 @@ window.screen.pressKey("Escape")                            // e.g. dismiss a me
 window.screen.screenshot()                                  // pixels of the app window
 ```
 
-`window.screen.pressKey` also invokes app-window shortcuts, including zoom and voice typing.
+`window.screen.pressKey` also invokes app-window shortcuts, including zoom and voice typing. Other keys go
+where the focus is, also into a board frame.
 
 - **What you see:** the snapshot contains the app chrome plus the **active** page; a right-pinned page may appear in a popover over it. Other inactive pages are hidden, regardless of how many tabs are open. To reach another page, target it through `pages[pageId]` or click its tab.
 - **What's not supported:** browser navigation and browser inner-tab management — the app window is
@@ -73,6 +76,10 @@ window.screen.screenshot()                                  // pixels of the app
 agent stop leaves the player closed and returns `{ path, durationMs, mimeType, width, height, stoppedBy }`.
 Copy `path` to a durable location if the result should be kept; unsaved recordings are cleaned after
 seven days. Pass `openPlayer: true` to open the built-in video player.
+
+When writing fails, the recording stops itself and keeps the file: `stoppedBy` is `"error"` (or the
+stop that found the problem) and the result has `warning`. `stop()` then returns that result, and
+rejects only when nothing was kept. The player does not open for a result with a warning.
 
 ```javascript
 await window.screen.recording.start({ region: "editor" });
@@ -150,6 +157,7 @@ returns the default:
 Browser pages expose profile identity in `pages`; target the exact page with its returned id:
 
 - **`profileName`** — is an opening option for `pages.openUrlInBrowserTab` (`""` = default profile).
+  Must be `""` or a name from `settings.browserProfiles`; another name opens nothing.
 - **`pageId`** — targets an exact browser page from `pages`; use it to disambiguate when
   several pages share a profile.
 
@@ -187,6 +195,17 @@ That refusal happens before Persephone probes a page for a page-authored `.app` 
 [Browser guide](./browser.md) for the optional model and its `page:` origin label.
 Scripts run through `script.execute`, `runScript()` or a board's `persephone.call` are bound by the same refusal; the user's own F5 scripts are not.
 
+Pages opened out of a private page (source, DOM, resources, images, links, claimed downloads) are
+**session only** and never saved to disk. You are refused the ones that come from the user's private
+pages (listed as `Private page`); you can read the ones that come from your own.
+
+### Dialogs, menus and notifications of the user's private page
+
+You learn that they exist, not what they say: no dialog title, message, buttons or fields, no menu
+items, no toast text. `dialogs[i].cancel()`, `menus[0].close()` and `ui.alerts.close(key)` dismiss
+them; only the user can answer a dialog, so tell them and wait with `events.wait()`. A dismissal can
+throw away what they are typing, so ask first. `window.screen` is refused while one is on screen.
+
 ## The `page` Object
 
 The active work page (tab). Available as a global in scripts. A right-pinned page can appear in a
@@ -201,11 +220,22 @@ popover over it without becoming active; inspect `app.pages.popoverPage` to find
 | `editor` | `string` | Editor type, e.g. `"monaco"`, `"grid-json"` (**read/write**) |
 | `filePath` | `string?` | File path if backed by a file (read-only) |
 | `modified` | `boolean` | Has unsaved changes (read-only) |
+| `loadError` | `string?` | Why the content could not be loaded (read-only). While set, `content`, `editor` and `save()` throw |
 | `pinned` | `boolean` | Whether the tab is pinned on the left; right-pinned pages are false |
 | `pinSide` | `"left"` \| `"right"` \| `undefined` | This page's tab pin side (read-only) |
 | `data` | `object` | In-memory storage, persists across script runs |
 | `grouped` | `IPage` | Grouped (side-by-side) partner page — auto-creates if none exists |
-| `save()` | `Promise<boolean>` | Save this page's content host; an untitled page opens Save As and returns dialog attention while waiting for the user's choice |
+| `save()` | `Promise<boolean>` | Save this page's content host; an untitled page opens Save As and returns dialog attention while waiting for the user's choice. Throws without writing on a conflict (below) |
+
+`save()` writes nothing and throws when the file changed on disk after the page loaded or last saved it and
+holds other text than the page. For a plain file there are two ways out, then call `save()` again: keep the
+page's text with `await app.fs.write(path, page.content)` (pass the file's encoding when it is not UTF-8), or
+take the file's text with `page.content = await app.fs.read(path)`. For an encrypted or non-file document, ask
+the user to press Ctrl+S in Persephone and choose. It also throws when the file's encoding cannot hold some
+characters of the page: remove them, or ask the user to choose **Save as UTF-8**. It also throws when the file
+holds bytes that could not be read as text and saving would replace them: ask the user to press Ctrl+S. In a
+script the error's `code` is `source-changed`, `source-unreadable` (the file could not be read to check it),
+`encoding-lossy` or `decoding-inexact`.
 
 ### Right-pinned page popover
 
@@ -270,6 +300,9 @@ optional initial content as its fourth positional argument.
 | `mermaid-view` | **`mermaid`** | — | `"Diagram"` |
 | `grid-jsonl` | **`jsonl`** | — | `"Logs"` |
 | `log-view` | **`jsonl`** | `.log.jsonl` (optional) | `"Output.log.jsonl"` |
+
+A grid editor that shows an error (unreadable text or a locked file) refuses writes: its row, cell and
+column changes throw and `content` is left as it is.
 
 **Initial content:** Structured editors expect valid JSON content on creation. **Read the dedicated resource guide BEFORE creating pages with these editors** — incorrect JSON will crash the editor:
 - **Links:** Read `persephone://guides/links` for LinkItem format. Empty: `{"links":[],"state":{}}`

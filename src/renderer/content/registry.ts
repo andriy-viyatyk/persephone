@@ -5,10 +5,8 @@ import { BoardRoot } from "../../shared/board/board-root";
 import { isCanonicalGuidePath } from "../../shared/guides/guide-links";
 import type { IProvider, IProviderDescriptor } from "../api/types/io.provider";
 import type { ITransformer, ITransformerDescriptor } from "../api/types/io.transformer";
-import type { IContentPipe, IPipeDescriptor } from "../api/types/io.pipe";
-import { ContentPipe } from "./ContentPipe";
 import { FileProvider } from "./providers/FileProvider";
-import { CacheFileProvider } from "./providers/CacheFileProvider";
+import { ArchiveEntryProvider } from "./providers/ArchiveEntryProvider";
 import { HttpProvider } from "./providers/HttpProvider";
 import { DataUrlProvider } from "./providers/DataUrlProvider";
 import { MnemeProvider } from "./providers/MnemeProvider";
@@ -494,16 +492,10 @@ export function createTransformerFromDescriptor(descriptor: ITransformerDescript
     return factory(descriptor.config);
 }
 
-export function createPipeFromDescriptor(descriptor: IPipeDescriptor): IContentPipe {
-    const provider = createProviderFromDescriptor(descriptor.provider);
-    const transformers = descriptor.transformers.map(createTransformerFromDescriptor);
-    return new ContentPipe(provider, transformers, descriptor.encoding);
-}
-
 // ── Built-in provider and transformer registrations ─────────────────────────
 
 registerProvider("file", (config) => new FileProvider(config.path as string), { origin: "platform" });
-registerProvider("cache", (config) => new CacheFileProvider(config.pageId as string), { origin: "platform" });
+registerProvider("archive-entry", (config) => new ArchiveEntryProvider(config.archivePath as string, config.entryPath as string), { origin: "platform" });
 registerProvider("http", (config) => new HttpProvider(
     config.url as string,
     {
@@ -511,6 +503,7 @@ registerProvider("http", (config) => new HttpProvider(
         headers: config.headers as Record<string, string> | undefined,
         body: config.body as string | undefined,
         sessionHandle: config.sessionHandle as string | undefined,
+        viaSession: config.viaSession === true,
         boardNetworkPolicy: config.boardNetworkPolicy as import("../../shared/board/board-grant").BoardNetworkPolicy | undefined,
     },
 ), { origin: "platform" });

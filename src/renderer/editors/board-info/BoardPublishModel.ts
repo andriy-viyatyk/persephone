@@ -1,5 +1,6 @@
 import { api } from "../../../ipc/renderer/api";
 import type { BoardPublishFile, BoardPushRequest, BoardPushResult, BoardReleaseRequest, BoardReleaseResult, PublishGitBoardResult } from "../../../shared/board/board-publish";
+import { CATALOG_REVIEW_STALE, keepUnticked, suggestedReleaseVersion, type CatalogChangedFile } from "../../../shared/catalog/catalog-publish";
 import { BOARD_GIT_IDENTITY_MISSING,
     proposeBoardCatalogPath, validateBoardReleaseVersion } from "../../../shared/board/board-publish";
 import { boardDataIdFromRoot } from "../../../shared/board/board-data-id";
@@ -12,7 +13,7 @@ import { TComponentState } from "../../core/state/state";
 import { boardInstallRegistry, requireGitCheckout, type GitCheckoutFields, type InstalledBoardEntry } from "../../api/boards/board-install-registry";
 import { gitBoardErrorMessage } from "../../api/boards/board-git-errors";
 import { boardGitCatalog } from "../../api/boards/board-git-catalog";
-import { listInstalledGitBoardPushFiles, publishLocalGitBoard, pushInstalledGitBoard, releaseInstalledGitBoard } from "../../api/boards/board-git-publish";
+import { reviewInstalledGitBoardPush, publishLocalGitBoard, pushInstalledGitBoard, releaseInstalledGitBoard } from "../../api/boards/board-git-publish";
 import type { BoardOperationGuard } from "./BoardInfoSourceController";
 
 export type BoardPublishAction = "publish" | "push" | "release";
@@ -21,6 +22,7 @@ export interface BoardPublishState {
     sources: Array<{ key: string; url: string; branch: string; label: string }>;
     sourceKey: string;
     files: BoardPublishFile[];
+    changed: CatalogChangedFile[];
     selected: string[];
     message: string;
     pullRequest: boolean;
@@ -44,7 +46,7 @@ export interface BoardPublishModelOptions {
     getManifestVersion: () => string | undefined;
 }
 
-const initialState = (): BoardPublishState => ({ action: "publish", sources: [], sourceKey: "", files: [], selected: [],
+const initialState = (): BoardPublishState => ({ action: "publish", sources: [], sourceKey: "", files: [], changed: [], selected: [],
     message: "", pullRequest: false, version: "", versionSuggestionInvalid: false, notes: "", busy: false, loading: false, identityRequired: false,
     identityName: "", identityEmail: "" });
 
@@ -75,9 +77,9 @@ export class BoardPublishModel {
         if (this.disposed || this.busy) return;
         const version = this.options.getManifestVersion();
         this.state.update((state) => {
-            state.action = action; state.error = undefined; state.outcome = undefined; state.identityRequired = false;
+            state.action = action; state.changed = []; state.error = undefined; state.outcome = undefined; state.identityRequired = false;
             state.pullRequest = false; state.message = ""; state.notes = "";
-            state.version = action === "release" ? this.nextPatch(version) : "";
+            state.version = "";
             state.versionSuggestionInvalid = action === "release" && !parseStrictSemVer(version ?? "");
         });
         const generation = ++this.generation;
@@ -91,17 +93,24 @@ export class BoardPublishModel {
                 }));
                 this.state.update((state) => { state.sources = options; state.sourceKey = options[0]?.key ?? ""; });
                 if (options[0]) await this.loadFiles({ kind: "publish", sourceKey: options[0].key }, generation);
-            } else await this.loadFiles({ kind: "push" }, generation);
+            } else {
+                if (action === "release" && parseStrictSemVer(version ?? "")) {
+                    const { entry } = await this.requireGitEntry();
+                    if (!this.current(generation)) return;
+                    this.state.update((state) => { state.version = suggestedReleaseVersion(version, entry.version); });
+                }
+                await this.loadFiles({ kind: "push" }, generation);
+            }
         } catch (error) {
-            if (this.current(generation)) this.state.update((state) => { state.error = errMessage(error, t("board.publishLoadFailed")); });
+            if (this.current(generation)) this.state.update((state) => { state.error = gitBoardErrorMessage(error, "board.publishLoadFailed"); });
         } finally { if (this.current(generation)) this.state.update((state) => { state.loading = false; }); }
     }
 
     async selectSource(sourceKey: string): Promise<void> {
         const generation = ++this.generation;
-        this.state.update((state) => { state.sourceKey = sourceKey; state.files = []; state.selected = []; state.error = undefined; state.loading = true; });
+        this.state.update((state) => { state.sourceKey = sourceKey; state.files = []; state.changed = []; state.selected = []; state.error = undefined; state.loading = true; });
         try { await this.loadFiles({ kind: "publish", sourceKey }, generation); }
-        catch (error) { if (this.current(generation)) this.state.update((state) => { state.error = errMessage(error, t("board.publishLoadFailed")); }); }
+        catch (error) { if (this.current(generation)) this.state.update((state) => { state.error = gitBoardErrorMessage(error, "board.publishLoadFailed"); }); }
         finally { if (this.current(generation)) this.state.update((state) => { state.loading = false; }); }
     }
 
@@ -113,6 +122,12 @@ export class BoardPublishModel {
     async listPushFiles(): Promise<readonly BoardPublishFile[]> {
         if (this.mode !== "git" || this.busy) throw new Error(t("board.pushUnavailable"));
         return (await this.loadFiles({ kind: "push" })) ?? [];
+    }
+
+    async listPushChanges(): Promise<readonly CatalogChangedFile[]> {
+        if (this.mode !== "git" || this.busy) throw new Error(t("board.pushUnavailable"));
+        await this.loadFiles({ kind: "push" });
+        return this.state.get().changed.map((entry) => ({ ...entry }));
     }
 
     async runFacade(action: BoardPublishAction, options: { sourceKey?: string; include: string[]; message?: string; pullRequest?: boolean; version?: string; notes?: string }): Promise<PublishGitBoardResult | BoardPushResult | BoardReleaseResult | undefined> {
@@ -127,7 +142,7 @@ export class BoardPublishModel {
             state.version = options.version ?? state.version;
             state.notes = options.notes ?? "";
         });
-        return this.submit(true);
+        return this.submit(true, true);
     }
 
     setSelected(path: string, checked: boolean): void {
@@ -141,7 +156,8 @@ export class BoardPublishModel {
     readonly setIdentityName = (identityName: string): void => { this.state.update((state) => { state.identityName = identityName; }); };
     readonly setIdentityEmail = (identityEmail: string): void => { this.state.update((state) => { state.identityEmail = identityEmail; }); };
 
-    async submit(propagateError = false): Promise<PublishGitBoardResult | BoardPushResult | BoardReleaseResult | undefined> {
+    /** `fromFacade`: no list was shown to the caller, so no reviewed list is sent. */
+    async submit(propagateError = false, fromFacade = false): Promise<PublishGitBoardResult | BoardPushResult | BoardReleaseResult | undefined> {
         if (this.disposed || this.busy) {
             if (propagateError) throw new Error(t("board.sourceBusy"));
             return undefined;
@@ -155,6 +171,7 @@ export class BoardPublishModel {
         const id = this.boardId;
         if (!id) { release(); this.state.update((s) => { s.error = t("board.publishInvalidId"); }); return undefined; }
         this.state.update((s) => { s.error = undefined; s.outcome = undefined; });
+        const reviewed = fromFacade ? undefined : [...state.changed];
         try {
             if (state.action === "publish") await this.requireEnabledSource(state.sourceKey);
             let result: PublishGitBoardResult | BoardPushResult | BoardReleaseResult;
@@ -166,12 +183,12 @@ export class BoardPublishModel {
                 const { entry, source, commit, treeHash } = await this.requireGitEntry();
                 if (state.action === "push") {
                     const request: BoardPushRequest = { sourceKey: source, boardId: entry.id, root: entry.root, commit,
-                        treeHash, include: [...state.selected], pullRequest: state.pullRequest, message: state.message || undefined, branch: entry.branch };
+                        treeHash, include: [...state.selected], reviewed, pullRequest: state.pullRequest, message: state.message || undefined, branch: entry.branch };
                     result = await pushInstalledGitBoard(request);
                 } else {
                     validateBoardReleaseVersion(this.options.getManifestVersion() ?? "", state.version);
                     const request: BoardReleaseRequest = { sourceKey: source, boardId: entry.id, root: entry.root, commit,
-                        treeHash, include: [...state.selected], pullRequest: state.pullRequest, branch: entry.branch,
+                        treeHash, include: [...state.selected], reviewed, pullRequest: state.pullRequest, branch: entry.branch,
                         version: state.version, notes: state.notes || undefined };
                     result = await releaseInstalledGitBoard(request);
                 }
@@ -182,13 +199,30 @@ export class BoardPublishModel {
             return result;
         } catch (error) {
             if (this.disposed) return undefined;
-            this.state.update((s) => {
+            if (isCoded(error) && error.code === CATALOG_REVIEW_STALE) await this.reloadStaleReview();
+            else this.state.update((s) => {
                 s.error = gitBoardErrorMessage(error, "board.publishActionFailed");
                 s.identityRequired = isCoded(error) && error.code === BOARD_GIT_IDENTITY_MISSING;
             });
             if (propagateError) throw error;
             return undefined;
         } finally { release(); }
+    }
+
+    /** Show the current files again; what the user had unticked stays unticked. */
+    private async reloadStaleReview(): Promise<void> {
+        const before = this.state.get();
+        const generation = this.generation;
+        this.state.update((state) => { state.loading = true; });
+        try {
+            await this.loadFiles({ kind: "push" }, generation);
+            if (this.current(generation)) this.state.update((state) => {
+                state.selected = keepUnticked(before, state.selected);
+                state.error = t("board.publishReviewStale");
+            });
+        } catch (error) {
+            if (this.current(generation)) this.state.update((state) => { state.error = gitBoardErrorMessage(error, "board.publishLoadFailed"); });
+        } finally { if (this.current(generation)) this.state.update((state) => { state.loading = false; }); }
     }
 
     async configureIdentityAndRetry(): Promise<void> {
@@ -214,6 +248,7 @@ export class BoardPublishModel {
      *  superseded passes its generation and the state is left alone when it is stale. Returns copies. */
     private async loadFiles(request: { kind: "publish"; sourceKey: string } | { kind: "push" }, generation?: number): Promise<BoardPublishFile[] | undefined> {
         let files: BoardPublishFile[];
+        let changed: CatalogChangedFile[] = [];
         if (request.kind === "publish") {
             await this.requireEnabledSource(request.sourceKey);
             const id = this.boardId;
@@ -221,12 +256,13 @@ export class BoardPublishModel {
             files = await api.listBoardPublishFiles({ sourceKey: request.sourceKey, root: this.root, boardId: id });
         } else {
             const { entry, source, commit, treeHash } = await this.requireGitEntry();
-            files = await listInstalledGitBoardPushFiles({ sourceKey: source, boardId: entry.id, root: entry.root, commit, treeHash });
+            ({ files, changed } = await reviewInstalledGitBoardPush({ sourceKey: source, boardId: entry.id, root: entry.root, commit, treeHash }));
         }
         if (generation !== undefined && !this.current(generation)) return undefined;
         this.state.update((state) => {
             if (request.kind === "publish") state.sourceKey = request.sourceKey;
             state.files = files.map((file) => ({ ...file }));
+            state.changed = changed.map((entry) => ({ ...entry }));
             state.selected = files.filter((file) => file.included).map((file) => file.path);
         });
         return files.map((file) => ({ ...file }));
@@ -244,10 +280,4 @@ export class BoardPublishModel {
     }
 
     private current(generation: number): boolean { return !this.disposed && generation === this.generation; }
-    private nextPatch(current?: string): string {
-        const parsed = current ? parseStrictSemVer(current) : undefined;
-        if (!parsed) return "";
-        const patch = BigInt(parsed.patch) + 1n;
-        return `${parsed.major}.${parsed.minor}.${patch}`;
-    }
 }

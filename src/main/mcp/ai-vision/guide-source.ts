@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { getAssetPath, isPathInside } from "../../utils";
+import { getAssetPath, isPathInside } from "../../core/utils";
 import type { GuideSource, GuideSourceEntry } from "../../../shared/guides";
 import type { GuideEntryKind, GuideEntryKindProbe } from "../../../shared/guides/mounted-source";
 

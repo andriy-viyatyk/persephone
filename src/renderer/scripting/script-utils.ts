@@ -1,44 +1,64 @@
-const RENDERER_INTERNAL_STACK_PATHS = [
-    "src/renderer/scripting/script-engine.ts",
-    "src/renderer/scripting/ScriptRunner.ts",
-    "node_modules/ai-vision/dist/core/resolver.js",
-] as const;
+import { errMessage } from "../../shared/utils";
+import { scriptValueReplacer } from "../../shared/script-values";
+import { SCRIPT_LINE_OFFSET, SCRIPT_SOURCE_NAME } from "./script-engine";
+import { MODULE_WRAPPER_NAME } from "./script-globals";
 
-/**
- * A frame from the submitted script, e.g.
- * `at failHere (eval at execute (http://…/script-engine.ts:74:14), <anonymous>:3:29)`.
- *
- * These must be **kept**, not dropped: the `<anonymous>:line:column` is the caller's own script
- * location and the only debuggable thing in the whole trace. They are only recognisable as script
- * frames *because* they name a Persephone file, so a plain "drop every internal path" filter
- * removes exactly the frames worth keeping — which is what the first cut of this did.
- */
-const SCRIPT_FRAME = /^(\s*)at\s+(?:(.+?)\s+\()?(?:eval at .*?,\s*)?<anonymous>:(\d+:\d+)\)?\s*$/;
+const STACK_FRAME = /^\s*at /;
+/** A frame from the submitted script, e.g. `at failHere (persephone-script:7:11)`. */
+const SCRIPT_FRAME = new RegExp(`^(\\s*)at (?:(.+?) \\()?${SCRIPT_SOURCE_NAME}:(\\d+):(\\d+)\\)?$`);
+/** Persephone's own code is loaded by URL, in dev and packaged; `new Function` is the script compile. */
+const HOST_FRAME = /https?:\/\/|file:|node:|app\.asar|^\s*at new Function\b/;
+/** Names V8 gives the compiled wrapper; the receiver is the context class, which minification renames. */
+const WRAPPER_NAME = /^(async )?([\w$]+\.)?eval$/;
+/** A library module's body, e.g. `at Object.__persephoneModule (C:\lib\a.js:3:6)`. */
+const MODULE_FRAME = new RegExp(`^(\\s*at )(?:[\\w$]+\\.)?${MODULE_WRAPPER_NAME} \\((.+):(\\d+:\\d+)\\)$`);
 
-function filterRendererInternalFrames(stack: string | undefined): string {
-    if (!stack) return "";
-
-    const [errorHeader, ...frameLines] = stack.split(/\r?\n/);
-    const userFrameLines: string[] = [];
-
-    for (const line of frameLines) {
-        const scriptFrame = SCRIPT_FRAME.exec(line);
-        if (scriptFrame) {
-            // Rewrite the eval-origin noise away but keep the name and the script position.
-            const [, indent, functionName, position] = scriptFrame;
-            userFrameLines.push(functionName
-                ? `${indent}at ${functionName} (script:${position})`
-                : `${indent}at script:${position}`);
+/** The frames of a stack that belong to the script and what it loaded, with script line numbers. */
+function userStackFrames(stack: string | undefined): string {
+    const frames: string[] = [];
+    let moduleFile: string | undefined;
+    for (const line of (stack ?? "").split(/\r?\n/)) {
+        if (!STACK_FRAME.test(line)) continue;
+        // The frames directly under a module frame, in the same file, are the calls of the wrappers: ours and
+        // the one Electron puts around every module in a renderer.
+        if (moduleFile && line.includes(`${moduleFile}:`)) continue;
+        moduleFile = undefined;
+        const moduleFrame = MODULE_FRAME.exec(line);
+        if (moduleFrame) {
+            const [, at, file, position] = moduleFrame;
+            frames.push(`${at}Object.<anonymous> (${file}:${position})`);
+            moduleFile = file;
             continue;
         }
-        const normalizedLine = line.replace(/\\/g, "/");
-        const isInternal = RENDERER_INTERNAL_STACK_PATHS.some((sourcePath) =>
-            normalizedLine.includes("/" + sourcePath) || normalizedLine.startsWith(sourcePath));
-        if (!isInternal) userFrameLines.push(line);
+        const scriptFrame = SCRIPT_FRAME.exec(line);
+        if (scriptFrame) {
+            const [, indent, name, lineNumber, column] = scriptFrame;
+            const position = `script:${Number(lineNumber) - SCRIPT_LINE_OFFSET}:${column}`;
+            frames.push(name && !WRAPPER_NAME.test(name)
+                ? `${indent}at ${name} (${position})`
+                : `${indent}at ${position}`);
+        } else if (!HOST_FRAME.test(line)) {
+            frames.push(line);
+        }
     }
+    return frames.join("\n");
+}
 
-    if (!userFrameLines.some((line) => line.trim())) return "";
-    return [errorHeader, ...userFrameLines].join("\n");
+/** The `Error` to report for anything a script threw, keeping the name and stack of a real one. */
+export function toScriptError(thrown: unknown): Error {
+    if (thrown instanceof Error) return thrown;
+    // An Error from another realm (frame, vm context) fails `instanceof`.
+    if (Object.prototype.toString.call(thrown) === "[object Error]") {
+        const { message, name, stack } = thrown as Error;
+        return Object.assign(new Error(message), { name, stack });
+    }
+    let described: string;
+    try {
+        described = JSON.stringify(thrown) ?? String(thrown);
+    } catch {
+        described = String(thrown);
+    }
+    return new Error(errMessage(thrown, described));
 }
 
 /**
@@ -47,8 +67,8 @@ function filterRendererInternalFrames(stack: string | undefined): string {
 export function convertToText(value: unknown): { text: string; language: string } {
     // Handle Error objects (including exceptions)
     if (value instanceof Error) {
-        let errorText = `Error: ${value.message}\n`;
-        const userStack = filterRendererInternalFrames(value.stack);
+        let errorText = `${value.name || "Error"}: ${value.message}\n`;
+        const userStack = userStackFrames(value.stack);
         if (userStack) {
             errorText += `\nStack trace:\n${userStack}`;
         }
@@ -105,18 +125,6 @@ export function convertToText(value: unknown): { text: string; language: string 
         return { text: value.toString(), language: "plaintext" };
     }
 
-    // Handle Map
-    if (value instanceof Map) {
-        const entries = Array.from(value.entries());
-        return { text: JSON.stringify(entries, null, 4), language: "json" };
-    }
-
-    // Handle Set
-    if (value instanceof Set) {
-        const items = Array.from(value);
-        return { text: JSON.stringify(items, null, 4), language: "json" };
-    }
-
     // Handle ArrayBuffer and TypedArrays
     if (value instanceof ArrayBuffer) {
         return {
@@ -142,7 +150,7 @@ export function convertToText(value: unknown): { text: string; language: string 
                 language: "plaintext",
             };
         }
-        return { text: JSON.stringify(arr, null, 4), language: "json" };
+        return { text: JSON.stringify(arr, scriptValueReplacer(), 4), language: "json" };
     }
 
     // Handle Promise (shouldn't happen as run() awaits them, but just in case)
@@ -165,34 +173,13 @@ export function convertToText(value: unknown): { text: string; language: string 
         };
     }
 
-    // Handle regular objects and arrays with JSON.stringify
+    // Objects, arrays, Map and Set
     try {
-        return { text: JSON.stringify(value, null, 4), language: "json" };
-    } catch (error) {
-        // Handle circular references or non-serializable objects
-        try {
-            // Try with a circular reference replacer
-            const seen = new WeakSet();
-            const json = JSON.stringify(
-                value,
-                (key, val) => {
-                    if (typeof val === "object" && val !== null) {
-                        if (seen.has(val)) {
-                            return "[Circular Reference]";
-                        }
-                        seen.add(val);
-                    }
-                    return val;
-                },
-                4
-            );
-            return { text: json, language: "json" };
-        } catch {
-            // Last resort - use toString
-            return {
-                text: `[Object: ${(value as { constructor?: { name?: string } }).constructor?.name || "Unknown"}]`,
-                language: "plaintext",
-            };
-        }
+        return { text: JSON.stringify(value, scriptValueReplacer(), 4) ?? "undefined", language: "json" };
+    } catch {
+        return {
+            text: `[Object: ${(value as { constructor?: { name?: string } }).constructor?.name || "Unknown"}]`,
+            language: "plaintext",
+        };
     }
 }

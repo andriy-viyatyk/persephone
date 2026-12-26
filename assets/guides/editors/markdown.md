@@ -79,7 +79,7 @@ When the document has `<details>` sections, **Expand All Sections** and **Collap
 appear in the toolbar and open or close every section, nested ones included. Links to local Markdown files navigate in the same tab and use
 the page Back and Forward buttons on the toolbar; see
 [Tabs & Navigation](../tabs-and-navigation/index.md#page-history). Stable anchor links work within
-and across documents. Azure DevOps wiki links and
+and across documents, also for headings in Cyrillic and other scripts. Azure DevOps wiki links and
 `/.attachments/` images resolve against a repository root.
 
 ## Agent API
@@ -95,3 +95,8 @@ should use relative `.md` paths so they work in both GitHub and the guide browse
 Preview is read-only for the rendered surface; edit source through Text Editor. A missing local
 image or link remains a document/resource problem rather than a Markdown parse failure. Mermaid
 blocks use the Mermaid viewer's rendering rules.
+
+A document from the web, and text from an MCP server in the MCP Inspector, is restricted: it loads only
+web and inline images (no local or network-share files), drops inline styles that use URL functions
+such as background images, and shows Mermaid blocks as code. Save a web document as a file to render
+all of it.

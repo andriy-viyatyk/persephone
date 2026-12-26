@@ -1,4 +1,4 @@
-import { getJobsBySinkIds, reapJobsBySinkId } from "../command-runner";
+import { getJobsBySinkIds, reapJobsBySinkId } from "../processes/command-runner";
 import type { BoardOwnerLifetime } from "./BoardOwnerLifetime";
 import type { BoardFrameSessionId, BoardOwnerId } from "../../shared/board/board-ids";
 
@@ -36,6 +36,10 @@ export class BoardJobRetention {
     public getJobs(ownerId: BoardOwnerId) {
         const entry = this.ownerSinks.get(ownerId);
         return entry ? getJobsBySinkIds(entry.sinkIds) : [];
+    }
+
+    public isBusy(ownerId: BoardOwnerId): boolean {
+        return this.busyOwners.has(ownerId);
     }
 
     /** Setting busy is always allowed; clearing it (which may release the owner) only from the owner's bound host window. */

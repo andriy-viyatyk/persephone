@@ -1,9 +1,9 @@
 graph TD
     subgraph PageModel["PageModel (stable tab container — one per tab)"]
         PM_ID["id: string — stable UUID"]
-        PM_STATE["state: IPageState<br/>{pinned, hasSidebar, mainEditorId}"]
+        PM_STATE["state: IPageState<br/>{pinSide, hasSidebar, mainEditorId}"]
         PM_ME["mainEditor: EditorModel | null"]
-        PM_SE["secondaryViews: EditorModel[]"]
+        PM_SE["panelEditors: EditorModel[]"]
     end
 
     subgraph Sidebar["Sidebar State (owned by PageModel)"]
@@ -27,26 +27,26 @@ graph TD
         XM_SE["secondaryView: ['explorer'] or ['explorer','search']"]
     end
 
-    subgraph SecEditor["ZipEditorModel (secondary)"]
-        ZM["ZipEditorModel"]
-        ZM_TREE["treeProvider: ZipTreeProvider"]
+    subgraph SecEditor["ArchiveEditor (secondary)"]
+        ZM["ArchiveEditor"]
+        ZM_TREE["treeProvider: ArchiveTreeProvider"]
         ZM_SEL["selectionState"]
-        ZM_SE["secondaryView: ['zip-tree']"]
+        ZM_SE["secondaryView: ['archive-tree']"]
     end
 
-    subgraph Navigator["SecondaryViews (sidebar UI)"]
-        SEC_PANELS["All panels via<br/>LazySecondaryView<br/>(native headers)"]
+    subgraph Navigator["SecondaryViewsView (sidebar UI)"]
+        SEC_PANELS["All panels via<br/>LazySecondaryViewView<br/>(native headers)"]
     end
 
     subgraph Rendering["PageContent (main area rendering)"]
-        NAV_WRAP["SecondaryViewsWrapper<br/>(subscribes to hasSidebar)"]
-        RENDER["RenderEditor<br/>(subscribes to mainEditorId)"]
+        NAV_WRAP["PageContentView<br/>(subscribes to hasSidebar)"]
+        RENDER["RenderEditorView<br/>(subscribes to mainEditorId)"]
     end
 
     subgraph Registry["SecondaryViewRegistry"]
         REG_EXP["'explorer' → ExplorerSecondaryView"]
         REG_SEARCH["'search' → SearchSecondaryView"]
-        REG_ZIP["'zip-tree' → ZipSecondaryView"]
+        REG_ARCH["'archive-tree' → ArchiveSecondaryView"]
     end
 
     %% PageModel → EditorModel ownership
@@ -61,7 +61,7 @@ graph TD
     PM_SE -->|"contains"| ZM
     XM_SE -->|"registered in"| REG_EXP
     XM_SE -->|"registered in"| REG_SEARCH
-    ZM_SE -->|"registered in"| REG_ZIP
+    ZM_SE -->|"registered in"| REG_ARCH
 
     %% Sidebar → Navigator UI
     NAV -->|"controls open/close"| Navigator
@@ -100,4 +100,4 @@ graph TD
     style RENDER fill:#2e7d32,color:#fff
     style REG_EXP fill:#43a047,color:#fff
     style REG_SEARCH fill:#43a047,color:#fff
-    style REG_ZIP fill:#43a047,color:#fff
+    style REG_ARCH fill:#43a047,color:#fff

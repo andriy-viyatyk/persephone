@@ -6,10 +6,13 @@ import type {
     IBoardSettingDeclaration,
 } from "./board-editor";
 import type { BoardEditorKind } from "./common";
+import type { IElementHighlights } from "./element-highlights";
 
 export type BoardInfoMode = "install" | "properties";
 
 export interface IBoardInfoPublishFile { readonly path: string; readonly kind: "file" | "directory"; readonly included: boolean; }
+/** A tracked file that a Push or Release sends; "kept" is not on this computer and stays as published. */
+export interface IBoardInfoChangedFile { readonly path: string; readonly change: "modified" | "deleted" | "kept"; }
 export interface IBoardInfoPublishOptions { readonly sourceKey: string; readonly include: readonly string[]; readonly pullRequest?: boolean; }
 export interface IBoardInfoPushOptions { readonly include: readonly string[]; readonly message?: string; readonly pullRequest?: boolean; }
 export interface IBoardInfoReleaseOptions { readonly include: readonly string[]; readonly version: string; readonly notes?: string; readonly pullRequest?: boolean; }
@@ -17,7 +20,7 @@ export type IBoardInfoMutationResult =
     | { readonly kind: "done"; readonly commit: string; readonly treeHash: string; readonly version: string; readonly branch?: string; readonly tag?: string }
     | { readonly kind: "conflict"; readonly remote: readonly string[]; readonly local: readonly string[] }
     | { readonly kind: "refused" }
-    | { readonly kind: "pull-request"; readonly branch: string; readonly url?: string; readonly reason?: string };
+    | { readonly kind: "pull-request"; readonly branch: string; readonly url?: string; readonly reason?: string; readonly manifestWarning?: string };
 
 export type BoardInfoInstallState =
     | "available"
@@ -78,6 +81,10 @@ export interface IBoardInfoProperties {
     readonly proposedPermissionLines?: readonly string[];
     readonly permissionChanges?: readonly { readonly flag: string; readonly kind: "added" | "removed" | "level"; readonly from?: boolean | string; readonly to?: boolean | string }[];
     readonly permissionChangePending?: boolean;
+    /** Present for a board bundled with Persephone. */
+    readonly isBundled?: boolean;
+    /** Present for a bundled board: true when the user turned it off. */
+    readonly isDisabled?: boolean;
     readonly standalone?: boolean;
     readonly singleInstance?: boolean;
     readonly singleInstanceMasks?: readonly string[];
@@ -166,7 +173,7 @@ export interface IBoardInfoGitSource {
  * while `versions` is absent until a catalog version history succeeds; a successful empty history
  * is represented by `versions: []`. `versionsState` is absent when no catalog history applies.
  */
-export interface IBoardInfoEditor {
+export interface IBoardInfoEditor extends IElementHighlights {
     readonly id: "board-info";
     readonly name: string;
     readonly mode: BoardInfoMode;
@@ -184,6 +191,7 @@ export interface IBoardInfoEditor {
     listPublishFiles(sourceKey: string): Promise<readonly IBoardInfoPublishFile[]>;
     publish(options: IBoardInfoPublishOptions): Promise<IBoardInfoMutationResult | undefined>;
     listPushFiles(): Promise<readonly IBoardInfoPublishFile[]>;
+    listPushChanges(): Promise<readonly IBoardInfoChangedFile[]>;
     push(options: IBoardInfoPushOptions): Promise<IBoardInfoMutationResult | undefined>;
     release(options: IBoardInfoReleaseOptions): Promise<IBoardInfoMutationResult | undefined>;
     changeInstallDir(): Promise<void>;

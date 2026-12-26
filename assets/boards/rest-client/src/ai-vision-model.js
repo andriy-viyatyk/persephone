@@ -1,5 +1,4 @@
-import { serializeAsCurlBash, serializeAsCurlCmd, serializeAsFetch, serializeAsFetchNodeJs } from "./request-copy.js";
-import { CONTENT_TYPES } from "./http-constants.js";
+import { copyRequestAs } from "./http-command-adapter.js";
 
 const cloneRequest = request => request && ({ ...request,
     headers: request.headers.map(row => ({ ...row })),
@@ -9,10 +8,10 @@ const cloneRequest = request => request && ({ ...request,
 const cloneResponse = response => response && ({ ...response, headers: response.headers.map(row => ({ ...row })) });
 function mapResponse(response) {
     if (!response) return undefined;
-    const bytes = response.isBinary
-        ? Math.floor(response.body.length * 3 / 4)
-        : new Blob([response.body]).size;
-    return { ...cloneResponse(response), size: bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB` };
+    // The received bytes and what Save needs stay out of the snapshot.
+    const { bytes, byteLength, fileName, reencoded, ...snapshot } = response;
+    const size = byteLength ?? (response.isBinary ? Math.floor(response.body.length * 3 / 4) : new Blob([response.body]).size);
+    return { ...cloneResponse(snapshot), size: size < 1024 ? `${size} B` : size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} KB` : `${(size / (1024 * 1024)).toFixed(1)} MB` };
 }
 
 const names = [
@@ -29,7 +28,7 @@ const names = [
     ["form-data-browse", "Browse for a multipart file value.", "main"], ["form-data-delete", "Delete a multipart row.", "main"],
     ["rest-detail-splitter", "Resize the request pane above the response pane.", "main"], ["response-tab-select", "Switch between the response body and headers by clicking a segment.", "main"],
     ["response-headers-view", "Switch response headers between table and JSON presentation by clicking a segment.", "main"],
-    ["response-copy-headers", "Copy the response headers as JSON.", "main"], ["response-language", "Choose a response language override; the override is local to the response view.", "main"],
+    ["response-copy-headers", "Copy the response headers as JSON.", "main"], ["response-save", "Save the displayed response to a file; opens a Save dialog.", "main"], ["response-language", "Choose a response language override; the override is local to the response view.", "main"],
     ["response-open-in-tab", "Open the displayed response in a new editor tab; this is a view-owned action.", "main"],
     ["rest-client-tree", "View and manage the REST request tree.", "requests"], ["rest-tree-add", "Add a request to the REST request tree.", "requests"],
     ["request-tree-collection", "Expand a collection or open its collection actions.", "requests"], ["request-tree-item", "Select a request or open its request actions.", "requests"],
@@ -73,7 +72,7 @@ const members = [...memberRows.map(([name, kind, summary]) => ({ name, kind, sum
         ...(name === "send" ? { caution: "sends the user's real headers/body and visible credentials to the user's real service" } : {}) })),
 ];
 
-const help = `Access the REST Client board model through pages[i].editor.app after selecting a board page whose editor.id begins with "board-editor:". The id property is the model kind marker, "rest-client"; it does not change the page editor id. The bundled board guide is installed-boards/rest-client/index.md; About/MCP list paths use installed-boards/<mount-id>/....\n\nThe model exposes copied collection, selected-request, and response snapshots. On an attached board requests is always an array, including []; selectedRequestId and selectedRequest are undefined without a selection; response and responseTime are undefined before a response; executing and headersJsonInvalid are undefined without a selected request; error is undefined when parsing succeeds. A detached model's getters return undefined.\n\nIRestRequest snapshots contain id, name, collection, method, url, headers [{key,value,enabled}], body, bodyType, bodyLanguage, formData [{key,value,enabled}], binaryFilePath, and formDataEntries [{key,value,type,enabled}]. IRestResponse snapshots contain status, statusText, copied headers, body, optional isBinary/contentType, and formatted size. Page content still contains the full .rest.json data, including credentials.\n\nThe supported root is { type: "rest-client", requests: [...] }; request ids must be unique, collection groups requests, bodyType is none/raw/form-urlencoded/binary/form-data, and raw bodyLanguage is plaintext/json/javascript/html/xml. Use send() deliberately: it sends the selected request's real headers and body to the real service and awaits completion. HTTP error statuses are normal responses; transport or body failures resolve with a status-0 response.\n\nRequest-targeted actions validate ids and throw a diagnostic for an unknown request. There are no setters for header values, body values, or form values because those arguments would copy secrets into MCP history. Board additions are duplicateRequest(id) and copyAs(format), which serializes without changing clipboard state. Binary response entries are session-only; persisted text response cache is capped at 9 MiB. Upload bodies are capped at 32 MiB, checked after readFile allocates the file because the bridge has no file-size query. Open in New Editor is unavailable for board request rows, and the board-local tree does not accept native Persephone link/trait drops. Open in Image Viewer opens a data URL directly in a blob-URL Image Viewer page titled "Image"; only Save to File asks for a path.\n\nElements report live matches. Repeated selectors match multiple controls and do not identify a row index. Segmented controls are div[role=radiogroup]; click a matching [data-value] button. method-label, body-language, and response-language are native selects. Response controls are view-owned; response state is read through this model.`;
+const help = `Access the REST Client board model through pages[i].editor.app after selecting a board page whose editor.id begins with "board-editor:". The id property is the model kind marker, "rest-client"; it does not change the page editor id. The bundled board guide is installed-boards/rest-client/index.md; About/MCP list paths use installed-boards/<mount-id>/....\n\nThe model exposes copied collection, selected-request, and response snapshots. On an attached board requests is always an array, including []; selectedRequestId and selectedRequest are undefined without a selection; response and responseTime are undefined before a response; executing and headersJsonInvalid are undefined without a selected request; error is undefined when parsing succeeds. A detached model's getters return undefined.\n\nIRestRequest snapshots contain id, name, collection, method, url, headers [{key,value,enabled}], body, bodyType, bodyLanguage, formData [{key,value,enabled}], binaryFilePath, and formDataEntries [{key,value,type,enabled}]. IRestResponse snapshots contain status, statusText, copied headers, body, optional isBinary/contentType, and formatted size. Page content still contains the full .rest.json data, including credentials.\n\nThe supported root is { type: "rest-client", requests: [...] }; request ids must be unique, collection groups requests, bodyType is none/raw/form-urlencoded/binary/form-data, and raw bodyLanguage is plaintext/json/javascript/html/xml. Use send() deliberately: it sends the selected request's real headers and body to the real service and awaits completion. HTTP error statuses are normal responses; transport or body failures resolve with a status-0 response.\n\nRequest-targeted actions validate ids and throw a diagnostic for an unknown request. There are no setters for header values, body values, or form values because those arguments would copy secrets into MCP history. Board additions are duplicateRequest(id) and copyAs(format), which serializes without changing clipboard state. Binary response entries are session-only; persisted text response cache is capped at 9 MiB. Upload bodies are capped at 32 MiB, checked after readFile allocates the file because the bridge has no file-size query. Open in New Editor is unavailable for board request rows, and the board-local tree does not accept native Persephone link/trait drops. Open in Image Viewer opens a data URL directly in a blob-URL Image Viewer page titled "Image"; only Save to File, which every HTTP response has, asks for a path.\n\nElements report live matches. Repeated selectors match multiple controls and do not identify a row index. Segmented controls are div[role=radiogroup]; click a matching [data-value] button. method-label, body-language, and response-language are native selects. Response controls are view-owned; response state is read through this model.`;
 
 export function createAiVisionModel(model) {
     const elementApi = persephone.aiVision.createElements(elements);
@@ -101,13 +100,7 @@ export function createAiVisionModel(model) {
         renameRequest(id, name) { requireRequest(id); model.renameRequest(id, name); },
         updateRequestCollection(id, collection) { requireRequest(id); model.updateRequestCollection(id, collection); },
         moveRequest(fromId, toId, collection) { requireRequest(fromId); if (toId && !String(toId).startsWith("__col__")) requireRequest(toId); model.moveRequest(fromId, toId, collection); },
-        setRequestMethod(id, method) {
-            const request = requireRequest(id);
-            const bodyType = ["GET", "HEAD"].includes(method) ? "none" : request.bodyType === "none" ? "raw" : request.bodyType;
-            const headers = request.headers.map(row => ({ ...row }));
-            if (request.bodyType === "none" && bodyType === "raw") setType(headers, request.bodyLanguage);
-            model.updateRequest(id, { method, bodyType, headers });
-        },
+        setRequestMethod(id, method) { requireRequest(id); model.setMethod(id, method); },
         setRequestUrl(id, url) { requireRequest(id); model.updateRequest(id, { url }); },
         setBodyType(id, bodyType) { requireRequest(id); model.updateBodyType(id, bodyType); },
         setBodyLanguage(id, language) { requireRequest(id); model.updateBodyLanguage(id, language); },
@@ -124,9 +117,10 @@ export function createAiVisionModel(model) {
         copyAs(format) {
             const request = model.selectedRequest;
             if (!request) throw new Error("REST Client action unavailable: no request is selected.");
-            const serializers = { "curl-bash": serializeAsCurlBash, "curl-cmd": serializeAsCurlCmd, fetch: serializeAsFetch, "fetch-node": serializeAsFetchNodeJs };
-            if (!serializers[format]) throw new Error(`Unsupported request serialization format: ${format}.`);
-            return serializers[format](cloneRequest(request));
+            if (!["curl-bash", "curl-cmd", "fetch", "fetch-node"].includes(format)) {
+                throw new Error(`Unsupported request serialization format: ${format}.`);
+            }
+            return copyRequestAs(cloneRequest(request), format);
         },
     };
     function requireAttached() { if (!model.loaded) throw new Error("REST Client action unavailable: no page model attached."); }
@@ -137,11 +131,4 @@ export function createAiVisionModel(model) {
         return request;
     }
     return surface;
-}
-
-function setType(headers, language) {
-    const value = CONTENT_TYPES[language] || "text/plain";
-    const existing = headers.find(header => header.key.trim().toLowerCase() === "content-type");
-    if (existing) { existing.value = value; existing.enabled = true; }
-    else headers.push({ key: "Content-Type", value, enabled: true });
 }

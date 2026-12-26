@@ -6,8 +6,8 @@ import type {
 import { resolveBoardNamespace } from "../../../api/boards/board-namespace";
 import { resolveBoardVarRequest } from "../../../api/board-vars/board-vars-bridge";
 import { resolveBoardSettingsRequest, subscribeBoardSettings } from "../../../api/board-settings/board-settings-bridge";
-import { settings } from "../../../api/settings";
-import type { AppSettingsKey } from "../../../api/settings-schema";
+import { settings } from "../../../api/settings/settings";
+import type { AppSettingsKey } from "../../../api/settings/settings-schema";
 import { BoardFrameSession } from "./BoardFrameSession";
 import { BoardFrameEndpoint } from "./BoardFrameEndpoint";
 import { codedError } from "../../../../shared/coded-error";

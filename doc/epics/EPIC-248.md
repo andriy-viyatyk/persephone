@@ -7,7 +7,7 @@
 
 ## Overview
 
-Roadmap item **5.2** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§4, Phase 5).
+Roadmap item **5.2** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§4, Phase 5).
 `TreeTransfer.transfer()` (`src/renderer/content/tree-providers/TreeTransfer.ts`, 482 lines) runs three phases in
 one 160-line method: plan, copy and delete-moved-sources. Every phase reads and writes `plan.result.status` and
 `plan.complete`, and the "cancelled after copy, source retained" rule is written twice. `copyNode` takes nine
@@ -15,7 +15,7 @@ positional parameters plus a mutable `state` bag, and `copyFile` mixes four jobs
 fallback, progress, session cleanup). Its caller `runTreeTransfer` in
 `src/renderer/components/tree-provider/tree-drop-actions.ts` takes nine parameters, three of them positional flags.
 
-Finding: TREE-8 (area report [02](../reviews/refactoring-2026-12/02-tree-providers.md)). The epic also closes
+Finding: TREE-8 (area report [02](../reviews/archive/refactoring-2026-12/02-tree-providers.md)). The epic also closes
 US-2354: copying out of a board tree fails when the provider's `stat()` omits `linkKind`, which the guides never
 ask for.
 

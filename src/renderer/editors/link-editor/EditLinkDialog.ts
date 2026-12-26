@@ -1,3 +1,4 @@
+import type { DialogRaiser } from "../../api/dialogs/agent-visibility";
 import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
 import { showDialog } from "../../api/dialogs/dialogs-state";
@@ -6,6 +7,7 @@ import type { LinkItem } from "./linkTypes";
 import type { ImageRoute } from "./routed-src";
 import { EditLinkDialogView } from "./EditLinkDialogView";
 import { t } from "../../../shared/i18n/t";
+import { normalizeCategory } from "./link-collection";
 
 // =============================================================================
 // Types
@@ -55,10 +57,8 @@ export class EditLinkDialogModel extends TDialogModel<EditLinkDialogState, EditL
         this.state.update((s) => { s.category = value; });
     };
 
-    setCategoryFromBlur = (finalValue?: string) => {
-        if (finalValue !== undefined) {
-            this.state.update((s) => { s.category = finalValue; });
-        }
+    setCategoryFromBlur = (finalValue: string) => {
+        this.state.update((s) => { s.category = finalValue; });
     };
 
     setImgSrc = (value: string) => {
@@ -82,7 +82,7 @@ export class EditLinkDialogModel extends TDialogModel<EditLinkDialogState, EditL
         this.close({
             title: state.linkTitle.trim(),
             href: state.href.trim(),
-            category: state.category.trim(),
+            category: normalizeCategory(state.category),
             tags: state.tags,
             isDirectory: false,
             imgSrc: state.imgSrc.trim() || undefined,
@@ -111,6 +111,8 @@ export interface ShowEditLinkDialogOptions {
     /** — route to fetch preview/discovered images through. Pass the
      *  owning LinkEditor's `imageProxy`; omit on direct pages. */
     imageProxy?: ImageRoute | null;
+    /** The page the link comes from, so agents do not read a private one. */
+    raiser?: DialogRaiser;
 }
 
 export function showEditLinkDialog(options: ShowEditLinkDialogOptions = {}): Promise<EditLinkResult> {
@@ -134,5 +136,6 @@ export function showEditLinkDialog(options: ShowEditLinkDialogOptions = {}): Pro
     return showDialog({
         viewId: editLinkDialogId,
         model,
-    }) as Promise<EditLinkResult>;
+        raiser: options.raiser,
+    });
 }

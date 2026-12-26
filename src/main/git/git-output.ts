@@ -1,3 +1,18 @@
+/** stderr then stdout, with the progress text before each `\r` dropped; the last `maxChars` of it. */
+export function outputText(maxChars: number, ...streams: Buffer[][]): string {
+    return streams
+        .map((chunks) => Buffer.concat(chunks).toString("utf8"))
+        .join("\n")
+        .split("\n")
+        .map((line) => {
+            const complete = line.replace(/\r$/, "");
+            return complete.slice(complete.lastIndexOf("\r") + 1);
+        })
+        .join("\n")
+        .trim()
+        .slice(-maxChars);
+}
+
 export interface GitTreeEntry {
     mode: string;
     type: string;
@@ -16,6 +31,12 @@ export function parseNulList(output: string): string[] {
     const values = output.split("\0");
     if (values[values.length - 1] === "") values.pop();
     return values;
+}
+
+/** `parseNulList` for output whose every element is terminated: a cut-off list is an error. */
+export function requireNulList(output: string): string[] {
+    if (output && !output.endsWith("\0")) throw new Error("Git returned a truncated list.");
+    return parseNulList(output);
 }
 
 /** One `ls-tree -z` record (the output of a single-path query); undefined when there is none. */

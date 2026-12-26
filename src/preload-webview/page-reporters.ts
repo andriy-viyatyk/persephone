@@ -3,6 +3,7 @@ import { BrowserGuestMessageChannel, capGuestFavicon, capGuestTitle, sendToHost 
 /** A page changing its title or icon every frame is reported at most this often (trailing report). */
 const REPORT_INTERVAL_MS = 250;
 import { exitCinemaFromEscape } from "./cinema-mode";
+import { isCtrlShortcut, letterShortcuts } from "../shared/shortcut-keys";
 
 export function installPageReporters(): void {
     const { ipcRenderer } = require("electron");
@@ -131,7 +132,7 @@ document.addEventListener("pointerdown", () => {
 // Subframe preloads are enabled by browser-service.ts; find-bar handling remains
 // main-frame-only because this listener is inside the process.isMainFrame guard.
 document.addEventListener("keydown", (e) => {
-    if (e.ctrlKey && e.key.toLowerCase() === "f") {
+    if (isCtrlShortcut(e, letterShortcuts.find)) {
         setTimeout(() => {
             if (e.defaultPrevented) return;
             sendToHost(ipcRenderer, { channel: BrowserGuestMessageChannel.showFindBar });

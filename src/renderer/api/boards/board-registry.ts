@@ -4,7 +4,7 @@
  * snapshot and requests main-owned mutations. Trust is never read from a board
  * manifest, and this registry is not exposed on `app` or any script type.
  */
-import type { BoardSnapshot, BoardSnapshotEntry, DisabledBundledBoard } from "../../../ipc/board-snapshot-channels";
+import type { BoardFileAccessGrants, BoardSnapshot, BoardSnapshotEntry, DisabledBundledBoard } from "../../../ipc/board-snapshot-channels";
 import { api } from "../../../ipc/renderer/api";
 import rendererEvents from "../../../ipc/renderer/renderer-events";
 import { BoardGrant, type BoardPermissionChange } from "../../../shared/board/board-grant";
@@ -13,7 +13,7 @@ import type { BoardServiceUseDeclaration } from "../../../shared/board/board-ser
 import { BoardRoot } from "../../../shared/board/board-root";
 import type { NormalizedBoardManifest } from "../../../shared/board/board-manifest-schema";
 import { errMessage } from "../../../shared/utils";
-import { settings } from "../settings";
+import { settings } from "../settings/settings";
 import { MainSnapshotMirror } from "../../core/state/MainSnapshotMirror";
 import { Emitter } from "../../core/state/events";
 import { fpBasename, fpDirname, fpNormalizeForCompare } from "../../core/utils/file-path";
@@ -48,6 +48,7 @@ export interface BoardPermissionSnapshot {
     uses: BoardServiceUseDeclaration[];
     manifestUses: BoardServiceUseDeclaration[];
     useChanges: Array<{ kind: "added" | "removed"; use: BoardServiceUseDeclaration }>;
+    fileAccess: BoardFileAccessGrants;
 }
 
 interface BoardIndex {
@@ -60,7 +61,7 @@ interface IndexedBoardSnapshot extends BoardSnapshot {
     index: BoardIndex;
 }
 
-const EMPTY: BoardSnapshot = { revision: 0, boards: [], disabledBundled: [] };
+const EMPTY: BoardSnapshot = { revision: 0, boards: [], disabledBundled: [], replacements: {} };
 
 function indexSnapshot(snapshot: BoardSnapshot): IndexedBoardSnapshot {
     const byKey = new Map<string, BoardEntry>();
@@ -202,7 +203,20 @@ class BoardRegistry extends MainSnapshotMirror<IndexedBoardSnapshot> {
     isPermitted(root: string): boolean { return this.get(root) !== undefined; }
     permissionOrigin(root: string): BoardOrigin | undefined { return this.get(root)?.origin; }
     isTrusted(root: string): boolean { return this.get(root)?.origin === "trusted"; }
+    isSuppressed(root: string): boolean { return this.replacementRoot(root) !== undefined; }
+    replacementRoot(root: string): string | undefined {
+        const key = BoardRoot.tryFrom(root)?.key;
+        if (!key) return undefined;
+        const replacement = Object.entries(this.snapshot.replacements).find(([candidate]) => BoardRoot.tryFrom(candidate)?.key === key)?.[1];
+        return replacement && BoardRoot.tryFrom(replacement) ? replacement : undefined;
+    }
     isBundled(root: string): boolean { return this.bundledId(root) !== undefined; }
+
+    /** A bundled board that the user turned off: still known as bundled, but not permitted. */
+    isDisabledBundled(root: string): boolean {
+        const key = BoardRoot.tryFrom(root)?.key;
+        return !!key && !this.index.byKey.has(key) && this.index.disabledByKey.has(key);
+    }
 
     bundledId(root: string): string | undefined {
         const key = BoardRoot.tryFrom(root)?.key;
@@ -240,6 +254,7 @@ class BoardRegistry extends MainSnapshotMirror<IndexedBoardSnapshot> {
             uses: entry.uses,
             manifestUses: entry.manifestUses,
             useChanges: diffBoardUses(entry.uses, entry.manifestUses),
+            fileAccess: this.fileAccess(root),
         };
     }
 
@@ -260,8 +275,9 @@ class BoardRegistry extends MainSnapshotMirror<IndexedBoardSnapshot> {
         });
     }
 
-    async trust(root: string, expectedPermissions?: NormalizedBoardPermissions, expectedUses?: BoardServiceUseDeclaration[]): Promise<void> {
-        await api.setBoardTrust(root, true, expectedPermissions, expectedUses);
+    /** `acceptedFileAccess`: the remembered paths the user was shown; the other stored ones are dropped. */
+    async trust(root: string, expectedPermissions?: NormalizedBoardPermissions, expectedUses?: BoardServiceUseDeclaration[], acceptedFileAccess?: BoardFileAccessGrants): Promise<void> {
+        await api.setBoardTrust(root, true, expectedPermissions, expectedUses, acceptedFileAccess);
         await this.pullAfterMutation();
     }
 
@@ -274,6 +290,12 @@ class BoardRegistry extends MainSnapshotMirror<IndexedBoardSnapshot> {
             if (key) this.requestedUntrustKeys.delete(key);
             throw error;
         }
+        await this.pullAfterMutation();
+    }
+
+    /** Carry a renamed board's trust record to its new root. Grants nothing. */
+    async move(fromRoot: string, toRoot: string): Promise<void> {
+        await api.moveBoardTrust(fromRoot, toRoot);
         await this.pullAfterMutation();
     }
 
@@ -290,6 +312,8 @@ class BoardRegistry extends MainSnapshotMirror<IndexedBoardSnapshot> {
 
     async resolvePersistedRoot(persistedRoot: string): Promise<string | undefined> {
         await this.load();
+        const replacement = this.replacementRoot(persistedRoot);
+        if (replacement) return replacement;
         if (await readBoardManifest(persistedRoot)) return persistedRoot;
         const candidateId = fpBasename(persistedRoot);
         const parentMatchesBoards = fpNormalizeForCompare(fpBasename(fpDirname(persistedRoot))) === "boards";

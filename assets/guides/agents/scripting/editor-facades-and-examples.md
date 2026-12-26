@@ -40,6 +40,7 @@ grid.addColumns(count?, insertBeforeKey?)
 grid.deleteColumns(columnKeys)
 grid.setSearch(text)                 // Filter rows
 grid.clearSearch()
+// Read-only (error shown or file locked): the row, cell and column methods throw
 ```
 
 ### `page.editor` when `id === "link-view"` — Link collection
@@ -81,13 +82,17 @@ page.editor.savePngToFile("D:/tmp/photo.png");
 ```
 
 To simply *look at* an image page through the agent surface, narrow `page.editor.id` to
-`"image-view"` and call `read()`. It returns `{ type: "image", data, mimeType: "image/png", width,
+`"image-view"` and call `read()`. It returns the image with committed annotations as
+`{ type: "image", data, mimeType: "image/png", width,
 height, originalWidth, originalHeight }`; MCP `call` renders that as metadata text plus a native
 image block. It works for inactive pages, defaults to a 2048-pixel maximum longer side, and accepts
 a positive-integer `maxDimension`. An explicit `maxLength` still applies before image conversion, so
 set it to about 1.4 times the PNG byte size plus overhead when needed; an empty or partial result
 means it was too low. `read()` does not write a file, while `savePngToFile` remains the way to put
-the image on disk.
+the image on disk. `annotationState` reports the selected tool, color, width, pin and mark count;
+`setAnnotationTool`, `setAnnotationColor`, `setAnnotationWidth`, `setAnnotationPinned`,
+`undoAnnotation`, and `clearAnnotations` operate the viewer's annotation controls. PNG saves and
+clipboard copies include marks; `saveOriginal()` preserves the source bytes. Marks survive restart.
 
 ### `page.editor` when `id === "video-view"` — Video/audio facade
 

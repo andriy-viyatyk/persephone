@@ -2,7 +2,7 @@ import { SERVICE_CHANNEL_OPEN_TIMEOUT_MS } from "../../../ipc/module-service-cha
 import { api } from "../../../ipc/renderer/api";
 import type { ServiceChannel } from "../../../shared/service-channel";
 import { openDomServiceChannel } from "../../../shared/service-channel-node";
-import { serviceChannelPorts } from "../service-channel-ports";
+import { serviceChannelPorts } from "../module-service/service-channel-ports";
 
 export interface SpeechSessionCallbacks {
     onStatus?: (event: { state?: string }) => void;

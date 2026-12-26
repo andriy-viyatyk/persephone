@@ -56,6 +56,8 @@ export interface RunnerStartMsg {
      *  the renderer IPC path never sets it. */
     node?: boolean;
     opts?: RunnerSpawnOptions;
+    /** A toolset's tool: main starts it only while this toolset is registered. */
+    toolsetRoot?: string;
 }
 export interface RunnerStdinMsg {
     jobId: string;
@@ -83,7 +85,11 @@ export interface RunnerExitMsg {
 export interface RunnerErrorMsg {
     jobId: string;
     message: string;
+    code?: string;
 }
+
+/** The `code` of an error for a tool that main refused or stopped. */
+export const TOOLSET_NOT_REGISTERED = "TOOLSET_NOT_REGISTERED";
 
 /** The caller→main half of the protocol (what an execute handle sends). */
 export type RunnerOutboundChannel =
@@ -147,6 +153,7 @@ export interface IExitInfo {
 /** Spawn-level failure (the executable could not be started / run). */
 export interface IExecuteError {
     message: string;
+    code?: string;
 }
 
 /**

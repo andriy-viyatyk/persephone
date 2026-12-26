@@ -7,8 +7,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { boardTrustService } from "../../board-trust-service";
-import { readBoardManifest } from "../../board-manifest-reader";
+import { boardTrustService } from "../../board/board-trust-service";
+import { readBoardManifest } from "../../board/board-manifest-reader";
 import { errMessage } from "../../../shared/utils";
 import {
     boardGuideIdFromRoot,

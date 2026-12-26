@@ -2,16 +2,17 @@ import { app, dialog } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { t } from "./shared/i18n/t";
-import { parseApplicationProfile } from "./main/application-profile";
+import { parseApplicationProfile } from "./main/app/application-profile";
 // Static import on purpose: setupMainProcess registers `app.on("ready")`, which a dynamic import
 // could miss. No module in its graph reads userData at load time (data paths resolve lazily), so
 // the profile's setPath below still takes effect for everything.
-import { setupMainProcess } from "./main/main-setup";
+import { setupMainProcess } from "./main/app/main-setup";
+import { singleInstanceData } from "./main/app/launch-inputs";
 import { hasTestControllerArguments, parseInitSuiteArguments, parseTestControllerArguments } from "./main/test-mode/arguments";
 import { startTestController } from "./main/test-mode/controller";
 import { initializeTestSuite } from "./main/test-mode/init-suite";
 import { errMessage } from "./shared/utils";
-import { guardStandardStreams } from "./main/stdio-guard";
+import { guardStandardStreams } from "./main/app/stdio-guard";
 import { isWindows } from "./shared/platform";
 
 guardStandardStreams();
@@ -28,7 +29,7 @@ function startWithProfile(profile: ReturnType<typeof parseApplicationProfile>): 
         // Separate taskbar group for the profile's normal windows (board windows set their own ids).
         if (isWindows) app.setAppUserModelId(`com.viyatyk.persephone.profile.${name}`);
     }
-    if (!app.requestSingleInstanceLock()) app.quit();
+    if (!app.requestSingleInstanceLock(singleInstanceData())) app.quit();
     else setupMainProcess();
 }
 

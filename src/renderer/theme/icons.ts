@@ -741,3 +741,36 @@ export const VlcIcon = createIcon(24)(
 export const PlayerIcon = createIcon(32)(
     "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-miterlimit=\"10\"><path d=\"M26,22H6c-2.2,0-4-1.8-4-4V8c0-2.2,1.8-4,4-4h20c2.2,0,4,1.8,4,4v10C30,20.2,28.2,22,26,22z\" /><line x1=\"3\" y1=\"27\" x2=\"7\" y2=\"27\" /><line x1=\"11\" y1=\"27\" x2=\"29\" y2=\"27\" /><circle cx=\"9\" cy=\"27\" r=\"2\" /><path d=\"M13,10V16c0,0.7,0.9,1.2,1.5,0.8l5-3c0.6-0.4,0.6-1.2,0-1.6l-5-3C13.9,8.7,13,9.2,13,10z\" /></g>",
 );
+
+// Image annotation tools (US-2435): undo, line, arrow, rectangle, highlighter and three stroke widths.
+export const UndoIcon = createIcon(24)(
+    "<path d=\"M9 14L4 9L9 4\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" /><path d=\"M4 9H14.5C17.5376 9 20 11.4624 20 14.5C20 17.5376 17.5376 20 14.5 20H11\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\" />",
+);
+
+export const DrawLineIcon = createIcon(24)(
+    "<path d=\"M5 19L19 5\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\" />",
+);
+
+export const DrawArrowIcon = createIcon(24)(
+    "<path d=\"M5 19L19 5M10 5H19V14\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" />",
+);
+
+export const DrawRectangleIcon = createIcon(24)(
+    "<rect x=\"4\" y=\"6\" width=\"16\" height=\"12\" rx=\"1\" stroke=\"currentColor\" stroke-width=\"1.5\" fill=\"none\" />",
+);
+
+export const HighlighterIcon = createIcon(24)(
+    "<path d=\"M14.5 4.5L19.5 9.5L11 18H6V13L14.5 4.5Z\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\" fill=\"none\" /><path d=\"M4 21H20\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" opacity=\"0.5\" />",
+);
+
+export const StrokeThinIcon = createIcon(24)(
+    "<path d=\"M5 12H19\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" />",
+);
+
+export const StrokeMediumIcon = createIcon(24)(
+    "<path d=\"M5 12H19\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" />",
+);
+
+export const StrokeThickIcon = createIcon(24)(
+    "<path d=\"M6 12H18\" stroke=\"currentColor\" stroke-width=\"5.5\" stroke-linecap=\"round\" />",
+);

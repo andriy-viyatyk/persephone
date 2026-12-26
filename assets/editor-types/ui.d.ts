@@ -23,6 +23,11 @@ export interface IConfirmOptions {
     title?: string;
     /** Button labels. Defaults to ["Yes", "Cancel"]. */
     buttons?: string[];
+    /**
+     * Button that has keyboard focus when the dialog opens. Defaults to "Cancel", then "No", or the only button;
+     * with other labels no button has focus. Name a confirming button only when what it does can be undone.
+     */
+    defaultButton?: string;
 }
 
 /**
@@ -61,8 +66,8 @@ export interface IInputResult {
  * const password = await app.ui.password({ mode: "encrypt" });
  */
 export interface IPasswordOptions {
-    /** Dialog mode: "encrypt" shows confirm field, "decrypt" does not. Defaults to "decrypt". */
-    mode?: "encrypt" | "decrypt";
+    /** Dialog mode: "encrypt" and "change" show the confirm field, "decrypt" does not. Defaults to "decrypt". */
+    mode?: "encrypt" | "decrypt" | "change";
     /** Optional explanatory text shown above the password field — use it to say WHAT is being
      *  encrypted/decrypted and WHY the dialog appeared, so an unexpected prompt isn't confusing. */
     message?: string;
@@ -144,8 +149,10 @@ export interface IHighlightResult {
     found: boolean;
     /** How many elements the selector matched (may exceed the number highlighted). */
     count: number;
-    /** How many were actually ringed (1 unless `all: true`; capped at 20). */
+    /** How many were actually ringed (1 unless `all: true`; capped at 20). 0 when every match is hidden. */
     highlighted?: number;
+    /** Why nothing was ringed although the selector matched. */
+    reason?: string;
     /** The selector that was used. */
     selector: string | null;
     /** Present only when the selector was malformed or missing. */
@@ -174,8 +181,10 @@ export interface IAlert {
     readonly message: string;
     /** Time when the alert was created, as milliseconds since Unix epoch. */
     readonly createdAt: number;
-    /** Whether this alert is among the first three alerts currently rendered. */
+    /** Whether this alert is drawn: every transient one and the newest three that stay (errors and persistent ones). */
     readonly visible: boolean;
+    /** Set for agents when the text is hidden (the toast of a private page of the user). */
+    readonly hidden?: boolean;
 }
 
 /** Read and dismiss the toast notifications held by this renderer window. */
@@ -235,7 +244,8 @@ export interface IUserInterface {
 
     /**
      * Show a toast notification.
-     * Resolves with `"clicked"` if the user clicks the notification, or `undefined` if dismissed.
+     * Resolves with `"clicked"` if the user clicks the notification, or `undefined` if dismissed,
+     * or if a newer toast pushed it out of the full bar.
      * Can be used fire-and-forget (ignore the returned promise) or awaited for interaction.
      *
      * @example

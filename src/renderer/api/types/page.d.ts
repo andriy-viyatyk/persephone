@@ -75,6 +75,8 @@ export interface IPage {
     readonly filePath?: string;
     /** The project folder this page's Explorer is rooted at, or undefined without a folder Explorer or while browsing an archive. */
     readonly workspaceFolder?: string;
+    /** Why the page's content could not be loaded. While set, reading or writing `content` and `save()` throw. */
+    readonly loadError?: string;
     /** Current primary content pipe, when this page has one. */
     readonly pipe?: IContentPipe;
     content: string;
@@ -93,7 +95,11 @@ export interface IPage {
     /** Run this page's content as a script; only javascript/typescript pages are valid. */
     runScript(): Promise<string>;
 
-    /** Save this page through its content host; resolves false if Save As is cancelled. */
+    /**
+     * Save this page through its content host; resolves false if Save As is cancelled.
+     * Throws without writing when the file changed on disk or its encoding cannot hold the text; the error
+     * says what to do.
+     */
     save(): Promise<boolean>;
 }
 

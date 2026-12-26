@@ -33,7 +33,7 @@ export class Subscription<D = undefined> {
     }
 }
 
-/** Global keyboard event broadcast. Sent from MainPage's window keydown listener. */
+/** Global keyboard event broadcast. Sent by KeyboardService (api/internal) from the window keydown listener, unless a modal dialog is open. */
 export const globalKeyDown = new Subscription<KeyboardEvent>();
 
 export interface BrowserUrlEvent {
@@ -44,9 +44,6 @@ export interface BrowserUrlEvent {
 
 /** Fired by browser editor on every URL change (navigation, redirect). */
 export const browserUrlChanged = new Subscription<BrowserUrlEvent>();
-
-/** Fired when the renderer window is about to close. Subscribers should release resources. */
-export const windowClosing = new Subscription<void>();
 
 export interface SecondaryViewsEvent {
     pageId: string;

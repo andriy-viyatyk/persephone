@@ -4,6 +4,9 @@ import type { BoardFrameSession } from "../frame/BoardFrameSession";
 import { fs as appFs } from "../../../api/fs";
 import { fpIsAbsolute, isArchivePath } from "../../../core/utils/file-path";
 import { codedError } from "../../../../shared/coded-error";
+import { BoardGrant } from "../../../../shared/board/board-grant";
+import { namesAnotherComputer } from "../../../../shared/platform";
+import { LatestRequest } from "../../../core/utils/latest-request";
 
 interface WorkingFolderDeclaration {
     readonly value: string;
@@ -16,6 +19,7 @@ const workingFolders = new WeakMap<BoardEditorModel, BoardWorkingFolder>();
 /** Transient, generation-scoped working-folder declaration for one board editor. */
 export class BoardWorkingFolder {
     private declaration: WorkingFolderDeclaration | undefined;
+    private readonly latest = new LatestRequest();
 
     get value(): string | undefined {
         return this.declaration?.value;
@@ -23,12 +27,14 @@ export class BoardWorkingFolder {
 
     async set(
         path: unknown,
+        mayContact: (path: string) => Promise<boolean>,
         context: BoardMessageContext,
         session: BoardFrameSession,
         isTrusted: () => boolean,
     ): Promise<void> {
         this.assertCurrent(context, session, isTrusted);
         if (path === null || path === undefined) {
+            this.latest.cancel();
             this.declaration = undefined;
             return;
         }
@@ -39,12 +45,22 @@ export class BoardWorkingFolder {
             throw new Error("setWorkingFolder() requires an absolute ordinary filesystem directory path.");
         }
 
-        const stat = await appFs.stat(path);
-        if (!stat.exists) throw new Error(`setWorkingFolder(): directory does not exist: ${path}`);
-        if (!stat.isDirectory) throw new Error(`setWorkingFolder(): path is not a directory: ${path}`);
-
-        this.assertCurrent(context, session, isTrusted);
-        this.declaration = { value: path, generation: context.generation, frame: context.frame };
+        // The last call wins: an overtaken one has no effect, also when its folder does not exist.
+        await this.latest.run(
+            async () => {
+                // `stat` would contact the computer the path names.
+                if (namesAnotherComputer(path) && !await mayContact(path)) {
+                    throw codedError("permission-denied", BoardGrant.deny("fileSystem").message);
+                }
+                const stat = await appFs.stat(path);
+                if (!stat.exists) throw new Error(`setWorkingFolder(): directory does not exist: ${path}`);
+                if (!stat.isDirectory) throw new Error(`setWorkingFolder(): path is not a directory: ${path}`);
+            },
+            () => {
+                this.assertCurrent(context, session, isTrusted);
+                this.declaration = { value: path, generation: context.generation, frame: context.frame };
+            },
+        );
     }
 
     clearGeneration(generation: number): void {
@@ -52,6 +68,7 @@ export class BoardWorkingFolder {
     }
 
     clear(): void {
+        this.latest.cancel();
         this.declaration = undefined;
     }
 

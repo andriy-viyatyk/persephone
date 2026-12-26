@@ -32,7 +32,6 @@ export function toWirePattern(value: UrlPatternInput, method: string): WireUrlPa
 }
 
 
-/** Wait for navigation to start and then for the new document to finish loading. */
 /** Arm the main-process CDP waiter before triggering a browser navigation. */
 export async function waitForNavigationEvents(
     target: IAutomationTarget,
@@ -91,5 +90,3 @@ export function navigateBackAndWait(
 ): Promise<NavigationWaitResult> {
     return waitForNavigationEvents(target, action, options);
 }
-
-/** Click an element using a selector or a host-local accessibility ref. */

@@ -5,10 +5,9 @@ import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView"
 import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
 import { InputView } from "../../uikit/Input/InputView";
 import type { InputProps } from "../../uikit/Input/InputView";
-import { openMenu, type MenuHandle, type MenuItem } from "../../uikit/Menu";
+import { MenuToggle, type MenuItem } from "../../uikit/Menu";
 import type { IconName } from "../../theme/icon-registry";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { restoreFocus } from "../../uikit/shared/focus-restore";
 import { LinkEditor, type LinkEditorState } from "./LinkEditor";
 import type { LinkViewMode } from "./linkTypes";
 import { t } from "../../../shared/i18n/t";
@@ -145,8 +144,7 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
     private searchInput: InputView | undefined;
     private clearButton: IconButtonView | undefined;
     private stateSubscription: (() => void) | undefined;
-    private menu: MenuHandle | undefined;
-    private previousFocus: Element | null = null;
+    private readonly menu = new MenuToggle();
 
     public constructor(props: { model: LinkEditor }) {
         super(props, createContentsElement());
@@ -170,8 +168,7 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
             this.stateSubscription = undefined;
         });
         this.own(() => {
-            this.menu?.dispose();
-            this.menu = undefined;
+            this.menu.dispose();
         });
     }
 
@@ -200,12 +197,11 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
         this.viewModeButton?.update(this.viewModeButtonProps(projection.viewMode));
         this.syncClearButton(projection.searchText);
         this.searchInput?.update(this.searchInputProps(projection.searchText));
-        this.menu?.update({
+        this.menu.update(() => ({
             items: this.viewModeMenuItems(projection.viewMode),
             placement: "bottom-start",
             offset: [-4, 4],
-            onClose: this.handleMenuClose,
-        });
+        }));
     }
 
     private syncClearButton(searchText: string): void {
@@ -276,27 +272,12 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
 
     private readonly openViewModeMenu = (event: MouseEvent): void => {
         if (!(event.currentTarget instanceof Element)) return;
-        this.closeMenu();
-        this.previousFocus = document.activeElement;
-        this.menu = openMenu(event.currentTarget, {
+        this.menu.toggle(event.currentTarget, {
             items: this.viewModeMenuItems(this.model.getViewMode()),
             placement: "bottom-start",
             offset: [-4, 4],
-            onClose: this.handleMenuClose,
         });
     };
-
-    private readonly handleMenuClose = (): void => {
-        this.menu = undefined;
-        if (this.previousFocus instanceof HTMLElement) restoreFocus(this.previousFocus);
-        this.previousFocus = null;
-    };
-
-    private closeMenu(): void {
-        this.menu?.dispose();
-        this.menu = undefined;
-        this.previousFocus = null;
-    }
 }
 
 interface LinkFooterProjection {

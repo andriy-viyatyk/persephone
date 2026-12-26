@@ -1,5 +1,6 @@
 import { TDialogModel } from "../../core/state/model";
 import type { TModel } from "../../core/state/model";
+import type { DialogRaiser } from "./agent-visibility";
 import type { PopoverPosition } from "../../uikit/Popover/PopoverModel";
 
 export interface IViewData<M extends TModel<T>, T = unknown> {
@@ -7,6 +8,10 @@ export interface IViewData<M extends TModel<T>, T = unknown> {
     viewId: Symbol;
     model: M;
     internalId?: string;
+    /** Who raised it; read once, when it is shown. */
+    raiser?: DialogRaiser;
+    /** Set when it is shown: it belongs to a private page of the user. */
+    hiddenFromAgents?: boolean;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type

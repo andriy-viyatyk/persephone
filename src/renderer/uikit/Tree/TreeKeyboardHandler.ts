@@ -1,6 +1,7 @@
 import type { ITreeItem } from "./types";
 import type { TreeModel } from "./TreeModel";
 import { nextActiveIndex } from "../shared/list-navigation";
+import { isPlainCtrlShortcut, letterShortcuts } from "../../../shared/shortcut-keys";
 
 /** Keyboard interaction submodel for Tree. Selection remains controlled by Tree props;
  * this class owns only keyboard gesture interpretation and the transient range anchor. */
@@ -52,13 +53,7 @@ export class TreeKeyboardHandler<T = ITreeItem> {
             if (target !== undefined) applyWithSelection(target);
         };
 
-        if (
-            tree.props.multiSelect
-            && e.ctrlKey
-            && !e.altKey
-            && !e.shiftKey
-            && e.key.toLowerCase() === "a"
-        ) {
+        if (tree.props.multiSelect && isPlainCtrlShortcut(e, letterShortcuts.selectAll)) {
             e.preventDefault();
             e.stopPropagation();
             tree.emitSelection(rows.map((_, i) => i));

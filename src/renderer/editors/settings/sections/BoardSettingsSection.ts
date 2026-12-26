@@ -50,7 +50,6 @@ export class BoardSettingsSectionView extends VanillaView<BoardSettingsSectionPr
     private settingLabel(declaration: BoardSettingDeclaration): string {
         return boardDisplayText(
             this.props.boardRoot,
-            undefined,
             boardMetadataKeys.settingLabel(declaration.id),
             declaration.label || declaration.id,
         );
@@ -60,7 +59,6 @@ export class BoardSettingsSectionView extends VanillaView<BoardSettingsSectionPr
         if (!declaration.description) return undefined;
         return boardDisplayText(
             this.props.boardRoot,
-            undefined,
             boardMetadataKeys.settingDescription(declaration.id),
             declaration.description,
         );

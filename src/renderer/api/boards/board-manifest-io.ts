@@ -1,5 +1,5 @@
 import { fs } from "../fs";
-import { settings } from "../settings";
+import { settings } from "../settings/settings";
 import { fpBasename, fpJoin } from "../../core/utils/file-path";
 import { OBJECT_PERMISSION_BRIDGE_VERSION } from "../../../shared/version-utils";
 import { BOARD_MANIFEST_FILE, BOARD_MANIFEST_SCHEMA_VERSION, parseBoardManifest, type RawBoardManifest, type NormalizedBoardManifest } from "../../../shared/board/board-manifest-schema";

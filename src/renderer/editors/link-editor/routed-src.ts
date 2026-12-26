@@ -14,6 +14,7 @@
  * one-way: `browser` already imports `link-editor`, not the reverse.
  */
 import { PROFILE_SRC_SCHEME } from "../../../ipc/browser-network-ipc";
+import { mayLoadDirectly, type ISourcePage } from "../../api/pages/page-source-session";
 
 /** How renderer content reaches remote resources for the page that owns it. */
 export interface ImageRoute {
@@ -42,6 +43,11 @@ const routedUrl = (scheme: string, host: string, src: string) =>
 /** Route through a Tor page's session; `ready` only while its circuit is connected. */
 export function torImageRoute(partition: string, ready: boolean): ImageRoute {
     return { toUrl: (src) => routedUrl("tor-src", partition, src), ready, private: true };
+}
+
+/** A page without a route: remote sources are suppressed and nothing reaches the disk cache. */
+export function closedImageRoute(): ImageRoute {
+    return { toUrl: () => "", ready: false, private: true };
 }
 
 /**
@@ -82,4 +88,12 @@ export function resolveRoutedSrc(
     // time and is deliberately not reactive: reopening the blank tab picks it up.
     if (!route.ready) return null;
     return route.toUrl(src);
+}
+
+/**
+ * The route of a link list that is not embedded in a browser page, by the page that shows it: none for an ordinary
+ * page, closed for a routed one, and closed while the page is not known yet.
+ */
+export function pageImageRoute(page: ISourcePage | null | undefined): ImageRoute | null {
+    return mayLoadDirectly(page) ? null : closedImageRoute();
 }

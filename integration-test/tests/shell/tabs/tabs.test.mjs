@@ -144,11 +144,11 @@ export default [
 
             const activeBeforePopover = await ctx.app.pages.activePage.id;
             const rightSelector = `[data-page-id=${JSON.stringify(right.id)}][data-name="page-tab"]`;
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.click", [rightSelector], { dialog: true });
+            await ctx.call("window.screen.click", [rightSelector], { dialog: true });
             ctx.expect(await ctx.app.pages.activePage.id).toBe(activeBeforePopover);
             const openPopover = await ctx.waitFor((activeContext) => activeContext.app.pages.popoverPage, (page) => page?.id === right.id);
             ctx.expect(openPopover.id).toBe(right.id);
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.pages.popoverPage, (page) => page == null);
 
         } finally {
@@ -210,10 +210,10 @@ export default [
             if (await ctx.app.fs.exists(newPath)) await ctx.app.fs.delete(newPath);
             await openTabMenu(ctx, page.id, "rename");
             await clickTabMenuItem(ctx, "rename");
-            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }), (title) => title === "Rename File");
+            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (title) => title === "Rename File");
             ctx.expect(await ctx.callText("dialogs[0].value", undefined, { dialog: true })).toBe(oldName);
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.type", ['[data-name="input-dialog-input"] input', newName], { dialog: true });
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("dialogs[0].click", ["Rename"], { dialog: true });
+            await ctx.call("window.screen.type", ['[data-name="input-dialog-input"] input', newName], { dialog: true });
+            await ctx.call("dialogs[0].click", ["Rename"], { dialog: true });
 
             await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => pages.some((candidate) => candidate.id === page.id && candidate.title === newName));
             ctx.expect(await ctx.app.fs.exists(page.filePath)).toBe(false);
@@ -256,23 +256,23 @@ export default [
             }
 
             const [savePage, discardPage, cancelPage] = files;
-            ctx.expect(await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("pages.closePage", [savePage.id], { dialog: true })).toEqual({ pending: true });
-            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }), (title) => title === "Unsaved Changes");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("dialogs[0].click", ["Save"], { dialog: true });
+            ctx.expect(await ctx.call("pages.closePage", [savePage.id], { dialog: true })).toEqual({ pending: true });
+            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (title) => title === "Unsaved Changes");
+            await ctx.call("dialogs[0].click", ["Save"], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === savePage.id));
             owned.delete(savePage.id);
             ctx.expect(await ctx.callText("fs.read", [savePage.filePath])).toBe(savePage.changed);
 
-            ctx.expect(await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("pages.closePage", [discardPage.id], { dialog: true })).toEqual({ pending: true });
-            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }), (title) => title === "Unsaved Changes");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
+            ctx.expect(await ctx.call("pages.closePage", [discardPage.id], { dialog: true })).toEqual({ pending: true });
+            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (title) => title === "Unsaved Changes");
+            await ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === discardPage.id));
             owned.delete(discardPage.id);
             ctx.expect(await ctx.callText("fs.read", [discardPage.filePath])).toBe(discardPage.original);
 
-            ctx.expect(await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("pages.closePage", [cancelPage.id], { dialog: true })).toEqual({ pending: true });
-            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }), (title) => title === "Unsaved Changes");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
+            ctx.expect(await ctx.call("pages.closePage", [cancelPage.id], { dialog: true })).toEqual({ pending: true });
+            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (title) => title === "Unsaved Changes");
+            await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[cancelPage.id].modified, (modified) => modified)).toBe(true);
             ctx.expect((await ctx.app.pages.all).some((page) => page.id === cancelPage.id)).toBe(true);
         } finally {
@@ -293,7 +293,7 @@ export default [
             const tab = (await ctx.app.pages.all).find((page) => page.id === right.id);
             ctx.expect(stripEntries.includes(tab.id)).toBe(true);
 
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.click", ['[data-name="page-tabs-add"] [data-name="split-caret"]'], { dialog: true });
+            await ctx.call("window.screen.click", ['[data-name="page-tabs-add"] [data-name="split-caret"]'], { dialog: true });
             await ctx.waitFor(
                 (activeContext) => activeContext.app.window.screen.evaluate('() => Boolean(document.querySelector("[data-name=editor-categories-popover]"))'),
                 Boolean,
@@ -301,14 +301,94 @@ export default [
             const listing = await ctx.app.window.screen.evaluate('() => ({ columns: Array.from(document.querySelectorAll("[data-name=editor-categories-popover] [data-name=editor-category-header]")).map(item => item.textContent.trim()), rows: Array.from(document.querySelectorAll("[data-name=editor-categories-popover] [data-name=editor-category-popover-item]")).map(item => item.textContent.trim()) })');
             ctx.expect(listing.columns.length > 0).toBe(true);
             ctx.expect(listing.rows.length > 0).toBe(true);
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
             await ctx.waitFor(
                 (activeContext) => activeContext.app.window.screen.evaluate('() => Boolean(document.querySelector("[data-name=editor-categories-popover]"))'),
                 (open) => open === false,
             );
         } finally {
             const popoverOpen = await ctx.app.window.screen.evaluate('() => Boolean(document.querySelector("[data-name=editor-categories-popover]"))');
-            if (popoverOpen) await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+            if (popoverOpen) await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+            await closeOwnedPages(ctx, owned);
+        }
+    }),
+
+    test("US-2622 The filter of the new page list highlights the first match", async (ctx) => {
+        const popover = '[data-name="editor-categories-popover"]';
+        const press = (key) => ctx.call("window.screen.pressKey", [key], { dialog: true });
+        const rows = () => ctx.call("window.screen.evaluate", [`() => Array.from(document.querySelectorAll('${popover} [data-part=row]'),
+            (row) => row.hasAttribute("data-active"))`], { dialog: true });
+        const waitForActive = (index, message) => ctx.waitFor(rows,
+            (list) => list.length > 1 && list.every((active, at) => active === (at === index)), { timeout: 5000, message });
+        try {
+            await ctx.call("window.screen.click", ['[data-name="page-tabs-add"] [data-name="split-caret"]'], { dialog: true });
+            await ctx.waitFor(rows, (list) => list.length > 1);
+            await press("e");
+            await waitForActive(0, "The first match is not highlighted");
+            await press("ArrowDown");
+            await waitForActive(1, "Arrow Down does not start from the highlighted row");
+            await ctx.call("window.screen.type", ['[data-name="editor-categories-filter"] input', "e"], { dialog: true });
+            await waitForActive(0, "Typing does not return to the first match");
+        } finally {
+            if ((await rows()).length > 0) await press("Escape");
+        }
+    }),
+
+    test("The new page list keeps the highlighted row when its data changes", async (ctx) => {
+        const popover = '[data-name="editor-categories-popover"]';
+        const press = (key) => ctx.call("window.screen.pressKey", [key], { dialog: true });
+        const list = () => ctx.call("window.screen.evaluate", [`() => {
+            const rows = Array.from(document.querySelectorAll('${popover} [data-part=row]'));
+            const active = rows.findIndex((row) => row.hasAttribute("data-active"));
+            return { count: rows.length, active, ref: rows[active]?.dataset.itemRef ?? "", focused: active >= 0 && rows[active] === document.activeElement };
+        }`], { dialog: true });
+        const profiles = await ctx.app.settings.get("browser-profiles");
+        try {
+            await ctx.call("window.screen.click", ['[data-name="page-tabs-add"] [data-name="split-caret"]'], { dialog: true });
+            await ctx.waitFor(list, ({ count }) => count > 3);
+            for (let step = 0; step < 3; step++) await press("ArrowDown");
+            const before = await ctx.waitFor(list, ({ active }) => active === 2, { timeout: 5000 });
+            // A new browser profile is a new row, as a board that loads in the background is.
+            await ctx.call("settings.set", ["browser-profiles", [...profiles, { name: "us2655", color: "Dodger Blue" }]], { dialog: true });
+            const after = await ctx.waitFor(list, ({ count }) => count === before.count + 1, { timeout: 5000 });
+            ctx.expect({ ref: after.ref, focused: after.focused }).toEqual({ ref: before.ref, focused: true });
+            await press("ArrowDown");
+            await ctx.waitFor(list, ({ active }) => active === after.active + 1, { timeout: 5000, message: "Arrow Down goes on from the kept row" });
+        } finally {
+            if ((await list()).count > 0) await press("Escape");
+            await ctx.app.settings.set("browser-profiles", profiles);
+        }
+    }),
+
+    test("a sideways swipe scrolls the tab strip", async (ctx) => {
+        const owned = new Set();
+        try {
+            const wrapper = '[data-name="page-tabs-wrapper"]';
+            const strip = () => ctx.app.window.screen.evaluate(`() => {
+                const element = document.querySelector('${wrapper}');
+                return { left: element.scrollLeft, overflows: element.scrollWidth > element.clientWidth + 250 };
+            }`);
+            for (let index = 0; index < 24 && !(await strip()).overflows; index++) {
+                const page = await openTextPage(ctx, `${folder}/swipe`, `a-rather-long-tab-name-number-${index}.txt`, "tab\n");
+                owned.add(page.id);
+            }
+            ctx.expect((await strip()).overflows).toBe(true);
+            const rewind = async () => {
+                await ctx.app.window.screen.evaluate(`() => { document.querySelector('${wrapper}').scrollTo({ left: 0, behavior: "instant" }); return true; }`);
+                await ctx.waitFor(strip, (value) => value.left === 0);
+            };
+            const scrolled = (message) => ctx.waitFor(strip, (value) => value.left > 0, { timeout: 3000, message });
+
+            await rewind();
+            await ctx.app.window.screen.wheel({ deltaX: 200, deltaY: 0 }, wrapper);
+            await scrolled("a sideways swipe scrolls the strip");
+            await rewind();
+            await ctx.app.window.screen.wheel({ deltaX: 0, deltaY: 200 }, wrapper);
+            await scrolled("the wheel scrolls the strip");
+            await rewind();
+            await ctx.app.window.screen.wheel({ deltaX: 0, deltaY: 200 }, wrapper, { modifiers: ["Shift"] });
+            await scrolled("Shift + wheel scrolls the strip");
+        } finally {
             await closeOwnedPages(ctx, owned);
         }
     }),

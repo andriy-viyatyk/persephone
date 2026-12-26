@@ -59,7 +59,7 @@ export class BoardCapabilityFrameAdapter {
         this.subscriptions = [
             port.onRetire((reason, generation) => {
                 const pageId = this.pageId();
-                if (reason === "load-error" && pageId) {
+                if (reason === "load-error" && pageId && this.isMain) {
                     boardCapabilityDispatcher.failFrame(pageId, generation, this.retirementError(reason));
                 }
                 this.unregister();
@@ -68,7 +68,7 @@ export class BoardCapabilityFrameAdapter {
                 const error = new CapabilityError("crashed", message);
                 this.port.failIntents(error);
                 const pageId = this.pageId();
-                if (pageId) boardCapabilityDispatcher.failFrame(pageId, generation, error);
+                if (pageId && this.isMain) boardCapabilityDispatcher.failFrame(pageId, generation, error);
                 this.unregister();
             }),
             port.onFrameLoaded((generation, frame) => {

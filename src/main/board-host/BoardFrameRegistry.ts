@@ -18,7 +18,6 @@ export interface BoardFrameRegistration {
     frameSessionId?: BoardFrameSessionId;
     title?: string;
     pageId?: PageId;
-    sessionId?: string;
 }
 
 type RegistrationListener = (key: BoardFrameKey, registration: BoardFrameRegistration | undefined, previous: BoardFrameRegistration | undefined) => void;
@@ -58,6 +57,13 @@ export class BoardFrameRegistry {
         this.registrations.delete(key);
         for (const listener of this.changeListeners) listener(key, undefined, registration);
         return key;
+    }
+
+    /** Removes every frame of one host window and returns their keys. */
+    public unregisterHost(hostId: number): BoardFrameKey[] {
+        const hosted = [...this.registrations.values()].filter((registration) => registration.host.id === hostId);
+        for (const { ownerId, tab } of hosted) this.unregister(ownerId, tab);
+        return hosted.map((registration) => registration.key);
     }
 
     public get(key: BoardFrameKey): BoardFrameRegistration | undefined {

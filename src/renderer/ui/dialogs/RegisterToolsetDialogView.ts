@@ -1,26 +1,19 @@
 import { TDialogModel } from "../../core/state/model";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { DialogContentView } from "../../uikit/Dialog/DialogContentView";
-import { DialogView } from "../../uikit/Dialog/DialogView";
+import { DialogFrameView } from "../../uikit/Dialog/DialogFrameView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import type { RegisterToolsetDialogProps } from "../../api/dialogs/RegisterToolsetDialog";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Button/Button.css";
-import "../../uikit/Dialog/Dialog.css";
 
 type RegisterToolsetDialogModel = TDialogModel<RegisterToolsetDialogProps, boolean>;
 
 export class RegisterToolsetDialogView extends VanillaView<DialogViewProps> {
     private readonly model: RegisterToolsetDialogModel;
-    private readonly dialogView: DialogView;
-    private readonly contentView: DialogContentView;
+    private readonly frame: DialogFrameView;
     private readonly detailsElement: HTMLSpanElement;
     private readonly toolElements = new Map<string, HTMLSpanElement>();
-    private readonly cancelButton: ButtonView;
-    private readonly registerButton: ButtonView;
 
     public constructor(props: DialogViewProps) {
         const model = props.model as RegisterToolsetDialogModel;
@@ -40,49 +33,28 @@ export class RegisterToolsetDialogView extends VanillaView<DialogViewProps> {
                 detailsElement,
             ],
         );
-        const cancelButton = new ButtonView({
-            onClick: () => model.close(false),
-            children: t("dialogs.toolsetCancel"),
-        });
-        const registerButton = new ButtonView({
-            variant: "primary",
-            onClick: () => model.close(true),
-            children: t("dialogs.toolsetRegister"),
-        });
-        const buttonsPanel = createPanelElement(
-            { direction: "row", justify: "end", gap: "sm", padding: "md" },
-            [cancelButton.root, registerButton.root],
-        );
-        const contentChildren = document.createDocumentFragment();
-        contentChildren.append(bodyPanel, buttonsPanel);
-        const contentView = new DialogContentView({
+        const frame = new DialogFrameView({
+            name: "register-toolset-dialog",
             title: t("dialogs.toolsetTitle"),
             icon: "warning",
-            onClose: () => model.close(false),
             minWidth: 440,
             maxWidth: 680,
-            children: contentChildren,
-        });
-        const dialogView = new DialogView({
-            name: "register-toolset-dialog",
-            onEscape: () => model.close(false),
-            children: contentView.root,
+            body: bodyPanel,
+            buttons: [
+                { id: "cancel", label: t("dialogs.toolsetCancel"), cancel: true, onClick: () => { void model.close(false); } },
+                { id: "register", label: t("dialogs.toolsetRegister"), variant: "primary", onClick: () => { void model.close(true); } },
+            ],
+            onCancel: () => { void model.close(false); },
         });
 
-        super(props, dialogView.root);
+        super(props, frame.root);
         this.model = model;
-        this.dialogView = this.child(dialogView);
-        this.contentView = this.child(contentView);
-        this.cancelButton = this.child(cancelButton);
-        this.registerButton = this.child(registerButton);
+        this.frame = this.child(frame);
         this.detailsElement = detailsElement;
     }
 
     protected onMount(): void {
-        this.cancelButton.mount();
-        this.registerButton.mount();
-        this.contentView.mount();
-        this.dialogView.mount();
+        this.frame.mount();
         this.bind(this.model.state, (state) => t("dialogs.toolsetDetails", { name: state.toolsetName, root: state.toolsetRoot }), (value) => {
             this.detailsElement.textContent = value;
         });

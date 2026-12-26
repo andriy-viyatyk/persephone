@@ -281,9 +281,10 @@ const vanillaViewPlugin = {
 // the file branches on the platform. Lower `max` as uses go away; a budget larger than the real count fails lint.
 const platformChecks = {
     // Path separators, case and name semantics (Windows paths are different strings, not a different feature).
-    "src/main/path-watch-service.ts": { max: 4, reason: "Separator class in the archive-boundary regex, trailing-separator trimming, device-prefix refusal and the trailing-separator folder test differ between Windows (both slashes) and POSIX (forward slash only)." },
+    "src/main/os/path-watch-paths.ts": { max: 3, reason: "Separator class in the archive-boundary regex, trailing-separator trimming and device-prefix refusal differ between Windows (both slashes) and POSIX (forward slash only)." },
+    "src/main/os/path-watch-service.ts": { max: 1, reason: "The trailing-separator folder test differs between Windows (both slashes) and POSIX (forward slash only)." },
     "src/renderer/core/utils/file-path.ts": { max: 2, reason: "Archive inner paths: Windows uses path.basename / path.extname (both separators), POSIX uses path.posix (a backslash is a name character)." },
-    "src/renderer/content/tree-providers/FileTreeProvider.ts": { max: 1, reason: "Windows reserved device names, forbidden characters and trailing dot or space in new file names." },
+    "src/renderer/content/tree-providers/local-entry-name.ts": { max: 1, reason: "Windows reserved device names, forbidden characters and trailing dot or space in new file names." },
     "src/renderer/content/link-utils.ts": { max: 2, reason: "file:///C:/... strips 8 characters on Windows and 7 on POSIX (leading slash kept); a leading slash is a plausible local path only off Windows." },
     "src/renderer/api/boards/board-file-masks.ts": { max: 1, reason: "A backslash separates path parts only on Windows." },
     "src/renderer/components/icons/language-icon-resolver.ts": { max: 1, reason: "A backslash separates path parts only on Windows; same rule as board-file-masks, for icon lookup by file name." },
@@ -292,27 +293,26 @@ const platformChecks = {
 
     // Windows-only native API (nothing to branch to on Linux; a backend would hold one real and one empty method).
     "src/main.ts": { max: 1, reason: "app.setAppUserModelId (taskbar grouping) exists on Windows only." },
-    "src/main/open-window.ts": { max: 2, reason: "BrowserWindow.setAppDetails (taskbar relaunch command and name for board windows) is a Windows-only Electron API." },
-    "src/main/download-service.ts": { max: 1, reason: "Mark-of-the-Web (Zone.Identifier stream) is an NTFS feature." },
-    "src/main/virtual-desktop-manager.ts": { max: 2, reason: "Windows virtual-desktop COM API; the class throws elsewhere." },
-    "src/main/native-dialog-tracker.ts": { max: 3, reason: "Dialog title and cancellation go through the Windows helper process and HWND; other platforms report the dialog kind only." },
+    "src/main/windows/open-window.ts": { max: 2, reason: "BrowserWindow.setAppDetails (taskbar relaunch command and name for board windows) is a Windows-only Electron API." },
+    "src/main/downloads/download-service.ts": { max: 1, reason: "Mark-of-the-Web (Zone.Identifier stream) is an NTFS feature." },
+    "src/main/windows/virtual-desktop-manager.ts": { max: 2, reason: "Windows virtual-desktop COM API; the class throws elsewhere." },
+    "src/main/windows/native-dialog-tracker.ts": { max: 3, reason: "Dialog title and cancellation go through the Windows helper process and HWND; other platforms report the dialog kind only." },
     "src/main/mcp/ai-vision/main-root.ts": { max: 3, reason: "Member descriptions for the native-dialog API state what works on this platform (Windows-only title and cancel)." },
     "src/main/module-service/record.ts": { max: 1, reason: "taskkill /T for the child tree is needed on Windows only; POSIX kills the process group." },
-    "src/main/board-file-access.ts": { max: 4, reason: "normalizeWindowsComponents (trailing dots and spaces, 8.3 names) runs before realpath; POSIX uses path.normalize." },
-    "src/main/command-runner.ts": { max: 3, reason: "taskkill tree kill and detached spawn mode on Windows vs POSIX process groups; Linux direct-command parsing when shell is false." },
+    "src/main/board/board-file-access.ts": { max: 1, reason: "normalizeWindowsComponents (trailing dots and spaces, 8.3 names) runs before realpath; POSIX uses path.normalize." },
+    "src/main/processes/command-runner.ts": { max: 1, reason: "Linux direct-command parsing when shell is false." },
 
     // Process, IPC and session model (different OS mechanism for the same job inside one small file, or a pick between existing modules).
-    "src/main/pipe-server.ts": { max: 3, reason: "Named pipe on Windows, Unix socket with stale-file cleanup on Linux." },
-    "src/main/os-drag-service.ts": { max: 3, reason: "Windows drags through Electron files; Linux delegates to os-drag-service-linux.ts; other platforms do nothing." },
-    "src/main/desktop-awareness.ts": { max: 1, reason: "Electron powerMonitor lock events are not delivered on Linux; the Linux watcher (desktop-awareness-linux.ts) is started instead." },
+    "src/main/app/pipe-server.ts": { max: 3, reason: "Named pipe on Windows, Unix socket with stale-file cleanup on Linux." },
+    "src/main/os/os-drag-service.ts": { max: 3, reason: "Windows drags through Electron files; Linux delegates to os-drag-service-linux.ts; other platforms do nothing." },
+    "src/main/windows/desktop-awareness.ts": { max: 1, reason: "Electron powerMonitor lock events are not delivered on Linux; the Linux watcher (desktop-awareness-linux.ts) is started instead." },
     "src/main/module-service/process-environment.ts": { max: 1, reason: "Selects the Linux or Windows environment-key table, both already in -linux.ts / -windows.ts files." },
     "src/main/test-mode/board-process-sandbox.ts": { max: 2, reason: "Selects board-process-sandbox-windows.ts or board-process-sandbox-linux.ts." },
-    "src/main/board-process-environment.ts": { max: 1, reason: "Board data root is under LOCALAPPDATA on Windows (existing installs) and userData/board-data on Linux." },
-    "src/main/window-platform-policy.ts": { max: 3, reason: "The policy table itself: Linux compositors restrict window positioning and ready-to-show." },
-    "src/main/main-setup.ts": { max: 1, reason: "window-all-closed quits except on macOS (Electron convention)." },
-    "src/main/git-binary.ts": { max: 11, reason: "One owner of the bundled Git layout: cmd/git.exe plus MSYS ucrt64 PATH on Windows, bin/git plus GIT_CONFIG_SYSTEM / GIT_TEMPLATE_DIR on Linux, x64 win32 or linux bundles only." },
-    "src/renderer/components/tree-provider/os-clipboard.ts": { max: 2, reason: "Linux re-reads clipboard file paths because the clipboard file-copy flag has no effect there." },
-    "src/renderer/api/external-executable-settings.ts": { max: 1, reason: "The renderer's platform-keyed text table for the Tor, VLC and terminal settings (platformKey): the one ternary for them (US-2385)." },
+    "src/main/board/board-process-environment.ts": { max: 1, reason: "Board data root is under LOCALAPPDATA on Windows (existing installs) and userData/board-data on Linux." },
+    "src/main/windows/window-platform-policy.ts": { max: 3, reason: "The policy table itself: Linux compositors restrict window positioning and ready-to-show." },
+    "src/main/app/main-setup.ts": { max: 1, reason: "window-all-closed quits except on macOS (Electron convention)." },
+    "src/main/git/git-binary.ts": { max: 10, reason: "One owner of the bundled Git layout: ucrt64/bin/git.exe with the MSYS PATH on Windows, bin/git plus GIT_CONFIG_SYSTEM / GIT_TEMPLATE_DIR on Linux, x64 win32 or linux bundles only." },
+    "src/renderer/api/settings/external-executable-settings.ts": { max: 1, reason: "The renderer's platform-keyed text table for the Tor, VLC and terminal settings (platformKey): the one ternary for them (US-2385)." },
     "src/renderer/editors/board/board-shortcut.ts": { max: 1, reason: "Linux uses a custom save dialog (linux-board-shortcut-options.ts) because .desktop files need a name and location choice; Windows uses the native save dialog." },
     "src/renderer/editors/browser/BrowserEditor.ts": { max: 1, reason: "Windows needs a configured tor.exe (existence check); Linux resolves Tor from PATH." },
 
@@ -323,7 +323,7 @@ const platformChecks = {
     // Separate processes (cannot load main-process backends).
     "src/terminal-host/session-kill.ts": { max: 2, reason: "Windows pty.kill() vs Linux process-group signals." },
     "src/terminal-host/session-launch.ts": { max: 2, reason: "Absolute-path test (path.win32 vs path) and the POSIX executable-bit check for the selected shell." },
-    "src/terminal-host/shells.ts": { max: 2, reason: "PATHEXT executable extensions and the Windows shell list." },
+    "src/terminal-host/shells.ts": { max: 1, reason: "The Windows shell list." },
     "src/test-host/launcher.ts": { max: 2, reason: "taskkill tree kill on Windows; Linux removes CHROME_DESKTOP from the app environment (US-2203)." },
     "src/test-host/file-hooks.ts": { max: 1, reason: "Windows-only test requirements are skipped off Windows (automaticRequirementReason)." },
 };
@@ -341,7 +341,7 @@ const platformExemptFiles = new Set([
 // the window registry, not a backend.
 function isPlatformModule(filePath) {
     if (platformExemptFiles.has(filePath)) return true;
-    if (filePath === "src/main/open-windows.ts") return false;
+    if (filePath === "src/main/windows/open-windows.ts") return false;
     const name = filePath.slice(filePath.lastIndexOf("/") + 1);
     return /-(linux|windows)[.]ts$/.test(name) || /^(linux|windows)-.+[.]ts$/.test(name);
 }
@@ -433,7 +433,7 @@ function isExcludedI18nFile(filename) {
         || filename.includes("/src/renderer/automation/")
         || filename.includes("/src/renderer/scripting/ai-vision/")
         || filename.includes("/src/renderer/scripting/api-wrapper/")
-        || filename.includes("/src/main/mcp/")
+        || (filename.includes("/src/main/mcp/") && !filename.endsWith("/mcp-http-server.ts"))
         || filename.includes("/src/renderer/api/mcp/")
         || filename.includes("/src/renderer/api/types/")
         // The shim keeps English boot fallbacks and runtime errors; visible menu text is host-resolved.
@@ -782,9 +782,11 @@ const componentsScriptingZone = { target: "./src/renderer/components", from: "./
     message: "components/ must not import scripting/." };
 const uikitZone = { target: "./src/renderer/uikit", from: "./src",
     // shared/disposable-store.ts: the one dependency-free cleanup primitive that VanillaView and three models own (moved from
-    // core/utils so main can use it, US-2372). Copying the file is all a standalone uikit package needs.
-    except: ["renderer/uikit", "renderer/core", "renderer/theme", "shared/disposable-store.ts"],
-    message: "Rule 6: uikit/ imports only core/, theme/, itself and shared/disposable-store.ts." };
+    // core/utils so main can use it, US-2372). shared/shortcut-keys.ts: the shortcut letter rule, no imports (US-2533).
+    // Copying the two files is all a standalone uikit package needs.
+    except: ["renderer/uikit", "renderer/core", "renderer/theme", "shared/disposable-store.ts",
+        "shared/shortcut-keys.ts"],
+    message: "Rule 6: uikit/ imports only core/, theme/, itself, shared/disposable-store.ts and shared/shortcut-keys.ts." };
 const themeZones = [
     { target: "./src/renderer/theme", from: ["./src/renderer/api", "./src/renderer/audio",
         "./src/renderer/automation", "./src/renderer/components", "./src/renderer/content",
@@ -817,8 +819,13 @@ const automationZone = { target: "./src/renderer/automation", from: ["./src/rend
     "./src/renderer/scripting", "./src/renderer/theme", "./src/renderer/types", "./src/renderer/uikit"],
     message: "automation/ imports only api/, core/, IPC, and shared contracts." };
 // EPIC-235: the generic Git plumbing never depends on board rules; board code builds on it.
-const mainGitZone = { target: "./src/main/git", from: ["./src/main/board-catalog", "./src/shared/board"],
-    message: "main/git/ is generic Git plumbing; board rules stay in main/board-catalog/ and shared/board/ (EPIC-235)." };
+const mainGitZone = { target: "./src/main/git",
+    from: ["./src/main/board-catalog", "./src/shared/board", "./src/main/catalog", "./src/shared/catalog"],
+    message: "main/git/ is generic Git plumbing; catalog and board rules build on it (EPIC-235)." };
+// EPIC-268: git, then catalog, then boards. main/catalog/ serves every catalog kind.
+const mainCatalogZone = { target: "./src/main/catalog",
+    from: ["./src/main/board-catalog", "./src/main/board", "./src/shared/board"],
+    message: "main/catalog/ is neutral for every catalog kind; board catalog code in main/board-catalog/ builds on it (EPIC-268)." };
 
 export default tseslint.config(
     // Global ignores (flat-config replacement for ignorePatterns). The *.{js,jsx,mjs,cjs}
@@ -934,6 +941,28 @@ export default tseslint.config(
         files: ["src/**/*.ts", "src/**/*.tsx"],
         rules: {
             "platform-check/no-scattered-platform-checks": "error",
+        },
+    },
+
+    // Electron's Node follows junctions in a recursive rmSync and deletes what they point to (US-2538).
+    // This is the one `no-restricted-syntax` entry for src/: add further selectors to this array.
+    {
+        files: ["src/**/*.ts", "src/**/*.tsx"],
+        rules: {
+            "no-restricted-syntax": ["error",
+                {
+                    selector: "CallExpression[callee.name='rmSync']:has(Property[key.name='recursive'])",
+                    message: "Recursive rmSync follows junctions in Electron. Use fs.removeDir or fs.promises.rm.",
+                },
+                {
+                    selector: "CallExpression[callee.property.name='rmSync']:has(Property[key.name='recursive'])",
+                    message: "Recursive rmSync follows junctions in Electron. Use fs.removeDir or fs.promises.rm.",
+                },
+                {
+                    selector: "CallExpression[callee.name='require'][arguments.0.value='original-fs']",
+                    message: "The production build cannot resolve original-fs. Import originalFs from core/utils/original-fs.",
+                },
+            ],
         },
     },
 
@@ -1058,6 +1087,10 @@ export default tseslint.config(
         files: ["src/main/git/**/*.ts"],
         rules: { "import-x/no-restricted-paths": ["error", { zones: [mainGitZone] }] },
     },
+    {
+        files: ["src/main/catalog/**/*.ts"],
+        rules: { "import-x/no-restricted-paths": ["error", { zones: [mainCatalogZone] }] },
+    },
     // US-1824: api/ may construct board editors only at its three documented exception sites.
     {
         files: ["src/renderer/api/**/*.ts"],
@@ -1083,7 +1116,9 @@ export default tseslint.config(
                         "./src/renderer/editors/board",
                         "./src/renderer/editors/board-info",
                         "./src/renderer/api/boards",
+                        "./src/renderer/api/catalog",
                         "./src/shared/board-source-context.ts",
+                        "./src/shared/catalog",
                     ],
                     message: "editors/base must not depend on board implementation/domain modules; use its generic catalog and traits.",
                 }, {

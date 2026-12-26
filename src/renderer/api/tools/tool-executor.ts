@@ -14,7 +14,8 @@
  * Not exposed on `app`/scripts — this is the trust-gated surface reached only via the MCP
  * meta-tools and the management UI. (Scripts already have raw `app.proc`.)
  */
-import { proc } from "../proc";
+import { executeToolsetProcess } from "../proc";
+import { TOOLSET_NOT_REGISTERED } from "../../../ipc/runner-channels";
 import { registeredTools, RegisteredTool } from "./registered-tools";
 import { loadDotEnv } from "./dotenv";
 import { toolStats } from "./tool-stats";
@@ -141,12 +142,15 @@ function parseToolOutput(stdout: string): ParsedOutput {
     }
 }
 
-/** Run an already-resolved tool. Used by {@link executeToolById} and the test-run. */
+/** Run an already-resolved tool. Used by {@link executeToolById}. */
 export async function executeTool(tool: RegisteredTool, args?: unknown): Promise<ToolRunResult> {
     const startedAt = Date.now();
     const argWarnings = validateArgs(tool.tool.inputSchema, args);
     const env = await loadDotEnv(tool.toolsetRoot);
     const timeoutMs = tool.tool.timeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS;
+
+    // Main refused or stopped the tool; then nothing is logged.
+    let unregistered = false;
 
     const result = await new Promise<ToolRunResult>((resolve) => {
         const stdoutChunks: Uint8Array[] = [];
@@ -155,7 +159,7 @@ export async function executeTool(tool: RegisteredTool, args?: unknown): Promise
         let settled = false;
         let timer: ReturnType<typeof setTimeout> | null = null;
 
-        const handle = proc.execute(tool.tool.command, {
+        const handle = executeToolsetProcess(tool.tool.command, tool.toolsetRoot, {
             cwd: tool.toolsetRoot,
             env,
             shell: tool.tool.shell,
@@ -190,7 +194,8 @@ export async function executeTool(tool: RegisteredTool, args?: unknown): Promise
             };
 
             if (spawnError) {
-                resolve({ ...base, logs: stdout, error: `Failed to start tool: ${spawnError}` });
+                const error = unregistered ? spawnError : `Failed to start tool: ${spawnError}`;
+                resolve({ ...base, logs: stdout, error });
                 return;
             }
             if (timedOut) {
@@ -237,7 +242,10 @@ export async function executeTool(tool: RegisteredTool, args?: unknown): Promise
         handle.on("stdout", (c) => stdoutChunks.push(c));
         handle.on("stderr", (c) => stderrChunks.push(c));
         handle.on("exit", (info) => finalize(info.code, info.signal));
-        handle.on("error", (err) => finalize(null, null, err.message));
+        handle.on("error", (err) => {
+            unregistered = err.code === TOOLSET_NOT_REGISTERED;
+            finalize(null, null, err.message);
+        });
 
         timer = setTimeout(() => {
             timedOut = true;
@@ -256,6 +264,7 @@ export async function executeTool(tool: RegisteredTool, args?: unknown): Promise
 
     // Side effects — best-effort, must not change the returned result.
     toolStats.record(tool.id, result.ok, result.durationMs);
+    if (unregistered) return result;
     const logEntry: ToolLogEntry = {
         toolId: result.toolId,
         startedAt,

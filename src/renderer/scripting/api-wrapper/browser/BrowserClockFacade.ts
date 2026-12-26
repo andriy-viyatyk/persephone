@@ -1,6 +1,6 @@
 import type { IAiVisionDescriptor, IAiVisible } from "ai-vision";
 import type { BrowserEditor } from "../../../editors/browser/BrowserEditor";
-import type { BrowserPageClock } from "../../../editors/browser/BrowserPageClock";
+import type { BrowserPageClock } from "../../../editors/browser/test-run/BrowserPageClock";
 import { browserTierTable, toBrowserAgentMember, type IBrowserAiMember } from "./browser-member-tier";
 
 export interface BrowserClockInstallOptions {

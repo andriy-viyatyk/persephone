@@ -124,7 +124,6 @@ export class BoardFrameComposition {
         this.capability = capability;
         this.subscriptions.push(session.onFrameLoaded(() => {
             contentHostBridge.sendInitialContent();
-            if (isMain) endpoint.emit("save.handlerSync", {});
             sharedStateBridge.sendSnapshot();
             void sourceBridge.flushPendingSourceUrls();
             if (isMain) options.focusFrame();
@@ -178,7 +177,6 @@ export class BoardFrameComposition {
         }));
         await this.session.start();
         if (!this.session.isAlive) return;
-        this.contentHostBridge.start();
         this.sharedStateBridge.start();
         this.sourceBridge.start();
         this.settingsBridge.installBoardSettings();

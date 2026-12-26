@@ -1,36 +1,67 @@
 import type { IContentPipe, IPipeDescriptor } from "../api/types/io.pipe";
 import type { ILinkData } from "../../shared/link-data";
-import { isArchivePath, parseArchivePath } from "../core/utils/file-path";
-import { isWindows } from "../../shared/platform";
+import type { BoardNetworkPolicy } from "../../shared/board/board-grant";
+import { buildArchivePath, isArchivePath, parseArchivePath } from "../core/utils/file-path";
+import { isWindows, namesAnotherComputer, toForwardSlashPath } from "../../shared/platform";
+import { looksLikeHttpCommand } from "../../shared/http-command/http-command";
 import { TREE_CATEGORY_PREFIX } from "./tree-providers/tree-provider-link";
 
-// Node's `url` module for `pathToFileURL` (correct drive-letter / percent
+// Node's `url` module for `pathToFileURL` and `fileURLToPath` (correct drive-letter / percent
 // encoding). `require` rather than `import` because Vite externalizes Node
 // builtins into broken browser stubs when statically imported — same pattern
 // as `path-utils.ts`. `file-path.ts` does not expose `pathToFileURL`.
 const url = require("url");
 
+/** Link data while a source path is resolved; the policy is never stored. */
+export type SourceLinkData = ILinkData & { boardNetworkPolicy?: BoardNetworkPolicy };
+
 // =============================================================================
 // URL helpers
 // =============================================================================
 
-/**
- * Normalize a file:// URL to a plain file path.
- * Strips "file://" or "file:///" prefix and decodes URI-encoded characters.
- */
+/** A `file:` URL as a native path (`\\host\share\...` for a host). A literal `#` or `?` stays part of the name. */
 export function normalizeFileUrl(raw: string): string {
+    let filePath: string;
+    try {
+        filePath = url.fileURLToPath(raw.replace(/#/g, "%23").replace(/\?/g, "%3F"));
+    } catch {
+        return cutFileUrlPrefix(raw); // forms that Node refuses
+    }
+    if (!isArchivePath(filePath)) return filePath;
+    // Node turns every slash into a backslash; an archive entry is named with "/".
+    const { archivePath, innerPath } = parseArchivePath(filePath);
+    return buildArchivePath(archivePath, toForwardSlashPath(innerPath));
+}
+
+/** Strip the "file://" or "file:///" prefix by hand and decode the percent signs. */
+function cutFileUrlPrefix(raw: string): string {
     let path = raw;
-    if (path.startsWith("file:///")) {
+    if (/^file:\/\/\//i.test(path)) {
         if (isWindows) path = path.slice(8); // "file:///C:/..." → "C:/..."
         else path = path.slice(7); // Preserve the leading slash in POSIX paths.
-    } else if (path.startsWith("file://")) {
+    } else if (/^file:\/\//i.test(path)) {
         path = path.slice(7); // "file://C:/..." → "C:/..."
     }
     return decodeURIComponent(path);
 }
 
 export function isFileUrl(raw: string): boolean {
-    return raw.startsWith("file://");
+    return /^file:\/\//i.test(raw);
+}
+
+/** A `file:` URL that leads to another host or a share. Only an act of the user may read it. */
+export function isRemoteFileUrl(raw: string): boolean {
+    if (!isFileUrl(raw)) return false;
+    try {
+        return namesAnotherComputer(normalizeFileUrl(raw)); // Windows takes "//host" as a share too
+    } catch {
+        return false;
+    }
+}
+
+/** A share, or a `file:` URL with a host: reading it leaves the machine over the direct connection. */
+export function isRemoteSource(raw: string): boolean {
+    return isRemoteFileUrl(raw) || namesAnotherComputer(raw);
 }
 
 /**
@@ -64,7 +95,7 @@ export function isHttpUrl(url: string): boolean {
 
 export function isUrlOrCurl(href: string): boolean {
     const h = href.trimStart();
-    return h.startsWith("http://") || h.startsWith("https://") || /^curl\s/i.test(h);
+    return h.startsWith("http://") || h.startsWith("https://") || looksLikeHttpCommand(h);
 }
 
 /**
@@ -185,6 +216,8 @@ function resolveHttpPipeDescriptor(url: string, data?: ILinkData): IPipeDescript
     if (data?.headers) httpConfig.headers = data.headers;
     if (data?.body) httpConfig.body = data.body;
     if (data?.sessionHandle !== undefined) httpConfig.sessionHandle = data.sessionHandle;
+    const policy = (data as SourceLinkData | undefined)?.boardNetworkPolicy;
+    if (policy) httpConfig.boardNetworkPolicy = policy;
 
     // No "!" archive detection for HTTP URLs — "!" is valid in HTTP URLs.
     // Archive-in-HTTP support deferred to future.

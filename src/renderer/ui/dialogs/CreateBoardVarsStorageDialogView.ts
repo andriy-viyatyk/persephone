@@ -1,41 +1,27 @@
-import { TDialogModel } from "../../core/state/model";
-import { focusAfterPaint } from "../../core/utils/scheduling";
+import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import { DialogContentView } from "../../uikit/Dialog/DialogContentView";
-import { DialogView } from "../../uikit/Dialog/DialogView";
 import { InputView } from "../../uikit/Input/InputView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
-import type {
-    CreateBoardVarsStorageDialogState,
-    CreateBoardVarsStorageResult,
-} from "../../api/dialogs/CreateBoardVarsStorageDialog";
+import type { CreateBoardVarsStorageDialogModel } from "../../api/dialogs/CreateBoardVarsStorageDialog";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Button/Button.css";
-import "../../uikit/Dialog/Dialog.css";
 
-type CreateBoardVarsStorageDialogModel = TDialogModel<
-    CreateBoardVarsStorageDialogState,
-    CreateBoardVarsStorageResult
-> & {
-    handleKeyDown(event: KeyboardEvent): void;
-    setPath(value: string): void;
-    browse(): Promise<void>;
-    submit(): Promise<void>;
-    disposeView(): void;
-};
+function createStorageButtons(model: CreateBoardVarsStorageDialogModel): DialogFrameButton[] {
+    const state = model.state.get();
+    return [
+        { id: "cancel", name: "create-board-vars-storage-cancel", cancel: true, label: t("dialogs.buttonCancel"),
+          onClick: () => { void model.close(undefined); } },
+        { id: "create", name: "create-board-vars-storage-submit", variant: "primary", label: t("dialogs.buttonCreate"),
+          disabled: !state.path.trim() || state.creating, onClick: () => { void model.submit(); } },
+    ];
+}
 
 export class CreateBoardVarsStorageDialogView extends VanillaView<DialogViewProps> {
     private readonly model: CreateBoardVarsStorageDialogModel;
-    private readonly dialogView: DialogView;
-    private readonly contentView: DialogContentView;
+    private readonly frame: DialogFrameView;
     private readonly pathInput: InputView;
-    private readonly browseButton: ButtonView;
-    private readonly cancelButton: ButtonView;
-    private readonly createButton: ButtonView;
-    private pathElement: HTMLInputElement | undefined;
 
     public constructor(props: DialogViewProps) {
         const model = props.model as CreateBoardVarsStorageDialogModel;
@@ -70,58 +56,27 @@ export class CreateBoardVarsStorageDialogView extends VanillaView<DialogViewProp
                 ),
             ],
         );
-        const cancelButton = new ButtonView({
-            name: "create-board-vars-storage-cancel",
-            onClick: () => { void model.close(undefined); },
-            children: t("dialogs.buttonCancel"),
-        });
-        const createButton = new ButtonView({
-            name: "create-board-vars-storage-submit",
-            variant: "primary",
-            disabled: !state.path.trim() || state.creating,
-            onClick: () => { void model.submit(); },
-            children: t("dialogs.buttonCreate"),
-        });
-        const buttonsPanel = createPanelElement(
-            { direction: "row", justify: "end", gap: "sm", padding: "md" },
-            [cancelButton.root, createButton.root],
-        );
-        const contentChildren = document.createDocumentFragment();
-        contentChildren.append(bodyPanel, buttonsPanel);
-        const contentView = new DialogContentView({
+        const frame = new DialogFrameView({
+            name: "create-board-vars-storage-dialog",
             title: t("dialogs.createBoardVarsTitle"),
             icon: "lock",
-            onClose: () => { void model.close(undefined); },
             width: 520,
-            children: contentChildren,
-        });
-        const dialogView = new DialogView({
-            name: "create-board-vars-storage-dialog",
-            autoFocus: false,
-            onKeyDown: (event) => model.handleKeyDown(event),
-            onEscape: () => { void model.close(undefined); },
-            children: contentView.root,
+            body: bodyPanel,
+            views: [pathInput, browseButton],
+            buttons: createStorageButtons(model),
+            onCancel: () => { void model.close(undefined); },
+            onSubmit: () => { void model.submit(); },
+            initialFocus: () => pathInput.root.querySelector<HTMLInputElement>("input"),
         });
 
-        super(props, dialogView.root);
+        super(props, frame.root);
         this.model = model;
-        this.dialogView = this.child(dialogView);
-        this.contentView = this.child(contentView);
-        this.pathInput = this.child(pathInput);
-        this.browseButton = this.child(browseButton);
-        this.cancelButton = this.child(cancelButton);
-        this.createButton = this.child(createButton);
-        this.own(model.disposeView);
+        this.frame = this.child(frame);
+        this.pathInput = pathInput; // owned by the frame
     }
 
     protected onMount(): void {
-        this.pathInput.mount();
-        this.browseButton.mount();
-        this.cancelButton.mount();
-        this.createButton.mount();
-        this.contentView.mount();
-        this.dialogView.mount();
-        this.pathElement = this.pathInput.root.querySelector<HTMLInputElement>("input") ?? undefined;
+        this.frame.mount();
         this.bind(this.model.state, (state) => state.path, (path) => {
             this.pathInput.update({
                 name: "create-board-vars-storage-path",
@@ -130,22 +85,10 @@ export class CreateBoardVarsStorageDialogView extends VanillaView<DialogViewProp
                 placeholder: t("dialogs.createBoardVarsPlaceholder"),
                 onChange: this.model.setPath,
             });
-            this.syncCreateButton();
+            this.frame.setButtons(createStorageButtons(this.model));
         });
         this.bind(this.model.state, (state) => state.creating, () => {
-            this.syncCreateButton();
-        });
-        this.own(focusAfterPaint(this.pathElement));
-    }
-
-    private syncCreateButton(): void {
-        const state = this.model.state.get();
-        this.createButton.update({
-            name: "create-board-vars-storage-submit",
-            variant: "primary",
-            disabled: !state.path.trim() || state.creating,
-            onClick: () => { void this.model.submit(); },
-            children: t("dialogs.buttonCreate"),
+            this.frame.setButtons(createStorageButtons(this.model));
         });
     }
 }

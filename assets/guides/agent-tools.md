@@ -95,7 +95,9 @@ This is stricter than the [Boards](./boards/index.md) trust gate on purpose: a b
 
 - Registration is **remembered across restarts** (`%APPDATA%\persephone\data\trustedTools.txt` on Windows; `~/.config/persephone/data/trustedTools.txt` by default on Linux).
 - Matching is **per exact folder** — there is no inherited/parent trust (each toolset is registered individually).
-- Removing a toolset from a management panel **unregisters** it (its tools stop being discoverable/runnable); the folder on disk is untouched.
+- Registering and removing take effect in all windows at once. Removing or unregistering a toolset stops its running tools, and the caller gets an error that says why.
+- **Remove** (in the Explorer's Boards panel: **Remove from tools**) on a toolset you made or copied only unregisters it; the folder stays. On a toolset installed from a catalog repository it removes the installed item, after a question that says what happens to the folder (see [Update and remove](catalog-repositories.md#update-and-remove)).
+- If the list of registered toolsets cannot be read, Persephone keeps it as a copy, resets it and tells you. Register your toolsets again.
 
 > Only register toolsets you created or understand: their scripts run programs and access files with the current OS user's privileges.
 
@@ -116,7 +118,7 @@ Opening a toolset shows a read-only **toolset view** with:
 
 - **File Explorer** — rows for `tools-manifest.json` files show an **Open Toolset** button (wrench icon) directly in the row. Click it to register (if needed) and open that toolset. Clicking the row itself still opens the JSON in Monaco.
 - **Boards panel → Tools** — open the **Boards** panel from the File Explorer header, then flip its inner switch from **Boards** to **Tools**. This lists every registered toolset under the current Explorer root. Click one to open it.
-- **Tools & Editors panel → Tools tab** — the sidebar **Tools & Editors** panel has **Editors** and **Tools** tabs. The **Tools** tab lists *all* registered toolsets across every location. Click one to open it; right-click for **Remove** (unregister).
+- **Tools & Editors panel → Tools tab** — the sidebar **Tools & Editors** panel has **Editors** and **Tools** tabs. The **Tools** tab lists *all* registered toolsets across every location. Click one to open it; right-click for **Remove**. In **Search → Tools**, an installed toolset that is not registered also offers **Remove**.
 
 ---
 
@@ -139,8 +141,8 @@ so the agent can repair the tool and refresh the registry. These operations stil
 user's privileges and never bypass the registration gate.
 
 To unregister a toolset, first inspect `tools.toolsets` and pass its exact `root` value to
-`tools.unregisterToolset(root)`. Persephone removes the toolset from search and execution before
-the call returns, without deleting or changing its folder. No confirmation dialog appears because
+`tools.unregisterToolset(root)`. Persephone stops its running tools and removes it from search
+and execution before the call returns, without deleting or changing its folder. No confirmation dialog appears because
 unregistration only removes permission. An unknown, empty, non-string, or already-unregistered
 root is rejected and the error lists the currently registered roots.
 

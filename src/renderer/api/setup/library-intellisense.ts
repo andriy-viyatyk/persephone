@@ -1,7 +1,7 @@
 import * as monaco from "monaco-editor";
 import { t } from "../../../shared/i18n/t";
 import { libraryService } from "../library-service";
-import { settings } from "../settings";
+import { settings } from "../settings/settings";
 
 import { fs } from "../fs";
 import { fpJoin } from "../../core/utils/file-path";

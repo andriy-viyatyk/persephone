@@ -4,6 +4,7 @@ import { TComponentState } from "../../core/state/state";
 import type { BoardServiceInterfaceDeclaration, BoardServiceUseDeclaration } from "../../../shared/board/board-service-declarations";
 import type { NormalizedBoardPermissions } from "../../../shared/board/board-permissions";
 import type { BoardPermissionChange } from "../../../shared/board/board-grant";
+import type { BoardFileAccessGrants } from "../../../ipc/board-snapshot-channels";
 
 export const trustBoardDialogId = Symbol("trustBoardDialog");
 
@@ -25,6 +26,8 @@ export interface TrustBoardDialogProps {
         grantedUses: readonly BoardServiceUseDeclaration[];
         proposedUses: readonly BoardServiceUseDeclaration[];
         useChanges: readonly { kind: "added" | "removed"; use: BoardServiceUseDeclaration }[];
+        /** Remembered files and folders that Accept keeps; absent when there are none. */
+        remembered?: BoardFileAccessGrants;
     };
 }
 
@@ -42,7 +45,7 @@ function openTrustBoardDialog(
     return showDialog({
         viewId: trustBoardDialogId,
         model,
-    }) as Promise<TrustBoardDialogResult | undefined>;
+    });
 }
 
 /** "Trust this board?" for a board that is not trusted yet. */

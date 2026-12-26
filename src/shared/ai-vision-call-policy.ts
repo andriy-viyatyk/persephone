@@ -140,11 +140,36 @@ export function toAgentMember<T extends IPersephoneAiMember>(member: T): IAiMemb
     return agentMember;
 }
 
+export interface ICallPathPolicy {
+    /** The member answers "pending" itself; the generic dialog and time race is skipped. */
+    readonly ownsPendingState?: boolean;
+    /** Fixed bridge window for a member that blocks until the user or an event answers. */
+    readonly bridgeTimeoutMs?: number;
+}
+
+const BLOCKING_CALL_BRIDGE_MS = 125_000;
+
+/** Keyed by the member path from the renderer root; also covers what is read from the result (`x().field`). */
+export const CALL_PATH_POLICY: Readonly<Record<string, ICallPathPolicy>> = {
+    "script.execute": { ownsPendingState: true },
+    "script.result":  { ownsPendingState: true },
+    "events.wait":    { bridgeTimeoutMs: BLOCKING_CALL_BRIDGE_MS },
+    "ui.guide.step":  { bridgeTimeoutMs: BLOCKING_CALL_BRIDGE_MS },
+    "ui.guide.end":   { bridgeTimeoutMs: BLOCKING_CALL_BRIDGE_MS },
+};
+
+function pathPolicyOf(segments: readonly PathSegment[]): ICallPathPolicy | undefined {
+    return Object.entries(CALL_PATH_POLICY).find(([key]) =>
+        key.split(".").every((part, index) => segmentName(segments[index]) === part))?.[1];
+}
+
 export interface IClassifiedCall {
     /** Set only when the renderer call may outlive the 30 s default; never shorter than the default. */
     readonly bridgeTimeoutMs?: number;
     readonly needsStartupRestore: boolean;
     readonly sensitive?: SensitiveMemberKind;
+    /** The member answers "pending" itself; see `ICallPathPolicy`. */
+    readonly ownsPendingState?: boolean;
 }
 
 interface ICallTarget {
@@ -226,7 +251,8 @@ function bridgeTimeoutFor(afterHost: readonly PathSegment[], args: readonly unkn
     const wait = CALL_MEMBER_POLICY[names.join(".")]?.wait;
     if (!wait) return undefined;
     const bridge = Math.min(requestedWaitMs(wait, effectiveArgs) + AUTOMATION_BRIDGE_ALLOWANCE_MS, MAX_CALL_BRIDGE_MS);
-    return bridge > DEFAULT_BRIDGE_TIMEOUT_MS ? bridge : undefined;
+    // `>=`: a 25 s wait is a declared limit too, or it would tie with the default pending limit.
+    return bridge >= DEFAULT_BRIDGE_TIMEOUT_MS ? bridge : undefined;
 }
 
 /**
@@ -244,8 +270,15 @@ export function classifyCall(path: string, args?: readonly unknown[]): IClassifi
     const needsStartupRestore = rootName === "page" || rootName === "pages"
         || (rootName === "script" && !!second && (second.type === "member" || second.type === "call") && second.name === "execute");
     const effectiveArgs = Array.isArray(args) ? args : undefined;
-    const bridgeTimeoutMs = afterHost ? bridgeTimeoutFor(afterHost, effectiveArgs) : undefined;
-    return { needsStartupRestore, ...(bridgeTimeoutMs !== undefined ? { bridgeTimeoutMs } : {}), ...sensitivePart };
+    const pathPolicy = pathPolicyOf(segments);
+    const bridgeTimeoutMs = pathPolicy?.bridgeTimeoutMs
+        ?? (afterHost ? bridgeTimeoutFor(afterHost, effectiveArgs) : undefined);
+    return {
+        needsStartupRestore,
+        ...(bridgeTimeoutMs !== undefined ? { bridgeTimeoutMs } : {}),
+        ...(pathPolicy?.ownsPendingState ? { ownsPendingState: true } : {}),
+        ...sensitivePart,
+    };
 }
 
 // ---- Sensitive members: classifier and summaries ----

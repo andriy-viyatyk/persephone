@@ -14,8 +14,9 @@ import type { BoardSourceContext } from "../../../shared/board-source-context";
 export type ILinkDiffRevision =
     | { kind: "unstaged" }
     | { kind: "staged" }
-    | { kind: "head" }
-    | { kind: "commit"; hash: string; shortHash: string };
+    /** `path`: the repository-relative name at that revision, when the file was renamed. */
+    | { kind: "head"; path?: string }
+    | { kind: "commit"; hash: string; shortHash: string; path?: string };
 
 /** Output recorded by a Layer 1 or Layer 2 subscriber for Layer 3 to execute. */
 export type ILinkAction =
@@ -138,6 +139,10 @@ export interface ILinkPipeline {
     folderPath?: string;
     /** Main-issued private-session capability for one claimed download; never persisted. */
     sessionHandle?: string;
+    /** Privacy and route of the page this open was taken out of; `false` says it is not derived from the focused page. Never stored. */
+    sourceSession?: { privacy?: "user" | "agent"; route?: "tor" | "incognito" | `profile:${string}` | "unknown" } | false;
+    /** The kind of agent caller that sent this link event. Set by Persephone; never stored. */
+    scriptCaller?: "agent" | "board";
 }
 
 /**

@@ -1,4 +1,5 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
+import type { ITextEditor } from "../../api/types/text-editor";
 import type { MonacoEditor } from "../../editors/monaco/MonacoEditor";
 import type { TextFileModel } from "../../editors/content-host/TextFileModel";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
@@ -6,9 +7,8 @@ import { TEXT_NAVIGATION_TRAIT, TEXT_SELECTION_TRAIT } from "../../editors/base/
 import { runPageScript } from "../run-page-script";
 import type { IAiCallContext } from "../ai-vision/root";
 import { scriptRunOrigin } from "../script-origin";
-import { getAvailableScripts, openScriptInTab, saveScriptToLibrary, selectScript } from "../script-library-actions";
-import type { ScriptDropdownEntry } from "../script-library-actions";
-import { pages } from "../../api/pages";
+import { getAvailableScripts } from "../script-library-actions";
+import { scriptTabOpeners } from "../../editors/base/script-panel/script-tab-openers";
 
 const TEXT_ELEMENTS = [
     { name: "text-compare-left", purpose: "Compare with the left grouped page.", where: "left side of the text toolbar, when comparison is available" },
@@ -41,10 +41,10 @@ const TEXT_EDITOR_MEMBERS: readonly IAiMember[] = [
     { name: "encrypted", kind: "property", summary: "Whether the content is encrypted." },
     { name: "decrypted", kind: "property", summary: "Whether the encrypted file is unlocked." },
     { name: "withEncryption", kind: "property", summary: "Whether the file has encryption state." },
-    { name: "showEncryptionDialog", kind: "method", signature: "showEncryptionDialog(message?)", summary: "Ask the user for a password to encrypt or unlock; you never see it.", caution: "waits for the user's password" },
-    { name: "encryptWithCurrentPassword", kind: "method", signature: "encryptWithCurrentPassword()", summary: "Encrypt with the password already in memory.", caution: "encrypts the file" },
-    { name: "makeUnencrypted", kind: "method", signature: "makeUnencrypted()", summary: "Remove encryption.", caution: "writes the file unencrypted" },
-    { name: "saveFile", kind: "method", signature: "saveFile(saveAs?): boolean", summary: "Save; saveAs opens the native Save As dialog.", caution: "writes the user's file" },
+    { name: "showEncryptionDialog", kind: "method", signature: "showEncryptionDialog(message?)", summary: "Ask the user for a password to encrypt, unlock or change it; you never see it. Writes nothing until saveFile.", caution: "waits for the user's password" },
+    { name: "encryptWithCurrentPassword", kind: "method", signature: "encryptWithCurrentPassword()", summary: "Lock an unlocked document with the password in memory; writes nothing.", caution: "locks the document" },
+    { name: "makeUnencrypted", kind: "method", signature: "makeUnencrypted()", summary: "Remove encryption from an unlocked document; the file changes only on save.", caution: "the next save writes plain text" },
+    { name: "saveFile", kind: "method", signature: "saveFile(saveAs?): boolean", summary: "Save; saveAs opens the native Save As dialog. Throws without writing when the file changed on disk or its encoding cannot hold the text.", caution: "writes the user's file" },
     { name: "renameFile", kind: "method", signature: "renameFile(newName): boolean", summary: "Rename the file on disk.", caution: "renames the user's file" },
     { name: "promptRename", kind: "method", signature: "promptRename()", summary: "Open the Rename File dialog.", caution: "can rename the user's file" },
     { name: "openSearchInNavPanel", kind: "method", signature: "openSearchInNavPanel()", summary: "Open the page's navigation search panel." },
@@ -57,7 +57,7 @@ const TEXT_EDITOR_MEMBERS: readonly IAiMember[] = [
     { name: "scriptAvailableScripts", kind: "property", summary: "Library script paths for this language." },
     { name: "toggleScriptPanel", kind: "method", signature: "toggleScriptPanel()", summary: "Open or close the related script panel." },
     { name: "selectScript", kind: "method", signature: "selectScript(scriptPath?)", summary: "Select a library script; omit for the ad-hoc script.", caution: "replaces the panel's script" },
-    { name: "saveScript", kind: "method", signature: "saveScript()", summary: "Save the related script to the library; may open setup, name or overwrite dialogs.", caution: "writes a library script" },
+    { name: "saveScript", kind: "method", signature: "saveScript()", summary: "Save the related script to the library; may open setup, name or overwrite dialogs. Throws without writing when the file changed on disk.", caution: "writes a library script" },
     { name: "openScriptInTab", kind: "method", signature: "openScriptInTab()", summary: "Open the related script, or an empty library page, in a new tab." },
     { name: "closeScriptPanel", kind: "method", signature: "closeScriptPanel()", summary: "Close the related script panel." },
 ];
@@ -66,9 +66,9 @@ const TEXT_EDITOR_HELP = `Most curated elements are conditional and report visib
 No member accepts or returns a password: showEncryptionDialog's dialog has buttons and cancel only.
 Without a text host, the encryption and script getters return undefined and file, encryption and script actions throw.`;
 
-export class TextEditorFacade extends EditorFacadeBase<MonacoEditor> implements IAiVisible {
-    constructor(private readonly editor: MonacoEditor, readonly id: string, readonly name: string, private readonly callContext?: IAiCallContext) {
-        super(id, name);
+export class TextEditorFacade extends ElementEditorFacade<MonacoEditor> implements IAiVisible, ITextEditor {
+    constructor(private readonly editor: MonacoEditor, readonly id: "monaco", readonly name: string, private readonly callContext?: IAiCallContext) {
+        super(id, name, TEXT_ELEMENTS);
         this.setEditor(editor);
     }
 
@@ -80,7 +80,6 @@ export class TextEditorFacade extends EditorFacadeBase<MonacoEditor> implements 
             identitySummaries: { id: "Current editor id.", name: "Editor display name." },
             identityIndex: 0,
             help: TEXT_EDITOR_HELP,
-            elements: TEXT_ELEMENTS,
             summarize: () => ({ kind: "TextEditor", id: this.id, name: this.name, editorMounted: this.editorMounted }),
         });
     }
@@ -162,7 +161,7 @@ export class TextEditorFacade extends EditorFacadeBase<MonacoEditor> implements 
     }
 
     saveFile(saveAs?: boolean): Promise<boolean> {
-        return this.requireTextHost().saveFile(saveAs);
+        return this.requireTextHost().saveFile(saveAs, "throw");
     }
 
     renameFile(newName: string): Promise<boolean> {
@@ -221,37 +220,19 @@ export class TextEditorFacade extends EditorFacadeBase<MonacoEditor> implements 
     async selectScript(scriptPath?: string): Promise<void> {
         const host = this.requireTextHost();
         const availableScripts = getAvailableScripts(host.state.get().language || "");
-        if (!scriptPath) {
-            await selectScript(null, (update) => host.script.state.update(update));
-            return;
-        }
-
-        const entry = availableScripts.find((script) => script.entry?.path === scriptPath);
-        if (!entry) {
+        if (scriptPath && !availableScripts.some((script) => script.entry?.path === scriptPath)) {
             throw new Error(`Text editor action unavailable: script path not found: ${scriptPath}`);
         }
-        await selectScript(entry as ScriptDropdownEntry, (update) => host.script.state.update(update));
+        await host.script.selectScript(scriptPath || null);
     }
 
     saveScript(): Promise<void> {
         const host = this.requireTextHost();
-        return saveScriptToLibrary(host.script.state.get(), host.state.get().language, (update) => {
-            host.script.state.update(update);
-        });
+        return host.script.save(host.state.get().language, "throw");
     }
 
     openScriptInTab(): Promise<void> {
-        const host = this.requireTextHost();
-        return openScriptInTab(host.script.state.get(), {
-            openPath: async (filePath, libraryRoot) => {
-                const page = await pages.openPath(filePath);
-                if (!page || !libraryRoot) return;
-                const { attachExplorer } = await import("../../editors/explorer/page-explorer");
-                await attachExplorer(page, { rootPath: libraryRoot });
-                page.ensureSecondaryViewsModel();
-            },
-            openLibraryRoot: (libraryRoot) => pages.lifecycle.addEmptyPageWithNavPanel(libraryRoot),
-        });
+        return this.requireTextHost().script.openInTab(scriptTabOpeners);
     }
 
     closeScriptPanel(): void {

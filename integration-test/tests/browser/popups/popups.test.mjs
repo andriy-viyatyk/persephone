@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { test } from "../../../lib/context.mjs";
+import { inMain } from "../../helpers/main-script.mjs";
 import { closePage } from "../helpers.mjs";
 
 const pageText = "US-2055 popup fixture";
@@ -134,12 +135,6 @@ async function cleanup(ctx, server, ...pages) {
         await server.close();
     }
     if (cleanupError) throw cleanupError;
-}
-
-async function captureError(operation) {
-    try { await operation(); }
-    catch (error) { return error; }
-    return undefined;
 }
 
 export default [
@@ -333,7 +328,7 @@ export default [
             page = await openBrowser(ctx, server, "popup-events-agent-close");
             const popup = await openPopup(ctx, page);
             const openedEvents = await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass the maxLength call option. */ activeContext.call("events.recent", [50], { maxLength: 8000 }),
+                (activeContext) => activeContext.call("events.recent", [50], { maxLength: 8000 }),
                 (events) => events.some((event) => event.kind === "popup-opened" && event.text.includes(popup.id)),
             );
             const opened = openedEvents.find((event) => event.kind === "popup-opened" && event.text.includes(popup.id));
@@ -343,7 +338,7 @@ export default [
 
             await ctx.app.pages[page.id].editor.closePopup(popup.id);
             const closedEvents = await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass the maxLength call option. */ activeContext.call("events.recent", [50], { maxLength: 8000 }),
+                (activeContext) => activeContext.call("events.recent", [50], { maxLength: 8000 }),
                 (events) => events.some((event) => event.kind === "popup-closed" && event.text.includes(popup.id)),
             );
             const closed = closedEvents.find((event) => event.kind === "popup-closed" && event.text.includes(popup.id));
@@ -362,7 +357,7 @@ export default [
             await ctx.app.pages[page.id].editor.evaluate("window.close()", { tabId: popup.id });
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.popups, (items) => items.length === 0)).toEqual([]);
             const events = await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass the maxLength call option. */ activeContext.call("events.recent", [50], { maxLength: 8000 }),
+                (activeContext) => activeContext.call("events.recent", [50], { maxLength: 8000 }),
                 (items) => items.some((event) => event.kind === "popup-closed" && event.text.includes(popup.id)),
             );
             const closed = events.find((event) => event.kind === "popup-closed" && event.text.includes(popup.id));
@@ -479,10 +474,8 @@ export default [
             page = await openBrowser(ctx, server, "id-errors-primary");
             otherPage = await openSeparateBrowser(ctx, server, "id-errors-foreign");
             const popup = await openPopup(ctx, page);
-            const unknown = await captureError(() => ctx.app.pages[page.id].editor.evaluate("document.title", { tabId: "unknown-us2055-popup" }));
-            ctx.expect(unknown?.message.includes("unknown-us2055-popup")).toBe(true);
-            const foreign = await captureError(() => ctx.app.pages[otherPage.id].evaluate("document.title", { tabId: popup.id }));
-            ctx.expect(foreign?.message.includes(popup.id)).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.pages[page.id].editor.evaluate("document.title", { tabId: "unknown-us2055-popup" }), { message: "unknown-us2055-popup" });
+            await ctx.expect.rejects(() => ctx.app.pages[otherPage.id].evaluate("document.title", { tabId: popup.id }), { message: popup.id });
 
             for (const [method, args] of [
                 ["closeTab", [popup.id]],
@@ -492,15 +485,12 @@ export default [
                 ["forward", [{ tabId: popup.id }]],
                 ["navigateAndWait", [`${server.url}/destination`, { tabId: popup.id }]],
             ]) {
-                const error = await captureError(() => page.node[method](...args));
-                ctx.expect(error).toBeTruthy();
+                await ctx.expect.rejects(() => page.node[method](...args));
             }
-            const activeOnly = await captureError(() => ctx.app.pages[page.id].editor.navigateAndWait(`${server.url}/destination`, { tabId: popup.id }));
-            ctx.expect(activeOnly?.message.includes("active tab only")).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.pages[page.id].editor.navigateAndWait(`${server.url}/destination`, { tabId: popup.id }), { message: "active tab only" });
             await ctx.app.pages[page.id].editor.closePopup(popup.id);
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.popups, (items) => items.length === 0)).toEqual([]);
-            const closed = await captureError(() => ctx.app.pages[page.id].editor.evaluate("document.title", { tabId: popup.id }));
-            ctx.expect(closed?.message.includes(popup.id)).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.pages[page.id].editor.evaluate("document.title", { tabId: popup.id }), { message: popup.id });
         } finally {
             await cleanup(ctx, server, otherPage, page);
         }
@@ -526,10 +516,32 @@ export default [
             page = await openBrowser(ctx, server, "beforeunload-refusal");
             const popup = await openPopup(ctx, page);
             await ctx.app.pages[page.id].editor.evaluate("window.onbeforeunload = () => 'Stay here'", { tabId: popup.id });
-            const error = await captureError(() => ctx.app.pages[page.id].editor.closePopup(popup.id));
-            ctx.expect(error).toBeTruthy();
-            ctx.expect(error.message).toContain("refused to close");
+            await ctx.expect.rejects(() => ctx.app.pages[page.id].editor.closePopup(popup.id), { message: "refused to close" });
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.popups, (items) => items.some((item) => item.id === popup.id))).toBeTruthy();
+        } finally {
+            await cleanup(ctx, server, page);
+        }
+    }),
+
+    // US-2587: Escape is not a user gesture, as in Chrome.
+    test("Escape is not a gesture", async (ctx) => {
+        const server = await startServer();
+        let page;
+        try {
+            page = await openBrowser(ctx, server, "escape-not-gesture");
+            await waitForPopupRateWindow(ctx, page);
+            await inMain(ctx, `const guest = electron.webContents.getAllWebContents()
+                .find((contents) => contents.getURL() === ${JSON.stringify(`${server.url}/parent`)});
+                guest.emit("before-input-event",
+                    { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } },
+                    { type: "keyDown", key: "Escape", code: "Escape", control: false, alt: false, shift: false, meta: false });
+                return true;`);
+            await ctx.app.pages[page.id].editor.evaluate("window.open('/popup-target', '_blank'); 1");
+            const outcome = await ctx.waitFor(async (active) => ({
+                tabs: (await active.app.pages[page.id].editor.tabs).length,
+                blocked: await active.app.window.screen.count('[data-name="popup-blocked-bar"]'),
+            }), (state) => state.tabs > 1 || state.blocked > 0);
+            ctx.expect(outcome).toEqual({ tabs: 1, blocked: 1 });
         } finally {
             await cleanup(ctx, server, page);
         }

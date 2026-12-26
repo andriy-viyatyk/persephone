@@ -26,6 +26,7 @@ import type { BoardOpenContentRequest } from "../../../ipc/board-bridge/frame-pr
 import type { EditorView } from "../../../shared/types";
 import { parseBoardEditorId } from "../../../shared/board/board-editor-id";
 import { EditorId } from "../../../shared/editor-ids";
+import { pageSourceSession, type ISourcePage } from "../../api/pages/page-source-session";
 
 export interface BoardOpenContentReply {
     /** Id of the created page. */
@@ -51,6 +52,7 @@ const DEFAULT_LANGUAGE = "plaintext";
  */
 export function resolveBoardOpenContent(
     request: BoardOpenContentRequest | undefined,
+    sourcePage?: ISourcePage | null,
 ): BoardOpenContentReply {
     if (!request || typeof request !== "object") {
         return { error: 'openContent() expects an options object, e.g. { editor: "md-view" }.' };
@@ -88,7 +90,9 @@ export function resolveBoardOpenContent(
         : undefined;
 
     try {
-        const page = pages.lifecycle.addEditorPage(editor as EditorView, language, title, content, editorSettings);
+        const page = pages.lifecycle.addEditorPage(editor as EditorView, language, title, content, editorSettings, {
+            sourceSession: pageSourceSession(sourcePage),
+        });
         return { pageId: page.id };
     } catch (error) {
         return { error: errMessage(error, "openContent() failed.") };

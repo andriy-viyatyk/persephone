@@ -1,5 +1,5 @@
 import type { PageModel } from "../../api/pages/PageModel";
-import type { IPageHistoryEntry } from "../../api/types/page-history";
+import type { IPageHistory, IPageHistoryEntry } from "../../api/types/page-history";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 
 const HISTORY_MEMBERS: readonly IAiMember[] = [
@@ -11,7 +11,7 @@ const HISTORY_MEMBERS: readonly IAiMember[] = [
 ];
 
 /** Script-facing, read-only projection of a page's navigation history. */
-export class PageHistoryNode implements IAiVisible {
+export class PageHistoryNode implements IPageHistory, IAiVisible {
     constructor(private readonly pageProvider: () => PageModel | undefined) {}
 
     get canGoBack(): boolean { return this.pageProvider()?.history.canGoBack ?? false; }

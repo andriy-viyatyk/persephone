@@ -6,15 +6,13 @@ The trait system is a universal mechanism for **capability declaration and drag-
 
 ### Problems it solves
 
-1. **Drag-and-drop type safety** — Drop targets used to check ad-hoc string constants or proprietary MIME types. The trait system replaces those with typed, serializable payloads and a central registry.
+1. **Drag-and-drop type safety** — A drag carries a typed, serializable payload, and a central registry describes what it can do. Drop targets do not compare ad-hoc strings or MIME types.
 
-2. **Cross-type drops** — A Notes category tree can accept dropped links from the link editor. The drop target checks if the payload's traits include `LINK` — without knowing what dragged it.
+2. **Cross-type drops** — A category tree can accept links dragged from the link editor. The drop target checks whether the payload's traits include `LINK` — without knowing what dragged it.
 
-3. **React-DnD removal** — All drag-and-drop in the application is now native HTML5. The trait system provides the type-identification layer that React-DnD's type matching previously handled.
+### Trait-based data binding
 
-### What it does NOT do yet
-
-The `TraitKey`/`TraitSet`/`Traited` primitives were designed for **component data adaptation** (replacing accessor function props like `getLabel`, `getIcon`, etc.) but this usage is not yet implemented. The component library can build on these primitives. Currently only the drag-and-drop part of the system is actively used.
+`Traited<T>` also lets UIKit list components read any item shape: `ListBox`, `Select`, `MultiSelect` and `MultiListBox` use `LIST_ITEM_KEY` (`uikit/ListBox/types.ts`), `SegmentedControl` uses `SEGMENT_KEY`, and `RadioGroup` has its own key. The authoring rule is [UIKit Rule 3](../../src/renderer/uikit/CLAUDE.md#rule-3--trait-based-data-binding-listcollection-components).
 
 ---
 
@@ -102,20 +100,19 @@ Every draggable type must have a `TraitTypeId`. Values are serializable strings.
 
 ```typescript
 export enum TraitTypeId {
-    // Data items (carry registered TraitSets)
     ILink             = "ILink",
     BrowserTab        = "BrowserTab",
     PinnedLink        = "PinnedLink",
-
-    // Component-level reorder (type discriminator only — no TraitSet registered)
     PageTab           = "PageTab",
     GridColumn        = "GridColumn",
     MenuFolder        = "MenuFolder",
     PinnedEditor      = "PinnedEditor",
+    OsFile            = "OsFile",       // OS files dropped from the desktop
+    MnemeLink         = "MnemeLink",    // a Mneme tree node
 }
 ```
 
-The first group (`ILink` through `PinnedLink`) have TraitSets registered, so drop targets can query their traits. The second group (`PageTab` and below) are used only as type discriminators — the drop handler checks `payload.typeId === TraitTypeId.PageTab` directly and doesn't need trait resolution.
+`ILink`, `OsFile` and `MnemeLink` have registered TraitSets, so drop targets can query their traits. The other values are type discriminators only — the drop handler checks `payload.typeId === TraitTypeId.PageTab` directly and does not need trait resolution.
 
 ### Registration
 
@@ -129,7 +126,7 @@ registrations there rather than moving them back into the trait definitions.
 traitRegistry.register(TraitTypeId.MnemeLink, mnemeLinkTraits);
 ```
 
-> **Registered TraitSets:** `ILink` (`LINK` *and* `FILE_LINK` — a link to a local file also yields its bytes), `OsFile` (the `FILE_LINK` trait), and `MnemeLink` (both `LINK` *and* `FILE_LINK`). The remaining `TraitTypeId` values (`Note`, etc.) are type discriminators only — their TraitSets are not registered. Cross-type drops include dropping links into the Notes category tree, dropping **OS files, file-tree nodes, or links into a link collection**, and dropping **OS files, local-file links, or Mneme nodes into the Mneme tree** via the `FILE_LINK` trait (see "File content drops" below).
+> **Registered TraitSets:** `ILink` (`LINK` *and* `FILE_LINK` — a link to a local file also yields its bytes), `OsFile` (the `FILE_LINK` trait), and `MnemeLink` (both `LINK` *and* `FILE_LINK`). The remaining `TraitTypeId` values are type discriminators only. Cross-type drops include dropping links into a category tree, dropping **OS files, file-tree nodes, or links into a link collection**, and dropping **OS files, local-file links, or Mneme nodes into the Mneme tree** via the `FILE_LINK` trait (see "File content drops" below).
 
 ---
 
@@ -143,12 +140,13 @@ Defined in `/src/renderer/core/traits/dnd.ts`.
 /**
  * Serialize a typed payload into the native dataTransfer.
  * Sets MIME type "application/persephone-trait".
- * Also sets effectAllowed = "move".
+ * Sets effectAllowed (default "move").
  */
 function setTraitDragData(
     dataTransfer: DataTransfer,
     typeId: TraitTypeId,
     data: unknown,
+    effectAllowed: DataTransfer["effectAllowed"] = "move",
 ): void;
 ```
 
@@ -178,7 +176,7 @@ interface TraitDragPayload {
 }
 ```
 
-### Only drags this document started (US-2145)
+### Only drags this document started
 
 Any drag can carry the `application/persephone-trait` MIME type: a web page in a browser tab can set
 it in its own `dragstart`, and Chromium hands that drag to the app window when it leaves the page.
@@ -245,43 +243,44 @@ traitRegistry.register(TraitTypeId.MyNewType, myTraits);
 
 ### Step 3 — Wire the drag source
 
-Import the traits file in the drag source component so the `traitRegistry.register()` call runs:
+Import the traits file in the drag source view so the `traitRegistry.register()` call runs, and call `setTraitDragData` from the native `dragstart` handler. A drag that must not start calls `preventDefault()`:
 
 ```typescript
-import "../../myEditorTraits"; // side-effect: registers the trait
-
-// In the drag handler:
-const handleDragStart = useCallback((e: React.DragEvent) => {
-    e.stopPropagation();
-    setTraitDragData(e.dataTransfer, TraitTypeId.MyNewType, { id: item.id });
-    setIsDragging(true);
-}, [item.id]);
+// ui/tabs/PageTabView.ts (shortened)
+private handleDragStart(event: DragEvent): void {
+    const page = this.props.model;
+    if (!canDrag(page)) {
+        event.preventDefault();
+        return;
+    }
+    setTraitDragData(event.dataTransfer!, TraitTypeId.PageTab, { key: page.id });
+}
 ```
+
+The view installs it with `this.listen(this.root, "dragstart", ...)`, so disposal removes the listener.
 
 ### Step 4 — Wire the drop target
 
-Check `hasTraitDragData` in `onDragOver`/`onDragEnter`, then handle in `onDrop`:
+Check `hasTraitDragData` in `dragenter` / `dragover` and call `preventDefault()` to accept, then handle `drop`:
 
 ```typescript
-const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    const payload = getTraitDragData(e.dataTransfer);
-    if (!payload) return;
+// ui/tabs/PageTabView.ts (shortened)
+private handleDrop(event: DragEvent): void {
+    const payload = getTraitDragData(event.dataTransfer!);
+    if (payload?.typeId !== TraitTypeId.PageTab) return;
+    const sourceId = (payload.data as { key: string }).key;
+    if (sourceId !== this.props.model.id) pages.layout.moveTab(sourceId, this.props.model.id);
+    event.preventDefault();
+    event.stopPropagation();
+}
+```
 
-    // Option A: exact type check
-    if (payload.typeId === TraitTypeId.MyNewType) {
-        const data = payload.data as MyDragData;
-        doSomething(data.id);
-        return;
-    }
+That is an exact type check. To accept every type that shares a trait, resolve it instead, as `components/tree-provider/drop-dispatch.ts` does:
 
-    // Option B: trait resolution (accepts multiple types that share a trait)
-    const traits = resolveTraits(payload.typeId);
-    if (traits?.has(MY_TRAIT)) {
-        const trait = traits.get(MY_TRAIT)!;
-        doSomething(trait.getId(payload.data));
-    }
-}, []);
+```typescript
+const traits = resolveTraits(payload.typeId);
+const linkTrait = traits?.get(LINK);
+const items = linkTrait?.getItems(payload.data) ?? [];
 ```
 
 ---
@@ -290,14 +289,7 @@ const handleDrop = useCallback((e: React.DragEvent) => {
 
 Some drags reorder items within a single component (tab reorder, grid column reorder, pinned editors). These don't need cross-type drops or trait resolution — the `TraitTypeId` is used only to confirm the drag originated from the right component. No `TraitSet` is registered.
 
-The Tools & Editors pin flow also uses `PinnedEditor` for source drags from built-in rows and
-registered-board leaves. Its serializable payload is discriminated as `{ kind: "source", ref }`
-for a new pin or `{ kind: "reorder", index, ref }` for an existing rail row. Source drags mutate
-the unified pin list only on `drop`, using the current row index or the rail's append position;
-existing rail-row reordering remains live on `dragover`. An app-local document event carries the
-active pinned ref and a `pin`/`unpin` mode because protected `DataTransfer` payloads are not
-available during hover. Only the rail accepts `pin`, and only the Built-in or Registered boards
-tab bodies accept `unpin`.
+The Tools & Editors categories use `PinnedEditor`. Its payload has a `kind`: `source` (an editor or registered board from the tree), `category-item` (a row already in a category) or `category-block` (a whole category). `editors/tools-hub/EditorCategoryColumnListView.ts` starts and accepts these drags; a drop on the tree (`EditorsTreeView.ts`) removes the item from its category. Check the payload shape before use, as `isEditorCategoryDragData` does.
 
 Example from the native `BrowserTabsPanel.ts`:
 
@@ -320,99 +312,79 @@ const onDrop = (event: DragEvent): void => {
 
 ---
 
-## Pattern: Nested Element dragEnterCount
+## Pattern: Nested Element Drag Counting
 
-HTML5 `onDragLeave` fires when entering a **child element** — without this fix, `isOver` flickers off briefly whenever the pointer crosses a child boundary. Fix with a counter:
+HTML5 `dragleave` fires when the pointer moves from a target into a **child element**. Without a counter the drop highlight flickers at every child boundary. Count `dragenter` against `dragleave` and act only on the first enter and the final leave.
+
+`uikit/shared/drag-enter-counter.ts` (`DragEnterCounter`) does the counting per target key: `enter(key)` is `true` for the first enter, `leave(key)` is `true` for the final leave, `clear()` on drop and drag end. `uikit/shared/drop-target-tracker.ts` (`DropTargetTracker`) adds one cancellable hover timer and `dispose()`:
 
 ```typescript
-const dragEnterCount = useRef(0);
+// a view or model with many rows (see uikit/Tree/TreeDndModel.ts)
+private readonly dropTargets = new DropTargetTracker<string>();
 
-const handleDragEnter = useCallback((e: React.DragEvent) => {
-    dragEnterCount.current++;
-    if (hasTraitDragData(e.dataTransfer)) {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "move";
-        setIsOver(true);
-    }
-}, []);
-
-const handleDragLeave = useCallback(() => {
-    dragEnterCount.current--;
-    if (dragEnterCount.current <= 0) {
-        dragEnterCount.current = 0;
-        setIsOver(false);
-    }
-}, []);
-
-const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    dragEnterCount.current = 0;  // Reset on drop
-    setIsOver(false);
-    // ... handle drop
-}, []);
+onDragEnter(key: string): void {
+    if (this.dropTargets.enter(key)) this.highlight(key);
+}
+onDragLeave(key: string): void {
+    if (this.dropTargets.leave(key)) this.clearHighlight(key);
+}
+onDrop(): void {
+    this.dropTargets.clear();
+}
 ```
 
-**Required when:** The drop target element has child elements that can receive mouse events. Used in: `BrowserTabsPanel`, `FolderItem`, `PageTab`, `HeaderCell`.
-
-**Not required when:** The element has no interactive children (e.g., a plain `<div>` with only text). Used in: `PinnedLinksPanel`.
+Used by `TreeDndModel` and `CategoryViewModel`. A single element may keep one number instead (`PageTabView`, `BrowserTabsPanel`, `PinnedLinksPanelView`, `folder-item-record.ts` (Menu Bar folder rows)); reset it on drop. An element with no interactive children needs no counter.
 
 ---
 
-## Pattern: Live Reorder via onDragOver
+## Pattern: Reorder With a Drop Indicator
 
-For live reorder (item visually moves while dragging, before drop), `onDragOver` fires continuously and updates order on each call. A **module-level variable** tracks the dragging index (not React state, to avoid re-renders):
+The list does not move while dragging: it shows where the item will go and reorders on `drop`. Hover cannot read the payload, so a **module-level variable** holds the dragged index:
 
 ```typescript
-// Module scope — survives re-renders, resets to -1 when drag ends
-let draggingIndex = -1;
+// editors/link-editor/PinnedLinksPanelView.ts (shortened)
+let draggingPinIndex = -1;
 
-// In the component:
-const handleDragStart = useCallback((e: React.DragEvent) => {
-    draggingIndex = index;
-    setTraitDragData(e.dataTransfer, TraitTypeId.MyType, { index });
-    setIsDragging(true);
-}, [index]);
+private readonly handleDragStart = (event: DragEvent): void => {
+    draggingPinIndex = this.props.index;
+    setTraitDragData(event.dataTransfer!, TraitTypeId.PinnedLink, { index: this.props.index });
+};
 
-const handleDragOver = useCallback((e: React.DragEvent) => {
-    if (draggingIndex >= 0 && draggingIndex !== index) {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "move";
-        onMove(draggingIndex, index);   // swap in parent state
-        draggingIndex = index;          // update after each swap
-    }
-}, [index, onMove]);
+private readonly handleDragOver = (event: DragEvent): void => {
+    if (!hasTraitDragData(event.dataTransfer) || draggingPinIndex < 0
+        || draggingPinIndex === this.props.index) return;
+    event.preventDefault();
+    event.dataTransfer!.dropEffect = "move";
+};
 
-const handleDragEnd = useCallback(() => {
-    draggingIndex = -1;
-    setIsDragging(false);
-}, []);
+private readonly handleDrop = (event: DragEvent): void => {
+    event.preventDefault();
+    const payload = getTraitDragData(event.dataTransfer!);
+    if (!payload || payload.typeId !== TraitTypeId.PinnedLink) return;
+    const data = payload.data as { index: number };
+    if (data.index !== this.props.index) this.props.model.reorderPinnedLink(data.index, this.props.index);
+};
+
+private readonly handleDragEnd = (): void => {
+    draggingPinIndex = -1;
+};
 ```
-
-**Used by:** `ToolsEditorsPanel` (pinned editor reorder), `PinnedLinksPanel`.
 
 ---
 
 ## Pattern: Tree Trait Integration
 
-`Tree` has built-in trait drag-and-drop support via props — no custom handlers needed in the consumer:
+`Tree` has built-in trait drag-and-drop support via props — no custom handlers needed in the consumer. `TreeProviderView` passes:
 
 ```typescript
-<Tree
-    // ... standard tree props ...
-    traitTypeId={TraitTypeId.PinnedLink}  // Makes cells draggable
-    getDragData={(item) => ({ category: item.category })}  // Payload for drag
-    acceptsDrop                                  // Enables drop highlighting
-    canTraitDrop={(dropItem, payload) => {        // Filter accepted types
-        if (payload.typeId === TraitTypeId.Note) return true;
-        return !!resolveTraits(payload.typeId)?.has(LINK);
-    }}
-    onTraitDrop={(dropItem, payload) => {         // Handle the drop
-        vm.categoryTraitDrop(dropItem, payload);
-    }}
-/>
+traitTypeId: TraitTypeId.ILink,        // makes rows draggable
+getDragData: this.getDragData,         // payload for a drag
+acceptsDrop: true,                     // enables drop highlighting
+canTraitDrop: this.canTraitDrop,       // (source, payload, level, event) => boolean
+onTraitDrop: this.onTraitDrop,         // (source, payload, level, event) => void
 ```
 
-The `Tree` internally uses the same native HTML5 handlers (`onDragStart`, `onDragEnter`, etc.) with `dragEnterCount` for visual feedback. Return `null` from `getDragData` to prevent dragging a specific node.
+`TreeDndModel` installs the native `dragstart`, `dragenter`, `dragover`, `dragleave` and `drop` handlers and counts enters with a `DropTargetTracker`. Return `null` from `getDragData` to prevent dragging a specific node.
 
 **A tree drag may carry N items.** In a multi-select tree (`multiSelect`, currently the Explorer
 panel) a drag that starts on a *selected* row carries the whole selection; a drag on an
@@ -430,12 +402,12 @@ A drag source can choose its **trait-type id** instead of defaulting to `ILink`.
 
 `Tree` also exposes `onDragStartOverride?(source, level, e) => boolean`, a first-chance `dragstart` hook that runs **before** the trait payload is built. Returning `true` signals that the handler took over the gesture (it already called `e.preventDefault()`); the `Tree` then skips its own trait-drag setup. This keeps UIKit free of Electron/IPC — the app layer supplies the native behavior.
 
-`TreeProviderView` uses it so that **every** local-file-provider row drag is a native OS drag: it hands off to `webContents.startDrag` (via the `startOsFileDrag` IPC endpoint → `src/main/os-drag-service.ts`), producing a real Windows **CF_HDROP** drag that Windows Explorer and Microsoft Teams accept as a file copy. No modifier is needed.
+`TreeProviderView` uses it so that **every** local-file-provider row drag is a native OS drag: it hands off to `webContents.startDrag` (via the `startOsFileDrag` IPC endpoint → `src/main/os/os-drag-service.ts`), producing a real Windows **CF_HDROP** drag that Windows Explorer and Microsoft Teams accept as a file copy. No modifier is needed.
 
 One gesture serves both directions because a native OS drag dropped **back inside** a Persephone window re-enters as an ordinary OS file drop: `GlobalEventService.captureDrop` tags it (capture phase) with an `OsFile` (`FILE_LINK`) descriptor, so trait-aware drop targets receive it identically to a drop from Windows Explorer. The drag payload is therefore always `FILE_LINK` (never `LINK`/`sourceId`), which is why a drop into another Explorer folder is treated as an import rather than a same-source move — the move-vs-copy choice is instead offered at drop time (see the `FILE_LINK` import branch below). Non-file providers (Mneme, archive, link collections) don't start an OS drag; they keep the in-process HTML5 trait drag.
 
 The folder-content view drags out the same way, through the same override prop on `LinksList` /
-`LinksTiles` (see [secondary-views.md](secondary-views.md) §12). It has no second, in-process path:
+`LinksTiles` (see [category view](secondary-views/category-view.md)). It has no second, in-process path:
 because the override is gated to the local-file provider and returns `true` for every draggable
 row there, the trait payload is only ever reached when nothing is draggable — so its list
 components keep their single-item trait payload rather than carrying an unused plural one. The tree
@@ -462,17 +434,32 @@ export const FILE_LINK = new TraitKey<FileLinkTrait>("FileLink");
 
 A drop target dispatches **by trait + source + its own capability** — it never checks "what kind of object is this". `resolveTraitDrop` (in `components/tree-provider/drop-dispatch.ts`) resolves the payload's traits for the Mneme, File, Archive, and link-collection trees and for folder pages; `executeTraitDropAction` is the one executor, reached through `ProviderItemController.canDrop` / `drop`. The order is:
 
-1. `LINK` present **and** `getSourceId(data) === provider.sourceUrl` → **move** within the provider (file rename, or category reassign for a collection) — same store, even across windows.
-2. else `LINK` present **and** the target implements `importLinks` → **catalog add/move** by href (store link metadata; a duplicate href is *moved* into the target category, not duplicated).
-3. else file content present (`FILE_LINK.getFiles(data).length > 0`) **and** the target implements `importFiles` → **import/copy** the bytes (`getBytes()` → store). For a provider whose `treeActionPolicy` allows moving real files (the local-file provider), the drop executor routes this to `dropOsFilesInto`, which offers a **Move / Copy / Cancel** choice (Move only when the items are real files with a `filePath`) and applies it via `copyPathsInto`; other byte-backed targets (Mneme uploads) use the plain `importFiles` copy.
-4. else **ignore** — there is no rename fallback, so a file-backed target never feeds a foreign href to `rename`.
+The source id of a tree is `treeDragSourceId(provider)`: the provider's `dragSourceId` when it declares one, else its `sourceUrl`. A link collection declares its file path, or the editor id while it has none, so it is asked for at drag and drop time.
 
-Two target capabilities decide branches 2 and 3:
+`resolveTraitDrop` answers with one action for each drop mode (move and copy):
+
+1. **Same source** (`LINK` and `getSourceId(data) === treeDragSourceId(provider)`): a move in the provider (`move`:
+   file rename, or category change in a collection), or `move-tree` when the source provider has the same
+   `backingStoreKey` and the files are not local. Copy mode copies local files (`copy-local`).
+2. **Transfer**: the source provider is in this window, both providers have a `transfer` capability
+   (`treeTransferCapability`) and the target is writable (another source, or copy mode). A board-scheme link whose
+   source provider is not reachable gives `transfer-source-unavailable`.
+3. **Links**: the target implements `importLinks` and links are allowed: store them by href (`import-links`; a
+   duplicate href moves to the target category).
+4. **File content** (`FILE_LINK.getFiles`): a writable target with `transfer` that is not the local file system takes
+   `transfer-files`; else `importFiles` takes `import-files`. For the local-file provider `dropOsFilesInto` offers
+   **Move / Copy / Cancel** (Move only for real files with a `filePath`), applied by `transferLocalFiles`.
+5. Else nothing. There is no rename fallback.
+
+A drop has one target path, `DropTarget.path`: the provider's list path, which moves, copies and both imports get.
+A file row means its own folder. `MnemeTreeProvider.importFiles` also accepts an `mneme://` href, for scripts.
+
+Two target capabilities decide steps 3 and 4:
 
 - **`importLinks`** (catalog targets — a link collection) — stores link metadata by href.
 - **`importFiles`** (byte-backed targets — Mneme uploads, File tree writes) — copies file content.
 
-**Links are checked before file content (branch 2 before 3)** so that any node exposing a usable link href — a Mneme document, an http link, a local-file path — becomes a proper link when dropped on a target that catalogs by reference, rather than being copied as bytes. Only catalog providers implement `importLinks`; file-backed targets (File, Mneme, Archive) have no `importLinks` and fall through to the byte-copy branch, so dropping a node *into* a Mneme root still copies the document. Every link href is a usable, openable URL (a Mneme node's href is the canonical `mneme://{root}/{path}` — see [`mneme-link.ts`](../../src/renderer/content/mneme-link.ts)), so there is no "broken href" case to guard against.
+**Links are checked before file content (step 3 before 4)** so that any node exposing a usable link href — a Mneme document, an http link, a local-file path — becomes a proper link when dropped on a target that catalogs by reference, rather than being copied as bytes. Only catalog providers implement `importLinks`; file-backed targets (File, Mneme, Archive) have no `importLinks` and fall through to the byte-copy branch, so dropping a node *into* a Mneme root still copies the document. Every link href is a usable, openable URL (a Mneme node's href is the canonical `mneme://{root}/{path}` — see [`mneme-link.ts`](../../src/shared/mneme-link.ts)), so there is no "broken href" case to guard against.
 
 Because dispatch keys on traits + capability, a producer becomes droppable with **zero target changes**:
 
@@ -488,26 +475,16 @@ The `LINK`/`FILE_LINK` split keeps each trait single-purpose: identity lives in 
 
 | TraitTypeId | Drag source | Drop targets | TraitSet registered |
 |---|---|---|---|
-| `ILink` | `LinksList`, `LinksTiles`, `TreeProviderView` | `TreeProviderView` (link collection, Mneme tree) | Yes — `LINK` + `FILE_LINK` traits |
+| `ILink` | `LinksListView`, `LinksTilesView`, `TreeProviderView` | `TreeProviderView` and folder pages (link collection, Mneme tree) | Yes — `LINK` + `FILE_LINK` traits |
 | `BrowserTab` | `BrowserTabsPanel` | `BrowserTabsPanel` (reorder) | No |
-| `PinnedLink` | `PinnedLinksPanel` | `PinnedLinksPanel` (reorder) | No |
-| `PageTab` | `PageTab` | `PageTab` (reorder) | No |
-| `GridColumn` | `HeaderCell` | `HeaderCell` (reorder) | No |
-| `MenuFolder` | `FolderItem` (sidebar) | `FolderItem` (reorder) | No |
-| `PinnedEditor` | Built-in editor rows, registered-board leaves, and pinned rail rows | Pinned rail (insert/reorder); Built-in and Registered boards tab bodies (unpin) | No |
-| `OsFile` | OS desktop file drag (synthesized in the capture-phase drop handler) | `TreeProviderView` (Mneme tree, link collection import) | Yes — `FILE_LINK` trait |
+| `PinnedLink` | `PinnedLinksPanelView` | `PinnedLinksPanelView` (reorder) | No |
+| `PageTab` | `PageTabView` | `PageTabView`, `RightPageTabsView` (reorder) | No |
+| `GridColumn` | none (declared only) | none | No |
+| `MenuFolder` | `folder-item-record.ts` (Menu Bar folder rows) | `folder-item-record.ts` (Menu Bar folder rows, reorder) | No |
+| `PinnedEditor` | `EditorsTreeView`, `EditorCategoryColumnListView`, `BoardsTreeView` | `EditorCategoryColumnListView` (assign), `EditorsTreeView` (remove from category) | No |
+| `OsFile` | OS desktop file drag (synthesized in the capture-phase drop handler) | `TreeProviderView` (Mneme tree, link collection import, File tree through `FileTreeProvider.importFiles`) | Yes — `FILE_LINK` trait |
 | `MnemeLink` | `TreeProviderView` (Mneme tree) | `TreeProviderView` (Mneme tree) | Yes — `LINK` + `FILE_LINK` traits |
 
 ---
 
-## Key Files
-
-| Purpose | File |
-|---------|------|
-| Core primitives (TraitKey, TraitSet, Traited) | `/src/renderer/core/traits/traits.ts` |
-| TraitRegistry + TraitTypeId enum | `/src/renderer/core/traits/TraitRegistry.ts` |
-| Drag-and-drop utilities | `/src/renderer/core/traits/dnd.ts` |
-| Public exports | `/src/renderer/core/traits/index.ts` |
-| ILink trait definition | `/src/renderer/core/traits/linkTraits.ts` |
-| App-backed `OsFile` and `ILink` registrations | `/src/renderer/api/core-bootstrap.ts` |
-| Tree trait props | `/src/renderer/uikit/Tree/TreeModel.ts` |
+Files: [app-api](key-files/app-api.md) (traits) and [ui-theme](key-files/ui-theme.md) (Tree).

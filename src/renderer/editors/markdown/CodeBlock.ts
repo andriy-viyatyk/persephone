@@ -10,6 +10,7 @@ import { errMessage } from "../../../shared/utils";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { MarkdownBlockActionsView } from "./MarkdownBlockActionsView";
 import { hastText } from "./hast-dom";
+import { canRenderDiagrams } from "./markdown-sanitize";
 import type { Element } from "hast";
 import type { MarkdownRenderContext } from "./MarkdownBlockView";
 
@@ -260,7 +261,7 @@ export function createPreBlockNode(
 ): Node {
     const codeNode = node.children.find((child): child is Element => child.type === "element");
     const className = codeClassName(codeNode ?? node);
-    if (isMermaidLanguage(className)) {
+    if (isMermaidLanguage(className) && canRenderDiagrams(context.origin)) {
         const view = new MermaidBlockView({
             code: codeNodeText(codeNode),
             lightMode: mermaidLightMode,

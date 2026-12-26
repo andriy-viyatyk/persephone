@@ -37,7 +37,7 @@ Keep [active-work.md](active-work.md) current at every stage:
   under **Active** (starting now), **Planned** (queued), or **Scheduled** (not before a date,
   `**YYYY-MM-DD**` prefix). All three sections may hold documented tasks.
 - **Work starts on a Planned task:** move it to Active.
-- **Task completed:** mark `[x]` and follow completion rules (standalone → completed.md; epic task → stays until epic completes).
+- **Task completed:** follow [task-completion.md](standards/task-completion.md); `[x]` means reviewed (an epic task stays `[ ]` until then).
 
 ### Creating a new task ("Let's create a task for ...")
 
@@ -81,82 +81,49 @@ A delegated task normally earns both, including when Codex only wrote the task d
 **Do NOT run completion steps automatically after implementation** — the user tests manually first
 and may need more changes. Proceed only when the user says "let's complete the task" (or similar).
 
-> Canonical `/review`, `/document`, `/userdoc` skill definitions live in
-> [`.agents/skills/`](../.agents/skills/). Codex discovers them natively and spawns one sub-agent
-> per skill per [AGENTS.md](../AGENTS.md); Claude Code runs them as slash commands via thin
-> wrappers in `.claude/skills/`.
+**Then read [standards/task-completion.md](standards/task-completion.md) in full and follow it. It is
+mandatory, also for epics and for Rust crates.** The order: acceptance criteria → live smoke test →
+`/review` → `/document` → `/userdoc` → translations → dashboard → ask before deleting a task folder.
+Do not skip a step unless the user says so or that page says that it does not apply.
 
-**Rust implementations (`mneme/`, `launcher/`, `snip-tool/`):** skip `/review` (no Rust rules) and
-`/userdoc` (standalone binaries, not user-facing UI); verify `cargo build --release` and
-`cargo test` instead. Run `/document` only if a developer doc needs a pointer to new top-level
-structure — the crate's own `README.md` is its primary documentation.
+An epic is reviewed as a whole. Its tasks stay `[ ]` (implemented, not reviewed) until the skills have
+run; `[x]` means reviewed. Review is mandatory before an epic closes.
 
-#### Standalone tasks (no epic)
+#### Smoke test, not UI tests
 
-1. Verify acceptance criteria
-2. Run the UI tests for the affected areas and fix the failures — see [UI tests at completion](#ui-tests-at-completion)
-3. Run `/review` — validate against architecture docs; if it changed code, rerun step 2's selection
-4. Run `/document` — update developer docs in `/doc/`
-5. Run `/userdoc` — update the user-facing guides in `/assets/guides/`
-6. Translate new UI text — see [Translations at completion](#translations-at-completion)
-7. Update dashboard: mark `[x]`, move to [tasks/completed.md](tasks/completed.md), remove from dashboard
-8. Task folder cleanup (if any): **ask user before deleting**
-
-Steps 2-6 are mandatory unless the user explicitly says to skip.
-
-Work that edits `assets/guides/` also passes `npm run guides:check` (page limit 20,000 characters, hubs
-10,000; see [standards/guide-structure.md](standards/guide-structure.md)).
-
-#### Epic tasks — deferred review model
-
-`/review`, `/document`, `/userdoc` are scoped to the **epic**, not individual tasks (avoids
-re-reviewing the same code).
-
-- **Task within an epic completed:** verify acceptance criteria; keep it `[ ]` on the dashboard;
-  do NOT run the skills unless the user asks.
-- **User requests review mid-epic** ("review done tasks"): run the UI tests for the areas those
-  tasks touched (below), then the three skills over all implemented-but-unreviewed tasks, then mark
-  them `[x]`.
-- **Completing the epic:** run the UI tests for the areas the epic's unreviewed tasks touched, then
-  the skills for those tasks, and mark them `[x]`; translate new UI text (below); move the entire
-  epic block to [epics/completed.md](epics/completed.md) and remove from dashboard; ask before
-  deleting task folders.
-
-**Summary:** `[ ]` = implemented but unreviewed; `[x]` = reviewed. Review is mandatory before an
-epic closes.
-
-#### UI tests at completion
-
-The UI suite ([standards/integration-tests.md](standards/integration-tests.md)) runs long, so it is
-a completion step, not an implementation step:
-
-- **During implementation:** do not run the suite or whole areas. A test the task adds or rewrites
-  may be run on its own (its module with `--area`) to check that it works.
-- **At completion:** run every area the work touched, plus the areas of tests it added or changed,
-  in one `npm run test:ui -- --area <prefixes> --keep-open` run (add `--with git`, `network` and so
-  on when those tests need it). Fix the app when it is wrong and the test when the change made it
-  out of date; never bend an assertion to current behavior. Rerun the failures until green, then the
-  whole selection once more.
-- **Order:** tests before `/review`, so the review also sees the fixes the tests forced. If
-  `/review` changes code, rerun the selection.
-- The full suite runs only when the user asks.
+- **Check every change** with `npm run typecheck`, `npm run lint` and a short live smoke test in the running
+  Persephone: use the changed feature once the way a user does. Use your own pages and throwaway files, and
+  close them afterwards.
+- **Write tests.** Add a test for new behavior or a fixed bug where the suite can reach it, and rewrite or
+  remove a test whose functionality changed or no longer exists.
+- **Run individual tests only.** During a task or an epic an agent may run the tests it created, and existing
+  tests that had to be rewritten because the implementation changed:
+  `npm run test:ui -- --area <folder> --test "<name part>"`. Record the result in the task document, or say that
+  the test has not been run. A skipped test proves nothing: add what it requires (`--with git`, for example)
+  and look for "0 skipped".
+- **Never run a full area or the full suite**, also not at completion or after `/review`. It takes too long. The
+  full suite ([standards/integration-tests.md](standards/integration-tests.md)) is a pre-release step that runs
+  only when the user asks for it.
+- **Before a release** the agent warns the user when the full suite has not run on the code being released
+  (step 0 of [standards/release-process.md](standards/release-process.md)).
 
 #### Translations at completion
 
-If the work added or changed English catalog messages in `src/shared/i18n/en/`, add them to
-**every** built-in pack in `assets/languages/` before the task or epic closes, following
-[standards/localization.md](standards/localization.md), the
-[language-pack guide](../assets/guides/agents/languages.md) and its glossary (copy the current
-`hashEnglishMessage()` value into `source`). Done means `npm run i18n:check` reports every pack
-complete (`N/N`) with no stale hashes. Work that changed no catalog messages skips this step.
+New or changed English messages in `src/shared/i18n/en/` reach **every** built-in pack in
+`assets/languages/` before the task or epic closes: see
+[task-completion.md](standards/task-completion.md#translations-at-completion).
 
 ## Documentation Map
 
 | Need to...                    | Read...                                                |
 |-------------------------------|--------------------------------------------------------|
 | Understand architecture       | [architecture/overview.md](architecture/overview.md) |
+| Find the file that owns a behavior | [architecture/key-files.md](architecture/key-files.md) — one page per area |
 | Learn folder structure        | [architecture/folder-structure.md](architecture/folder-structure.md) |
+| Add a setting, `app.*` / `page` member, shortcut, IPC method, menu or toolbar item, board event, URL scheme, … | [standards/how-to-add.md](standards/how-to-add.md) |
 | Add a new editor              | [standards/editor-guide.md](standards/editor-guide.md) |
+| Work with boards              | [architecture/boards.md](architecture/boards.md) |
+| Work with another subsystem (data files, platform, MCP server, security, theming, …) | the page that [architecture/overview.md](architecture/overview.md#related-documentation) links |
 | Modify the browser editor     | [architecture/browser-editor.md](architecture/browser-editor.md) |
 | Add a UI component            | [standards/component-guide.md](standards/component-guide.md) — see also [`src/renderer/uikit/CLAUDE.md`](../src/renderer/uikit/CLAUDE.md) |
 | UIKit vs components/ split    | [standards/uikit-vs-components-split.md](standards/uikit-vs-components-split.md) |
@@ -171,17 +138,18 @@ complete (`N/N`) with no stale hashes. Work that changed no catalog messages ski
 | Work with scripting system    | [architecture/scripting.md](architecture/scripting.md) |
 | Work with capabilities (board/platform/agent) | [architecture/capabilities.md](architecture/capabilities.md) |
 | Check coding style            | [standards/coding-style.md](standards/coding-style.md) |
-| Run or add UI integration tests | [standards/integration-tests.md](standards/integration-tests.md) |
+| Run or add UI integration tests | [integration-test/README.md](../integration-test/README.md); the contract: [standards/integration-tests.md](standards/integration-tests.md) |
+| Complete a task or an epic    | [standards/task-completion.md](standards/task-completion.md) |
 | Set up Linux development in WSL | [linux-development.md](linux-development.md) |
 | Write or split a guide page   | [standards/guide-structure.md](standards/guide-structure.md) |
 | Add or update translated UI text | [standards/localization.md](standards/localization.md) |
-| Styling / inline-style inventory | [architecture/styling-inventory.md](architecture/styling-inventory.md) |
 | See active/planned work       | [active-work.md](active-work.md) |
-| Find the file that owns a behavior | [architecture/key-files.md](architecture/key-files.md) |
 | See future ideas              | [tasks/backlog.md](tasks/backlog.md) |
 | Publish a new build           | [standards/release-process.md](standards/release-process.md) |
 | Test MCP documentation        | [qa/README.md](../qa/README.md) (including [surface QA](../qa/surfaces/README.md)) |
 | User documentation            | [assets/guides/index.md](../assets/guides/index.md) |
+
+The browser, scripting, editors, pages and secondary-views pages are routers: read one, then the page it names.
 
 ## Project Overview
 
@@ -210,7 +178,7 @@ preview, and the bundled REST Client board for `.rest.json` collections.
 npm start           # Development mode (Vite dev server + HMR)
 npm run dist        # Build NSIS installer + ZIP
 npm run dist:publish # Build and publish to GitHub Releases (draft)
-npm run lint        # ESLint
+npm run lint        # ESLint, describe tables, import cycles, document links, page sizes and names, key-files pages, bundled-board copies and repeated test helpers
 npm run typecheck   # TypeScript checks plus the strictNullChecks gate in scripts/typecheck-strict.mjs
 ```
 
@@ -219,48 +187,38 @@ may leave the old package in place and skip its binary download. For the current
 `npm install --save-dev electron@github:castlabs/electron-releases#v44.9.3+wvcus`, then
 `node node_modules/electron/install.js` to download the runtime.
 
-## Folder Structure (Summary)
+## Where Things Are
 
-```
-/src
-  /main              # Electron main process
-  /renderer          # VanillaView frontend
-    /api             # Object Model — app.settings, app.pages, app.fs, app.proc, etc.
-    /ui              # Application shell — MainPage, tabs, sidebar, dialogs
-    /editors         # ALL editors (text, grid, markdown, compare, board, …)
-    /content         # Content delivery — providers, transformers, pipes
-    /audio           # Hidden audio window, reusable capture sources, playback, and DSP
-    /scripting       # Script execution, wrappers, editor facades, worker
-    /automation      # Path-based browser-like automation, CDP, snapshots
-    /uikit           # Standalone component library (canonical home for reusable primitives)
-    /components      # Persephone-coupled views/models (icons, page-manager, file-search, tree-provider, file lists, git-tree)
-    /core            # State primitives, utilities
-    /theme           # Styling
-  /ipc               # Inter-process communication
-/boards-assets       # Recommended-components catalog for Boards (manifest + 11 components, 10 skins)
-/assets              # Static assets (board-template/, demo-board/, agent/, guides/, editor-types/, …)
-/doc                 # Developer documentation
-  /epics             # Epic tracking
-/.agents
-  /skills            # Canonical shared skills: review, document, userdoc (native Codex skills)
-/.claude
-  /skills            # Claude-only skills (persephone-codex-dev, mcp-test-agent, …) + thin pointer wrappers
-                     # for the three shared skills above
-```
+| Folder | Holds | Start with |
+|--------|-------|------------|
+| `/src/main` | Electron main process | |
+| `/src/ipc` | Inter-process communication | |
+| `/src/shared` | Types and rules that both processes use | `types.ts` (`IEditorState`) |
+| `/src/renderer/api` | Object Model: `app.settings`, `app.pages`, `app.fs`, `app.proc`, … | `app.ts`; tabs: `pages/PagesModel.ts`, one tab: `pages/PageModel.ts`; files: `fs.ts`; events: `events/EventChannel.ts` |
+| `/src/renderer/ui` | Application shell: MainPage, tabs, sidebar, dialogs | |
+| `/src/renderer/editors` | ALL editors (text, grid, markdown, compare, board, …) | `base/EditorModel.ts`, `base/editorRegistry.ts`, `base/editor-matchers.ts` (file → editor) |
+| `/src/renderer/content` | Content delivery: providers, transformers, pipes | |
+| `/src/renderer/scripting` | Script execution, wrappers, editor facades, worker | |
+| `/src/renderer/automation` | Path-based browser-like automation, CDP, snapshots | |
+| `/src/renderer/audio` | Hidden audio window, capture sources, playback, DSP | |
+| `/src/renderer/uikit` | Standalone component library: the home of every reusable UI primitive | [`CLAUDE.md`](../src/renderer/uikit/CLAUDE.md) (authoring rules) |
+| `/src/renderer/components` | Persephone-coupled views and models (icons, file lists, trees, page manager); never a new pure primitive | [uikit-vs-components-split.md](standards/uikit-vs-components-split.md) |
+| `/src/renderer/core` | State primitives (`state/`), utilities (`utils/file-path.ts` for paths) | |
+| `/src/renderer/theme` | Styling | `color.ts` (color tokens) |
+| `/boards-assets` | Recommended-components catalog for Boards | |
+| `/assets` | Static assets: `guides/` (user guides, shipped inside the app: About page and `F1`), board templates, agent files | |
+| `/doc` | Developer documentation; epics in `/doc/epics` | |
+| `/.agents/skills` | Canonical shared skills: review, document, userdoc | |
+| `/.claude/skills` | Claude-only skills, and pointers to the three shared ones | |
 
-The `/assets/guides/` corpus is the canonical in-app copy shipped inside the app; users read it in
-the About page or with `F1`.
-
-New reusable UI primitives go in `uikit/`; the four `components/` folders are persephone-coupled and
-never receive new pure primitives — see
-[standards/uikit-vs-components-split.md](standards/uikit-vs-components-split.md) and
-[`src/renderer/uikit/CLAUDE.md`](../src/renderer/uikit/CLAUDE.md).
-Full details: [architecture/folder-structure.md](architecture/folder-structure.md).
+This table stays short. New or changed key files go into the pages of
+[key-files.md](architecture/key-files.md).
 
 ## Refactoring guardrails
 
 The [2026-11 roadmap](reviews/archive/refactoring-roadmap.md) and the
-[2026-12 review](reviews/refactoring-review-2026-12.md) removed duplicated rules, protocols and teardown lists. These
+[2026-12 review](reviews/archive/refactoring-review-2026-12.md) removed duplicated rules, protocols and teardown lists; the
+[code review of 2026-12-21](reviews/code-review-2026-12-21.md) removed the causes of lost data. These
 keep them from coming back; a plan or change that breaks one is sent back:
 
 1. **No new protocol code.** A new cross-process message uses the shared primitives for its boundary (service
@@ -274,7 +232,8 @@ keep them from coming back; a plan or change that breaks one is sent back:
    A special case at a call site where an extension point exists (editor sources, switch strategies, traits, open
    interceptors) is sent back.
 5. **Fix import direction, do not dodge it.** The error-level import zones in `eslint.config.mjs` must pass; they are
-   the enforced half of the "Dependency Rules" in [architecture/overview.md](architecture/overview.md). No
+   the enforced half of the "Dependency Rules" in [architecture/overview.md](architecture/overview.md). There is no
+   runtime import cycle in `src/` (`scripts/import-cycles-check.mjs`, no allowlist); move the code to its owner. No
    `await import()` to break a cycle, no wrapper module whose only job is getting past a zone, and a new zone exception
    states its reason in the config and in `overview.md`.
 6. **A `window.persephone` change bumps `BOARD_BRIDGE_VERSION`** and adds a history line.
@@ -291,13 +250,27 @@ keep them from coming back; a plan or change that breaks one is sent back:
     transport, log or runner keeps a path-regex list of members. `scripts/describe-tables-check.mjs` (in `npm run lint`)
     fails on drift.
 11. **Resources register with a declared scope.** A board resource registers its disposal with `BoardConnectionScope`
-    (one frame) or `BoardOwnerScope` (one board editor), each a `DisposableStore`; a browser tab resource joins
+    (one frame) or `BoardOwnerScope` (one board editor); a resource of a service process joins
+    `ModuleServiceProcess.scope`; a browser tab resource joins
     `BrowserEditor.tabReleased` and keeps its per-tab state in one record (as `PageRemoteTabState` does). Adding a
     step to a hand-kept teardown list is sent back.
 12. **Platform branches live in backends.** Feature code asks a backend (`selectPlatformBackend`) or the feature table.
     The `platform-check/no-scattered-platform-checks` ESLint rule fails any `isLinux` / `isWindows` / `isMac` /
     `process.platform` outside the platform modules and backends; its `platformChecks` allowlist only shrinks, and each
     entry states its reason. See [standards/coding-style.md](standards/coding-style.md#platform-specific-behavior).
+13. **Check after waiting.** Code that writes state after an `await` first checks that its input is still current:
+    `LatestRequest` for loads that can overtake each other, `takeSnapshot` / `isCurrent` (`document-state.ts`) for a
+    document, the ticket of `PageLeave` for a navigation.
+14. **Never replace what the user did not name.** Creating and renaming fail on an existing target (`resolveNewChild`,
+    `fs.rename` with `noReplace`). Replacing needs a question that names the file. A new file is fully in place before the
+    old one goes (`src/shared/node/durable-file.ts`).
+15. **Unreadable is not empty.** Data files go through the durable stores: `JsonFileStore` in main (with `LockedList` for a
+    list), `watched-data-file.ts` or `data-files.ts` in the renderer. They write atomically; an unreadable file is kept and
+    reported, a locked one is never overwritten.
+16. **Take over before letting go.** Moving a document, page or session between owners either finishes or leaves the old
+    owner intact: `transferHostInto` for a document, `PageTransfer` with main's `page-move.ts` for a page.
+17. **A test does what the user does.** It opens the file, presses the key and reads the file on disk the way a user would.
+    A fixed bug gets a test that fails without the fix.
 
 ## Critical Patterns
 
@@ -311,22 +284,9 @@ import { ArchiveEditorView } from "../archive/ArchiveEditorView";
 ```
 
 ### 2. Script Context (`page`, `app`, `io`)
-```javascript
-const data = JSON.parse(page.content);
-const output = page.grouped;
-output.content = JSON.stringify(result);
-await output.editorSwitches.switchTo("grid-json");
-
-// Typed editor access via facades
-if (output.editor.id === "grid-json") {
-    output.editor.addRows(5);
-}
-
-// Content pipe API — providers, transformers, events
-const pipe = io.createPipe(new io.HttpProvider(url, { headers }));
-const text = await pipe.readText();
-await app.events.openRawLink.sendAsync(io.createLinkData(url));
-```
+Scripts read and write `page.content` and `page.grouped`, reach an editor through its typed facade (`page.editor`, after
+`page.editorSwitches.switchTo("grid-json")` for example), and build pipes with `io.createPipe(...)`. Examples:
+[globals.md](architecture/scripting/globals.md) and [assets/guides/scripting](../assets/guides/scripting/index.md).
 
 ### 3. Grouped Pages
 Two tabs can be grouped side-by-side; accessing `page.grouped` auto-creates the grouped page;
@@ -337,20 +297,10 @@ Object Model APIs in `/src/renderer/api/`; state primitives in `/src/renderer/co
 see [state-management.md](architecture/state-management.md).
 
 ### 5. Content Delivery Pipeline
-3-layer pipeline in `/src/renderer/content/`; one `ILinkData` object is enriched by each layer:
-- **Layer 1 (Parsers):** reads `data.href`, sets `data.url` (`openRawLink` → `openLink`)
-- **Layer 2 (Resolvers):** sets `data.pipe` (temporal) + `data.pipeDescriptor` (persisted) + `data.target`, or records a typed non-content `data.action`
-- **Layer 3:** the open-actions dispatcher executes recorded non-content actions; content continues to the open handler, which consumes `data.pipe` and creates/navigates a page. `cleanForStorage(data)` builds `sourceLink` without transient actions.
-
-Board `linkHandlers` claims enter this same scheme registry after content-provider claims and record a capability action pinned to the claiming board. Main chooses an existing page for that board across live windows when possible; delivery still uses the existing capability `open` route.
-
-Content pipes (`IContentPipe`) compose a provider (data source) with transformers (data effects):
-```typescript
-const pipe = createPipe(new FileProvider(filePath), new ArchiveTransformer(entry));
-const text = await pipe.readText();  // FileProvider → ArchiveTransformer → decode
-```
-TextFileIOModel uses dual pipes: primary (source file) + cache (auto-save). Pipe state persists in
-`IEditorState.pipe` (`IPipeDescriptor`) for restore across restarts.
+Every open goes through three layers that enrich one `ILinkData`: parsers (`openRawLink`) → resolvers (`openLink`) →
+the open-actions dispatcher or the open handler. Content comes from a pipe: `createPipe(provider, ...transformers)`.
+`SourceSync` saves and reloads a text host, `EditorDraftStore` keeps unsaved drafts. Read
+[content-pipeline.md](architecture/content-pipeline.md) (open) and [text-documents.md](architecture/text-documents.md) (load, save) before you change it.
 
 ### 6. Event Channels
 `EventChannel.send()` is synchronous, freezes the event, and calls subscribers FIFO. Its
@@ -370,31 +320,3 @@ handler) intercept before earlier ones; it stops when the event is marked handle
 - **No direct `require("fs")`** — use `app.fs` (`/src/renderer/api/fs.ts`); only `fs.ts` and documented exceptions (see `coding-style.md`).
 
 Complete standards: [standards/coding-style.md](standards/coding-style.md).
-
-## Key Files
-
-**Full index: [architecture/key-files.md](architecture/key-files.md)** — purpose→path lookup
-for every subsystem, including design reasoning. Below is only the short list needed on almost any task.
-
-| Purpose                     | File                                              |
-|-----------------------------|---------------------------------------------------|
-| Shared types (IEditorState) | `/src/shared/types.ts`                            |
-| App object model            | `/src/renderer/api/app.ts`                        |
-| Page/tab management         | `/src/renderer/api/pages/PagesModel.ts`           |
-| Page container (tab)        | `/src/renderer/api/pages/PageModel.ts`            |
-| Editor base class           | `/src/renderer/editors/base/EditorModel.ts`       |
-| Editor registry             | `/src/renderer/editors/base/editorRegistry.ts`    |
-| File→editor matchers        | `/src/renderer/editors/base/editor-matchers.ts`   |
-| File operations             | `/src/renderer/api/fs.ts`                         |
-| Path utilities              | `/src/renderer/core/utils/file-path.ts`           |
-| State primitives            | `/src/renderer/core/state/`                       |
-| Event channel system        | `/src/renderer/api/events/EventChannel.ts`        |
-| UIKit library               | `/src/renderer/uikit/`                            |
-| UIKit authoring rules       | `/src/renderer/uikit/CLAUDE.md`                   |
-| Color tokens                | `/src/renderer/theme/color.ts`                    |
-
-### Keeping the index current
-
-When `/document` runs, new/changed key files go in [key-files.md](architecture/key-files.md) —
-**not** the short list above. Add a row here only when a file is needed on most tasks; this file
-must stay small enough to load every session.

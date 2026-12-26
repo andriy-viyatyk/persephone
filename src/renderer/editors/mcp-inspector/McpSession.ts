@@ -19,6 +19,21 @@ export class McpSession {
     private _history: McpRequestEntry[] = [];
     private _disposed = false;
     generation = 0;
+    /** Fired when a list the server says it offers could not be read. */
+    onListError: (message: string) => void = () => {};
+
+    /** The line for a failed list request; empty when it says nothing: the server does not declare the
+     *  feature, or does not have the method. */
+    listFailure(feature: "tools" | "resources" | "prompts", method: string, error: unknown): string {
+        if (!this.connection.serverInfo?.capabilities[feature]) return "";
+        if ((error as { code?: unknown } | undefined)?.code === -32601) return "";
+        return `${method}: ${errMessage(error)}`;
+    }
+
+    reportListFailures(...lines: string[]): void {
+        const message = lines.filter(Boolean).join("; ");
+        if (message) this.onListError(message);
+    }
 
     onStatusChange(status: McpConnectionStatus): void {
         if (status === "connecting" || status === "disconnected" || status === "error") {

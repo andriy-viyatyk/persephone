@@ -1,6 +1,7 @@
 import { TOneState } from "../../core/state/state";
 import { errMessage } from "../../../shared/utils";
 import { McpSession } from "./McpSession";
+import { readAllPages } from "./mcp-list-pages";
 
 export interface McpPromptInfo { name: string; description: string; arguments: McpPromptArgInfo[]; }
 export interface McpPromptArgInfo { name: string; description: string; required: boolean; }
@@ -34,7 +35,7 @@ export class McpPromptsModel {
     loadPrompts = async (): Promise<void> => {
         const ctx = this.session.begin();
         if (!ctx) return;
-        await this.session.request(ctx, "prompts/list", null, (client) => client.listPrompts(), {
+        await this.session.request(ctx, "prompts/list", null, (client) => readAllPages("prompts", (params) => client.listPrompts(params)), {
             onSuccess: (result) => {
                 const prompts: McpPromptInfo[] = (result.prompts || []).map((p) => ({
                     name: p.name,
@@ -53,6 +54,7 @@ export class McpPromptsModel {
                     s.promptError = "";
                 });
             },
+            onError: (error) => this.session.reportListFailures(this.session.listFailure("prompts", "prompts/list", error)),
         });
     };
 

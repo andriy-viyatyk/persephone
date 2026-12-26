@@ -3,7 +3,7 @@ import type { WebContents } from "electron";
 import { isRecord } from "../../shared/utils";
 import type { BrowserRouteAbortReason, BrowserRouteAction, BrowserRouteRequest, BrowserRouteRemovalRequest, BrowserRouteResponse } from "../../ipc/browser-ipc";
 import type { CdpTarget } from "./CdpTarget";
-import { recordRoutedRequest } from "../network-logger";
+import { recordRoutedRequest } from "../network/network-logger";
 import { KeyedSerialQueue } from "../../shared/serial-queue";
 import { compileWirePattern, type CompiledWirePattern, type WirePatternOptions } from "./url-pattern";
 
@@ -37,6 +37,8 @@ interface RouteRecord {
 interface PausedRequest { requestId: string; url: string; method: string; resourceType: string; route?: RouteRecord; cancelDelay?: () => void; }
 interface TargetState {
     wc: WebContents;
+    /** Kept because `wc` may be destroyed when a routed request is recorded. */
+    webContentsId: number;
     cdp: CdpTarget;
     generation: number;
     unsubscribe?: () => void;
@@ -62,8 +64,15 @@ export async function addRoute(key: string, wc: WebContents, cdp: CdpTarget, req
         if (current.length >= MAX_ROUTES_PER_TARGET) throw new Error(`A browser page can have at most ${MAX_ROUTES_PER_TARGET} request routes.`);
         const record: RouteRecord = { id: randomUUID(), pattern, response, options, order: nextOrder++ };
         routesByKey.set(key, [...current, record]);
-        await activateTarget(key, wc, cdp);
-        await refreshPatterns(key);
+        try {
+            await activateTarget(key, wc, cdp);
+            await refreshPatterns(key);
+        } catch (error: unknown) {
+            record.cancelled = true;
+            const remaining = (routesByKey.get(key) ?? []).filter((route) => route !== record);
+            if (remaining.length) routesByKey.set(key, remaining); else routesByKey.delete(key);
+            throw error;
+        }
         return record.id;
     });
 }
@@ -131,7 +140,7 @@ async function activateTarget(key: string, wc: WebContents, cdp: CdpTarget): Pro
     let state = targetsByKey.get(key);
     if (!state || state.wc !== wc || state.cdp !== cdp) {
         if (state) clearTransient(state);
-        state = { wc, cdp, generation: 0, paused: new Map(), timers: new Map() };
+        state = { wc, webContentsId: wc.id, cdp, generation: 0, paused: new Map(), timers: new Map() };
         const active = state;
         state.unsubscribe = cdp.subscribeCdpEvents((method, params, sessionId) => {
             if (method !== "Fetch.requestPaused" || sessionId !== undefined || !isRecord(params)
@@ -143,13 +152,18 @@ async function activateTarget(key: string, wc: WebContents, cdp: CdpTarget): Pro
     return state;
 }
 
+// Fetch.disable can leave a request that is being intercepted unanswered for ever; matching nothing does not.
+async function stopIntercepting(wc: WebContents): Promise<void> {
+    await wc.debugger.sendCommand("Fetch.enable", { handleAuthRequests: false, patterns: [] }).catch((): undefined => undefined);
+}
+
 async function refreshPatterns(key: string): Promise<void> {
     const state = targetsByKey.get(key);
     if (!state || !state.cdp.attached || state.wc.isDestroyed()) return;
     const generation = state.generation;
     const records = routesByKey.get(key) ?? [];
     if (!records.length) {
-        await state.wc.debugger.sendCommand("Fetch.disable").catch((): undefined => undefined);
+        await stopIntercepting(state.wc);
         return;
     }
     await state.wc.debugger.sendCommand("Fetch.enable", {
@@ -157,7 +171,7 @@ async function refreshPatterns(key: string): Promise<void> {
         patterns: [{ urlPattern: "*", requestStage: "Request" }],
     });
     if (targetsByKey.get(key) !== state || state.generation !== generation) {
-        await state.wc.debugger.sendCommand("Fetch.disable").catch((): undefined => undefined);
+        await stopIntercepting(state.wc);
     }
 }
 
@@ -206,7 +220,7 @@ async function onRequestPaused(key: string, state: TargetState, raw: PausedReque
         } else if (action === "abort" || isAbortAction(action)) {
             const reason = action === "abort" ? "Failed" : action.abort;
             await finishRequest(state, request.requestId, "Fetch.failRequest", { errorReason: reason });
-            recordRoutedRequest(key, { url: request.url, method: request.method, resourceType: request.resourceType, error: `net::ERR_${reason} (routed abort)` });
+            recordRoutedRequest(key, state.webContentsId, { url: request.url, method: request.method, resourceType: request.resourceType, error: `net::ERR_${reason} (routed abort)` });
         } else if (isDelayOnly(action)) {
             await finishRequest(state, request.requestId, "Fetch.continueRequest");
         } else {
@@ -218,7 +232,7 @@ async function onRequestPaused(key: string, state: TargetState, raw: PausedReque
                 responseHeaders: Object.entries(headers).map(([name, value]) => ({ name, value })),
                 body,
             });
-            recordRoutedRequest(key, { url: request.url, method: request.method, resourceType: request.resourceType, statusCode: action.status ?? 200 });
+            recordRoutedRequest(key, state.webContentsId, { url: request.url, method: request.method, resourceType: request.resourceType, statusCode: action.status ?? 200 });
         }
     } catch {
         await finishRequest(state, request.requestId, "Fetch.continueRequest");

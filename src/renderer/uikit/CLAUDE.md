@@ -23,7 +23,7 @@ uikit/
 Components use a co-located `Component.css` stylesheet imported by the owning `ComponentView.ts`.
 Plain CSS is scoped from the required `[data-type="component-name"]` root and uses the existing
 `data-part` vocabulary for stable internal regions. All UIKit implementations are framework-free;
-do not add React faces or runtime-generated CSS.
+do not add a UI framework or runtime-generated CSS.
 
 ### Which virtualization engine to use
 
@@ -39,13 +39,13 @@ not import av-grid directly from a consumer.
 
 Set `data-type` and `data-*` state attributes on the root element. Never express interactive state via CSS class names.
 
-```tsx
-<button
-    data-type="button"
-    data-disabled={disabled || undefined}
-    data-variant={variant}
-    data-size={size}
->
+```ts
+// uikit/Button/ButtonView.ts
+this.root.dataset.type = "button";
+this.root.dataset.variant = variant;
+this.root.dataset.size = size;
+if (disabled) this.root.dataset.disabled = "";
+else delete this.root.dataset.disabled;
 ```
 
 **`data-type` is required on every component.** Use kebab-case matching the component name.
@@ -54,7 +54,7 @@ It enables DOM inspection in DevTools and reliable querying by AI agent scripts:
 document.querySelectorAll('[data-type="button"][data-disabled]')
 ```
 
-Pass `undefined` (not `false`) when a boolean attribute is inactive — `data-disabled="false"` still matches `[data-disabled]`.
+Delete the attribute (or pass `undefined`, never `false`) when a boolean state is inactive — `data-disabled="false"` still matches `[data-disabled]`.
 
 ### Standard state attributes
 
@@ -78,7 +78,7 @@ Every primitive accepts an optional `name?: string` prop. When set, the value is
 emitted as `data-name="…"` on the same element that carries `data-type`. This is a
 debug-inspection aid — it never affects styling, state, or behavior.
 
-```tsx
+```ts
 const panel = createPanelElement({ name: "url-bar-wrapper", flex: 1 });
 // → <div data-type="panel" data-name="url-bar-wrapper">
 ```
@@ -100,24 +100,11 @@ and emit `data-name={name}` on the same element as its `data-type`. Pass
 
 ### Style state via static CSS attribute selectors
 
-Put state selectors in the component's co-located stylesheet. Do not use Emotion or a runtime
-style generator.
+Put state selectors in the component's co-located stylesheet. Do not use a runtime style generator.
 
-```tsx
+```ts
+// uikit/Button/ButtonView.ts
 import "./Button.css";
-
-export function Button({ size = "md", disabled, name, label }: ButtonProps) {
-    return (
-        <button
-            data-type="button"
-            data-name={name}
-            data-size={size}
-            data-disabled={disabled || undefined}
-        >
-            <span data-part="label">{label}</span>
-        </button>
-    );
-}
 ```
 
 ```css
@@ -152,19 +139,19 @@ stable `persephone-<component>-<animation>` name in the co-located stylesheet.
 
 ## Rule 2 — Controlled components (no internal state for primary value)
 
-Never use `useState` for the component's primary value. Models own all state.
+The view never owns the component's primary value. The value comes in as a prop, changes go out
+through a callback, and the consumer (or a model) owns the state:
 
-```tsx
-// WRONG
-function Input({ defaultValue }: { defaultValue?: string }) {
-    const [value, setValue] = useState(defaultValue ?? "");
-    ...
+```ts
+// uikit/Switch/SwitchView.ts
+export interface SwitchProps {
+    checked: boolean;                       // controlled
+    onChange: (checked: boolean) => void;   // the view only reports
 }
 
-// CORRECT
-function Input({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-    ...
-}
+private readonly handleClick = (): void => {
+    if (!this.props.disabled) this.props.onChange(!this.props.checked);
+};
 ```
 
 **Allowed** internal transient state:
@@ -185,35 +172,23 @@ order; the consumer keeps the state.
 
 Applies to: **Select, MultiSelect, ListBox, Tree, SegmentedControl, and any component that takes a list of items.**
 
-Accept `T[] | Traited<T[]>` for items/options props. Call `resolveTraited(items, KEY)` once at the top of the component — result is always the component's native array type.
+Accept `T[] | Traited<unknown[]>` for items/options props. The component defines one `TraitKey` for its
+own item shape and resolves once; after that the result is the native array type.
 
-```tsx
-import { resolveTraited, Traited, TraitType } from "../../core/traits/traits";
-import { TraitRegistry } from "../../core/traits/TraitRegistry";
+```ts
+// uikit/SegmentedControl/SegmentedControlView.ts
+export const SEGMENT_KEY = new TraitKey<TraitType<ISegment>>("segmented-control-segment");
 
-export interface IOption {
-    label: string;
-    value: string;
-    icon?: IconRef;
-}
-
-const OPTION_KEY = TraitRegistry.register<TraitType<IOption>>("select-option");
-
-export interface SelectProps<T = IOption> {
-    items: T[] | Traited<T[]>;
-    value: IOption | null;
-    onChange: (v: IOption) => void;
-}
-
-export function Select<T = IOption>({ items, value, onChange }: SelectProps<T>) {
-    const options = resolveTraited<IOption>(items, OPTION_KEY);
-    // options is IOption[] — consume normally from here
+private resolveSegments(items: SegmentedControlProps["items"]): ISegment[] {
+    return isTraited<unknown[]>(items) ? resolveTraited<ISegment>(items, SEGMENT_KEY) : items;
 }
 ```
 
+`ListBox` and `Select` share `LIST_ITEM_KEY` (`uikit/ListBox/types.ts`).
+
 **Rules:**
-- Never add `getLabel`, `getValue`, `getIcon` accessor props — removed at point of conversion.
-- The `TraitRegistry.register()` call lives in the component file — one key per component.
+- Never add `getLabel`, `getValue`, `getIcon` accessor props.
+- The `new TraitKey(...)` lives with the component — one key per item shape.
 - Scalar-value components (`Input`, `Checkbox`, `TextField`) do not use this pattern — only list/collection props.
 
 ---
@@ -235,11 +210,26 @@ Do not apply to simple lists that are not keyboard-navigable widgets.
 Applies to: **all components that render a blocking modal overlay.**
 
 When the modal opens:
-- Move focus to the first focusable element inside
+- Move focus to the first focusable element inside, skipping the header (the close button). `DialogView` does this
+  after paint; pass `initialFocus` to name another element, or return the dialog root to focus no button. A dialog built on `DialogFrameView` does not take the first focusable
+  element: it focuses the button marked `cancel`, or no button; name another with `initialFocus`
+- Enter submits only from a single-line text input: test keys with `isDialogSubmitKey`
+  (`uikit/Dialog/dialog-keys.ts`); `DialogFrameView` does this when the dialog passes `onSubmit`; buttons handle Enter
+  themselves
 - Tab / Shift+Tab cycle only within the modal
-- On close, return focus to the element that was focused before the modal opened
+- On close, return focus to the element that was focused before the modal opened (`DialogView` does this through `captureFocus`; do not add a copy)
 
-Does **not** apply to non-modal side panels or popovers that do not block background interaction.
+**Popovers and menus.** `shared/focus-restore.ts` keeps the one stack of open surfaces (dialogs, menus, popovers, the Menu
+Bar); it owns where the keyboard goes back and which surface takes Escape. A `PopoverView` joins by itself: give it
+`onClose` (without it, it never takes Escape) and, when it is placed at a point beside its button, `anchor`. Do not add a
+focus restore, an Escape listener or an `outsideClickIgnoreSelector` for the button. A button that opens a menu holds a
+`MenuToggle` (`Menu/MenuToggle.ts`), so a second press closes it; one that shows the app popup menu passes itself as
+`showAppPopupMenu`'s `anchor`. A field that opens something on focus skips it while `isRestoringFocus()`.
+
+One Escape closes one surface, the innermost: a dialog leaves the key to a closable surface above it, also one that never
+had the focus.
+
+The focus trap does **not** apply to non-modal side panels or popovers that do not block background interaction.
 
 ---
 
@@ -248,13 +238,13 @@ Does **not** apply to non-modal side panels or popovers that do not block backgr
 Dynamic children are created as native elements or `VanillaView` instances. Use `this.child(view)`
 for lifetime ownership, `KeyedList` for keyed collections, and `fillSlot` for a view-owned content
 region. Static DOM can be built directly with `document.createElement` and `append`; do not invent a
-React descriptor registry or wrapper component for native composition.
+descriptor registry or wrapper component for native composition.
 
 ---
 
 ## Rule 7 — Static CSS and native DOM (mandatory)
 
-All renderer code **must not** use Emotion; the packages are not installed. UIKit props use the
+All renderer styling is co-located static CSS; do not add runtime-generated styles. UIKit props use the
 native contracts in `shared/dom-props.ts`, and component views apply them with DOM properties and
 `applyRestProps`. Runtime `style` and `className` are not part of the UIKit component contract.
 
@@ -318,19 +308,19 @@ keep DOM construction and event wiring in the view. Follow the model-view patter
 
 ### Thresholds (from the standard doc)
 
-**Migrate to model-view when any of the following hold:**
+**Move to model-view when any of the following hold:**
 
 - State transitions or business logic make the view body hard to follow at a glance
 - Several controls share state or derived values
 - Effects, timers, subscriptions, or async work need explicit cancellation
 
-**Stay with plain hooks when:**
+**Keep it in the view when:**
 
 - It only creates a small DOM subtree and wires a few native events
 - Its state is a single, local DOM projection
 - It is a thin wrapper over another native view
 
-### What the migration looks like
+### How the split looks
 
 The pattern moves state transitions and reusable logic into a model; the `VanillaView` owns DOM,
 native listeners, bindings, and disposal. See the standard doc for the full pattern, including:
@@ -368,7 +358,8 @@ ListBox skin) without touching the logic.
 ## Rule 9 — Vanilla view authoring
 
 Every UIKit component exposes a framework-free `VanillaView`. The detailed model contract is in
-[`/doc/standards/model-view-pattern.md`](../../../doc/standards/model-view-pattern.md); this
+[`/doc/standards/model-view-pattern.md`](../../../doc/standards/model-view-pattern.md) (DOM side:
+[`vanilla-views.md`](../../../doc/standards/vanilla-views.md)); this
 section is the mandatory checklist for a class extending `VanillaView`.
 
 Import `VanillaView`, `KeyedList`, and `SubtreeSwap` directly from their files under
@@ -396,7 +387,9 @@ Import `VanillaView`, `KeyedList`, and `SubtreeSwap` directly from their files u
 - `dispose()` is idempotent and disposes owned children first, then registered resources in FIFO
   order, then `onDispose()`. It attempts the complete cleanup snapshot and rethrows the first
   error afterward. Registration order is load-bearing. It makes the view inert but does not remove
-  `root`; the adapter or structural helper that attached the root owns detachment.
+  `root`; the adapter or structural helper that attached the root owns detachment. A `VanillaView`
+  claimed with `child()` leaves its parent's list when it is disposed; use `releaseChild()` when the
+  root must be detached as well, and for an owned view that is not a `VanillaView`.
 - `bind()` is legal from `onMount()` onward. It applies once immediately, then subscribes, and
   returns an idempotent release handle. A binding to a fixed state source may rely on final view
   disposal; when the source can be replaced, retain the handle and release it before binding the
@@ -420,8 +413,8 @@ Import `VanillaView`, `KeyedList`, and `SubtreeSwap` directly from their files u
 - Use semantic elements, `data-type` on the root, `data-name` for public debug names, and the
   established `data-part` vocabulary for stable internal regions. Keep interaction state in
   `data-*` attributes and co-located static CSS; do not reintroduce `className` as state.
-- Use native DOM event types (`Event`, `MouseEvent`, `KeyboardEvent`, and so on), not React
-  synthetic event types. The model remains reusable by both views and must not query the DOM.
+- Use native DOM event types (`Event`, `MouseEvent`, `KeyboardEvent`, and so on), never synthetic
+  event wrappers. The model remains reusable by both views and must not query the DOM.
 - Store DOM references on the view and clear them during disposal. `bind` is for synchronized
   state-to-DOM projections; direct DOM work remains appropriate for structure, input feedback,
   attributes, focus, measurement, and other imperative operations.
@@ -441,7 +434,7 @@ Selectors must return direct state references, primitives, or plain objects of t
 fresh array. Use `KeyedList` for dynamic collections and `SubtreeSwap` for one conditional child.
 The full convention, including `compareSelection` semantics, the small-model whole-state exception,
 and the rejected `VanillaView.update()` equality gate, is in
-[`/doc/standards/model-view-pattern.md`](../../../doc/standards/model-view-pattern.md#the-props-pump-convention).
+[`/doc/standards/vanilla-views.md`](../../../doc/standards/vanilla-views.md#the-props-pump-convention).
 
 #### State ownership of the virtualization engine
 
@@ -483,15 +476,14 @@ derived field or guard consulted there can therefore be computed from pre-write 
 failure is silent: the producer writes a plausible value that is one step stale.
 
 Compute from explicit values **before** the update and assign the result inside the producer; read
-the guards from the **draft**, which is the state being committed. `SelectModel.seedIndex` takes both
-the item array and the search text as parameters for exactly this reason — its first version read
-`loadedItems` from state, which is empty on the load path, so the highlight it exists to seed was
-silently never applied.
+the guards from the **draft**, which is the state being committed. `SelectModel.commitLoaded` derives
+the filtered rows from the arriving items and picks the highlight from them before the write: read from
+state on the load path, the rows are still empty and the highlight would silently never be applied.
 
 #### A state-driven model in a vanilla view
 
 `ListBox`'s inputs are all props, so its repaint tracker in the host's `onUpdate` is the whole story.
-`Tree` is the first converted component whose rendered output also depends on **reactive state**
+`Tree`'s rendered output also depends on **reactive state**
 (expansion and drag state), and props are the only thing a vanilla driver pumps.
 
 **Two mechanisms exist, and the choice between them is not stylistic.** Ask what the state *feeds*:
@@ -503,7 +495,7 @@ silently never applied.
 
 Two secondary signals point the same way. Write-site count: `Tree` has ~8 across three files, so a
 funnel that makes `grep "state.update"` return exactly one hit buys a checkable convention;
-`MultiListBox` has two two-line setters in one file and the convention would be pure ceremony (its
+`MultiListBox` has two small setters in one file and the convention would be pure ceremony (its
 acceptance criteria assert **2**, not 0, so a later reader does not "fix" it into a funnel). And
 `bind` filters through `compareSelection`, so a no-op write costs nothing, where `mutate()` runs the
 full consequence regardless.
@@ -562,9 +554,7 @@ one `onUpdate`, so one write means one push carrying both, and it chooses `scrol
 correctly. Two writes give the second push `contentChanged === false` and it picks `scrollToRow`.
 That survives by accident while the grid is still unmeasured — the engine's pending slot catches it —
 and stops surviving the moment the row set changes on a measured grid. `SelectModel.commitLoaded`
-assigns the seeded `activeIndex` in the same `state.update` as `loadedItems` for this reason, and
-`openInto`/`closeInto` exist so a caller that must produce one write can compose draft mutators
-instead of calling two setters.
+assigns `activeIndex` in the same `state.update` as `loadedItems` for this reason.
 
 Pooled virtual-row native-slot ownership and its enforcement contract are documented in
 `uikit/shared/pooled-row-host.ts`.
@@ -591,13 +581,13 @@ Pooled virtual-row native-slot ownership and its enforcement contract are docume
   a menu's output; `SelectView` pushes typed `ListBoxProps`, because `items`, `emptyMessage`,
   `rowHeight` and the filter can all move with no state write.
 - **A `contentView` whose content is more than one sibling must *adopt* the host as its root**
-  (`super(props, host)`), not wrap it. `MenuContentView` and `AutocompleteContentView` both do.
+  (`super(props, host)`), not wrap it. `MenuContentView` does.
   A real wrapper element becomes the popover's sole flex item, moving the `overflow`/shrink
   semantics down a level; a `display: contents` wrapper preserves layout but stops the children being
   *direct* children of `.popover-shell`, which a `:scope >` query and an agent reading the tree can
   both see. Adoption means the factory appends nothing — the view's own appends land on the host —
   so **the two factory shapes look different on purpose**: `SelectView`'s must `host.append` because
-  a `ListBoxView` builds its own detached root, and `AutocompleteView`'s must not. The price of
+  a `ListBoxView` builds its own detached root, and `MenuContentView`'s must not. The price of
   adoption is three writes the content view may never make on `this.root`, because
   `PopoverFloatingView` reasserts them on every update and wins silently: `dataset.type`, any
   `className` assignment, and `replaceChildren` (the resize handle is appended to that same root
@@ -607,7 +597,7 @@ Pooled virtual-row native-slot ownership and its enforcement contract are docume
   passes `scroll: false` — so a content view wanting any other arrangement must declare it in full.
   `display: flex` alone leaves the shell's `column` standing: that is what stacked the browser
   editor's collapsed-tab hover strip title above its close button and gave a fixed 28px-tall box a
-  scrollbar (`editors/browser/BrowserTabsPanel.css`, `[data-tab-extension]`).
+  scrollbar (`editors/browser/views/BrowserTabsPanel.css`, `[data-tab-extension]`).
 - `fillSlot` **owns the host element it is given.** Call it again to change the content; never run
   the previous cleanup first, and never write to that host directly (`replaceChildren`, `append`,
   `textContent`) behind its back. It replaces native content when the requested direct children do
@@ -617,18 +607,12 @@ Pooled virtual-row native-slot ownership and its enforcement contract are docume
   one-shot `DocumentFragment`, so the children still land as direct children of the host and the
   host's own `gap` still applies. Do not reuse a `DocumentFragment`: appending it consumes its
   children, so it never matches a later fill.
-
-### Converting an existing React component
-
-- **Account for every field, not every prop.** The prop *interface* is usually carried over intact,
-  so a diff of the type looks complete while a field the old JSX read is silently never forwarded
-  to the vanilla view. Check the fields of item/data types too (`ISegment.label`, option shapes,
-  row descriptors) — those are read inside the old render body, not named in the component's props,
-  and are the ones that go missing. The symptom is not an error: the element renders with correct
-  size, styling and handlers, and is simply empty.
-- **A converted primitive that renders blank is a content bug, not a CSS bug.** Backgrounds are
-  transparent on several variants, so an empty element is invisible while still being hoverable
-  and clickable. Check the DOM for the missing child before reading the stylesheet.
+- **A primitive that renders blank is a content bug, not a CSS bug.** Backgrounds are transparent on
+  several variants, so an empty element is invisible while still being hoverable and clickable. Check
+  the DOM for the missing child before reading the stylesheet.
+- **Account for every field, not every prop.** When a view renders item or data objects into child
+  views, check each field of the item type (labels, option shapes, row descriptors). A field that is
+  never forwarded raises no error: the element has its size, style and handlers, and is empty.
 
 See `uikit/PathInput/PathInputView.ts` for the complete working shape.
 
@@ -639,27 +623,22 @@ See `uikit/PathInput/PathInputView.ts` for the complete working shape.
 Selectable lists share one focus-aware selection look (the Explorer file-tree behavior): a
 selected/active row shows a subtle **gray** background when its list is **not** focused, and a
 **blue** background + blue outline when the list **is** focused. This is pure CSS — no JS focus
-state. It was built from three fragments in `shared/selection-style.ts`, which **no longer exists**
-(EPIC-056 C3-7, deleted in US-1015); the table below records the shape each surviving copy took and
-which fragment it descends from. It is gated by a container attribute:
+state. It is gated by a container attribute, and each component that paints it has its own copy of
+the rules, scoped to its own root, so the copies cannot collide:
 
-| Fragment | Applied on | Purpose |
-|----------|-----------|---------|
-| `rowSelectionBase` | the **row**'s styled block (self-selector spread) | blurred base — `[data-selected]` → `background.light`, `[data-active]:not([data-selected])` → `background.message` |
-| `focusSelectionOverride(rowSelector)` | the focusable **container**'s styled block | focused override for rows that are *descendants* of the container (e.g. `Tree` → `TreeItem`, `CategoryList` → its rows) |
-| `rowFocusSelectionOverride(rowMatch)` | the **row**'s own styled block | focused override for a row primitive used *without* its own styled container (e.g. `ListItem` outside `ListBox`, `SelectableRow`) — matches whenever the row sits inside any focused-within `[data-focus-selection]` ancestor |
+| Stylesheet | Holds |
+|---|---|
+| `ListBox/ListItem.css` | the blurred base (`[data-selected]` → `background.light`, `[data-active]:not([data-selected])` → `background.message`) and the focused override for a row under any focused `[data-focus-selection]` ancestor |
+| `Tree/TreeItem.css` + `Tree/Tree.css` | the blurred base on the row; the focused override on the container |
+| `SelectableRow/SelectableRow.css` | base and override for a bespoke row |
+| `CategoryList/CategoryList.css` | base and override for its own rows |
+| `ui/sidebar/FolderItem.css` | the app-layer copy for the Menu Bar folder row |
 
-**The module is gone; there are now four independent per-component copies.** `ListItem.css` holds a
-hand-translated `rowSelectionBase` + `rowFocusSelectionOverride` scoped to `[data-type="list-item"]`;
-`TreeItem.css` holds the blurred base and `Tree.css` the focused override; `SelectableRow.css` and
-`CategoryList` hold their own; and `ui/sidebar/FolderItem.css` carries the app-layer copy. Each
-Each copy is scoped to its own component root, so they cannot collide.
-The rule order *inside* each block is load-bearing, which is why a shared stylesheet was not worth
-the cross-file source-order dependency.
+The rule order *inside* each block is load-bearing, which is why the copies are not one shared
+stylesheet with a source-order dependency across files.
 
 **Two traps this split leaves behind.** First, `Tree`'s focused override lives on the *container*,
-so its CSS selector must keep a `[data-type="tree"]` anchor — the Emotion original was scoped to the
-component's generated class, and an unanchored translation becomes a global rule that paints any
+so its CSS selector must keep a `[data-type="tree"]` anchor — without it the rule is global and paints any
 `TreeItem` under any opted-in container.
 Second, `TreeItem.css` deliberately does **not** carry `ListItem`'s `:not([data-drop-active])`
 carve-out: Tree's override outranks its drop rule on specificity (0,5,0 against 0,2,0) rather than
@@ -676,13 +655,13 @@ prop (or `keyboardNav`, which implies it). For a plain container you own, pass `
 
 **The rows.** A row that rides a shared primitive (`ListItem`, `TreeItem`) already carries the
 focus-mode CSS. For a **bespoke** row in editor code that should not duplicate selection CSS, wrap the
-row content in the **`SelectableRow`** primitive — a layout-neutral `<div>` that composes
-`rowSelectionBase` + `rowFocusSelectionOverride` verbatim and exposes `selected` / `active` props.
+row content in the **`SelectableRow`** primitive — a layout-neutral `<div>` with that CSS and
+`selected` / `active` props.
 It is content-height (no percentage height), so a single child provides the layout; give that
 child `flex={1}`/`minWidth={0}` where it must stretch, and size it to the grid `rowHeight` in a
 virtualized list.
 
-**Descendants that declare their own colors.** All three fragments paint only `backgroundColor`,
+**Descendants that declare their own colors.** All of these rules paint only `backgroundColor`,
 `color`, and `outline` on the matched row itself. Label text follows because it inherits the
 row's `color` — but any descendant that sets a color of its own silently opts out of the state
 change. A row primitive with such children must restate them under the same
@@ -698,7 +677,7 @@ No new color tokens are needed — the look reuses `background.light` / `backgro
 (blurred) and `background.treeSelection` / `border.active` / `text.selection` / `icon.selection`
 (focused), all defined in every theme.
 
-**Multi-selection needs nothing extra.** The fragments key off each row's own `[data-selected]`, so
+**Multi-selection needs nothing extra.** The rules key off each row's own `[data-selected]`, so
 N selected rows paint correctly with no styling change — `[data-active]` stays singular (one
 highlighted row). `Tree` supports opt-in multi-selection via `multiSelect` (Ctrl/Shift+click,
 Ctrl+A, Shift+Arrow/Home/End/PageUp/Down): it stores **no** selection, derives the current set by
@@ -710,35 +689,24 @@ Tree because it alone knows the flat visible row order.
 marks the row currently under a drag (`data-drop-active` → selection background plus a
 `border.active` outline). Selection is persistent and drop-target is momentary, so the momentary
 one has to win — but the focused-selection override is *more* specific by one attribute and would
-otherwise swallow it. The fix belongs at the source, not in an `!important`: `ListItem` narrows the
-`rowMatch` it hands `rowFocusSelectionOverride` with `:not([data-drop-active])`, so the two rules
+otherwise swallow it. The fix belongs at the source, not in an `!important`: `ListItem.css` adds
+`:not([data-drop-active])` to its focused override, so the two rules
 are mutually exclusive by construction. Anything adding a similar transient state should carve it
 out of the selection override the same way, and keep the exclusion in the row primitive where both
 rules are visible together.
 
 ---
 
+## Dropdowns
+
+- **The user opens a list**: a click, typing, the arrow keys, Enter or Space. Focus alone opens nothing, so a restored focus
+  or a rebuild cannot reopen it. `Select` and `MultiSelect` share that rule in `shared/dropdown-field.ts`; `PathInput` is a
+  text field and leaves Enter and Escape on a closed field to its host.
+- A caller that wants the list open calls the model's `openList()`.
+- After the query changes, the highlight comes from `highlightAfterQuery`; whether a row can be highlighted or chosen comes
+  from `canChooseRow` (`shared/list-navigation.ts`).
+
 ## Naming conventions
-
-### Component names
-
-Use the canonical naming table in this guide. Never use old names from
-`src/renderer/components/`.
-
-| Old name | New name |
-|----------|----------|
-| `SwitchButtons` | `SegmentedControl` |
-| `ComboSelect` | `Select` |
-| `ListMultiselect` | `MultiSelect` |
-| `List` | `ListBox` |
-| `Popper` | `Popover` |
-| `PopupMenu` | `Menu` |
-| `TreeView` | `Tree` |
-| `Chip` | `Tag` |
-| `CircularProgress` | `Spinner` |
-| `FlexSpace` | `Spacer` |
-| `TextAreaField` | `Textarea` |
-| `OverflowTooltipText` | `TruncatedText` |
 
 ### Prop names
 
@@ -779,20 +747,20 @@ owner relationship.
 selector from the component's own `[data-type]` root is the rule, and it silently cannot work for
 DOM the component renders into `#persephone-overlay-layer` — a popover's contents are not
 descendants of the component root. Give that element its own `data-type` and select on it
-unqualified. `[data-type="popover-resize-handle"]` and `[data-type="autocomplete-header"]` are the
-two instances. Do not reach for `[data-type="popover"] > [data-part="…"]` (it claims every other
+unqualified. `[data-type="popover-resize-handle"]` is one
+instance. Do not reach for `[data-type="popover"] > [data-part="…"]` (it claims every other
 component's popover) or for `data-name` (which
 [ui-element-contract.md](../../../doc/architecture/ui-element-contract.md) reserves as an addressing
 handle, never a styling hook).
 
 **Direct vanilla views must import borrowed styles explicitly.** A view that constructs another
-converted component's DOM directly, or calls a shared attribute helper such as
+component's DOM directly, or calls a shared attribute helper such as
 `applyTextAttributes()`, cannot rely on another module's import to load CSS or on a type-only
 component import to load CSS. Import the borrowed component stylesheet alongside the view's own
 stylesheet. This keeps direct-view bundles correct when the view is loaded independently.
 
 **The `[hidden]` counter-rule is required when a root sets `display`.** The browser's user-agent
-`[hidden]` rule can lose to an author `display` rule, so every converted root whose stylesheet sets
+`[hidden]` rule can lose to an author `display` rule, so every root whose stylesheet sets
 `display` must also declare `<root-selector>[hidden] { display: none; }` in the same `@layer`.
 Keep the selector scoped to that component root; app-owned roots use their own local equivalent.
 
@@ -831,6 +799,10 @@ Never hardcode pixel values that exist in the token scale.
 - Use semantic HTML elements: `<button>` not `<div>` for clickable things, `<input>` for text input, etc.
 - Forward `aria-*` and `role` props to the underlying element via `...rest`
 - Never suppress the browser focus ring without providing an alternative focus indicator
+- A control is reachable and operable with the keyboard. A custom control sets `role`, the matching `aria-*` state and
+  `tabIndex`, and handles its keys (`CheckboxView`: Space)
+- The focus ring is one `:focus-visible` rule in the control's stylesheet: an `outline` from a theme token, so it changes
+  no size. Draw it inside the edge (negative `outline-offset`) when a container could cut it
 
 ---
 

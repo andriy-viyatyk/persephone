@@ -24,6 +24,9 @@ Show a confirmation dialog. Returns the clicked button label, or `null` if dismi
 Options:
 - `title?: string` — dialog title (default: `"Confirmation"`)
 - `buttons?: string[]` — button labels (default: `["Yes", "Cancel"]`)
+- `defaultButton?: string` — button that has keyboard focus when the dialog opens. Without it, `"Cancel"` has focus,
+  then `"No"`, or the only button; with other labels no button has focus, so Enter does nothing. Name a confirming
+  button only when what it does can be undone.
 
 ```javascript
 // Simple yes/no
@@ -131,14 +134,14 @@ const data = await app.ui.showProgress(
 const result = await app.ui.showProgress(longRunningOperation());
 ```
 
-### createProgress(label?) → `IProgressHandle`
+### createProgress(label?) → `Promise<IProgressHandle>`
 
 Create a reusable progress handle for multi-step workflows. The handle has an updatable `.label` property and a `.show(promise)` method.
 
 Returns `{ label: string, show(promise): Promise<T> }`.
 
 ```javascript
-const progress = app.ui.createProgress("Step 1 of 3...");
+const progress = await app.ui.createProgress("Step 1 of 3...");
 await progress.show(stepOne());
 
 progress.label = "Step 2 of 3...";
@@ -160,12 +163,12 @@ app.ui.notifyProgress("Syncing files...");
 app.ui.notifyProgress("Uploading...", 5000);
 ```
 
-### addScreenLock() → `{ release() }`
+### addScreenLock() → `Promise<{ release() }>`
 
 Manually lock the screen with an overlay (no spinner). Returns a handle with a `release()` method to remove the lock. Useful when you need to prevent user interaction during a sequence of operations that aren't wrapped in a single promise.
 
 ```javascript
-const lock = app.ui.addScreenLock();
+const lock = await app.ui.addScreenLock();
 try {
     await doSomething();
     await doSomethingElse();
@@ -200,7 +203,13 @@ Remove one highlight by its `id`, or all highlights when omitted. Returns the nu
 
 ### notify(message, type?) → `Promise<string | undefined>`
 
-Show a toast notification. Returns `"clicked"` if the user clicks it, or `undefined` if dismissed.
+Show a toast notification. Returns `"clicked"` if the user clicks it, or `undefined` if dismissed,
+or if a newer toast pushed it out of the full bar.
+
+A new toast is always drawn. Error and persistent toasts stay until closed and are never pushed out;
+the newest three of them are drawn, and a line under the stack says how many older ones wait. A
+waiting toast comes back when a drawn one is closed. Info, success and warning toasts share the room
+that is left (at least one place).
 
 Type: `"info"` (default) · `"success"` · `"warning"` · `"error"`
 
@@ -225,10 +234,16 @@ succeeded.
 
 ### list() → `IAlert[]`
 
-Returns every alert still held by the notification bar in insertion order. The first three alerts
-in the returned list have `visible: true`; later returned alerts are held but are not currently
-rendered. The bar may evict older non-error alerts when it is full. Each entry has `key`, `type`,
-`message`, `createdAt` (milliseconds since the Unix epoch), and `visible`.
+Returns every alert still held by the notification bar in insertion order. `visible: true` marks the
+drawn toasts: every info, success or warning toast that is not persistent, and the newest three error
+or persistent ones; other returned alerts are held but not drawn. When the bar is full, an older info,
+success or warning toast that is not persistent is pushed out, and its `notify()` promise resolves
+`undefined`. Each entry has `key`,
+`type`, `message`, `createdAt` (milliseconds since the Unix epoch), and `visible`.
+
+For an agent, the text of a notification from a private (Incognito or Tor) page of the user is
+replaced, the entry has `hidden: true`, and `closeAll()` keeps it. Your own scripts always see the
+text.
 
 ### count(type?) → `number`
 

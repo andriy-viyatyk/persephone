@@ -1,0 +1,40 @@
+.draw-error {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--p-space-md);
+    padding: var(--p-space-lg);
+    text-align: center;
+    background: var(--p-bg);
+    color: var(--p-text);
+    font-family: var(--p-font-family, sans-serif);
+}
+
+.draw-error h1,
+.draw-error p {
+    margin: 0;
+    max-width: 60em;
+    overflow-wrap: anywhere;
+}
+
+.draw-error h1 {
+    font-size: 1.2em;
+}
+
+.draw-error [data-name="draw-error-hint"] {
+    color: var(--p-text-muted);
+}
+
+.draw-error button {
+    padding: var(--p-space-sm) var(--p-space-lg);
+    border: 1px solid var(--p-border);
+    border-radius: var(--p-radius-md);
+    background: var(--p-accent);
+    color: var(--p-accent-text);
+    font: inherit;
+    cursor: pointer;
+}

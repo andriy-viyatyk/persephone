@@ -14,6 +14,7 @@ import { SelectDialogView } from "./items/SelectDialogView";
 import { TextInputDialogView } from "./items/TextInputDialogView";
 import { GridOutputView } from "./items/GridOutputView";
 import { MarkdownOutputView } from "./items/MarkdownOutputView";
+import { mayLoadDirectly } from "../../api/pages/page-source-session";
 import { McpRequestView } from "./items/McpRequestView";
 import { MermaidOutputView } from "./items/MermaidOutputView";
 import { ProgressOutputView } from "./items/ProgressOutputView";
@@ -124,12 +125,12 @@ function textOutput(ctx: LogEntryContentProps): { entry: TextOutputEntry } {
     return { entry: ctx.entry as TextOutputEntry };
 }
 
-function markdownOutput(ctx: LogEntryContentProps): { entry: MarkdownOutputEntry } {
-    return { entry: ctx.entry as MarkdownOutputEntry };
+function markdownOutput(ctx: LogEntryContentProps): { entry: MarkdownOutputEntry; routed: boolean } {
+    return { entry: ctx.entry as MarkdownOutputEntry, routed: !mayLoadDirectly(ctx.model.page) };
 }
 
-function mermaidOutput(ctx: LogEntryContentProps): { entry: MermaidOutputEntry } {
-    return { entry: ctx.entry as MermaidOutputEntry };
+function mermaidOutput(ctx: LogEntryContentProps): { entry: MermaidOutputEntry; routed: boolean } {
+    return { entry: ctx.entry as MermaidOutputEntry, routed: !mayLoadDirectly(ctx.model.page) };
 }
 
 function mcpRequestOutput(ctx: LogEntryContentProps): { entry: McpRequestEntry } {

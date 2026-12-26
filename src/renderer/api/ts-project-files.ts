@@ -18,7 +18,9 @@ export interface ProjectFileSet {
     sources: string[];
     /** Absolute paths, `*.json` under the root outside the excludes (only if `resolveJsonModule`). */
     jsons: string[];
-    /** A cap was hit; some files were skipped. */
+    /** Root-relative paths of files over the per-file limit; they are not loaded. */
+    skipped: string[];
+    /** The file-count or total-size limit was reached: loading stopped. */
     truncated: boolean;
 }
 
@@ -85,6 +87,7 @@ export function classifyProjectFile(project: TsProject, filePath: string): "sour
 export async function enumerateProjectFiles(project: TsProject): Promise<ProjectFileSet> {
     const sources: string[] = [];
     const jsons: string[] = [];
+    const skipped: string[] = [];
     const seen = new Set<string>();
     let truncated = false;
     let totalBytes = 0;
@@ -96,7 +99,11 @@ export async function enumerateProjectFiles(project: TsProject): Promise<Project
         if ((isJson ? jsons : sources).length >= TS_PROJECT_MAX_SOURCE_FILES) { truncated = true; return; }
         const stat = await fs.stat(filePath);
         if (!stat.exists || stat.isDirectory) return;
-        if (stat.size > (isJson ? TS_PROJECT_MAX_JSON_BYTES : TS_PROJECT_MAX_SOURCE_BYTES)) { truncated = true; return; }
+        if (stat.size > (isJson ? TS_PROJECT_MAX_JSON_BYTES : TS_PROJECT_MAX_SOURCE_BYTES)) {
+            seen.add(key); // `files` of the tsconfig can name it a second time
+            skipped.push(relativePosix(project, filePath));
+            return;
+        }
         if (totalBytes + stat.size > TS_PROJECT_MAX_TOTAL_BYTES) { truncated = true; return; }
         totalBytes += stat.size;
         seen.add(key);
@@ -126,7 +133,7 @@ export async function enumerateProjectFiles(project: TsProject): Promise<Project
 
     project.knownPaths.clear();
     for (const filePath of [...sources, ...jsons]) project.knownPaths.set(fpNormalizeForCompare(filePath), filePath);
-    return { sources, jsons, truncated };
+    return { sources, jsons, skipped, truncated };
 }
 
 /**

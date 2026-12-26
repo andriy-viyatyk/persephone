@@ -1,13 +1,20 @@
 import { test } from "../../../lib/context.mjs";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { isLinux, isWindows } from "../../../../src/shared/platform.ts";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { inMain } from "../../helpers/main-script.mjs";
 import { comparablePath, samePath } from "../../helpers/path-comparison.mjs";
 
 const MODULE_SERVICE = "module-service";
 const ROUND_TRIP_BOARD = `${MODULE_SERVICE}/round-trip-board`;
 const SETTINGS_BOARD = `${MODULE_SERVICE}/settings-board`;
 const CRASH_BOARD = `${MODULE_SERVICE}/crash-board`;
+const CALLER_BOARD = `${MODULE_SERVICE}/capability-caller-board`;
+const RESTART_BOARD = `${MODULE_SERVICE}/restart-board`;
+
+const WATCH_BOARD = `${MODULE_SERVICE}/watch-board`;
+const SLOW_STOP_BOARD = `${MODULE_SERVICE}/slow-stop-board`;
 
 const sameRoot = samePath;
 
@@ -38,6 +45,16 @@ async function cleanupFixture(ctx, root, pageIds = []) {
     } finally {
         await untrustBoard(ctx, root);
     }
+}
+
+function processAlive(pid) {
+    try { process.kill(pid, 0); return true; }
+    catch { return false; }
+}
+
+async function fileExists(file) {
+    try { await readFile(file); return true; }
+    catch { return false; }
 }
 
 function assertSandboxEnvironment(ctx, environment, userData) {
@@ -100,6 +117,34 @@ function serviceTest(name, run) {
 }
 
 export default [
+    serviceTest("the first watch on a board provider is subscribed once", async (ctx) => {
+        const root = fixtureBoard(ctx, WATCH_BOARD);
+        let boardPage;
+        let textPageId;
+        try {
+            await trustFixtureBoard(ctx, root);
+            await stopFixtureService(ctx, root);
+            const before = new Set((await ctx.app.pages.all).map((page) => page.id));
+            await ctx.script("await app.openRawLink('us2504watch://fixture/item.txt'); return 'opened'");
+            textPageId = await ctx.waitFor(
+                async (active) => (await active.app.pages.all).find((page) => !before.has(page.id))?.id ?? null,
+                (id) => id !== null,
+            );
+            await ctx.waitFor(
+                (active) => active.app.pages[textPageId].content,
+                (content) => content === "made-up watched text",
+            );
+            boardPage = await openBoardPage(ctx, root);
+            const stats = () => boardPage.editor.evaluate("async () => await window.persephone.service.request({ op: 'watch-stats' })");
+            await ctx.waitFor(stats, (value) => value.watches >= 1);
+            // A second subscribe would arrive right after the first.
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            ctx.expect(await stats()).toEqual({ watches: 1, disposed: 0 });
+        } finally {
+            await cleanupFixture(ctx, root, [boardPage?.id, textPageId]);
+        }
+    }),
+
     serviceTest("page request lazily starts the service and reports running status", async (ctx) => {
         const root = fixtureBoard(ctx, ROUND_TRIP_BOARD);
         let page;
@@ -116,6 +161,28 @@ export default [
             const service = running.find((board) => sameRoot(board.root, root)).service;
             ctx.expect(service.pid).toBeTruthy();
             ctx.expect(service.startedAt).toBeTruthy();
+        } finally {
+            await cleanupFixture(ctx, root, [page?.id]);
+        }
+    }),
+
+    serviceTest("service output split inside characters is logged intact", async (ctx) => {
+        const root = fixtureBoard(ctx, ROUND_TRIP_BOARD);
+        const logPath = path.join(root, "ui.log");
+        let page;
+        try {
+            await trustFixtureBoard(ctx, root);
+            await ctx.app.fs.write(logPath, "");
+            page = await openBoardPage(ctx, root);
+            await page.editor.evaluate("async () => await window.persephone.service.request({ op: 'split-output' })");
+            // Each piece may become its own log line, so the messages are joined without a separator.
+            const logged = await ctx.waitFor(
+                async () => (await readFile(logPath, "utf8")).split("\n")
+                    .flatMap((line) => line.match(/^\[[^\]]+\] \[stdout\] (.*)$/)?.slice(1) ?? [])
+                    .join(""),
+                (text) => text.endsWith("END"),
+            );
+            ctx.expect(logged).toBe("Привіт 世界 🙂 кінець END");
         } finally {
             await cleanupFixture(ctx, root, [page?.id]);
         }
@@ -372,6 +439,191 @@ export default [
             );
             ctx.expect(terminalFailure.find((board) => sameRoot(board.root, root)).service.state).toBe("failed");
         } finally {
+            await cleanupFixture(ctx, root, [page?.id]);
+        }
+    }),
+
+    serviceTest("a board service opens a page through an open capability", async (ctx) => {
+        const root = fixtureBoard(ctx, CALLER_BOARD);
+        let pageId;
+        try {
+            await trustFixtureBoard(ctx, root);
+            // A service call targets the last focused window, which must not depend on the desktop.
+            await inMain(ctx, "openWindows.windows.forEach((entry) => entry.window?.window.emit('focus')); return true;");
+            const payload = { content: "made-up service text", language: "plaintext", title: "service-open.txt" };
+            const reply = await ctx.app.boards.requestService(root, { op: "open-text", payload });
+            ctx.expect({ ok: reply.ok, message: reply.message }).toEqual({ ok: true, message: undefined });
+            pageId = reply.value.pageId;
+            ctx.expect(pageId).toBeTruthy();
+            ctx.expect(reply.value.result).toBe(null);
+            await ctx.waitFor(
+                (active) => active.app.pages[pageId].content,
+                (content) => content === payload.content,
+            );
+
+            const untitled = await ctx.app.boards.requestService(root,
+                { op: "open-text", payload: { content: payload.content, language: payload.language } });
+            ctx.expect({ ok: untitled.ok, code: untitled.code }).toEqual({ ok: false, code: "rejected" });
+            ctx.expect(untitled.message).toContain("title");
+        } finally {
+            await cleanupFixture(ctx, root, [pageId]);
+        }
+    }),
+
+    serviceTest("capability limits: cycle, timeout, busy, slots released", async (ctx) => {
+        const root = fixtureBoard(ctx, CALLER_BOARD);
+        try {
+            await trustFixtureBoard(ctx, root);
+            const outcome = JSON.parse(await ctx.script(`
+                const probe = await app.capabilities.get("test.invocation.probe");
+                const recursed = await probe.recurse();
+                const round = async () => {
+                    const codes = await Promise.all(Array.from({ length: 33 },
+                        () => probe.hang().then(() => "answered", (error) => error.code)));
+                    const counts = {};
+                    for (const code of codes) counts[code] = (counts[code] ?? 0) + 1;
+                    return counts;
+                };
+                return JSON.stringify({ recursed, first: await round(), second: await round() });
+            `));
+            ctx.expect(outcome.recursed).toEqual({ code: "cycle" });
+            ctx.expect(outcome.first).toEqual({ busy: 1, timeout: 32 });
+            ctx.expect(outcome.second).toEqual({ busy: 1, timeout: 32 });
+        } finally {
+            await cleanupFixture(ctx, root);
+        }
+    }),
+
+    serviceTest("a failed start leaves no settings subscription behind", async (ctx) => {
+        const root = fixtureBoard(ctx, RESTART_BOARD);
+        const marker = path.join(root, "first-attempt.done");
+        const logPath = path.join(root, "ui.log");
+        try {
+            await rm(marker, { force: true });
+            await trustFixtureBoard(ctx, root);
+            await ctx.app.fs.write(logPath, "");
+            ctx.expect(await ctx.app.boards.requestService(root, {})).toEqual({ ok: true });
+            await ctx.waitFor(() => readFile(logPath, "utf8"), (text) => text.includes("restart-fixture ready"));
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            const log = await readFile(logPath, "utf8");
+            ctx.expect(log.split("\n").filter((line) => line.includes("Board settings subscription failed"))).toEqual([]);
+        } finally {
+            await cleanupFixture(ctx, root);
+            await rm(marker, { force: true });
+        }
+    }),
+
+    serviceTest("stop keeps its codes for a pending request and an open channel", async (ctx) => {
+        const root = fixtureBoard(ctx, ROUND_TRIP_BOARD);
+        let page;
+        try {
+            await trustFixtureBoard(ctx, root);
+            page = await openBoardPage(ctx, root);
+            await page.editor.evaluate(`async () => {
+                const channel = await window.persephone.service.openChannel({ op: "round-trip" });
+                channel.onClose((reason) => { window.closeReason = { code: reason.code, message: reason.message }; });
+                window.persephone.service.request({ op: "hang" })
+                    .then(() => { window.requestError = "answered"; }, (error) => { window.requestError = { code: error.code }; });
+                // The answered request shows that the service already holds the hanging one.
+                await window.persephone.service.request({ op: "echo", value: "after-hang" });
+            }`);
+            await ctx.app.boards.stopService(root);
+            const outcome = await ctx.waitFor(
+                () => page.editor.evaluate("() => ({ request: window.requestError ?? null, close: window.closeReason ?? null })"),
+                (value) => value.request !== null && value.close !== null,
+            );
+            ctx.expect(outcome).toEqual({
+                request: { code: "service-exited" },
+                close: { code: "service-exited", message: "The board service was stopped." },
+            });
+        } finally {
+            await cleanupFixture(ctx, root, [page?.id]);
+        }
+    }),
+
+    serviceTest("an open provider document is watched again after its service crashes", async (ctx) => {
+        const root = fixtureBoard(ctx, WATCH_BOARD);
+        const source = path.join(root, "watched-text.txt");
+        let textPageId;
+        try {
+            await rm(source, { force: true });
+            await trustFixtureBoard(ctx, root);
+            await stopFixtureService(ctx, root);
+            const before = new Set((await ctx.app.pages.all).map((page) => page.id));
+            await ctx.script("await app.openRawLink('us2504watch://fixture/item.txt'); return 'opened'");
+            textPageId = await ctx.waitFor(
+                async (active) => (await active.app.pages.all).find((page) => !before.has(page.id))?.id ?? null,
+                (id) => id !== null,
+            );
+            await ctx.waitFor(
+                (active) => active.app.pages[textPageId].content,
+                (content) => content === "made-up watched text",
+            );
+            const stats = () => ctx.app.boards.requestService(root, { op: "watch-stats" });
+            await ctx.waitFor(stats, (value) => value.watches >= 1);
+            const pid = (await serviceRecord(ctx, root)).pid;
+            await writeFile(source, "made-up text written while the service was down");
+            await ctx.app.boards.requestService(root, { op: "crash" });
+            await ctx.waitFor(
+                async () => (await serviceRecord(ctx, root)).pid,
+                (current) => current !== pid,
+                { timeout: 15000 },
+            );
+            await ctx.waitFor(
+                (active) => active.app.pages[textPageId].content,
+                (content) => content === "made-up text written while the service was down",
+                { timeout: 15000 },
+            );
+            await ctx.waitFor(stats, (value) => value.watches >= 1);
+        } finally {
+            await cleanupFixture(ctx, root, [textPageId]);
+            await rm(source, { force: true });
+        }
+    }),
+
+    serviceTest("a slow service stop does not hold up another board", async (ctx) => {
+        const slowRoot = fixtureBoard(ctx, SLOW_STOP_BOARD);
+        const root = fixtureBoard(ctx, ROUND_TRIP_BOARD);
+        const manifestPath = path.join(slowRoot, "board-manifest.json");
+        const marker = path.join(slowRoot, "shutdown.started");
+        const original = await readFile(manifestPath, "utf8");
+        let page;
+        let starting;
+        try {
+            await rm(marker, { force: true });
+            await trustFixtureBoard(ctx, slowRoot);
+            await trustFixtureBoard(ctx, root);
+            page = await openBoardPage(ctx, root);
+            const { pid } = await ctx.app.boards.requestService(slowRoot, { op: "identity" });
+
+            // Another name is another board: the recheck ends the trust and stops the service, which takes 2 s.
+            await writeFile(manifestPath, original.replace("Slow Stop Fixture", "Slow Stop Fixture Renamed"));
+            starting = ctx.app.boards.startService(slowRoot).then(() => null, (error) => error);
+            await ctx.waitFor(() => fileExists(marker), (exists) => exists, { timeout: 10000 });
+            await page.editor.evaluate(
+                "async () => await window.persephone.execute('node scripts/environment.mjs').getJson(/@@RESULT@@(.*)/)",
+            );
+            ctx.expect(processAlive(pid)).toBe(true);
+            await starting;
+
+            // A new start of the same board waits for the old process to be gone.
+            await writeFile(manifestPath, original);
+            await rm(marker, { force: true });
+            await trustFixtureBoard(ctx, slowRoot);
+            const next = await ctx.app.boards.requestService(slowRoot, { op: "identity" });
+            await writeFile(manifestPath, original.replace("Slow Stop Fixture", "Slow Stop Fixture Renamed"));
+            starting = ctx.app.boards.startService(slowRoot).then(() => null, (error) => error);
+            await ctx.waitFor(() => fileExists(marker), (exists) => exists, { timeout: 10000 });
+            await writeFile(manifestPath, original);
+            await trustFixtureBoard(ctx, slowRoot);
+            const restarted = await ctx.app.boards.requestService(slowRoot, { op: "identity" });
+            ctx.expect(restarted.pid === next.pid).toBe(false);
+            ctx.expect(processAlive(next.pid)).toBe(false);
+        } finally {
+            await starting;
+            await writeFile(manifestPath, original);
+            await rm(marker, { force: true });
+            await cleanupFixture(ctx, slowRoot);
             await cleanupFixture(ctx, root, [page?.id]);
         }
     }),

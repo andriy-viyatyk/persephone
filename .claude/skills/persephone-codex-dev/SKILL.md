@@ -38,7 +38,7 @@ always answers no.
 | Task investigation and writing the task document | Codex |
 | Reviewing that document, and the corrections sent back | **You** |
 | Task implementation | Codex |
-| UI tests at completion (affected areas) and the fixes they force | **You** — Codex cannot start test instances |
+| Live smoke test of the change, and running the UI tests it created or rewrote | **You**, shallowly. Only those individual tests; never an area or the full suite during development |
 | `/review`, `/document`, `/userdoc` at epic close | Codex |
 | Confirming the app still renders | **You**, shallowly — see step 5 |
 | A bug or visual defect the user reports | **You**, directly — see below |
@@ -184,7 +184,7 @@ document structure, and this output contract:
 > must be verified against the code. Do not implement anything yet. Reply with only the
 > document path and a ≤10-line summary of the approach. Do not paste the document.
 >
-> The plan must satisfy the 'Refactoring guardrails' (1–12) in `doc/agents-common.md`: name the module that owns each new rule and the existing helper it reuses; add no protocol code, no board rule outside `src/shared/board/` and the board registries, no growth in a god file (2026-11 roadmap §2.3, 2026-12 review §3.8), no `await import()` or wrapper to get past an import zone, and bump `BOARD_BRIDGE_VERSION` with a history line for any `window.persephone` change. Null-check fixes in a strict folder are type-only unless listed as a recorded change. Call an existing named rule instead of re-spelling its condition from raw fields; a second service of the same kind extracts the shared part from the first instead of copying it; declare member facts (wait, sensitive, browser tier) on the descriptor and the call-policy table, never as a path-regex list; register every new board, page or tab resource with its declared scope (`BoardConnectionScope` / `BoardOwnerScope`, `BrowserEditor.tabReleased`), never in a hand-kept teardown list; and put platform branches in a backend or the feature table, never a new `platformChecks` allowance in `eslint.config.mjs`.
+> The plan must satisfy the 'Refactoring guardrails' (1–17) in `doc/agents-common.md`: name the module that owns each new rule and the existing helper it reuses; add no protocol code, no board rule outside `src/shared/board/` and the board registries, no growth in a god file (2026-11 roadmap §2.3, 2026-12 review §3.8), no `await import()` or wrapper to get past an import zone, and bump `BOARD_BRIDGE_VERSION` with a history line for any `window.persephone` change. Null-check fixes in a strict folder are type-only unless listed as a recorded change. Call an existing named rule instead of re-spelling its condition from raw fields; a second service of the same kind extracts the shared part from the first instead of copying it; declare member facts (wait, sensitive, browser tier) on the descriptor and the call-policy table, never as a path-regex list; register every new board, page or tab resource with its declared scope (`BoardConnectionScope` / `BoardOwnerScope`, `BrowserEditor.tabReleased`), never in a hand-kept teardown list; and put platform branches in a backend or the feature table, never a new `platformChecks` allowance in `eslint.config.mjs`.
 
 Tell it to add the dashboard entry per `doc/agents-common.md`, or note that you will.
 
@@ -237,8 +237,9 @@ Name the document path explicitly and tell it to read the document first:
 > document is a reviewed, corrected plan — implement it as written, and treat `doc/agents-common.md`'s
 > coding standards as mandatory. Do not write unit
 > tests or test harnesses — this project does not use them. Do not run the UI suite
-> (`npm run test:ui`); it runs at task completion. Do not commit. Run
-> `npm run typecheck`, `npm run lint`, and `npm run build-prod` and fix what they report.
+> (`npm run test:ui`), not even one test: you cannot start the app, so I run the new and rewritten tests. Do not commit. Run
+> `npm run typecheck` and `npm run lint` and fix what they report. Run `npm run build-prod` only when no dev server runs
+> (it refuses otherwise; do not stop the server).
 > Reply with only a ≤15-line summary: files changed, and anything you could not complete.
 
 ### 5. Smoke verification — deliberately shallow
@@ -317,8 +318,7 @@ instructions do the rest:
 > `npm run i18n:check` reports every pack complete. Do not commit. Reply with only a ≤15-line
 > summary: what each skill changed, the i18n:check result, and any finding you did not act on.
 
-Run the UI tests for the affected areas yourself first ("UI tests at completion" in
-`doc/agents-common.md`), so `/review` sees the fixes they forced. Timing follows `doc/agents-common.md`, not convenience: for an **epic task** these are deferred to
+If `/review` changes code that a new or rewritten UI test covers, run that test again; no other UI tests ("Smoke test, not UI tests" in `doc/agents-common.md`). Timing follows `doc/agents-common.md`, not convenience: for an **epic task** these are deferred to
 epic close, so do not run them per task. For a **standalone task** they are mandatory at
 completion. Use a fresh session — completion work reads broadly and deserves clean context.
 

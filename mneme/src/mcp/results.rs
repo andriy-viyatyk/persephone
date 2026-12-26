@@ -1,6 +1,5 @@
 //! MCP tool result types — `Serialize`d into `CallToolResult::structured` so both AI agents
-//! and Persephone get machine-readable output. Field names use the camelCase the draft MCP
-//! surface documents.
+//! and Persephone get machine-readable output. Field names are camelCase.
 
 use serde::Serialize;
 
@@ -21,15 +20,32 @@ pub struct ReadResult {
 #[derive(Debug, Serialize)]
 pub struct GlobResult {
     pub matches: Vec<String>,
+    /// Addresses that could not be read; a skipped folder may hold matches.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub skipped: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StatResult {
+    pub exists: bool,
+    #[serde(rename = "isDir")]
+    pub is_dir: bool,
+    /// Bytes; files only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
+    /// RFC 3339 UTC with nanoseconds; compare it as a string.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mtime: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct SearchHit {
+    /// The address `{root}/{path}`, without `mneme://`.
     pub uri: String,
     pub title: String,
     pub tags: Vec<String>,
     pub snippet: String,
-    /// Mode-dependent ranking scalar: bm25 (lower-better) for `text`, cosine distance
+    /// Mode-dependent ranking scalar: bm25 (lower-better) for `text`, L2 distance
     /// (lower-better) for `vector`, RRF (higher-better) for `hybrid`. **Results are returned
     /// best-first — rely on array order, not on interpreting this value across modes.**
     pub score: f64,
@@ -84,6 +100,10 @@ pub struct TagsResult {
 pub struct RootInfo {
     pub name: String,
     pub folder: String,
+    /// `ready`, `opening`, `noIndex` or `unavailable`.
+    pub state: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -113,10 +133,13 @@ pub struct ReindexRoot {
     pub indexed: usize,
     pub refreshed: usize,
     pub skipped: usize,
-    /// Unchanged docs whose vectors were backfilled this pass (US-658).
+    /// Documents that got vectors in this pass.
     pub vectorized: usize,
     pub deleted: usize,
     pub errors: usize,
+    /// Why the root was not reindexed (a reindex of all roots).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -124,13 +147,18 @@ pub struct ReindexResult {
     pub roots: Vec<ReindexRoot>,
 }
 
-/// Live reindex progress for a root (US-659). `phase` is `idle`/`scanning`/`embedding`/`done`/
+/// Live reindex progress for a root. `phase` is `idle`/`scanning`/`embedding`/`done`/
 /// `cancelled`/`error`; `processed`/`total` count files while scanning, documents while embedding.
 #[derive(Debug, Serialize)]
 pub struct ReindexProgressDto {
     pub phase: String,
     pub processed: usize,
     pub total: usize,
+    /// Files, folders and documents with a problem.
+    pub errors: usize,
+    /// The last problem, or why a pass failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 impl From<crate::indexer::ReindexProgress> for ReindexProgressDto {
@@ -139,6 +167,8 @@ impl From<crate::indexer::ReindexProgress> for ReindexProgressDto {
             phase: p.phase.as_str().to_string(),
             processed: p.processed,
             total: p.total,
+            errors: p.errors,
+            error: p.error,
         }
     }
 }
@@ -147,6 +177,11 @@ impl From<crate::indexer::ReindexProgress> for ReindexProgressDto {
 pub struct StatusRoot {
     pub name: String,
     pub folder: String,
+    /// `ready`, `opening`, `noIndex` or `unavailable`.
+    pub state: String,
+    /// What is wrong with the root.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
     #[serde(rename = "docCount")]
     pub doc_count: usize,
     pub model: String,

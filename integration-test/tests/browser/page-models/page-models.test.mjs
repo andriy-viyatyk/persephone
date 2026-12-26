@@ -196,10 +196,7 @@ export default [
             await page.editor.waitFor({ selector: "#fixture-ready" });
             await waitForAppDescribe(ctx, page.id, (descriptor) => hasMember(descriptor, "greeting"));
             for (const member of ["undocumentedOwnMember", "undocumentedPrototypeMember", "unknownTypo"]) {
-                let error;
-                try { await ctx.call(`pages[${JSON.stringify(page.id)}].editor.app.${member}`); }
-                catch (failure) { error = failure; }
-                ctx.expect(error.message).toContain("not a member of page:");
+                const error = await ctx.expect.rejects(() => ctx.call(`pages[${JSON.stringify(page.id)}].editor.app.${member}`), { message: "not a member of page:" });
                 ctx.expect(error.message).toContain("add it to aiVision.members");
             }
             ctx.expect(await page.editor.evaluate("() => window.__fixtureGetterReads()" )).toBe(0);

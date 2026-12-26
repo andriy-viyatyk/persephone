@@ -1,42 +1,42 @@
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "../../../lib/context.mjs";
-import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard, waitUntilActionable, selectBoardSettings, closeSettingsIfNew, resetMode } from "../../helpers/boards.mjs";
+import { userData } from "../helpers.mjs";
 
 const BOARD = "bridge/bridge-board";
-const SETTING_SECTION = (namespace) => `[data-name="settings-section-board-${encodeURIComponent(namespace)}"]`;
+const CONTENT_BOARD = "extensions/ext-board";
 
-async function waitUntilActionable(ctx, selector) {
-    const expression = `() => {
-        const target = document.querySelector(${JSON.stringify(selector)});
-        if (!(target instanceof HTMLElement) || target.disabled || target.getClientRects().length === 0) return false;
-        const rect = target.getBoundingClientRect();
-        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-        return hit === target || target.contains(hit);
-    }`;
-    await ctx.waitFor((active) => active.app.window.screen.evaluate(expression), (value) => value === true);
-}
-
-async function selectBoardSettings(ctx, namespace) {
-    const settingsSelector = SETTING_SECTION(namespace);
-    await ctx.app.pages.showSettingsPage();
-    await ctx.waitFor((active) => active.app.pages.all, (pages) => pages.some((page) => page.editor === "settings-view"));
-    await ctx.app.window.screen.click(settingsSelector);
-    return settingsSelector;
-}
-
-async function resetMode(ctx, namespace) {
-    const section = await selectBoardSettings(ctx, namespace);
-    const resetSelector = `${section} button[data-type="button"]`;
-    await waitUntilActionable(ctx, resetSelector);
-    await ctx.app.window.screen.click(resetSelector);
-}
-
-async function closeSettingsIfNew(ctx, before) {
+/** A trusted content-host board with one of its files open in it. */
+async function withContentBoardFile(ctx, folder, body) {
+    const root = fixtureBoard(ctx, CONTENT_BOARD);
+    const filePath = ctx.fixture(`us-2532/${folder}/sample.us2094`);
+    let id;
     try {
-        const after = await ctx.app.pages.all;
-        const opened = after.filter((page) => page.editor === "settings-view" && !before.some((old) => old.id === page.id));
-        for (const page of opened) await ctx.app.pages.closePage(page.id);
-    } catch { /* Cleanup must not mask the test result. */ }
+        await trustFixtureBoard(ctx, root);
+        await ctx.app.fs.write(filePath, "fixture-content");
+        id = (await ctx.app.pages.openFile(filePath)).id;
+        await body({ id, root, editor: await contentBoardEditor(ctx, id, root) });
+    } finally {
+        await closeBoardPage(ctx, id);
+        await untrustBoard(ctx, root);
+    }
 }
+
+async function contentBoardEditor(ctx, id, root) {
+    // A page that was not restored yet has no readable editor.
+    await ctx.waitFor(async (active) => {
+        try { return await active.app.pages[id].editor.id; } catch { return null; }
+    }, (value) => value === `board-editor:${root}`, { timeout: 15000 });
+    await ctx.app.pages.showPage(id);
+    await ctx.waitFor(`pages[${JSON.stringify(id)}].editor.frameReady`, (value) => value === true, { timeout: 15000 });
+    return ctx.handle(ctx.app.pages[id].editor);
+}
+
+const setPageState = (editor, key, value) => editor.evaluate(
+    `() => window.persephone.pageState.set(${JSON.stringify(key)}, ${JSON.stringify(value)})`);
+const getPageState = (editor, key) => editor.evaluate(
+    `async () => (await window.persephone.pageState.get(${JSON.stringify(key)})) ?? null`);
 
 export default [
     test("shared storage round-trips JSON and supports listing and deletion", async (ctx) => {
@@ -63,6 +63,37 @@ export default [
         } finally {
             if (page?.editor) {
                 try { await page.editor.evaluate(`() => window.persephone.storage.delete(${JSON.stringify(key)})`); } catch { /* Best-effort key cleanup. */ }
+            }
+            await closeBoardPage(ctx, page?.id);
+            await untrustBoard(ctx, root);
+        }
+    }),
+
+    test("storage treats names every object has as ordinary keys", async (ctx) => {
+        const root = fixtureBoard(ctx, BOARD);
+        const names = ["toString", "constructor", "__proto__"];
+        let page;
+        try {
+            await trustFixtureBoard(ctx, root);
+            page = await openBoardPage(ctx, root);
+            const result = await page.editor.evaluate(`async () => {
+                const storage = window.persephone.storage;
+                const missing = [];
+                for (const name of ${JSON.stringify(names)}) {
+                    try { missing.push((await storage.get(name)) === undefined ? "undefined" : "value"); }
+                    catch { missing.push("rejected"); }
+                }
+                await storage.set("__proto__", { a: 1 });
+                const stored = await storage.get("__proto__");
+                const listed = (await storage.keys()).includes("__proto__");
+                const deleted = await storage.delete("__proto__");
+                return { missing, stored, listed, deleted };
+            }`);
+            ctx.expect(result).toEqual({ missing: ["undefined", "undefined", "undefined"], stored: { a: 1 }, listed: true, deleted: true });
+        } finally {
+            if (page?.editor) {
+                try { await page.editor.evaluate(`async () => { for (const name of ${JSON.stringify(names)}) await window.persephone.storage.delete(name); }`); }
+                catch { /* Best-effort key cleanup. */ }
             }
             await closeBoardPage(ctx, page?.id);
             await untrustBoard(ctx, root);
@@ -180,6 +211,47 @@ export default [
             await closeBoardPage(ctx, page?.id);
             await untrustBoard(ctx, root);
         }
+    }),
+
+    test("Page state: a content-host board reads it again after a restart", async (ctx) => {
+        await withContentBoardFile(ctx, "restart", async ({ id, root, editor }) => {
+            await setPageState(editor, "us2532-restart", "kept-value");
+            ctx.expect(await getPageState(editor, "us2532-restart")).toBe("kept-value");
+
+            await ctx.restartApp();
+
+            const restored = await contentBoardEditor(ctx, id, root);
+            ctx.expect(await getPageState(restored, "us2532-restart")).toBe("kept-value");
+        });
+    }, { requires: ["launch"] }),
+
+    test("Page state: a content-host board reads it again after a switch to the text editor and back", async (ctx) => {
+        await withContentBoardFile(ctx, "switch", async ({ id, root, editor }) => {
+            await setPageState(editor, "us2532-switch", "kept-value");
+
+            await ctx.script(`await app.pages.findPage(${JSON.stringify(id)}).editorSwitches.switchTo('monaco'); return true;`);
+            await ctx.waitFor((active) => active.app.pages[id].editor.id, (value) => value === "monaco");
+            await ctx.script(`await app.pages.findPage(${JSON.stringify(id)}).editorSwitches.switchTo(${JSON.stringify(`board-editor:${root}`)}); return true;`);
+
+            const again = await contentBoardEditor(ctx, id, root);
+            ctx.expect(await getPageState(again, "us2532-switch")).toBe("kept-value");
+        });
+    }),
+
+    test("Page state: closing a content-host board page leaves no cache file of it", async (ctx) => {
+        const key = "us2532-closed";
+        const cache = path.join(await userData(ctx), "data", "cache");
+        const stored = () => fs.readdirSync(cache)
+            .filter((name) => name.includes("_board-state-") && name.endsWith(`-${key}.txt`));
+        await withContentBoardFile(ctx, "closed", async ({ id, editor }) => {
+            await setPageState(editor, key, "fixture-value");
+            ctx.expect(stored().length).toBe(1);
+
+            await ctx.app.pages.closePage(id);
+
+            await ctx.waitFor(stored, (files) => files.length === 0,
+                { timeout: 5000, message: "the page state file is deleted with its page" });
+        });
     }),
 
     test("page visibility changes when the board is deactivated and reactivated", async (ctx) => {

@@ -2,6 +2,7 @@ import { close, open } from "../helpers/pilot-helpers.mjs";
 import { deflateSync } from "node:zlib";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { closePage } from "../helpers/shell-helpers.mjs";
 
 const crcTable = Array.from({ length: 256 }, (_, index) => {
     let value = index;
@@ -107,7 +108,7 @@ export async function openLogViewPage(ctx, folder, filename, entries) {
 export async function closeNewManagedLogPage(ctx, previousPageIds) {
     const clearMessage = await ctx.callText("dialogs[0].message", undefined, { dialog: true }).catch(() => "");
     if (clearMessage.toLowerCase().includes("clear all log entries")) {
-        await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("dialogs[0].click", ["Yes"], { dialog: true });
+        await ctx.call("dialogs[0].click", ["Yes"], { dialog: true });
     }
     const pages = await ctx.app.pages.all;
     const page = pages.find((entry) => entry.id === "mcp-ui-log" && !previousPageIds.includes(entry.id));
@@ -125,18 +126,7 @@ export async function closeEditorPage(ctx, page) {
     await closePage(ctx, page.id);
 }
 
-export async function closePage(ctx, pageId) {
-    if (!pageId) return;
-    const closed = await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("pages.closePage", [pageId], { dialog: true });
-    if (closed?.pending) {
-        await ctx.waitFor(
-            (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
-            (title) => title === "Unsaved Changes",
-        );
-        await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
-    }
-    await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === pageId));
-}
+export { closePage };
 
 export async function waitForDrawingToastToClear(ctx) {
     const snapshot = await ctx.callText("window.screen.snapshot", [{ maxChars: 12000 }]);
@@ -173,4 +163,18 @@ function insideGitWorkTree(folder) {
 
 export async function closeMermaidPage(ctx, page) {
     if (page) await close(ctx, page.id);
+}
+
+export async function readPngSummary(ctx, path) {
+    return JSON.parse(await ctx.script(`
+        const bytes = await app.fs.readBinary(${JSON.stringify(path)});
+        return JSON.stringify({ size: bytes.length, signature: Array.from(bytes.subarray(0, 8)) });
+    `));
+}
+
+/** A toast left on screen covers the toolbar's editor switch for the next test. */
+export async function dismissAlerts(ctx) {
+    const close = `document.querySelectorAll('[role="alert"] [data-part="close"] button')`;
+    await ctx.waitFor(c => c.app.window.screen.evaluate(`() => { const buttons = ${close}; buttons.forEach(b => b.click()); return buttons.length; }`),
+        count => count === 0);
 }

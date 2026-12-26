@@ -1,5 +1,5 @@
 import type { TimeoutExemptions } from "../timeout-exemptions";
-import type { PageDragData, WindowPages } from "../../shared/types";
+import type { TabDragRequest, WindowPages } from "../../shared/types";
 import type { IWindowDisplay, IWindowMoveResult, WindowDisplayTarget } from "../api-param-types";
 import type { EventObject } from "./event-object";
 
@@ -29,7 +29,6 @@ export interface WindowApi {
     minimizeWindow: () => Promise<void>;
     restoreWindow: () => Promise<void>;
     closeWindow: () => Promise<void>;
-    setCanQuit: (canQuit: boolean) => Promise<void>;
     resolveWindowClose: (result: WindowCloseResolution) => Promise<void>;
     zoom: (delta: number) => Promise<void>;
     windowReady: () => Promise<void>;
@@ -37,17 +36,18 @@ export interface WindowApi {
     openNewWindow: (filePath?: string) => Promise<number>;
     getWindowPages: () => Promise<WindowPages[]>;
     showWindowPage: (windowIndex: number, pageId: string) => Promise<void>;
-    addDragEvent: (event: PageDragData) => Promise<void>;
+    addDragEvent: (request: TabDragRequest) => Promise<void>;
+    /** Main is still moving this page between windows; `movePageSettle` will tell the source the outcome. */
+    isPageMoveActive: (pageId: string) => Promise<boolean>;
     resetZoom: () => Promise<void>;
 }
 
 export interface WindowEvents {
     eKeepScreenAwakeChanged: EventObject<KeepScreenAwakeStatus>;
     eWindowMaximized: EventObject<boolean>;
-    eBeforeQuit: EventObject<void>;
+    eBeforeQuit: EventObject<{ mayHide: boolean }>;
     eReloadForLanguage: EventObject<void>;
     eShowPage: EventObject<string>;
-    eMovePageOut: EventObject<string>;
     eZoomChanged: EventObject<number>;
 }
 
@@ -60,12 +60,14 @@ export interface CreateBoardShortcutRequest {
 }
 
 export type WindowCloseResolution =
+    | { outcome: "saving" }
     | { outcome: "prompting" }
     | { outcome: "cancel" }
     | { outcome: "close"; canQuit: boolean };
 
 
 export const windowTimeoutExemptions = {
+    openNewWindow: "Waits for the new window's renderer.",
     showWindowPage: "Opening a window waits for renderer startup without a fixed bound.",
     createBoardShortcut: "Icon decoding and filesystem verification are not request-bounded.",
     moveToDisplay: "Coordinated OS transitions can exceed the default deadline.",

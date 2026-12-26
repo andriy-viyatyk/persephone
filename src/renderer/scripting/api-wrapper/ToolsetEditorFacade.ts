@@ -1,4 +1,4 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import type { IToolsetEditor } from "../../api/types/toolset-editor";
 import type { IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import { fpNormalizeForCompare } from "../../core/utils/file-path";
@@ -26,13 +26,13 @@ const TOOLSET_MEMBERS: readonly IAiMember[] = [
 const TOOLSET_HELP = `Manifest and declared tools are read from tools.toolsets[toolsetName]. Registration is through tools.* and the user's
 confirmation; no member here registers or trusts a toolset.`;
 
-export class ToolsetEditorFacade extends EditorFacadeBase<ToolsetEditorModel> implements IAiVisible, IToolsetEditor {
+export class ToolsetEditorFacade extends ElementEditorFacade<ToolsetEditorModel> implements IAiVisible, IToolsetEditor {
     constructor(
         private readonly editor: ToolsetEditorModel,
         readonly id: "toolset-view",
         readonly name: string,
     ) {
-        super(id, name);
+        super(id, name, TOOLSET_ELEMENTS, { all: true });
         this.setEditor(editor);
     }
 
@@ -44,8 +44,6 @@ export class ToolsetEditorFacade extends EditorFacadeBase<ToolsetEditorModel> im
             identitySummaries: { id: "Editor id: toolset-view.", name: "Editor display name." },
             identityIndex: 0,
             help: TOOLSET_HELP,
-            elements: TOOLSET_ELEMENTS,
-            highlightOptions: { all: true },
             summarize: () => this.aiSummary(),
         });
     }

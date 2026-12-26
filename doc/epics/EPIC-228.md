@@ -9,7 +9,7 @@
 
 The publish automation in `persephone-boards` learns to release a board from a tag Persephone pushed: it creates the
 missing GitHub release, ZIP and manifest entries from the tagged commit, runs on tag pushes, and starts the site's
-deploy when it released something. This is epic 6 of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md)
+deploy when it released something. This is epic 6 of the [git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md)
 (section 8, changes 2-5; change 1, `catalog.json`, was done in [EPIC-226](EPIC-226.md)). It must be live before epic 5
 (Publish and release from Persephone) ships. Origin: US-2288.
 All code is in the `persephone-boards` repo (`scripts/publish-board.mjs`, `.github/workflows/publish-boards.yml`);

@@ -55,6 +55,10 @@ export class EnvVarsEditor extends TextHostEditorModel<EnvVarsEditorState> {
 
     private onDataChangedDebounced = debounce(() => this.onDataChanged(), 300);
 
+    protected override flushPendingEdits(): void {
+        if (this.hasUnserializedChanges) this.onDataChanged();
+    }
+
     protected untitledName(): string {
         return "untitled.env.json";
     }
@@ -151,7 +155,7 @@ export class EnvVarsEditor extends TextHostEditorModel<EnvVarsEditorState> {
         // Don't serialize over a locked/unparseable file — preserves the raw content for
         // inspection / hand-edit (the tab's "+" switcher can open it as Text Editor).
         if (status !== "ok") return;
-        if (!this._host) return;
+        if (!this.documentHost) return;
         if (data === this.lastSerializedData) return;
         this.lastSerializedData = data;
         const content = JSON.stringify(data, null, 4);
@@ -304,7 +308,8 @@ export class EnvVarsEditor extends TextHostEditorModel<EnvVarsEditorState> {
      *  would report a dirty env-vars editor as unmodified, and the close-loop save prompt would
      *  be skipped. */
     get modified(): boolean {
-        return this._host ? this._host.modified || this.hasUnserializedChanges : super.modified;
+        const host = this.documentHost;
+        return host ? host.modified || this.hasUnserializedChanges : super.modified;
     }
 
     /** A change still waiting for the serialize debounce counts as modified, so a close right

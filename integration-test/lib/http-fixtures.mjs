@@ -6,7 +6,7 @@ import https from "node:https";
 import net from "node:net";
 import path from "node:path";
 import JSZip from "jszip";
-import { FIXTURE_ROOT, HTTP_FIXTURE_PORT, HTTP_FIXTURE_ROOT, HTTPS_FIXTURE_PORT, TLS_FIXTURE_CERT_PATH, TLS_FIXTURE_KEY_PATH } from "./config.mjs";
+import { FIXTURE_ROOT, HTTP_FIXTURE_ROOT, TLS_FIXTURE_CERT_PATH, TLS_FIXTURE_KEY_PATH } from "./config.mjs";
 
 const MAX_ECHO_BYTES = 1024 * 1024;
 const BODYLESS_STATUSES = new Set([204, 205, 304]);
@@ -60,7 +60,7 @@ function localPath(value) {
     } catch { return false; }
 }
 
-async function buildBoardsCatalog() {
+async function buildBoardsCatalog(port) {
     const archives = new Map();
     const sources = new Map();
     async function collectFiles(directory, relative = "") {
@@ -95,7 +95,7 @@ async function buildBoardsCatalog() {
             const sha256 = createHash("sha256").update(archive).digest("hex");
             const archivePath = `/boards-catalog/archives/${id}/${version}.zip`;
             const archiveInfo = {
-                url: `http://127.0.0.1:${HTTP_FIXTURE_PORT}${archivePath}`,
+                url: `http://127.0.0.1:${port}${archivePath}`,
                 size: archive.length,
                 sha256: id === "us2095-bad-sha" ? "0".repeat(64) : sha256,
             };
@@ -105,6 +105,7 @@ async function buildBoardsCatalog() {
                 date: version === "99.0.0" ? "2026-01-03T00:00:00.000Z" : version === "1.1.0" ? "2026-01-02T00:00:00.000Z" : "2026-01-01T00:00:00.000Z",
                 notes: `US-2095 fixture version ${version}`,
                 ...(manifest.minAppVersion ? { minAppVersion: manifest.minAppVersion } : {}),
+                ...(manifest.retiredInAppVersion ? { retiredInAppVersion: manifest.retiredInAppVersion } : {}),
                 archive: archiveInfo,
             });
         }
@@ -112,8 +113,9 @@ async function buildBoardsCatalog() {
         const latest = versionRecords.find((entry) => entry.version === "1.1.0") ?? versionRecords[0];
         boardEntries.push({
             id,
-            name: id === "us2095-versioned" ? "US-2095 Versioned Board" : "US-2095 Bad SHA Board",
+            name: id === "us2095-versioned" ? "US-2095 Versioned Board" : id === "us2432-retired" ? "US-2432 Retired Board" : "US-2095 Bad SHA Board",
             version: latest.version,
+            ...(latest.retiredInAppVersion ? { retiredInAppVersion: latest.retiredInAppVersion } : {}),
             ...(id === "us2095-versioned" ? { screenshot: "catalog.svg" } : {}),
             archive: latest.archive,
         });
@@ -140,9 +142,9 @@ export function fixtureCertificateFingerprint() {
 }
 
 /** Serve the fixture tree on HTTP (`port`) and HTTPS (`httpsPort`, test certificate) on 127.0.0.1. */
-export async function startHttpFixtures({ root = HTTP_FIXTURE_ROOT, port = HTTP_FIXTURE_PORT, httpsPort = HTTPS_FIXTURE_PORT, closeTimeout = 5000 } = {}) {
+export async function startHttpFixtures({ root = HTTP_FIXTURE_ROOT, port, httpsPort, closeTimeout = 5000 }) {
     const fixtureRoot = await realpath(root);
-    const boardsCatalog = await buildBoardsCatalog();
+    const boardsCatalog = await buildBoardsCatalog(port);
     const timers = new Set();
     const sockets = new Set();
     const refusedPortReservation = net.createServer();
@@ -152,6 +154,10 @@ export async function startHttpFixtures({ root = HTTP_FIXTURE_ROOT, port = HTTP_
     });
     const refusedPort = refusedPortReservation.address().port;
     await new Promise((resolve, reject) => refusedPortReservation.close((error) => error ? reject(error) : resolve()));
+    // Fake latest-release source for the update check; it fails unless a test switches it to "ok".
+    const updateRelease = { mode: "fail", requests: 0 };
+    // /guarded request counts per marker.
+    const guarded = new Map();
     const handle = async (request, response) => {
         const rawPath = String(request.url ?? "").split(/[?#]/, 1)[0];
         if (/%2f|%5c/i.test(rawPath)) return send(response, 400, "text/plain; charset=utf-8", "Encoded path separators are not allowed\n", request.method === "HEAD");
@@ -187,6 +193,27 @@ export async function startHttpFixtures({ root = HTTP_FIXTURE_ROOT, port = HTTP_
             response.statusCode = 302;
             response.setHeader("Location", `http://127.0.0.1:${refusedPort}/`);
             return response.end();
+        }
+        if (pathname === "/update-release/control") {
+            const mode = url.searchParams.get("mode");
+            if (mode !== "fail" && mode !== "ok") return send(response, 400, "text/plain; charset=utf-8", "Invalid mode; expected fail or ok\n");
+            updateRelease.mode = mode;
+            updateRelease.requests = 0;
+            return send(response, 200, "application/json; charset=utf-8", JSON.stringify({ mode }));
+        }
+        if (pathname === "/update-release/stats") {
+            return send(response, 200, "application/json; charset=utf-8", JSON.stringify({ requests: updateRelease.requests }));
+        }
+        if (pathname === "/update-release/latest") {
+            updateRelease.requests += 1;
+            if (updateRelease.mode === "fail") return send(response, 404, "text/plain; charset=utf-8", "Not Found\n");
+            return send(response, 200, "application/json; charset=utf-8", JSON.stringify({
+                tag_name: "v999.0.0",
+                html_url: `http://127.0.0.1:${port}/update-release/notes`,
+                published_at: "2026-01-01T00:00:00Z",
+                body: "",
+                assets: [],
+            }));
         }
         if (pathname.startsWith("/boards-catalog/")) {
             if (request.method !== "GET" && request.method !== "HEAD") return send(response, 405, "text/plain; charset=utf-8", "Method Not Allowed\n");
@@ -250,6 +277,25 @@ export async function startHttpFixtures({ root = HTTP_FIXTURE_ROOT, port = HTTP_
             if (value === null || !/^\d{3}$/.test(value) || Number(value) < 200 || Number(value) > 599) return send(response, 400, "text/plain; charset=utf-8", "Invalid code; expected an integer from 200 to 599\n", request.method === "HEAD");
             const status = Number(value);
             return send(response, status, "text/plain; charset=utf-8", `${status}\n`, request.method === "HEAD");
+        }
+        if (pathname === "/guarded/stats") {
+            const stats = guarded.get(url.searchParams.get("m")) ?? { requests: 0, withCookie: 0 };
+            return send(response, 200, "application/json; charset=utf-8", JSON.stringify(stats));
+        }
+        if (pathname === "/guarded") {
+            // ?m=<marker>[&cookie=1][&name=<file>]: counts requests per marker; cookie=1 needs us2548=1, name sends an attachment.
+            const marker = url.searchParams.get("m");
+            const name = url.searchParams.get("name");
+            if (!marker || (name !== null && !DOWNLOAD_NAME.test(name))) return send(response, 400, "text/plain; charset=utf-8", "Invalid guarded request\n");
+            const stats = guarded.get(marker) ?? { requests: 0, withCookie: 0 };
+            const hasCookie = /(^|;\s*)us2548=1(;|$)/.test(request.headers.cookie ?? "");
+            stats.requests += 1;
+            if (hasCookie) stats.withCookie += 1;
+            guarded.set(marker, stats);
+            if (url.searchParams.get("cookie") === "1" && !hasCookie) return send(response, 403, "text/plain; charset=utf-8", "Forbidden\n");
+            if (name) response.setHeader("Content-Disposition", `attachment; filename="${name}"`);
+            response.setHeader("Cache-Control", "no-store");
+            return send(response, 200, "text/plain; charset=utf-8", `guarded ${marker}\n`, request.method === "HEAD");
         }
         if (pathname === "/redirect") {
             if (request.method !== "GET" && request.method !== "HEAD") return send(response, 405, "text/plain; charset=utf-8", "Method Not Allowed\n");

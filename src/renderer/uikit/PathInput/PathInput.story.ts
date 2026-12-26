@@ -72,8 +72,8 @@ class PathInputDemoView extends VanillaView<PathInputDemoProps> {
         this.updateLabels();
     };
 
-    private readonly onBlur = (value: string | undefined): void => {
-        this.lastCommit = value === undefined ? "undefined" : JSON.stringify(value);
+    private readonly onBlur = (value: string): void => {
+        this.lastCommit = JSON.stringify(value);
         this.updateLabels();
     };
 

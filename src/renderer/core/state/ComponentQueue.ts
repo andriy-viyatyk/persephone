@@ -18,6 +18,11 @@ export class ComponentQueue<
     private _pendingRequests: PendingRequest<Req>[] = [];
     private _requestHandler: ((req: Req) => unknown) | null = null;
 
+    /** True while a request handler is registered; without one `execute` waits for it. */
+    get hasRequestHandler(): boolean {
+        return this._requestHandler !== null;
+    }
+
     /** Fire an event. Delivers sync if a handler is subscribed; queues otherwise.
      *  No coalescing — the queue replays identical events in order. */
     send(event: E): void {

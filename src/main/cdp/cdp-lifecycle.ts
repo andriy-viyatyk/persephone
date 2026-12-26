@@ -14,6 +14,13 @@ export function clearTransientTargetState(key: string): void {
     cdpPageEvents.clearKey(key);
 }
 
+/** A board frame went away. Its console history and page errors belong to the board editor and stay. */
+export function clearBoardFrameCdpState(key: string): void {
+    cdpWaits.clearKey(key);
+    cdpNetworkCollector.clearKey(key);
+    cdpPageTestFeatures.clearBrowserTestCdpState(key);
+}
+
 export function clearCdpTargetState(key: string): void {
     clearTransientTargetState(key);
     cdpPageTestFeatures.clearBrowserTestCdpState(key);
@@ -57,7 +64,7 @@ export function createCdpLifecycleMethods(
                 try { target.attach(target.registration.host); return true; } catch { return false; }
             }
             const wc = target.webContents;
-            if (!wc || wc.isDestroyed()) return false;
+            if (!wc || wc.isDestroyed() || wc.isCrashed()) return false;
             if (options?.aiVisionBinding === true && !onAiVisionSignal) return false;
             try {
                 target.attach(wc);
@@ -72,7 +79,6 @@ export function createCdpLifecycleMethods(
             const target = resolveTarget(key, undefined);
             if (target.kind === "app") return;
             if (target.kind === "board") {
-                target.registration.sessionId = undefined;
                 clearTransientTargetState(key);
                 return;
             }

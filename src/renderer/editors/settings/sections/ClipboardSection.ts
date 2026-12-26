@@ -1,5 +1,5 @@
-import { settings } from "../../../api/settings";
-import { normalizeClipboardMaxItems, settingRange } from "../../../api/settings-schema";
+import { settings } from "../../../api/settings/settings";
+import { normalizeClipboardMaxItems, settingRange } from "../../../api/settings/settings-schema";
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
 import { CheckboxField } from "../fields/CheckboxField";

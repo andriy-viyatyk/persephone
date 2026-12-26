@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { closePage } from "../../editors/helpers.mjs";
 import { test } from "../../../lib/context.mjs";
+import { git as runGit } from "../../helpers/git.mjs";
 
 const INITIAL_NOTES = "initial notes\n";
 const COMMITTED_NOTES = "committed update notes\n";
@@ -13,21 +13,21 @@ async function buildRepository(ctx, caseName) {
     rmSync(repository, { recursive: true, force: true });
     mkdirSync(repository, { recursive: true });
 
-    execFileSync("git", ["init", "--quiet"], { cwd: repository, stdio: "ignore" });
-    execFileSync("git", ["config", "user.name", "Persephone UI Test"], { cwd: repository, stdio: "ignore" });
-    execFileSync("git", ["config", "user.email", "uitest@example.invalid"], { cwd: repository, stdio: "ignore" });
+    runGit(["init", "--quiet"], { cwd: repository });
+    runGit(["config", "user.name", "Persephone UI Test"], { cwd: repository });
+    runGit(["config", "user.email", "uitest@example.invalid"], { cwd: repository });
 
     await ctx.app.fs.write(path.join(repository, "notes.txt"), INITIAL_NOTES);
-    execFileSync("git", ["add", "notes.txt"], { cwd: repository, stdio: "ignore" });
-    execFileSync("git", ["commit", "--quiet", "-m", "initial"], { cwd: repository, stdio: "ignore" });
+    runGit(["add", "notes.txt"], { cwd: repository });
+    runGit(["commit", "--quiet", "-m", "initial"], { cwd: repository });
 
     await ctx.app.fs.write(path.join(repository, "history.txt"), "history entry\n");
-    execFileSync("git", ["add", "history.txt"], { cwd: repository, stdio: "ignore" });
-    execFileSync("git", ["commit", "--quiet", "-m", "add second file"], { cwd: repository, stdio: "ignore" });
+    runGit(["add", "history.txt"], { cwd: repository });
+    runGit(["commit", "--quiet", "-m", "add second file"], { cwd: repository });
 
     await ctx.app.fs.write(path.join(repository, "notes.txt"), COMMITTED_NOTES);
-    execFileSync("git", ["add", "notes.txt"], { cwd: repository, stdio: "ignore" });
-    execFileSync("git", ["commit", "--quiet", "-m", "update notes"], { cwd: repository, stdio: "ignore" });
+    runGit(["add", "notes.txt"], { cwd: repository });
+    runGit(["commit", "--quiet", "-m", "update notes"], { cwd: repository });
     await ctx.app.fs.write(path.join(repository, "notes.txt"), WORKING_NOTES);
 
     return repository;
@@ -67,6 +67,21 @@ async function openGitTree(ctx, repository, openedPageIds) {
         { timeout: 15000 },
     );
     return page;
+}
+
+/** The history grid as the user sees it: the columns from left to right and the rows that have a graph node. */
+async function readHistoryGrid(ctx) {
+    return await ctx.app.window.screen.evaluate(`() => {
+        const node = document.querySelector('.git-graph-node');
+        const grid = node?.closest('[data-type="data-grid"]')
+            ?? [...document.querySelectorAll('[data-type="data-grid"]')].find((item) => item.textContent.includes('update notes'));
+        if (!grid) return { columns: [], graphRows: 0 };
+        const left = (element) => element.getBoundingClientRect().left;
+        const columns = [...grid.querySelectorAll('.avg-header-cell[data-column-key]')]
+            .sort((a, b) => left(a) - left(b))
+            .map((cell) => cell.dataset.columnKey);
+        return { columns, graphRows: grid.querySelectorAll('.git-graph-node').length };
+    }`);
 }
 
 async function readRenderedDiff(ctx) {
@@ -111,6 +126,41 @@ export default [
                 { timeout: 15000 },
             );
             ctx.expect(await ctx.app.pages[page.id].editor.repoRoot).toBe(repository);
+        } finally {
+            await restoreGitAndClose(ctx, openedPageIds, previousGitEnabled);
+        }
+    }, { requires: ["git"] }),
+
+    test("Git Tree draws the commit graph in the first column and shows no other fields", async (ctx) => {
+        const previousGitEnabled = await ctx.app.settings.get("git.enabled");
+        const openedPageIds = new Set();
+        const expected = ["graph", "subject", "authorName", "authorDate", "shortHash"];
+        // Only the columns in view are drawn, so what is shown is the start of the list.
+        const expectColumns = (columns) => ctx.expect(columns.join()).toBe(expected.slice(0, Math.max(2, columns.length)).join());
+
+        try {
+            const repository = await buildRepository(ctx, "columns");
+            if (!previousGitEnabled) await ctx.app.settings.set("git.enabled", true);
+            const page = await ctx.app.pages.openFolder(path.join(repository, ".git"));
+            openedPageIds.add(page.id);
+
+            const shown = await ctx.waitFor(readHistoryGrid, (grid) => grid.columns.length > 0 && grid.graphRows >= 3);
+            expectColumns(shown.columns);
+
+            // A merged side branch needs a wider graph: the columns are set again on the live grid.
+            const git = (...args) => runGit(args, { cwd: repository });
+            git("stash", "--quiet");
+            git("checkout", "--quiet", "-b", "side", "HEAD~1");
+            git("commit", "--quiet", "--allow-empty", "-m", "side commit");
+            git("checkout", "--quiet", "-");
+            git("merge", "--quiet", "--no-ff", "-m", "merge side", "side");
+            await ctx.app.pages[page.id].editor.refresh();
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[page.id].editor.commits,
+                (history) => history?.some((commit) => commit.subject === "merge side"),
+            );
+            const merged = await ctx.waitFor(readHistoryGrid, (grid) => grid.graphRows >= 5);
+            expectColumns(merged.columns);
         } finally {
             await restoreGitAndClose(ctx, openedPageIds, previousGitEnabled);
         }

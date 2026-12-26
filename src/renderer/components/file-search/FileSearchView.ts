@@ -25,10 +25,12 @@ type ChromeState = Pick<
     | "excludePattern"
     | "showFilters"
     | "isSearching"
+    | "error"
     | "filesSearched"
     | "totalMatches"
     | "totalFiles"
     | "truncated"
+    | "unreadableCount"
 >;
 
 interface ResultsProjection {
@@ -59,7 +61,7 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
         super(props, document.createElement("div"));
         this.root.dataset.type = "file-search";
 
-        this.model = new FileSearchModel(props.folder, props.state, props.onStateChange);
+        this.model = new FileSearchModel(props.folder, props.collapsedFiles, props.state, props.onStateChange);
         this.iconSubscription = subscribeFileIconElements(() => {
             // The shared file-icon projection is globally invalidated, and this view has no
             // per-path dirty set for the visible results.
@@ -136,10 +138,12 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
             excludePattern: state.excludePattern,
             showFilters: state.showFilters,
             isSearching: state.isSearching,
+            error: state.error,
             filesSearched: state.filesSearched,
             totalMatches: state.totalMatches,
             totalFiles: state.totalFiles,
             truncated: state.truncated,
+            unreadableCount: state.unreadableCount,
         }), this.applyChrome);
         this.bind(this.model.state, (state): ResultsProjection => ({
             resultsVersion: state.resultsVersion,
@@ -215,6 +219,12 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
 
         const status = this.statusText(state);
         this.statusHost.textContent = status;
+        if (state.unreadableCount && state.query.trim() && !state.isSearching && !state.error) {
+            const unreadable = document.createElement("div");
+            unreadable.className = "fs-status-unreadable";
+            unreadable.textContent = t("menus.unreadableSearchItems", { count: state.unreadableCount });
+            this.statusHost.append(unreadable);
+        }
         this.statusHost.toggleAttribute("data-empty", !status);
         this.applyArm(state);
     };
@@ -222,6 +232,7 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
     private statusText(state: ChromeState): string {
         if (state.isSearching) return t("menus.searchingFiles", { count: state.filesSearched });
         if (!state.query.trim()) return "";
+        if (state.error) return t("menus.searchFailed", { error: state.error });
         if (state.totalFiles === 0) return t("menus.noResults");
         const text = state.truncated
             ? t("menus.truncatedResultSummary", {
@@ -232,15 +243,28 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
         return text;
     }
 
-    private applyArm(state: Pick<FileSearchInternalState, "query" | "isSearching">): void {
+    private applyArm(state: Pick<FileSearchInternalState, "query" | "isSearching" | "error">): void {
         if (this.filtered.length > 0) {
             this.pooledRows?.enter();
         } else {
             this.pooledRows?.leave();
         }
 
-        const showEmpty = Boolean(this.filtered.length === 0 && state.query.trim() && !state.isSearching);
+        const showEmpty = Boolean(this.filtered.length === 0 && state.query.trim() && !state.isSearching && !state.error);
         this.emptyHost.toggleAttribute("data-hidden", !showEmpty);
+    }
+
+    /** Search again in another folder. */
+    public setSearchFolder(folder: string): void {
+        this.model.setSearchFolder(folder);
+    }
+
+    private rowProps(row: SearchResultRow) {
+        return {
+            row,
+            expanded: row.type === "file" && this.model.isExpanded(row.filePath),
+            onToggleExpanded: this.model.toggleFileExpanded,
+        };
     }
 
     private rowAdapter(): RowAdapter<"row", FileSearchRowView> {
@@ -251,14 +275,11 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
             create: (_kind, row, _col, wrapper) => {
                 const result = this.filtered[row];
                 if (!result) throw new Error(`FileSearch row ${row} is missing`);
-                return new FileSearchRowView(wrapper, {
-                    row: result,
-                    onToggleExpanded: this.model.toggleFileExpanded,
-                });
+                return new FileSearchRowView(wrapper, this.rowProps(result));
             },
             update: (view, row) => {
                 const result = this.filtered[row];
-                if (result) view.update({ row: result, onToggleExpanded: this.model.toggleFileExpanded });
+                if (result) view.update(this.rowProps(result));
             },
             onRowEvent: (_type, row) => {
                 const result = this.filtered[row];

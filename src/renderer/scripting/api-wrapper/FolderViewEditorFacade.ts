@@ -1,4 +1,4 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import type { IFolderItem, IFolderViewEditor, IFolderViewMode } from "../../api/types/folder-view-editor";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import type { CategoryEditorModel } from "../../editors/category/CategoryEditorModel";
@@ -14,13 +14,14 @@ const FOLDER_VIEW_MEMBERS: readonly IAiMember[] = [
     { name: "sourceUrl", kind: "property", summary: "Provider source URL." },
     { name: "rootPath", kind: "property", summary: "The provider root (e.g. the workspace folder), not the shown folder." },
     { name: "categoryPath", kind: "property", summary: "The folder currently shown." },
-    { name: "selectedHref", kind: "property", summary: "Selected item href, or undefined." },
+    { name: "selectedHref", kind: "property", summary: "The href of the item last opened or navigated to; not the set of selected rows." },
     {
         name: "items", kind: "property", summary: "IFolderItem[] of the shown folder; below the provider root it starts with a \"..\" row.",
         help: "IFolderItem: { id?, title, href, category, tags, isDirectory, size?, mtime?, imgSrc?, hasSubDirectories?, hasItems?, target?, icon? }. "
-            + "An empty folder is []; the \"..\" parent row appears only in local file listings.",
+            + "Below the provider root the list starts with a \"..\" row (href = the parent folder; openItem on it goes up), "
+            + "in every provider. An empty folder is [] at the root and only that row below it.",
     },
-    { name: "itemCount", kind: "property", summary: "Number of items in the shown folder." },
+    { name: "itemCount", kind: "property", summary: "Number of items in the shown folder, the \"..\" row included." },
     {
         name: "viewMode", kind: "property", summary: "\"list\" or a \"tiles-*\" layout; read-only.",
         help: "No setter: click the folder-view-mode element, then menus[0].click(\"list\") or a tiles-* id. A subfolder without its own choice inherits the nearest parent's mode.",
@@ -31,13 +32,13 @@ const FOLDER_VIEW_MEMBERS: readonly IAiMember[] = [
     { name: "refresh", kind: "method", signature: "refresh()", summary: "Reload the listing." },
 ];
 
-export class FolderViewEditorFacade extends EditorFacadeBase<CategoryEditorModel> implements IAiVisible, IFolderViewEditor {
+export class FolderViewEditorFacade extends ElementEditorFacade<CategoryEditorModel> implements IAiVisible, IFolderViewEditor {
     constructor(
         private readonly editor: CategoryEditorModel,
         readonly id: "category-view",
         readonly name: string,
     ) {
-        super(id, name);
+        super(id, name, FOLDER_VIEW_ELEMENTS);
         this.setEditor(editor);
     }
 
@@ -49,7 +50,6 @@ export class FolderViewEditorFacade extends EditorFacadeBase<CategoryEditorModel
             identitySummaries: { id: "Editor id: category-view.", name: "Editor display name." },
             identityIndex: 0,
             help: "",
-            elements: FOLDER_VIEW_ELEMENTS,
             summarize: () => ({
                 kind: "FolderViewEditor",
                 id: this.id,

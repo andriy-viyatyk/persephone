@@ -1,4 +1,4 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import type {
     IMnemeConfigEditor,
     IMnemeModelDownload,
@@ -17,7 +17,8 @@ import type {
     WikiReindexProgress,
     WikiRootConfig,
     WikiRootStatus,
-} from "../../api/mneme-types";
+} from "../../api/mneme/mneme-types";
+import { mnemeRootState } from "../../api/mneme/mneme-types";
 
 const MNEME_CONFIG_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "mneme-start", purpose: "Start Mneme (also turns on mneme.enabled).", where: "center, while stopped" },
@@ -35,9 +36,9 @@ const MNEME_CONFIG_MEMBERS: readonly IAiMember[] = [
     { name: "url", kind: "property", summary: "Mneme endpoint (no credentials), or undefined." },
     { name: "connectionStatus", kind: "property", summary: "Mneme MCP connection status." },
     { name: "errorMessage", kind: "property", summary: "Connection error, or undefined." },
-    { name: "roots", kind: "property", summary: "Registered roots with document count and index status." },
-    { name: "model", kind: "property", summary: "Embedding-model status and files, or undefined." },
-    { name: "modelReady", kind: "property", summary: "Whether the embedding model is ready." },
+    { name: "roots", kind: "property", summary: "Registered roots: state (ready/opening/noIndex/unavailable), error (the reason), document count, index status, reindex.error (last problem of a pass)." },
+    { name: "model", kind: "property", summary: "Embedding-model status and files (engine, engineError), or undefined." },
+    { name: "modelReady", kind: "property", summary: "Whether the model is complete and its engine has not failed." },
     { name: "reindexProgress", kind: "property", summary: "Active reindex progress by root." },
     { name: "rootConfigs", kind: "property", summary: "Loaded include/ignore configs by root (see getRootConfig)." },
     { name: "refreshing", kind: "property", summary: "Whether a status refresh is running." },
@@ -53,15 +54,16 @@ const MNEME_CONFIG_MEMBERS: readonly IAiMember[] = [
 // Add root stays explained: agents looked for an addRoot member (feedback log, EPIC-188 / US-2075).
 const MNEME_CONFIG_HELP = `roots, model, modelReady, reindexProgress and rootConfigs are undefined until the first status arrives.
 There is no addRoot: mneme-add-root opens a native folder picker (not a dialogs[0] entry). Documents are read and written
-through the Mneme MCP server; the Mneme tree is page.panels["mneme-tree"].`;
+through the Mneme MCP server; the Mneme tree is page.panels["mneme-tree"].
+removeRoot works in every state; reindex(root) retries a root that is not ready and fails with the reason.`;
 
-export class MnemeConfigEditorFacade extends EditorFacadeBase<MnemeConfigEditorModel> implements IAiVisible, IMnemeConfigEditor {
+export class MnemeConfigEditorFacade extends ElementEditorFacade<MnemeConfigEditorModel> implements IAiVisible, IMnemeConfigEditor {
     constructor(
         private readonly editor: MnemeConfigEditorModel,
         readonly id: "mneme-config",
         readonly name: string,
     ) {
-        super(id, name);
+        super(id, name, MNEME_CONFIG_ELEMENTS, { all: true });
         this.setEditor(editor);
     }
 
@@ -73,8 +75,6 @@ export class MnemeConfigEditorFacade extends EditorFacadeBase<MnemeConfigEditorM
             identitySummaries: { id: "Editor id: mneme-config.", name: "Editor display name." },
             identityIndex: 0,
             help: MNEME_CONFIG_HELP,
-            elements: MNEME_CONFIG_ELEMENTS,
-            highlightOptions: { all: true },
             summarize: () => ({
                 kind: "MnemeConfigEditor",
                 id: this.id,
@@ -149,12 +149,20 @@ function copyRootStatus(root: WikiRootStatus): IMnemeRootStatus {
         schemaVer: root.schemaVer,
         indexPath: root.indexPath,
         indexBytes: root.indexBytes,
+        state: mnemeRootState(root),
+        ...(root.error ? { error: root.error } : {}),
         ...(root.reindex ? { reindex: copyReindexProgress(root.reindex) } : {}),
     };
 }
 
 function copyReindexProgress(progress: WikiReindexProgress): IMnemeReindexProgress {
-    return { phase: progress.phase, processed: progress.processed, total: progress.total };
+    return {
+        phase: progress.phase,
+        processed: progress.processed,
+        total: progress.total,
+        ...(progress.errors !== undefined ? { errors: progress.errors } : {}),
+        ...(progress.error ? { error: progress.error } : {}),
+    };
 }
 
 function copyModelStatus(model: WikiModelStatus): IMnemeModelStatus {
@@ -166,6 +174,8 @@ function copyModelStatus(model: WikiModelStatus): IMnemeModelStatus {
         complete: model.complete,
         files: model.files.map(copyModelFile),
         ...(model.download ? { download: copyModelDownload(model.download) } : {}),
+        ...(model.engine ? { engine: model.engine } : {}),
+        ...(model.engineError ? { engineError: model.engineError } : {}),
     };
 }
 
@@ -174,7 +184,12 @@ function copyModelFile(file: WikiModelFile): IMnemeModelFile {
 }
 
 function copyModelDownload(download: WikiModelDownload): IMnemeModelDownload {
-    return { phase: download.phase, bytesDone: download.bytesDone, bytesTotal: download.bytesTotal };
+    return {
+        phase: download.phase,
+        bytesDone: download.bytesDone,
+        bytesTotal: download.bytesTotal,
+        ...(download.error ? { error: download.error } : {}),
+    };
 }
 
 function copyProgressMap(progress: Record<string, WikiReindexProgress>): Readonly<Record<string, IMnemeReindexProgress>> {

@@ -56,24 +56,14 @@ export default [
         }
     }),
 
-    test("clipboard item limit rejects or normalizes an invalid value", async (ctx) => {
+    test("clipboard item limit stores the default for an invalid value", async (ctx) => {
         const original = await ctx.app.settings.get("clipboard.max-items");
         try {
             await ctx.app.settings.set("clipboard.max-items", 333);
             ctx.expect(await ctx.app.settings.get("clipboard.max-items")).toBe(333);
 
-            let rejected = false;
-            try {
-                await ctx.app.settings.set("clipboard.max-items", 0);
-            } catch {
-                rejected = true;
-            }
-
-            if (rejected) {
-                ctx.expect(await ctx.app.settings.get("clipboard.max-items")).toBe(333);
-            } else {
-                ctx.expect(await ctx.app.settings.get("clipboard.max-items")).toBe(100);
-            }
+            await ctx.app.settings.set("clipboard.max-items", 0);
+            ctx.expect(await ctx.app.settings.get("clipboard.max-items")).toBe(100);
         } finally {
             await ctx.app.settings.set("clipboard.max-items", original);
         }

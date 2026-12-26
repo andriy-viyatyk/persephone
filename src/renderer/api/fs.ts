@@ -1,13 +1,17 @@
 const path = require("path");
 const nodefs = require("fs");
 
+import { originalFs } from "../core/utils/original-fs";
 import { decodeBuffer, encodeString, type CodecDiagnostic } from "../core/utils/text-encoding";
 import { api } from "../../ipc/renderer/api";
 import type { CommonFolder } from "../../ipc/api-param-types";
 import type { IFileSystem, ITextFile, IFileStat, IDirEntry, IFsWatchBatch } from "./types/fs";
-import { isArchivePath, parseArchivePath, isAsarFile, isAsarPath } from "../core/utils/file-path";
+import { isArchivePath, parseArchivePath, isAsarFile, isAsarPath, isCaseOnlyNameChange, fpNormalizeForCompare } from "../core/utils/file-path";
+import { t } from "../../shared/i18n/t";
 import { archiveService } from "./archive-service";
 import { beginPathMove, completePathMove, subscribe } from "./path-watch";
+import { onDataPath, readDataPath, writeDataPath } from "./data-files";
+import { writeFileAtomic } from "../../shared/node/durable-file";
 
 const reportFsCodecFailure: CodecDiagnostic = (kind, encoding, error) => {
     if (kind === "provided") console.warn(`Failed to decode with provided encoding ${encoding}:`, error);
@@ -25,11 +29,9 @@ class FileSystem implements IFileSystem {
                 callback({ changes: [], ended: "error" });
                 return;
             }
-            let recoverRemoved = false;
-            try { recoverRemoved = nodefs.statSync(filePath).isDirectory(); } catch { /* subscribe reports the error */ }
             unsubscribe = subscribe(filePath, batch => { if (!disposed) callback(batch); }, {
                 // eslint-disable-next-line vanilla-view/no-hardcoded-ui-strings -- Diagnostic label.
-                ...options, recoverRemoved, label: "script",
+                ...options, label: "script",
             });
         });
         return () => { disposed = true; unsubscribe?.(); };
@@ -84,27 +86,41 @@ class FileSystem implements IFileSystem {
         }
     }
 
-    private _unlinkFile(filePath: string): boolean {
-        if (!this.fileExistsSync(filePath)) {
-            return true;
-        }
+    /** The path on disk that `filePath` leads to, with every link resolved. Throws when it cannot be resolved. */
+    realPath(filePath: string): string {
+        return nodefs.realpathSync.native(filePath);
+    }
+
+    /** A missing file is done already; anything else that leaves the item there is an error. */
+    private _unlinkFile(filePath: string): void {
         try {
             nodefs.unlinkSync(filePath);
-            return true;
         } catch (err) {
-            return false;
+            if (this._isAbsent(filePath)) return;
+            throw err;
         }
     }
 
-    private _ensureDir(dirPath: string): boolean {
-        if (!this.fileExistsSync(dirPath)) {
-            try {
-                nodefs.mkdirSync(dirPath, { recursive: true });
-            } catch (err) {
-                return false;
-            }
+    private _isAbsent(filePath: string): boolean {
+        try {
+            nodefs.lstatSync(filePath);
+            return false;
+        } catch (error: unknown) {
+            const code = (error as NodeJS.ErrnoException).code;
+            return code === "ENOENT" || code === "ENOTDIR";
         }
-        return true;
+    }
+
+    private _ensureDir(dirPath: string): void {
+        try {
+            nodefs.mkdirSync(dirPath, { recursive: true });
+        } catch (err) {
+            // Some roots refuse mkdir although they are folders.
+            try {
+                if (nodefs.statSync(dirPath).isDirectory()) return;
+            } catch { /* not there */ }
+            throw err;
+        }
     }
 
     private _listDirFiles(dirPath: string, pattern?: string | RegExp): string[] {
@@ -130,29 +146,28 @@ class FileSystem implements IFileSystem {
 
     // ── Internal async helpers (from filesModel) ─────────────────────
 
-    private async _getFile(filePath: string, encoding?: string): Promise<ITextFile | undefined> {
-        if (this.fileExistsSync(filePath)) {
-            return this._loadStringFile(filePath, encoding);
-        }
-        return undefined;
-    }
-
-    private async _writeFile(filePath: string, content: string, encoding?: string): Promise<void> {
-        await this.wait();
-        this._ensureDir(path.dirname(filePath));
-        this._saveStringFile(filePath, content, encoding);
-    }
-
     private async _prepareFile(filePath: string, defaultContent: string): Promise<void> {
         await this.wait();
-        if (!this.fileExistsSync(filePath)) {
-            await this._writeFile(filePath, defaultContent);
-        }
+        await onDataPath(filePath, async () => {
+            if (!this.fileExistsSync(filePath)) {
+                await writeFileAtomic(filePath, encodeString(defaultContent, undefined, reportFsCodecFailure));
+            }
+        });
     }
 
     private async _removeFile(filePath: string): Promise<void> {
         await this.wait();
-        this._unlinkFile(filePath);
+        await onDataPath(filePath, async () => { this._unlinkFile(filePath); });
+    }
+
+    /** A data file: atomic write, in order per file. */
+    private async _saveData(filePath: string, content: string): Promise<void> {
+        await writeDataPath(filePath, encodeString(content, undefined, reportFsCodecFailure));
+    }
+
+    private async _getData(filePath: string): Promise<string | undefined> {
+        const buffer = await readDataPath(filePath);
+        return buffer && decodeBuffer(buffer, undefined, reportFsCodecFailure).content;
     }
 
     // ── IFileSystem — File I/O ────────────────────────────────────────
@@ -240,7 +255,8 @@ class FileSystem implements IFileSystem {
 
     // ── IFileSystem — File management ───────────────────────────────────
 
-    async rename(oldPath: string, newPath: string): Promise<void> {
+    /** Replaces an existing target unless `noReplace` (local paths only; not part of the script API). */
+    async rename(oldPath: string, newPath: string, options?: { noReplace?: boolean }): Promise<void> {
         if (isArchivePath(oldPath)) {
             const oldParsed = parseArchivePath(oldPath);
             const newParsed = parseArchivePath(newPath);
@@ -250,11 +266,28 @@ class FileSystem implements IFileSystem {
         const moveId = await beginPathMove(oldPath, newPath);
         let succeeded = false;
         try {
+            // Directly before the rename, after the await: nothing else of ours runs in between.
+            if (options?.noReplace && oldPath !== newPath) this._assertRenameTargetFree(oldPath, newPath);
             nodefs.renameSync(oldPath, newPath);
             succeeded = true;
         } finally {
             await completePathMove(moveId, succeeded);
         }
+    }
+
+    private _assertRenameTargetFree(oldPath: string, newPath: string): void {
+        try {
+            nodefs.lstatSync(newPath);
+        } catch (error: unknown) {
+            if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+            throw error;
+        }
+        const newName = path.basename(newPath);
+        // Case-only rename: the lookup found the item itself only if no entry has exactly the new spelling.
+        if (fpNormalizeForCompare(path.dirname(oldPath)) === fpNormalizeForCompare(path.dirname(newPath))
+            && isCaseOnlyNameChange(path.basename(oldPath), newName)
+            && !nodefs.readdirSync(path.dirname(newPath)).includes(newName)) return;
+        throw new Error(t("menus.nameAlreadyExists", { name: newName }));
     }
 
     async stat(filePath: string): Promise<IFileStat> {
@@ -326,11 +359,13 @@ class FileSystem implements IFileSystem {
             name: dirent.name,
             // Electron patches fs to treat .asar files as directories — override back to file
             isDirectory: dirent.isDirectory() && !dirent.name.endsWith(".asar"),
+            isLink: dirent.isSymbolicLink(),
         }));
     }
 
     async removeDir(dirPath: string, recursive?: boolean): Promise<void> {
-        if (isArchivePath(dirPath)) {
+        // The name rule does not look at a share: a real folder named like "data.zip!old" there is found here.
+        if (isArchivePath(dirPath) && !originalFs.existsSync(dirPath)) {
             const { archivePath, innerPath } = parseArchivePath(dirPath);
             await archiveService.removeDir(archivePath, innerPath);
             return;
@@ -342,7 +377,8 @@ class FileSystem implements IFileSystem {
         // Observed deleting an OPEN board folder, where a child under `scripts/` was still
         // in that state; it was gone a moment later. Retrying past the window is exactly
         // what Node's retry options exist for, and they are a no-op elsewhere.
-        await nodefs.promises.rm(dirPath, {
+        // Electron's patched `rm` fails on a folder that holds an `.asar` file.
+        await originalFs.promises.rm(dirPath, {
             recursive: !!recursive,
             force: true,
             maxRetries: 5,
@@ -430,10 +466,10 @@ class FileSystem implements IFileSystem {
     };
 
     getDataFile = async (fileName: string): Promise<string | undefined> =>
-        (await this._getFile(await this.dataFileName(fileName)))?.content;
+        await this._getData(await this.dataFileName(fileName));
 
     saveDataFile = async (fileName: string, content: string): Promise<void> =>
-        await this._writeFile(await this.dataFileName(fileName), content);
+        await this._saveData(await this.dataFileName(fileName), content);
 
     deleteDataFile = async (fileName: string): Promise<void> =>
         await this._removeFile(await this.dataFileName(fileName));
@@ -444,94 +480,6 @@ class FileSystem implements IFileSystem {
             defaultContent
         );
 
-    // ── Cache operations ──────────────────────────────────────────────
-
-    private readonly protectedCacheIds = new Map<string, number>();
-
-    protectCacheIds(ids: string[]): void {
-        for (const id of new Set(ids.filter(Boolean).map((value) => value.toLowerCase()))) {
-            this.protectedCacheIds.set(id, (this.protectedCacheIds.get(id) ?? 0) + 1);
-        }
-    }
-
-    releaseCacheIds(ids: string[]): void {
-        for (const id of new Set(ids.filter(Boolean).map((value) => value.toLowerCase()))) {
-            const count = this.protectedCacheIds.get(id);
-            if (count === undefined) continue;
-            if (count === 1) this.protectedCacheIds.delete(id);
-            else this.protectedCacheIds.set(id, count - 1);
-        }
-    }
-
-    isCacheIdProtected(id: string): boolean {
-        const lowerId = id.toLowerCase();
-        return [...this.protectedCacheIds.keys()].some((protectedId) =>
-            lowerId.startsWith(protectedId)
-            && (lowerId.length === protectedId.length
-                || lowerId[protectedId.length] === "_"
-                || lowerId[protectedId.length] === "."));
-    }
-
-    private async _cacheFileName(id: string, name?: string): Promise<string> {
-        await this.wait();
-        return path.join(
-            this._cachePath,
-            id + (name ? "_" + name : "") + ".txt"
-        );
-    }
-
-    getCacheFile = async (id: string, name?: string): Promise<string | undefined> =>
-        (await this._getFile(await this._cacheFileName(id, name)))?.content;
-
-    saveCacheFile = async (id: string, content: string, name?: string): Promise<void> =>
-        await this._writeFile(await this._cacheFileName(id, name), content);
-
-    deleteCacheFile = async (id: string, name?: string): Promise<void> => {
-        const filePath = await this._cacheFileName(id, name);
-        await this.wait();
-        if (this.isCacheIdProtected(id + (name ? "_" + name : ""))) {
-            console.debug(`[cache] Skipping protected cache deletion for ${id}`);
-            return;
-        }
-        if (!this._unlinkFile(filePath)) {
-            throw new Error(`Failed to delete cache file: ${path.basename(filePath)}`);
-        }
-    };
-
-    /** Cache file names owned by `id`: `{id}.txt` and `{id}_{name}.txt`. */
-    private _cacheFilesOf(id: string): string[] {
-        const lowerId = id.toLowerCase();
-        return this._listDirFiles(this._cachePath!).filter((file) => {
-            const lowerFile = file.toLowerCase();
-            return lowerFile.startsWith(lowerId)
-                && (lowerFile.length === lowerId.length
-                    || lowerFile[lowerId.length] === "_"
-                    || lowerFile[lowerId.length] === ".");
-        });
-    }
-
-    /** Copy every cache file of `fromId` to the same name under `toId` (used when duplicating a page). */
-    copyCacheFiles = async (fromId: string, toId: string): Promise<void> => {
-        await this.wait();
-        for (const file of this._cacheFilesOf(fromId)) {
-            const target = toId + file.slice(fromId.length);
-            await nodefs.promises.copyFile(path.join(this._cachePath, file), path.join(this._cachePath, target));
-        }
-    };
-
-    deleteCacheFiles = async (id: string): Promise<void> => {
-        await this.wait();
-        if (this.isCacheIdProtected(id)) {
-            console.debug(`[cache] Skipping protected cache deletion for ${id}`);
-            return;
-        }
-        const files = this._cacheFilesOf(id);
-        for (const file of files) {
-            if (this.isCacheIdProtected(file)) continue;
-            this._unlinkFile(path.join(this._cachePath, file));
-        }
-    };
-
     // ── Cache-misc operations ─────────────────────────────────────────
 
     private async _cacheMiscFileName(subPath: string): Promise<string> {
@@ -540,10 +488,10 @@ class FileSystem implements IFileSystem {
     }
 
     getCacheMiscFile = async (subPath: string): Promise<string | undefined> =>
-        (await this._getFile(await this._cacheMiscFileName(subPath)))?.content;
+        await this._getData(await this._cacheMiscFileName(subPath));
 
     saveCacheMiscFile = async (subPath: string, content: string): Promise<void> =>
-        await this._writeFile(await this._cacheMiscFileName(subPath), content);
+        await this._saveData(await this._cacheMiscFileName(subPath), content);
 
     deleteCacheMiscFile = async (subPath: string): Promise<void> =>
         await this._removeFile(await this._cacheMiscFileName(subPath));

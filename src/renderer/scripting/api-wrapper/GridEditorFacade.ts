@@ -1,6 +1,8 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
+import { isCsvDelimiter } from "../../editors/grid/formats/csv-delimiter";
 import type { GridEditor } from "../../editors/grid/GridEditor";
 import type {
+    IGridEditor,
     IGridCellSelection,
     IGridFilter,
     IGridSort,
@@ -63,9 +65,11 @@ const GRID_ELEMENTS = [
 ] as const;
 
 const GRID_EDITOR_MEMBERS: readonly IAiMember[] = [
-    { name: "rows", kind: "property", summary: "All rows as objects: the full data set; search and filters do not change it." },
+    { name: "rows", kind: "property", summary: "All rows as objects: the full data set; search and filters do not change it.",
+        help: "In JSON/JSONL a number too large or precise for a double is a string, at any depth; a number string written to such a cell is saved as a number. A plain array item or line is { value }." },
     { name: "rowKeys", kind: "property", summary: "String row keys; rowKeys[i] addresses rows[i]. Pass them to editCell and deleteRows." },
-    { name: "columns", kind: "property", summary: "Columns as { key, name }." },
+    { name: "columns", kind: "property", summary: "Columns as { key, name }.",
+        help: "In a CSV with a header row, name is the header text: it can repeat or be \"\", while key stays unique." },
     { name: "rowCount", kind: "property", summary: "Total rows; the count shown to the user is visibleRowCount." },
     { name: "searchText", kind: "property", summary: "Current search text." },
     { name: "sort", kind: "property", summary: "Current single-column sort, or undefined." },
@@ -83,11 +87,12 @@ const GRID_EDITOR_MEMBERS: readonly IAiMember[] = [
     { name: "deleteColumns", kind: "method", signature: "deleteColumns(columnKeys: string[])", summary: "Delete columns by key.", caution: "deletes columns" },
     { name: "setSearch", kind: "method", signature: "setSearch(text)", summary: "Set the search text." },
     { name: "clearSearch", kind: "method", signature: "clearSearch()", summary: "Clear the search." },
-    { name: "setCsvDelimiter", kind: "method", signature: "setCsvDelimiter(delimiter)", summary: "Set the CSV delimiter; CSV grids only.", caution: "changes CSV output" },
+    { name: "setCsvDelimiter", kind: "method", signature: "setCsvDelimiter(delimiter)", summary: "Set the CSV delimiter; it is then kept and not detected. CSV grids only.", caution: "changes CSV output" },
     { name: "setCsvWithColumns", kind: "method", signature: "setCsvWithColumns(enabled)", summary: "Set whether the first CSV row is the header; CSV grids only.", caution: "changes CSV output" },
 ];
 
 const GRID_EDITOR_HELP = `rows is parsed data; the page's content is the raw source string. Getter results are copies: change data with editCell, addRows, addColumns and the delete methods. Row keys are index strings such as "0" and "1".
+While the text cannot be read or the file is locked, the row, cell and column methods throw and nothing is written.
 The grid-column-filter button is hover-gated; highlight reveals it without opening the filter. CSV controls report visible: false on JSON/JSONL grids, and popup controls only while their popup is open.`;
 
 const GRID_ADD_ROWS_ARGUMENTS = [
@@ -106,9 +111,9 @@ function copyValue(value: unknown): unknown {
     return value;
 }
 
-export class GridEditorFacade extends EditorFacadeBase<GridEditor> implements IAiVisible {
-    constructor(private readonly editor: GridEditor, readonly id: string, readonly name: string) {
-        super(id, name);
+export class GridEditorFacade extends ElementEditorFacade<GridEditor> implements IAiVisible, IGridEditor {
+    constructor(private readonly editor: GridEditor, readonly id: IGridEditor["id"], readonly name: string) {
+        super(id, name, GRID_ELEMENTS, { all: true });
         this.setEditor(editor);
     }
 
@@ -120,8 +125,6 @@ export class GridEditorFacade extends EditorFacadeBase<GridEditor> implements IA
             identitySummaries: { id: "Current editor id.", name: "Editor display name." },
             identityIndex: 0,
             help: GRID_EDITOR_HELP,
-            elements: GRID_ELEMENTS,
-            highlightOptions: { all: true },
             summarize: () => ({
                 kind: "GridEditor", id: this.id, name: this.name,
                 rowCount: this.rowCount,
@@ -221,6 +224,7 @@ export class GridEditorFacade extends EditorFacadeBase<GridEditor> implements IA
     }
 
     editCell(columnKey: unknown, rowKey: unknown, value: unknown): void {
+        this.editor.assertCanWrite();
         const validColumnKeys = this.columns.map(column => column.key);
         const validRowKeys = this.editor.getRowKeys();
         validateCallArguments("grid.editCell", [columnKey, rowKey, value], [
@@ -232,11 +236,13 @@ export class GridEditorFacade extends EditorFacadeBase<GridEditor> implements IA
     }
 
     addRows(count: unknown = 1, insertIndex?: unknown): unknown[] {
+        this.editor.assertCanWrite();
         const [validCount] = validateCallArguments("grid.addRows", [count], GRID_ADD_ROWS_ARGUMENTS);
         return this.editor.addRows(validCount, insertIndex as number | undefined);
     }
 
     deleteRows(rowKeys: unknown): void {
+        this.editor.assertCanWrite();
         const validKeys = this.editor.getRowKeys();
         const [keys] = validateCallArguments("grid.deleteRows", [rowKeys], [
             arrayOfChoicesRule("rowKeys", validKeys, 'grid.deleteRows(["<row-key>"])', { expectedType: "string" }),
@@ -266,6 +272,9 @@ export class GridEditorFacade extends EditorFacadeBase<GridEditor> implements IA
 
     setCsvDelimiter(delimiter: string): void {
         this.requireCsv();
+        if (!isCsvDelimiter(delimiter)) {
+            throw new Error('grid.setCsvDelimiter: the delimiter is a text without quotes and line breaks, for example ";".');
+        }
         this.editor.setDelimiter(delimiter);
     }
 

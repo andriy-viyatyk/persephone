@@ -1,5 +1,6 @@
 import { cdpExceptionMessage, type CdpSession } from "./CdpSession";
 import { resolveCandidatesSource, selectorPreflightSource } from "./page-scripts";
+import { isLostNodeError } from "./context-loss";
 import { parseRef, resolveRef } from "./ref";
 
 interface AXProperty {
@@ -96,7 +97,13 @@ async function executeWithCandidates(
         }
         const nodes = [...nodesByBackendId.entries()];
         const resolved = await mapBounded(nodes, CDP_CONCURRENCY, async ([backendDOMNodeId, node]) => {
-            const result = await cdp.send("DOM.resolveNode", { backendNodeId: backendDOMNodeId });
+            let result;
+            try {
+                result = await cdp.send("DOM.resolveNode", { backendNodeId: backendDOMNodeId });
+            } catch (error: unknown) {
+                if (isLostNodeError(error)) return undefined; // removed since queryAXTree answered
+                throw error;
+            }
             const objectId = result.object?.objectId;
             if (!objectId) throw new Error("Could not resolve an accessibility node to a DOM object.");
             elementObjectIds.push(objectId);
@@ -113,8 +120,9 @@ async function executeWithCandidates(
                 } satisfies AXFact,
             };
         });
-        const inputObjectIds = resolved.map(item => item.objectId);
-        const facts = resolved.map(item => item.fact);
+        const found = resolved.flatMap(item => item ? [item] : []);
+        const inputObjectIds = found.map(item => item.objectId);
+        const facts = found.map(item => item.fact);
         const refs: Record<string, string> = Object.create(null);
         for (const ref of [...new Set(hostFacts.refs)]) {
             const parsed = parseRef(ref);

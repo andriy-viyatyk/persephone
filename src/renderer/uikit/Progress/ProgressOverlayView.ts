@@ -13,6 +13,8 @@ export interface ProgressOverlayProps {
     /** Optional debug label emitted as `data-name` on the root element. Use to disambiguate
      *  multiple instances in DOM inspector output. Never used for styling. */
     name?: string;
+    /** A dialog is open: the blocking overlay steps back, and the dialog blocks the window. */
+    dialogOpen?: boolean;
 }
 
 const HEADER_HEIGHT = 32;
@@ -212,11 +214,17 @@ export class ProgressOverlayView extends VanillaView<ProgressOverlayProps> {
         this.root.style.setProperty("--progress-system-buttons-width", `${SYSTEM_BUTTONS_WIDTH}px`);
         this.own(() => this.branchSwap?.dispose());
         this.applyName(this.props.name);
+        this.applyDialogOpen(this.props.dialogOpen);
         this.bind(progressState, projectState, (projection) => this.applyProjection(projection));
     }
 
     protected onUpdate(props: ProgressOverlayProps): void {
         this.applyName(props.name);
+        this.applyDialogOpen(props.dialogOpen);
+    }
+
+    private applyDialogOpen(dialogOpen: boolean | undefined): void {
+        this.root.toggleAttribute("data-dialog-open", Boolean(dialogOpen));
     }
 
     private applyProjection(projection: OverlayProjection): void {

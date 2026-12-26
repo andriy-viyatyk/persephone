@@ -8,7 +8,7 @@ import {
     insertCatalogEntry, isCatalogEntryConflict, isDefaultCatalogPublishExcluded,
     parseGitHubRepositoryUrl as parseCatalogGitHubRepositoryUrl,
     replaceCatalogManifestVersion, validateGitIdentity as validateCatalogGitIdentity,
-    type CatalogGitIdentity,
+    type CatalogChangedFile, type CatalogGitIdentity, type CatalogPullRequestOutcome,
 } from "../catalog/catalog-publish";
 import { boardCatalogKind } from "./catalog-kind";
 
@@ -26,25 +26,27 @@ export const BOARD_PUBLISH_EXCLUDES = DEFAULT_CATALOG_PUBLISH_EXCLUDES;
 export interface BoardPublishFile { path: string; kind: "file" | "directory"; included: boolean; }
 export interface ListBoardPublishFilesRequest { sourceKey: string; root: string; boardId: string; }
 export interface PublishGitBoardRequest extends ListBoardPublishFilesRequest { path: string; include: string[]; pullRequest?: boolean; }
-export interface PublishGitBoardDone { kind: "done"; commit: string; treeHash: string; version: string; branch: string; }
+export interface PublishGitBoardDone { kind: "done"; commit: string; treeHash: string; version: string; branch: string; path: string; }
 export type PublishGitBoardResult = PublishGitBoardDone | BoardPushRefused | BoardPullRequestResult;
 export interface SetGitIdentityRequest { name: string; email: string; }
 
 export interface BoardPushRequest {
     sourceKey: string; boardId: string; root: string; commit: string; treeHash: string;
-    branch?: string; include: string[]; pullRequest?: boolean; message?: string;
+    /** Catalog path kept in the install record; absent for older records. */
+    path?: string;
+    branch?: string; include: string[]; pullRequest?: boolean; message?: string; reviewed?: CatalogChangedFile[];
 }
 export interface BoardReleaseRequest extends Omit<BoardPushRequest, "message"> {
     version: string; notes?: string;
 }
-export interface BoardPushDone { kind: "done"; commit: string; treeHash: string; version: string; branch: string; }
-export interface BoardReleaseDone { kind: "done"; commit: string; treeHash: string; version: string; tag: string; }
+export interface BoardPushDone { kind: "done"; commit: string; treeHash: string; version: string; branch: string; path: string; }
+export interface BoardReleaseDone { kind: "done"; commit: string; treeHash: string; version: string; tag: string; path: string; }
 export interface BoardPushConflict { kind: "conflict"; remote: string[]; local: string[]; }
 export interface BoardPushRefused { kind: "refused"; }
-export interface BoardPullRequestResult { kind: "pull-request"; branch: string; url?: string; reason?: string; }
+export type BoardPullRequestResult = CatalogPullRequestOutcome;
 export type BoardPushResult = BoardPushDone | BoardPushConflict | BoardPushRefused | BoardPullRequestResult;
 export type BoardReleaseResult = BoardReleaseDone | BoardPushConflict | BoardPushRefused | BoardPullRequestResult;
-export interface ListBoardPushFilesRequest extends ListBoardPublishFilesRequest { commit: string; treeHash: string; include?: string[]; }
+export interface ListBoardPushFilesRequest extends ListBoardPublishFilesRequest { commit: string; treeHash: string; path?: string; include?: string[]; }
 
 export function validateBoardPublishIdentity(rootPath: string, boardId: string): BoardRoot {
     if (!isSafeBoardId(boardId)) throw new TypeError("Invalid board id.");

@@ -1,7 +1,9 @@
 import { t } from "../../../../shared/i18n/t";
+import { errMessage } from "../../../../shared/utils";
+import { convertCellToNumber, exactColumn, exactColumns, forgetExactNumber } from "../utils/exact-numbers";
 import { TComponentState } from "../../../core/state/state";
 import type { CellEditEvent, Column, DataGridInstance, DataType } from "../../../uikit/DataGrid/types";
-import { resolveFilterMode, withFilterMode, type GridFilterMode } from "../utils/grid-utils";
+import { resolveFilterMode, rewriteRowKeys, withFilterMode, type GridFilterMode, type RowKeyChange } from "../utils/grid-utils";
 import { DataGridView } from "../../../uikit/DataGrid/DataGridView";
 import { PopoverView } from "../../../uikit/Popover/PopoverView";
 import type { PopoverViewProps } from "../../../uikit/Popover/PopoverView";
@@ -13,8 +15,10 @@ import { createTextElement } from "../../../uikit/Text/text-style";
 import { SubtreeSwap } from "../../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { TPopperModel } from "../../../api/dialogs/dialog-types";
-import { parseBoolean, parseNumber, parseString } from "../../../core/utils/parse-utils";
+import { parseBoolean, parseString } from "../../../core/utils/parse-utils";
 import { showPopper, visiblePoppers } from "../../../api/dialogs/dialogs-state";
+import { showConfirmationDialog } from "../../../api/dialogs/ConfirmationDialog";
+import { DialogButton, dialogButton } from "../../../api/dialogs/dialog-buttons";
 import type { DialogViewProps } from "../../../api/dialogs/dialog-view-registry";
 import { registerDialogView } from "../../../api/dialogs/dialog-view-registry";
 
@@ -92,6 +96,8 @@ const defaultColumnsOptionsState = {
     deleted: [] as EditColumnRow[],
     changed: false,
     error: "",
+    /** The question about values that are no number is open. */
+    asking: false,
 };
 
 type ColumnsOptionsState = typeof defaultColumnsOptionsState;
@@ -112,6 +118,15 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     width = undefined as number | undefined;
     height = undefined as number | undefined;
     rowIndex = 0;
+    /** The data rows of the last Apply, after conversion. */
+    private writtenRows = [] as any[];
+
+    /** Close, unless an edit would be lost or another popper is open above. */
+    closeIfUnchanged = () => {
+        if (visiblePoppers().length === 1 && !this.state.get().changed) {
+            this.close(undefined);
+        }
+    };
 
     prepareEditColumns = () => {
         const columns = this.gridModel?.getColumns() ?? [];
@@ -193,103 +208,135 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     };
 
     private updateRows = (rows: any[]) => {
+        this.writtenRows = this.convertRows(rows).rows;
+        return this.writtenRows;
+    };
+
+    /** The rows as Apply writes them, and how many values are no number. Changes nothing in `rows`. */
+    private convertRows = (rows: any[]): { rows: any[]; unfit: number } => {
         const columns = this.liveRows();
         const { deleted } = this.state.get();
-        const deletedKeys = deleted
-            .map((r) => r.oldKey)
-            .filter((key) => !columns.find((c) => c.newKey === key));
-        const changedKeys = columns.filter(
-            (c) => c.oldKey && c.oldKey !== c.newKey
+        const dropped = new Set(
+            deleted
+                .map((r) => r.oldKey)
+                .filter((key): key is string => !!key && !columns.some((c) => c.newKey === key)),
         );
+        const changed = columns.filter((c) => c.newKey && c.oldKey !== c.newKey);
+        const change: RowKeyChange = {
+            renames: new Map(changed.filter((c) => c.oldKey).map((c) => [c.oldKey!, c.newKey!])),
+            dropped,
+            required: changed.map((c) => c.newKey!),
+        };
         const changedTypes = columns.filter(
             (c) => c.oldKey && c.oldDataType !== c.newDataType
         );
 
-        if (!deletedKeys.length && !changedKeys.length && !changedTypes.length) {
-            return rows;
+        if (!dropped.size && !changed.length && !changedTypes.length) {
+            return { rows, unfit: 0 };
         }
 
-        return rows.map((row) => {
-            const newRow = { ...row };
-            for (const delKey of deletedKeys) {
-                delete newRow[delKey];
-            }
-            for (const change of changedKeys) {
-                newRow[change.newKey] = newRow[change.oldKey];
-                delete newRow[change.oldKey];
-            }
-            for (const change of changedTypes) {
-                switch (change.newDataType) {
+        let unfit = 0;
+        const converted = rows.map((row) => {
+            const newRow = rewriteRowKeys(row, change);
+            if (!newRow || typeof newRow !== "object") return newRow;
+            for (const typeChange of changedTypes) {
+                const key = typeChange.newKey!;
+                forgetExactNumber(newRow, key);
+                switch (typeChange.newDataType) {
                     case "number":
-                        newRow[change.newKey] = parseNumber(
-                            newRow[change.newKey]
-                        );
+                        // Marks an exact value again.
+                        if (!convertCellToNumber(newRow, key)) unfit++;
                         break;
                     case "boolean":
-                        newRow[change.newKey] = parseBoolean(
-                            newRow[change.newKey]
-                        );
+                        newRow[key] = parseBoolean(newRow[key]);
                         break;
                     default:
-                        newRow[change.newKey] = parseString(
-                            newRow[change.newKey]
-                        );
+                        newRow[key] = parseString(newRow[key]);
                         break;
                 }
             }
             return newRow;
         });
+        return { rows: converted, unfit };
     };
 
     private updateColumns = (columns: Column[]): Column[] => {
         const rows = this.liveRows();
 
-        return rows
+        const list = rows
             .filter((r) => r.newKey)
             .map((row) => {
                 const existing = columns.find((c) => c.key === row.oldKey);
                 // `withFilterMode` owns both `filterType` and `textFilterOps`, which have to
                 // travel together; it also normalizes the options arm to the ABSENT form, which
                 // is what the persisted setting stores and what av-grid already defaults to.
-                return withFilterMode(
+                const next = withFilterMode(
                     {
                         ...existing,
                         key: row.newKey,
-                        name: row.newName || row.newKey,
+                        // An empty header cell stays empty.
+                        name: row.newName || (row.oldName === "" ? "" : row.newKey),
                         dataType: row.newDataType,
                         hidden: !row.visible,
                     } as Column,
                     row.newFilterType ?? "options",
                 );
+                // `sortValue` closes over the key, so a renamed column is built again.
+                return existing?.sortValue ? exactColumn(next) : next;
             });
+        return exactColumns(list, this.writtenRows);
     };
 
     /**
-     * Drop the active filter of every column whose filter mode just changed — and only those.
+     * Drop the active filter of every column whose filter mode or key changed, and of deleted
+     * columns; drop the sort if it names a renamed or deleted key.
      *
-     * The two shapes cannot be converted into each other: a checklist filter's value is an array
-     * of display options, a text filter's is an operator object. Neither is meaningful as the
-     * other, so a mode change either discards that column's filter or leaves a filter the user
-     * can no longer see or remove, because the funnel now opens the other body.
+     * A filter's value only fits its own mode (checklist: an array, text: an operator object), and
+     * after a rename a filter or sort would silently apply to whichever column now has that key.
      *
      * It has to happen BEFORE `setColumns`. av-grid re-validates filters when it restores them,
      * not when the host replaces the columns, so a stale filter would simply keep matching by its
-     * old predicate behind the new popover. Going through `setFilters` also means the editor's
-     * own `onFiltersChange` records the narrowed list, so the persisted filters follow.
+     * old predicate behind the new popover. Going through `setFilters` / `setSort` also means the
+     * editor records the narrowed state, so the persisted settings follow.
      *
-     * Filters are matched on `oldKey`: they name the column as it is right now, which is before
-     * any rename in this same Apply.
+     * Columns are matched on `oldKey`: the name the column has right now, before this Apply.
      */
-    private dropFiltersForModeChanges = (grid: DataGridInstance<any>): void => {
-        const changed = new Set(
-            this.liveRows()
+    private dropStaleViewState = (grid: DataGridInstance<any>): void => {
+        const moved = new Set(
+            [
+                ...this.liveRows().filter((r) => r.oldKey && r.oldKey !== r.newKey),
+                ...this.state.get().deleted,
+            ].map((r) => r.oldKey as string),
+        );
+        const stale = new Set([
+            ...moved,
+            ...this.liveRows()
                 .filter((r) => r.oldKey && (r.oldFilterType ?? "options") !== (r.newFilterType ?? "options"))
                 .map((r) => r.oldKey as string),
+        ]);
+        if (stale.size) {
+            const filters = grid.getFilters();
+            const kept = filters.filter((f) => !stale.has(String(f.columnKey)));
+            if (kept.length !== filters.length) grid.setFilters(kept);
+        }
+        const sort = grid.getSort();
+        if (sort && !Array.isArray(sort) && moved.has((sort as { key: string }).key)) {
+            grid.setSort(undefined);
+        }
+    };
+
+    /**
+     * A rename onto a key the popover does not list but some row holds (keys above the column
+     * limit, or added by an outside change) would overwrite those values.
+     */
+    private wouldOverwriteUnlisted = (row: EditColumnRow): boolean => {
+        const key = row.newKey!;
+        if (!row.oldKey || row.oldKey === key) return false;
+        const listed = [...this.liveRows(), ...this.state.get().deleted].some((r) => r.oldKey === key);
+        if (listed) return false;
+        return (this.gridModel?.getRows() ?? []).some(
+            (data) => !!data && Object.prototype.hasOwnProperty.call(data, key) && data[key] !== undefined,
         );
-        if (!changed.size) return;
-        const filters = grid.getFilters();
-        const kept = filters.filter((f) => !changed.has(String(f.columnKey)));
-        if (kept.length !== filters.length) grid.setFilters(kept);
     };
 
     private validate = () => {
@@ -304,6 +351,12 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
                     return false;
                 }
                 keys.add(row.newKey);
+                if (this.wouldOverwriteUnlisted(row)) {
+                    this.state.update((s) => {
+                        s.error = "Duplicate key";
+                    });
+                    return false;
+                }
             } else {
                 this.state.update((s) => {
                     s.error = "Key is required";
@@ -314,8 +367,8 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
         return true;
     };
 
-    applyChanges = () => {
-        if (!this.validate()) {
+    applyChanges = async () => {
+        if (this.state.get().asking || !this.validate()) {
             return;
         }
         // Rows first, then columns — the order matters now, where it did not in the previous grid
@@ -323,13 +376,60 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
         // and exempts only keys it already has, so applying a **rename** before the row data
         // carries the new key throws `Unknown column`. Rewriting the rows first means every new
         // key is in the data by the time the columns arrive.
-        this.onUpdateRows?.(this.updateRows);
+        try {
+            if (!(await this.confirmUnfit())) return;
+            this.onUpdateRows?.(this.updateRows);
+        } catch (error) {
+            // The file was locked while the popover was open.
+            this.state.update((s) => {
+                s.error = errMessage(error);
+            });
+            return;
+        }
         const grid = this.gridModel;
         if (grid) {
-            this.dropFiltersForModeChanges(grid);
+            this.dropStaleViewState(grid);
             grid.setColumns(this.updateColumns(grid.getColumns()));
         }
         this.close(undefined);
+    };
+
+    /** Count from the rows Apply will convert; ask again when the count changed while the question was open. */
+    private confirmUnfit = async (): Promise<boolean> => {
+        let accepted = 0;
+        for (;;) {
+            let unfit = 0;
+            this.onUpdateRows?.((rows) => {
+                unfit = this.convertRows(rows).unfit;
+                return rows; // same array: GridEditor writes nothing
+            });
+            if (unfit === 0 || unfit === accepted) return true;
+            if (!(await this.ask(unfit))) return false;
+            if (!this.gridModel?.element.isConnected) {
+                this.close(undefined); // the editor was switched or closed meanwhile
+                return false;
+            }
+            accepted = unfit;
+        }
+    };
+
+    private ask = async (count: number): Promise<boolean> => {
+        const focused = document.activeElement;
+        this.state.update((s) => {
+            s.asking = true;
+        });
+        try {
+            const answer = await showConfirmationDialog({
+                message: t("editors.valuesNotNumbers", { count }),
+                buttons: [dialogButton(DialogButton.yes), dialogButton(DialogButton.cancel)],
+            });
+            return answer === DialogButton.yes;
+        } finally {
+            this.state.update((s) => {
+                s.asking = false;
+            });
+            if (focused instanceof HTMLElement) focused.focus();
+        }
     };
 }
 
@@ -367,7 +467,7 @@ class ColumnsOptionsFooterView extends VanillaView<ColumnsOptionsFooterProps> {
         const applyButton = this.child(new ButtonView({
             name: "columns-options-apply",
             variant: "primary",
-            onClick: this.props.model.applyChanges,
+            onClick: () => { void this.props.model.applyChanges(); },
                     children: t("common.apply"),
         }));
         const spacer = this.child(new SpacerView({}));
@@ -434,6 +534,8 @@ class ColumnsOptionsContentView extends VanillaView<undefined> {
             this.model.state,
             (state) => state,
             (state) => {
+                // The popover would cover the question; hidden, it keeps its grid and edits.
+                this.root.style.visibility = state.asking ? "hidden" : "";
                 this.gridView?.update(this.gridProps());
                 this.syncFooter(state.changed ? state.error : null);
             },
@@ -493,11 +595,7 @@ class ColumnsOptionsView extends VanillaView<DialogViewProps> {
             // this popover; a click on an option is not a click outside Edit Columns.
             outsideClickIgnoreSelector: ".avg-popover",
             ...(this.model.pageId != null ? { "data-page-id": this.model.pageId } : {}),
-            onClose: () => {
-                if (visiblePoppers().length === 1 && !this.model.state.get().changed) {
-                    this.model.close(undefined);
-                }
-            },
+            onClose: this.model.closeIfUnchanged,
             contentView: (host) => new ColumnsOptionsContentView(host, this.model),
         } satisfies PopoverViewProps));
         popoverView.mount();
@@ -513,6 +611,12 @@ export const showColumnsOptions = async (
     onUpdateRows: (updateFunc: (rows: any[]) => any[]) => void,
     pageId?: string,
 ) => {
+    // A second press on the button. With unsaved changes the popover stays, and no second one opens.
+    const open = visiblePoppers().find((popper) => popper.viewId === showColumnsOptionsId);
+    if (open) {
+        (open.model as ColumnsOptionsModel).closeIfUnchanged();
+        return;
+    }
     const model = new ColumnsOptionsModel(
         new TComponentState(defaultColumnsOptionsState)
     );

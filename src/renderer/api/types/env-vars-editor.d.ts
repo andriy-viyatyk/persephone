@@ -1,3 +1,4 @@
+import type { IElementHighlights } from "./element-highlights";
 export type IEnvVarsStatus = "ok" | "locked" | "error";
 
 export interface IEnvVarSnapshot {
@@ -5,7 +6,7 @@ export interface IEnvVarSnapshot {
     readonly value: string;
 }
 
-export interface IEnvVarsEditor {
+export interface IEnvVarsEditor extends IElementHighlights {
     readonly id: "env-vars-view";
     readonly name: string;
     readonly status: IEnvVarsStatus | undefined;

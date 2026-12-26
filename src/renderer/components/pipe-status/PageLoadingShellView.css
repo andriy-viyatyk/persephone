@@ -41,6 +41,8 @@
     [data-type="page-loading-shell"] [data-part="message"] {
         margin: 0;
         padding-right: var(--space-xl, 24px);
+        white-space: pre-line;
+        overflow-wrap: anywhere;
     }
 
     /* The tile already pads its content; the list's own padding would double it. */

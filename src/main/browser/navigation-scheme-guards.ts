@@ -1,6 +1,6 @@
 import type { WebContents } from "electron";
 import { getNavigationScheme } from "../../shared/browser-navigation-policy";
-import { globalMuteService } from "../global-mute-service";
+import { globalMuteService } from "../media/global-mute-service";
 import { guardPageDialogs } from "./page-dialog-guard";
 
 interface NavigationEventTarget {
@@ -26,10 +26,9 @@ export function attachNavigationSchemeGuards(contents: WebContents): void {
 }
 
 /**
- * Policy for a browser `<webview>` guest from the moment it exists. The renderer registers a guest only
- * after its first document is ready, and that document (a new tab's `src`) loads its frames before
- * then; guarding here leaves no window without the scheme guards or the dialog guard. Window opening is
- * denied until registration installs the real handler.
+ * Policy for a browser `<webview>` guest from the moment it exists. It is registered when it attaches
+ * (`guest-registration.ts`), after its first load events; these guards cover those, and a guest that is
+ * never registered. Window opening is denied until registration installs the real handler.
  */
 export function guardBrowserGuestAtCreation(contents: WebContents): void {
     globalMuteService.register(contents, "webview");

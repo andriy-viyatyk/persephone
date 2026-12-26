@@ -1,9 +1,9 @@
 import type { MessagePortMain, WebContents } from "electron";
 import type { BoardToMain, BoardFolderEntry } from "../../ipc/board-bridge/port-protocol";
 import { BoardRoot } from "../../shared/board/board-root";
-import { boardRootDigest } from "../board-root-hashes";
-import { CapabilityClient } from "../capability-client";
-import type { BoundCapability } from "../capability-router";
+import { boardRootDigest } from "../board/board-root-hashes";
+import { CapabilityClient } from "../capability/capability-client";
+import type { BoundCapability } from "../capability/capability-router";
 import type { ResumeOwner } from "../capability-resume/ResumeOwner";
 import { detachedError } from "../../shared/channel-resume";
 import { BoardConnectionScope } from "./BoardConnectionScope";

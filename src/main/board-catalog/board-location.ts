@@ -1,6 +1,6 @@
 import type { BoardRoot } from "../../shared/board/board-root";
 import { isSafeBoardId } from "../../shared/board/board-data-id";
-import { isCatalogSourceKey } from "../../shared/board/catalog-source";
+import { isCatalogSourceKey } from "../../shared/catalog/catalog-source";
 import { validateBoardPublishIdentity } from "../../shared/board/board-publish";
 import { isGitObjectId } from "../../shared/git-object-id";
 import { catalogRepositoryDirectory } from "../catalog/catalog-repository";

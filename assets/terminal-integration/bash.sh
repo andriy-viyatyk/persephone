@@ -13,12 +13,37 @@ if [ "${PERSEPHONE_SHELL_LOGIN-}" = "1" ]; then
 elif [ -r "$HOME/.bashrc" ]; then
     source "$HOME/.bashrc"
 fi
-__persephone_previous_prompt_command=${PROMPT_COMMAND-}
 __persephone_first_prompt=1
-# The initial prompt emits only A; every later prompt reports the finished command with D first.
-PROMPT_COMMAND='__persephone_status=$?; if [ -n "$__persephone_first_prompt" ]; then unset __persephone_first_prompt; else printf "\033]133;D;%s\007" "$__persephone_status"; fi; printf "\033]133;A\007"; if [ -n "$__persephone_previous_prompt_command" ]; then eval "$__persephone_previous_prompt_command"; fi'
-# Prompt strings decode \e and \a themselves; \[ \] keep the marker out of the prompt width.
-PS1="${PS1}\[\e]133;B\a\]"
-if [ "${BASH_VERSINFO[0]:-0}" -gt 4 ] || { [ "${BASH_VERSINFO[0]:-0}" -eq 4 ] && [ "${BASH_VERSINFO[1]:-0}" -ge 4 ]; }; then
-    PS0="${PS0}\e]133;C\a"
+# Runs before the user's PROMPT_COMMAND. It returns the status it found, and the caller passes "$_" as the only
+# argument, so the user's commands see the same $? and $_ as without it. The initial prompt emits only A;
+# every later prompt reports the finished command with D first. The call is made in an && list, so a failed
+# command does not run the user's ERR trap again and does not end a shell with `set -e`.
+__persephone_prompt() {
+    local status=$?
+    if [ -n "${__persephone_first_prompt-}" ]; then unset __persephone_first_prompt
+    else printf '\033]133;D;%s\007' "$status"; fi
+    printf '\033]133;A\007'
+    return "$status"
+}
+# Runs after the user's PROMPT_COMMAND, which may have set PS1 or PS0 anew. Prompt strings decode \e and \a
+# themselves; \[ \] keep the marker out of the prompt width.
+__persephone_marks() {
+    case ${PS1-} in
+        *'133;B'*) ;;
+        *) PS1="${PS1-}"'\[\e]133;B\a\]' ;;
+    esac
+    if [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -ge 4 ]; }; then
+        case ${PS0-} in
+            *'133;C'*) ;;
+            *) PS0="${PS0-}"'\e]133;C\a' ;;
+        esac
+    fi
+}
+# Bash 5.1+ runs every element of an array PROMPT_COMMAND; each element then sees $? of the command by itself.
+# Older versions run only the first element, so they take the string branch.
+if { [ "${BASH_VERSINFO[0]}" -gt 5 ] || { [ "${BASH_VERSINFO[0]}" -eq 5 ] && [ "${BASH_VERSINFO[1]}" -ge 1 ]; }; } \
+    && [[ "$(declare -p PROMPT_COMMAND 2>/dev/null)" == "declare -a"* ]]; then
+    PROMPT_COMMAND=('__persephone_prompt "$_" && : "$_"' "${PROMPT_COMMAND[@]}" __persephone_marks)
+else
+    PROMPT_COMMAND='__persephone_prompt "$_" && : "$_"'$'\n'"${PROMPT_COMMAND:+${PROMPT_COMMAND}$'\n'}"__persephone_marks
 fi

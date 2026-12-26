@@ -32,6 +32,7 @@ export interface IAutomationMethods {
      * Format matches Playwright MCP's browser_snapshot output. It may begin with
      * `# <overlay>` when a modal covers the page. Pass a returned ref explicitly as
      * `{ ref: "e52" }`; plain strings accept CSS, text=, role=, label=, placeholder=, testid=, title= or alt=.
+     * `values: false` leaves field values out; recognized password fields are always masked.
      *
      * @example
      * const snapshot = await browser.snapshot();
@@ -41,7 +42,7 @@ export interface IAutomationMethods {
      * await browser.snapshot({ interactive: true });
      * await browser.snapshot({ root: { ref: "e40" }, maxChars: 8000 });
      */
-    snapshot(options?: ITabOption & { root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number }): Promise<string>;
+    snapshot(options?: ITabOption & { root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number; values?: boolean }): Promise<string>;
     /** Focus a visible element without dispatching pointer input. */
     focus(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void>;
     /** Trusted click at viewport CSS pixels from the top-left. */
@@ -115,11 +116,13 @@ export interface IAutomationMethods {
     pageErrors(options?: ITabOption): Promise<IBrowserPageError[]>;
     /**
      * Press a key or key combination via CDP.
-     * Supports compound keys: "Control+a", "Shift+Enter", "Control+Shift+Delete".
+     * `key` is one character or a key name (Enter, Tab, Escape, ArrowLeft, F5, ...; any case), after optional
+     * Control, Alt, Shift, Meta joined by "+": "Control+a", "Shift+1" (types "!"), "Control++" (the plus key).
+     * An unknown name is an error.
      */
     pressKey(key: string, options?: IBrowserKeyboardOptions): Promise<void>;
-    /** Hold a key down; pair with keyUp to release it. */
+    /** Hold one key (no "+" chord); pair with keyUp. Held modifiers also apply to click, wheel and drag. */
     keyDown(key: string, options?: IBrowserKeyboardOptions): Promise<void>;
-    /** Release a key held by keyDown. */
+    /** Release one key held by keyDown. */
     keyUp(key: string, options?: IBrowserKeyboardOptions): Promise<void>;
 }

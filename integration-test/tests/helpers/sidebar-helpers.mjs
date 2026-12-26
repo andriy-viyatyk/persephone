@@ -1,4 +1,54 @@
+import { execFile } from "node:child_process";
+import { promises as nodeFs } from "node:fs";
+import { promisify } from "node:util";
+import { isWindows } from "../../../src/shared/platform.ts";
 import { closeOwnedPages } from "./shell-helpers.mjs";
+
+/** The button that confirms a delete of local files: it moves them to the Recycle Bin (Windows) or the Trash. */
+export const moveToTrashLabel = isWindows ? "Move to Recycle Bin" : "Move to Trash";
+
+/** The text of the open dialog, or "" when none is open. */
+export const dialogText = (ctx) => ctx.call("window.screen.evaluate",
+    ["() => document.querySelector('[data-type=dialog]')?.textContent ?? ''"], { dialog: true });
+
+/** The text of the focused button, or "" when the focus is elsewhere. */
+export const focusedButton = (ctx) => ctx.call("window.screen.evaluate",
+    ["() => document.activeElement?.closest('[data-type=dialog]') && document.activeElement.tagName === 'BUTTON' ? document.activeElement.textContent.trim() : ''"], { dialog: true });
+
+/** The error code a denied read gives. */
+export const deniedReadCode = isWindows ? "EPERM" : "EACCES";
+
+/** Take away the right to read a file, or to list a folder. Returns the function that gives it back. */
+export async function denyRead(target) {
+    if (isWindows) {
+        const icacls = (...args) => promisify(execFile)("icacls", [target, ...args]);
+        await icacls("/deny", "*S-1-1-0:(RD)");
+        return async () => { await icacls("/remove:d", "*S-1-1-0"); };
+    }
+    const { mode } = await nodeFs.stat(target);
+    await nodeFs.chmod(target, 0);
+    return async () => { await nodeFs.chmod(target, mode); };
+}
+
+/** The rows of the Explorer tree as shown. */
+export const explorerTreeRows = (ctx) => ctx.call("window.screen.evaluate",
+    [`() => Array.from(document.querySelectorAll('[data-type="tree-provider-view"] [role="treeitem"]'))
+        .filter((row) => row.getClientRects().length && row.checkVisibility({ visibilityProperty: true }))
+        .map((row) => row.innerText.trim())`], { dialog: true });
+
+/** Whether an element matching `selector` is in the window. */
+export const elementShown = (ctx, selector) => ctx.call("window.screen.evaluate",
+    [`() => Array.from(document.querySelectorAll(${JSON.stringify(selector)}))
+        .some((element) => element.getClientRects().length && element.checkVisibility({ visibilityProperty: true }))`], { dialog: true });
+
+/** The text of the first element matching `selector`, or "". */
+export const elementText = (ctx, selector) => ctx.call("window.screen.evaluate",
+    [`() => document.querySelector(${JSON.stringify(selector)})?.textContent ?? ""`], { dialog: true });
+
+/** Close every alert left on screen. */
+export async function dismissAlerts(ctx) {
+    for (const alert of await ctx.app.ui.alerts.list()) await ctx.app.ui.alerts.close(alert.key).catch(() => undefined);
+}
 
 export async function clickSidebarText(ctx, label) {
     await ctx.app.window.screen.click(`text=${JSON.stringify(label)}`);
@@ -75,15 +125,38 @@ export async function explorerRowRef(ctx, name) {
 
 export async function openTreeContextMenu(ctx, name) {
     const ref = await explorerRowRef(ctx, name);
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("window.screen.click", [{ ref }, { button: "right" }], { dialog: true });
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("menus[0].items", undefined, { dialog: true });
 }
 
 export async function chooseTreeMenuItem(ctx, itemId) {
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("menus[0].click", [itemId], { dialog: true });
+}
+
+/**
+ * Drop `paths` on the Explorer row `rowName` as an OS file drag does, without a native drag, dialog or clipboard.
+ * The app's own drop handlers and tree drop run; only the File-to-path lookup of the preload bridge is replaced.
+ */
+export async function dropOsFiles(ctx, paths, rowName) {
+    await explorerRowRef(ctx, rowName);
+    await ctx.call("window.screen.evaluate", [`() => {
+        const paths = ${JSON.stringify(paths)};
+        const row = [...document.querySelectorAll('[data-type="tree-provider-view"] [role="treeitem"]')]
+            .find((item) => item.textContent.trim().endsWith(${JSON.stringify(rowName)}));
+        if (!row) throw new Error("No Explorer row " + ${JSON.stringify(rowName)});
+        const data = new DataTransfer();
+        paths.forEach((filePath, index) => data.items.add(
+            new File([""], filePath.split(/[\\\\/]/).pop(), { lastModified: index + 1 })));
+        const original = window.electron.getPathForFile;
+        window.electron.getPathForFile = (file) => paths[file.lastModified - 1];
+        try {
+            for (const type of ["dragenter", "dragover", "drop"]) {
+                row.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
+            }
+        } finally {
+            window.electron.getPathForFile = original;
+        }
+    }`], { dialog: true });
 }
 
 export async function answerInputDialog(ctx, value, buttonLabel) {
@@ -95,13 +168,9 @@ export async function answerInputDialog(ctx, value, buttonLabel) {
     const input = inputs.at(-1);
     const ref = input?.match(/\bref=(e\d+)\b/)?.[1] ?? input?.match(/\b(e\d+)\s+textbox\b/)?.[1];
     if (!ref) throw new Error("Could not find the text input in the open dialog.");
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("window.screen.click", [{ ref }], { dialog: true });
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("window.screen.pressKey", ["Control+A"], { dialog: true });
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("window.screen.type", [{ ref }, value], { dialog: true });
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("window.screen.click", [`text=${JSON.stringify(buttonLabel)}`], { dialog: true });
 }
 
@@ -113,4 +182,11 @@ export async function readSidebarRows(ctx, selector) {
 
 export async function closePages(ctx, pageIds) {
     await closeOwnedPages(ctx, pageIds);
+}
+
+export function rowLine(snapshot, name) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+    // Tile mode names a row by its full path, so a name right after a path separator also matches.
+    const pattern = new RegExp(`(?:treeitem "${escaped}"|generic "(?:[^"\\s]+ )?${escaped}"|"[^"]*[\\\\/]${escaped}")`, "u");
+    return snapshot.split("\n").find((entry) => pattern.test(entry) && /\bref=e\d+\b/u.test(entry));
 }

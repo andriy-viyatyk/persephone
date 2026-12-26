@@ -1,8 +1,8 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import type { IMnemeRootEditor, IMnemeSearchHit, MnemeSearchMode } from "../../api/types/mneme-root-editor";
 import type { IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import type { MnemeRootEditorModel } from "../../editors/mneme-root/MnemeRootEditorModel";
-import type { WikiSearchHit } from "../../api/mneme-types";
+import type { WikiSearchHit } from "../../api/mneme/mneme-types";
 
 const MNEME_ROOT_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "mneme-search-input", purpose: "Search query.", where: "search toolbar, left" },
@@ -20,7 +20,8 @@ const MNEME_ROOT_MEMBERS: readonly IAiMember[] = [
     { name: "rootFolder", kind: "property", summary: "Root folder, or undefined." },
     { name: "rootName", kind: "property", summary: "Mneme root name; undefined until resolved." },
     { name: "resolving", kind: "property", summary: "Whether the root is being resolved." },
-    { name: "error", kind: "property", summary: "Root-resolution error, or undefined." },
+    { name: "rootState", kind: "property", summary: "ready, opening, noIndex or unavailable." },
+    { name: "error", kind: "property", summary: "Root-resolution error or why the root is not ready, or undefined." },
     { name: "query", kind: "property", summary: "Search query." },
     { name: "mode", kind: "property", summary: "Search mode: \"text\" | \"vector\" | \"hybrid\"." },
     { name: "filterTags", kind: "property", summary: "Included tags." },
@@ -48,13 +49,13 @@ const MNEME_ROOT_MEMBERS: readonly IAiMember[] = [
 const MNEME_ROOT_HELP = `Documents are listed and opened in page.panels["mneme-tree"]; opening one replaces this page with a Markdown page,
 so read results first. Document contents and edits go through the Mneme MCP server.`;
 
-export class MnemeRootEditorFacade extends EditorFacadeBase<MnemeRootEditorModel> implements IAiVisible, IMnemeRootEditor {
+export class MnemeRootEditorFacade extends ElementEditorFacade<MnemeRootEditorModel> implements IAiVisible, IMnemeRootEditor {
     constructor(
         private readonly editor: MnemeRootEditorModel,
         readonly id: "mneme-root",
         readonly name: string,
     ) {
-        super(id, name);
+        super(id, name, MNEME_ROOT_ELEMENTS, { all: true });
         this.setEditor(editor);
     }
 
@@ -66,8 +67,6 @@ export class MnemeRootEditorFacade extends EditorFacadeBase<MnemeRootEditorModel
             identitySummaries: { id: "Editor id: mneme-root.", name: "Editor display name." },
             identityIndex: 0,
             help: MNEME_ROOT_HELP,
-            elements: MNEME_ROOT_ELEMENTS,
-            highlightOptions: { all: true },
             summarize: () => ({
                 kind: "MnemeRootEditor",
                 id: this.id,
@@ -75,6 +74,7 @@ export class MnemeRootEditorFacade extends EditorFacadeBase<MnemeRootEditorModel
                 ...(this.rootFolder !== undefined ? { rootFolder: this.rootFolder } : {}),
                 ...(this.rootName !== undefined ? { rootName: this.rootName } : {}),
                 resolving: this.resolving,
+                rootState: this.rootState,
                 query: this.query,
                 mode: this.mode,
                 hasSearched: this.hasSearched,
@@ -90,7 +90,11 @@ export class MnemeRootEditorFacade extends EditorFacadeBase<MnemeRootEditorModel
 
     get resolving(): boolean { return this.editor.state.get().resolving; }
 
-    get error(): string | undefined { return this.editor.state.get().error || undefined; }
+    get rootState() { return this.editor.state.get().rootState; }
+    get error(): string | undefined {
+        const state = this.editor.state.get();
+        return state.error || state.rootReason || undefined;
+    }
 
     get query(): string { return this.editor.state.get().searchQuery; }
 

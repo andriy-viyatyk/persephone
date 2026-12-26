@@ -1,3 +1,4 @@
+import { HTTP_FIXTURE_URL } from "../../../lib/config.mjs";
 import { test } from "../../../lib/context.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../helpers.mjs";
 
@@ -18,6 +19,38 @@ async function waitForScreen(ctx, page, selector, state = "visible") {
 async function clickScreen(ctx, page, selector) {
     await activatePage(ctx, page.id);
     await ctx.app.window.screen.click(selector);
+}
+
+const promptBar = '[data-name="browser-permission-prompt"]';
+
+/** Answer only after the load finished: the prompt must outlive `dom-ready`, not merely be clicked before it. */
+async function allowPrompt(ctx, page) {
+    await waitForScreen(ctx, page, promptBar);
+    await ctx.waitFor(
+        (active) => active.app.pages[page.id].editor.evaluate("() => document.readyState"),
+        (state) => state === "complete",
+    );
+    await clickScreen(ctx, page, '[data-name="permission-allow"]');
+    await page.editor.waitFor({ text: "granted" });
+    await waitForScreen(ctx, page, promptBar, "hidden");
+}
+
+/**
+ * Open a fixture in a throwaway profile, so no saved decision exists, run `body`, and close the page.
+ * Not Incognito: `window.screen`, which reaches the prompt bar, is refused while a private page is visible.
+ */
+async function withFreshPage(ctx, file, body) {
+    const profiles = await ctx.app.settings.get("browser-profiles");
+    const name = `us2478-${Date.now()}`;
+    let page;
+    try {
+        await ctx.app.settings.set("browser-profiles", [...profiles, { name, color: "Dodger Blue" }]);
+        page = await openBrowserPage(ctx, fixturePage(ctx, "permissions", file), { profile: name });
+        await body(page);
+    } finally {
+        await closeBrowserPage(ctx, page);
+        try { await ctx.app.settings.set("browser-profiles", profiles); } catch { /* keep the test result */ }
+    }
 }
 
 async function openPermissions(ctx, page, state) {
@@ -106,7 +139,7 @@ export default [
             const origin = await ctx.app.window.screen.evaluate(
                 '() => document.querySelector("[data-name=permission-origin]")?.textContent?.trim()',
             );
-            ctx.expect(origin).toContain("127.0.0.1:17867");
+            ctx.expect(origin).toContain(new URL(HTTP_FIXTURE_URL).host);
             await clickScreen(ctx, page, '[data-name="permission-allow"]');
 
             await page.editor.waitFor({ text: "granted" });
@@ -137,7 +170,7 @@ export default [
             const origin = await ctx.app.window.screen.evaluate(
                 '() => document.querySelector("[data-name=permission-origin]")?.textContent?.trim()',
             );
-            ctx.expect(origin).toContain("127.0.0.1:17867");
+            ctx.expect(origin).toContain(new URL(HTTP_FIXTURE_URL).host);
             await clickScreen(ctx, page, '[data-name="permission-block"]');
 
             await page.editor.waitFor({ text: "denied" });
@@ -151,6 +184,81 @@ export default [
         } finally {
             await cleanupPermissions(ctx, page, permissionsState);
             await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    test("a request during the first load of a new tab keeps its prompt", async (ctx) => {
+        await withFreshPage(ctx, "early-request.html", (page) => allowPrompt(ctx, page));
+    }),
+
+    test("a request during a later load keeps its prompt", async (ctx) => {
+        await withFreshPage(ctx, "notifications.html", async (page) => {
+            await page.editor.waitFor({ selector: "#request-notification" });
+            await page.editor.navigate(fixturePage(ctx, "permissions", "early-request.html"));
+            await allowPrompt(ctx, page);
+        });
+    }),
+
+    test("a same-document navigation keeps the prompt", async (ctx) => {
+        await withFreshPage(ctx, "prompt-life.html", async (page) => {
+            await page.editor.waitFor({ selector: "#request-then-replace" });
+            await page.editor.click("#request-then-replace");
+            await ctx.waitFor((active) => active.app.pages[page.id].editor.url, (url) => url.includes("replaced"));
+            await allowPrompt(ctx, page);
+        });
+    }),
+
+    test("a new document removes the prompt", async (ctx) => {
+        await withFreshPage(ctx, "prompt-life.html", async (page) => {
+            await page.editor.waitFor({ selector: "#request" });
+            await page.editor.click("#request");
+            await waitForScreen(ctx, page, promptBar);
+            await page.editor.click("#leave");
+            await waitForScreen(ctx, page, promptBar, "hidden");
+            await page.editor.waitFor({ selector: "#request-notification" });
+        });
+    }),
+
+    test("main takes down the prompt of a crashed page", async (ctx) => {
+        const scriptsEnabled = await ctx.app.settings.get("main.scripting.enabled");
+        try {
+            if (!scriptsEnabled) await ctx.app.settings.set("main.scripting.enabled", true);
+            await withFreshPage(ctx, "prompt-life.html?crash=us2478", async (page) => {
+                await page.editor.waitFor({ selector: "#request" });
+                await page.editor.click("#request");
+                await waitForScreen(ctx, page, promptBar);
+                const crashed = await ctx.app.main.script.execute(`const c = electron.webContents.getAllWebContents()
+                    .find((w) => w.getType() === "webview" && w.getURL().includes("crash=us2478"));
+                    c.forcefullyCrashRenderer(); return !!c;`);
+                ctx.expect(crashed.isError).toBe(false);
+                await waitForScreen(ctx, page, promptBar, "hidden");
+            });
+        } finally {
+            if (!scriptsEnabled) {
+                try { await ctx.app.settings.set("main.scripting.enabled", scriptsEnabled); } catch { /* keep the test result */ }
+            }
+        }
+    }),
+
+    // US-2587: a download starts a navigation but keeps the document, so its request stays open.
+    test("a download link keeps the permission request", async (ctx) => {
+        await ctx.app.downloads.clearCompleted();
+        try {
+            await withFreshPage(ctx, "prompt-life.html", async (page) => {
+                await page.editor.waitFor({ selector: "#request" });
+                await page.editor.click("#request");
+                await waitForScreen(ctx, page, promptBar);
+                await page.editor.click("#download");
+                await ctx.waitFor(
+                    (active) => active.app.downloads.downloads,
+                    (items) => items.some((item) => item.filename === "keep.txt" && item.status === "completed"),
+                    { message: "the download completes", timeout: 30000 },
+                );
+                ctx.expect(await page.editor.evaluate("() => document.querySelector('#permission-result').textContent")).toBe("waiting");
+                await allowPrompt(ctx, page);
+            });
+        } finally {
+            await ctx.app.downloads.clearCompleted();
         }
     }),
 

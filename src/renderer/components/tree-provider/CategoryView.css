@@ -33,7 +33,8 @@
         font-size: var(--font-sm, 12px);
     }
 
-    .category-view-root .cv-error { color: var(--color-misc-red); }
+    .category-view-root .cv-error { color: var(--color-misc-red); overflow-wrap: anywhere; }
+    .category-view-root .cv-content > button { align-self: flex-start; margin-inline: var(--space-md, 8px); }
     .category-view-root .cv-empty,
     .category-view-root .cv-loading { color: var(--color-text-light); }
 

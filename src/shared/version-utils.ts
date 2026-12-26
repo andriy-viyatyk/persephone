@@ -1,7 +1,7 @@
 /**
  * Shared semver-ish version parse + compare, usable from BOTH the main and renderer
  * bundles. Kept import-free on purpose: `version-service.ts` (main) must not leak its
- * electron / e-store / open-windows imports into the renderer, which needs the same
+ * electron / app-state-store / open-windows imports into the renderer, which needs the same
  * compare for the published-boards catalog (compatibility + update detection).
  */
 

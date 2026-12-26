@@ -1,0 +1,13 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Keys same-site frame fixture</title></head>
+<body>
+    <iframe id="child" title="child frame" width="400" height="200" src="keys.html"></iframe>
+    <script>
+        window.log = [];
+        window.topKeys = [];
+        addEventListener("keydown", (event) => window.topKeys.push(event.key), true);
+        addEventListener("message", (event) => window.log.push(event.data));
+    </script>
+</body>
+</html>

@@ -1,10 +1,10 @@
 /**
  * IPC channel definitions and types for browser webview management.
  *
- * The renderer creates a <webview> element and registers it with the main
- * process by sending its webContentsId. The main process then attaches
- * reliable event listeners on the actual webContents object and relays
- * supported events back to the renderer.
+ * The renderer creates a <webview> element that names itself in `webpreferences`;
+ * main registers the guest when it attaches, listens on the actual webContents
+ * object and relays supported events back to the renderer. The `register`
+ * message, sent at each `dom-ready`, only reports the page id and zoom.
  */
 
 // IPC channel names
@@ -68,6 +68,7 @@ export const BrowserChannel = {
     cdpDetach: "browser:cdp-detach",
     /** Renderer → Main (invoke): send CDP command. Args: (key: string, method: string, params?: object) */
     cdpSend: "browser:cdp-send",
+    cdpOwnedFrames: "browser:cdp-owned-frames",
     /** Register source for future documents in one browser tab. */
     addInitScript: "browser:add-init-script",
     /** Remove one browser-tab init script by its opaque ID. */
@@ -82,7 +83,7 @@ export const BrowserChannel = {
     cdpSendInputEvent: "browser:cdp-send-input-event",
     /** Renderer → Main: mute/unmute a webview's audio. Args: (key: string, muted: boolean) */
     setAudioMuted: "browser:set-audio-muted",
-    /** Renderer → Main: the user's "Allow popups" for one browser tab's current site. Args: (key: string) */
+    /** Renderer → Main: the user's "Allow popups" for one browser tab's current site. Args: (key: string, popupId?: string) */
     allowPopups: "browser:allow-popups",
     /** Renderer → Main: the host is about to load/reload/go back/forward in a tab, so a `beforeunload`
      *  confirm can repeat it on "Leave". Args: ({ registrationKey, intent: BrowserNavigationIntent }) */
@@ -102,15 +103,23 @@ export const BrowserChannel = {
     // Browser guest frame → Main (fire-and-forget; see `guardedGuestIpcOn`)
     /** A guest document started and needs the current unseen-mode state. No arguments. */
     guestVisibilityRequest: "browser:guest-visibility-request",
+    /** Guest frame → Main: this frame entered Cinema mode. Args: (sessionId) */
+    guestCinemaEnter: "browser:guest-cinema-enter",
     // Main → browser guest frame (`WebFrameMain.send`)
     /** The unseen-mode state this frame must expose, as a boolean. Sent on a change and as the answer to the request. */
     guestVisibilityMode: "browser:guest-visibility-mode",
+    /** Main → the sender's parent frame. Args: (sessionId) */
+    cinemaChildEntered: "browser:cinema-child-entered",
 
     // Main → Renderer
     event: "browser:event",
 } as const;
 
-// Renderer → Main: register a webview
+export function isCinemaSessionId(value: unknown): value is string {
+    return typeof value === "string" && value.length > 0 && value.length <= 128;
+}
+
+// Renderer → Main: page id and zoom of a registered webview, at its `dom-ready`
 export interface BrowserRegisterRequest {
     tabId: string;
     pageId?: string;
@@ -221,6 +230,13 @@ export interface BrowserKeyboardInputEvent {
     modifiers?: Array<"control" | "alt" | "shift" | "meta">;
 }
 
+/** What main needs to route a key: the DOM key and code, and whether the named element is in an iframe session. */
+export interface BrowserKeyContext {
+    key: string;
+    code: string;
+    inFrame: boolean;
+}
+
 export type NavigationWaitUntil = "load" | "domcontentloaded" | "networkidle";
 export interface NavigationWaitResult { url: string; status: number | null }
 export interface NavigationWaitOptions {
@@ -299,13 +315,15 @@ export type BrowserEventType =
     | "did-navigate-in-page"
     | "did-start-loading"
     | "did-stop-loading"
-    | "did-start-navigation"
+    | "did-fail-navigation"
+    | "guest-crashed"
     | "new-window"
     | "scheme-handoff"
     | "context-menu"
     | "audio-state-changed"
     | "popups-blocked"
     | "permission-request"
+    | "permission-settled"
     | "ai-vision-signal"
     | "popup-opened"
     | "popup-changed"
@@ -313,7 +331,7 @@ export type BrowserEventType =
 
 export type BrowserPermissionKey =
     | "camera" | "microphone" | "geolocation" | "notifications" | "midi" | "midiSysex"
-    | "clipboard-read" | "idle-detection" | "window-management" | "speaker-selection" | "openExternal";
+    | "clipboard-read" | "idle-detection" | "window-management" | "speaker-selection" | "mediaKeySystem" | "openExternal";
 
 export type BrowserSitePermissionKey = Exclude<BrowserPermissionKey, "openExternal"> | `openExternal:${string}`;
 export interface BrowserSitePermissionEntry {
@@ -328,6 +346,8 @@ export interface BrowserSitePermissionRegistrationRequest {
     registrationKey: string;
 }
 export interface SetBrowserSitePermissionRequest extends BrowserSitePermissionRegistrationRequest {
+    /** The origin that the Site permissions popover showed; main refuses the answer for another one. */
+    origin: string;
     key: BrowserSitePermissionKey;
     decision: "allow" | "block";
 }
@@ -356,7 +376,8 @@ export interface BrowserEventData {
     canGoForward?: boolean;
     isMainFrame?: boolean;
     isSameDocument?: boolean;
-    blocked?: boolean;
+    /** `popups-blocked`: the popup window that was refused; absent for the tab's own page. */
+    popupId?: string;
     disposition?: string;
     /** Context menu fields (from Electron's context-menu event params) */
     linkURL?: string;
@@ -376,6 +397,8 @@ export interface BrowserEventData {
     executionContextId?: number;
     mainContext?: boolean;
     permissionRequest?: BrowserPermissionPromptData;
+    /** "permission-settled": main answered this request itself; remove its bar. */
+    requestId?: string;
     popup?: BrowserPopupSnapshot;
 }
 
@@ -403,4 +426,10 @@ export interface NetworkLogEntry {
     responseBody?: string;
     responseBodyBase64Encoded?: boolean;
     responseBodyTruncated?: boolean;
+}
+
+/** The attached iframe sessions below a page's own target. */
+export interface CdpOwnedFrames {
+    rootTargetId?: string;
+    frames: Array<{ targetId: string; parentId?: string; sessionId: string }>;
 }

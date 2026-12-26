@@ -83,6 +83,7 @@ export const defaultDark: ThemeDefinition = {
         "--color-bg-webview": "#ffffff",
         "--color-bg-backdrop": "rgba(0, 0, 0, 0.3)",
         "--color-bg-media-controls": "rgba(0, 0, 0, 0.8)",
+        "--color-bg-window-close": "#c42b1c",
 
         // text
         "--color-text-default": "#cccccc",
@@ -98,6 +99,7 @@ export const defaultDark: ThemeDefinition = {
         "--color-icon-disabled": "#585858",
         "--color-icon-selection": "#ffffff",
         "--color-icon-active": "#026ec1",
+        "--color-icon-window-close": "#ffffff",
 
         // border
         "--color-border-active": "#007acc",

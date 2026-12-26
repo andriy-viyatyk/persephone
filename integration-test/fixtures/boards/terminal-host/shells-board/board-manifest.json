@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "name": "Terminal Host Shells Fixture",
+  "description": "Offline fixture that lists the shells of the platform terminal.",
+  "author": "Persephone test fixture",
+  "permissions": {},
+  "uses": [
+    { "id": "terminal", "version": 1 }
+  ]
+}

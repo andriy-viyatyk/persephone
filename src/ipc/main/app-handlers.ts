@@ -1,11 +1,11 @@
 import { BrowserWindow, nativeTheme, type IpcMainEvent } from "electron";
-import { getAssetPath, getAppRootPath, getDataFolder } from "../../main/utils";
-import { getUiPreferences, setUiPreference } from "../../main/ui-preferences";
-import { openWindows } from "../../main/open-windows";
-import { versionService } from "../../main/version-service";
-import * as browserRegistration from "../../main/browser-registration";
-import { setMainLocale } from "../../main/i18n-locale";
-import { getSiteExtensionRuntime } from "../../main/site-extension-runtime";
+import { getAssetPath, getAppRootPath, getDataFolder } from "../../main/core/utils";
+import { getUiPreferences, setUiPreference } from "../../main/storage/ui-preferences";
+import { openWindows } from "../../main/windows/open-windows";
+import * as versionService from "../../main/app/version-service";
+import * as browserRegistration from "../../main/os/browser-registration";
+import { setMainLocale } from "../../main/app/i18n-locale";
+import { getSiteExtensionRuntime } from "../../main/site-extensions/site-extension-runtime";
 import { isTestInstance } from "../../main/test-mode/instance-options";
 import { isRunnerWindow } from "../../main/test-mode/runner-windows";
 import type { AppApi } from "../contracts/app";

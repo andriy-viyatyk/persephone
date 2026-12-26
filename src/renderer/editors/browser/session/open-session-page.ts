@@ -1,6 +1,6 @@
 import { codedError } from "../../../../shared/coded-error";
 import type { BrowserSessionProfile } from "../../../../shared/browser-session/browser-session-types";
-import { appWindow } from "../../../api/window";
+import { appWindow } from "../../../api/window/window";
 import { pages } from "../../../api/pages";
 import type { PageModel } from "../../../api/pages/PageModel";
 import { BrowserEditor } from "../BrowserEditor";

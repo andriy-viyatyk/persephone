@@ -1,4 +1,4 @@
-import { moduleService } from "../../api/module-service";
+import { moduleService } from "../../api/module-service/module-service";
 import type { IPipeStageStatus, IProvider, IProviderDescriptor, IProviderStat } from "../../api/types/io.provider";
 import {
     type ProviderOperation,
@@ -34,7 +34,8 @@ export class ProxyProvider implements IProvider {
     private readonly writeControllers = new Set<AbortController>();
 
     constructor(
-        private readonly boardRoot: string,
+        /** The board whose module service serves this provider. */
+        readonly boardRoot: string,
         readonly type: string,
         private readonly config: Record<string, unknown>,
     ) {

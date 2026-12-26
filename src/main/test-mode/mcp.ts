@@ -1,4 +1,4 @@
-import { setMcpEnabled } from "../mcp-http-server";
+import { setMcpEnabled } from "../mcp/mcp-http-server";
 import type { TestInstanceOptions } from "../../ipc/test-host-protocol";
 
 export class TestModeMcp {

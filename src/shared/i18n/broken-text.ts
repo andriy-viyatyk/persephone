@@ -53,7 +53,8 @@ export function checkTranslatedMessage(message: PackMessage, english: EnglishMes
     for (const [category, text] of Object.entries(translatedForms)) {
         const reference = englishForms[category] ?? englishForms.other;
         if (reference === undefined) continue;
-        if (text.includes("\uFFFD")) issues.push({ kind: "replacement-character", detail: category });
+        // An English text that shows the character on purpose has it in every language.
+        if (text.includes("\uFFFD") && !reference.includes("\uFFFD")) issues.push({ kind: "replacement-character", detail: category });
         if (IN_WORD_QUESTION_MARK.test(text)) issues.push({ kind: "in-word-question-mark", detail: category });
         if (!EXPLICIT_MOJIBAKE_NON_MATCHES.has(text) && BROKEN_UTF8_MOJIBAKE.test(text)) {
             issues.push({ kind: "mojibake", detail: category });

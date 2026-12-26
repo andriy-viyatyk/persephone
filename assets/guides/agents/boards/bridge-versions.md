@@ -6,6 +6,34 @@ summary: "Which bridge version added each persephone.* member and manifest field
 
 # Boards — bridge version history and compatibility
 
+Bridge `1.91.0` accepts `disabled` on a `persephone.toolbar` select option (shown, not choosable; an older host shows it enabled). Only a board that relies on it declares `minBridgeVersion: "1.91.0"` and `minAppVersion: "5.0.26"`.
+
+Bridge `1.90.0` makes an `audio@1` capture that cannot open say why (codes: [audio](../audio.md)) and closes a raw capture that loses its microphone. A provider watch is subscribed again after a service restart, an unreadable manifest ends watches and browser sessions, and a board behind a junction uses only its own remembered files. For codes, declare `minBridgeVersion: "1.90.0"` and `minAppVersion: "5.0.26"`.
+
+Bridge `1.89.0` keeps what a board says while it loads (`setStatusText`, `page.setMuted`, `setWorking`), fails only its own call for a value that cannot be copied, lets `openRawLink()` take any `data:image/` URL with `{ editor: "image-view" }` (otherwise a base64 PNG only), and offers no Cut or Copy for password fields in the built-in context menu. Early toolbar, status bar and save-handler calls are kept. Only a board that relies on non-PNG data images declares `minBridgeVersion: "1.89.0"`.
+
+Bridge `1.88.0` makes `persephone.content.open()` read the schemes of the board's own content provider (the provider's `stat` must give `size`), and checks `persephone.fetch()`'s proxy against the board's `network` and `appScripting` permissions. Only a board that relies on `content.open()` of its own scheme declares `minBridgeVersion: "1.88.0"`.
+
+Bridge `1.87.0` makes a `persephone.host.setContent()` of one view of a content board reach its other views (`onContentChange`), makes `persephone.host.onFlush()` work in sidebar views, and combines a write built on an older text with the newer text by lines. On the same lines the later write wins, but a flush answer loses to the newer text (the board log warns). Only a board that relies on `onFlush` in a sidebar view or on its views seeing each other declares `minBridgeVersion: "1.87.0"`.
+
+Bridge `1.86.0` makes `persephone.getFilePath()` and `persephone.getSourceUrl()` answer the current file after Save As or a rename; do not keep the value. A board without file access can read it; its watch of the old document ends (`ended: "revoked"`). No `minBridgeVersion` is needed.
+
+Bridge `1.85.0` refuses a path or `file:` URL that names another computer (`\\host\share`, `//host/share`, `file://host/`) with `permission-denied`, without contacting it, unless the board may use that place (its folder, what the user picked, remembered or opened, or full file access). `openRawLink()` also accepts the hosted document itself; `setWorkingFolder()`, `source.navigate()` and dialog start folders accept its share. All four accept any computer with `service` or `execute`. See [files and app access](files-and-app-access.md). No `minBridgeVersion` is needed.
+
+Bridge `1.84.0` makes a capability request (and so a link) reach only a tab that shows the board now. When the tab changes, a waiting request moves to another or a new tab of the board, and can arrive with the startup message (`persephone.intent.get()`); a running one ends with `handler-closed`. `discardPage` keeps a page with further requests. No `minBridgeVersion` is needed.
+
+Bridge `1.83.0` keeps what the user typed or chose in a host toolbar control when the board updates the toolbar without naming that control's `value`. A `set()`, or `update()` naming `value`, wins. No `minBridgeVersion` is needed.
+
+Bridge `1.82.0` adds the `expected` option to `persephone.writeFile()` (utf8 only): the file is replaced atomically only while it still holds that text (`null`: while it does not exist), else the call rejects with code `conflict`. Older versions overwrite, so a board that relies on it declares `minBridgeVersion: "1.82.0"`. See [files and app access](files-and-app-access.md).
+
+Bridge `1.81.0` adds `persephone.host.onFlush(callback)` for content-host boards: before saving, reloading, switching, closing or moving the document, Persephone asks the board for text that still waits. Declare `minBridgeVersion: "1.81.0"`, or call `persephone.host.onFlush?.(…)` in a board that also runs in older versions. See [lifecycle and UI](lifecycle-and-ui.md), **Delayed writes**.
+
+Bridge `1.80.0` makes `persephone.content.open()` follow the board's network permission and page session for HTTP(S) links, and its file access for Mneme documents. `window.persephone` itself is unchanged, so no `minBridgeVersion` is needed.
+
+Bridge `1.79.0` makes pages opened out of an Incognito or Tor page session only: nothing about them is saved to disk. `persephone.call()` refuses the ones that come from a page the user opened, with the `private-page` error. `window.persephone` itself is unchanged, so no `minBridgeVersion` is needed.
+
+Bridge `1.78.0` adds optional full-quality 48 kHz stereo capture to `audio@1`. `window.persephone` itself is unchanged.
+
 Bridge `1.77.0` adds the `csvHeaderRow` option to `persephone.openContent()`: with `editor: "grid-csv"`, `csvHeaderRow: true` makes the new grid page take its column names from the first CSV row. Older versions ignore the option and show that row as data, so a board can pass it without declaring `minBridgeVersion`.
 
 Bridge `1.76.0` makes scripts that a board runs through `window.persephone.call()` (`script.execute`, and `pages[i].runScript()`) agent-origin everywhere: they can no longer read or drive a browser page the user opened in Incognito or Tor mode (the call fails with the `private-page` error), and `app.window.screen` refuses while such a page is visible, as the `call` tree already did. Pages the board's own script opens in Incognito or Tor mode stay readable. `window.persephone` itself is unchanged, so no `minBridgeVersion` is needed.
@@ -122,52 +150,5 @@ The <!-- board-template:exclude -->[speech synthesis](../speech-synthesize.md)<!
 
 The reserved `text.translate` interface has a <!-- board-template:exclude -->[normative v1 contract](../text-translate.md)<!-- /board-template:exclude --> for
 detection, keyed text/HTML translation, and explicit model downloads.
-Bridge `1.41.0` adds
-`persephone.trashFile(path)`, which moves a file to the OS Recycle Bin. Bridge `1.40.0` adds optional
-`singleInstanceMasks` manifest masks to choose which claimed file names route to a singleton board page,
-`persephone.source.navigate(href)` to navigate the hosting page to an item in its initial source context,
-and `persephone.page.visible` / `persephone.page.onVisibilityChange(callback)` for page-level visibility
-(active or grouped beside the active page; independent of window minimization).
-Bridge `1.39.0` adds permission-scoped
-`persephone.watch()` file and folder change batches. Bridge `1.38.0` adds paged folder listing,
-confirmed persistent folder and exact-file grants, `getFileAccess()` for non-prompting access checks,
-and session read access to delivered source files. Confirmation dialogs use the manifest name when
-available. It also adds `placement: "start"` for toolbar buttons and menus, a clear button on
-toolbar inputs, and the page tab mute button (`persephone.page.setMuted()` / `onMuteToggle()`).
-Bridge `1.37.0` adds source-panel snapshots as
-`persephone.source.initialSourceContext` and `context` on `source.onOpen()` events. The initial
-snapshot is restored with the page; runtime snapshots are transient. Bridge `1.36.0` adds registration-time
-`persephone.locale.code` and board-pack `persephone.i18n.t()` / `has()`; boards using them must set
-`minBridgeVersion: "1.36.0"`. Bridge `1.20.0` delivers requests to each handler
-page one at a time in FIFO order, allows up to 32 active and queued requests per handler, and uses
-`timeout` as the canonical timeout message from main. Bridge `1.19.0` adds
-`persephone.intent.resolve(value, { discardPage: true })` (also available on the request-bound
-`request.resolve`) for discarding a page created for a failed request, preserves the handler's exact
-value under `result` for board callers, and adds the optional manifest capability field
-`alwaysOpensNewPage` to request a fresh handler page for each invocation.
-Bridge `1.28.0` adds the `segmented` toolbar control; boards using it set
-`minBridgeVersion: "1.28.0"`.
-Bridge `1.32.0` lets `readFile()` read the exact currently hosted document path when
-`fileSystem: false`; boards using this behavior should set `minBridgeVersion: "1.32.0"`.
-Bridge `1.33.0` adds `persephone.notify(message, type, { persistent: true })`, which keeps the toast
-on screen until the user closes it. Older apps ignore the option and auto-close the toast, so it is
-safe to pass without raising `minBridgeVersion`.
-Bridge `1.35.0` adds the `themes` permission and `persephone.themes.*` bridge; a board that uses it
-must set `minBridgeVersion: "1.35.0"` and request `themes: true`. The same version renders a toolbar
-`button` or `menu` that has a `label` as a text button and accepts `placement: "board-menu"` on a
-`menu` to add its items to Persephone's … menu (see the toolbar section).
-Bridge `1.21.0` adds optional `representation` to capability discovery and board declarations.
-Boards declaring `content.view` must provide one non-empty `representation` per supported format
-and set `minBridgeVersion: "1.21.0"`.
-Bridge `1.22.0` adds host-managed module-service lifecycle callbacks and structured service error
-codes; services using `persephone.service.onRequest()` or `onShutdown()` should set
-`minBridgeVersion: "1.22.0"`.
-Bridge `1.23.0` uses one extension-to-MIME table for `board://` files and `__pipe` responses;
-markdown, CSV, XML, and YAML board text uses UTF-8.
-Bridge `1.18.0` adds `persephone.icons.forFiles(names)` for getting Persephone's file icons as
-image URLs. Bridge `1.13.0` adds
-`persephone.settings.get(id)` and `persephone.settings.onChange(callback)` for read-only access
-to settings declared by the board; bridge `1.12.0` added
-`persephone.clipboard.writeImage(data)` and `persephone.clipboard.writeText(text)` for native OS
-clipboard writes; the preceding `1.11.0` release added transient page-toolbar text. These additions
-are backward-compatible with existing boards.
+Entries `1.41.0` and older are in
+[bridge version history: 1.41.0 and older](bridge-versions-older.md).

@@ -7,7 +7,7 @@
 
 ## Overview
 
-Roadmap item **2.3** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§3.2). The
+Roadmap item **2.3** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§3.2). The
 browser access rule itself has one owner (`agent-access.ts`), but which member it applies to is decided in the
 facade, in eight collaborators, or only through `Page.restricted()`: the private-page and test-power checks are spelled
 about 30 times. The EPIC-207 test-power collaborators (clock, storage, routes, clipboard, downloads) sit in
@@ -21,9 +21,9 @@ This epic gives the browser agent policy one gate with one declared tier per mem
 that undoes exactly what the run added, moves the script-facing halves of the sub-facades into `scripting/`, gives the
 per-route input state one registry, and shares the remote `.app` call plumbing with the board facade.
 
-Findings: BRW-5 ([04](../reviews/refactoring-2026-12/04-browser.md)), AUT-4, AUT-5
-([05](../reviews/refactoring-2026-12/05-automation-test-runner.md)), SCR-3, SCR-4, SCR-5
-([06](../reviews/refactoring-2026-12/06-scripting-ai-vision.md)).
+Findings: BRW-5 ([04](../reviews/archive/refactoring-2026-12/04-browser.md)), AUT-4, AUT-5
+([05](../reviews/archive/refactoring-2026-12/05-automation-test-runner.md)), SCR-3, SCR-4, SCR-5
+([06](../reviews/archive/refactoring-2026-12/06-scripting-ai-vision.md)).
 
 ## Policy (decided 2026-12-10, roadmap §5)
 

@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { app } from "electron";
+import { app, dialog } from "electron";
 import { isTestInstance } from "./instance-options";
-import { preparePath } from "../utils";
+import { preparePath } from "../core/utils";
 
 /** Folder under the profile's user data where a test instance saves browser downloads. */
 export const TEST_DOWNLOAD_FOLDER = "test-downloads";
@@ -15,6 +15,8 @@ export const TEST_DOWNLOAD_FOLDER = "test-downloads";
  */
 export function testInstanceDownloadPath(filename: string): string | undefined {
     if (!isTestInstance()) return undefined;
+    // A test that put its own stand-in in place of the native dialog answers it itself.
+    if ((dialog.showSaveDialog as { persephoneTestStandIn?: boolean }).persephoneTestStandIn) return undefined;
     const folder = path.join(app.getPath("userData"), TEST_DOWNLOAD_FOLDER);
     if (!preparePath(folder)) return undefined;
     const safeName = path.basename(filename || "download");

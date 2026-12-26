@@ -46,13 +46,49 @@ file content and file saving.
   "content-host"` or `"stream-host"` in the
   manifest) Persephone owns the file (pipe, encoding, encryption, auto-save, dirty tracking) and the
   board works with the content instead of a path: `host.getContent()` → `Promise<string>`,
-  `host.setContent(content)` (marks modified; a `getContent()` right after returns the written value),
+  `host.setContent(content)` (marks modified; a `getContent()` right after returns the written value. A write to a locked encrypted file is ignored),
   `host.onContentChange(cb)` (fires on external edits — e.g. the user switched to Monaco and back —
-  never for your own `setContent`), `host.getLanguage()`, `host.save()`. All of `host.*` is safe to
+  and, from bridge 1.87.0, on writes of the board's other views. Your own `setContent` fires it only when
+  Persephone combined it with another change. Apply what it gives you), `host.getLanguage()`, `host.save()` (if the file changed on
+  disk or its encoding cannot hold the text, a visible page asks the user; a hidden page writes nothing and
+  shows a "was not saved" notification). All of `host.*` is safe to
   call at any time, first thing in your script included (it awaits the handshake internally). `Ctrl+S`
   saves automatically (no board code). The board and Monaco share one host, so they switch back and
   forth on the same file with no reload. On a plain board `getContent`/`getLanguage` reject and a
   registered `onContentChange` never fires.
+
+  **Delayed writes.**
+
+  A board that waits before `host.setContent()` (debouncing, costly serializing) registers
+  `host.onFlush(callback)` (bridge 1.81.0) in every view that delays writes (sidebar views from
+  1.87.0), or the last edit can be lost.
+  Persephone calls it before it saves, reloads, switches the editor, closes or moves the document,
+  and before it passes another view's change to this one. Return the document text only when an edit
+  waits, else `undefined`; a promise is allowed. Only the returned text, or a `setContent` made at once
+  inside the callback (not after an `await`), counts as the answer. Persephone
+  waits at most 2 seconds, then goes on. The call returns an unsubscribe function, and the last
+  registration wins.
+
+  ```js
+  let timer;
+  function onEdit() {
+      clearTimeout(timer);
+      timer = setTimeout(() => { timer = undefined; persephone.host.setContent(serialize()); }, 500);
+  }
+  persephone.host.onFlush?.(() => {
+      if (timer === undefined) return undefined; // nothing waits
+      clearTimeout(timer);
+      timer = undefined;
+      return serialize();
+  });
+  ```
+
+  A write built on an older text is combined with the newer one by lines (bridge 1.87.0). On the same
+  lines the later write wins, but the answer to a flush loses to the newer text; the board log gets a
+  warning.
+
+  Declare `minBridgeVersion: "1.81.0"`; the `?.` is for a board that must also run in an older
+  Persephone.
 - `persephone.setStatusText(text)` — set the text shown in the board's footer bar (the status
   bar that also shows the pipe status, and for a content-host board the provider/encoding), e.g. a
   Todo board's `"12 items"` count. Call it from the board's **main** view; `""` clears it. Every

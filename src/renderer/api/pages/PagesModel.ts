@@ -10,6 +10,7 @@ import type { PagePopoverSize } from "./PageModel";
 import { PagesQueryModel } from "./PagesQueryModel";
 import { PagesNavigationModel } from "./PagesNavigationModel";
 import { PagesPersistenceModel } from "./PagesPersistenceModel";
+import { DocumentPages } from "./document-pages";
 import { PagesLayoutModel } from "./PagesLayoutModel";
 import { PagesLifecycleModel } from "./PagesLifecycleModel";
 import { StandalonePages } from "./standalone-pages";
@@ -18,7 +19,9 @@ import { api } from "../../../ipc/renderer/api";
 import { invalidatePagePipe } from "../../content/pipe-resource-server";
 import { FRESH_EMPTY_TRAIT } from "../../editors/base/editor-traits";
 import { PageRecovery } from "./PageRecovery";
+import { PageTransfer } from "./PageTransfer";
 import { StartupPageRestore } from "./StartupPageRestore";
+import type { SourceSessionRequest } from "./page-source-session";
 
 // ── State ────────────────────────────────────────────────────────────
 
@@ -48,11 +51,13 @@ export class PagesModel extends TModel<OpenFilesState> {
     readonly navigation: PagesNavigationModel;
     readonly persistence: PagesPersistenceModel;
     readonly pageRecovery: PageRecovery;
+    readonly pageTransfer: PageTransfer;
     readonly startupRestore: StartupPageRestore;
     readonly layout: PagesLayoutModel;
     readonly lifecycle: PagesLifecycleModel;
     readonly boardPageRouter: BoardPageRouter;
     readonly standalonePages: StandalonePages;
+    private readonly documentPages = new DocumentPages(this);
 
     constructor() {
         super(new TGlobalState(defaultOpenFilesState));
@@ -65,6 +70,7 @@ export class PagesModel extends TModel<OpenFilesState> {
         this.query = new PagesQueryModel(this);
         this.persistence = new PagesPersistenceModel(this);
         this.pageRecovery = new PageRecovery(this);
+        this.pageTransfer = new PageTransfer(this);
         this.startupRestore = new StartupPageRestore(this);
         this.disposables.add(this.persistence.saveStateDebounced.cancel);
         this.layout = new PagesLayoutModel(this);
@@ -79,6 +85,7 @@ export class PagesModel extends TModel<OpenFilesState> {
 
     attachPage = (page: PageModel) => {
         const pageId = page.id;
+        page.documentPages = this.documentPages;
         page.history.setNavigator((historyPageId, filePath, options) =>
             this.lifecycle.navigatePageTo(historyPageId, filePath, options),
         );
@@ -146,6 +153,8 @@ export class PagesModel extends TModel<OpenFilesState> {
         page: PageModel,
         options?: { save?: "immediate" | "debounced"; ensureActivePage?: boolean },
     ) => {
+        // A navigation still loading must attach nothing to a page that left the window.
+        page.leave.cancel();
         const isActivePage = this.query.activePage === page;
         // Identify the leftId of the pair (if any) before removal.
         const state = this.state.get();
@@ -278,11 +287,11 @@ export class PagesModel extends TModel<OpenFilesState> {
 
     // ── Lazy-loading entrypoints ─────────────────────────────────────
 
-    openPath = async (filePath?: string) => {
+    openPath = async (filePath?: string, options?: { sourceSession?: SourceSessionRequest }) => {
         if (!filePath) return undefined;
         const { app } = await import("../app");
         const normalizedPath = isPlainLocalPath(filePath) && fpIsAbsolute(filePath) ? fpResolve(filePath) : filePath;
-        const data = createLinkData(normalizedPath);
+        const data = createLinkData(normalizedPath, { sourceSession: options?.sourceSession });
         await app.events.openRawLink.sendAsync(data);
         // A folder opens an empty page carrying an Explorer panel rooted at it, which is not
         // bound to the folder as a file path — so the lookup below misses and this returned
@@ -305,8 +314,8 @@ export class PagesModel extends TModel<OpenFilesState> {
         openedByAgent?: boolean;
     }) => import("../../editors/browser/browser-pages").then(({ showBrowserPage }) => showBrowserPage(this, options));
     showMcpInspectorPage = (options?: { url?: string; name?: string; autoConnect?: boolean }) => import("../../editors/mcp-inspector/mcp-inspector-pages").then(({ showMcpInspectorPage }): Promise<void> => showMcpInspectorPage(this, options));
-    openSiteActionVideo = (request: import("../../core/utils/curl-parser").ParsedHttpRequest, isCurrent: () => boolean) => import("../../editors/video/video-pages").then(({ openSiteActionVideo }): Promise<boolean> => openSiteActionVideo(this, request, isCurrent));
-    openImageInNewTab = (imageUrl: string, title?: string, sessionHandle?: string) => import("../../editors/image/image-pages").then(({ openImageInNewTab }): Promise<void> => openImageInNewTab(this, imageUrl, title, sessionHandle));
+    openSiteActionVideo = (request: import("../../core/utils/http-request").ParsedHttpRequest, isCurrent: () => boolean, options?: { sourceSession?: SourceSessionRequest }) => import("../../editors/video/video-pages").then(({ openSiteActionVideo }): Promise<boolean> => openSiteActionVideo(this, request, isCurrent, options));
+    openImageInNewTab = (imageUrl: string, title?: string, sessionHandle?: string, options?: { sourceSession?: SourceSessionRequest }) => import("../../editors/image/image-pages").then(({ openImageInNewTab }): Promise<void> => openImageInNewTab(this, imageUrl, title, sessionHandle, options));
     openUrlInBrowserTab = (
         url: string,
         options?: {
@@ -314,6 +323,7 @@ export class PagesModel extends TModel<OpenFilesState> {
             profileName?: string;
             external?: boolean;
             openedByAgent?: boolean;
+            sourceSession?: SourceSessionRequest;
         }
     ) => import("../../editors/browser/browser-pages").then(({ openUrlInBrowserTab }) => openUrlInBrowserTab(this, url, options));
 

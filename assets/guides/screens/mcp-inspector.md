@@ -92,6 +92,11 @@ Choose **HTTP** and enter the server URL, commonly a loopback endpoint such as
 be selected to fill the connection bar. While connecting, the transport and inputs are disabled.
 Once connected, the button becomes **Disconnect**.
 
+**Args** is split at spaces. To keep spaces inside one argument, put it in double quotes, either whole
+(`"C:\My Files\server.js"`) or after the first `=` (`--dir="C:\My Files"`). Other quotes, such as
+those in JSON or an apostrophe, are passed as typed, and backslashes are always literal. Saved stdio
+connections with the same command but different arguments are kept as separate entries.
+
 For Persephone's own server, first enable MCP in Settings or the settings file, then connect to
 the configured loopback URL. The [Settings guide](./settings.md) explains the chicken-and-egg
 case; [MCP Server Setup](../mcp-setup/available-tools.md) covers client configuration and server setup.
@@ -104,6 +109,10 @@ URL or command. A connected server reports its name, optional title, version, de
 and instructions in the **Info** panel. Markdown instructions and website links are rendered in
 the inspector.
 
+A connected server can also show a warning line, for example when a stdio server prints a line that is
+not an MCP message or an HTTP event stream drops and is being retried. The connection, lists and history
+stay as they are; the line remains until you connect or disconnect again.
+
 The connected server's capabilities determine which panels appear. **Info** is always available;
 **Tools**, **Resources**, and **Prompts** appear when the server advertises the corresponding
 capability. **History** is always available after connection and records outgoing requests.
@@ -115,10 +124,15 @@ Select a tool, fill its arguments, and run it. The result is rendered in the ins
 appropriate text, structured-data, Markdown, or image presentation. A tool error is shown with
 the request result rather than being mistaken for a connection failure.
 
+Each argument is sent with the type that the tool's schema asks for, including nullable types such as
+`integer | null` (type `null` in a number field to send null). Text that does not fit the type is sent
+as typed, and an empty field is left out.
+
 ## Resources
 
 The **Resources** panel lists static resources and resource templates. Select a resource to read
-it. For a template, fill its URI parameters and read the resulting URI. Resource content is
+it. For a template, fill its URI parameters and read the resulting URI; the values are URL-encoded as
+the template asks, and empty ones are left out. Resource content is
 rendered adaptively; relative links in MCP resource content cannot be resolved without a
 filesystem base, while absolute links can be followed normally.
 

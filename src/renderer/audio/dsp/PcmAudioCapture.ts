@@ -3,6 +3,7 @@ import { LoopbackReference, type LoopbackLease } from "./LoopbackReference";
 import type { MicrophoneCleaningOptions } from "../../../shared/microphone-cleaning-types";
 import { errMessage } from "../../../shared/utils";
 import type { AudioProcessingMode } from "../../../ipc/audio-channels";
+import { loadAudioWorklet } from "./audio-worklet-loader";
 
 const OUTPUT_SAMPLE_RATE = 16_000;
 const CHUNK_SAMPLES = 3_200;
@@ -23,8 +24,6 @@ const WORKLET_SOURCE = `class PersephoneSpeechProcessor extends AudioWorkletProc
 }
 registerProcessor("persephone-speech-capture", PersephoneSpeechProcessor);`;
 
-const workletModules = new WeakMap<AudioContext, Promise<void>>();
-
 export interface PcmAudioCaptureOptions {
     stream: MediaStream;
     onChunk: (data: ArrayBuffer, captureTimeMs: number) => void;
@@ -42,19 +41,6 @@ export interface PcmAudioCaptureOptions {
 }
 
 export interface ReopenedStream { stream: MediaStream; cleaning?: MicrophoneCleaningOptions }
-
-function loadWorklet(context: AudioContext): Promise<void> {
-    let loading = workletModules.get(context);
-    if (!loading) {
-        const url = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: "text/javascript" }));
-        loading = context.audioWorklet.addModule(url).catch((error: unknown) => {
-            workletModules.delete(context);
-            throw error;
-        }).finally(() => URL.revokeObjectURL(url));
-        workletModules.set(context, loading);
-    }
-    return loading;
-}
 
 /** Captures one source, downmixes it and emits bounded mono s16le chunks at 16 kHz. */
 export class PcmAudioCapture {
@@ -114,13 +100,13 @@ export class PcmAudioCapture {
         }
         try {
             this.context = sharedContext ?? new AudioContext({ sampleRate: cleaning?.enabled ? 48_000 : OUTPUT_SAMPLE_RATE });
-            await loadWorklet(this.context);
+            await loadAudioWorklet(this.context, WORKLET_SOURCE);
             await this.context.resume();
         } catch (error) {
             if (sharedContext) throw error;
             await this.context?.close().catch(() => {});
             this.context = new AudioContext();
-            try { await loadWorklet(this.context); }
+            try { await loadAudioWorklet(this.context, WORKLET_SOURCE); }
             catch (error: unknown) { await this.context.close().catch(() => {}); throw error; }
         }
         if (this.stopped) {

@@ -87,7 +87,7 @@ ui.clear();
 
 ## Console Forwarding
 
-When a script accesses `ui`, all `console` output is automatically forwarded to the Log View:
+From the moment a script uses `ui`, its `console.log/info/warn/error` output is also forwarded to the Log View:
 
 | Console method | Log View level | Appearance |
 |----------------|---------------|------------|
@@ -97,6 +97,11 @@ When a script accesses `ui`, all `console` output is automatically forwarded to 
 | `console.error()` | `log.error` | Error style |
 
 The native console is always called as well — forwarding adds a Log View entry on top.
+
+- Calls made before the script used `ui` are not forwarded.
+- Nothing is forwarded after the Log View page is closed. `console` never opens the page.
+- `console.debug`, `console.table` and the other methods go to DevTools only.
+- A script on a private page (Incognito, Tor, or text taken out of one) does not forward its console.
 
 To suppress forwarding for specific levels, call these methods on `ui`:
 

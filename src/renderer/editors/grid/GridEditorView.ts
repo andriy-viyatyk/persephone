@@ -18,6 +18,8 @@ interface GridToolbarProps {
     model: GridEditor;
 }
 
+const delimiterLabel = (delimiter: string) => (delimiter === "\t" ? "\\t" : delimiter === " " ? "space" : delimiter);
+
 class GridToolbarView extends VanillaView<GridToolbarProps> {
     private model: GridEditor;
     private gridAvailabilitySubscription: (() => void) | undefined;
@@ -73,15 +75,23 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
             size: "sm",
             title: t("editors.editColumns"),
             icon: "columns",
-            disabled: !this.model.gridAvailable.get(),
+            disabled: !this.model.gridAvailable.get() || !this.model.canWrite,
             onClick: this.handleColumnsClick,
         };
     }
 
     private bindGridAvailability(): void {
-        this.gridAvailabilitySubscription = this.model.gridAvailable.subscribe(
-            () => this.syncColumnsButton(),
-        );
+        const sync = () => this.syncColumnsButton();
+        const unsubscribeGrid = this.model.gridAvailable.subscribe(sync);
+        // An unreadable or locked text makes the grid read-only.
+        const unsubscribeError = this.model.state.subscribe(sync, (s) => s.error);
+        const unsubscribeDelimiter = this.model.state.subscribe(
+            () => this.csvButton?.update(this.csvButtonProps()), (s) => s.csvDelimiter);
+        this.gridAvailabilitySubscription = () => {
+            unsubscribeGrid();
+            unsubscribeError();
+            unsubscribeDelimiter();
+        };
     }
 
     private syncColumnsButton(): void {
@@ -98,7 +108,7 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
                 const button = this.csvButton?.root;
                 if (button) void showCsvOptions(button, this.model);
             },
-        children: untranslated("?-csv"),
+            children: untranslated(`${delimiterLabel(this.model.state.get().csvDelimiter)}-csv`),
         };
     }
 
@@ -198,6 +208,7 @@ interface GridFooterProjection {
     rowCount: GridEditorState["rowCount"];
     filterCount: number;
     displayedRowCount: GridEditorState["displayedRowCount"];
+    unlistedColumnCount: number;
 }
 
 function selectGridFooter(state: GridEditorState): GridFooterProjection {
@@ -205,6 +216,7 @@ function selectGridFooter(state: GridEditorState): GridFooterProjection {
         rowCount: state.rowCount,
         filterCount: state.filters.length,
         displayedRowCount: state.displayedRowCount,
+        unlistedColumnCount: state.unlistedColumnCount,
     };
 }
 

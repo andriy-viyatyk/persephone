@@ -4,12 +4,14 @@ import { createLinkData } from "../../../shared/link-data";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { applyHastProperties, type HastProperties } from "./hast-dom";
 import { copyImageToClipboard } from "./CodeBlock";
+import type { SourceSession } from "../../api/pages/page-source-session";
 import { type MarkdownBlockAction, MarkdownBlockActionsView } from "./MarkdownBlockActionsView";
 
 export interface MarkdownImageViewProps {
     /** Already-resolved image source (passed through resolveRelatedLink). */
     src?: string;
     properties: HastProperties;
+    sourceSession: () => SourceSession | undefined;
 }
 
 // Rendered markdown image with a hover toolbar (Copy + Open in new tab),
@@ -35,7 +37,9 @@ export class MarkdownImageView extends VanillaView<MarkdownImageViewProps> {
             actions.push({
                 kind: "open",
                 title: t("editors.openInNewTabLower"),
-                run: async () => { await app.events.openRawLink.sendAsync(createLinkData(src)); },
+                run: async () => {
+                    await app.events.openRawLink.sendAsync(createLinkData(src, { sourceSession: this.props.sourceSession() }));
+                },
             });
         }
         const toolbar = this.child(new MarkdownBlockActionsView({ actions }));
@@ -46,7 +50,8 @@ export class MarkdownImageView extends VanillaView<MarkdownImageViewProps> {
 
 export function createMarkdownImageNode(
     properties: HastProperties,
+    sourceSession: () => SourceSession | undefined,
 ): MarkdownImageView {
     const src = typeof properties.src === "string" ? properties.src : undefined;
-    return new MarkdownImageView({ src, properties });
+    return new MarkdownImageView({ src, properties, sourceSession });
 }

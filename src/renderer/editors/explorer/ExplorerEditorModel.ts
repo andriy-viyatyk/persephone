@@ -23,6 +23,7 @@ import { createLinkData } from "../../../shared/link-data";
 import { hrefKey } from "../../components/tree-provider/href-utils";
 import { untranslated } from "../../../shared/i18n/t";
 import { ExplorerProviderRecovery } from "./ExplorerProviderRecovery";
+import { Subscription } from "../../core/state/events";
 
 export interface ExplorerEditorState extends EditorStateBase {
     /** Root path for the file tree. */
@@ -74,10 +75,19 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
 
     /** Search panel state. When defined, the search panel is visible. */
     searchState: FileSearchState | undefined = undefined;
+    /** Collapsed files of the search results; not saved with the page. */
+    readonly collapsedSearchFiles = new Set<string>();
+    /** An open Search was given another folder. */
+    readonly searchFolderChanged = new Subscription<string>();
 
     constructor(state: TComponentState<ExplorerEditorState>) {
         super(state);
         this.searchState = state.get().searchState;
+        // The saved rows must not stay in reactive state, where immer freezes them.
+        this.state.update((current) => {
+            delete current.searchState;
+            delete (current as { _searchState?: FileSearchState })._searchState;
+        });
         this.traits.add(TREE_PROVIDER_HOST_TRAIT, this.treeProviderHost);
         this.ensureTreeProvider();
         this.own(this.state.subscribe(
@@ -129,11 +139,9 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
         }
         this.providerRecovery?.setDescriptor(descriptor);
         if (provider && !treeActionPolicy(provider).localFilesystem && this.searchState) {
-            this.searchState = undefined;
-            this.state.update(current => { current.searchState = undefined; });
+            this.commitSearch(undefined);
             this.secondaryView = this.composeSecondaryView();
         }
-        this.treeProviderViewModel?.buildTree();
     }
 
     async listItems(): Promise<ILink[] | undefined> {
@@ -208,15 +216,15 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
 
     openSearch(folder?: string): void {
         if (!this.treeProvider || !treeActionPolicy(this.treeProvider).localFilesystem) {
-            this.searchState = undefined;
-            this.state.update(state => { state.searchState = undefined; });
+            this.commitSearch(undefined);
             this.secondaryView = this.composeSecondaryView();
             throw new Error("Search is unavailable for this Explorer provider.");
         }
         const rootPath = this.rootPath;
         const searchFolder = folder || rootPath;
-        if (!this.searchState || (folder && this.searchState.searchFolder !== folder)) {
-            this.searchState = {
+        const rescoped = !!this.searchState && !!folder && this.searchState.searchFolder !== folder;
+        if (!this.searchState || rescoped) {
+            this.commitSearch({
                 query: this.searchState?.query ?? "",
                 includePattern: this.searchState?.includePattern ?? "",
                 excludePattern: this.searchState?.excludePattern ?? "",
@@ -225,29 +233,33 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
                 results: [],
                 totalMatches: 0,
                 totalFiles: 0,
-            };
-            this.state.update(state => { state.searchState = this.searchState; });
+                unreadableCount: 0,
+            });
         }
         this.secondaryView = this.composeSecondaryView();
         this.page?.expandPanel("search");
+        if (rescoped) this.searchFolderChanged.send(searchFolder);
     }
 
     closeSearch(): void {
-        this.searchState = undefined;
-        this.state.update(state => { state.searchState = undefined; });
+        this.commitSearch(undefined);
         this.secondaryView = this.composeSecondaryView();
         this.page?.expandPanel("explorer");
     }
 
     setSearchState = (state: FileSearchState): void => {
         if (!this.treeProvider || !treeActionPolicy(this.treeProvider).localFilesystem) {
-            this.searchState = undefined;
-            this.state.update(current => { current.searchState = undefined; });
+            this.commitSearch(undefined);
             return;
         }
-        this.searchState = state;
-        this.state.update(current => { current.searchState = state; });
+        this.commitSearch(state);
     };
+
+    /** The rows stay out of reactive state (immer would freeze them), so the save is requested here. */
+    private commitSearch(next: FileSearchState | undefined): void {
+        this.searchState = next;
+        this.descriptorChanged.send(undefined);
+    }
 
     async openSearchResult(path: string, lineNumber?: number): Promise<void> {
         if (!this.treeProvider || !treeActionPolicy(this.treeProvider).localFilesystem) {

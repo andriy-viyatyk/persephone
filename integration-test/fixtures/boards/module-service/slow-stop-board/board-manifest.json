@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "Slow Stop Fixture",
+  "description": "Offline module-service fixture whose service never finishes its shutdown handler.",
+  "author": "Persephone test fixture",
+  "minBridgeVersion": "1.67.0",
+  "permissions": {
+    "service": true
+  },
+  "service": "scripts/service.mjs"
+}

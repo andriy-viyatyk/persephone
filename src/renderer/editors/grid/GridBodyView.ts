@@ -1,4 +1,5 @@
 import { errMessage } from "../../../shared/utils";
+import { t } from "../../../shared/i18n/t";
 import {
     DataGridView,
     type DataGridInstance,
@@ -10,7 +11,7 @@ import {
 } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { isFocusInSidebar } from "../../core/utils/focus-utils";
+import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
 import { showGridContextMenu } from "../../api/dialogs/grid-context-menu";
 import type { GridEditor, GridEditorState, GridQueueEvent } from "./GridEditor";
 import { getRowKey } from "./utils/grid-utils";
@@ -56,6 +57,7 @@ function readGridSnapshot(model: GridEditor): GridSnapshot {
 function gridProps(props: GridBodyViewProps, onGrid: DataGridProps["onGrid"]): DataGridProps<any> {
     const { model } = props;
     const { state, rows } = readGridSnapshot(model);
+    const canWrite = model.canWrite;
 
     return {
         name: `grid-editor-${model.editorId}`,
@@ -75,11 +77,11 @@ function gridProps(props: GridBodyViewProps, onGrid: DataGridProps["onGrid"]): D
             state.columns.some((c) => String(c.key) === f.columnKey),
         ),
         filterBar: true,
-        editable: true,
-        canAddRows: true,
-        canDeleteRows: true,
-        canAddColumns: true,
-        canDeleteColumns: true,
+        editable: canWrite,
+        canAddRows: canWrite,
+        canDeleteRows: canWrite,
+        canAddColumns: canWrite,
+        canDeleteColumns: canWrite,
         newRow: model.newRow,
         newColumn: model.newColumn,
         onGrid,
@@ -198,7 +200,8 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
             }
             this.setHostVisibility(false);
         } else {
-            if (previousHasHost === false || modelChanged) {
+            // A released subscription is what says the host was away.
+            if (modelChanged || !this.modelSubscription) {
                 this.publishExistingGrid();
                 this.subscribeToModel();
             } else {
@@ -297,7 +300,7 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
     }
 
     private focusIfAllowed(): void {
-        if (!isFocusInSidebar()) {
+        if (!isPageAutoFocusBlocked()) {
             this.liveGrid?.focus();
         }
     }
@@ -305,7 +308,9 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
 
 /** Visible-row label for the footer record-count. */
 export function getVisibleRowsLabel(model: GridEditor): string {
-    const { rowCount, displayedRowCount } = model.state.get();
+    const { rowCount, displayedRowCount, unlistedColumnCount } = model.state.get();
     const visible = displayedRowCount ?? rowCount;
-    return visible === rowCount ? `${rowCount} rows` : `${visible} of ${rowCount} rows`;
+    const rows = visible === rowCount ? `${rowCount} rows` : `${visible} of ${rowCount} rows`;
+    if (!unlistedColumnCount) return rows;
+    return `${rows} · ${t("editors.gridColumnsNotShown", { count: unlistedColumnCount })}`;
 }

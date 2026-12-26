@@ -48,7 +48,12 @@ const info = await app.fs.stat("C:/data/bundle.zip!README.md");
 
 The following methods support archive paths: `read`, `readFile`, `readBinary`, `write`, `writeBinary`, `exists`, `delete`, `stat`, `listDir`, and `listDirWithTypes`. The routing is automatic — you simply pass an archive path and `app.fs` handles the rest.
 
-Write operations read the full archive, modify the entry, and write it back. For best performance, batch multiple writes to the same archive.
+A `!` separates only after an archive extension, and a real file or folder whose name contains `!` is used as
+it is (on a UNC path a name such as `data.zip!old` is still taken for an archive entry).
+
+Write operations read the full archive, modify the entry, and write it back. The archive is either fully
+written or unchanged; a write throws when the archive is read-only, open in another program, has other hard
+links, is in a folder that does not allow new files, or holds file names that are not UTF-8. For best performance, batch multiple writes to the same archive.
 
 ## Watching paths
 
@@ -69,10 +74,10 @@ const stop = app.fs.watch("C:/data", batch => {
 
 Each batch has a `changes` array. Entries have `path` and `type` (`created`, `changed`, `deleted`,
 or `moved`); a move also has `to`. A `rescan: true` batch means to re-read the watched path because
-the changes may be incomplete. An `ended` value of `error` or `revoked` is terminal. For an
-existing folder, `removed` is temporary: the watch retries the original path and sends a rescan
-after the folder returns. For a file, `removed` is terminal. Setup failures and archive or ASAR
-paths report an asynchronous `error` batch.
+the changes may be incomplete. When the watched file or folder is deleted, you get a `deleted` change
+and the watch waits: it sends a `rescan` when the path is back. A drive or network share that is away
+sends nothing until it is back. `ended` (`error` or `revoked`) is final; `error` means that the watch
+could not start (also for archive and ASAR paths).
 
 Watches are released when their script context ends. A normal script releases its watches on
 completion; an autoload script keeps them until its context is reloaded or disposed. MCP calls
@@ -134,7 +139,7 @@ if (await app.fs.exists("C:/data/config.json")) {
 
 ### delete(filePath) → `Promise<void>`
 
-Delete a file. No-op if the file doesn't exist.
+Delete a file. No-op if the file doesn't exist; rejects when it is still there afterwards (in use, access denied, or a folder).
 
 ### rename(oldPath, newPath) → `Promise<void>`
 
@@ -233,7 +238,7 @@ await app.fs.removeDir("C:/data/old-exports", true);
 
 ### mkdir(dirPath) → `Promise<void>`
 
-Create a directory. Parent directories are created automatically if they do not exist. No-op if the directory already exists.
+Create a directory. Parent directories are created automatically if they do not exist. No-op if the directory already exists; rejects when it cannot be created (also when a file has that name).
 
 ```javascript
 await app.fs.mkdir("C:/data/exports/monthly");

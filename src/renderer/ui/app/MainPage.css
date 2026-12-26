@@ -10,8 +10,8 @@
     .app-root .app-header .app-button { flex-shrink: 0; align-self: flex-end; padding: 0; margin-bottom: 3px; border: none; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .app-root .app-header .system-button { align-self: flex-start; padding: 0; padding-top: 0; margin-top: -4px; height: 28px; width: 40px; border: none; border-radius: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: default; background-color: var(--color-bg-dark); color: var(--color-text-light); }
     .app-root .app-header .system-button.darkBackground:hover { background-color: var(--color-bg-light); }
-    .app-root .app-header .system-button.close-button:hover { background-color: var(--color-misc-red); }
-    .app-root .app-header .system-button.close-button:hover svg { color: var(--color-text-light); }
+    .app-root .app-header .system-button.close-button:hover { background-color: var(--color-bg-window-close); }
+    .app-root .app-header .system-button.close-button:hover svg { color: var(--color-icon-window-close); }
     .app-root .app-header .recording-controls { display: flex; align-items: center; gap: 3px; height: 24px; margin-inline-end: 4px; color: var(--color-text-light); -webkit-app-region: no-drag; }
     .app-root .app-header .recording-controls[hidden] { display: none; }
     .app-root .app-header .recording-controls [data-name="recording-elapsed"] { min-width: 36px; font: 11px/1 monospace; text-align: center; }

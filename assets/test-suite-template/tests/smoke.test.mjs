@@ -31,5 +31,10 @@ export default [
             timeout: 5000,
             message: "The page model should report the submitted item",
         }).toEqual(["Offline check"]);
+
+        await ctx.expect.rejects(
+            () => site.click('role=button[name="No such button"]', { timeout: 500 }),
+            { message: "Timed out after 500 ms" },
+        );
     }),
 ];

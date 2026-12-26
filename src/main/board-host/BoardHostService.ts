@@ -2,11 +2,11 @@ import type { WebContents } from "electron";
 import { BOARD_CDP_TAB } from "../../ipc/api-types";
 import type { BoardFrameSessionId, BoardFrameTab, BoardOwnerId, PageId } from "../../shared/board/board-ids";
 import type { BoardHostText, BoardI18nContext, BoardThemePalette } from "../../ipc/board-bridge/boot";
-import * as boardBridge from "../board-bridge";
-import { cancelBoardDialogs } from "../board-dialog-service";
-import { registerBoard, unregisterBoard, updateAllBoardThemes } from "../board-protocol-service";
+import * as boardBridge from "../board/board-bridge";
+import { cancelBoardDialogs } from "../board/board-dialog-service";
+import { registerBoard, unregisterBoard, updateAllBoardThemes } from "../board/board-protocol-service";
 import { boardFrameRegistry } from "./BoardFrameRegistry";
-import { clearCdpTargetState } from "../cdp-service";
+import { clearBoardFrameCdpState } from "../cdp/cdp-service";
 
 /** Coordinates main-process board host lifecycle across its owning services. */
 export class BoardHostService {
@@ -24,13 +24,13 @@ export class BoardHostService {
         } catch {
             // Leave empty: the shim falls back to its parent-frame check.
         }
-        const host = registerBoard(boardRoot, theme, tokens, i18n, hostText, hostOrigin);
+        const host = registerBoard(boardRoot, theme, tokens, i18n, hostText, hostOrigin, sender.id);
         boardBridge.ensureHostWired(sender);
         return host;
     }
 
-    public unregisterBoard(host: string): void {
-        unregisterBoard(host);
+    public unregisterBoard(senderId: number, host: string): void {
+        unregisterBoard(host, senderId);
     }
 
     public setTheme(theme: BoardThemePalette): void {
@@ -66,6 +66,10 @@ export class BoardHostService {
         boardBridge.setBoardBusy(senderId, ownerId, busy);
     }
 
+    public isBoardOwnerBusy(ownerId: BoardOwnerId): boolean {
+        return boardBridge.isBoardOwnerBusy(ownerId);
+    }
+
     public setBoardCallTimeout(timeoutMs: number): void {
         boardBridge.setBoardCallTimeout(timeoutMs);
     }
@@ -97,7 +101,7 @@ export class BoardHostService {
         const key = boardFrameRegistry.unregister(ownerId, tab, frameSessionId);
         if (key !== undefined) {
             cancelBoardDialogs(key);
-            clearCdpTargetState(key);
+            clearBoardFrameCdpState(key);
         }
     }
 }

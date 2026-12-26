@@ -52,7 +52,7 @@ export interface BoardPortMethods {
     rememberFile: { params: [path: string]; result: boolean };
     getFileAccess: { params: [path: string]; result: BoardFileAccess };
     readFile: { params: [path: string, encoding?: BoardFileEncoding]; result: string | Uint8Array };
-    writeFile: { params: [path: string, data: string | Uint8Array | ArrayBuffer, encoding?: BoardFileEncoding]; result: void };
+    writeFile: { params: [path: string, data: string | Uint8Array | ArrayBuffer, encoding?: BoardFileEncoding, expected?: string | null]; result: void };
     trashFile: { params: [path: string]; result: void };
     registerTypeScriptProject: { params: [root: string]; result: void };
     unregisterTypeScriptProject: { params: [root: string]; result: void };

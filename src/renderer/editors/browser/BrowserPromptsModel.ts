@@ -22,12 +22,15 @@ export interface BrowserPromptsState {
     blockedPopupCount: number;
     /** The tab whose popups were last blocked; "Allow" grants that tab's current site. */
     blockedPopupTabId: string;
+    /** Who was blocked in that tab: popup window ids, and "" for the tab's own page. */
+    blockedPopupSources: string[];
     permissionPrompts: BrowserPermissionPrompt[];
 }
 
 const DEFAULT_PROMPTS_STATE: BrowserPromptsState = {
     blockedPopupCount: 0,
     blockedPopupTabId: "",
+    blockedPopupSources: [],
     permissionPrompts: [],
 };
 
@@ -39,13 +42,18 @@ export class BrowserPromptsModel {
 
     constructor(private readonly model: BrowserEditor) {
         model.tabReleased.subscribe((tabId) => this.clearTab(tabId));
+        model.documentLeft.subscribe((tabId) => this.clearTab(tabId));
     }
 
-    countBlockedPopup = (internalTabId: string): void => {
+    countBlockedPopup = (internalTabId: string, popupId = ""): void => {
         this.state.update((state) => {
-            if (state.blockedPopupTabId !== internalTabId) state.blockedPopupCount = 0;
+            if (state.blockedPopupTabId !== internalTabId) {
+                state.blockedPopupCount = 0;
+                state.blockedPopupSources = [];
+            }
             state.blockedPopupTabId = internalTabId;
             state.blockedPopupCount++;
+            if (!state.blockedPopupSources.includes(popupId)) state.blockedPopupSources.push(popupId);
         });
     };
 
@@ -74,24 +82,64 @@ export class BrowserPromptsModel {
         });
     };
 
-    /** A tab started a navigation: its permission prompts go, and a new document also drops its popup bar. */
-    clearTab = (internalTabId: string, sameDocument = false): void => {
+    /**
+     * The page in `internalTabId` asked for protected media and was refused. Main offers the choice only in Incognito,
+     * and a stored answer is not asked again. **Allow** reloads the tab, which then gets no refusing header.
+     */
+    askProtectedMedia = async (internalTabId: string): Promise<void> => {
+        const registrationKey = this.model.guest.key(internalTabId);
+        const generation = this.model.pageRemote.documentGeneration(internalTabId);
+        const { origin, entries } = await this.model.guest.getSitePermissions(registrationKey);
+        // The document may be gone (a reload of the same address too) while main answered.
+        if (!origin || this.model.pageRemote.documentGeneration(internalTabId) !== generation) return;
+        const entry = entries.find((item) => item.key === "mediaKeySystem");
+        if (!entry || entry.decision) return;
+        if (this.state.get().permissionPrompts.some((item) => item.internalTabId === internalTabId
+            && item.permissions.includes("mediaKeySystem"))) return;
+        const requestId = crypto.randomUUID();
+        this.localResolvers.set(requestId, (decision) => {
+            void this.model.guest.setSitePermission(registrationKey, origin, "mediaKeySystem", decision).then((stored) => {
+                if (!stored || decision !== "allow") return;
+                if (this.model.state.get().activeTabId === internalTabId) this.model.webview.reload();
+                else this.model.webview.get(internalTabId)?.reload();
+            });
+        });
+        this.state.update((state) => {
+            state.permissionPrompts.push({ requestId, topLevelOrigin: origin, permissions: ["mediaKeySystem"], internalTabId });
+        });
+    };
+
+    /** The tab's document or the tab itself is gone: its prompts and popup bar go. */
+    clearTab = (internalTabId: string): void => {
         for (const prompt of this.state.get().permissionPrompts) {
             if (prompt.internalTabId === internalTabId) this.localResolvers.delete(prompt.requestId);
         }
         this.state.update((state) => {
             state.permissionPrompts = state.permissionPrompts.filter((item) => item.internalTabId !== internalTabId);
-            if (!sameDocument && state.blockedPopupTabId === internalTabId) state.blockedPopupCount = 0;
+            if (state.blockedPopupTabId === internalTabId) {
+                state.blockedPopupCount = 0;
+                state.blockedPopupSources = [];
+            }
+        });
+    };
+
+    /** Main settled this request: remove its bar. Queued prompts behind it stay. */
+    withdrawPermission = (requestId: string): void => {
+        this.state.update((state) => {
+            state.permissionPrompts = state.permissionPrompts.filter((item) => item.requestId !== requestId);
         });
     };
 
     dismissBlockedPopups = (): void => {
-        this.state.update((state) => { state.blockedPopupCount = 0; });
+        this.state.update((state) => {
+            state.blockedPopupCount = 0;
+            state.blockedPopupSources = [];
+        });
     };
 
     allowPopups = (): void => {
-        const tabId = this.state.get().blockedPopupTabId;
-        if (tabId) this.model.guest.allowPopups(tabId);
+        const { blockedPopupTabId: tabId, blockedPopupSources } = this.state.get();
+        if (tabId) for (const source of blockedPopupSources) this.model.guest.allowPopups(tabId, source || undefined);
         this.dismissBlockedPopups();
     };
 

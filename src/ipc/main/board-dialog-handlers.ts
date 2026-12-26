@@ -1,6 +1,6 @@
 import { BoardDialogChannel } from "../board-dialog-ipc";
-import { answerForSender, listForSender } from "../../main/board-dialog-service";
-import { guardedIpcHandle } from "../../main/ipc-sender-guard";
+import { answerForSender, listForSender } from "../../main/board/board-dialog-service";
+import { guardedIpcHandle } from "../../main/ipc/ipc-sender-guard";
 
 export function initBoardDialogHandlers(): void {
     guardedIpcHandle(BoardDialogChannel.list, event => listForSender(event.sender));

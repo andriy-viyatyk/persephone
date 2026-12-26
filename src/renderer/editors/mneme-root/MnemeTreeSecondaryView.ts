@@ -17,10 +17,11 @@ import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import type { MnemeRootEditorModel, MnemeRootEditorState } from "./MnemeRootEditorModel";
 import { t, untranslated } from "../../../shared/i18n/t";
+import { mnemeRootServesFiles, mnemeRootStateText } from "../../api/mneme/mneme-types";
 
 type MnemeTreeState = Pick<
     MnemeRootEditorState,
-    "rootName" | "rootFolder" | "resolving" | "error" | "selectedHref"
+    "rootName" | "rootState" | "rootReason" | "rootFolder" | "resolving" | "error" | "selectedHref"
 >;
 
 /** Native Wiki tree secondary view. */
@@ -99,6 +100,8 @@ export default class MnemeTreeSecondaryView extends VanillaView<SecondaryViewPro
             model.state,
             (state) => ({
                 rootName: state.rootName,
+                rootState: state.rootState,
+                rootReason: state.rootReason,
                 rootFolder: state.rootFolder,
                 resolving: state.resolving,
                 error: state.error,
@@ -165,7 +168,8 @@ export default class MnemeTreeSecondaryView extends VanillaView<SecondaryViewPro
 
     private syncBody(state: MnemeTreeState): void {
         const provider = this.mnemeModel.treeProvider;
-        if (provider) {
+        const listable = mnemeRootServesFiles(state.rootState);
+        if (provider && listable) {
             this.fallbackPanel?.remove();
             this.fallbackPanel = undefined;
             this.fallbackText = undefined;
@@ -195,11 +199,13 @@ export default class MnemeTreeSecondaryView extends VanillaView<SecondaryViewPro
             this.releaseChild(tree);
         }
 
-        const message = state.error ?? (state.resolving ? t("mneme.connecting") : t("mneme.noContent"));
+        const message = state.error ?? (!listable ? mnemeRootStateText(state.rootState, state.rootReason)
+            : state.resolving ? t("mneme.connecting") : t("mneme.noContent"));
+        const color = state.error || state.rootState === "unavailable" ? "error" : "light";
         if (!this.fallbackPanel) {
             this.fallbackText = createTextElement(message, {
                 size: "sm",
-                color: state.error ? "error" : "light",
+                color,
             });
             this.fallbackPanel = createPanelElement(
                 { direction: "row", padding: "md" },
@@ -209,7 +215,7 @@ export default class MnemeTreeSecondaryView extends VanillaView<SecondaryViewPro
             return;
         }
 
-        this.fallbackText?.setAttribute("data-color", state.error ? "error" : "light");
+        this.fallbackText?.setAttribute("data-color", color);
         if (this.fallbackText) this.fallbackText.textContent = message;
     }
 

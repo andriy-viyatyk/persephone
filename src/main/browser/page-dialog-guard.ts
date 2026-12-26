@@ -1,8 +1,9 @@
 import { BrowserWindow, dialog, WebContents, WebFrameMain } from "electron";
 import { t } from "../../shared/i18n/t";
 import { originLabel } from "../../shared/origin-label";
-import { automationAnswersPageDialog } from "../cdp-service";
-import { withNativeDialog } from "../native-dialog-tracker";
+import { automationAnswersPageDialog } from "../cdp/cdp-service";
+import { withNativeDialog } from "../windows/native-dialog-tracker";
+import { pageOwnerOf } from "./page-owner";
 
 /**
  * Electron answers a page's `alert()`/`confirm()`/`prompt()` in its own JavaScript through this internal
@@ -86,7 +87,10 @@ export function guardPageDialogs(contents: WebContents): void {
             checkboxLabel: shown > 1 ? t("main.preventMoreDialogs") : undefined,
             signal: controller.signal,
         };
-        void withNativeDialog(parent, "messageBox", () => parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options))
+        // The title is the page's origin, which agents read from the box; main does not know who opened the page.
+        const hideTitle = pageOwnerOf(contents)?.isPrivate === true;
+        void withNativeDialog(parent, "messageBox",
+            () => parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options), { hideTitle })
             .then((result) => {
                 if (result.checkboxChecked) silencedOrigins.add(origin);
                 if (!controller.signal.aborted && !contents.isDestroyed()) callback(result.response === 0, "");

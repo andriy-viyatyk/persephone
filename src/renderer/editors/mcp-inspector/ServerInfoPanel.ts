@@ -55,7 +55,7 @@ export class ServerInfoPanelView extends VanillaView<{ state: McpInspectorEditor
             const panel = createPanelElement({ direction: "column", gap: "xs", flex: true });
             panel.append(createTextElement(t("tools.mcpInstructions"), { size: "xs", variant: "uppercased", color: "light", bold: true }));
             const markdownPanel = createPanelElement({ flex: true, border: true, rounded: "md", overflow: "auto", paddingX: "lg", paddingY: "md" });
-            this.markdown = new MarkdownBlockView({ content: state.instructions, compact: true });
+            this.markdown = new MarkdownBlockView({ content: state.instructions, compact: true, origin: "untrusted" });
             markdownPanel.append(this.markdown.root);
             this.root.append(panel);
             panel.append(markdownPanel);

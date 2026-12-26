@@ -1,4 +1,4 @@
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { fpBasename, fpJoin } from "../../core/utils/file-path";
 
 // This synchronous probe is intentionally local to folder resolution. The

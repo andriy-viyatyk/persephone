@@ -1,17 +1,19 @@
 import { BrowserWindow } from "electron";
-import { openWindows } from "../../open-windows";
-import { windowStates } from "../../window-states";
+import { openWindows } from "../../windows/open-windows";
+import { WINDOW_READY_TIMEOUT_MS } from "../../windows/window-readiness";
+import { windowStates } from "../../windows/window-states";
+import type { WindowState } from "../../../shared/types";
 import { IAiChild, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import { createGuideIndex } from "../../../shared/guides";
 import { createMountedGuideSource } from "../../../shared/guides/mounted-source";
 import { GuidesNode } from "./guides";
 import { MainGuideSource } from "./guide-source";
 import { resolveMainBoardGuideMounts } from "./board-guide-mounts";
-import { MainNode } from "./main-services";
-import { cancelNativeDialogs, getNativeDialogState } from "../../native-dialog-tracker";
-import type { NativeDialogKind } from "../../native-dialog-tracker";
+import { MainNode, type McpServerStatus } from "./main-services";
+import { cancelNativeDialogs, getNativeDialogState } from "../../windows/native-dialog-tracker";
+import type { NativeDialogKind } from "../../windows/native-dialog-tracker";
 import { TestWindowOperations } from "./test-window-operations";
-import { desktopAwareness } from "../../desktop-awareness";
+import { desktopAwareness } from "../../windows/desktop-awareness";
 import { isWindows } from "../../../shared/platform";
 import { getPlatformFeature } from "../../../shared/platform-features";
 import { mainRootMembers } from "../../../shared/ai-vision-main-roots";
@@ -99,16 +101,22 @@ export class WindowNode implements IAiVisible {
     get name(): string | undefined { return this.data?.name; }
     set name(value: string | null | undefined) { openWindows.setWindowName(this.index, value); }
 
+    /** The saved state, or `undefined` when it cannot be read now. Called often: no retry wait. */
+    private get state(): WindowState | undefined {
+        const read = windowStates.readPages(this.index, { retry: false });
+        return read.status === "ok" ? read.value : undefined;
+    }
+
     get pageCount(): number {
-        return windowStates.getState(this.index)?.pages?.length ?? 0;
+        return this.state?.pages.length ?? 0;
     }
 
     get activePageId(): string | undefined {
-        return windowStates.getState(this.index)?.activePageId;
+        return this.state?.activePageId;
     }
 
     get pages() {
-        const pages = windowStates.getState(this.index)?.pages ?? [];
+        const pages = this.state?.pages ?? [];
         return pages.map(p => {
             const main = p.editors.find(e => e.id === p.mainEditorId);
             const state = (main?.state ?? {}) as IPersistedPageState;
@@ -133,11 +141,13 @@ export class WindowNode implements IAiVisible {
         if (!data) throw new Error(`Window ${this.index} does not exist`);
         if (data.window) {
             data.window.focus();
+            // `focus` loads a gone renderer again; this returns at once for a ready one.
+            await openWindows.waitUntilReady(this.index, { timeoutMs: WINDOW_READY_TIMEOUT_MS });
             return { windowIndex: this.index, status: "open" };
         }
         if (data.boardRoot) openWindows.openBoardWindow(data.boardRoot);
         else openWindows.createWindow(this.index);
-        if (data.whenReady) await data.whenReady;
+        await openWindows.waitUntilReady(this.index, { timeoutMs: WINDOW_READY_TIMEOUT_MS });
         return { windowIndex: this.index, status: "open" };
     }
 
@@ -232,11 +242,10 @@ export class WindowsNode implements IAiVisible {
     private children(): IAiChild[] {
         return openWindows.allWindowData().map(w => {
             const node = new WindowNode(w.index);
-            const state = windowStates.getState(w.index);
             return {
                 segment: `[${w.index}]`,
                 kind: "Window",
-                summary: `${node.status}, ${state?.pages?.length ?? 0} page(s)`,
+                summary: `${node.status}, ${node.pageCount} page(s)`,
             };
         });
     }
@@ -251,10 +260,11 @@ export function createMainGuidesNode(onGuideRead?: (path: string) => void): Guid
 /** The root the main process resolves against: only what the main process owns. */
 export class MainAiRoot implements IAiVisible {
     readonly windows = new WindowsNode();
-    readonly main = new MainNode(this.windows);
+    readonly main: MainNode;
     readonly guides: GuidesNode;
 
-    constructor(onGuideRead?: (path: string) => void) {
+    constructor(mcpStatus: McpServerStatus, onGuideRead?: (path: string) => void) {
+        this.main = new MainNode(this.windows, mcpStatus);
         this.guides = createMainGuidesNode(onGuideRead);
     }
 

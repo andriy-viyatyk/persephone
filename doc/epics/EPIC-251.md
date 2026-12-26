@@ -7,7 +7,7 @@
 
 ## Overview
 
-The [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md) (EPIC-225 to EPIC-230) lets boards be
+The [git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md) (EPIC-225 to EPIC-230) lets boards be
 installed, updated, published and released through git repos. This epic does the same for **toolsets** (Agent Tools)
 and **site extensions**. Unlike boards, they are never promoted: Persephone does not download their catalogs in the
 background. The user finds them on the Search screen, installs the ones they pick, and updates them by hand. One repo

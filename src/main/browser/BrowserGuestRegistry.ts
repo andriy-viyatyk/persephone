@@ -32,8 +32,8 @@ export class BrowserGuestRegistry {
         this.publish(this.attachment(guest, "attach"));
     }
 
-    unregister(key: string, options: { keepCdpState?: boolean } = {}): void {
-        this.guests.get(key)?.dispose(options);
+    unregister(key: string): void {
+        this.guests.get(key)?.dispose();
     }
 
     removeIfCurrent(guest: BrowserGuest): void {

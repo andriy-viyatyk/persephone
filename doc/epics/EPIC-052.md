@@ -223,7 +223,7 @@ that touches a component's styling and is the natural place to close the epic.
 
 **US-980 — Relocate the inventories.** The frozen Emotion and inline-style baseline, exact lists,
 rationale, and pinned reverification commands live in
-[`styling-inventory.md`](../architecture/styling-inventory.md). The document is the single durable
+`styling-inventory.md`. The document is the single durable
 source; nothing is re-measured or converted in this task. This is the task that makes deleting the
 Epic P task folders safe.
 

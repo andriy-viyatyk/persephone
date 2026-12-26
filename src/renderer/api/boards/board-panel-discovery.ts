@@ -18,10 +18,13 @@ export function isBoardPanelRootInside(root: string, candidate: string): boolean
     return candidateKey === rootKey || candidateKey.startsWith(boundary);
 }
 
-/** Match only the .boards folder and descendants, honoring path separator boundaries. */
+/**
+ * Match the .boards folder and descendants, and the root or a folder that holds .boards (a deletion of one of them
+ * takes the boards with it), honoring path separator boundaries.
+ */
 export function isBoardPanelWatchPath(root: string, candidate: string): boolean {
     const boardsPath = fpJoin(root, ".boards");
-    return isBoardPanelRootInside(boardsPath, candidate);
+    return isBoardPanelRootInside(boardsPath, candidate) || isBoardPanelRootInside(candidate, boardsPath);
 }
 
 export async function discoverBoardPanelRoots(root: string): Promise<string[]> {

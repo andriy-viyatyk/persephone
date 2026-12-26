@@ -1,7 +1,6 @@
 import { TDialogModel } from "../../../../core/state/model";
 import { ButtonView } from "../../../../uikit/Button/ButtonView";
-import { DialogContentView } from "../../../../uikit/Dialog/DialogContentView";
-import { DialogView } from "../../../../uikit/Dialog/DialogView";
+import { DialogFrameView } from "../../../../uikit/Dialog/DialogFrameView";
 import { ProgressBarView } from "../../../../uikit/ProgressBar/ProgressBarView";
 import { SelectView } from "../../../../uikit/Select/SelectView";
 import type { IListBoxItem } from "../../../../uikit/ListBox/types";
@@ -11,7 +10,6 @@ import { createTextElement } from "../../../../uikit/Text/text-style";
 import { t } from "../../../../../shared/i18n/t";
 import type { DialogViewProps } from "../../../../api/dialogs/dialog-view-registry";
 import "../../../../uikit/Button/Button.css";
-import "../../../../uikit/Dialog/Dialog.css";
 import "../../../../uikit/ProgressBar/ProgressBar.css";
 import "../../../../uikit/Select/Select.css";
 import "./TranslateTextDialogView.css";
@@ -50,8 +48,7 @@ function selectedItem(choices: TranslationChoice[], value: string): IListBoxItem
 
 export class TranslateTextDialogView extends VanillaView<DialogViewProps> {
     private readonly model: TranslateTextDialogModel;
-    private readonly dialog: DialogView;
-    private readonly content: DialogContentView;
+    private readonly frame: DialogFrameView;
     private readonly source: SelectView<IListBoxItem>;
     private readonly target: SelectView<IListBoxItem>;
     private readonly detected: HTMLSpanElement;
@@ -78,33 +75,41 @@ export class TranslateTextDialogView extends VanillaView<DialogViewProps> {
         const progressBox = createPanelElement({ direction: "column", gap: "sm" }, [status, progress.root]);
         progressBox.dataset.part = "progress";
         const buttons = createPanelElement({ direction: "row", justify: "end", gap: "sm", padding: "md" }, [start.root, cancel.root]);
+        buttons.dataset.part = "dialog-actions";
         const body = createPanelElement({ direction: "column", gap: "md", paddingX: "xxl", paddingY: "xl" }, [detected, picks, progressBox, buttons]);
         body.dataset.type = "translate-text-dialog-body";
-        const content = new DialogContentView({ title: t("translation.dialogTitle"), icon: "confirm", onClose: model.cancelTranslation, minWidth: 420, children: body });
-        const dialog = new DialogView({ name: "translate-text-dialog", onEscape: model.cancelTranslation, children: content.root });
-        super(props, dialog.root);
+        const frame = new DialogFrameView({
+            name: "translate-text-dialog",
+            title: t("translation.dialogTitle"),
+            icon: "confirm",
+            minWidth: 420,
+            body,
+            views: [source, target, progress, start, cancel],
+            onCancel: model.cancelTranslation,
+            // Not the first field: a Select opens its list on focus.
+            initialFocus: () => cancel.root,
+        });
+        super(props, frame.root);
         this.model = model;
-        this.dialog = this.child(dialog);
-        this.content = this.child(content);
-        this.source = this.child(source);
-        this.target = this.child(target);
+        this.frame = this.child(frame);
+        this.source = source; // the views are owned by the frame
+        this.target = target;
         this.detected = detected;
         this.status = status;
-        this.progress = this.child(progress);
-        this.start = this.child(start);
-        this.cancel = this.child(cancel);
+        this.progress = progress;
+        this.start = start;
+        this.cancel = cancel;
     }
 
     protected onMount(): void {
-        this.source.mount(); this.target.mount(); this.progress.mount(); this.start.mount(); this.cancel.mount();
-        this.content.mount(); this.dialog.mount();
+        this.frame.mount();
         this.bind(this.model.state, (state) => state, () => this.sync());
         this.sync();
     }
 
     private sync(): void {
         const state = this.model.state.get();
-        this.content.setTitle(state.title);
+        this.frame.setTitle(state.title);
         this.detected.textContent = state.detectionText;
         this.status.textContent = state.progressText;
         this.source.update({ name: "translation-source", items: listItems(state.sourceChoices), value: selectedItem(state.sourceChoices, state.source), disabled: !state.sourceEnabled, onChange: (item) => this.model.setSource(String(item.value)), "aria-label": t("translation.sourceLanguage") });

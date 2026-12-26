@@ -1,5 +1,5 @@
 import { t } from "../../../shared/i18n/t";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { app } from "../../api/app";
 import { createLinkData } from "../../../shared/link-data";
 import { TreeProviderView } from "../../components/tree-provider/TreeProviderView";
@@ -21,6 +21,7 @@ export interface ScriptLibraryPanelProps {
     onClose?: () => void;
     expandState?: TreeProviderViewSavedState;
     onExpandStateChange?: (state: TreeProviderViewSavedState) => void;
+    onFolderLinked?: () => void;
 }
 
 type TreeProps = TreeProviderViewProps;
@@ -84,7 +85,8 @@ export class ScriptLibraryPanelView extends VanillaView<ScriptLibraryPanelProps>
 
     private async selectFolder(): Promise<void> {
         const { showLibrarySetupDialog } = await import("../../api/dialogs/LibrarySetupDialog");
-        showLibrarySetupDialog();
+        const linked = await showLibrarySetupDialog();
+        if (linked && !this.isDisposed) this.props.onFolderLinked?.();
     }
 
     private refresh(): void {

@@ -98,6 +98,7 @@ Everything else is network traffic you start yourself: web pages in the built-in
 | **Excalidraw board** | `.excalidraw` | Bundled Excalidraw drawing editor with libraries, image export, and screen snips |
 | **Links** | `.link.json` | Bookmark/link manager with tiles, list view, categories, and pinned links |
 | **REST Client board** | `.rest.json` | HTTP request builder with collections, body types, and response viewer |
+| **Terminal board** | — | Bundled local terminal; choose Persephone Terminal or an external terminal in Settings |
 | **Board** | folder w/ `board-manifest.json` | Sandboxed custom HTML mini-app — dashboard, tool, viewer, or custom editor |
 | **Browser** | — | Web browser with profiles, incognito, Tor, bookmarks, DRM support, and WebMCP site tools for agents |
 | **Git Tree** | — | Commit-history graph with branches & tags, staging, commit, and pull/push *(Git integration)* |

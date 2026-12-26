@@ -4,28 +4,12 @@
  */
 import type { ILink } from "../../api/types/io.tree";
 import type { NetworkLogEntry } from "../../../ipc/browser-ipc";
+import { writeHttpCommand, type HttpBody } from "../../../shared/http-command/http-command";
 
 const READ_ONLY_METHODS = new Set(["GET", "HEAD"]);
 
 function isReadOnly(method: string): boolean {
     return READ_ONLY_METHODS.has(method.toUpperCase());
-}
-
-/** One POSIX-shell word: single-quoted, with each `'` written as `'\''`. Page-controlled values
- *  (URL, method, headers, body) all go through this, so a copied command cannot break out. */
-function shellQuote(s: string): string {
-    return `'${s.replace(/'/g, "'\\''")}'`;
-}
-
-/** C0 controls and DEL. Chromium never sends them in a URL, method or header; in a body, everything
- *  but tab/CR/LF is left out of the command because ESC can end a terminal's bracketed paste. */
-function hasControlChar(value: string, allowLineBreaks = false): boolean {
-    for (let i = 0; i < value.length; i++) {
-        const code = value.charCodeAt(i);
-        if (allowLineBreaks && (code === 9 || code === 10 || code === 13)) continue;
-        if (code < 32 || code === 127) return true;
-    }
-    return false;
 }
 
 /** Map of content-type MIME types to file extensions. */
@@ -98,28 +82,18 @@ function urlTitle(url: string, responseHeaders?: Record<string, string[]>): stri
     return name;
 }
 
-/** The entry as a bash `curl` command, or undefined when its URL, method or a header carries a
- *  control character (such an entry is left out of the list). */
+/** The entry as a bash `curl` command, or undefined when a command cannot carry its URL, method or a
+ *  header (such an entry is left out of the list). Page-controlled values are quoted by the writer. */
 function buildCurl(entry: NetworkLogEntry): string | undefined {
-    if (hasControlChar(entry.url) || hasControlChar(entry.method)) return undefined;
-    const parts: string[] = [`curl ${shellQuote(entry.url)}`];
-
-    if (entry.method !== "GET") {
-        parts.push(`-X ${shellQuote(entry.method)}`);
-    }
-
-    for (const [key, value] of Object.entries(entry.requestHeaders)) {
-        if (key.startsWith(":")) continue; // Skip HTTP/2 pseudo-headers
-        const header = `${key}: ${value}`;
-        if (hasControlChar(header)) return undefined;
-        parts.push(`-H ${shellQuote(header)}`);
-    }
-
-    if (entry.requestBody && !hasControlChar(entry.requestBody, true)) {
-        parts.push(`--data-raw ${shellQuote(entry.requestBody)}`);
-    }
-
-    return parts.join(" ");
+    const headers = Object.entries(entry.requestHeaders)
+        .filter(([name]) => !name.startsWith(":"))   // HTTP/2 pseudo-headers
+        .map(([name, value]) => ({ name, value }));
+    const write = (body: HttpBody) =>
+        writeHttpCommand({ method: entry.method, url: entry.url, headers, body }, "curl-bash", { lineBreaks: false });
+    const body: HttpBody = entry.requestBody ? { kind: "text", text: entry.requestBody } : { kind: "none" };
+    // A body with NUL, or HEAD with a body: the command goes without it.
+    try { return write(body); } catch { /* tried without the body below */ }
+    try { return write({ kind: "none" }); } catch { return undefined; }
 }
 
 /**

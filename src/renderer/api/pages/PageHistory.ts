@@ -2,12 +2,14 @@ import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import type { StoredLinkData } from "../../../shared/link-data";
 import type { PageHistoryEntry, PageHistorySnapshot, PersistedPageSourceLink } from "../../../shared/persistence";
 import type { HistoryMove } from "./PageNavigator";
+import type { NavigationTicket } from "./PageLeave";
 import type { PageModel } from "./PageModel";
-import { fs as appFs } from "../fs";
 import { ui } from "../ui";
 import { t } from "../../../shared/i18n/t";
-import { fileIdentity, fpBasename, isVirtualPath } from "../../core/utils/file-path";
-import { pipeFromPersistedSource } from "../../content/rebuild-pipe";
+import { fileIdentity, fpBasename } from "../../core/utils/file-path";
+import { isSourceMissing } from "../../content/source-presence";
+import { pipeForStoredSource } from "../../content/rebuild-pipe";
+import type { IContentPipe } from "../types/io.pipe";
 import { decodeFolderEditorLink } from "../../content/folder-editor-link";
 import { errMessage } from "../../../shared/utils";
 
@@ -39,9 +41,10 @@ export class PageHistory {
         target: string;
         title: string;
         sourceLink?: StoredLinkData;
-        pipe: Awaited<ReturnType<typeof pipeFromPersistedSource>>;
+        pipe: IContentPipe;
         folderPath?: string;
         historyMove: HistoryMove;
+        ticket: NavigationTicket;
     }) => Promise<boolean>;
 
     constructor(
@@ -134,26 +137,31 @@ export class PageHistory {
         const entry = entries.at(-1);
         if (!entry) return false;
         this.busy = true;
-        let pipe: Awaited<ReturnType<typeof pipeFromPersistedSource>> | undefined;
+        // Back and Forward take their place in the navigation order when pressed, before the source checks.
+        const ticket = this.page.leave.begin();
+        let pipe: IContentPipe | undefined;
         try {
-            if (!isVirtualPath(entry.filePath) && !(await appFs.exists(entry.filePath))) {
+            // A drive that is away does not drop the entry.
+            if (await isSourceMissing(entry.filePath)) {
                 entries.pop();
                 this.onChanged();
-                ui.notify(t("api.fileNotFound", { name: fpBasename(entry.filePath) }), "error");
+                ui.notify(t("api.fileNotFound", { name: fpBasename(entry.filePath) }), "error", undefined, this.page);
                 return false;
             }
-            pipe = await pipeFromPersistedSource(entry.sourceLink, entry.filePath, { unknownScheme: "reject" });
-            const folderLink = decodeFolderEditorLink(entry.sourceLink?.url ?? entry.filePath);
+            const source = await pipeForStoredSource(entry.sourceLink, entry.filePath, { unknownScheme: "reject" });
+            pipe = source.pipe;
+            const folderLink = decodeFolderEditorLink(source.sourceLink?.url ?? entry.filePath);
             const move = this.createMove(direction, entry);
             const moved = await this.navigate(this.page.id, entry.filePath, {
                 target: entry.target,
                 title: entry.title,
-                sourceLink: entry.sourceLink
-                    ? structuredClone(entry.sourceLink) as StoredLinkData
+                sourceLink: source.sourceLink
+                    ? structuredClone(source.sourceLink) as StoredLinkData
                     : undefined,
                 pipe,
                 folderPath: folderLink?.anchorFolder,
                 historyMove: move,
+                ticket,
             });
             // A taken interceptor owns the pipe; a navigator commit transfers it or disposes it.
             if (!moved) pipe.dispose();
@@ -163,10 +171,11 @@ export class PageHistory {
             ui.notify(t("api.failedToOpenNamedFileWithError", {
                 name: fpBasename(entry.filePath),
                 error: errMessage(error),
-            }), "error");
+            }), "error", undefined, this.page);
             throw error;
         } finally {
             pipe?.dispose();
+            ticket.end();
             this.busy = false;
         }
     }

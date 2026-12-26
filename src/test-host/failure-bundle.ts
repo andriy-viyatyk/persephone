@@ -13,6 +13,7 @@ import { UNBOUNDED_CALL_MAX_LENGTH } from "../shared/ai-vision-call-limits.js";
 
 type PageKind = "owned" | "session";
 interface CapturePage { pageId: string; kind: PageKind; url: string | null; title: string | null; pageErrors: unknown[]; consoleErrors: unknown[]; failedRequests: unknown[]; screenshot: string | null; }
+const CAPTURE_PAGE_OWN = new Set(["pageId", "kind", "screenshot"]);
 export interface FailureCapture { screenshots: string[]; captureErrors: string[]; failureBundle?: string; }
 
 export async function captureFailure(
@@ -54,7 +55,7 @@ export async function captureFailure(
     try {
         const relative = path.posix.join("failures", `${prefix}-a${attempt}-${randomUUID()}.json`);
         await fs.mkdir(path.join(directory, "failures"), { recursive: true });
-        await fs.writeFile(path.join(directory, relative), `${JSON.stringify(log.redactor.redact({ pages: captured, downloads: attachments }), null, 2)}\n`, { encoding: "utf8", flag: "wx" });
+        await fs.writeFile(path.join(directory, relative), `${JSON.stringify({ pages: captured.map((page) => log.redactor.redactRecord(page, CAPTURE_PAGE_OWN)), downloads: log.redactor.redact(attachments) }, null, 2)}\n`, { encoding: "utf8", flag: "wx" });
         failureBundle = relative;
     } catch (error) {
         const message = `Failure bundle write failed: ${errMessage(error)}`;

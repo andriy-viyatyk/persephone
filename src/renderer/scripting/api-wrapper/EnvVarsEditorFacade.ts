@@ -1,4 +1,4 @@
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import type {
     IEnvVarSnapshot,
     IEnvVarsEditor,
@@ -42,13 +42,13 @@ const ENV_VARS_MEMBERS: readonly IAiMember[] = [
 
 const ENV_VARS_HELP = `While locked or on a parse error the collections, selections and variables are undefined; on a valid file empty ones are [].`;
 
-export class EnvVarsEditorFacade extends EditorFacadeBase<EnvVarsEditor> implements IAiVisible, IEnvVarsEditor {
+export class EnvVarsEditorFacade extends ElementEditorFacade<EnvVarsEditor> implements IAiVisible, IEnvVarsEditor {
     constructor(
         private readonly editor: EnvVarsEditor,
         readonly id: "env-vars-view",
         readonly name: string,
     ) {
-        super(id, name);
+        super(id, name, ENV_VARS_ELEMENTS, { all: true });
         this.setEditor(editor);
     }
 
@@ -60,8 +60,6 @@ export class EnvVarsEditorFacade extends EditorFacadeBase<EnvVarsEditor> impleme
             identitySummaries: { id: "Editor id: env-vars-view.", name: "Editor display name." },
             identityIndex: 0,
             help: ENV_VARS_HELP,
-            elements: ENV_VARS_ELEMENTS,
-            highlightOptions: { all: true },
             summarize: () => ({
                 kind: "EnvVarsEditor",
                 id: this.id,

@@ -1,67 +1,110 @@
-//! `{root}/{path}` address parsing + safe resolution to an OS path.
+//! `{root}/{path}` address parsing and the one check of a path segment.
 //!
 //! Every document address is `{root}/{path-within-root}`, matching the resource URI
-//! `mneme://{root}/{path}`. Parsing rejects traversal (`..`/`.`) and absolute forms;
-//! resolution additionally canonicalizes existing targets to defend against symlink escape.
+//! `mneme://{root}/{path}`. Parsing only refuses what no file may be called; where a path really
+//! leads is decided by [`super::resolve`].
 
-use std::path::{Path, PathBuf};
+use std::fmt;
 
 use crate::error::{MnemeError, Result};
 
+use super::replace::is_temp_name;
+
+/// A place to look in: a whole root (`rel` empty) or a path inside one.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WikiAddress {
+pub struct ScopeAddress {
     pub root: String,
-    /// In-root relative path, forward-slash separated (may be empty = the root itself).
-    pub rest: String,
+    /// `/`-joined, without empty segments.
+    pub rel: String,
 }
 
-impl WikiAddress {
+/// A file or folder inside a root: `rel` is never empty, so no tool takes a whole root.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocAddress {
+    pub root: String,
+    pub rel: String,
+}
+
+impl ScopeAddress {
     pub fn parse(s: &str) -> Result<Self> {
-        let trimmed = s.trim();
-        if trimmed.is_empty() {
-            return Err(MnemeError::InvalidAddress(s.to_string(), "empty"));
+        let invalid = |reason| MnemeError::InvalidAddress(s.to_string(), reason);
+        // Not trimmed: a trailing space is part of a name and must be seen.
+        if s.trim().is_empty() {
+            return Err(invalid("empty"));
         }
-        let norm = trimmed.replace('\\', "/");
-        let (root, rest) = match norm.split_once('/') {
-            Some((r, rest)) => (r.to_string(), rest.to_string()),
-            None => (norm.clone(), String::new()),
-        };
+        // On Linux `\` is a legal name character.
+        let norm = if cfg!(windows) { s.replace('\\', "/") } else { s.to_string() };
+        let (root, rest) = norm.split_once('/').unwrap_or((&norm, ""));
         if root.is_empty() {
-            return Err(MnemeError::InvalidAddress(s.to_string(), "empty root"));
+            return Err(invalid("empty root"));
         }
-        for seg in rest.split('/') {
-            if seg == "." || seg == ".." {
-                return Err(MnemeError::InvalidAddress(
-                    s.to_string(),
-                    "path traversal not allowed",
-                ));
-            }
+        let mut segments = Vec::new();
+        for segment in rest.split('/').filter(|s| !s.is_empty()) {
+            check_segment(segment).map_err(invalid)?;
+            segments.push(segment);
         }
-        // `.mneme/` is Mneme's own derived index — not addressable wiki content. Reject it as the
-        // first path segment so no file tool can read/write/delete into the index dir.
-        if rest.split('/').next() == Some(".mneme") {
+        Ok(Self { root: root.to_string(), rel: segments.join("/") })
+    }
+}
+
+impl DocAddress {
+    pub fn parse(s: &str) -> Result<Self> {
+        let ScopeAddress { root, rel } = ScopeAddress::parse(s)?;
+        if rel.is_empty() {
             return Err(MnemeError::InvalidAddress(
                 s.to_string(),
-                ".mneme is reserved for the index",
+                "names a whole root: give a path inside it; remove_root stops indexing a root and keeps its files",
             ));
         }
-        Ok(Self { root, rest })
+        Ok(Self { root, rel })
     }
+}
 
-    /// Resolve to an OS path under `root_folder`, asserting the result stays inside it.
-    pub fn resolve(&self, root_folder: &Path) -> Result<PathBuf> {
-        let mut p = root_folder.to_path_buf();
-        for seg in self.rest.split('/').filter(|s| !s.is_empty()) {
-            p.push(seg);
-        }
-        // Defense-in-depth beyond the `..` reject: a symlink could still point outside.
-        if p.exists() {
-            let canon = p.canonicalize()?;
-            let root_canon = root_folder.canonicalize()?;
-            if !canon.starts_with(&root_canon) {
-                return Err(MnemeError::PathEscape);
-            }
-        }
-        Ok(p)
+fn show(f: &mut fmt::Formatter<'_>, root: &str, rel: &str) -> fmt::Result {
+    match rel {
+        "" => f.write_str(root),
+        _ => write!(f, "{root}/{rel}"),
     }
+}
+
+impl fmt::Display for ScopeAddress {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        show(f, &self.root, &self.rel)
+    }
+}
+
+impl fmt::Display for DocAddress {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        show(f, &self.root, &self.rel)
+    }
+}
+
+/// Why `segment` cannot be the name of a file or folder that Mneme addresses.
+pub fn check_segment(segment: &str) -> std::result::Result<(), &'static str> {
+    if segment == "." || segment == ".." {
+        return Err("path traversal not allowed");
+    }
+    if segment.contains('\0') {
+        return Err("a NUL character is not allowed");
+    }
+    if segment.eq_ignore_ascii_case(".mneme") {
+        return Err(".mneme is reserved for the index");
+    }
+    if is_temp_name(segment) {
+        return Err("this name is reserved for temporary files");
+    }
+    if cfg!(windows) {
+        if segment.contains(':') {
+            return Err("':' is not allowed in a name");
+        }
+        if segment.ends_with('.') || segment.ends_with(' ') {
+            return Err("a name cannot end with a dot or a space");
+        }
+        // The OS decides which names are devices; the list differs between Windows versions.
+        let probe = std::path::Path::new("C:\\").join(segment);
+        if std::path::absolute(&probe).map_or(true, |real| real != probe) {
+            return Err("this is a device name");
+        }
+    }
+    Ok(())
 }

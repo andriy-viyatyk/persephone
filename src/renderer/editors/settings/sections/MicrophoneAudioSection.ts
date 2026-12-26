@@ -1,5 +1,5 @@
-import { settings } from "../../../api/settings";
-import { settingDefault, settingRange } from "../../../api/settings-schema";
+import { settings } from "../../../api/settings/settings";
+import { settingDefault, settingRange } from "../../../api/settings/settings-schema";
 import { ButtonView } from "../../../uikit/Button/ButtonView";
 import { CheckboxView } from "../../../uikit/Checkbox/CheckboxView";
 import type { CheckboxProps } from "../../../uikit/Checkbox/CheckboxView";
@@ -144,6 +144,8 @@ export class MicrophoneAudioSectionView extends VanillaView<Record<string, never
     private renderProfile(): void {
         const host = this.profileHost;
         if (!host) return;
+        const focused = document.activeElement as HTMLElement | null;
+        const refocus = host.contains(focused) && focused?.dataset.type === "checkbox";
         for (const view of this.profileViews) this.releaseChild(view);
         this.profileViews = [];
         host.replaceChildren();
@@ -161,6 +163,7 @@ export class MicrophoneAudioSectionView extends VanillaView<Record<string, never
         enabledRow.append(enabled.root);
         enabled.mount();
         host.append(enabledRow);
+        if (refocus) enabled.root.focus();
         this.profileViews.push(enabled);
 
         const fields = panel({ direction: "row", align: "center", gap: "lg", paddingLeft: "xxl" });

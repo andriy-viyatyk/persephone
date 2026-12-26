@@ -1,16 +1,16 @@
-import { settings } from "../../api/settings";
-import { EditorFacadeBase } from "./EditorFacadeBase";
+import { settings } from "../../api/settings/settings";
+import { ElementEditorFacade } from "./ElementEditorFacade";
 import { AutomationSurface } from "../../automation/AutomationSurface";
 import { applyAutomationMethods } from "../../automation/automation-methods";
 import type { IAutomationMethods, ITabOption, IWaitOptions } from "../../api/types/automation";
 import type { BrowserEditor } from "../../editors/browser/BrowserEditor";
-import { BrowserPageRemoteTimeoutError, type BrowserAiVisionRegistration } from "../../editors/browser/BrowserPageRemote";
+import { BrowserPageRemoteTimeoutError, type BrowserAiVisionRegistration } from "../../editors/browser/page-model/BrowserPageRemote";
 import { elementExists, getElementAttribute, getElementHtml, getElementText, getElementValue, waitFor } from "../../automation/queries";
 import { dialogs } from "../../automation/page-events";
 import { setViewport as setViewportOperation, clearViewport as clearViewportOperation } from "../../automation/page-state";
 import { navigateAndWait as navigateAndWaitOperation, navigateBackAndWait, waitForNavigationEvents, type UrlPatternInput } from "../../automation/navigation";
 import { resolveElementLocator } from "../../automation/locator";
-import { createRemoteProxy, DEFAULT_MAX_LENGTH, type IAiNodeShape, type IAiVisible, type IAiVisionDescriptor, type IAiVisionShape } from "ai-vision";
+import { createRemoteProxy, DEFAULT_MAX_LENGTH, type IAiNodeShape, type IAiRemoteResponse, type IAiVisible, type IAiVisionDescriptor, type IAiVisionShape } from "ai-vision";
 import type { IBrowserEditor, IBrowserElementLocator, IBrowserTab, IBrowserDialogPolicy, IBrowserViewportOptions, ITemporarySiteExtensionOptions, ITemporarySiteExtensionAttachResult, ITemporarySiteExtensionDetachResult, ITemporarySiteExtensionListItem, IBrowserStorage, IBrowserStorageState, IBrowserClipboard, IBrowserClock, BrowserRouteAction as BrowserRouteApiAction, BrowserRouteOptions as BrowserRouteApiOptions, BrowserUrlPattern } from "../../api/types/browser-editor";
 import type { BrowserTestRunRelease, BrowserTestRunStatus } from "../../../shared/browser-test-run-release";
 import type { SiteExtensionRequestRule } from "../../../shared/site-extension-request-rules";
@@ -21,9 +21,9 @@ import { toBrowserTab } from "./browser-tab-projection";
 import type { IAiCallContext } from "../ai-vision/root";
 import { isAgentCaller } from "../script-origin";
 import type { NavigationWaitOptions, NavigationWaitResult, BrowserDownloadWaitOptions } from "../../../ipc/browser-ipc";
-import { BrowserStorageState } from "../../editors/browser/BrowserStorageState";
-import { BrowserRequestRoutes } from "../../editors/browser/BrowserRequestRoutes";
-import { BrowserInitScripts } from "../../editors/browser/BrowserInitScripts";
+import { BrowserStorageState } from "../../editors/browser/test-run/BrowserStorageState";
+import { BrowserRequestRoutes } from "../../editors/browser/test-run/BrowserRequestRoutes";
+import { BrowserInitScripts } from "../../editors/browser/test-run/BrowserInitScripts";
 import { BrowserStorageFacade } from "./browser/BrowserStorageFacade";
 import { BrowserDownloadCapture } from "./browser/BrowserDownloadCapture";
 import { BrowserClipboardFacade } from "./browser/BrowserClipboardFacade";
@@ -45,7 +45,7 @@ interface BrowserNavigationOptions extends IWaitOptions, NavigationWaitOptions {
  * - All automation methods accept optional { tabId } to target specific tabs
  */
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- members come from applyAutomationMethods
-export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> implements IAiVisible, IBrowserEditor {
+export class BrowserEditorFacade extends ElementEditorFacade<BrowserEditor> implements IAiVisible, IBrowserEditor {
     private readonly automation: AutomationSurface;
     private readonly storageStateWorkflow: BrowserStorageState;
     private readonly storageFacade: BrowserStorageFacade;
@@ -60,7 +60,7 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
         readonly name: string,
         private readonly callContext?: IAiCallContext,
     ) {
-        super(id, name);
+        super(id, name, BROWSER_ELEMENTS, { all: true });
         this.setEditor(model);
         this.automation = new AutomationSurface({
             target: model.target,
@@ -149,23 +149,14 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
             },
             identityAfter: "unrouteAll",
             help: BROWSER_EDITOR_HELP,
-            elements: BROWSER_ELEMENTS,
-            highlightOptions: { all: true },
-            provide: elementProvide => name => {
+            provide: name => {
                 if (name === "app") return {
                     value: this.model.pageRemote.waitForRegistration().then(registration => {
                         if (!registration) throw new Error('"app" is not a member of BrowserEditor');
                         return this.getAiVisionProxy(registration);
                     }),
                 };
-                if (name === "siteExtensionTrustPrompt") return { value: this.siteExtensionTrustPrompt };
-                if (name === "testExtensions") return { value: this.testExtensions };
-                if (name === "popups") return { value: this.popups };
-                if (name === "storage") return { value: this.storageFacade };
-                if (name === "clock") return { value: this.clockFacade };
-                const alias = provideBrowserPlaywrightAlias(this, name);
-                if (alias) return alias;
-                return elementProvide(name);
+                return provideBrowserPlaywrightAlias(this, name);
             },
             suggest: suggestBrowserPlaywrightName,
             summarize: () => {
@@ -198,7 +189,7 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
                     timeout.ms,
                     this.callContext?.maxLength ?? request.maxLength ?? DEFAULT_MAX_LENGTH,
                     this.callContext?.allowNavigation === true,
-                ).catch((error: unknown) => {
+                ).then(labelPageAnswer).catch((error: unknown) => {
                     if (error instanceof BrowserPageRemoteTimeoutError) throw timeout.error;
                     throw error;
                 });
@@ -536,16 +527,24 @@ export interface BrowserEditorFacade extends IAutomationMethods {}
 applyAutomationMethods(BrowserEditorFacade);
 
 function labelPageShape(shape: IAiVisionShape): IAiVisionShape {
-    const labelNode = (node: IAiNodeShape, root: boolean): IAiNodeShape => ({
+    return { ...shape, root: labelPageNode(shape.root, true) };
+}
+
+/** An answer can carry the shape of a node that the page's own shape does not have. */
+function labelPageAnswer(response: IAiRemoteResponse): IAiRemoteResponse {
+    return response.ok && response.node ? { ...response, node: labelPageNode(response.node, false) } : response;
+}
+
+function labelPageNode(node: IAiNodeShape, root: boolean): IAiNodeShape {
+    return {
         ...node,
         kind: `page:${node.kind}`,
         ...(root ? { summary: `[Page-authored data] ${node.summary}` } : {}),
         members: node.members.map((member) => ({
             ...member,
-            ...(member.node ? { node: labelNode(member.node, false) } : {}),
-            ...(member.item ? { item: labelNode(member.item, false) } : {}),
+            ...(member.node ? { node: labelPageNode(member.node, false) } : {}),
+            ...(member.item ? { item: labelPageNode(member.item, false) } : {}),
         })),
-        ...(node.item ? { item: labelNode(node.item, false) } : {}),
-    });
-    return { ...shape, root: labelNode(shape.root, true) };
+        ...(node.item ? { item: labelPageNode(node.item, false) } : {}),
+    };
 }

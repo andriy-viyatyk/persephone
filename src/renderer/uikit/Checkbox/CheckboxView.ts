@@ -39,6 +39,7 @@ export class CheckboxView extends VanillaView<CheckboxProps> {
         super(props, document.createElement("label"));
         this.iconHost = document.createElement("span");
         this.iconHost.dataset.part = "icon";
+        this.iconHost.setAttribute("aria-hidden", "true");
         this.childrenHost = document.createElement("span");
         this.childrenHost.dataset.part = "children";
         this.childrenHost.style.display = "contents";
@@ -51,6 +52,7 @@ export class CheckboxView extends VanillaView<CheckboxProps> {
         this.updateIcon(this.props.checked);
         this.updateChildren(this.props.children);
         this.listen(this.root, "click", this.handleClick);
+        this.listen(this.root, "keydown", this.handleKeyDown);
         this.own(() => this.clearContent());
         this.own(() => clearRestListeners(this.root, this.restPropsState));
     }
@@ -74,6 +76,12 @@ export class CheckboxView extends VanillaView<CheckboxProps> {
         this.root.dataset.checked = String(checked);
         if (disabled) this.root.dataset.disabled = "";
         else delete this.root.dataset.disabled;
+        this.root.setAttribute("role", "checkbox");
+        this.root.setAttribute("aria-checked", String(checked));
+        if (disabled) this.root.setAttribute("aria-disabled", "true");
+        else this.root.removeAttribute("aria-disabled");
+        // A disabled box keeps a tabindex, so it does not drop the focus it holds while work runs.
+        this.root.tabIndex = disabled ? -1 : 0;
     }
 
     private applyConstructionRestProps(props: CheckboxProps): void {
@@ -97,6 +105,13 @@ export class CheckboxView extends VanillaView<CheckboxProps> {
         if (typeof this.props.onClick === "function" || this.props.disabled) return;
         event.preventDefault();
         this.props.onChange(!this.props.checked);
+    };
+
+    /** Space goes through the click path, so `disabled` and a caller `onClick` behave as for the mouse. */
+    private readonly handleKeyDown = (event: KeyboardEvent): void => {
+        if (event.key !== " " || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+        event.preventDefault(); // no page scroll, also while the key repeats
+        if (!event.repeat) this.root.click();
     };
 
     private clearContent(): void {
