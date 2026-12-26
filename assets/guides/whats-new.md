@@ -10,7 +10,13 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ---
 
-## Version 5.0.26 (Upcoming)
+## Version 5.0.27 (Upcoming)
+
+*No changes yet.*
+
+---
+
+## Version 5.0.26
 
 ### New Features
 
@@ -29,6 +35,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Git work with the built-in Git is faster on Windows.** Publishing or releasing to a catalog takes about a fifth less time.
 - **`persephone-test --attach` refuses an app older than 5.0.25** and says so before it changes anything.
 - **A new blank board starts from better files.** It uses the app's toolbar and button styles and has an example backend script that needs no Node install.
+- **Dialogs show a small icon beside the title,** such as a padlock on the password dialog.
 
 ### Bug Fixes
 
@@ -38,7 +45,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **A board page agrees with itself.** After Save As or a rename a board works on the new file only, and what you type in a board's toolbar or in another of its views is no longer lost. Links open in a tab that shows the board, and a disabled or missing board says why.
 - **Boards reach other computers only when allowed.** A board is refused a network path, proxy or content source outside its permissions before anything is contacted, and an installed board asks you before it takes content from a Tor or proxied page.
 - **Tor and proxy stay with what you take out of a page.** Source, DOM, resources and links of a Tor or proxied page no longer load over your direct connection.
-- **A private page ends completely.** Closing or moving an Incognito or Tor page asks before a download is lost, its unsaved downloads are deleted, and its Save dialog adds nothing to Windows' recent files.
+- **A private page ends completely.** Closing an Incognito or Tor page or its window, or moving it to another window, ends its session. It asks before a running download is lost, unsaved downloads are deleted, and its Save dialog adds nothing to Windows' recent files.
 - **Agents no longer read your private dialogs.** Dialogs, menus and notifications of your Incognito and Tor pages show an agent no content.
 - **Browser fixes.** A download link no longer removes the site's actions or denies an open permission request, a crashed page says so and offers Reload, the find bar no longer shows another tab's matches, and pressing Escape no longer lets a page open tabs or pop-ups.
 - **No route, no requests.** A page of a browser profile that does not exist, or opened while the settings file cannot be read, loads nothing; deleting a profile stops its open pages; and a Tor page sends nothing until Tor is connected.
@@ -70,9 +77,8 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **The Grid keeps every CSV column.** A CSV opened directly in the Grid shows and saves all its columns. In Edit Columns, swapping or shifting keys keeps the values, and adding a column works.
 - **A failed download save loses nothing.** The old file and the finished download are both kept, and **Save again…** lets you retry while Persephone is running.
 - **Dialogs work from the keyboard.** A dialog takes focus when it opens, confirmations start on **Cancel** or **No** (unsaved changes on **Save**), Enter on **Cancel** cancels, app shortcuts wait until the dialog closes, and dialogs that had empty titles now show them. Scripts can choose the focused button with `defaultButton` in `app.ui.confirm`, and retry or drop a failed download with `app.downloads.saveAgain` and `discardDownload`.
-- **Focus returns after menus and dialogs,** to where you were typing, and Escape keeps working in a dialog after an action in it fails.
 - **A tab drops onto another window where the windows overlap,** and board and browser-session windows with many tabs show both scroll buttons.
-- **Menus and lists give the keyboard back.** Closing a menu, popup, dropdown or the Menu Bar returns the caret to where you were typing, a second click on the button closes what it opened, one `Escape` closes one thing, innermost first, and the new page list keeps the highlighted row while its items load.
+- **Menus and dialogs give the keyboard back.** Closing a dialog, menu, popup, dropdown or the Menu Bar returns the caret to where you were typing, a second click on the button closes what it opened, one `Escape` closes one thing, innermost first, and the new page list keeps the highlighted row while its items load.
 - **Dropdown, tag and category lists open when you ask:** by click, typing or the arrow keys (dropdowns also by `Enter` or `Space`), no longer by `Tab`.
 - **More works from the keyboard.** `Space` toggles checkboxes, buttons show where the keyboard is, and `Arrow Right` / `Arrow Left` open and close submenus.
 - **Long dialogs scroll** and keep their title and buttons, and **Cancel** works while a rename or new file is running.
@@ -81,10 +87,10 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Dropdowns and popups close when expected.** Tab closes a dropdown list, and a second click on the tab's sessions button, the pipe status or the File Diff revision picker closes its popup.
 - **A typed tag or category is saved with the link,** also when you press **Save** or `Ctrl+Enter` right after typing it.
 - **Explorer shows what is on disk.** A folder that was collapsed while many files changed at once no longer lists deleted items when you open it again.
-- **Small interface fixes.** Tooltips work after you drag a file out of Explorer, list rows keep their icons, and a new notification shows even behind three errors.
+- **Small interface fixes.** Tooltips work after you drag a file out of Explorer, and list rows keep their icons.
 - **Ctrl+wheel zooms SVG and Mermaid previews without zooming the app.**
 - **The window close button's × is easy to see on hover.** It is now white on red in every theme, like Windows' own title bar; it used to be gray and faded into the red.
-- **Moving a tab to another window keeps its latest changes.** Unsaved text or image annotations made just before the move could be missing in the new window.
+- **Moving a tab to another window keeps its latest changes.** Unsaved text typed just before the move could be missing in the new window.
 - **Boards can capture computer audio on Linux under Wayland.** The capture used to fail to start. It still needs at least one Persephone window that is shown, not minimized or hidden in the tray.
 - **A damaged archive no longer closes the window on Linux.** An error inside a WebAssembly program, such as the archive reader or a board's library, ended the whole window. It is now reported like any other error.
 - **An open folder with an unusual `.asar` file no longer freezes the app on Linux.** A file with this ending that is not a real archive stopped Persephone as soon as it appeared in a watched folder.
@@ -158,7 +164,6 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Toolsets and site extensions from catalogs can be released and removed.** The Release dialog takes release notes, a failed update goes back even offline, deleting a folder by hand no longer blocks the catalog, and changing the site extensions folder no longer leaves installs stuck.
 - **A failed board download, install or update leaves nothing half-finished,** and every installed board can be renamed and uninstalled, also after its catalog drops it.
 - **Proxy and Tor pages stay on their route.** A page loads nothing until its route is set. Site action results no longer leave it: a link opens as a tab of the same page, videos and link lists are refused. A Tor page can no longer open services on your own computer (`localhost`).
-- **Private pages end cleanly.** Closing an Incognito or Tor page or its window, or moving it to another window, ends its session and stops its running downloads.
 - **Permission bars keep working.** A bar stays while the page changes its address without loading a new page, and one from a page that is still loading works. Saved site permissions of a profile with capitals, spaces or non-English letters in its name can be listed and revoked again.
 - **Pop-up windows with unsaved changes can be closed.** Closing one asks once, and **Allow** in the blocked-popup bar now also covers blocked pop-up windows.
 - **A page can't get extra automatic downloads by reloading itself,** and the **×** on a failed or cancelled download removes only that row.
@@ -174,13 +179,11 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **A failed tab move keeps the tab.** If another window can't take it, the tab stays or comes back with its text; moving the only tab keeps its window until the new one has it.
 - **Closing a window is safer.** One that is still saving, or finishing a recording, is given time, and closing to the tray while tabs load no longer leaves them unloaded.
 - **The last navigation wins.** Two quick opens in one tab show the later one, and text typed while a file loads is asked about before it is replaced.
-- **Reloading a window ends what its scripts started,** such as running commands.
+- **Reloading a window ends what its scripts and boards started,** such as running commands and watches. A busy board stays busy.
 - **A second launch reads `--profile` in any position.**
 - **A failed update check is tried again,** and a running app checks daily.
 - **File errors are reported.** `app.fs.delete` and `app.fs.mkdir` now fail when they can't do the job, and **Link Script Library** says when it can't use a folder.
 - **More dialog fixes.** The file-already-exists question can be answered with the mouse during a transfer, and `Ctrl+Enter` saves from the title field of Edit Link.
-- **Dialogs show a small icon beside the title,** such as a padlock on the password dialog.
-- **Reloading a window also ends what boards left running.** Commands and watches of a board that is not busy end with the reload (for example after a language change); a busy board stays busy.
 - **Accepting a board's permission change keeps your remembered files and folders.** The dialog says how many.
 - **A search says what it could not read,** and one unreadable file or folder no longer stops it.
 - **The Tor port setting takes effect.** It is written to the `SocksPort` line of `tor/torrc` when Tor starts.
@@ -194,11 +197,10 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **`waitForURL` honors `waitUntil` when the URL already matches,** also with a `#hash`.
 - **Snapshots say what they do with field values.** `snapshot()` shows them, with password fields masked; `values: false` leaves all of them out.
 - **Short clipboard text no longer garbles test reports.** A web-app test run could change test names and statuses when the copied text was very short.
-- **Damaged images open in the Image Viewer** and no longer disturb saving the session when you close the app. Drawing is off while an image can't be read, and its saved marks are kept.
-- **Marks on an image that appears after the page opened land where you draw them.**
+- **Damaged images open in the Image Viewer** and no longer disturb saving the session when you close the app.
 - **Compare mode no longer marks a file as modified when it changes on disk,** keeps the file's line endings, and a locked right side is read-only.
 - **A board on a file keeps its page state after a restart** (`persephone.pageState`).
-- **Letter shortcuts work with non-Latin keyboard layouts,** such as Ukrainian or Greek, in Markdown, image drawing, the browser, file trees and boards.
+- **Letter shortcuts work with non-Latin keyboard layouts,** such as Ukrainian or Greek, in Markdown, the browser, file trees and boards.
 - **Links to headings in Cyrillic and other scripts work** in Markdown; older links still work.
 - **Board text settings no longer lose characters** while you type, and a failed save keeps your text and shows a message.
 - **Failed Browser Profiles actions and path fields in Settings show a message.**
@@ -670,20 +672,11 @@ The move removes note script execution; HTML, Mermaid, and SVG previews; Monaco 
 
 ### New Features
 
-- **Cinema mode:** Expand videos across the browser page, including videos embedded in nested frames;
-  press `Esc` or use the on-screen button to restore the page.
-- **Voice typing translation:** Use `Alt+Shift+V` to ask the Speech to Text provider for English
-  output. The translation shortcut can be changed independently in Settings.
-- **Project TypeScript IntelliSense for boards:** Register a project folder to give Monaco pages
-  completions for project files, declarations, and supported JSON imports. Project pages can also
-  show TypeScript errors from the toolbar.
-- **Board toolbar breadcrumbs:** Bridge 1.49.0 lets boards place path navigation in the page toolbar.
-- **Board bridge 1.48.0:** Boards can open a board folder they are authorized to list with
-  `persephone.openBoard(folder)`. The target still uses the normal trust dialog; boards that use
-  this method should declare `minBridgeVersion: "1.48.0"`.
-- **HTML Preview loads local page resources:** Preview plain HTML files with sibling stylesheets,
-  scripts, and images, safely confined to the file's folder. Use the globe button to open a local or
-  HTTP(S) source in Browser.
+- **Cinema mode:** expand a video across the browser page.
+- **Voice typing translation:** `Alt+Shift+V` types your speech in English.
+- **Project TypeScript IntelliSense for boards:** completions and errors from a registered project folder.
+- **Board toolbar and navigation:** boards can show path breadcrumbs in the page toolbar and open other boards.
+- **HTML Preview loads local page resources:** sibling stylesheets, scripts and images of a plain HTML file.
 
 ---
 
