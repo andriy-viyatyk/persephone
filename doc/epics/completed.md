@@ -1,3 +1,16 @@
+## EPIC-290 — Frames, shadow DOM, locators (ai-vision review)
+
+Completed 2026-12-26. Epic B of the [ai-vision review of 2026-12-26](../reviews/ai-vision-review-2026-12-26.md): B4, B6.1 to B6.6, B6.8 and D3. A snapshot prints the content of every frame below its own line, also nested, and names a frame that
+it cannot read; frame numbers stay the same while a frame lives. Selectors enter open shadow roots, and the step `frame=` addresses content in same-origin, cross-origin, cross-site and nested frames in every member that takes a selector. Points in
+a frame are right with borders, padding, scrolling, scaling, rotation and zoom, for refs too; an overlay over a frame and a lost click in a frame are reported. `select` takes labels, a bare ref is explained at once, `css=` is known, snapshot `root`
+and `waitFor` take every locator form, one URL rule (exact, glob, `/path`, regex) serves `waitForResponse`, `waitForURL` and `route`, and `evaluate` takes top-level `await`. Bridge unchanged, no new messages. Epic, plan review and checks by
+Opus 5.6; plans, code, tests, review and documents by Sonnet 5.6. New and rewritten UI tests run by name; the full suite has not run on this code. [Epic doc](EPIC-290.md).
+
+- [x] US-2661: a snapshot shows the content of every frame.
+- [x] US-2662: selectors enter open shadow roots.
+- [x] US-2663: address content in a frame by selector.
+- [x] US-2664: select by label, one URL pattern, `await` in evaluate.
+
 ## EPIC-289 — A success is a success (ai-vision review)
 
 Completed 2026-12-26. Epic A of the [ai-vision review of 2026-12-26](../reviews/ai-vision-review-2026-12-26.md): B1, B2, B3, B5, B6.9 and M1. An operation on a page, inner tab or board that is not visible has it drawn behind the visible page,

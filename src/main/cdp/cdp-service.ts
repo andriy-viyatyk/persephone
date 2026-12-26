@@ -13,6 +13,7 @@ import {
     type BrowserResponsePattern,
     type BrowserResponseWaitOptions,
     type CdpOwnedFrames,
+    type CdpReadableFrames,
 } from "../../ipc/browser-ipc";
 import { APP_WINDOW_CDP_KEY } from "../../ipc/api-types";
 import { whileAlive } from "../ipc/page-crash";
@@ -259,10 +260,10 @@ export const cdpService = {
             return attachTarget(wc).send(method, params, sessionId);
         });
     },
-    async cdpOwnedFrames(event: Electron.IpcMainInvokeEvent, key: string): Promise<CdpOwnedFrames> {
+    async cdpOwnedFrames(event: Electron.IpcMainInvokeEvent, key: string): Promise<CdpReadableFrames> {
         const target = resolveTarget(key, event.sender);
-        // A board is one local document; its frames are not walked.
-        if (target.kind === "board") return { frames: [] };
+        // A board's frames of another process are not walked.
+        if (target.kind === "board") return { frames: [], access: "parent" };
         const wc = target.webContents;
         if (!wc || wc.isDestroyed()) throw new Error(target.kind === "app" ? "App window is gone" : "WebContents not found or destroyed");
         const ownedFrames = (): Promise<CdpOwnedFrames> => {
@@ -270,6 +271,8 @@ export const cdpService = {
             try { cdp = attachTarget(wc); } catch { throw new Error("Failed to attach CDP debugger"); }
             return cdp.children.ownedFrames();
         };
-        return target.kind === "browser" ? whileAlive(wc, async () => ownedFrames()) : ownedFrames();
+        const owned = await (target.kind === "browser" ? whileAlive(wc, async () => ownedFrames()) : ownedFrames());
+        // A browser page is open to all its frames; the app window reads its own like any document.
+        return { ...owned, access: target.kind === "browser" ? "all" : "parent" };
     },
 };

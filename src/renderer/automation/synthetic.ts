@@ -1,7 +1,9 @@
 import { callOnRef } from "./ref";
 import { pressKey } from "./input";
 import { evaluateWithCandidates } from "./selector-execution";
+import { FRAME_PLACE_SOURCE } from "./frame-geometry";
 import { setNativeInputValue } from "../../shared/automation-page-primitives";
+import { refSelectorSuffix } from "../../shared/locator-grammar";
 import type { CdpSession } from "./CdpSession";
 import type { IAutomationTarget, ISyntheticInputHost } from "./types";
 
@@ -9,18 +11,51 @@ import type { IAutomationTarget, ISyntheticInputHost } from "./types";
 /** Element kind used by the explicitly synthetic legacy fill path. */
 type ElementKind = "input" | "textarea" | "contentEditable" | "unknown";
 
+/** Select the content of the focused field, also of one inside a shadow root. */
+const SELECT_FOCUSED_FIELD = `(() => {
+    let el = document.activeElement;
+    while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+    if (el && el.select) el.select();
+})()`;
+
+/** What the focus step found. `typed`: it has also typed the text already. */
+interface IFocusedField { kind: ElementKind; framed: boolean; typed: boolean }
+
+/**
+ * Page code that focuses `el` and answers `IFocusedField`. A field of a frame that takes its text by insertion is
+ * typed into here, in its own document: the host's insertText goes to the main document, and into a cross-site frame
+ * it crashes the page.
+ */
+function focusFieldSource(text: string, slowly: boolean, rootFrameDepth: number): string {
+    return `el.scrollIntoView({ block: 'center' });
+        el.focus();
+        ${FRAME_PLACE_SOURCE}
+        const kind = el.tagName === 'INPUT' ? 'input' : el.tagName === 'TEXTAREA' ? 'textarea'
+            : el.isContentEditable ? 'contentEditable' : 'unknown';
+        const framed = depth > ${rootFrameDepth};
+        const typed = framed && (${slowly} || kind === 'contentEditable');
+        if (typed) {
+            const owner = el.ownerDocument;
+            if (typeof el.select === 'function') el.select(); else owner.execCommand('selectAll');
+            const text = ${JSON.stringify(text)};
+            if (!text) owner.execCommand('delete');
+            else for (const part of ${slowly ? "text" : "[text]"}) owner.execCommand('insertText', false, part);
+        }
+        return { kind, framed, typed };`;
+}
+
 // ── Public API ──────────────────────────────────────────────────────
 
 /**
  * Resolve and focus an element only for the explicitly requested synthetic fill path.
  */
-async function focusElementBySelector(cdp: CdpSession, selector: string): Promise<ElementKind> {
+async function focusElementBySelector(cdp: CdpSession, selector: string, focusField: string): Promise<IFocusedField> {
     return await evaluateWithCandidates(cdp, selector, `(resolve) => {
         // Legacy synthetic compatibility picks the first selector match, preferring a visible
         // alternative only when that first match is hidden. Trusted operations use strict locators.
         const { all, selected } = selectTargets(resolve, 'first');
         let el = selected[0];
-        if (!el) throw new Error('Element not found: ' + ${JSON.stringify(selector)});
+        if (!el) throw new Error('Element not found: ' + ${JSON.stringify(selector + refSelectorSuffix(selector))});
         // In this explicitly synthetic route only, if the first match is hidden, try a visible alternative.
         if (el.offsetHeight === 0 || getComputedStyle(el).display === 'none') {
             for (const candidate of all) {
@@ -30,27 +65,15 @@ async function focusElementBySelector(cdp: CdpSession, selector: string): Promis
                 }
             }
         }
-        el.scrollIntoView({ block: 'center' });
-        el.focus();
-        if (el.tagName === 'INPUT') return 'input';
-        if (el.tagName === 'TEXTAREA') return 'textarea';
-        if (el.isContentEditable) return 'contentEditable';
-        return 'unknown';
+        ${focusField}
     }`);
 }
 
 /**
- * Focus an element by ref (backendDOMNodeId) and detect its type.
+ * The same for a ref (backendDOMNodeId).
  */
-async function focusElementByRef(cdp: CdpSession, ref: string): Promise<ElementKind> {
-    return await callOnRef(cdp, ref, `function() {
-        this.scrollIntoView({ block: 'center' });
-        this.focus();
-        if (this.tagName === 'INPUT') return 'input';
-        if (this.tagName === 'TEXTAREA') return 'textarea';
-        if (this.isContentEditable) return 'contentEditable';
-        return 'unknown';
-    }`, true) || "unknown";
+async function focusElementByRef(cdp: CdpSession, ref: string, focusField: string): Promise<IFocusedField> {
+    return await callOnRef(cdp, ref, `function() { const el = this; ${focusField} }`, true);
 }
 
 /**
@@ -68,7 +91,7 @@ async function fillInput(cdp: CdpSession, selector: string | undefined, ref: str
     if (selector) {
         await evaluateWithCandidates(cdp, selector, `(resolve) => {
             const el = selectTargets(resolve, 'first').selected[0];
-            if (!el) throw new Error('Element not found: ' + ${JSON.stringify(selector)});
+            if (!el) throw new Error('Element not found: ' + ${JSON.stringify(selector + refSelectorSuffix(selector))});
             (function() { ${fillCode} }).call(el);
         }`);
     } else if (ref) {
@@ -95,10 +118,7 @@ async function fillWithInsertText(
 ): Promise<void> {
     // Select all existing content
     if (elementKind === "textarea") {
-        await cdp.evaluate(`(() => {
-            const el = document.activeElement;
-            if (el && el.select) el.select();
-        })()`);
+        await cdp.evaluate(SELECT_FOCUSED_FIELD);
     } else {
         await cdp.evaluate("document.execCommand('selectAll')");
     }
@@ -123,10 +143,7 @@ async function typeSlowly(
     tabId?: string,
 ): Promise<void> {
     if (elementKind === "input" || elementKind === "textarea") {
-        await cdp.evaluate(`(() => {
-            const el = document.activeElement;
-            if (el && el.select) el.select();
-        })()`);
+        await cdp.evaluate(SELECT_FOCUSED_FIELD);
     } else {
         await cdp.evaluate("document.execCommand('selectAll')");
     }
@@ -184,12 +201,15 @@ export async function typeText(target: IAutomationTarget & ISyntheticInputHost, 
 
     // The selector/ref check above guarantees ref when selector is absent.
     // Detect element type
-    const elementKind = selector
-        ? await focusElementBySelector(cdp, selector)
-        : await focusElementByRef(cdp, ref!);
+    const focusField = focusFieldSource(text, slowly === true, target.automationCapabilities.rootFrameDepth);
+    const { kind: elementKind, framed, typed } = selector
+        ? await focusElementBySelector(cdp, selector, focusField)
+        : await focusElementByRef(cdp, ref!, focusField);
 
     // Fill using the appropriate strategy
-    if (slowly) {
+    if (typed) {
+        // A field of a frame is filled by the focus step.
+    } else if (slowly) {
         await typeSlowly(cdp, target, elementKind, text, tabId);
     } else if (elementKind === "input" || elementKind === "textarea") {
         // Atomic focus + value assignment via native setter (prevents focus interception)
@@ -203,6 +223,8 @@ export async function typeText(target: IAutomationTarget & ISyntheticInputHost, 
 
     // Submit (press Enter) if requested
     if (submit) {
-        await pressKey(cdp, "Enter", { synthetic: options.synthetic, on: ref ? { locator: { ref } } : undefined });
+        // A key without a target follows the focus into frames of the same process only.
+        const on = ref ? { locator: { ref } } : framed ? { locator: { selector: selector! }, nth: 0 } : undefined;
+        await pressKey(cdp, "Enter", { synthetic: options.synthetic, on });
     }
 }

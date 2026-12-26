@@ -1,8 +1,8 @@
 const { ipcRenderer } = require("electron"); // eslint-disable-line @typescript-eslint/no-var-requires
 import { BrowserChannel, type NetworkLogEntry } from "../../ipc/browser-ipc";
-import { parseRef } from "./ref";
 import { resolveElementLocator } from "./locator";
 import { actOn } from "./action-pipeline";
+import { boxInPage } from "./frame-geometry";
 import { AUTOMATION_TIMEOUTS, clampAutomationTimeout, SCREENSHOT_STABLE_WAIT_MS } from "../../shared/automation-timeouts";
 import { errMessage } from "../../shared/utils";
 import { isCoded } from "../../shared/coded-error";
@@ -56,9 +56,6 @@ export async function takeScreenshot(
             params.captureBeyondViewport = true;
         } else if (options.target !== undefined) {
             const locator = resolveElementLocator(options.target);
-            if ("ref" in locator && parseRef(locator.ref).frameIndex !== null) {
-                throw new Error("Element screenshots inside a cross-origin iframe are not supported — pass the iframe element's own ref from the parent document");
-            }
             locating = true;
             await actOn(target, locator, {
                 tabId, nth: options.nth, timeout: options.timeout,
@@ -68,10 +65,13 @@ export async function takeScreenshot(
                 act: async (action) => {
                     // The clip is in document coordinates; on a board, main adds the iframe's rect to a viewport clip.
                     const scroll = options.host === "board" ? undefined : (await cdp.send("Page.getLayoutMetrics")).cssVisualViewport;
+                    const center = action.documentPoint ?? action;
+                    const own = { x: center.x - action.width / 2, y: center.y - action.height / 2, width: action.width, height: action.height };
+                    const box = action.frames ? await boxInPage(action.cdp, action.sessionId, action.frames, own) : own;
                     params.clip = {
-                        x: action.x - action.width / 2 + (scroll?.pageX ?? 0),
-                        y: action.y - action.height / 2 + (scroll?.pageY ?? 0),
-                        width: action.width, height: action.height, scale: 1,
+                        x: box.x + (scroll?.pageX ?? 0),
+                        y: box.y + (scroll?.pageY ?? 0),
+                        width: box.width, height: box.height, scale: 1,
                     };
                 },
             });
@@ -87,7 +87,7 @@ export async function takeScreenshot(
         if (isCoded(error)) throw error;
         const message = errMessage(error, "Screenshot failed.");
         if (options.returnUndefinedIfUnavailable && /Protocol error|Debugger is not attached|WebContents not found|target closed while handling command/i.test(message)) return undefined;
-        if (!locating && options.returnUndefinedIfUnavailable && !/fullPage|Screenshot|screenshot|quality|jpeg|png|cross-origin|mutually exclusive/i.test(message)) return undefined;
+        if (!locating && options.returnUndefinedIfUnavailable && !/fullPage|Screenshot|screenshot|quality|jpeg|png|mutually exclusive/i.test(message)) return undefined;
         throw error;
     }
 }

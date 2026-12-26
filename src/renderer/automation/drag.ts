@@ -3,7 +3,8 @@ import { BrowserChannel } from "../../ipc/browser-ipc";
 import { clearForcedHover } from "./hover-pseudo-state";
 import { inputRouteState } from "./input-route-state";
 import { isStillAt, resolveActionablePoint } from "./locator";
-import { clearForcedHoverForLocator, dispatchMouseEvent, getModifierFlags, validatePoint } from "./pointer-actions";
+import { clearForcedHovers, dispatchMouseEvent, getModifierFlags, validatePoint } from "./pointer-actions";
+import { placeInFrames } from "./frame-geometry";
 import type { ActionablePoint, DragOptions, ElementLocator, MousePosition } from "./locator";
 import type { IAutomationTarget, ISyntheticInputHost } from "./types";
 
@@ -17,7 +18,7 @@ export async function dragElements(
     target: IAutomationTarget, source: ElementLocator, destination: ElementLocator | { by: MousePosition }, options: DragOptions = {},
 ): Promise<void> {
     validateDragOptions(options);
-    await clearForcedHoverForLocator(target, source, options.tabId);
+    await clearForcedHovers(target, options.tabId);
     const resolveFrom = () => resolveActionablePoint(target, source, options);
     let from = await resolveFrom();
     if (isDragOffset(destination)) {
@@ -34,19 +35,23 @@ export async function dragElements(
     if (options.targetPosition) validatePoint(options.targetPosition, "targetPosition", false);
     const resolveTo = async (): Promise<DragPoint> => {
         const anchor = await resolveActionablePoint(target, destination, { ...options, position: undefined });
-        return {
-            ...anchor,
-            x: anchor.x + (options.targetPosition?.x ?? anchor.width / 2) - anchor.width / 2,
-            y: anchor.y + (options.targetPosition?.y ?? anchor.height / 2) - anchor.height / 2,
+        const offset = {
+            x: (options.targetPosition?.x ?? anchor.width / 2) - anchor.width / 2,
+            y: (options.targetPosition?.y ?? anchor.height / 2) - anchor.height / 2,
         };
+        // In a frame the offset is in the pixels of the element's document, which a scaled frame shows at another size.
+        const documentPoint = anchor.documentPoint ?? anchor;
+        const point = await placeInFrames(anchor.cdp, anchor.sessionId, anchor.frames,
+            { x: documentPoint.x + offset.x, y: documentPoint.y + offset.y }, false);
+        return { ...anchor, ...point };
     };
     let to = await resolveTo();
     // Scrolling to the destination can move the source. Two rounds; after that the two cannot be
     // visible together, so the destination is resolved with the button held.
-    if (!await isStillAt(target, from, options)) {
+    if (!await isStillAt(from, options)) {
         from = await resolveFrom();
         to = await resolveTo();
-        if (!await isStillAt(target, from, options)) {
+        if (!await isStillAt(from, options)) {
             assertSameFrame(from, to); // before any input, although the destination is resolved again
             await dispatchDragPoints(target, await resolveFrom(), resolveTo, options);
             return;
@@ -88,8 +93,8 @@ export async function dragCoordinates(
     if (behavior.focusHost !== false) await target.focusWebview(options.tabId);
     const input = target.inputCdp(options.tabId);
     await clearForcedHover(input.cdp, input.sessionId);
-    const from = { ...input.mapPoint(fromPosition, []), cdp: input.cdp, sessionId: input.sessionId };
-    const to = { ...input.mapPoint(toPosition, []), cdp: input.cdp, sessionId: input.sessionId };
+    const from = { x: fromPosition.x, y: fromPosition.y, cdp: input.cdp, sessionId: input.sessionId };
+    const to = { x: toPosition.x, y: toPosition.y, cdp: input.cdp, sessionId: input.sessionId };
     await dispatchDragPoints(target, from, to, options);
 }
 
@@ -118,7 +123,9 @@ function guardNativeDragStart(target: IAutomationTarget): { readonly blocked: bo
 }
 
 function assertSameFrame(from: DragPoint, to: DragPoint): void {
-    if (from.sessionId !== to.sessionId) throw new Error("drag source and target must be in the same frame");
+    if (from.sessionId !== to.sessionId) {
+        throw new Error("drag source and target must be in frames of one process: not into or out of a cross-site frame.");
+    }
 }
 
 /** `destination` as a function is resolved after the press, with the button held. */

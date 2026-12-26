@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>select and evaluate</title>
+<body>
+<select id="color">
+    <option value="r">Red</option>
+    <option value="b">
+        Blue    color
+    </option>
+    <optgroup label="Group">
+        <option value="g" label="Green   light">other text</option>
+    </optgroup>
+    <option value="Red">Crimson</option>
+    <option value="">None</option>
+</select>
+<select id="sizes" multiple>
+    <option value="s">Small</option>
+    <option value="m">Medium</option>
+    <option value="l">Large</option>
+</select>
+<select id="many"></select>
+<select id="password-hint">
+    <option>alpha</option>
+    <option>beta</option>
+</select>
+<script>
+    for (let number = 1; number <= 14; number++) {
+        document.querySelector("#many").add(new Option(`Option ${number}`, `o${number}`));
+    }
+</script>

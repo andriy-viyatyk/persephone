@@ -59,7 +59,7 @@ export type IBrowserLocatorObject = IBrowserLocatorModifiers & (
  * plus name/exact/within/hasText/visible/nth modifiers. Regex names use { regex, flags? } so they
  * remain JSON-safe; exact is limited to role name, label, placeholder, title, alt, and text.
  * Selector nth= selects from the raw ordered union; action option { nth } selects after final visibility filtering. Read options { nth } select from all matches, hidden included.
- * Snapshot-root and wait selector APIs remain selector/ref-only.
+ * Selectors enter open shadow roots, never closed ones; css= names the CSS engine.
  */
 export type IBrowserElementLocator = string | { ref: string } | IBrowserLocatorObject;
 export type IBrowserJsonValue = null | boolean | number | string | IBrowserJsonValue[] | { [key: string]: IBrowserJsonValue };
@@ -369,7 +369,7 @@ export interface IBrowserEditor extends IAutomationMethods, IElementHighlights {
      * @param options.timeout — max wait time in ms (default 10000)
      * @param options.tabId — target tab (default: active tab)
      */
-    waitForSelector(selector: string, options?: { state?: IBrowserWaitState; timeout?: number; tabId?: string }): Promise<void>;
+    waitForSelector(selector: IBrowserElementLocator, options?: { state?: IBrowserWaitState; timeout?: number; tabId?: string }): Promise<void>;
 
     /**
      * Wait for the next or in-progress main-frame navigation using CDP lifecycle events.
@@ -379,7 +379,7 @@ export interface IBrowserEditor extends IAutomationMethods, IElementHighlights {
      */
     waitForNavigation(options?: IBrowserNavigationOptions): Promise<IBrowserNavigationResult>
 
-    /** Wait for exact string or RegExp match on the main-frame URL, including SPA/hash changes. */
+    /** Wait for the main-frame URL, including SPA/hash changes. A string is read as `BrowserUrlPattern` says. */
     waitForURL(pattern: string | RegExp | { regex: string; flags?: string }, options?: IBrowserNavigationOptions): Promise<IBrowserNavigationResult>;
 
     /** Wait for a specified number of milliseconds. */
@@ -406,6 +406,10 @@ export interface IBrowserClipboard {
     writeText(text: string): Promise<void>;
 }
 
+/**
+ * A string is the exact URL or a glob (`*` stops at `/`, `**` crosses it, `\*` is a literal `*`); one that starts with `/`
+ * is compared with the path on any host, with `?query` and `#hash` only when it has them.
+ */
 export type BrowserUrlPattern = string | RegExp | { regex: string; flags?: string };
 export type BrowserRouteAbortReason = "Failed" | "Aborted" | "TimedOut" | "AccessDenied" | "ConnectionClosed" | "ConnectionReset" | "ConnectionRefused" | "ConnectionAborted" | "ConnectionFailed" | "NameNotResolved" | "InternetDisconnected" | "AddressUnreachable" | "BlockedByClient" | "BlockedByResponse";
 export type BrowserRouteAction = "abort" | { abort: BrowserRouteAbortReason } | BrowserRouteResponse;

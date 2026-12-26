@@ -18,6 +18,9 @@ export interface ClickEventRecord {
 export interface LostClickEvidence {
     complete: boolean;
     events: ClickEventRecord[];
+    /** The recorder: the window that carries its mark, and the frame document when it is not the session's own. */
+    key?: string;
+    documentObjectId?: string;
 }
 
 export interface LostClickRecorder {
@@ -34,8 +37,14 @@ export async function waitForTargetFrame(cdp: CdpSession, sessionId?: string): P
     })`, sessionId);
 }
 
-/** Arms a one-shot page-local recorder in the same frame that receives trusted input. */
-export async function armLostClickRecorder(cdp: CdpSession, sessionId?: string): Promise<LostClickRecorder> {
+/** A window keeps the key of the recorder that was armed in it last: silence there means something. */
+const CLICK_WINDOW_MARK = "Symbol.for('persephone.automation.click-window')";
+
+/**
+ * Arms a one-shot page-local recorder in the window of the element that receives trusted input. `documentNodeId`:
+ * the element is in a frame of the same process as the session's own document.
+ */
+export async function armLostClickRecorder(cdp: CdpSession, sessionId?: string, documentNodeId?: number): Promise<LostClickRecorder> {
     const key = `__persephoneLostClick_${Math.random().toString(36).slice(2)}`;
     const source = `(() => {
         const key = Symbol.for(${JSON.stringify(key)});
@@ -43,7 +52,8 @@ export async function armLostClickRecorder(cdp: CdpSession, sessionId?: string):
         const describe = ${DESCRIBE_ELEMENT_SOURCE};
         const identity = ${NODE_IDENTITY_SOURCE};
         const listener = event => {
-            const target = event.target;
+            /* For a window listener the target of an event from a shadow root is the host. */
+            const target = event.composedPath()[0] ?? event.target;
             records.push({ type: event.type, button: event.button, detail: event.detail,
                 description: describe(target), identity: identity(target) });
         };
@@ -51,18 +61,30 @@ export async function armLostClickRecorder(cdp: CdpSession, sessionId?: string):
         for (const type of types) window.addEventListener(type, listener, true);
         const dispose = () => { for (const type of types) window.removeEventListener(type, listener, true); };
         window[key] = { records, dispose };
+        window[${CLICK_WINDOW_MARK}] = ${JSON.stringify(key)};
         return true;
     })()`;
+    let documentObjectId: string | undefined;
+    const release = async (): Promise<void> => {
+        if (documentObjectId) await cdp.send("Runtime.releaseObject", { objectId: documentObjectId }, sessionId).catch((): undefined => undefined);
+    };
     try {
-        await evaluateInFrame(cdp, source, sessionId);
+        if (documentNodeId !== undefined) documentObjectId = (await cdp.send("DOM.resolveNode", { backendNodeId: documentNodeId }, sessionId)).object.objectId;
+        await evaluateInFrame(cdp, source, sessionId, documentObjectId);
     } catch {
+        await release();
         return { readAfterSettle: async () => ({ complete: false, events: [] }), cleanup: async () => undefined };
     }
     let finished = false;
+    let released = false;
     const cleanup = async (): Promise<void> => {
-        if (finished) return;
-        finished = true;
-        await evaluateInFrame(cdp, `(() => { const key = Symbol.for(${JSON.stringify(key)}); const recorder = window[key]; if (recorder) recorder.dispose(); delete window[key]; })()`, sessionId).catch((): undefined => undefined);
+        if (!finished) {
+            finished = true;
+            await evaluateInFrame(cdp, `(() => { const key = Symbol.for(${JSON.stringify(key)}); const recorder = window[key]; if (recorder) recorder.dispose(); delete window[key]; })()`, sessionId, documentObjectId).catch((): undefined => undefined);
+        }
+        if (released) return;
+        released = true;
+        await release();
     };
     return {
         async readAfterSettle(): Promise<LostClickEvidence> {
@@ -74,9 +96,11 @@ export async function armLostClickRecorder(cdp: CdpSession, sessionId?: string):
                     if (!recorder) return null;
                     recorder.dispose(); delete window[key];
                     return recorder.records;
-                })()`, sessionId);
+                })()`, sessionId, documentObjectId);
                 finished = true;
-                return Array.isArray(value) ? { complete: true, events: value as ClickEventRecord[] } : { complete: false, events: [] };
+                return Array.isArray(value)
+                    ? { complete: true, events: value as ClickEventRecord[], key, documentObjectId }
+                    : { complete: false, events: [] };
             } catch {
                 return { complete: false, events: [] };
             }
@@ -85,21 +109,19 @@ export async function armLostClickRecorder(cdp: CdpSession, sessionId?: string):
     };
 }
 
-/** Where the click was sent, in the coordinates of the document that holds the recorder. */
+/** Where the click was sent, in the coordinates of its CDP session. */
 export interface IClickPlace {
     cdp: CdpSession;
     sessionId?: string;
     x: number;
     y: number;
-    /** The element is in a child frame of that document, which the recorder cannot see. */
-    inChildFrame: boolean;
 }
 
 export async function assertClickWasDispatched(evidence: LostClickEvidence, place: IClickPlace): Promise<void> {
     const hasClick = evidence.events.some(event => event.type === "click");
     if (!evidence.complete || hasClick) return;
     if (!evidence.events.length) {
-        if (await silenceMeansNoClick(place)) {
+        if (await silenceMeansNoClick(place, evidence)) {
             throw codedError("click-not-dispatched", "The page received no pointer event for this click, so nothing was clicked. "
                 + "Retry the click, or pass { checkClick: false } to skip this check.");
         }
@@ -118,10 +140,10 @@ export async function assertClickWasDispatched(evidence: LostClickEvidence, plac
 }
 
 /** What is under the point when the recorder saw nothing at all. False: the silence proves nothing. */
-const SILENT_TARGET = `function() {
+const SILENT_TARGET = `function(key) {
     let element = this.nodeType === 1 ? this : this.parentElement;
-    // A child frame of the same process: its events stay in its own window.
-    if (window.frameElement) return true;
+    // Another window than the recorder's (a child frame of it, or a document around it): its events stay there.
+    if ((this.nodeType === 9 ? this : this.ownerDocument).defaultView?.[${CLICK_WINDOW_MARK}] !== key) return true;
     if (element && /^(IFRAME|FRAME|OBJECT|EMBED|WEBVIEW|FENCEDFRAME)$/.test(element.nodeName)) return true;
     // A disabled control gets no mouse events.
     for (; element; element = element.parentElement || element.getRootNode().host) {
@@ -131,11 +153,14 @@ const SILENT_TARGET = `function() {
 }`;
 
 /** A false error is as bad as a false success: every way in which a delivered click stays unseen answers false. */
-async function silenceMeansNoClick({ cdp, sessionId, x, y, inChildFrame }: IClickPlace): Promise<boolean> {
-    if (inChildFrame) return false;
+async function silenceMeansNoClick(
+    { cdp, sessionId, x, y }: IClickPlace, { key, documentObjectId }: LostClickEvidence,
+): Promise<boolean> {
     try {
         // The page stops events at the window before the recorder, which is added after its listeners.
-        const root = await cdp.send("Runtime.evaluate", { expression: "window", returnByValue: false }, sessionId);
+        const root = documentObjectId
+            ? await cdp.send("Runtime.callFunctionOn", { objectId: documentObjectId, functionDeclaration: "function() { return window; }" }, sessionId)
+            : await cdp.send("Runtime.evaluate", { expression: "window", returnByValue: false }, sessionId);
         const { listeners } = await cdp.send("DOMDebugger.getEventListeners", { objectId: root.result.objectId }, sessionId);
         const stops = (listeners as Array<{ type: string; useCapture: boolean }>)
             .some(listener => listener.useCapture && /^(pointerdown|mousedown|mouseup|click)$/.test(listener.type));
@@ -147,15 +172,20 @@ async function silenceMeansNoClick({ cdp, sessionId, x, y, inChildFrame }: IClic
             { x: Math.round(x + scrollX), y: Math.round(y + scrollY) }, sessionId);
         const { object } = await cdp.send("DOM.resolveNode", { backendNodeId }, sessionId);
         const result = await cdp.send("Runtime.callFunctionOn",
-            { objectId: object.objectId, functionDeclaration: SILENT_TARGET, returnByValue: true }, sessionId);
+            { objectId: object.objectId, functionDeclaration: SILENT_TARGET, arguments: [{ value: key }], returnByValue: true }, sessionId);
         return result.result?.value === false;
     } catch {
         return false;
     }
 }
 
-async function evaluateInFrame(cdp: CdpSession, expression: string, sessionId?: string): Promise<unknown> {
-    const result = await cdp.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, sessionId);
+/** Evaluate in the session's own document, or in the window of the frame document `documentObjectId`. */
+async function evaluateInFrame(cdp: CdpSession, expression: string, sessionId?: string, documentObjectId?: string): Promise<unknown> {
+    const result = documentObjectId
+        ? await cdp.send("Runtime.callFunctionOn", {
+            objectId: documentObjectId, functionDeclaration: `function() { return (${expression}); }`, returnByValue: true, awaitPromise: true,
+        }, sessionId)
+        : await cdp.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, sessionId);
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text || "Page evaluation failed.");
     return result.result?.value;
 }

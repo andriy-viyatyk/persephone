@@ -16,8 +16,10 @@ export interface ITabOption { tabId?: string }
 export interface IWaitOptions extends ITabOption { timeout?: number }
 /** Exactly one of selector, text, textGone, time. */
 export interface IWaitForOptions extends IWaitOptions {
-    selector?: string;
+    /** Any locator. A ref whose element is gone counts as detached. */
+    selector?: IBrowserElementLocator;
     state?: IBrowserWaitState;
+    /** `text` and `textGone` also read open shadow roots. */
     text?: string;
     textGone?: string;
     time?: number;
@@ -31,7 +33,7 @@ export interface IAutomationMethods {
      * Get an accessibility snapshot of the page as a YAML-like tree.
      * Format matches Playwright MCP's browser_snapshot output. It may begin with
      * `# <overlay>` when a modal covers the page. Pass a returned ref explicitly as
-     * `{ ref: "e52" }`; plain strings accept CSS, text=, role=, label=, placeholder=, testid=, title= or alt=.
+     * `{ ref: "e52" }`; plain strings accept CSS (also css=), text=, role=, label=, placeholder=, testid=, title= or alt=.
      * `values: false` leaves field values out; recognized password fields are always masked.
      *
      * @example
@@ -42,7 +44,7 @@ export interface IAutomationMethods {
      * await browser.snapshot({ interactive: true });
      * await browser.snapshot({ root: { ref: "e40" }, maxChars: 8000 });
      */
-    snapshot(options?: ITabOption & { root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number; values?: boolean }): Promise<string>;
+    snapshot(options?: ITabOption & { root?: IBrowserElementLocator; interactive?: boolean; maxNodes?: number; maxChars?: number; values?: boolean }): Promise<string>;
     /** Focus a visible element without dispatching pointer input. */
     focus(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void>;
     /** Trusted click at viewport CSS pixels from the top-left. */
@@ -77,7 +79,8 @@ export interface IAutomationMethods {
     waitForFunction(fn: string | IBrowserEvaluateFunction, options?: IBrowserWaitForFunctionOptions): Promise<IBrowserJsonValue>;
     /**
      * Run JavaScript in the page and return the result.
-     * Supports async expressions (awaited automatically).
+     * Supports async expressions (awaited automatically). A code string may use `await` at top level:
+     * it then runs as in the DevTools console (end with the value, no `return`).
      */
     evaluate(expression: string | IBrowserEvaluateFunction, options?: IBrowserEvaluateOptions): Promise<unknown>;
     /** Click by CSS, text=, role=, label=, placeholder=, testid=, title=, alt= locator or ref using trusted mouse input by default. */
@@ -90,7 +93,7 @@ export interface IAutomationMethods {
      * Throws if not found.
      */
     type(locator: IBrowserElementLocator, text: string, options?: IBrowserTypeOptions): Promise<void>;
-    /** Select an option in a <select> element by value. Throws if not found. */
+    /** Select options of a <select> element: each string is an option's value, else its label. Throws if not found. */
     select(locator: IBrowserElementLocator, values: string | string[], options?: IBrowserSelectOptions): Promise<void>;
     /** Check a checkbox or radio button. Throws if not found. */
     check(locator: IBrowserElementLocator, options?: IBrowserCheckOptions): Promise<void>;
@@ -98,7 +101,7 @@ export interface IAutomationMethods {
     uncheck(locator: IBrowserElementLocator, options?: IBrowserCheckOptions): Promise<void>;
     /** Clear the value of an input/textarea. Throws if not found. */
     clear(locator: IBrowserElementLocator, options?: IBrowserTypeOptions): Promise<void>;
-    /** Drag between actionable elements in the same frame. */
+    /** Drag between actionable elements. Not into or out of a cross-site frame. */
     drag(source: IBrowserElementLocator, destination: IBrowserDragDestination, options?: IBrowserDragOptions): Promise<void>;
     /** Fill named locator actions in order, stopping at the first failing field. */
     fillForm(fields: IBrowserFormField[]): Promise<void>;
@@ -108,7 +111,7 @@ export interface IAutomationMethods {
     screenshot(options?: IBrowserScreenshotOptions): Promise<IBrowserScreenshot | undefined>;
     /** Get request history. Response bodies require includeBodies and may contain secrets. */
     networkRequests(options?: IBrowserNetworkRequestsOptions): Promise<IBrowserNetworkRequest[]>;
-    /** Arm before the triggering action; strings match exactly, RegExp supports query matching. Resolves on the final response's headers; with `includeBody`, once its body finishes loading. */
+    /** Arm before the triggering action. A string is the exact URL or a glob (`*` stops at `/`, `**` crosses it); one that starts with `/` is compared with the path on any host. Resolves on the final response's headers; with `includeBody`, once its body finishes loading. */
     waitForResponse(urlOrRegex: string | RegExp | { regex: string; flags?: string }, options?: IBrowserResponseWaitOptions): Promise<IBrowserResponse>;
     /** Read recent copied console records, optionally filtered by epoch-millisecond receipt time and level. */
     consoleMessages(options?: ITabOption & { since?: number; level?: IBrowserConsoleLevel }): Promise<IBrowserConsoleMessage[]>;

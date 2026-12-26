@@ -1,31 +1,17 @@
 /** Accessibility snapshots for browser automation. */
-import type { CdpOwnedFrames } from "../../ipc/browser-ipc";
+import type { IBrowserElementLocator } from "../api/types/browser-editor";
 import type { CdpSession } from "./CdpSession";
-import { getRefSessionId, parseRef, setFrameSessions } from "./ref";
+import { FrameDocuments, isFrameRole, mayHoldDocument, type AXNode, type FrameRefusal } from "./frame-documents";
+import { resolveElementLocator } from "./locator";
+import { refSelectorSuffix } from "../../shared/locator-grammar";
+import { dropGoneFrames, frameNumber, getRefSessionId, parseRef } from "./ref";
+import { looksLikeSecretField } from "./secret-field";
 import { evaluateCandidateObject } from "./selector-execution";
 import { FRAME_ANSWER_LIMIT_MS } from "../../shared/automation-timeouts";
-
-interface AXNode {
-    nodeId: string;
-    backendDOMNodeId?: number;
-    parentId?: string;
-    childIds?: string[];
-    ignored?: boolean;
-    role?: { value: string };
-    name?: { value: string };
-    /** A control's current value (an input's text, a slider's number) — a top-level AXNode
-     *  field, not one of `properties`. */
-    value?: { value?: unknown };
-    properties?: Array<{ name: string; value: { value: unknown } }>;
-}
-
-interface TargetInfo {
-    targetId: string;
-    parentId?: string;
-}
+import { withTimeout } from "../core/utils/utils";
 
 export interface SnapshotOptions {
-    root?: string | { ref: string };
+    root?: IBrowserElementLocator;
     interactive?: boolean;
     maxNodes?: number;
     maxChars?: number;
@@ -41,6 +27,41 @@ interface RenderedLine {
     depth: number;
     rootable: boolean;
     ref?: string;
+}
+
+/** One document of the snapshot: the tree of a session, or of a frame in the process of that session. */
+interface SnapshotDocument {
+    sessionId?: string;
+    /** Same-process frame: the backend id of its document node. */
+    documentNodeId?: number;
+    nodes: AXNode[];
+    /** The frames of this document, by the AX node of their element. */
+    frames: Map<AXNode, FrameContent>;
+}
+
+type FrameContent = { document: SnapshotDocument; loading: boolean } | { notShown: string };
+
+/** What the reads of one snapshot share. */
+interface SnapshotReads {
+    cdp: CdpSession;
+    frames: FrameDocuments;
+    host: "browser" | "app" | "board";
+    hideValues: boolean;
+    /** The strings of every tree that no printed name may repeat. */
+    secrets: Set<string>;
+}
+
+interface RenderView {
+    registrationKey: string;
+    interactive: boolean;
+    hideValues: boolean;
+    pointers: Map<string | undefined, Set<number>>;
+}
+
+/** Which narrowing the caller already uses, so a hint suggests only the others. */
+interface SnapshotScope {
+    rooted: boolean;
+    interactive: boolean;
 }
 
 const DEFAULT_MAX_CHARS = 18_000;
@@ -65,15 +86,19 @@ const PASSWORD_CANDIDATE_ROLES = new Set(["textbox", "searchbox", "combobox"]);
 /** Shorter values are not scrubbed from names: they are too often part of ordinary text. */
 const MIN_SCRUBBED_CHARS = 3;
 const MASK = "•••";
+// Why a frame line has no content. No URL or title of a page goes into these.
+const FRAME_TOO_SLOW = `the frame did not answer within ${FRAME_ANSWER_LIMIT_MS / 1000} s`;
+const FRAME_FAILED = "the frame failed to load";
+const FRAME_LOADING = "the frame is still loading";
+const FRAME_PDF = "PDF viewer";
+const FRAME_NOT_READ = "the frame could not be read";
 // Most often a ref from an older snapshot: apps re-render containers (Gmail swaps the compose
 // dialog node when its title changes), so say that first.
 const SNAPSHOT_ROOT_HAS_NO_AX_NODE = "snapshot root is not in the current accessibility tree — the element was probably re-rendered; take a new snapshot() and use its fresh ref (or pass a selector for a semantic element)";
 
-/** Build an accessibility snapshot and refresh the frame-ref map for this host. */
+/** Build an accessibility snapshot of the host and of its frames, and number the frame sessions for refs. */
 export async function buildSnapshot(cdp: CdpSession, options: SnapshotOptions = {}): Promise<string> {
     if (options.values !== undefined && typeof options.values !== "boolean") throw new Error("snapshot values must be true or false.");
-    const hideValues = options.values === false;
-    const host = options.host ?? "browser";
     const requestedMaxChars = options.maxChars;
     const maxChars = Number.isFinite(requestedMaxChars)
         ? Math.max(1, Math.floor(requestedMaxChars as number))
@@ -83,106 +108,49 @@ export async function buildSnapshot(cdp: CdpSession, options: SnapshotOptions = 
     let rootFramePrefix = "";
 
     if (options.root !== undefined) {
-        if (typeof options.root === "object") {
-            const parsed = parseRef(options.root.ref);
+        const root = resolveElementLocator(options.root);
+        if ("ref" in root) {
+            const parsed = parseRef(root.ref);
             rootBackendNodeId = parsed.backendNodeId;
             rootFramePrefix = parsed.frameIndex === null ? "" : `f${parsed.frameIndex}-`;
-            rootSessionId = getRefSessionId(cdp, options.root.ref);
+            rootSessionId = getRefSessionId(cdp, root.ref);
         } else {
-            rootBackendNodeId = await resolveSelectorRoot(cdp, options.root);
+            ({ backendNodeId: rootBackendNodeId, sessionId: rootSessionId } = await resolveSelectorRoot(cdp, root.selector));
+            if (rootSessionId) rootFramePrefix = `f${frameNumber(cdp.registrationKey, rootSessionId)}-`;
         }
     }
 
-    const mainTree = await cdp.send("Accessibility.getFullAXTree", {}, rootSessionId);
-    const mainNodes = (mainTree.nodes || []) as AXNode[];
-    const mainRoot = rootBackendNodeId === undefined
-        ? mainNodes[0]
-        : mainNodes.find(node => node.backendDOMNodeId === rootBackendNodeId);
-    if (rootBackendNodeId !== undefined && !mainRoot) throw new Error(SNAPSHOT_ROOT_HAS_NO_AX_NODE);
+    const reads: SnapshotReads = {
+        cdp, frames: new FrameDocuments(cdp), host: options.host ?? "browser",
+        hideValues: options.values === false, secrets: new Set(),
+    };
+    const tree = await cdp.send("Accessibility.getFullAXTree", {}, rootSessionId);
+    const sessionDocument: SnapshotDocument = { sessionId: rootSessionId, nodes: (tree.nodes || []) as AXNode[], frames: new Map() };
+    const start = rootBackendNodeId === undefined
+        ? sessionDocument.nodes[0] && { document: sessionDocument, node: sessionDocument.nodes[0] }
+        : await findRoot(reads, sessionDocument, rootBackendNodeId);
+    if (rootBackendNodeId !== undefined && !start) throw new Error(SNAPSHOT_ROOT_HAS_NO_AX_NODE);
 
-    const sessionMap = new Map<number, string>();
-    const targetTrees = new Map<string, { target: TargetInfo; sessionId: string; nodes: AXNode[] }>();
-    let ownTargetId: string | undefined;
-    if (host !== "board" && rootSessionId === undefined && mainRoot) {
-        const { rootTargetId, frames } = await cdp.ownedFrames().catch((): CdpOwnedFrames => ({ frames: [] }));
-        ownTargetId = rootTargetId;
-        for (const frame of frames) {
-            const nodes = await getIframeAXTree(cdp, frame.sessionId);
-            if (nodes) targetTrees.set(frame.targetId, { target: frame, sessionId: frame.sessionId, nodes });
-        }
-
-        const childByParentAndOwner = new Map<string, Map<number, string>>();
-        for (const [targetId, tree] of targetTrees) {
-            const parentSessionId = tree.target.parentId === ownTargetId
-                ? undefined
-                : tree.target.parentId ? targetTrees.get(tree.target.parentId)?.sessionId : undefined;
-            if (tree.target.parentId !== ownTargetId && !parentSessionId) continue;
-            try {
-                const frameTree = await cdp.send("Page.getFrameTree", {}, tree.sessionId);
-                const childFrameId = frameTree.frameTree?.frame?.id;
-                if (!childFrameId) continue;
-                // DOM.getDocument must run first to initialize the parent's DOM domain.
-                await cdp.send("DOM.getDocument", { depth: 0 }, parentSessionId);
-                const owner = await cdp.send("DOM.getFrameOwner", { frameId: childFrameId }, parentSessionId);
-                if (owner.backendNodeId) {
-                    const parentKey = tree.target.parentId || ownTargetId || "";
-                    const owners = childByParentAndOwner.get(parentKey) ?? new Map<number, string>();
-                    owners.set(owner.backendNodeId, targetId);
-                    childByParentAndOwner.set(parentKey, owners);
-                }
-            } catch {
-                // A detached or unsupported frame is omitted; other owned frames remain usable.
-            }
-        }
-        let frameIndex = 0;
-        const buildLines = async (
-            nodes: AXNode[], prefix: string, parentKey: string, sessionId?: string, root: AXNode | undefined = nodes[0],
-        ): Promise<RenderedLine[]> => {
-            if (!root) return [];
-            const treeLines: RenderedLine[] = [];
-            const pointerIds = await getPointerBackendNodeIds(cdp, nodes, sessionId);
-            await protectValues(cdp, nodes, sessionId, hideValues);
-            collectLines(root, nodes, prefix, 0, options.interactive === true, pointerIds, treeLines, hideValues);
-            const owners = childByParentAndOwner.get(parentKey);
-            if (!owners) return treeLines;
-            for (let lineIndex = 0; lineIndex < treeLines.length; lineIndex++) {
-                const line = treeLines[lineIndex];
-                if (line.node.role?.value !== "Iframe" || !line.node.backendDOMNodeId) continue;
-                const childTargetId = owners.get(line.node.backendDOMNodeId);
-                const child = childTargetId ? targetTrees.get(childTargetId) : undefined;
-                if (!child || !childTargetId) continue;
-                frameIndex++;
-                sessionMap.set(frameIndex, child.sessionId);
-                const childLines = await buildLines(child.nodes, `f${frameIndex}-`, childTargetId, child.sessionId);
-                treeLines.splice(lineIndex + 1, 0, ...childLines.map(childLine => ({
-                    ...childLine,
-                    depth: childLine.depth + line.depth + 1,
-                })));
-                lineIndex += childLines.length;
-            }
-            return treeLines;
-        };
-        // A scoped snapshot starts at the resolved root, not the document root.
-        const lines = await buildLines(mainNodes, "", ownTargetId || "", undefined, mainRoot);
-        setFrameSessions(cdp.registrationKey, sessionMap);
-        const prefixText = options.prefix ? `${options.prefix}\n` : "";
-        return fitSnapshot(lines, prefixText, maxChars, options.maxNodes);
-    }
-    // A snapshot rooted inside a frame skips frame discovery, and its refs keep the frame index of
-    // the snapshot that minted the root — so the existing map stays authoritative. Replacing it
-    // with the empty map would break every f<N>- ref, the root's own frame included.
-    if (rootSessionId === undefined) setFrameSessions(cdp.registrationKey, sessionMap);
-
-    const pointerIds = await getPointerBackendNodeIds(cdp, mainNodes, rootSessionId);
-    const mainPrefix = rootFramePrefix;
     const lines: RenderedLine[] = [];
-    if (mainRoot) {
-        await protectValues(cdp, mainNodes, rootSessionId, hideValues);
-        collectLines(mainRoot, mainNodes, mainPrefix, 0, options.interactive === true, pointerIds, lines, hideValues);
+    if (start) {
+        const { document, node } = start;
+        await rememberSecrets(reads, document.nodes, document.sessionId);
+        await readFrames(reads, document, [node, ...descendants(node, new Map(document.nodes.map(item => [item.nodeId, item])))]);
+        const documents = withFrameDocuments(document);
+        const pointers = await findPointerNodes(cdp, documents, document.sessionId);
+        // After every read: a name may repeat a value of another frame.
+        scrubNames(documents, reads.secrets);
+        const view: RenderView = {
+            registrationKey: cdp.registrationKey, interactive: options.interactive === true,
+            hideValues: reads.hideValues, pointers,
+        };
+        lines.push(...renderDocument(view, document, node, rootFramePrefix, 0));
     }
+    if (options.root === undefined) dropGoneFrames(cdp.registrationKey, reads.frames.liveSessions());
 
     const prefixText = options.prefix ? `${options.prefix}\n` : "";
-    return fitSnapshot(lines, prefixText, maxChars, options.maxNodes);
+    const scope = { rooted: options.root !== undefined, interactive: options.interactive === true };
+    return fitSnapshot(lines, prefixText, maxChars, scope, options.maxNodes);
 }
 
 /** Format one AX tree without composite iframe discovery or a result budget. */
@@ -194,61 +162,174 @@ export function formatAccessibilityTree(nodes: AXNode[], framePrefix = ""): stri
     return lines.map(line => line.text).join("\n");
 }
 
-async function resolveSelectorRoot(cdp: CdpSession, selector: string): Promise<number> {
-    await cdp.send("DOM.getDocument", { depth: 0 });
-    const objectId = await evaluateCandidateObject(cdp, selector, `(resolve) => {
-        const { selected } = selectTargets(resolve, 'read', { ambiguous: count => 'snapshot root selector matched ' + count + ' elements: ' + ${JSON.stringify(selector)} });
-        if (selected.length === 0) throw new Error('snapshot root selector matched no elements: ' + ${JSON.stringify(selector)});
-        return selected[0];
-    }`);
-    try {
-        const { node } = await cdp.send("DOM.describeNode", { objectId });
-        if (!node.backendNodeId) throw new Error(`Could not resolve snapshot root selector: ${selector}`);
-        return node.backendNodeId;
-    } finally {
-        await cdp.send("Runtime.releaseObject", { objectId }).catch((): undefined => undefined);
+/** The node with that backend id and its document: the given one, or a same-process frame below it. */
+async function findRoot(
+    reads: SnapshotReads, document: SnapshotDocument, backendNodeId: number,
+): Promise<{ document: SnapshotDocument; node: AXNode } | undefined> {
+    const node = document.nodes.find(item => item.backendDOMNodeId === backendNodeId);
+    if (node) return { document, node };
+    for (const owner of document.nodes.filter(mayHoldDocument)) {
+        const inner = await withTimeout(sameProcessDocument(reads, document, owner.backendDOMNodeId), FRAME_ANSWER_LIMIT_MS, undefined);
+        const found = inner && await findRoot(reads, inner, backendNodeId);
+        if (found) return found;
     }
+    return undefined;
 }
 
-/** A blocked frame (every board frame while a board dialog awaits its answer) must not hang the whole host
- *  snapshot that shows the dialog: it is left out. */
-async function getIframeAXTree(cdp: CdpSession, sessionId: string): Promise<AXNode[] | null> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), FRAME_ANSWER_LIMIT_MS);
-    });
-    try {
-        const tree = cdp.send("Accessibility.getFullAXTree", {}, sessionId)
-            .then(result => (result.nodes || []) as AXNode[], (): null => null);
-        return await Promise.race([tree, timeout]);
-    } finally {
-        clearTimeout(timer);
-    }
+/** A backend id is unique in its process only, so the search stays in the session of the root ref. */
+async function sameProcessDocument(reads: SnapshotReads, parent: SnapshotDocument, ownerNodeId: number): Promise<SnapshotDocument | undefined> {
+    const location = await reads.frames.locate(ownerNodeId, parent.sessionId);
+    if (!location || "refused" in location || location.sessionId !== parent.sessionId) return undefined;
+    return {
+        sessionId: location.sessionId, documentNodeId: location.documentNodeId,
+        nodes: await reads.frames.tree(location), frames: new Map(),
+    };
+}
+
+/** Read the frames at `candidates`, and theirs. Siblings are read together, so one limit covers a level. */
+async function readFrames(reads: SnapshotReads, parent: SnapshotDocument, candidates: AXNode[]): Promise<void> {
+    await Promise.all(candidates.filter(mayHoldDocument).map(async (owner) => {
+        const content = await readFrame(reads, parent, owner);
+        if (!content) return;
+        parent.frames.set(owner, content);
+        if ("document" in content) await readFrames(reads, content.document, content.document.nodes);
+    }));
 }
 
 /**
- * Backend ids of the AX tree's nodes whose computed `cursor` is `pointer`. Two batch calls, never
- * one per node: `cursor` is inherited, so a large app has thousands of matching elements. The
- * outermost-only rule is applied by `collectLines` over the AX ancestry.
+ * One frame under its limit, or null when the element is no frame. A tree is answered only when its password
+ * fields are masked: after the limit it is dropped.
+ */
+async function readFrame(
+    reads: SnapshotReads, parent: SnapshotDocument, owner: AXNode & { backendDOMNodeId: number },
+): Promise<FrameContent | null> {
+    // An empty container is a frame only when it is found to be one.
+    let isFrame = isFrameRole(owner);
+    const unread = (reason: string): FrameContent | null => (isFrame ? { notShown: reason } : null);
+    const read = async (): Promise<{ content: FrameContent | null; secrets?: Set<string> }> => {
+        const location = await reads.frames.locate(owner.backendDOMNodeId, parent.sessionId);
+        if (!location) return { content: null };
+        isFrame = true;
+        if ("refused" in location) return { content: { notShown: refusalText(location.refused, reads.host) } };
+        const info = await reads.frames.info(location);
+        if (info?.unreachableUrl) return { content: { notShown: FRAME_FAILED } };
+        if (info?.mimeType === "application/pdf") return { content: { notShown: FRAME_PDF } };
+        const nodes = await reads.frames.tree(location);
+        const secrets = await maskPasswords(reads, nodes, location.sessionId);
+        const { sessionId, documentNodeId } = location;
+        return { content: { document: { sessionId, documentNodeId, nodes, frames: new Map() }, loading: info?.url === "" }, secrets };
+    };
+    const result = await withTimeout<Awaited<ReturnType<typeof read>> | undefined>(
+        read().catch(() => ({ content: unread(FRAME_NOT_READ) })), FRAME_ANSWER_LIMIT_MS, undefined);
+    if (!result) return unread(FRAME_TOO_SLOW);
+    for (const secret of result.secrets ?? []) reads.secrets.add(secret);
+    return result.content;
+}
+
+function refusalText(refused: FrameRefusal, host: "browser" | "app" | "board"): string {
+    if (refused !== "origin" || host === "browser") return FRAME_NOT_READ;
+    return host === "board" ? "cross-origin frame" : "a separate page; for a browser tab use pages[i].editor.snapshot()";
+}
+
+function withFrameDocuments(document: SnapshotDocument): SnapshotDocument[] {
+    return [document, ...[...document.frames.values()].flatMap(content => "document" in content ? withFrameDocuments(content.document) : [])];
+}
+
+/** A frame's lines go below its frame line, at its depth; a frame that was not read says why on that line. */
+function renderDocument(view: RenderView, document: SnapshotDocument, start: AXNode, prefix: string, depth: number): RenderedLine[] {
+    const lines: RenderedLine[] = [];
+    collectLines(start, document.nodes, prefix, depth, view.interactive, view.pointers.get(document.sessionId) ?? new Set(),
+        lines, view.hideValues, document.frames);
+    for (let index = 0; index < lines.length; index++) {
+        const line = lines[index];
+        const content = document.frames.get(line.node);
+        if (!content) continue;
+        let reason = "notShown" in content ? content.notShown : undefined;
+        let inner: RenderedLine[] = [];
+        if ("document" in content) {
+            const child = content.document;
+            // The prefix of a ref names a session: a frame of the parent's session keeps the parent's prefix.
+            const childPrefix = child.sessionId && child.sessionId !== document.sessionId
+                ? `f${frameNumber(view.registrationKey, child.sessionId)}-`
+                : prefix;
+            if (child.nodes[0]) inner = renderDocument(view, child, child.nodes[0], childPrefix, line.depth + 1);
+            if (!inner.length && content.loading) reason = FRAME_LOADING;
+        }
+        if (reason) line.text += ` [content not shown: ${reason}]`;
+        lines.splice(index + 1, 0, ...inner);
+        index += inner.length;
+    }
+    return lines;
+}
+
+async function resolveSelectorRoot(cdp: CdpSession, selector: string): Promise<{ backendNodeId: number; sessionId?: string }> {
+    await cdp.send("DOM.getDocument", { depth: 0 });
+    const { objectId, sessionId } = await evaluateCandidateObject(cdp, selector, `(resolve) => {
+        const { selected } = selectTargets(resolve, 'read', { ambiguous: count => 'snapshot root selector matched ' + count + ' elements: ' + ${JSON.stringify(selector)} });
+        if (selected.length === 0) throw new Error('snapshot root selector matched no elements: ' + ${JSON.stringify(selector)} + ${JSON.stringify(refSelectorSuffix(selector))});
+        return selected[0];
+    }`);
+    try {
+        const { node } = await cdp.send("DOM.describeNode", { objectId }, sessionId);
+        if (!node.backendNodeId) throw new Error(`Could not resolve snapshot root selector: ${selector}`);
+        return { backendNodeId: node.backendNodeId, sessionId };
+    } finally {
+        await cdp.send("Runtime.releaseObject", { objectId }, sessionId).catch((): undefined => undefined);
+    }
+}
+
+/** The pointer nodes of each session. One query per session: a second `DOM.getDocument` drops the node ids of the first. */
+async function findPointerNodes(
+    cdp: CdpSession, documents: SnapshotDocument[], startSessionId: string | undefined,
+): Promise<Map<string | undefined, Set<number>>> {
+    const sessions = new Map<string | undefined, SnapshotDocument[]>();
+    for (const document of documents) {
+        const group = sessions.get(document.sessionId);
+        if (group) group.push(document);
+        else sessions.set(document.sessionId, [document]);
+    }
+    const result = new Map<string | undefined, Set<number>>();
+    await Promise.all([...sessions].map(async ([sessionId, group]) => {
+        const query = getPointerBackendNodeIds(cdp, sessionId, group);
+        // A frame that stopped answering after its tree was read costs its markers only.
+        result.set(sessionId, sessionId === startSessionId ? await query : await withTimeout(query, FRAME_ANSWER_LIMIT_MS, new Set<number>()));
+    }));
+    return result;
+}
+
+/**
+ * Backend ids of the AX trees' nodes whose computed `cursor` is `pointer`. One batch query per
+ * document, never one per node: `cursor` is inherited, so a large app has thousands of matching
+ * elements. The outermost-only rule is applied by `collectLines` over the AX ancestry.
  */
 async function getPointerBackendNodeIds(
     cdp: CdpSession,
-    nodes: AXNode[],
-    sessionId?: string,
+    sessionId: string | undefined,
+    documents: SnapshotDocument[],
 ): Promise<Set<number>> {
     const result = new Set<number>();
-    const backendIds = nodes
+    const backendIds = documents.flatMap(document => document.nodes)
         .map(node => node.backendDOMNodeId)
         .filter((id): id is number => id !== undefined);
     if (!backendIds.length) return result;
     try {
         const { root: documentRoot } = await cdp.send("DOM.getDocument", { depth: 0 }, sessionId);
         await cdp.send("CSS.enable", {}, sessionId);
-        const { nodeIds } = await cdp.send("DOM.getNodesForSubtreeByStyle", {
-            nodeId: documentRoot.nodeId,
-            computedStyles: [{ name: "cursor", value: "pointer" }],
-        }, sessionId);
-        const pointerNodeIds = new Set<number>(nodeIds || []);
+        // The query does not enter frames: a same-process frame is asked on its own document node.
+        const frameDocumentIds = documents.flatMap(document => document.documentNodeId === undefined ? [] : [document.documentNodeId]);
+        const rootNodeIds: number[] = frameDocumentIds.length < documents.length ? [documentRoot.nodeId] : [];
+        if (frameDocumentIds.length) {
+            const pushed = await cdp.send("DOM.pushNodesByBackendIdsToFrontend", { backendNodeIds: frameDocumentIds }, sessionId);
+            rootNodeIds.push(...(pushed.nodeIds as number[] || []).filter(Boolean));
+        }
+        const pointerNodeIds = new Set<number>();
+        for (const nodeId of rootNodeIds) {
+            const { nodeIds } = await cdp.send("DOM.getNodesForSubtreeByStyle", {
+                nodeId,
+                computedStyles: [{ name: "cursor", value: "pointer" }],
+            }, sessionId);
+            for (const id of (nodeIds || []) as number[]) pointerNodeIds.add(id);
+        }
         if (!pointerNodeIds.size) return result;
         const { nodeIds: candidateNodeIds } = await cdp.send("DOM.pushNodesByBackendIdsToFrontend", {
             backendNodeIds: backendIds,
@@ -273,10 +354,10 @@ function fieldValue(node: AXNode): string {
 function isPasswordInput(nodeName: string, attributes: string[]): boolean {
     if (nodeName !== "INPUT") return false;
     const attribute = new Map<string, string>();
-    for (let index = 0; index + 1 < attributes.length; index += 2) attribute.set(attributes[index], attributes[index + 1].toLowerCase());
-    return attribute.get("type") === "password"
-        || /current-password|new-password/.test(attribute.get("autocomplete") ?? "")
-        || /passw|pwd/.test(`${attribute.get("name") ?? ""} ${attribute.get("id") ?? ""}`);
+    for (let index = 0; index + 1 < attributes.length; index += 2) attribute.set(attributes[index], attributes[index + 1]);
+    return attribute.get("type")?.toLowerCase() === "password" || looksLikeSecretField({
+        autocomplete: attribute.get("autocomplete"), name: attribute.get("name"), id: attribute.get("id"),
+    });
 }
 
 /** A field whose lookup fails counts as a password field: not knowing is no reason to show it. */
@@ -307,12 +388,16 @@ function descendants(node: AXNode, map: Map<string, AXNode>): AXNode[] {
     return result;
 }
 
+/** Mask the password fields of a tree that is printed, and keep what its names must not repeat. */
+async function rememberSecrets(reads: SnapshotReads, nodes: AXNode[], sessionId: string | undefined): Promise<void> {
+    for (const secret of await maskPasswords(reads, nodes, sessionId)) reads.secrets.add(secret);
+}
+
 /**
- * Change one tree's nodes in place so that no line prints what must not be shown: password fields
- * are masked, and with `hideValues` no name repeats a value or the text of an editable element.
- * Chromium builds names from embedded fields (a label, heading or table cell around one).
+ * Mask the password fields of one tree in place. The answer holds the strings that no name may repeat:
+ * the masked values, and without values every value and the text of every editable element.
  */
-async function protectValues(cdp: CdpSession, nodes: AXNode[], sessionId: string | undefined, hideValues: boolean): Promise<void> {
+async function maskPasswords(reads: SnapshotReads, nodes: AXNode[], sessionId: string | undefined): Promise<Set<string>> {
     const map = new Map(nodes.map(node => [node.nodeId, node]));
     const secrets = new Set<string>();
     const remember = (text: string | undefined): void => {
@@ -320,7 +405,7 @@ async function protectValues(cdp: CdpSession, nodes: AXNode[], sessionId: string
         if (trimmed.length >= MIN_SCRUBBED_CHARS && !/^[•*●]+$/.test(trimmed)) secrets.add(trimmed);
     };
 
-    if (hideValues) {
+    if (reads.hideValues) {
         for (const node of nodes) {
             if (node.role?.value === "progressbar") continue;
             remember(fieldValue(node));
@@ -336,7 +421,7 @@ async function protectValues(cdp: CdpSession, nodes: AXNode[], sessionId: string
         const candidates = nodes.filter(node => PASSWORD_CANDIDATE_ROLES.has(node.role?.value || "")
             && node.backendDOMNodeId !== undefined && isEditable(node)
             && fieldValue(node) !== "" && !/^[•*●]+$/.test(fieldValue(node)));
-        const passwords = await Promise.all(candidates.map(node => isPasswordField(cdp, node, sessionId)));
+        const passwords = await Promise.all(candidates.map(node => isPasswordField(reads.cdp, node, sessionId)));
         candidates.forEach((node, index) => {
             if (!passwords[index]) return;
             remember(fieldValue(node));
@@ -347,16 +432,25 @@ async function protectValues(cdp: CdpSession, nodes: AXNode[], sessionId: string
             }
         });
     }
+    return secrets;
+}
 
+/**
+ * Change the trees' nodes in place so that no name repeats a secret.
+ * Chromium builds names from embedded fields (a label, heading or table cell around one).
+ */
+function scrubNames(documents: SnapshotDocument[], secrets: Set<string>): void {
     if (!secrets.size) return;
     // Longest first, so a value that contains another one is replaced as a whole.
     const alternatives = [...secrets].sort((a, b) => b.length - a.length)
         .map(secret => secret.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join("|")})(?![\\p{L}\\p{N}])`, "gu");
-    for (const node of nodes) {
-        // Options of a select are its choices, not what was typed.
-        if (node.role?.value === "option" || !node.name?.value) continue;
-        node.name = { value: node.name.value.replace(pattern, MASK) };
+    for (const document of documents) {
+        for (const node of document.nodes) {
+            // Options of a select are its choices, not what was typed.
+            if (node.role?.value === "option" || !node.name?.value) continue;
+            node.name = { value: node.name.value.replace(pattern, MASK) };
+        }
     }
 }
 
@@ -369,6 +463,7 @@ function collectLines(
     pointerIds: Set<number>,
     lines: RenderedLine[],
     hideValues = false,
+    frames: ReadonlyMap<AXNode, unknown> = new Map(),
 ): boolean {
     const map = new Map(nodes.map(node => [node.nodeId, node]));
     const included = new Set<string>();
@@ -384,7 +479,8 @@ function collectLines(
             const role = node.role?.value || "";
             const focusable = node.properties?.some(property => property.name === "focusable" && property.value.value === true);
             const pointer = node.backendDOMNodeId !== undefined && pointerIds.has(node.backendDOMNodeId);
-            if (focusable || INTERACTIVE_ROLES.has(role) || CONTEXT_ROLES.has(role) || pointer) includeAncestors(node);
+            // A frame line stays: what can be used in it is in another tree.
+            if (focusable || INTERACTIVE_ROLES.has(role) || CONTEXT_ROLES.has(role) || pointer || frames.has(node)) includeAncestors(node);
         }
     }
 
@@ -439,7 +535,7 @@ function collectLines(
             if (child) childKept = visit(child, currentDepth + 1, underPointer || isPointer) || childKept;
         }
         if (interactive && !childKept && !focusable && !INTERACTIVE_ROLES.has(role)
-            && !CONTEXT_ROLES.has(role) && !isPointer) {
+            && !CONTEXT_ROLES.has(role) && !isPointer && !frames.has(node)) {
             lines.splice(previousLength, lines.length - previousLength);
             return false;
         }
@@ -531,6 +627,7 @@ function fitSnapshot(
     lines: RenderedLine[],
     prefix: string,
     maxChars: number,
+    scope: SnapshotScope,
     maxNodes?: number,
 ): string {
     // Track the body length incrementally: re-joining every line per step is quadratic, and a
@@ -550,7 +647,7 @@ function fitSnapshot(
     // Shortened: drop lines from the end until the hint (which lists the omitted rootable
     // containers, so it grows as lines are dropped) fits after the body.
     const hintFor = (kept: number) => makeHint(maxChars, truncatedBy as "chars" | "nodes",
-        collectOmittedRootables(lines.slice(kept), lines.slice(0, kept)), maxNodes);
+        collectOmittedRootables(lines.slice(kept)), scope, maxNodes);
     let hint = hintFor(count);
     while (count > 0 && prefix.length + bodyLength + 1 + hint.length > maxChars) {
         count--;
@@ -561,9 +658,8 @@ function fitSnapshot(
     return `${prefix}${body}${body ? "\n" : ""}${hint}`.slice(0, maxChars);
 }
 
-function collectOmittedRootables(lines: RenderedLine[], selected: RenderedLine[]): string[] {
-    const selectedIds = new Set(selected.map(line => line.node.nodeId));
-    return lines.filter(line => line.rootable && !selectedIds.has(line.node.nodeId))
+function collectOmittedRootables(lines: RenderedLine[]): string[] {
+    return lines.filter(line => line.rootable)
         .slice(0, 10)
         .map(line => {
             const role = line.node.role?.value || "";
@@ -573,10 +669,16 @@ function collectOmittedRootables(lines: RenderedLine[], selected: RenderedLine[]
         });
 }
 
-function makeHint(maxChars: number, reason: "chars" | "nodes", omitted: string[], maxNodes?: number): string {
+function makeHint(maxChars: number, reason: "chars" | "nodes", omitted: string[], scope: SnapshotScope, maxNodes?: number): string {
     const limit = reason === "nodes" ? `node limit ${maxNodes}` : `${maxChars} chars`;
     const roots = omitted.length ? ` Not shown: ${omitted.join(", ")}.` : "";
-    return `# Shortened at ${limit}.${roots} Pass root: { ref } or interactive: true.`;
+    return `# Shortened at ${limit}.${roots} ${hintAdvice(scope, reason)}`;
+}
+
+function hintAdvice({ rooted, interactive }: SnapshotScope, reason: "chars" | "nodes"): string {
+    if (!rooted) return interactive ? "Pass root: { ref }." : "Pass root: { ref } or interactive: true.";
+    if (!interactive) return "Pass interactive: true or a root deeper in the tree.";
+    return `Pass a root deeper in the tree, or a larger ${reason === "nodes" ? "maxNodes" : "maxChars"}.`;
 }
 
 /** Detect modal overlays/popups that may block interaction. */

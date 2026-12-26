@@ -38,6 +38,7 @@ export class BoardTargetModel implements IAutomationTarget, ISyntheticInputHost,
         forcedHover: true,
         verifiesClicks: true,
         guardsNativeDrag: false,
+        rootFrameDepth: 1,
     };
 
     get pageId(): string | undefined {

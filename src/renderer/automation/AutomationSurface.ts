@@ -105,7 +105,7 @@ export class AutomationSurface {
         return this.run(operation, tabId, fn, options);
     }
 
-    snapshot(options?: ITabOption & { root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number; values?: boolean }): Promise<string> {
+    snapshot(options?: ITabOption & { root?: IBrowserElementLocator; interactive?: boolean; maxNodes?: number; maxChars?: number; values?: boolean }): Promise<string> {
         return this.run("snapshot", options?.tabId,
             () => snapshot(this.target, options?.tabId, { ...options, overlayHint: true, host: this.options.host }),
             { passive: false, tip: true });
@@ -224,7 +224,7 @@ export class AutomationSurface {
         if (modes.length !== 1) throw new Error("Expected exactly one of 'selector', 'text', 'textGone', or 'time'.");
         let mode: WaitMode;
         if (options.time !== undefined) mode = { kind: "time", seconds: options.time };
-        else if (options.selector !== undefined) mode = { kind: "selector", selector: options.selector, state: options.state ?? "attached" };
+        else if (options.selector !== undefined) mode = { kind: "selector", locator: resolveElementLocator(options.selector), state: options.state ?? "attached" };
         else if (options.text !== undefined) mode = { kind: "text", text: options.text };
         else mode = { kind: "textGone", text: options.textGone! };
         return this.run("waitFor", options.tabId, () => waitFor(this.target, { mode, timeout: options.timeout, tabId: options.tabId }), { passive: false, render: mode.kind !== "time" });

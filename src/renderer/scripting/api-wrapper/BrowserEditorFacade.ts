@@ -510,9 +510,9 @@ export class BrowserEditorFacade extends ElementEditorFacade<BrowserEditor> impl
     // =====================================================================
 
     /** Wait for a selector state using 100 ms timers; attached preserves the legacy default. */
-    waitForSelector(selector: string, options?: IWaitOptions & { state?: "attached" | "detached" | "visible" | "hidden" }): Promise<void> {
+    waitForSelector(selector: IBrowserElementLocator, options?: IWaitOptions & { state?: "attached" | "detached" | "visible" | "hidden" }): Promise<void> {
         return this.automation.runHostOperation("waitForSelector", options?.tabId, () => waitFor(this.model.target, {
-            mode: { kind: "selector", selector: resolveElementLocator(selector).selector, state: options?.state ?? "attached" },
+            mode: { kind: "selector", locator: resolveElementLocator(selector), state: options?.state ?? "attached" },
             timeout: options?.timeout, tabId: options?.tabId,
         }), { passive: false, tip: false });
     }

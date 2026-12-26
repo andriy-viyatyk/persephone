@@ -87,7 +87,7 @@ export interface IWindowScreen extends Omit<IAutomationMethods, "snapshot" | "cl
      * Get the app-window snapshot; `root`, `interactive`, `maxNodes`, and `maxChars` narrow or bound the tree.
      * `values: false` leaves field values out; recognized password fields are always masked.
      */
-    snapshot(options?: { tabId?: string; root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number; values?: boolean }): Promise<string>;
+    snapshot(options?: { tabId?: string; root?: IBrowserElementLocator; interactive?: boolean; maxNodes?: number; maxChars?: number; values?: boolean }): Promise<string>;
     /** Click an app-window element; hoverFirst defaults true, but the app window does not force CSS pseudo state. */
     click(locator: IBrowserElementLocator, options?: IWindowScreenClickOptions): Promise<void>;
     /** Trusted click at app-window renderer viewport CSS pixels from the top-left. */
@@ -110,7 +110,7 @@ export interface IWindowScreen extends Omit<IAutomationMethods, "snapshot" | "cl
     screenshot(options?: IBrowserScreenshotOptions): Promise<IBrowserScreenshot | undefined>;
     /** Get recorded network requests for the app-window target. */
     networkRequests(options?: { tabId?: string }): Promise<IBrowserNetworkRequest[]>;
-    /** Wait for a matching completed response from the app window or an owned existing iframe. */
+    /** Wait for a matching completed response from the app window or an owned existing iframe. A string is the exact URL, a glob or a `/path`. */
     waitForResponse(urlOrRegex: string | RegExp | { regex: string; flags?: string }, options?: IBrowserResponseWaitOptions): Promise<IBrowserResponse>;
     /** Read console messages from Persephone's top-level renderer. */
     consoleMessages(options?: { tabId?: string; since?: number; level?: IBrowserConsoleLevel }): Promise<IBrowserConsoleMessage[]>;

@@ -81,6 +81,8 @@ Failure messages are specific: "Element is disabled", "covered by `<div#cover>`"
 
 #### B4. Frames and shadow DOM are only partly reachable (High)
 
+**Fixed (EPIC-290).** `evaluate` and `waitFor({ text })` still read the main frame only; the member help says so.
+
 | Content | `snapshot` | Ref | CSS, `text=`, `label=`, `role=` |
 |---|---|---|---|
 | Shadow DOM (open) | shown | works | **no match** |
@@ -104,14 +106,14 @@ Return at once, for example `{ pending: true, pendingReason: "page-dialog", dial
 
 | # | Finding | Suggested change |
 |---|---|---|
-| B6.1 | `select("#color", "Blue")` fails: only the option's `value` is matched. Playwright also takes the label. The error does not list the options. | Match value, then label. List up to 10 options in the error. |
-| B6.2 | A bare ref, `click("e78")`, is read as CSS and ends in "Element not found". | If the string looks like a ref, say: pass `{ ref: "e78" }`. |
-| B6.3 | `waitForResponse("/api/data")` needs the full URL. The timeout error does not say so. | Accept a path or glob, as `route` does, or name the rule in the error. |
-| B6.4 | A cut snapshot says "Pass … `interactive: true`" also when that option was already set. | Suggest only what is not in use (`snapshot.ts`, the "Shortened at" line). |
-| B6.5 | `snapshot({ root: { role: "list" } })` fails with "Cannot read properties of undefined (reading 'includes')". | Accept object locators, or give a real message. |
-| B6.6 | `evaluate("await fetch(…)")` is a syntax error, while `script.execute` accepts top-level `await`. | Support it, or say "wrap in `async () => {}`" in the help. |
+| B6.1 | `select("#color", "Blue")` fails: only the option's `value` is matched. Playwright also takes the label. The error does not list the options. | Match value, then label. List up to 10 options in the error. **Fixed (EPIC-290).** |
+| B6.2 | A bare ref, `click("e78")`, is read as CSS and ends in "Element not found". | If the string looks like a ref, say: pass `{ ref: "e78" }`. **Fixed (EPIC-290).** |
+| B6.3 | `waitForResponse("/api/data")` needs the full URL. The timeout error does not say so. | Accept a path or glob, as `route` does, or name the rule in the error. **Fixed (EPIC-290).** |
+| B6.4 | A cut snapshot says "Pass … `interactive: true`" also when that option was already set. | Suggest only what is not in use (`snapshot.ts`, the "Shortened at" line). **Fixed (EPIC-290).** |
+| B6.5 | `snapshot({ root: { role: "list" } })` fails with "Cannot read properties of undefined (reading 'includes')". | Accept object locators, or give a real message. **Fixed (EPIC-290).** |
+| B6.6 | `evaluate("await fetch(…)")` is a syntax error, while `script.execute` accepts top-level `await`. | Support it, or say "wrap in `async () => {}`" in the help. **Fixed (EPIC-290).** |
 | B6.7 | `handleDialog` errors begin with "Error invoking remote method 'browser:handle-dialog'". | Strip the Electron prefix. |
-| B6.8 | `css=` is not a known engine. The error is a raw `querySelector` syntax error. | Accept `css=`; agents know it from Playwright. |
+| B6.8 | `css=` is not a known engine. The error is a raw `querySelector` syntax error. | Accept `css=`; agents know it from Playwright. **Fixed (EPIC-290).** |
 | B6.9 | `status` is `null` when a page changes its hash while loading (TodoMVC). | Keep the document's status after a same-document change during load. **Fixed (EPIC-289).** |
 
 ## 4. Other methods
@@ -136,7 +138,7 @@ The rules in [ai-vision-descriptors.md](../standards/ai-vision-descriptors.md) w
 |---|---|---|
 | D1 | Some signatures name a type that no help text explains: `HubTabInput` (`showToolsHubPage`), `NotificationType` (`ui.notify`). Their `$help` only repeats the line. | Print the allowed values. Let `describe-tables-check.mjs` fail on a type name that neither the signature nor the help explains. |
 | D2 | `navigateAndWait.$help` and `waitForURL.$help` add nothing. The `waitUntil` values are only in the `BrowserEditor` body. | Put the options in the member's own help. |
-| D3 | Some calls use a different pattern form: `waitForResponse` and `waitForURL` take an exact URL, `route` takes a glob. | One rule for all three, or name the form in each member line. |
+| D3 | Some calls use a different pattern form: `waitForResponse` and `waitForURL` take an exact URL, `route` takes a glob. | One rule for all three, or name the form in each member line. **Fixed (EPIC-290).** |
 | D4 | The page field `routed` is not in the field list of `pages.$help`. | Document or remove it. |
 | D5 | The guide `agents/browser` starts with cinema mode and TV fullscreen. The first snapshot example comes after them. | Move video to its own page. Start with: open, snapshot, act, wait. |
 | D6 | No `BrowserEditor` help exists until a browser page is open, so an agent cannot plan before it opens one. | Let help be read by kind, for example `editors["browser-view"].$help`. |
@@ -208,7 +210,7 @@ Four epics, one after another. A wrong success is worse than an error, so it com
 | Epic | Findings | Result for the agent | Status |
 |---|---|---|---|
 | A. A success is a success | B1, B2, B3, B5, B6.9, M1 | No call reports something that did not happen, and no wait hangs on a page that is ready | [EPIC-289](../epics/EPIC-289.md) Done |
-| B. Frames, shadow DOM, locators | B4, B6.1 to B6.6, B6.8, D3 | What a snapshot shows can be addressed, and what cannot be shown is named | |
+| B. Frames, shadow DOM, locators | B4, B6.1 to B6.6, B6.8, D3 | What a snapshot shows can be addressed, and what cannot be shown is named | [EPIC-290](../epics/EPIC-290.md) Done |
 | C. Shorter and more useful answers | M2 to M6, B6.7, H2, H3, S3, D4 | Fewer calls and fewer characters for the same knowledge | |
 | D. Help and structure | S1, S2, D1, D2, D5, D6 | Members are found faster; comprehension questions run before and after | |
 

@@ -23,7 +23,8 @@ pages[pageId].editor.click({ ref: "e12" }) / .type(...) / .evaluate(...)  → in
 - `pages[pageId].editor.snapshot()` → read the accessibility tree (element refs). **Always use the
   board's page id** — board pages are not browser tabs.
 - `click`, `type`, `pressKey`, and `evaluate` on that editor → interact using refs from the
-  snapshot. Pass `{ ref: "e12" }` explicitly; a plain string is a CSS selector.
+  snapshot. Pass `{ ref: "e12" }` explicitly; a plain string is a CSS selector. For an iframe inside the
+  board, use a [`frame=` step](../browser-frames.md).
 - Mouse and keyboard actions use trusted input and check visibility, enabled state, stability, and
   hit-testing before dispatch. Use `{ nth }` to disambiguate matching selectors, or `{ force: true }`
   to skip actionability checks. Arm `waitForResponse()` before an action that sends the request.

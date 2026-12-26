@@ -1,4 +1,3 @@
-import { getRefSessionId } from "./ref";
 import { resolveActionablePoint, resolveElementLocator } from "./locator";
 import { MODIFIER_BITS } from "./key-chord";
 import { buttonFlag, inputRouteState } from "./input-route-state";
@@ -7,15 +6,15 @@ import { isAutomationContextLoss } from "./context-loss";
 import { clearForcedHover } from "./hover-pseudo-state";
 import { answerFromDrawnPage } from "./render-lease";
 import { AUTOMATION_TIMEOUTS, clampAutomationTimeout } from "../../shared/automation-timeouts";
-import type { ActionablePoint, ElementLocator, LocatorInput, MousePosition, MouseModifier, MouseActionOptions, PointerActionOptions, WheelActionOptions } from "./locator";
+import type { ActionablePoint, LocatorInput, MousePosition, MouseModifier, MouseActionOptions, PointerActionOptions, WheelActionOptions } from "./locator";
 import type { IAutomationTarget } from "./types";
 
 type PointerTarget = LocatorInput | MousePosition;
 
-export async function clearForcedHoverForLocator(target: IAutomationTarget, locator: ElementLocator, tabId?: string): Promise<void> {
+/** End forced :hover on every session of the target: a hover in a frame can have forced it in that frame's session. */
+export async function clearForcedHovers(target: IAutomationTarget, tabId?: string): Promise<void> {
     const cdp = target.cdp(tabId);
-    const sessionId = "ref" in locator ? getRefSessionId(cdp, locator.ref) : undefined;
-    await clearForcedHover(cdp, sessionId);
+    for (const sessionId of inputRouteState.forcedHoverSessions(cdp)) await clearForcedHover(cdp, sessionId);
 }
 
 function isMousePosition(value: PointerTarget): value is MousePosition {
@@ -44,7 +43,7 @@ async function resolvePointerPoint(
     if (isMousePosition(value)) {
         validatePoint(value, "pointer coordinates");
         const input = target.inputCdp(options.tabId);
-        return { ...input.mapPoint(value, []), cdp: input.cdp, sessionId: input.sessionId };
+        return { x: value.x, y: value.y, cdp: input.cdp, sessionId: input.sessionId };
     }
     const locator = resolveElementLocator(value);
     const action = await resolveActionablePoint(target, locator, options);
@@ -54,7 +53,7 @@ async function resolvePointerPoint(
 /** The one entry point that ends forced :hover state before a public pointer action. */
 async function preparePointerAction(target: IAutomationTarget, value: PointerTarget | undefined, options: MouseActionOptions): Promise<void> {
     if (value !== undefined && !isMousePosition(value)) {
-        await clearForcedHoverForLocator(target, resolveElementLocator(value), options.tabId);
+        await clearForcedHovers(target, options.tabId);
         return;
     }
     const state = value === undefined ? inputRouteState.findPointerState(target.cdp(options.tabId)) : undefined;

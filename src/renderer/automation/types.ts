@@ -28,16 +28,9 @@ export interface ITargetTab {
     active: boolean;
 }
 
-export interface IInputPoint {
-    x: number;
-    y: number;
-}
-
 export interface IInputSession {
     cdp: CdpSession;
     sessionId?: string;
-    /** Map document-local coordinates through same-process ancestor iframe offsets. */
-    mapPoint(point: IInputPoint, ancestorFrameOffsets?: ReadonlyArray<IInputPoint>): IInputPoint;
 }
 
 /** What the host behind an automation target can do. Operations ask these instead of comparing `target.id`. */
@@ -51,6 +44,11 @@ export interface IAutomationCapabilities {
      * main process, so the drag must cancel `dragstart` and report it (`guardNativeDragStart`).
      */
     readonly guardsNativeDrag: boolean;
+    /**
+     * How many windows are around the target's main document: 1 for a board, whose document is an iframe of the app
+     * window. An element in a deeper window is in a frame, and its point is mapped through the frames around it.
+     */
+    readonly rootFrameDepth: number;
 }
 
 /** A target's claim to be drawn while an operation works on one of its documents. */

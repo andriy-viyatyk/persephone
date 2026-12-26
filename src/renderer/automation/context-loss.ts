@@ -1,5 +1,8 @@
 import { errMessage } from "../../shared/utils";
 
+// Main's wording for a CDP session that ended, lower case.
+const SESSION_GONE_MESSAGE = "session with given id not found";
+
 const CONTEXT_LOSS_MESSAGES = [
     "cannot find context with specified id",
     "inspected target navigated or closed",
@@ -11,7 +14,7 @@ const CONTEXT_LOSS_MESSAGES = [
     "render frame was disposed",
     "execution context was destroyed",
     // The frame of the command went away, and its CDP session with it.
-    "session with given id not found",
+    SESSION_GONE_MESSAGE,
 ];
 
 export function isAutomationContextLoss(error: unknown): boolean {
@@ -26,6 +29,11 @@ const REPLACED_DOCUMENT_MESSAGES = [
     "execution context was destroyed",
     "inspected target navigated or closed",
 ];
+
+/** The frame of the command went away, and its CDP session with it. */
+export function isFrameSessionGone(error: unknown): boolean {
+    return errMessage(error).toLowerCase().includes(SESSION_GONE_MESSAGE);
+}
 
 /** A node was removed between the query that found it and the command that used it. */
 export function isLostNodeError(error: unknown): boolean {

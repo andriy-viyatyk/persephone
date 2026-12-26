@@ -21,6 +21,7 @@ export class BrowserTargetModel implements IAutomationTarget, ISyntheticInputHos
         forcedHover: true,
         verifiesClicks: true,
         guardsNativeDrag: false,
+        rootFrameDepth: 0,
     };
 
     async ensureReady(tabId?: string): Promise<void> {

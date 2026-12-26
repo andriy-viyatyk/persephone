@@ -31,13 +31,13 @@ export async function armResponseWait(
     resolveRoute: () => CdpFeatureTarget,
     resolveBoardSession: (registration: Extract<CdpFeatureTarget, { kind: "board" }>['registration']) => Promise<string | undefined>,
 ): Promise<string> {
-    const matches = compileWirePattern(pattern, {
-        stringMode: "exact", flags: "required",
+    const compiled = compileWirePattern(pattern, {
         errors: {
             shape: "waitForResponse requires a URL string or RegExp.",
             invalidRegex: "waitForResponse received an invalid regular expression.",
         },
-    }).test;
+    });
+    const matches = compiled.test;
     const timeout = options.timeout === undefined ? AUTOMATION_TIMEOUTS.response.defaultMs : options.timeout;
     if (typeof timeout !== "number" || !Number.isFinite(timeout) || timeout <= 0) throw new Error("waitForResponse timeout must be a positive finite number.");
     const includeBody = options.includeBody === true;
@@ -58,11 +58,19 @@ export async function armResponseWait(
     // discovered). Owned OOPIF sessions are added to `sessions` once they answer.
     const sessions: Set<string | undefined> = new Set([rootSessionId]);
     const waitMs = clampAutomationTimeout("response", timeout);
-    const wait = createWait<BrowserResponseResult>(waitMs,
-        () => new Error(`Timed out waiting for response after ${waitMs} ms (timeout ${waitMs} ms).`));
+    const requests = new Map<string, { url: string; response?: BrowserResponseResult }>();
+    let unmatched = 0;
+    // What the wait saw, without any URL of the page.
+    const notMatched = (): string => {
+        const pending = [...requests.values()].find(request => matches(request.url));
+        if (pending) return pending.response ? "A matching response arrived, but its body did not finish loading."
+            : "A matching request has no response yet.";
+        return `Responses that arrived and did not match: ${unmatched}.`;
+    };
+    const wait = createWait<BrowserResponseResult>(waitMs, () => new Error(
+        `Timed out waiting for response after ${waitMs} ms (timeout ${waitMs} ms). Pattern ${compiled.description}. ${notMatched()}`));
     const { token, promise, finish } = wait;
     const cancelled = () => new Error("Response wait was cancelled.");
-    const requests = new Map<string, { url: string; response?: BrowserResponseResult }>();
     wait.onEnd(cdp.subscribeCdpEvents((method, raw, sessionId) => {
         if (!sessions.has(sessionId) || !isRecord(raw) || typeof raw.requestId !== "string") return;
         const id = `${sessionId ?? ""}\u0000${raw.requestId}`;
@@ -82,7 +90,8 @@ export async function armResponseWait(
                 headers: isRecord(response.headers) ? Object.fromEntries(Object.entries(response.headers).filter((item): item is [string, string] => typeof item[1] === "string")) : {},
                 mimeType: typeof response.mimeType === "string" ? response.mimeType : "",
             };
-            if (!includeBody && matches(tracked.url)) finish(undefined, tracked.response);
+            if (!matches(tracked.url)) unmatched++;
+            else if (!includeBody) finish(undefined, tracked.response);
         } else if (method === "Network.loadingFailed") {
             if (!matches(tracked.url)) return;
             if (tracked.response) { finish(undefined, tracked.response); return; }

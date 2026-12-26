@@ -17,7 +17,15 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Browser automation: input works on a page in the background.** A click, typing, wheel or screenshot on a page or tab that is not visible is answered at once and leaves your active page and focus alone; keys no longer go to the page in which you type. A screenshot of a hidden board is refused instead of showing another page, and a click that the page never received is now an error.
 - **Browser automation: a navigation wait follows its own navigation.** `navigateAndWait`, `back`, `forward` and `reload` no longer answer with a load that was still pending; a stopped load, a 204 answer and a download are reported at once; `networkidle` ends on pages with cross-site frames, and a hash change during a load no longer ends the wait early.
 - **Browser automation: a page dialog ends the waiting call.** Under the dialog policy `manual`, a call that opens an `alert` or `confirm` returns at once with the dialog, the call that answers it and a `runId`, instead of waiting 25 seconds. `handleDialog(true, null, { tabId })` no longer fails.
+- **Browser automation: a snapshot shows the content of every frame.** Frames of the same site, `srcdoc` and nested frames are printed below their frame line, a frame that cannot be read says why, and passwords in frames are masked. `snapshot` takes every locator form as `root`, and frame refs keep their number over new snapshots.
 - **Agents are told about a misspelled option.** A `call` with an option name that the method does not know still returns its result, now with a warning that names it.
+- **Browser automation: labels, URL patterns and `await`.** `select` takes an option's label; `waitForResponse`, `waitForURL` and `route` take an exact URL, a glob or a `/path`, and a timeout says how the pattern was read; `evaluate` accepts top-level `await` in a code string.
+- **Browser automation: reach content in frames.** A `frame=` selector step (`frame=#pay >> role=button`) works in actions, reads and waits, also for nested and repeated iframes. `boundingBox` and element screenshots now work in cross-site frames, and a click on a frame element that the outer page covers is reported.
+- **Browser automation: selectors reach into open shadow roots.** A selector that matched one element can now match several, because open shadow roots are searched too. `css=` names the CSS engine, `waitFor` takes every locator form, and a ref written as a plain string such as `"e12"` is explained.
+
+### Bug Fixes
+
+- **Synthetic typing in a cross-site frame.** `type` with `synthetic: true` no longer crashes the page when it types key by key, or into an editable area, inside a cross-site frame.
 
 ---
 

@@ -132,8 +132,8 @@ Persephone accepts selector strings and supported object locators. It does not c
 | `focus`, `mouse.down/move/up`, `mouse.wheel`, `dragTo` | `focus`, `mouseDown`, `mouseMove`, `mouseUp`, `wheel`, `dragTo` | Public methods. `drag` also accepts a locator and offset. |
 | `page.evaluate`, `page.reload` | `evaluate(expression, options?)`, `reload(options?)` | Public methods with Persephone-specific arguments. |
 | `getByRole`, `getByLabel`, `getByText`, `getByTestId`, `getByPlaceholder`, `getByTitle`, `getByAltText` | `role=`, `label=`, `text=`, `testid=`, `placeholder=`, `title=`, `alt=` selectors or object locators | The Playwright method names are suggestion-only, not accepted calls. Role and name facts use Chromium accessibility data. |
-| `locator().locator()`, `filter({ hasText })`, `nth()` | Chained selectors with ` >> `, suffixes such as `:has-text("...")` and `:visible`, `nth=N`, action/read `{ nth }`, or object locators | No Locator object or chain-building method. Refs can use `{ ref }`; plain selector strings target the main frame. |
-| `count`, `isVisible`, `isEnabled`, `isChecked`, `innerText`, `allInnerTexts`, `boundingBox` | Same-named methods | Immediate reads over all matches, hidden included; strictness and frame limits vary by method. |
+| `locator().locator()`, `filter({ hasText })`, `nth()` | Chained selectors with ` >> `, suffixes such as `:has-text("...")` and `:visible`, `nth=N`, action/read `{ nth }`, or object locators | No Locator object or chain-building method. Refs can use `{ ref }`; a plain selector string reads the main frame only, and a `frame=` step enters a frame. |
+| `count`, `isVisible`, `isEnabled`, `isChecked`, `innerText`, `allInnerTexts`, `boundingBox` | Same-named methods | Immediate reads over all matches, hidden included; strictness varies by method. |
 | `waitForSelector`, `waitForURL`, `waitForResponse`, `waitForFunction` | `waitFor`, `waitForURL`, `waitForResponse`, `waitForFunction`; host-side `ctx.waitFor` or `ctx.expect.poll` for model values | Different signatures and polling behavior. Arm `waitForResponse` before the request. |
 | `waitForLoadState` | `waitForNavigation({ waitUntil: "load" })` | Suggestion only. Waits for the next navigation, not the current document state. |
 | `waitForRequest`, `waitForEvent("download")` | No request waiter; `waitForDownload({ timeout? })` captures eligible downloads | Download capture has a different API and must be armed before the action. |
@@ -144,7 +144,7 @@ Persephone accepts selector strings and supported object locators. It does not c
 | Dialogs, console, page errors | `dialogs`, `handleDialog`, `consoleMessages`, `pageErrors` | Supported with different event and read APIs. |
 | Hooks, skip/only/fail, retries, grep, `test.step` | `beforeAll`, `beforeEach`, `afterEach`, `afterAll`; `test.skip`, `test.only`, `test.fails`; `--retries`, `--grep` | Hooks, modifiers, retries, and grep are supported. `test.step` is not. |
 | Traces, screenshots, video on failure | Runner screenshots and failure bundles; browser `screenshot()` | Screenshots and diagnostic bundles are supported. Trace and video recording are not. |
-| Frames and frame locators | Snapshot refs may identify frame elements; direct `{ ref }` retains a frame target | No Playwright `Frame`/`FrameLocator` or general cross-frame API. Selector strings and most operations target the main frame. |
+| Frames and frame locators | Snapshot refs may identify frame elements; direct `{ ref }` retains a frame target | `frame=<iframe selector> >> …` stands for `frameLocator()`. No `Frame`/`FrameLocator` object; `evaluate` and `waitForFunction` run in the main frame only. |
 | Headless CI, parallel workers, cross-browser | No runner form | Not supported. |
 
 The 11 hidden aliases are `dblclick`, `fill`, `press`, `goto`, `selectOption`, `setChecked`,

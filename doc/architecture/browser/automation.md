@@ -35,21 +35,21 @@ operations plus shared pointer state and dispatch helpers. `keyboard.ts` and `fo
 `queries.ts` handles evaluation, queries, and waits; `page-events.ts` reads readiness, dialogs,
 console, and page errors; `navigation.ts` owns navigation and response waits; `page-state.ts` owns
 screenshots, viewport, and network state; and `synthetic.ts` contains the explicit legacy synthetic
-input path. `page-scripts.ts` holds shared in-page snippets for visibility checks, frame offsets,
-and selector resolution, plus one library of page helpers (`DESCRIBE_ELEMENT_SOURCE`, `NODE_IDENTITY_SOURCE`,
-`HIT_TEST_SOURCE`) that actionability, the hit-target recheck and the lost-click recorder all interpolate instead of
-carrying their own copies. `src/shared/locator-grammar.ts` declares the grammar validation tokens (engine names,
+input path. `page-scripts.ts` holds shared in-page snippets for visibility checks and selector resolution, plus
+one library of page helpers (`DESCRIBE_ELEMENT_SOURCE`, `NODE_IDENTITY_SOURCE`, `HIT_TEST_SOURCE`,
+`MISS_REASON_SOURCE`) that actionability, the hit test around a frame and the lost-click recorder interpolate instead
+of carrying their own copies. `src/shared/locator-grammar.ts` declares the grammar validation tokens (engine names,
 role name and attributes, regex-flag and `nth=` integer patterns) once; the object-locator compiler uses them
 directly and `page-scripts.ts` interpolates them as source text into the page parser. The selector host entry
 supplies Chromium accessibility facts for `role=` selectors while leaving parsing and matching in `resolveCandidates`. `input-session.ts` owns the
-common CDP input session and coordinate mapping.
+common CDP input session; `frame-geometry.ts` maps points of elements in frames.
 Board-only dialog actions are kept with the board editor in `editors/board/board-dialogs.ts`.
 
 Browser pages (`BrowserTargetModel`), trusted board frames (`BoardTargetModel`), and the app window
 (`AppTargetModel`) implement narrow target seams from `types.ts`: `IAutomationTarget` supplies CDP
 access and readiness, while synthetic input, navigation, and tab capabilities are separate
 interfaces. Operations accept only the capabilities they need. `IAutomationTarget.automationCapabilities`
-(`forcedHover`, `verifiesClicks`, `guardsNativeDrag`) declares what the host can do, so `action-pipeline.ts`,
+(`forcedHover`, `verifiesClicks`, `guardsNativeDrag`, `rootFrameDepth`) declares what the host can do, so `action-pipeline.ts`,
 `mouse.ts` and `drag.ts` ask the target instead of comparing `target.id`; browser pages and boards set the first two,
 the app window sets only `guardsNativeDrag`. `AutomationSurface` in
 `automation/` composes those operations for `BrowserEditorFacade`, `BoardEditorFacade`,
@@ -126,7 +126,7 @@ notification of a private page is on screen, because its snapshot would include 
 
 ### Shared input and actionability
 
-The shared resolver in `locator.ts` accepts a CSS selector or snapshot ref. Action operations use
+The shared resolver in `locator.ts` accepts a selector string, a locator object or a snapshot ref. Action operations use
 strict actionable resolution: they require one visible match unless a zero-based `{ nth }` selects
 among visible matches. Selection is one rule: `selectTargets` (`page-scripts.ts`, in the resolver source)
 with purposes `action` (visible matches, strict unless `{ nth }`), `read` (all matches, hidden included; `{ nth }`
@@ -153,12 +153,14 @@ it is for another process's frame: the target element is in a frame session, or 
 A chord that main takes itself (`app-shortcuts.ts`, the Voice Typing shortcut) stays on the Electron route.
 
 Trusted CDP mouse and keyboard input is the default. `{ synthetic: true }` explicitly chooses the
-legacy DOM/value compatibility path; trusted dispatch failures do not fall back silently. Each
-element ref resolves its CDP input session: browser main frames use the webview session, OOPIF refs
-use their flattened frame session, board refs use their registered board-frame session, and app
-refs use the app-window or resolved frame session. Same-process ancestor frame offsets are applied
-by the target. The app target's webview boundary remains separate: its snapshot includes the active
-page subtree allowed by the target but excludes browser webviews and their frames.
+legacy DOM/value compatibility path; trusted dispatch failures do not fall back silently. On the synthetic path a
+field of a frame that takes text by insertion (`slowly`, contenteditable) is typed into in its own document,
+because the host's `insertText` goes to the main document. Each element ref resolves its CDP input session:
+browser main frames use the webview session, OOPIF refs use their flattened frame session, board refs use their
+registered board-frame session, and app refs use the app-window or resolved frame session. A point of an element
+in a frame is mapped through the frames around it ([Selectors in frames](#selectors-in-frames)). The app target's
+webview boundary remains separate: its snapshot includes the active page subtree allowed by the target but excludes
+browser webviews and their frames.
 
 `actOn` (`action-pipeline.ts`) runs click, check, uncheck, hover, focus, typing, keys with a target and element screenshots: wait until
 the target can be used, run the action's step, and never retry an error of that step, because input may
@@ -175,11 +177,11 @@ covered element, and captures a box that is still moving after `SCREENSHOT_STABL
 A drag resolves the source and the destination, then checks that the source did not move
 (scrolling to the destination can move it). When the two cannot be visible together, it presses on the
 source and resolves the destination with the button held. A started HTML5 drag that is not dropped is
-cancelled. Browser and board left clicks also check that
+cancelled. A drag into or out of a cross-site frame is refused. Browser and board left clicks also check that
 the trusted release dispatched a `click`; if press and release hit different elements, or the
 expected click does not arrive, the error identifies the change. A click for which the page got no event at all is
-also `click-not-dispatched`, unless the silence proves nothing: the target or the element under the point is in a child
-frame or is disabled, or the page has a capture listener on `window` that could stop the event before the recorder
+also `click-not-dispatched`, unless the silence proves nothing: the element under the point is in another window than
+the recorder's (a child frame), is a frame or is disabled, or that window has a capture listener that could stop the event before the recorder
 (`silenceMeansNoClick` in `lost-click.ts`). A release that closes its own popup
 counts as delivered when the guest context disappears at the release boundary. `checkClick: false`
 opts out for pages that intentionally act on press. This post-release check is not used for `clickAt()` or
@@ -201,14 +203,16 @@ inputs and contenteditable. For text inputs, selection runs on the resolved elem
 frame; `clear()` uses the same selection path. Mapped `slowly` characters produce key events; native date/time/color/
 range controls use validated value assignment and untrusted `input`/`change`; file inputs use
 `setInputFiles`. `select()` changes native `<select>` values programmatically and dispatches
-untrusted `input`/`change`; custom dropdowns use trusted click and keys. It waits for a visible,
+untrusted `input`/`change`; custom dropdowns use trusted click and keys. Each requested string is matched as
+an option value, then as an option label (white space normalized). A miss comes back from the page as data and
+the host lists the options, except for a control that `looksLikeSecretField` (`secret-field.ts`) names. It waits for a visible,
 stable and enabled element, without the pointer hit test. Ctrl+C/V use the OS clipboard without save/restore.
 
 Trusted pointer movement applies native `:hover` in the browser guest. Explicit hover forcing covers
 targets that need a persistent pseudo-state for subsequent actionability checks; it is best-effort
 and does not turn a successful native hover into a failed action.
 
-Selector strings support CSS plus the `text=`, `role=`, `label=`, `placeholder=`, `testid=`,
+Selector strings support CSS (also `css=`) plus the `text=`, `role=`, `label=`, `placeholder=`, `testid=`,
 `title=`, `alt=`, and `ref=` engines. Chaining and filters are parsed only by `resolveCandidates`;
 object locators are normalized to that grammar before execution. Chromium's accessibility tree
 provides role/name facts, matching the snapshot source. `locator-reads.ts` owns immediate read
@@ -217,25 +221,84 @@ the target page and applies JSON-value validation and context-loss handling thro
 helpers. These owners are also used by browser, board, and app-window facades via
 `AutomationSurface`.
 
+Every engine enters open shadow roots, never closed ones. `composed-tree.ts` is the page code for that tree:
+the roots below a scope, one order (a host, its light children, then its shadow content), CSS combinators
+over a boundary, and the shown text of an element that holds a root. In a document without an open root each
+engine asks the document natively; the only extra work is one walk over its elements. The hit test (`HIT_TEST_SOURCE`) goes
+up from the hit node through its slot, parent or host; a closed root's host counts for an element inside it.
+A selector that looks like a snapshot ref (`e12`, `[ref=e12]`, …) and matches nothing is answered with the
+ref form (`refSelectorHint`), by an action at once. `waitFor({ selector })` and `waitForSelector` take every
+locator form; a ref whose element is gone counts as detached or hidden. `waitFor` `text` and `textGone` read the main
+document only: `body.innerText` and then the text of each open root on its own.
+
+### Selectors in frames
+
+A `frame=` step enters an `<iframe>`: the steps after it run in the document of the frame. It works in every member
+that takes a selector. A selector without it reads the main document, unless it starts with the `ref=` of an element
+in a frame.
+
+| Rule | Owner |
+|---|---|
+| Splitting a chain at `frame=`, its parse errors | `page-scripts.ts` (parser), `locator-grammar.ts` (`FRAME_STEP_NAME`) |
+| The document a selector runs in (`frame=` steps and a leading `ref=` of an element in a frame), its messages, the "page has frames" hint | `frame-scope.ts` |
+| Which document an `<iframe>` holds and whether the host may read it | `frame-documents.ts` |
+| The frames around an element, the mapping of a point to the session and to the page, "covered" at every level | `frame-geometry.ts` |
+
+`selector-execution.ts` is the one host entry. It enters the frames and then runs the rest of the chain with
+`Runtime.callFunctionOn` on the frame's document, in the session that holds it. A frame that is not there is "not
+found yet": a wait and an action retry, `count` is 0. A board and the app window enter a frame only under the
+same rule as a [snapshot](#snapshots-and-refs). In a frame, `role=` reads the whole accessibility tree of the
+document (`getFullAXTree`), because `queryAXTree` gets no answer for a frame that is not drawn (scrolled out of
+view); only `[include-hidden]` still asks the query.
+
+A point is mapped level by level from the content quad of the `<iframe>` (`DOM.getBoxModel`) against the size of the
+frame's viewport, so borders, padding, scrolling, nesting, scaling, rotation and zoom are in it. Chromium answers the
+quad of a node inside a zoomed frame divided by that zoom; the ratio of `devicePixelRatio` corrects it. Refs and
+selectors use the same mapping. An element is in a frame when its window is deeper than the target's main document
+(`rootFrameDepth`: 1 for a board, which is an iframe of the app window). At every level the point must reach the
+`<iframe>`, or the action waits and reports what covers it. The lost-click recorder is armed in the window of the
+element. `boundingBox` and an element screenshot map the element's box the same way (`boxInPage`).
+
+A code string of `evaluate()` runs once through `Runtime.evaluate`. Only when that gives a `SyntaxError`, the
+code has the word `await`, and `Runtime.compileScript` rejects the string (so nothing of it has run), it runs
+again with `replMode`, the DevTools console's way, and `queries.ts` awaits the last value in a second step. A
+string that compiles never runs twice. It runs in the main document, as `waitForFunction` does.
+
 ### Snapshots and refs
 
 `snapshot({ root, interactive, maxNodes, maxChars, values })` formats AX trees; `values: false` leaves
 field values and editable text out. Password fields are masked: Chromium does it for `type="password"`,
-and a revealed one is recognized only by its `autocomplete`, `name` or `id`, so `values: false` is the
-sure way. It can scope to a CSS
-selector or `{ ref }`, keep actionable elements plus context with `interactive`, and cap output.
+and a revealed one is recognized only by its `autocomplete`, `name` or `id` (`secret-field.ts`), so
+`values: false` is the sure way. `root` scopes it with any locator or `{ ref }`, also a ref inside a frame (a selector
+enters a frame only with `frame=`), `interactive` keeps actionable elements plus context, and `maxNodes` and
+`maxChars` cap output.
 Oversized results end in `# Shortened ... Not shown: ...` with a recovery hint; omitted dialog or
 landmark refs can be used as a new root. Clickable roleless controls carry `[cursor=pointer]`.
 
-The pipeline reads the current frame's AX tree, asks main for the owned frames and their sessions
-(`CdpSession.ownedFrames()`), reads each frame's AX tree through its session and merges it under the
-iframe placeholder. A frame that does not answer within 1.5 seconds is left out. A board is one local
-document, so its frames are not walked. The snapshot sends no `Target.*` command of its own.
-Main-frame refs are `e123`; iframe refs are `f1-e456`. `ref.ts`
-dispatches DOM work through the session that minted each ref. A snapshot rooted in a frame retains
-the host's existing frame-session map; a snapshot that discovers frames replaces that target's map.
+The pipeline reads the session's AX tree, then every frame below the start node, recursively, and prints
+each one indented below its frame line. `frame-documents.ts` owns the question "which document does this
+element hold, and may this host read it": `DOM.describeNode` gives the `frameId`; a frame of another
+process is read in its own session (matched by id against `CdpSession.ownedFrames()`, which is asked only
+when a frame is met), a frame of the same process with `Accessibility.getFullAXTree({ frameId })` in the
+session of its parent. An empty container leaf (`region`, `group`, ...) is asked too, because an author
+role replaces the frame role.
+
+Main answers the access rule with the owned frames: a browser page reads all its frames; a board and the
+app window read a same-process frame only when the parent document could (`contentDocument`). A board's
+frames of another process are not entered by the board; the app window reads every frame session below it (board
+frames, the HTML preview and frames in them). A tab's content is never in the app window snapshot.
+
+Sibling frames are read in parallel under one 1.5 second limit each, so the limit is paid once per nesting
+level. A tree is used only when its password fields were masked inside that limit, and no printed name
+repeats a secret of any frame. A frame that is not read says why on its line (no URL or title).
+
+Refs of the host's own session are `e123`, refs of another session `f1-e456`: the prefix names a CDP
+session, not a frame. `ref.ts` owns the numbers (a session keeps its number while it lives, and a number
+is not given twice) and dispatches DOM work through the session of the ref. A full snapshot drops the
+frames that are gone; a scoped one (`root`, any locator or a ref, also inside a frame) drops nothing.
 Replaced documents/nodes make refs stale, and refs from another host are rejected.
-Text-node refs are coerced to their displaying element for element operations.
+Text-node refs are coerced to their displaying element for element operations. The snapshot sends no
+`Target.*` command of its own.
 
 ### Page events, waits, and navigation
 
@@ -280,7 +343,11 @@ bytes is finished. Requests inside a cross-site frame are not counted.
 `navigateAndWait`, `back`, `forward`, and `reload` return `{ url, status }`; HTTP errors resolve with status,
 main-frame network failures reject. `reload` always starts a reload, including while the page is loading, and
 waits for the selected lifecycle event. `waitForNavigation` can adopt an in-progress navigation,
-and `waitForURL` accepts an exact string or regular expression. A URL that already matches, fragment
+and `waitForURL` accepts a URL string or regular expression. `src/main/cdp/url-pattern.ts` owns the one rule of
+`waitForURL`, `waitForResponse` and `route` for a string: the exact URL or a glob (`*` within a path segment,
+`**` anything, `\*` a literal asterisk); one that starts with `/` is compared with the path of any host, with the
+query and hash only when the pattern has them. A wait's timeout error names the pattern and counts what did not
+match, without a URL of the page. A URL that already matches, fragment
 included, still waits for `waitUntil`, and events of child frames do not count for the page. Selector and text waits use 100 ms
 timers, not animation-frame polling. Their default is 10 seconds; explicit MCP wait deadlines add
 five seconds and cap at 600,000 ms so the wait's own error can arrive first. A timeout that is not a
@@ -300,7 +367,7 @@ returned as base64, and oversized or unavailable bodies are omitted or marked tr
 response-body path is browser-page-only; body capture is not enabled for boards or `window.screen`.
 
 `waitForResponse()` is available on browser pages, boards, and `window.screen`. It matches a final
-response URL (exact string or regular expression) and resolves at response headers unless
+response URL (URL string or regular expression, see above) and resolves at response headers unless
 `includeBody` is requested, in which case it waits for completion and returns a bounded optional
 body. Arm the wait before the action that causes the request. These bodies may contain sensitive
 page data, so the API does not log or persist them. A response wait follows the page's frame sessions

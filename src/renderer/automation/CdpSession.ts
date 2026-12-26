@@ -3,7 +3,7 @@
  * Sends Chrome DevTools Protocol commands via IPC to the main process,
  * which forwards them through Electron's webContents.debugger API.
  */
-import { BrowserChannel, type BrowserInitScriptId, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyContext, type BrowserKeyboardInputEvent, type CdpAttachOptions, type NavigationWaitResult, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserResponseResult, type BrowserCookie, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitOptions, type BrowserDownloadResult, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest, type BrowserRouteId, type CdpOwnedFrames } from "../../ipc/browser-ipc";
+import { BrowserChannel, type BrowserInitScriptId, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyContext, type BrowserKeyboardInputEvent, type CdpAttachOptions, type NavigationWaitResult, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserResponseResult, type BrowserCookie, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitOptions, type BrowserDownloadResult, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest, type BrowserRouteId, type CdpReadableFrames } from "../../ipc/browser-ipc";
 import { ipcErrorMessage } from "../../shared/utils";
 
 const { ipcRenderer } = require("electron");
@@ -29,8 +29,8 @@ export class CdpSession {
         return invokeUnwrapped(BrowserChannel.cdpSend, this.regKey, method, params, sessionId);
     }
 
-    /** The attached iframe sessions of this target; empty for a board. */
-    ownedFrames(): Promise<CdpOwnedFrames> {
+    /** The attached iframe sessions of this target (none for a board) and its access rule. */
+    ownedFrames(): Promise<CdpReadableFrames> {
         return invokeUnwrapped(BrowserChannel.cdpOwnedFrames, this.regKey);
     }
 

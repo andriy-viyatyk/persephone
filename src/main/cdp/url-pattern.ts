@@ -2,7 +2,7 @@ import { isRecord } from "../../shared/utils";
 
 /**
  * Owner of the URL-pattern rules for CDP page features: wire-pattern validation, the regex-descriptor shape,
- * the pattern length limit, the exact-vs-glob string rule, the glob grammar and the match step.
+ * the pattern length limit, the one rule for a URL string (exact, glob, `/path`), the glob grammar and the match step.
  * Call sites keep their own (agent-facing) error texts and pass them in.
  */
 
@@ -16,10 +16,6 @@ export interface WirePatternErrors {
 }
 
 export interface WirePatternOptions {
-    /** A string pattern means: `exact` equality (waits) or a URL `glob` (routes). */
-    stringMode: "exact" | "glob";
-    /** Whether the regex descriptor must carry `flags` (routes and response waits) or may omit it (URL waits). */
-    flags: "required" | "optional";
     /** Reject descriptor keys other than `source` and `flags` (routes). */
     strictKeys?: boolean;
     /** 1..max characters for a string and for a regex `source` (routes). */
@@ -28,14 +24,15 @@ export interface WirePatternOptions {
 }
 
 export interface CompiledWirePattern {
-    kind: "exact" | "glob" | "regex";
-    /** Canonical `RegExp.source` / `flags` for regex; the original string for exact and glob (flags ""). */
-    source: string;
-    flags: string;
     /** Stable identity, equal for patterns that match the same way (unroute-by-pattern). */
     key: string;
     test: (url: string) => boolean;
+    /** The pattern, how it was read and what of a URL it is compared with, for a wait's timeout error. */
+    description: string;
 }
+
+const MAX_DESCRIBED_CHARS = 200;
+const cut = (text: string): string => text.length > MAX_DESCRIBED_CHARS ? `${text.slice(0, MAX_DESCRIBED_CHARS)}…` : text;
 
 function outOfLimit(text: string, options: WirePatternOptions): boolean {
     return !!options.limit && (text.length === 0 || text.length > options.limit.max);
@@ -45,19 +42,9 @@ export function compileWirePattern(value: unknown, options: WirePatternOptions):
     const { errors } = options;
     if (typeof value === "string") {
         if (outOfLimit(value, options)) throw new Error(errors.length);
-        if (options.stringMode === "exact") {
-            return { kind: "exact", source: value, flags: "", key: JSON.stringify(["exact", value, ""]), test: (url) => url === value };
-        }
-        const matcher = new RegExp(globToRegex(value));
-        return {
-            kind: "glob", source: value, flags: "", key: JSON.stringify(["glob", value, ""]),
-            test: (url) => { matcher.lastIndex = 0; return matcher.test(url); },
-        };
+        return compileUrlString(value);
     }
-    const flagsValid = isRecord(value) && (options.flags === "required"
-        ? typeof value.flags === "string"
-        : value.flags === undefined || typeof value.flags === "string");
-    if (!isRecord(value) || typeof value.source !== "string" || !flagsValid
+    if (!isRecord(value) || typeof value.source !== "string" || (value.flags !== undefined && typeof value.flags !== "string")
         || (options.strictKeys && Object.keys(value).some((name) => name !== "source" && name !== "flags"))) {
         throw new Error(errors.shape);
     }
@@ -66,10 +53,42 @@ export function compileWirePattern(value: unknown, options: WirePatternOptions):
     try { matcher = new RegExp(value.source, value.flags as string | undefined); }
     catch { throw new Error(errors.invalidRegex); }
     return {
-        kind: "regex", source: matcher.source, flags: matcher.flags,
         key: JSON.stringify(["regex", matcher.source, matcher.flags]),
         test: (url) => { matcher.lastIndex = 0; return matcher.test(url); },
+        description: `/${cut(matcher.source)}/${matcher.flags} (regex: searched in the whole URL)`,
     };
+}
+
+/**
+ * One rule for a string: the exact text, or a glob; a string that starts with `/` is compared with the path of any host,
+ * with the query only when it has `?` and the hash only when it has `#`.
+ */
+function compileUrlString(pattern: string): CompiledWirePattern {
+    const glob = pattern.includes("*") || pattern.includes("\\") ? new RegExp(globToRegex(pattern)) : undefined;
+    const matchesText = (text: string): boolean => text === pattern || !!glob?.test(text);
+    const shown = JSON.stringify(cut(pattern));
+    const key = JSON.stringify(["string", pattern]);
+    if (!pattern.startsWith("/")) {
+        return { key, test: matchesText, description: `${shown} (${glob ? "glob" : "exact URL"}: compared with the whole URL)` };
+    }
+    const hashAt = pattern.indexOf("#");
+    const withHash = hashAt >= 0;
+    const withQuery = (withHash ? pattern.slice(0, hashAt) : pattern).includes("?");
+    const parts = ["path", ...(withQuery ? ["query"] : []), ...(withHash ? ["hash"] : [])].join(" + ");
+    return {
+        key,
+        test: (url) => { const path = pathOfUrl(url, withQuery, withHash); return path !== undefined && matchesText(path); },
+        description: `${shown} (path: compared with the ${parts} of the URL, on any host)`,
+    };
+}
+
+const URL_PARTS = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*([^?#]*)(\?[^#]*)?(#[\s\S]*)?$/i;
+
+/** The path of a URL as Chromium writes it; `undefined` for a URL without `scheme://` (`data:`, `about:`, `blob:`). */
+function pathOfUrl(url: string, withQuery: boolean, withHash: boolean): string | undefined {
+    const parts = URL_PARTS.exec(url);
+    if (!parts) return undefined;
+    return (parts[1] || "/") + (withQuery ? parts[2] ?? "" : "") + (withHash ? parts[3] ?? "" : "");
 }
 
 function globToRegex(glob: string): string {

@@ -8,6 +8,8 @@ import { pressKey, typeMappedCharacter } from "./input";
 import { typeText } from "./synthetic";
 import { getRefSessionId, parseRef } from "./ref";
 import { evaluateCandidateObject } from "./selector-execution";
+import { looksLikeSecretField } from "./secret-field";
+import { refSelectorSuffix } from "../../shared/locator-grammar";
 import { errMessage } from "../../shared/utils";
 import type { IAutomationTarget, ISyntheticInputHost } from "./types";
 import type { ActionablePoint, ElementLocator, LocatorInput, MouseActionOptions } from "./locator";
@@ -26,9 +28,11 @@ async function selectEditableContent(
     sessionId: string | undefined, kind: string,
 ): Promise<void> {
     if (kind === "contenteditable") {
+        // Focus and selection inside a shadow root are reported by that root.
         const ownsSelection = await runOnLocator<boolean>(cdp, locator, "action", nth, `
-            const selection = window.getSelection();
-            return document.activeElement === this || (!!selection?.anchorNode && this.contains(selection.anchorNode));
+            const root = this.getRootNode();
+            const selection = root.getSelection ? root.getSelection() : window.getSelection();
+            return root.activeElement === this || (!!selection?.anchorNode && this.contains(selection.anchorNode));
         `);
         if (!ownsSelection) throw new Error("The contenteditable element does not own focus or the current selection.");
         // Select the editing host's content in the page, as Ctrl+A does there. A Ctrl+A key press
@@ -103,6 +107,28 @@ export async function typeTextInto(
     });
 }
 
+const MAX_LISTED_OPTIONS = 10;
+const MAX_OPTION_TEXT = 60;
+
+interface SelectMiss {
+    missing: unknown;
+    total: number;
+    options: { label: string; value: string }[];
+    autocomplete: string | null;
+    name: string | null;
+    id: string;
+}
+
+/** Names what the control offers, except for one that looks like it holds a secret. */
+function noOptionMessage(miss: SelectMiss): string {
+    const message = `No option with value or label ${JSON.stringify(miss.missing)}.`;
+    if (looksLikeSecretField(miss) || miss.total === 0) return message;
+    const listed = miss.options.map(option => `${JSON.stringify(option.label)} (value ${JSON.stringify(option.value)})`);
+    const more = miss.total - miss.options.length;
+    return `${message} Options: ${listed.join(", ")}${more > 0 ? `, and ${more} more` : ""}.`;
+}
+
+/** Select by option value, else by option label. */
 export async function selectOption(
     target: IAutomationTarget,
     locator: ElementLocator,
@@ -113,20 +139,31 @@ export async function selectOption(
     const action = await resolveActionablePoint(target, locator, { ...options, hitTest: false });
     const values = Array.isArray(value) ? value : [value];
     if (values.length === 0) throw new Error("At least one select value is required.");
-    const selected = await runOnLocator<boolean>(action.cdp, locator, "action", options.nth, `
+    const miss = await runOnLocator<SelectMiss | null>(action.cdp, locator, "action", options.nth, `
         if (this.localName !== 'select') throw new Error('Expected a <select> element.');
         const options = [...this.options];
+        const text = value => String(value).replace(/[\\u200b\\u00ad]/g, '').trim().replace(/\\s+/g, ' ');
+        const label = option => text(option.label || option.text);
+        const cut = value => value.length > ${MAX_OPTION_TEXT} ? value.slice(0, ${MAX_OPTION_TEXT}) + '…' : value;
+        const chosen = new Set();
         for (const value of ${JSON.stringify(values)}) {
-            if (!options.some(option => option.value === value)) throw new Error('No option with value ' + JSON.stringify(value) + '.');
+            const byValue = options.filter(option => option.value === value);
+            const matches = byValue.length ? byValue
+                : options.filter(option => typeof value === 'string' && label(option) === text(value)).slice(0, 1);
+            if (!matches.length) return {
+                missing: value, total: options.length,
+                options: options.slice(0, ${MAX_LISTED_OPTIONS}).map(option => ({ label: cut(label(option)), value: cut(option.value) })),
+                autocomplete: this.getAttribute('autocomplete'), name: this.getAttribute('name'), id: this.id,
+            };
+            for (const option of matches) chosen.add(option);
         }
-        if (!this.multiple && ${JSON.stringify(values)}.length > 1) throw new Error('Cannot select multiple values on a single-select element.');
-        const requested = new Set(${JSON.stringify(values)});
-        for (const option of options) option.selected = requested.has(option.value);
+        if (!this.multiple && ${values.length} > 1) throw new Error('Cannot select multiple values on a single-select element.');
+        for (const option of options) option.selected = chosen.has(option);
         this.dispatchEvent(new Event('input', { bubbles: true }));
         this.dispatchEvent(new Event('change', { bubbles: true }));
-        return true;
+        return null;
     `);
-    if (!selected) throw new Error("Select failed.");
+    if (miss) throw new Error(noOptionMessage(miss));
 }
 
 /** Fill named fields in order, stopping at and naming the first failure. */
@@ -165,7 +202,7 @@ export async function setInputFiles(
         throw new Error("setInputFiles expects one or more local file paths.");
     }
     const cdp = target.cdp(options.tabId);
-    const sessionId = "ref" in locator ? getRefSessionId(cdp, locator.ref) : undefined;
+    let sessionId = "ref" in locator ? getRefSessionId(cdp, locator.ref) : undefined;
     // DOM.getDocument first: it enables the DOM agent, which every DOM.* call below needs.
     await cdp.send("DOM.getDocument", { depth: 0 }, sessionId);
     let backendNodeId: number;
@@ -173,12 +210,18 @@ export async function setInputFiles(
         backendNodeId = parseRef(locator.ref).backendNodeId;
     } else {
         const selector = locator.selector;
-        const objectId = await evaluateCandidateObject(cdp, selector, `(resolve) => {
+        const found = await evaluateCandidateObject(cdp, selector, `(resolve) => {
             const { selected } = selectTargets(resolve, 'read', { ambiguous: count => 'Ambiguous selector "' + ${JSON.stringify(selector)} + '": ' + count + ' matches. Use a ref or narrow the selector.' });
-            if (!selected.length) throw new Error('Element not found: ' + ${JSON.stringify(selector)});
+            if (!selected.length) throw new Error('Element not found: ' + ${JSON.stringify(selector + refSelectorSuffix(selector))});
             return selected[0];
         }`);
+        const { objectId } = found;
         try {
+            // A frame= step can lead into the session of a cross-site frame.
+            if (found.sessionId !== sessionId) {
+                sessionId = found.sessionId;
+                await cdp.send("DOM.getDocument", { depth: 0 }, sessionId);
+            }
             const described = await cdp.send("DOM.describeNode", { objectId }, sessionId);
             backendNodeId = described.node.backendNodeId;
         } finally {

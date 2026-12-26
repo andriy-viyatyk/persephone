@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"><title>Frame selectors child</title>
+    <style>
+        body { margin: 0; font: 13px sans-serif; }
+        #btn { position: absolute; left: 20px; top: 30px; width: 120px; height: 40px; }
+        #controls { position: absolute; left: 20px; top: 80px; }
+        #far { position: absolute; left: 20px; top: 900px; }
+        #row { position: absolute; left: 180px; top: 30px; width: 140px; height: 40px; }
+        #reveal { display: none; }
+        #row:hover #reveal { display: inline-block; }
+        #inner { position: absolute; left: 0; top: 280px; width: 360px; height: 180px; border: 0; }
+    </style>
+</head>
+<body>
+    <button id="btn">Frame button</button>
+    <div id="controls">
+        <label>Frame name <input id="name"></label><br>
+        <label>Frame choice <select id="choice"><option value="a">Alpha</option><option value="b">Beta</option></select></label><br>
+        <label><input type="checkbox" id="agree"> Frame agree</label><br>
+        <label>Frame file <input type="file" id="file"></label><br>
+        <button id="hover">Hover me</button>
+        <button id="vanish" onmousedown="this.remove()">Vanish</button>
+        <button id="navigate" onclick="location.reload()">Reload frame</button>
+        <button id="drop-frame" onmousedown="window.frameElement ? frameElement.remove() : top.postMessage({ drop: window.name }, '*')">Remove frame</button>
+        <form id="form"><label>Form field <input id="field"></label></form>
+        <div id="editor" contenteditable="true">old text</div>
+    </div>
+    <div id="row">Row <button id="reveal">Revealed</button></div>
+    <button id="far">Far button</button>
+    <script>
+        // The page records what this frame received; `window.name` is the name of the <iframe>.
+        const report = (type, event) => {
+            const target = event.target;
+            const value = target.type === "checkbox" ? target.checked
+                : target.type === "file" ? target.files[0]?.name : target.value;
+            top.postMessage({ frame: window.name, type, id: target.id, value, key: event.key,
+                x: event.clientX, y: event.clientY, trusted: event.isTrusted }, "*");
+        };
+        // On the document: a capture listener of the window would tell the lost-click check that the page stops events.
+        for (const type of ["click", "mouseup", "input", "change", "keydown"]) document.addEventListener(type, (event) => report(type, event), true);
+        document.querySelector("#hover").addEventListener("mouseover", (event) => report("mouseover", event));
+        // Asked by the test: an overlay over this document, or window listeners that stop the events.
+        addEventListener("message", (event) => {
+            if (event.data === "cover") {
+                const overlay = document.createElement("div");
+                overlay.id = "cover";
+                overlay.style.cssText = "position:fixed;inset:0;z-index:10";
+                document.body.append(overlay);
+            }
+            if (event.data === "swallow") {
+                for (const type of ["pointerdown", "mousedown", "mouseup", "click"]) addEventListener(type, (swallowed) => swallowed.stopImmediatePropagation(), true);
+            }
+        });
+        const nest = new URLSearchParams(location.search).get("nest");
+        if (nest) {
+            const inner = document.createElement("iframe");
+            inner.id = inner.name = "inner";
+            inner.title = "inner frame";
+            inner.src = nest;
+            document.body.append(inner);
+        }
+    </script>
+</body>
+</html>

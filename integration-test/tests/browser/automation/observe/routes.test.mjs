@@ -95,4 +95,14 @@ export default [
             }
         });
     }),
+
+    test("a route takes a path, and unroute removes it", async (ctx) => {
+        await withPage(ctx, async (editor, server) => {
+            await editor.route("/api", { body: "mock" });
+            const mocked = await editor.evaluate(POST);
+            ctx.expect([mocked.text, server.hits()]).toEqual(["mock", 0]);
+            await editor.unroute("/api");
+            ctx.expect((await editor.evaluate(POST)).text).toBe("real");
+        });
+    }),
 ];

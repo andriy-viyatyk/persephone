@@ -12,7 +12,8 @@ arguments as secrets: the test host redacts them from logs, reports, and failure
 helpers operate on the selected page's local or session storage.
 
 `route()` and `unroute()` accept declarative URL patterns and response actions; they are page-scoped,
-and the newest matching route wins. `waitForDownload()` returns the filename, captured path, and size;
+and the newest matching route wins. A pattern string follows the one URL rule of
+[waits](../browser/automation.md#page-events-waits-and-navigation). `waitForDownload()` returns the filename, captured path, and size;
 the runner copies the capture under that test run's output folder and attaches it to the report.
 `page.editor.clipboard` observes only text copied by the page and can stage text for the page's next
 paste; it does not read the OS clipboard. `page.editor.clock` installs fake page time and supports
@@ -25,8 +26,8 @@ centralizes readiness, activity leases, and browser tip recording. The underlyin
 among `selector-execution.ts`, `page-scripts.ts`, `locator.ts`, `locator-reads.ts`,
 `wait-for-function.ts`, `action-pipeline.ts`, `mouse.ts`, `drag.ts`, `keyboard.ts`, `forms.ts`, `queries.ts`, `page-events.ts`,
 `navigation.ts`, `page-state.ts`, and `synthetic.ts`; `pointer-actions.ts` owns low-level trusted
-pointer operations and held-button state, while CDP input coordinate mapping lives in
-`input-session.ts`. Targets implement narrow
+pointer operations and held-button state, `input-session.ts` owns the CDP input session, and
+`frame-geometry.ts` maps points of elements in frames. Targets implement narrow
 capability interfaces in `automation/types.ts` so an operation depends only on the host methods it
 uses. Browser pages add navigation and inner-tab management; boards add frame selection and board
 lifecycle state; `window.screen` is the complete current application-window host and has no browser
@@ -42,8 +43,9 @@ reports `frameReady` so callers can poll readiness after a timeout.
 Locator strings use one grammar owned by `resolveCandidates` in
 `/src/renderer/automation/page-scripts.ts`; `selector-execution.ts` is the single host entry for
 running page-side candidate resolution, including its Chromium accessibility preflight for
-`role=`. Supported engines are CSS, `text=`, `role=`, `label=`, `placeholder=`, `testid=`, `title=`,
-`alt=`, and `ref=`. `>>` chains steps, while CSS steps can use `:has-text("…")` and `:visible`.
+`role=`. Supported engines are CSS (also `css=`), `text=`, `role=`, `label=`, `placeholder=`, `testid=`, `title=`,
+`alt=`, and `ref=`. Every engine enters open shadow roots (`composed-tree.ts`), never closed ones. `>>` chains steps, while CSS steps can use `:has-text("…")` and `:visible`.
+A `frame=` step enters an `<iframe>` ([Selectors in frames](../browser/automation.md#selectors-in-frames)).
 Values match case-insensitive substrings by default and quoted `"…"s` is exact; in `text=` a quoted
 value without a suffix is exact too, and `testid=` is always exact. `/pattern/flags` uses a regular
 expression in `label=` and in a role name only; the other engines read it as plain text. String `nth=N` selects in the raw ordered candidate list (negative values

@@ -17,7 +17,10 @@ Return to [Browser automation](./browser.md). Actions and selectors are in
 | `waitFor` / `waitForSelector` | 10 seconds; selector states: attached, detached, visible, hidden. |
 | `navigateAndWait`, `reload`, `back`, `forward`, `waitForNavigation`, `waitForURL` | `load`; `waitUntil` also accepts `domcontentloaded` or `networkidle`. |
 
-`waitFor` takes exactly one of `selector`, `text`, `textGone`, `time` and polls every 100 ms.
+`waitFor` takes exactly one of `selector`, `text`, `textGone`, `time` and polls every 100 ms. `selector` and
+`waitForSelector` take every locator form (a string, also with `frame=`, an object locator, `{ ref }`); a ref
+whose element is gone counts as detached. `text` and `textGone` read the main frame, open shadow roots included;
+a phrase split between two roots needs a `text="…"` selector.
 An explicit MCP wait timeout plus 5 s is the request deadline, at most 600,000 ms. Navigation results
 are `{ url, status }`: HTTP errors resolve with their status; main-frame network failures reject.
 
@@ -30,7 +33,7 @@ does not end the wait early and keeps its status. `networkidle` waits for `load`
 request of the page and its same-process frames; WebSocket, EventSource and requests inside cross-site frames
 are not counted.
 
-`waitForURL` accepts exact strings or regular expressions. A URL that already
+`waitForURL` takes a URL string or a regular expression. A URL that already
 matches waits for `waitUntil` too and gives `status: null`; if that page was idle once, `networkidle`
 answers after 500 ms without a new request.
 
@@ -43,7 +46,17 @@ await editor.click("#load-result");
 const response = await responseWait;
 ```
 
-A string matches the URL exactly; use a RegExp when query parameters vary. A `call` carries only JSON,
+`waitForResponse`, `waitForURL` and `route` read a URL string by one rule:
+
+- it is the exact URL, or a glob: `*` matches within a path segment, `**` also crosses `/`, `\*` is a
+  literal asterisk, `?` is literal;
+- one that starts with `/` is compared in the same way with the **path** of the URL on any host, with the
+  query only when the pattern has `?` and the hash only when it has `#`. `"/api/items"` matches
+  `https://example.test/api/items?page=2`; `"/api/items?page=2"` needs that query. To pin the host, use a
+  glob such as `"https://example.test/**"`.
+
+A timeout error names the pattern, how it was read, and what the wait saw (the number of responses or
+page URLs that did not match), never a URL of the page. A `call` carries only JSON,
 so there pass `{ "regex": "api/result\\?page=\\d+", "flags": "i" }` (flags optional) instead of a RegExp;
 `waitForURL` accepts the same form. Redirect hops do not
 resolve the wait: matching uses the final response URL. It resolves at the response
@@ -78,6 +91,6 @@ JSON-serializable result. In an in-app script, pass a function; over `call`, pas
 a string because arguments cross the boundary as JSON. Options include `args`, `timeout` (default
 10 seconds, maximum 28 seconds), and `polling` (`"raf"` by default, or a 10–10,000 ms interval).
 Animation-frame polling has a 100 ms timer fallback. Navigation rejects with a page-navigated
-message. The host deadline bounds a pending page wait, but cannot interrupt synchronous infinite
+message. The predicate runs in the main frame only. The host deadline bounds a pending page wait, but cannot interrupt synchronous infinite
 page code or undo side effects already started. The caller-authored predicate can read and mutate
 the page, like `evaluate()`.

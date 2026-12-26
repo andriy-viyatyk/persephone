@@ -36,15 +36,16 @@ await pages[id].editor.fillForm([
 ```
 
 Snapshot refs must be passed as `{ ref: "e12" }`; a plain string can use CSS or a selector engine.
-See [selector engines and locator reads](./browser-automation.md) for the full grammar, ordering,
-and read members. This behavior is shared by browser pages, boards, and `window.screen`.
+A bare `"e12"` finds nothing. See [selector engines and locator reads](./browser-automation.md) for the full
+grammar, ordering, and read members. This behavior is shared by browser pages, boards, and `window.screen`.
 Clickable roleless nodes carry `[cursor=pointer]`. The default snapshot budget is 18,000 characters
 and the outer `call` result cap is 20,000. `# Shortened … Not shown: …` means lines were omitted;
 use the suggested dialog/landmark ref as `root`, or narrow with `interactive`, `maxNodes`, or
-`maxChars`. Iframe refs belong to the target page/frame that produced them. For example,
-`window.screen` can use a board-frame ref such as `{ ref: "f1-e12" }` to scope a snapshot or
-type into a field. A frame-rooted snapshot keeps those frame refs usable while the elements remain
-attached.
+`maxChars`.
+
+The content of a frame is indented below its `Iframe` line, also in nested frames. A selector reads the
+main frame only unless a `frame=` step enters a frame. `root` takes every locator form and a ref inside a
+frame. See [Frames and shadow DOM](./browser-frames.md) for frame refs, unread frames and board limits.
 
 `interactive: true` keeps interactive nodes and their ancestors; a page with no such nodes can
 produce an empty string. Page DOM reads can be scoped to
@@ -67,7 +68,7 @@ All three hosts share these operations:
 
 | Member | Purpose |
 |---|---|
-| `snapshot` | Accessibility tree; accepts `root`, `interactive`, `maxNodes`, `maxChars`, `values`. Field values are shown, password fields masked (a revealed one only when its autocomplete, name or id tells it); `values: false` leaves all values out. |
+| `snapshot` | Accessibility tree, frames included; accepts `root`, `interactive`, `maxNodes`, `maxChars`, `values`. Field values are shown, password fields masked (a revealed one only when its autocomplete, name or id tells it); `values: false` leaves all values out. |
 | `click`, `hover` | Pointer actions; trusted CDP input by default. |
 | `type`, `select`, `check`, `uncheck`, `clear` | Edit fields and toggles. |
 | `pressKey`, `keyDown`, `keyUp` | Trusted keyboard input and held-key sequences. |
@@ -233,6 +234,7 @@ limits remain even when `maxLength` is raised.
 | If you need to... | Read | Object-model path |
 |---|---|---|
 | Choose selectors, act on elements, or read locator state and text | [Actions, selectors, and locator reads](./browser-automation.md) | `guides.agents["browser-automation"]` |
+| Reach content in an iframe or an open shadow root | [Frames and shadow DOM](./browser-frames.md) | `guides.agents["browser-frames"]` |
 | Wait for elements, navigation, responses or a page predicate, or handle dialogs | [Waits, navigation, and events](./browser-waits.md) | `guides.agents["browser-waits"]` |
 | Build a reusable page model | [Site extensions](./site-extensions.md) | `guides.agents["site-extensions"]` |
 | Write repeatable app-side web tests | [Web-app regression tests](./web-app-tests/index.md) | `guides.agents["web-app-tests"].index` |

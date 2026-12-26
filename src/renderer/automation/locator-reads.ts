@@ -1,9 +1,9 @@
-import { getRefSessionId, resolveRef } from "./ref";
+import { frameNumber, getRefSessionId, resolveRef } from "./ref";
 import type { CdpSession } from "./CdpSession";
 import { cdpExceptionMessage } from "./CdpSession";
-import { createInputSession } from "./input-session";
 import { refSelectsElement, runOnLocator, runOnReadMatches, type ElementLocator } from "./locator";
-import { FRAME_OFFSETS_FN, VISIBLE_FN } from "./page-scripts";
+import { boxInPage, findRefFrames, FRAME_PLACE_SOURCE, type IFrameHop } from "./frame-geometry";
+import { VISIBLE_FN } from "./page-scripts";
 import { evaluateCandidateCollection } from "./selector-execution";
 import type { IAutomationTarget } from "./types";
 
@@ -16,7 +16,7 @@ export interface LocatorQueryResult { matches: Array<Record<string, unknown>>; t
 const QUERY_FIELDS: readonly LocatorQueryField[] = ["role", "name", "text", "visible", "enabled", "checked", "tag", "ref", "value", "attributes"];
 const DEFAULT_QUERY_FIELDS: readonly LocatorQueryField[] = ["role", "name", "text", "visible", "enabled", "checked", "tag", "ref"];
 const MAX_QUERY_MATCHES = 200;
-const STATE_FN = `const disabledByAria = el => { for (let node = el; node; node = node.parentElement) if (node.getAttribute('aria-disabled') === 'true') return true; return false; };
+const STATE_FN = `const disabledByAria = el => { for (let node = el; node; node = node.parentElement ?? node.getRootNode().host) if (node.getAttribute('aria-disabled') === 'true') return true; return false; };
 const enabledState = el => {
     if (disabledByAria(el)) return false;
     if (el instanceof HTMLButtonElement || el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement || el instanceof HTMLOptionElement || el instanceof HTMLOptGroupElement || el instanceof HTMLFieldSetElement) return !el.matches(':disabled');
@@ -44,22 +44,16 @@ function operationBody(operation: ScalarOperation): string {
     if (operation === "isEnabled") return `${STATE_FN} return enabledState(el);`;
     if (operation === "isChecked") return `${STATE_FN} return checkedState(el);`;
     if (operation === "innerText") return "if (!(el instanceof HTMLElement)) throw new Error('innerText is only supported for HTML elements.'); return el.innerText;";
-    return `${VISIBLE_FN} ${FRAME_OFFSETS_FN} const rect = el.getBoundingClientRect(); if (!visible(el) || !rect.width || !rect.height) return null; return { x: rect.left, y: rect.top, width: rect.width, height: rect.height, frameOffsets };`;
+    return `${VISIBLE_FN} ${FRAME_PLACE_SOURCE} const rect = el.getBoundingClientRect(); if (!visible(el) || !rect.width || !rect.height) return null; return { x: rect.left, y: rect.top, width: rect.width, height: rect.height, depth, view };`;
 }
 
-async function scalar<T>(target: IAutomationTarget, locator: ElementLocator, operation: ScalarOperation, options: LocatorReadOptions = {}): Promise<T> {
+async function scalar<T>(
+    target: IAutomationTarget, locator: ElementLocator, operation: ScalarOperation, options: LocatorReadOptions = {},
+    placed?: (place: { sessionId?: string; chain: IFrameHop[] }) => void,
+): Promise<T> {
     validateNth(options.nth);
-    const cdp = target.cdp(options.tabId);
-    const sessionId = "ref" in locator ? getRefSessionId(cdp, locator.ref) : undefined;
-    const result = await runOnLocator<T>(cdp, locator, "read", options.nth, `const el = this; ${operationBody(operation)}`,
-        { operation, missing: operation === "isVisible" ? { value: false } : operation === "boundingBox" ? { value: null } : undefined });
-    if ("ref" in locator && operation === "boundingBox" && result) {
-        if (sessionId) throw new Error("boundingBox cannot translate OOPIF refs to the main viewport.");
-        const box = result as unknown as LocatorBoundingBox & { frameOffsets: Array<{ x: number; y: number }> };
-        const point = createInputSession(cdp).mapPoint(box, box.frameOffsets);
-        return { x: point.x, y: point.y, width: box.width, height: box.height } as T;
-    }
-    return result;
+    return runOnLocator<T>(target.cdp(options.tabId), locator, "read", options.nth, `const el = this; ${operationBody(operation)}`,
+        { operation, placed, missing: operation === "isVisible" ? { value: false } : operation === "boundingBox" ? { value: null } : undefined });
 }
 
 export function locatorCount(target: IAutomationTarget, locator: ElementLocator, options?: LocatorReadOptions): Promise<number> {
@@ -79,14 +73,17 @@ export const locatorIsChecked = (target: IAutomationTarget, locator: ElementLoca
 export const locatorInnerText = (target: IAutomationTarget, locator: ElementLocator, options?: LocatorReadOptions) => scalar<string>(target, locator, "innerText", options);
 
 export async function locatorBoundingBox(target: IAutomationTarget, locator: ElementLocator, options?: LocatorReadOptions): Promise<LocatorBoundingBox | null> {
-    if ("ref" in locator && getRefSessionId(target.cdp(options?.tabId), locator.ref)) throw new Error("boundingBox cannot translate OOPIF refs to the main viewport.");
-    const result = await scalar<LocatorBoundingBox | null>(target, locator, "boundingBox", options);
-    if (result && "selector" in locator) {
-        const offsets = (result as LocatorBoundingBox & { frameOffsets?: Array<{ x: number; y: number }> }).frameOffsets ?? [];
-        const point = createInputSession(target.cdp(options?.tabId)).mapPoint(result, offsets);
-        return { x: point.x, y: point.y, width: result.width, height: result.height };
+    let place: { sessionId?: string; chain: IFrameHop[] } = { chain: [] };
+    const result = await scalar<(LocatorBoundingBox & { depth: number; view: [number, number] }) | null>(
+        target, locator, "boundingBox", options, (found) => { place = found; });
+    if (!result) return null;
+    const { x, y, width, height, depth, view } = result;
+    const cdp = target.cdp(options?.tabId);
+    if ("ref" in locator && depth > target.automationCapabilities.rootFrameDepth) {
+        place = { sessionId: getRefSessionId(cdp, locator.ref), chain: await findRefFrames(cdp, locator.ref) };
     }
-    return result;
+    if (!place.chain.length) return { x, y, width, height };
+    return boxInPage(cdp, place.sessionId, { chain: place.chain, view }, { x, y, width, height });
 }
 
 export function validateLocatorQueryFields(fields: unknown): LocatorQueryField[] {
@@ -111,25 +108,27 @@ export async function locatorQuery(target: IAutomationTarget, locator: ElementLo
     validateNth(options.nth);
     const fields = validateLocatorQueryFields(options.fields);
     const cdp = target.cdp(options.tabId);
-    const sessionId = "ref" in locator ? getRefSessionId(cdp, locator.ref) : undefined;
+    let sessionId = "ref" in locator ? getRefSessionId(cdp, locator.ref) : undefined;
+    /** A selector in a same-process frame: the accessibility tree of the session does not hold it. */
+    let frameId: string | undefined;
     let collectionId: string | undefined;
     let elementIds: string[] = [];
     const ownedObjectIds: string[] = [];
     try {
         let total: number;
         if ("selector" in locator) {
-            collectionId = await evaluateCandidateCollection(cdp, locator.selector, `(resolve) => {
+            ({ objectId: collectionId, sessionId, frameId } = await evaluateCandidateCollection(cdp, locator.selector, `(resolve) => {
                 const { selected } = selectTargets(resolve, 'read', { nth: ${JSON.stringify(options.nth ?? null)} });
-                const matches = selected.slice().sort((a, b) => a === b ? 0 : (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+                const matches = selected.slice().sort(documentOrder);
                 return { total: matches.length, elements: matches.slice(0, ${MAX_QUERY_MATCHES}) };
-            }`);
+            }`));
             ownedObjectIds.push(collectionId);
-            const properties = await getProperties(cdp, collectionId);
+            const properties = await getProperties(cdp, collectionId, sessionId);
             const elementsId = properties.find(property => property.name === "elements")?.value?.objectId;
             total = Number(properties.find(property => property.name === "total")?.value?.value ?? 0);
             if (elementsId) {
                 ownedObjectIds.push(elementsId);
-                const elements = await getProperties(cdp, elementsId);
+                const elements = await getProperties(cdp, elementsId, sessionId);
                 elementIds = elements.filter(property => /^\d+$/.test(property.name ?? "")).sort((a, b) => Number(a.name) - Number(b.name))
                     .map(property => property.value?.objectId).filter((id): id is string => Boolean(id));
             ownedObjectIds.push(...elementIds);
@@ -155,14 +154,15 @@ export async function locatorQuery(target: IAutomationTarget, locator: ElementLo
         const data = elementIds.length ? await cdp.send("Runtime.callFunctionOn", {
             objectId: "" + ("selector" in locator ? await (async () => {
                 if (!collectionId) throw new Error("Could not retain the locator candidate collection.");
-                const props = await getProperties(cdp, collectionId);
+                const props = await getProperties(cdp, collectionId, sessionId);
                 return props.find(property => property.name === "elements")?.value?.objectId ?? "";
             })() : elementIds[0]),
             functionDeclaration: `function(fields) {
                 const elements = Array.isArray(this) ? this : [this];
                 ${VISIBLE_FN}
                 ${STATE_FN}
-                return elements.map(el => {
+                ${FRAME_PLACE_SOURCE}
+                const rows = elements.map(el => {
                     if (!el?.isConnected) throw new Error('A locator match detached during capture.');
                     const row={};
                     for(const field of fields) {
@@ -183,11 +183,12 @@ export async function locatorQuery(target: IAutomationTarget, locator: ElementLo
                     }
                     return row;
                 });
+                return { depth, rows };
             }`,
             arguments: [{ value: fields }], awaitPromise: true, returnByValue: true,
-        }, sessionId) : { result: { value: [] } };
+        }, sessionId) : { result: { value: undefined } };
         if (data.exceptionDetails) throw new Error(cdpExceptionMessage(data.exceptionDetails, "Could not read locator matches."));
-        const matches = (data.result?.value ?? []) as Array<Record<string, unknown>>;
+        const { rows: matches = [], depth = 0 } = (data.result?.value ?? {}) as { rows?: Array<Record<string, unknown>>; depth?: number };
         const needsRefs = fields.includes("ref") || fields.includes("role") || fields.includes("name");
         const backendIds: number[] = [];
         if (needsRefs) {
@@ -200,15 +201,22 @@ export async function locatorQuery(target: IAutomationTarget, locator: ElementLo
         }
         let axByBackendId = new Map<number, { role: string | null; name: string | null }>();
         if (fields.includes("role") || fields.includes("name")) {
-            const tree = await cdp.send("Accessibility.getFullAXTree", {}, sessionId);
-            axByBackendId = new Map((tree.nodes ?? []).filter((node: { backendDOMNodeId?: number; ignored?: boolean }) => node.backendDOMNodeId && !node.ignored)
-                .map((node: { backendDOMNodeId: number; role?: { value?: unknown }; name?: { value?: unknown } }) => [node.backendDOMNodeId, {
+            // A ref does not say its frame, so the node of an element in a frame is asked by itself.
+            const single = "ref" in locator && depth > target.automationCapabilities.rootFrameDepth;
+            const trees = single
+                ? await Promise.all(backendIds.map(backendNodeId => cdp.send("Accessibility.getPartialAXTree", { backendNodeId, fetchRelatives: false }, sessionId)))
+                : [await cdp.send("Accessibility.getFullAXTree", frameId ? { frameId } : {}, sessionId)];
+            const nodes: Array<{ backendDOMNodeId?: number; ignored?: boolean; role?: { value?: unknown }; name?: { value?: unknown } }> = trees.flatMap(tree => tree.nodes ?? []);
+            axByBackendId = new Map(nodes.filter(node => node.backendDOMNodeId && !node.ignored)
+                .map(node => [node.backendDOMNodeId as number, {
                     role: node.role?.value == null ? null : String(node.role.value), name: node.name?.value == null ? null : String(node.name.value),
                 }]));
         }
+        // The prefix of a ref names a session, as in a snapshot.
+        const prefix = sessionId ? `f${frameNumber(cdp.registrationKey, sessionId)}-` : "";
         matches.forEach((row, index) => {
             const backendId = backendIds[index];
-            if (fields.includes("ref")) row.ref = "ref" in locator ? locator.ref : backendId ? `e${backendId}` : null;
+            if (fields.includes("ref")) row.ref = "ref" in locator ? locator.ref : backendId ? `${prefix}e${backendId}` : null;
             if (fields.includes("role") || fields.includes("name")) {
                 const ax = backendId ? axByBackendId.get(backendId) : undefined;
                 if (fields.includes("role")) row.role = ax?.role ?? null;

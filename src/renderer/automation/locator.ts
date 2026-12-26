@@ -1,15 +1,17 @@
 import { callOnRef, getRefSessionId, resolveRef } from "./ref";
+import { findRefFrames, FRAME_PLACE_SOURCE, FrameNotDrawnError, placeInFrames, type IElementFrames, type IFrameHop } from "./frame-geometry";
+import { frameHint } from "./frame-scope";
 import { errMessage } from "../../shared/utils";
 import type { IAutomationTarget, IInputSession } from "./types";
 import { isTransientLocatorError, transientLocatorReason } from "./context-loss";
 import {
-    DESCRIBE_ELEMENT_SOURCE, FIELD_KIND_SOURCE, FRAME_OFFSETS_FN, HIT_TEST_SOURCE, NODE_IDENTITY_SOURCE, type FieldKind,
+    DESCRIBE_ELEMENT_SOURCE, FIELD_KIND_SOURCE, HIT_TEST_SOURCE, MISS_REASON_SOURCE, NODE_IDENTITY_SOURCE, type FieldKind,
 } from "./page-scripts";
 import { VISIBLE_FN } from "../../shared/automation-page-primitives";
 import {
-    hasInvalidRegexFlags, LOCATOR_ENGINE_NAMES, ROLE_NAME_SOURCE, SELECTOR_KEY,
+    FRAME_STEP_PATTERN, hasInvalidRegexFlags, LOCATOR_ENGINE_NAMES, refSelectorHint, ROLE_NAME_SOURCE, SELECTOR_KEY,
 } from "../../shared/locator-grammar";
-import { evaluateCandidateObject, evaluateWithCandidates } from "./selector-execution";
+import { evaluateCandidateObject, evaluateScoped, evaluateWithCandidates, type IFoundElement } from "./selector-execution";
 import type { JsonValue } from "./json-value";
 import { AUTOMATION_POLL_INTERVAL_MS, AUTOMATION_TIMEOUTS, clampAutomationTimeout } from "../../shared/automation-timeouts";
 
@@ -92,10 +94,10 @@ export interface ActionablePoint {
     alreadyInState?: true;
     /** `checkable` only: the point is on the control's label, because the control itself cannot be pressed. */
     viaLabel?: true;
-    /** The point in the element's own document, before the offsets of its frames. */
+    /** The point in the element's own document; `x` and `y` differ from it only for an element in a frame. */
     documentPoint?: { x: number; y: number };
-    /** The offsets of the same-process frames around that document, nearest first. */
-    frameOffsets?: MousePosition[];
+    /** Set for an element in a frame. */
+    frames?: IElementFrames;
     /** `editable` only: how the element takes text. */
     field?: FieldKind;
 }
@@ -179,36 +181,8 @@ function actionabilityFunction(): string {
             if (reaches && !blocked?.(hit)) return { bounds, localX, localY };
             failed ??= { x, y, hit, reaches };
         }
-        const { x, y, hit, reaches } = failed;
-            if (!reaches) {
-                /* Hit an ancestor: a scrolling ancestor clips the element although it is inside the
-                   window (the window-only check above did not scroll). Scroll it into view; the retry
-                   re-checks. */
-                if (hit && hit.contains(el)) el.scrollIntoView({ block: 'center', inline: 'center' });
-                let ancestor = el.parentNode;
-                while (ancestor) {
-                    const container = ancestor instanceof ShadowRoot ? ancestor.host : ancestor;
-                    if (container instanceof Element) {
-                        const style = getComputedStyle(container);
-                        const rect = container.getBoundingClientRect();
-                        /* The overflow of html and body applies to the window, not to their own boxes: a body
-                           with only positioned content is 0 px high and clips nothing. */
-                        const doc = container.ownerDocument;
-                        const isRoot = container === doc.body || container === doc.documentElement;
-                        const left = isRoot ? 0 : rect.left + container.clientLeft;
-                        const top = isRoot ? 0 : rect.top + container.clientTop;
-                        const right = isRoot ? innerWidth : left + container.clientWidth;
-                        const bottom = isRoot ? innerHeight : top + container.clientHeight;
-                        const clipsX = style.overflowX !== 'visible' && (x < left || x > right);
-                        const clipsY = style.overflowY !== 'visible' && (y < top || y > bottom);
-                        if (clipsX || clipsY) {
-                            throw new Error('ACTIONABILITY_TRANSIENT: Element is clipped by ' + describe(container) + '.');
-                        }
-                    }
-                    ancestor = container instanceof Element ? container.parentNode : null;
-                }
-            }
-            throw new Error('ACTIONABILITY_TRANSIENT: Element does not receive pointer events; covered by ' + describe(hit) + '.');
+        const { x, y, hit } = failed;
+            throw new Error('ACTIONABILITY_TRANSIENT: ' + (${MISS_REASON_SOURCE})(el, x, y, hit, describe));
         };
         const at = node => bounds => [{ x: position?.x ?? bounds.width / 2, y: position?.y ?? bounds.height / 2 }];
         let reached;
@@ -241,8 +215,8 @@ function actionabilityFunction(): string {
         }
         const { bounds, localX, localY } = reached;
         const x = bounds.left + localX, y = bounds.top + localY;
-        ${FRAME_OFFSETS_FN}
-        return { x, y, frameOffsets, width: bounds.width, height: bounds.height, description: describe(el), identity: identity(el), ...(viaLabel ? { viaLabel: true } : {}), ...(field ? { field } : {}) };
+        ${FRAME_PLACE_SOURCE}
+        return { x, y, depth, view, width: bounds.width, height: bounds.height, description: describe(el), identity: identity(el), ...(viaLabel ? { viaLabel: true } : {}), ...(field ? { field } : {}) };
     }`;
 }
 
@@ -255,6 +229,19 @@ export interface HitTargetRecheck {
 
 /** Recheck the current locator identity and hit target after its pointer-move hover work settles. */
 export async function recheckHitTarget(action: ActionablePoint, nth?: number): Promise<HitTargetRecheck> {
+    const checked = await recheckInDocument(action, nth);
+    if (!action.frames || !action.documentPoint || !checked.matchesResolvedTarget) return checked;
+    try {
+        // The <iframe> can move while the element stays where it was in its document.
+        const point = await placeInFrames(action.cdp, action.sessionId, action.frames, action.documentPoint, false);
+        const moved = Math.abs(point.x - action.x) > 1 || Math.abs(point.y - action.y) > 1;
+        return moved ? { ...checked, movedAway: true } : checked;
+    } catch {
+        return { matchesResolvedTarget: false, description: action.description };
+    }
+}
+
+async function recheckInDocument(action: ActionablePoint, nth: number | undefined): Promise<HitTargetRecheck> {
     const body = recheckTail(action);
     if ("ref" in action.locator) {
         try {
@@ -282,25 +269,23 @@ function runOnResolved<T extends JsonValue | HitTargetRecheck>(action: Actionabl
  * False also when the page cannot answer.
  */
 export async function isStillAt(
-    target: IAutomationTarget,
     action: ActionablePoint,
-    options: Pick<MouseActionOptions, "tabId" | "position" | "nth">,
+    options: Pick<MouseActionOptions, "position" | "nth">,
 ): Promise<boolean> {
     const body = `const identity = ${NODE_IDENTITY_SOURCE};
         const rect = el.getBoundingClientRect();
-        ${FRAME_OFFSETS_FN}
-        return { same: identity(el) === ${action.identity}, left: rect.left, top: rect.top, width: rect.width, height: rect.height, frameOffsets };`;
-    interface IState { same: boolean; left: number; top: number; width: number; height: number; frameOffsets: Array<{ x: number; y: number }> }
+        ${FRAME_PLACE_SOURCE}
+        return { same: identity(el) === ${action.identity}, left: rect.left, top: rect.top, width: rect.width, height: rect.height, view };`;
+    interface IState { same: boolean; left: number; top: number; width: number; height: number; view: [number, number] }
     try {
         const state = "ref" in action.locator
             ? await callOnRef(action.cdp, action.locator.ref, `function() { const el = this; ${body} }`, true) as IState
             : await runOnResolved(action, options.nth, body, null) as unknown as IState | null;
         if (!state?.same) return false;
-        const sessionId = "ref" in action.locator ? getRefSessionId(target.cdp(options.tabId), action.locator.ref) : undefined;
-        const point = target.inputCdp(options.tabId, sessionId).mapPoint({
+        const point = await placeInFrames(action.cdp, action.sessionId, action.frames && { ...action.frames, view: state.view }, {
             x: state.left + (options.position?.x ?? state.width / 2),
             y: state.top + (options.position?.y ?? state.height / 2),
-        }, state.frameOffsets);
+        }, false);
         return Math.abs(point.x - action.x) <= 1 && Math.abs(point.y - action.y) <= 1;
     } catch {
         return false;
@@ -312,7 +297,7 @@ function recheckTail(action: ActionablePoint): string {
     return `const describe = ${DESCRIBE_ELEMENT_SOURCE};
         const identity = ${NODE_IDENTITY_SOURCE};
         const hitTest = ${HIT_TEST_SOURCE};
-        const { hit } = hitTest(el, ${JSON.stringify(action.x)}, ${JSON.stringify(action.y)});
+        const { hit } = hitTest(el, ${JSON.stringify(action.documentPoint?.x ?? action.x)}, ${JSON.stringify(action.documentPoint?.y ?? action.y)});
         /* A late layout change (a toolbar that gets one more button) leaves a neighbour under the point. */
         const point = ${JSON.stringify(action.viaLabel ? null : action.documentPoint ?? null)};
         const box = el.getBoundingClientRect();
@@ -334,8 +319,7 @@ export async function resolveActionablePoint(
     } = {},
 ): Promise<ActionablePoint> {
     const baseCdp = target.cdp(options.tabId);
-    const sessionId = "ref" in locator ? getRefSessionId(baseCdp, locator.ref) : undefined;
-    const input = target.inputCdp(options.tabId, sessionId);
+    const refSessionId = "ref" in locator ? getRefSessionId(baseCdp, locator.ref) : undefined;
     const timeout = clampAutomationTimeout("action", options.timeout ?? AUTOMATION_TIMEOUTS.action.defaultMs);
     const deadline = Date.now() + timeout;
     let lastReason: string;
@@ -346,20 +330,29 @@ export async function resolveActionablePoint(
     while (true) {
         const extra = JSON.stringify({ requireStable, requireEnabled: options.requireEnabled, checkable: options.checkable, editable: options.editable });
         try {
-            const result = "ref" in locator
-                ? await callOnRef(baseCdp, locator.ref, `function() { return (${actionabilityFunction()}).call(this, null, null, null, ${Boolean(options.force)}, ${JSON.stringify(options.position ?? null)}, ${options.hitTest !== false}, false, ${extra}); }`, true)
-                : await evaluateWithCandidates(input.cdp, locator.selector,
-                    `(resolve) => (${actionabilityFunction()}).call(null, resolve, ${JSON.stringify(locator.selector)}, ${JSON.stringify(options.nth ?? null)}, ${Boolean(options.force)}, ${JSON.stringify(options.position ?? null)}, ${options.hitTest !== false}, ${revealed}, ${extra})`);
-            if (result.alreadyInState) {
-                return { x: 0, y: 0, width: 0, height: 0, description: "", identity: 0, locator, cdp: input.cdp, sessionId: input.sessionId, alreadyInState: true };
+            let result, sessionId = refSessionId, chain: IFrameHop[] = [];
+            if ("ref" in locator) {
+                result = await callOnRef(baseCdp, locator.ref, `function() { return (${actionabilityFunction()}).call(this, null, null, null, ${Boolean(options.force)}, ${JSON.stringify(options.position ?? null)}, ${options.hitTest !== false}, false, ${extra}); }`, true);
+                if (result.depth > target.automationCapabilities.rootFrameDepth) chain = await findRefFrames(baseCdp, locator.ref);
+            } else {
+                ({ value: result, sessionId, chain } = await evaluateScoped<any>(baseCdp, locator.selector, // eslint-disable-line @typescript-eslint/no-explicit-any
+                    `(resolve) => (${actionabilityFunction()}).call(null, resolve, ${JSON.stringify(locator.selector)}, ${JSON.stringify(options.nth ?? null)}, ${Boolean(options.force)}, ${JSON.stringify(options.position ?? null)}, ${options.hitTest !== false}, ${revealed}, ${extra})`, { withChain: true }));
             }
-            const point = input.mapPoint({ x: result.x, y: result.y }, result.frameOffsets);
-            return { ...result, ...point, documentPoint: { x: result.x, y: result.y }, locator, cdp: input.cdp, sessionId: input.sessionId, selectedAmongAll: revealed && options.nth !== undefined };
+            const input = target.inputCdp(options.tabId, sessionId);
+            if (result.alreadyInState) {
+                return { x: 0, y: 0, width: 0, height: 0, description: "", identity: 0, locator, cdp: input.cdp, sessionId, alreadyInState: true };
+            }
+            const documentPoint = { x: result.x, y: result.y };
+            const frames = chain.length ? { chain, view: result.view } : undefined;
+            const point = await placeInFrames(input.cdp, sessionId, frames, documentPoint, !options.force && options.hitTest !== false);
+            return { ...result, ...point, documentPoint, frames, locator, cdp: input.cdp, sessionId, selectedAmongAll: revealed && options.nth !== undefined };
         } catch (error: unknown) {
             const message = errMessage(error, "Mouse action failed.");
             if (message.includes("ACTIONABILITY_FATAL:")) throw new Error(message.replace("ACTIONABILITY_FATAL: ", ""), { cause: error });
             if (message.includes("ACTIONABILITY_TRANSIENT:")) {
                 lastReason = message.replace("ACTIONABILITY_TRANSIENT: ", "");
+            } else if (error instanceof FrameNotDrawnError) {
+                lastReason = message;
             } else if ("ref" in locator && /detached|No node with given id/i.test(message)) {
                 lastReason = "Element is detached.";
             } else if (!("ref" in locator) && isTransientLocatorError(error)) {
@@ -367,6 +360,9 @@ export async function resolveActionablePoint(
             } else {
                 throw error;
             }
+            // A selector that is really a snapshot ref will not appear: say so at once.
+            const refHint = lastReason === "Element not found." && "selector" in locator ? refSelectorHint(locator.selector) : undefined;
+            if (refHint) throw new Error(`${lastReason} ${refHint}`, { cause: error });
             if (lastReason === "Element is not visible." && options.hoverFirst !== false && options.onNotVisible && !triedNotVisibleAction) {
                 triedNotVisibleAction = true;
                 // Best effort: a reveal that cannot be applied (no unique hidden match, a detached
@@ -385,7 +381,9 @@ export async function resolveActionablePoint(
                     && (options.hoverFirst === false || triedNotVisibleAction)
                     ? " If it appears on hover, hover its container first with hover()."
                     : "";
-                throw new Error(`Timed out after ${timeout} ms: ${lastReason}${hoverHint}`, { cause: error });
+                const framed = lastReason === "Element not found." && "selector" in locator && !FRAME_STEP_PATTERN.test(locator.selector)
+                    ? await frameHint(baseCdp) : "";
+                throw new Error(`Timed out after ${timeout} ms: ${lastReason}${hoverHint}${framed}`, { cause: error });
             }
             await new Promise(resolve => setTimeout(resolve, Math.min(AUTOMATION_POLL_INTERVAL_MS, deadline - Date.now())));
         }
@@ -510,6 +508,8 @@ export interface SelectionOptions {
     operation?: string;    // read: the member name in "Strict locator matched N elements for <operation>"
     missing?: { value: JsonValue }; // return this when nothing is selected instead of throwing
     strict?: boolean;      // default true for action/read: more than one selected match throws; false = no ambiguity check
+    /** Selector locators: where the body ran, for a caller that maps a box to the page. */
+    placed?: (place: { sessionId?: string; chain: IFrameHop[] }) => void;
 }
 
 /** The one definition of "ref + nth": a ref names exactly one element. Reads treat { nth } as a position in
@@ -523,11 +523,13 @@ function strictReadMessageExpr(operation: string, countExpr: string): string {
     return `'Strict locator matched ' + ${countExpr} + ' elements for ${operation}; use { nth } or nth=.'`;
 }
 
-function selectionTail(selector: string, purpose: SelectionPurpose, body: string, options: SelectionOptions): string {
-    const notFound = options.missing ? `return ${JSON.stringify(options.missing.value)};`
-        : purpose === "read" ? `throw new Error(${strictReadMessageExpr(options.operation ?? "read", "0")});`
-            : purpose === "action" ? `throw new Error('Element not found or not visible: ' + ${JSON.stringify(selector)});`
-                : `throw new Error('Element not found: ' + ${JSON.stringify(selector)});`;
+/** `hint`: the selector looks like a ref. Then nothing is never answered with `null`. */
+function selectionTail(selector: string, purpose: SelectionPurpose, body: string, options: SelectionOptions, hint?: string): string {
+    const failure = (message: string) => `throw new Error(${message}${hint ? ` + ${JSON.stringify(` ${hint}`)}` : ""});`;
+    const notFound = options.missing && !(hint && options.missing.value === null) ? `return ${JSON.stringify(options.missing.value)};`
+        : purpose === "read" ? failure(strictReadMessageExpr(options.operation ?? "read", "0"))
+            : purpose === "action" ? failure(`'Element not found or not visible: ' + ${JSON.stringify(selector)}`)
+                : failure(`'Element not found: ' + ${JSON.stringify(selector)}`);
     return `if (!selected.length) { ${notFound} } return (function() { ${body} }).call(selected[0]);`;
 }
 
@@ -555,8 +557,12 @@ export async function runOnLocator<T>(
     if ("ref" in locator) {
         return callOnRef(cdp, locator.ref, `function() { const selected = ${refSelectionList(purpose, nth)}; ${selectionTail(locator.ref, purpose, body, options)} }`, true) as Promise<T>;
     }
-    return evaluateWithCandidates<T>(cdp, locator.selector,
-        selectorPageFunction(locator.selector, purpose, nth, () => selectionTail(locator.selector, purpose, body, options), options));
+    const read = selectorPageFunction(locator.selector, purpose, nth,
+        () => selectionTail(locator.selector, purpose, body, options, refSelectorHint(locator.selector)), options);
+    if (!options.placed) return evaluateWithCandidates<T>(cdp, locator.selector, read);
+    const found = await evaluateScoped<T>(cdp, locator.selector, read, { withChain: true });
+    options.placed(found);
+    return found.value;
 }
 
 /** `read` only: run `body` (page code) with `matches` = the selected elements (zero, one or all). */
@@ -573,8 +579,9 @@ export async function runOnReadMatches<T>(
 /** The selected element as a remote object (forceHover keeps the object to apply CDP pseudo states). */
 export async function locateElementObject(
     cdp: ActionablePoint["cdp"], locator: ElementLocator, purpose: SelectionPurpose, nth: number | undefined, options: SelectionOptions = {},
-): Promise<string> {
-    if ("ref" in locator) return resolveRef(cdp, locator.ref);
+): Promise<IFoundElement> {
+    if ("ref" in locator) return { sessionId: getRefSessionId(cdp, locator.ref), objectId: await resolveRef(cdp, locator.ref) };
     return evaluateCandidateObject(cdp, locator.selector,
-        selectorPageFunction(locator.selector, purpose, nth, () => selectionTail(locator.selector, purpose, "return this;", options), options));
+        selectorPageFunction(locator.selector, purpose, nth,
+            () => selectionTail(locator.selector, purpose, "return this;", options, refSelectorHint(locator.selector)), options));
 }

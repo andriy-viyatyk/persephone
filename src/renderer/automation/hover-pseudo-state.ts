@@ -1,6 +1,6 @@
 import type { CdpSession } from "./CdpSession";
-import { getRefSessionId } from "./ref";
 import { errMessage } from "../../shared/utils";
+import { isAutomationContextLoss } from "./context-loss";
 import { locateElementObject, type ElementLocator } from "./locator";
 import { inputRouteState } from "./input-route-state";
 
@@ -11,16 +11,17 @@ export async function forceHover(
     nth?: number,
     includeHidden = false,
 ): Promise<void> {
-    const sessionId = "ref" in locator ? getRefSessionId(cdp, locator.ref) : undefined;
+    let sessionId: string | undefined;
     let targetObjectId: string | undefined;
     let ancestorsObjectId: string | undefined;
     const elementObjectIds: string[] = [];
     let cssEnabled = false;
     try {
+        // The element first: it names the session, which is another one for an element in a cross-site frame.
+        ({ objectId: targetObjectId, sessionId } = await locateElementObject(cdp, locator, "action", nth, { force: includeHidden }));
         await cdp.send("DOM.enable", {}, sessionId);
         await cdp.send("CSS.enable", {}, sessionId);
         cssEnabled = true;
-        targetObjectId = await locateElementObject(cdp, locator, "action", nth, { force: includeHidden });
 
         // A selector engine may itself call DOM.getDocument (for example, role=); acquire the
         // frontend document only after the candidate object exists and before requesting node IDs.
@@ -73,8 +74,8 @@ export async function clearForcedHover(cdp: CdpSession, sessionId?: string): Pro
     try {
         await cdp.send("CSS.disable", {}, sessionId);
     } catch (error: unknown) {
-        // Detach and an already disabled CSS domain both mean the forced state is gone.
-        if (!/detach|not enabled|not attached|closed/i.test(errMessage(error))) throw error;
+        // Detach, a frame that went away and an already disabled CSS domain all mean the forced state is gone.
+        if (!isAutomationContextLoss(error) && !/detach|not enabled|not attached|closed/i.test(errMessage(error))) throw error;
     } finally {
         inputRouteState.unmarkForcedHover(cdp, sessionId);
     }

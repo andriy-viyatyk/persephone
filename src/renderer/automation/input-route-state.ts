@@ -129,6 +129,12 @@ export class InputRouteState {
         this.forcedHoverRoutes.add(routeKey(cdp, sessionId));
     }
 
+    /** The sessions of one registration that have a forced :hover. */
+    forcedHoverSessions(cdp: CdpSession): Array<string | undefined> {
+        const prefix = `${cdp.registrationKey}|`;
+        return [...this.forcedHoverRoutes].filter(route => route.startsWith(prefix)).map(route => route.slice(prefix.length) || undefined);
+    }
+
     hasForcedHover(cdp: CdpSession, sessionId?: string): boolean {
         return this.forcedHoverRoutes.has(routeKey(cdp, sessionId));
     }

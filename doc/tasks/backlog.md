@@ -11,6 +11,15 @@ Ideas and future tasks not yet planned for implementation.
 - [ ] **Remote trees (SSH / FTP / Kudu boards).** Boards supply Explorer trees; five phases in
   [remote-trees-roadmap.md](../reviews/archive/remote-trees-roadmap.md); phases 1–4 were EPIC-217..EPIC-220 (board trees, cross-tree copy/move, SSH and FTP boards; completed 2026-11-27/28); phase 5 was EPIC-223 (Kudu board, completed 2026-12-04). Remaining ideas: the roadmap's "Later / optional" list and a longer host deadline for `writeCommit` (uploads where the commit is the whole transfer, as in the Kudu board).
 
+## Follow-ups from EPIC-290 (ai-vision review, epic B)
+
+- [ ] **`evaluate`, `waitForFunction` and `waitFor({ text })` in a frame.** They read the main frame only (the help says so). A frame is read with a `frame=` selector.
+- [ ] **A drag into or out of a cross-site frame** is refused: the two sides are different CDP sessions.
+- [ ] **An iframe with the role `button` or `img`** is not recognized as a frame in a snapshot, and nothing names it.
+- [ ] **`role=…[include-hidden]` in a frame that is scrolled out of view** can end in `page-not-rendered`: Chromium does not answer the query there (read in the code, not run).
+- [ ] **`query()` leaves one remote object unreleased** in the page for each call (older than the epic).
+- [ ] **The first `label=` on a page with very many form controls is slow** (17 s with 20,000 controls, Chromium's `labels`; older than the epic).
+
 ## Follow-ups from EPIC-289 (ai-vision review, epic A)
 
 - [ ] **Automation in a minimized window is slow and has no screenshot.** Clicks took 0.1 to 18 s, and a screenshot fails with `page-not-rendered`. The final form was not measured.

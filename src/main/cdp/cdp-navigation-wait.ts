@@ -48,26 +48,39 @@ export async function armNavigationWait(
     const timeout = typeof request.timeout === "number" && Number.isFinite(request.timeout)
         ? clampAutomationTimeout("navigation", request.timeout) : AUTOMATION_TIMEOUTS.navigation.defaultMs;
     let urlMatches: (url: string) => boolean = () => true;
+    let timeoutDetail = (): string => "";
     if (kind === "url") {
-        urlMatches = compileWirePattern(request.urlPattern, {
-            stringMode: "exact", flags: "optional",
+        const pattern = compileWirePattern(request.urlPattern, {
             errors: {
                 shape: "waitForURL requires a string or RegExp URL pattern.",
                 invalidRegex: "waitForURL received an invalid regular expression.",
             },
-        }).test;
+        });
+        // The error counts the page's URLs and never names one.
+        const others = new Set<string>();
+        let matched = false;
+        urlMatches = (url) => {
+            const ok = pattern.test(url);
+            if (ok) matched = true;
+            else if (url) others.add(url);
+            return ok;
+        };
+        timeoutDetail = () => ` Pattern ${pattern.description}. ` + (matched
+            ? `A matching URL was reached, but the page did not reach "${waitUntil}".`
+            : `Page URLs seen during the wait that did not match: ${others.size}.`);
     }
+    const timeoutError = () => new Error(navigationTimeoutMessage(kind, timeout) + timeoutDetail());
     const target = resolveRoute();
     const wc = target.kind === "browser" ? target.webContents : undefined;
     if (!wc || wc.isDestroyed()) throw new Error("WebContents not found or destroyed");
-    if (wc.isCrashed()) return armRecoveryWait(key, wc, kind, timeout, urlMatches);
+    if (wc.isCrashed()) return armRecoveryWait(key, wc, timeout, urlMatches, timeoutError);
     const adopt = kind === "navigation" && request.adoptInProgress === true;
     // waitForNavigation and waitForURL watch what the page does; the other callers start a navigation after this returns.
     const ownNavigation = kind === "navigation" && !adopt;
     // A load that waits for its response holds every command to the page until it commits, and would be taken for ours.
     // A document that already shows is never stopped.
     if (ownNavigation && wc.isWaitingForResponse()) wc.stop();
-    const wait = createWait<NavigationResult>(timeout, () => navigationTimeoutError(kind, timeout));
+    const wait = createWait<NavigationResult>(timeout, timeoutError);
     const { token, promise, finish } = wait;
     const cancelled = () => new Error("Navigation wait was cancelled.");
     const tracker = new NavigationTracker({
@@ -125,8 +138,8 @@ export async function armNavigationWait(
     return token;
 }
 
-function navigationTimeoutError(kind: "navigation" | "url", timeout: number): Error {
-    return new Error(`Timed out waiting for ${kind === "url" ? "URL match" : "navigation"} after ${timeout} ms (timeout ${timeout} ms).`);
+function navigationTimeoutMessage(kind: "navigation" | "url", timeout: number): string {
+    return `Timed out waiting for ${kind === "url" ? "URL match" : "navigation"} after ${timeout} ms (timeout ${timeout} ms).`;
 }
 
 /**
@@ -136,11 +149,11 @@ function navigationTimeoutError(kind: "navigation" | "url", timeout: number): Er
 function armRecoveryWait(
     key: string,
     wc: WebContents,
-    kind: "navigation" | "url",
     timeout: number,
     urlMatches: (url: string) => boolean,
+    timeoutError: () => Error,
 ): string {
-    const wait = createWait<NavigationResult>(timeout, () => navigationTimeoutError(kind, timeout));
+    const wait = createWait<NavigationResult>(timeout, timeoutError);
     const { token, promise, finish } = wait;
     let committed: NavigationResult | undefined;
     const onNavigate = (_event: unknown, url: string, httpResponseCode: number): void => {

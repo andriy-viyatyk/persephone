@@ -101,8 +101,10 @@ about 500 ms after a page-prevented automation menu can lose the app menu once.
 
 `type()` replaces content and `clear()` removes it, also for `window.screen` board-frame refs.
 
-`select()` sets native `<select>` values programmatically (arrays work for `multiple`) and dispatches
-untrusted `input`/`change`. It checks visible, enabled and stable, but not the pointer hit-test.
+`select()` picks options of a native `<select>` programmatically (arrays work for `multiple`) and dispatches
+untrusted `input`/`change`. Each string is an option's value, else its label (exact, white space
+normalized); a miss lists the first options, except for a field that looks like it holds a secret.
+It checks visible, enabled and stable, but not the pointer hit-test.
 Use trusted click plus keys for custom dropdowns.
 `check()`/`uncheck()` wait for the control and click its visible label when it is hidden or covered.
 
@@ -154,13 +156,14 @@ await editor.setViewport({ width: 900, height: 700 }); // browser pages only
 
 `fillForm()` applies fields sequentially and names the first failing field; earlier changes remain.
 `setInputFiles()` accepts existing local files on hidden or visible file inputs. `evaluate()` accepts
-JSON-safe function args; string arrow functions are invoked. Screenshots support PNG/JPEG and
+JSON-safe function args; string arrow functions are invoked. A code string may use `await` at top level:
+it then runs as in the DevTools console and its last value is awaited. End it with the value (no `return`),
+and write an object literal in parentheses: `({ a: await load() })`. `await(x)` or `await [x]` as the first
+`await` is read as a name; wrap such code in `async () => { … }`. Screenshots support PNG/JPEG and
 quality for JPEG. Browser pages support `fullPage`; `target` and `fullPage` cannot be combined.
 An element screenshot waits for its `target` (`timeout`) and scrolls to it; a miss is an error.
-A `target` selector with several visible matches needs `{ nth }`. Cross-origin iframe element
-screenshots are unsupported; the error says to pass the iframe element's own ref from the parent
-document. Drag source and target must be in the same frame; cross-frame drag fails with
-`drag source and target must be in the same frame`.
+A `target` selector with several visible matches needs `{ nth }`. An element in a frame can be a
+screenshot or drag target.
 
 MCP may suggest a site extension after several pages of one site. Finish the current task first, then offer one if the work recurs; read `guides.agents["site-extensions"]` before building it. Turn these tips off in Settings → MCP Server / Mneme.
 
@@ -184,7 +187,9 @@ never restored. Browser privacy rules still apply.
 
 ## Selector engines and locator forms
 
-String locators use one shared grammar. CSS remains available, alongside these engines:
+String locators use one shared grammar. CSS remains available (`css=` names it), alongside these engines.
+All of them search open shadow roots too; for that and for iframes see
+[Frames and shadow DOM](./browser-frames.md).
 
 | Engine | Example | Match |
 |---|---|---|
@@ -194,7 +199,8 @@ String locators use one shared grammar. CSS remains available, alongside these e
 | `testid=` | `testid=save` | Exact, case-sensitive `data-testid`. |
 | `title=` / `alt=` | `title=Refresh` / `alt=Logo` | The corresponding attribute. |
 | `text=` | `text="Saved"` | Existing visible-text matching. Quoted text is exact after whitespace normalization. |
-| `ref=` | `ref=e12 >> text=Save` | A snapshot ref as the first step, scoped to the target's main frame. |
+| `ref=` | `ref=e12 >> text=Save` | A snapshot ref as the first step, in any frame. |
+| `frame=` | `frame=#pay >> role=button` | Enters the `<iframe>` that the step finds; the steps after it run inside. |
 
 Names and attribute values generally match a case-insensitive substring; quoted values with `s`
 (for example, `role=button[name="Save"s]`) match case-sensitive exact text, and `/pattern/flags`
@@ -218,7 +224,8 @@ form is convenient for composed locators, for example
 locator kinds include `role`, `label`, `placeholder`, `testId`, `title`, `alt`, `text`, and `selector`,
 with `name`, `exact`, `within`, `hasText`, `visible`, and `nth` modifiers. A role name may also be
 `{ regex, flags? }`; `within` accepts any locator form. A direct `{ ref }` keeps its frame scope;
-a `ref=` string step must be first and resolves in the target's main frame (a board's selected frame).
+a `ref=` string step must be first and can name an element in any frame.
+`snapshot({ root })` takes every locator form and `{ ref }`, also a ref inside a frame.
 
 For actions, `{ nth }` counts visible matches after final action visibility filtering. This differs
 from selector `nth=N`, which chooses from the raw ordered list before that filtering. Actions require
@@ -226,7 +233,7 @@ one visible match by default and retry transient attachment/visibility/actionabi
 methods are immediate: `count` and `allInnerTexts` allow multiple matches; `isVisible` returns false
 for zero but is strict for multiple; `isEnabled`, `isChecked`, and `innerText` require exactly one.
 `boundingBox` is strict for multiple, returns null when the match is not visible, and reports
-viewport CSS pixels; out-of-process frame refs cannot be translated. Reads count all matches
+viewport CSS pixels, also for an element in a frame. Reads count all matches
 (hidden too) and `{ nth }` picks from all, unlike actions; `getText`, `getValue`,
 `getAttribute`, `getHtml`, `exists` and `waitFor` use the first match.
 `innerText` is untrimmed; `query`'s `text` is trimmed and bounded. `isChecked` supports native and

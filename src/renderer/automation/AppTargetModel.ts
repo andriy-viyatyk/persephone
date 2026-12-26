@@ -31,6 +31,7 @@ class AppTargetModel implements IAutomationTarget, ISyntheticInputHost, ITabInfo
         forcedHover: false,        // the app window is not a guest page; CSS.forcePseudoState is not used on it
         verifiesClicks: false,     // window.screen clicks have no lost-click check
         guardsNativeDrag: true,    // an HTML5 drag in the app window would start a native OS drag and freeze main
+        rootFrameDepth: 0,
     };
 
     cdp(): CdpSession {

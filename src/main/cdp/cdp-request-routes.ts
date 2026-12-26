@@ -12,9 +12,9 @@ const MAX_ROUTE_BODY_BYTES = 1_048_576;
 const MAX_ROUTE_DELAY_MS = 30_000;
 const MAX_ROUTE_URL_PATTERN_CHARS = 2_000;
 const ROUTE_PATTERN_OPTIONS: WirePatternOptions = {
-    stringMode: "glob", flags: "required", strictKeys: true, limit: { max: MAX_ROUTE_URL_PATTERN_CHARS },
+    strictKeys: true, limit: { max: MAX_ROUTE_URL_PATTERN_CHARS },
     errors: {
-        shape: "A route pattern must be a URL glob or a regular expression descriptor.",
+        shape: "A route pattern must be a URL string (exact, glob or /path) or a regular expression descriptor.",
         invalidRegex: "The route regular expression or its flags are invalid.",
         length: `Route URL patterns must contain 1 to ${MAX_ROUTE_URL_PATTERN_CHARS} characters.`,
     },

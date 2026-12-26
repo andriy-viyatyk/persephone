@@ -435,3 +435,11 @@ export interface CdpOwnedFrames {
     rootTargetId?: string;
     frames: Array<{ targetId: string; parentId?: string; sessionId: string }>;
 }
+
+/** "all": every frame of the target may be read. "parent": a frame of the same process is read only when its parent document could read it. */
+export type CdpFrameAccess = "all" | "parent";
+
+/** The owned frames of an automation target, with the access rule of its host. */
+export interface CdpReadableFrames extends CdpOwnedFrames {
+    access: CdpFrameAccess;
+}

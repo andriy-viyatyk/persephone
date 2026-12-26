@@ -106,13 +106,15 @@ The shared methods include `click`, `hover`, `mouseDown`, `mouseMove`, `mouseUp`
 `select`, `check`, `uncheck`, `clear`, `pressKey`, `keyDown`, `keyUp`, `drag`, `fillForm`,
 `setInputFiles`, `evaluate`, `waitFor`, `screenshot`, `waitForResponse`, `dialogs`, `handleDialog`,
 `consoleMessages`, and `pageErrors`.
-Element actions accept a CSS selector or snapshot ref. Selectors matching multiple visible elements
+Element actions accept a CSS selector or snapshot ref. Selectors also search open shadow roots, and a
+`frame=` step (`frame=#pay >> role=button`) enters an iframe; see
+[Frames and shadow DOM](../../agents/browser-frames.md). Selectors matching multiple visible elements
 fail with the match count; pass `{ nth }` to choose one, or use a ref. Actions check that the target
 is attached, visible, stable, enabled, and receives the event. `{ force: true }` skips those checks.
 `type()` and `clear()` also need a field that is not read-only.
 Mouse and keyboard input is trusted by default. Pass `{ synthetic: true }` to supported input
-methods when a page specifically requires synthetic events. `select()` operates on native select
-elements programmatically; use trusted clicks and keys for custom dropdowns.
+methods when a page specifically requires synthetic events. `select()` picks options of a native
+select by value or label, programmatically; use trusted clicks and keys for custom dropdowns.
 
 `mouseDown()`, `mouseMove()`, and `mouseUp()` let a script hold a pointer button while it reads the
 page between movements. `wheel({ deltaX, deltaY }, target?)` sends trusted wheel input; omitted
@@ -133,8 +135,8 @@ closes during its release, such as when a click closes an owned popup.
 `waitFor()` accepts one selector, text, disappearing text, or time condition. Browser pages also
 provide `waitForSelector()`, `waitForNavigation()`, `waitForURL()`, and `navigateAndWait()` for
 navigation lifecycle and URL waits. `waitForResponse()` is available on all three surfaces; arm it
-before the action that sends the request. A string matches a URL exactly, while a `RegExp` can
-match query strings. It resolves when response headers arrive, or when the body finishes if
+before the action that sends the request. A string is the exact URL, a glob or a `/path`
+([rule](../../agents/browser-waits.md)); a `RegExp` also works. It resolves when response headers arrive, or when the body finishes if
 `includeBody: true`.
 
 Browser pages provide `networkRequests({ includeBodies: true })` to opt into retained request and

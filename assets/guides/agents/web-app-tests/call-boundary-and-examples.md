@@ -258,8 +258,9 @@ paste with nothing staged gets the page's last copy. Adopted-page cleanup resets
 ### Mock page requests
 
 Route declarations cross the test host as JSON, so route handlers are response objects rather than
-functions. URL strings use full-URL globs: `*` excludes `/`, `**` crosses `/`, `?` is literal, and
-`\\` escapes a wildcard. JSON regular expressions use `{ regex, flags? }`. The last registered
+functions. A URL string is the exact URL or a glob (`*` excludes `/`, `**` crosses `/`, `?` is literal,
+`\*` is a literal asterisk); one that starts with `/` is compared with the path on any host, with the
+query only when it has `?`. JSON regular expressions use `{ regex, flags? }`. The last registered
 matching route wins; `method`, `resourceTypes`, and positive `times` filters apply before a route is
 consumed.
 
@@ -326,6 +327,7 @@ boundary, so `waitForFunction` takes function source text, not a callback.
 | `page.getByText("Saved")` | `site.click("text=Saved")` or `site.count("text=Saved")` |
 | Snapshot ref from a model (Playwright has no `ref=` engine) | `await site.click({ ref: "e12" })` |
 | `page.locator("ul").getByRole("listitem").nth(-1)` | `site.click("ul >> role=listitem >> nth=-1")` |
+| `page.frameLocator("#pay").getByRole("button").click()` | `site.click("frame=#pay >> role=button")` |
 | `locator.count()` / `locator.isVisible()` | `site.count(locator)` / `site.isVisible(locator)` |
 | `locator.isEnabled()` / `locator.isChecked()` | `site.isEnabled(locator)` / `site.isChecked(locator)` |
 | `locator.innerText()` / `locator.allInnerTexts()` | `site.innerText(locator)` / `site.allInnerTexts(locator)` |

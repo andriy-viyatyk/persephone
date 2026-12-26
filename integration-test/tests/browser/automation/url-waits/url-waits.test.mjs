@@ -450,4 +450,74 @@ export default [
                 { message: "Timed out waiting for navigation after 3000 ms" });
         });
     }),
+
+    test("url patterns: waitForURL takes a path and a glob", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const url = `${server.base}/plain?q=1#s`;
+            await editor.navigateAndWait(url);
+            for (const pattern of ["/plain", "/plain?q=1", "/plain#s", "/pl*", "**/plain?q=1#s"]) {
+                const result = await editor.waitForURL(pattern, { timeout: 3000 });
+                ctx.expect([pattern, result.url]).toEqual([pattern, url]);
+            }
+            await ctx.expect.rejects(() => editor.waitForURL("/plain?q=2", { timeout: 700 }),
+                { message: "Timed out waiting for URL match after 700 ms" });
+        });
+    }),
+
+    test("url patterns: waitForResponse takes a path and a glob", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            for (const [pattern, fetched] of [["/data", "/data?x=1"], ["**/data", "/data"]]) {
+                const wait = track(editor.waitForResponse(pattern, { timeout: 5000 }));
+                await pause(500);
+                await editor.evaluate(`fetch(${JSON.stringify(fetched)}).then(() => true)`);
+                await wait.finished;
+                ctx.expect([pattern, wait.error, wait.result?.status, wait.result?.url])
+                    .toEqual([pattern, undefined, 200, server.base + fetched]);
+            }
+        });
+    }),
+
+    test("url patterns: a path pattern skips data: and blob: URLs", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const wait = track(editor.waitForResponse("/**", { timeout: 5000 }));
+            await pause(500);
+            await editor.evaluate(`(async () => {
+                await (await fetch("data:text/plain,x")).text();
+                await (await fetch(URL.createObjectURL(new Blob(["y"])))).text();
+                await fetch("/data");
+                return true;
+            })()`);
+            await wait.finished;
+            ctx.expect([wait.error, wait.result?.url]).toEqual([undefined, `${server.base}/data`]);
+        });
+    }),
+
+    test("url patterns: an exact URL with * still matches", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            const url = `${server.base}/data?q=*`;
+            const wait = track(editor.waitForResponse(url, { timeout: 5000 }));
+            await pause(500);
+            await editor.evaluate(`fetch(${JSON.stringify(url)}).then(() => true)`);
+            await wait.finished;
+            ctx.expect([wait.error, wait.result?.url]).toEqual([undefined, url]);
+        });
+    }),
+
+    test("url patterns: a timeout names the pattern and not a page URL", async (ctx) => {
+        await withServer(ctx, async (editor, server) => {
+            await editor.navigateAndWait(`${server.base}/plain?secret=abc`);
+            const navigation = track(editor.waitForURL("/nope", { timeout: 700 }));
+            await navigation.finished;
+            ctx.expect(navigation.error).toContain('"/nope" (path');
+            const response = track(editor.waitForResponse("**/nope", { timeout: 1500 }));
+            await pause(500);
+            await editor.evaluate(`fetch("/data").then(() => true)`);
+            await response.finished;
+            ctx.expect(response.error).toContain('"**/nope" (glob');
+            ctx.expect(response.error).toContain("did not match: 1.");
+            for (const error of [navigation.error, response.error]) {
+                ctx.expect([error.includes("secret"), error.includes("127.0.0.1")]).toEqual([false, false]);
+            }
+        });
+    }),
 ];

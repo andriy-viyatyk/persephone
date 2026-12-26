@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"><title>Frame selectors</title>
+    <style>
+        body { margin: 0; height: 1800px; }
+        iframe { display: block; width: 400px; height: 260px; border: 0; margin: 0 0 8px 40px; }
+        #nest { height: 470px; }
+        #box { margin: 0 0 0 40px; }
+    </style>
+</head>
+<body>
+    <button id="top-btn" style="margin:0 0 8px 40px">Top button</button>
+    <div id="frames"></div>
+    <div id="box">not a frame</div>
+    <script>
+        // ?only=same,cross shows some frames; ?style= styles them; ?port= adds a frame of this host on a second port.
+        window.frameLog = [];
+        window.loaded = [];
+        addEventListener("message", (event) => {
+            if (event.data && event.data.frame) frameLog.push(event.data);
+            if (event.data && event.data.drop) document.getElementById(event.data.drop)?.remove();
+        });
+        const params = new URLSearchParams(location.search);
+        const only = params.get("only")?.split(",");
+        const child = new URL("frame-selectors-child.html", location.href);
+        const cross = new URL(child);
+        cross.hostname = "localhost";
+        const nested = new URL(child);
+        nested.searchParams.set("nest", cross.href);
+        const sources = { same: child.href, opaque: null, cross: cross.href, nest: nested.href };
+        if (params.get("port")) {
+            const port = new URL(child);
+            port.port = params.get("port");
+            sources.port = port.href;
+        }
+        window.addFrame = (id, src) => {
+            const frame = document.createElement("iframe");
+            frame.id = frame.name = id;
+            frame.title = `${id} frame`;
+            frame.style.cssText = params.get("style") ?? "";
+            frame.src = src;
+            // Listen after `src` is set and before the append: the initial empty document is not reported.
+            frame.addEventListener("load", () => loaded.push(id));
+            document.querySelector("#frames").append(frame);
+            return frame;
+        };
+        (async () => {
+            if (!only || only.includes("opaque")) {
+                const text = await (await fetch(child)).text();
+                // A data: document has another origin and stays in the process of its parent.
+                sources.opaque = `data:text/html;charset=utf-8,${encodeURIComponent(text)}`;
+            }
+            for (const [id, src] of Object.entries(sources)) if (src && (!only || only.includes(id))) addFrame(id, src);
+        })();
+    </script>
+</body>
+</html>

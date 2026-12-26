@@ -99,6 +99,8 @@ export default [
             await activatePage(ctx, page.id);
             const snapshot = await ctx.callText("window.screen.snapshot", [], { dialog: true });
             ctx.expect(snapshot).not.toContain("Frame button");
+            ctx.expect(snapshot).not.toContain("frames-top-marker");
+            ctx.expect(snapshot).toMatch(/- Iframe[^\n]*\[content not shown: a separate page; for a browser tab use pages\[i\]\.editor\.snapshot\(\)\]/);
         } finally {
             await closeBrowserPage(ctx, page);
         }

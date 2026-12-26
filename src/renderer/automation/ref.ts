@@ -2,41 +2,76 @@
  * Centralized ref resolution for browser automation.
  *
  * Refs from accessibility snapshots:
- * - Main frame: [ref=e123] where 123 is backendDOMNodeId
- * - Iframe #1: `f1-e456`, where 1 is the frame index and 456 is the backendDOMNodeId.
+ * - The host's own session: [ref=e123] where 123 is backendDOMNodeId
+ * - Another session: `f1-e456`, where 1 is the number of the frame session and 456 is the backendDOMNodeId.
  *
- * Frame-scoped refs use the frame's CDP sessionId to resolve
+ * The prefix names a CDP session, not a frame: a frame of the same process as its parent has the
+ * parent's prefix. Frame-scoped refs use the frame's CDP sessionId to resolve
  * in the correct iframe context via CDP DOM.resolveNode + Runtime.callFunctionOn.
  */
 import { cdpExceptionMessage, type CdpSession } from "./CdpSession";
 import { errMessage } from "../../shared/utils";
+import { isFrameSessionGone } from "./context-loss";
 
 // ── Frame Session Map ───────────────────────────────────────────────
 
-/**
- * Map from CDP registration key to frame-index maps. Each snapshot replaces the map for the
- * host that produced it, while maps for other browser tabs, board frames, and the app window stay
- * available for refs minted by those hosts.
- */
-const frameSessionMaps = new Map<string, Map<number, string>>();
-
-/** Update the frame session map. Called by buildSnapshot() after attaching to iframes. */
-export function setFrameSessions(registrationKey: string, map: Map<number, string>): void {
-    frameSessionMaps.set(registrationKey, map);
+/** Per host: a frame session keeps its number while it lives, and a number is never given twice. */
+interface HostFrames {
+    last: number;
+    sessions: Map<number, string>;
+    numbers: Map<string, number>;
 }
+
+/** By CDP registration key: each browser tab, board frame and the app window has its own numbers. */
+const hostFrames = new Map<string, HostFrames>();
+
+function framesOfHost(registrationKey: string): HostFrames {
+    let host = hostFrames.get(registrationKey);
+    if (!host) {
+        host = { last: 0, sessions: new Map(), numbers: new Map() };
+        hostFrames.set(registrationKey, host);
+    }
+    return host;
+}
+
+/** The number of a frame session in the refs of this host. */
+export function frameNumber(registrationKey: string, sessionId: string): number {
+    const host = framesOfHost(registrationKey);
+    let number = host.numbers.get(sessionId);
+    if (number === undefined) {
+        number = ++host.last;
+        host.numbers.set(sessionId, number);
+        host.sessions.set(number, sessionId);
+    }
+    return number;
+}
+
+/** After a snapshot of the whole host: forget the frames that are gone. `live` is undefined when it is not known. */
+export function dropGoneFrames(registrationKey: string, live: ReadonlySet<string> | undefined): void {
+    const host = framesOfHost(registrationKey);
+    if (!live) return;
+    for (const [sessionId, number] of host.numbers) {
+        if (live.has(sessionId)) continue;
+        host.numbers.delete(sessionId);
+        host.sessions.delete(number);
+    }
+}
+
+/** The element of a ref is gone: removed, its document replaced, or its frame closed. */
+export class GoneRefError extends Error {}
 
 // ── Ref Parsing ─────────────────────────────────────────────────────
 
-/** Parsed ref with optional frame scope. */
+/** Parsed ref with its optional frame session. */
 export interface ParsedRef {
-    /** Frame index (null = main frame, 1+ = iframe). */
+    /** Number of the frame session; null is the host's own session. */
     frameIndex: number | null;
     /** CDP backendDOMNodeId within the frame. */
     backendNodeId: number;
 }
 
 /**
- * Parse a ref string to frame index + backendNodeId.
+ * Parse a ref string to frame session number + backendNodeId.
  * - "e123" → { frameIndex: null, backendNodeId: 123 }
  * - `f1-e456` → { frameIndex: 1, backendNodeId: 456 }
  */
@@ -58,23 +93,20 @@ export function parseRef(ref: string): ParsedRef {
 }
 
 function getFrameSessionId(cdp: CdpSession, ref: string, frameIndex: number): string {
-    const frameSessionMap = frameSessionMaps.get(cdp.registrationKey);
-    if (!frameSessionMap) {
+    const host = hostFrames.get(cdp.registrationKey);
+    if (!host) {
         throw new Error(
             `No frame-session map is available for ref "${ref}" on this host. `
             + "Take a snapshot on this host before using iframe refs.",
         );
     }
 
-    const sessionId = frameSessionMap.get(frameIndex);
+    const sessionId = host.sessions.get(frameIndex);
     if (sessionId) return sessionId;
-
-    const frameCount = frameSessionMap.size;
-    const frameLabel = frameCount === 1 ? "frame" : "frames";
+    if (frameIndex <= host.last) throw new GoneRefError(`Ref "${ref}" belongs to an iframe that is gone. Re-take the snapshot.`);
     throw new Error(
-        `Ref "${ref}" names frame ${frameIndex}, but the last snapshot of this host had `
-        + `${frameCount} ${frameLabel}. The iframe may have been removed — re-take the snapshot `
-        + "and use a ref from it.",
+        `Ref "${ref}" names frame ${frameIndex}, which no snapshot of this host has shown. `
+        + "Take a snapshot and use a ref from it.",
     );
 }
 
@@ -88,7 +120,7 @@ export function getRefSessionId(cdp: CdpSession, ref: string): string | undefine
 
 /**
  * Resolve a ref to a CDP remote object ID.
- * For frame-scoped refs, uses the sessionId from frameSessionMap.
+ * For frame-scoped refs, uses the session of the ref's frame number.
  * Throws with a helpful message if the ref is stale.
  */
 export async function resolveRef(cdp: CdpSession, ref: string): Promise<string> {
@@ -106,8 +138,8 @@ export async function resolveRef(cdp: CdpSession, ref: string): Promise<string> 
     } catch (err: unknown) {
         const msg = errMessage(err);
         // Not one of the "stale" spellings: an action retries those until its timeout.
-        if (msg.includes("Session with given id not found")) {
-            throw new Error(`Ref "${ref}" belongs to an iframe that is gone. Re-take the snapshot.`, { cause: err });
+        if (isFrameSessionGone(err)) {
+            throw new GoneRefError(`Ref "${ref}" belongs to an iframe that is gone. Re-take the snapshot.`, { cause: err });
         }
         // CDP has two spellings for "this id is not usable here", and they mean different
         // things to the caller: the node is gone, or the node belongs to a different document —
@@ -115,14 +147,14 @@ export async function resolveRef(cdp: CdpSession, ref: string): Promise<string> 
         // Both are recovered the same way, and neither may reach the agent as a raw
         // `Error invoking remote method 'browser:cdp-send'` string.
         if (msg.includes("does not belong to the document")) {
-            throw new Error(
+            throw new GoneRefError(
                 `Ref "${ref}" belongs to a different document — it was taken from another frame or `
                 + "tab than the one being acted on. Take a snapshot of this one and use a ref from it.",
                 { cause: err },
             );
         }
         if (msg.includes("No node with given id")) {
-            throw new Error(
+            throw new GoneRefError(
                 `Ref "${ref}" is stale — the element is no longer in the DOM. Re-take the snapshot.`,
                 { cause: err },
             );
@@ -177,7 +209,9 @@ export async function callOnRef(
         }, sessionId);
 
         if (result.exceptionDetails) {
-            throw new Error(cdpExceptionMessage(result.exceptionDetails, "callOnRef failed"));
+            const message = cdpExceptionMessage(result.exceptionDetails, "callOnRef failed");
+            // A removed text node has no element parent.
+            throw message.includes("no element parent") ? new GoneRefError(message) : new Error(message);
         }
         return returnByValue ? result.result?.value : result;
     } finally {

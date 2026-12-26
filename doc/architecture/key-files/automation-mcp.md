@@ -20,7 +20,7 @@ Browser-like automation, CDP, the MCP server and shared `call` rules. Design: [M
 | What a `networkidle` wait still waits for | `/src/main/cdp/cdp-in-flight-requests.ts` |
 | Plumbing of an automation wait: one result, one clock, its cleanups (`createWait`, `armWithin`) | `/src/main/cdp/cdp-pending-wait.ts` |
 | Per-WebContents CDP debugger lifecycle, domain state, and event dispatch | `/src/main/cdp/CdpTarget.ts` |
-| URL-pattern rules for waits and routes (`compileWirePattern`) | `/src/main/cdp/url-pattern.ts` |
+| URL-pattern rules for waits and routes (`compileWirePattern`): a string is exact, glob or `/path` | `/src/main/cdp/url-pattern.ts` |
 | MCP HTTP listener policy and lifecycle | `/src/main/mcp/mcp-http-server.ts` |
 | MCP server definition — instructions, guides, tools | `/src/main/mcp/` |
 | MCP agent-tip session registry and request-scoped browser observations | `/src/main/mcp/agent-tips.ts`, `/src/renderer/scripting/ai-vision/agent-tip-collector.ts` |
@@ -52,13 +52,17 @@ Browser-like automation, CDP, the MCP server and shared `call` rules. Design: [M
 | Key table, modifier bits and the one parser of key texts (`parseKeyChord`) | `/src/renderer/automation/key-chord.ts` |
 | Locator read members and capped bulk capture | `/src/renderer/automation/locator-reads.ts` |
 | Browser-like automation operations: locators, mouse, keyboard, focus, forms, queries, events, navigation, screenshot, network | `/src/renderer/automation/locator.ts`, `/src/renderer/automation/mouse.ts`, `/src/renderer/automation/pointer-actions.ts`, `/src/renderer/automation/focus.ts`, `/src/renderer/automation/keyboard.ts`, `/src/renderer/automation/forms.ts`, `/src/renderer/automation/queries.ts`, `/src/renderer/automation/page-events.ts`, `/src/renderer/automation/navigation.ts`, `/src/renderer/automation/synthetic.ts`, `/src/renderer/automation/page-state.ts` |
+| The hint that a form control holds a secret (`looksLikeSecretField`): no option list, masked values | `/src/renderer/automation/secret-field.ts` |
 | Click event and target-change verification | `/src/renderer/automation/lost-click.ts` |
 | Automation on a hidden page: the render lease of an operation, the wait for frames, the user's focus, the limit of a command that only a drawn page answers | `/src/renderer/automation/render-lease.ts`, `/src/renderer/automation/user-focus.ts` |
 | A browser guest of a minimized window is not throttled during an automation operation | `/src/main/cdp/cdp-guest-rendering.ts` |
-| Shared in-page snippet library (element description, node identity, hit test) and CDP input session coordinate mapping | `/src/renderer/automation/page-scripts.ts`, `/src/renderer/automation/input-session.ts` |
-| Browser ref resolution and per-host iframe sessions: a snapshot ref is a `backendDOMNodeId` | `/src/renderer/automation/ref.ts` |
+| Shared in-page snippet library (element description, node identity, hit test, why a point is not reached) and the CDP input session | `/src/renderer/automation/page-scripts.ts`, `/src/renderer/automation/input-session.ts` |
+| Browser ref resolution and per-host frame session numbers: a snapshot ref is a `backendDOMNodeId` | `/src/renderer/automation/ref.ts` |
 | Selector execution and the one page-side selector grammar (`resolveCandidates`) with its target-selection rule | `/src/renderer/automation/selector-execution.ts` |
 | Accessibility snapshot | `/src/renderer/automation/snapshot.ts` |
+| Which document a frame element holds, its session and whether the host may read it | `/src/renderer/automation/frame-documents.ts` |
+| The document a selector runs in after `frame=` or a `ref=` of an element in a frame; the "page has frames" hint | `/src/renderer/automation/frame-scope.ts` |
+| The frames around an element, mapping its point to the session and the page, the hit test at every level | `/src/renderer/automation/frame-geometry.ts` |
 | In-page predicate polling and navigation/context-loss mapping | `/src/renderer/automation/wait-for-function.ts`, `/src/renderer/automation/context-loss.ts` |
 | `call` member policy (`classifyCall`, `CALL_MEMBER_POLICY`): wait deadlines, sensitive members (`sensitiveKindOfPath`, `SENSITIVE_KIND_RULES`) | `/src/shared/ai-vision-call-policy.ts` |
 | Main-owned `call` roots (`windows`, `main`, `guides`): reach, routing and per-view wording for `routeCallPath` and root descriptors | `/src/shared/ai-vision-main-roots.ts` |
@@ -66,7 +70,8 @@ Browser-like automation, CDP, the MCP server and shared `call` rules. Design: [M
 | Remote AiVision timeout precedence (per-call, remote-declared, session `boards.callTimeoutMs`, and built-in fallback) | `/src/shared/ai-vision-timeout.ts` |
 | Shared page-side visibility and native input-value primitives | `/src/shared/automation-page-primitives.ts` |
 | Automation timeout limits (default bridge window, short-wait 28 s and long-wait 595 s ceilings tied to the `call` limit, per-kind default/min/max, poll intervals) | `/src/shared/automation-timeouts.ts` |
-| Locator grammar validation tokens shared by the host object-locator compiler and the page parser | `/src/shared/locator-grammar.ts` |
+| Locator grammar validation tokens shared by the host object-locator compiler and the page parser, and the hint for a selector that is really a snapshot ref | `/src/shared/locator-grammar.ts` |
+| Open shadow roots for selectors: the roots below a scope, their one order, CSS combinators over a boundary, the shown text of a host (page code) | `/src/renderer/automation/composed-tree.ts` |
 | Shared local MCP endpoint URL format (IPv4 loopback and `/mcp` path) | `/src/shared/mcp-endpoint.ts` |
 | Structured `call` result `_meta`: key names, wire types and the validated reader `readCallMeta` | `/src/shared/mcp-result-type.ts` |
 | Automation target interfaces: `IAutomationTarget`, its capabilities, synthetic input and tab info | `/src/renderer/automation/types.ts` |

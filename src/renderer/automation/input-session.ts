@@ -1,13 +1,7 @@
 import type { CdpSession } from "./CdpSession";
-import type { IInputPoint, IInputSession } from "./types";
+import type { IInputSession } from "./types";
 
-/** Create the shared input session and map document points through same-process frames. */
+/** Create the shared input session of one CDP session; points are in that session's viewport. */
 export function createInputSession(cdp: CdpSession, sessionId?: string): IInputSession {
-    return {
-        cdp,
-        sessionId,
-        mapPoint: (point: IInputPoint, offsets: ReadonlyArray<IInputPoint> = []) => offsets.reduce(
-            (mapped, offset) => ({ x: mapped.x + offset.x, y: mapped.y + offset.y }), point,
-        ),
-    };
+    return { cdp, sessionId };
 }

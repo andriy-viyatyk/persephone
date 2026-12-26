@@ -6,7 +6,7 @@ import { clearForcedHover, forceHover } from "./hover-pseudo-state";
 import { armLostClickRecorder, assertClickWasDispatched } from "./lost-click";
 import type { IAutomationTarget, IInputSession, ISyntheticInputHost } from "./types";
 import type { ActionablePoint, ElementLocator, MousePosition, MouseActionOptions, ClickActionOptions } from "./locator";
-import { clearForcedHoverForLocator, dispatchMouseEvent, getModifierFlags, validatePoint } from "./pointer-actions";
+import { clearForcedHovers, dispatchMouseEvent, getModifierFlags, validatePoint } from "./pointer-actions";
 import { buttonFlag, inputRouteState } from "./input-route-state";
 
 const SYNTHETIC_HOVER_BODY = "this.dispatchEvent(new MouseEvent('mouseenter', {bubbles:false, composed:true})); this.dispatchEvent(new MouseEvent('mouseover', {bubbles:true, composed:true}));";
@@ -69,15 +69,17 @@ async function pressElement(
     }
     const { button, clickCount, modifiers } = pressOptions(options);
     const shouldCheckClick = options.checkClick !== false && button === "left" && target.automationCapabilities.verifiesClicks;
-    const recorder = shouldCheckClick ? await armLostClickRecorder(action.cdp, action.sessionId) : undefined;
+    // In a frame of the session's process the events stay in the window of that frame.
+    const inner = action.frames?.chain[0];
+    const documentNodeId = inner && inner.sessionId === action.sessionId ? inner.documentNodeId : undefined;
+    const recorder = shouldCheckClick ? await armLostClickRecorder(action.cdp, action.sessionId, documentNodeId) : undefined;
     try {
         const released = await pressAndRelease(target, action, action, {
             button, clickCount, modifiers, nativeMenu: options.nativeMenu, tabId: options.tabId,
         });
         if (released && recorder) {
             await assertClickWasDispatched(await recorder.readAfterSettle(), {
-                cdp: action.cdp, sessionId: action.sessionId, ...(action.documentPoint ?? action),
-                inChildFrame: !!action.frameOffsets?.length,
+                cdp: action.cdp, sessionId: action.sessionId, x: action.x, y: action.y,
             });
         }
     } finally {
@@ -90,7 +92,7 @@ export async function clickElement(
     locator: ElementLocator,
     options: ClickActionOptions = {},
 ): Promise<void> {
-    await clearForcedHoverForLocator(target, locator, options.tabId);
+    await clearForcedHovers(target, options.tabId);
     const { modifiers } = pressOptions(options);
     // A real click into the page also moves the embedder's focus to the webview. Without it the
     // host keeps focus elsewhere (a new tab's URL bar), and text typed after this click went there.
@@ -108,7 +110,7 @@ export async function clickToFocus(
     options: ClickActionOptions & { editable?: boolean },
     then: (action: ActionablePoint) => Promise<void>,
 ): Promise<void> {
-    await clearForcedHoverForLocator(target, locator, options.tabId);
+    await clearForcedHovers(target, options.tabId);
     const { modifiers } = pressOptions(options);
     await inputRouteState.withoutHeldModifiers(target.cdp(options.tabId), () =>
         actOn(target, locator, { ...options, reveal: true }, {
@@ -127,7 +129,7 @@ export async function hoverElement(
     locator: ElementLocator,
     options: MouseActionOptions = {},
 ): Promise<void> {
-    await clearForcedHoverForLocator(target, locator, options.tabId);
+    await clearForcedHovers(target, options.tabId);
     // No recheck: a hover often removes or replaces its own element.
     await actOn(target, locator, options, {
         focus: options.synthetic,
@@ -147,7 +149,7 @@ export async function hoverElement(
 }
 
 async function checkState(target: IAutomationTarget & ISyntheticInputHost, locator: ElementLocator, options: MouseActionOptions, desired: boolean): Promise<void> {
-    await clearForcedHoverForLocator(target, locator, options.tabId);
+    await clearForcedHovers(target, options.tabId);
     const modifiers = getModifierFlags(options.modifiers);
     let acted = false;
     await actOn(target, locator, { ...options, reveal: true, checkable: { checked: desired } }, {
@@ -199,7 +201,7 @@ export async function clickAtCoordinates(
     if (behavior.focusHost !== false) await target.focusWebview(options.tabId);
     const input = target.inputCdp(options.tabId);
     await clearForcedHover(input.cdp, input.sessionId);
-    const point = input.mapPoint(position, []);
+    const point = { x: position.x, y: position.y };
     const button = options.button ?? "left";
     const clickCount = options.clickCount ?? 1;
     if (!Number.isInteger(clickCount) || clickCount < 1) throw new Error("clickCount must be a positive integer.");

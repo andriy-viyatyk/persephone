@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Shadow selectors fixture</title></head>
+<body>
+<h1>Shadow fixture</h1>
+<x-card id="card"><span class="light">Slotted text</span><button class="light-btn" id="light" type="button">Light button</button><span slot="btn">Slot caption</span></x-card>
+<x-closed id="closed"></x-closed>
+<x-same id="first"></x-same><button id="light-same" type="button">Same</button>
+<x-off id="off" aria-disabled="true"></x-off>
+<e78 id="custom">custom element e78</e78>
+<script>
+window.log = [];
+document.addEventListener("click", (event) => window.log.push(event.composedPath()[0].id));
+const make = (name, html, mode = "open") => customElements.define(name, class extends HTMLElement {
+    connectedCallback() {
+        const root = this.attachShadow({ mode });
+        root.innerHTML = html;
+    }
+});
+make("x-deep", '<p>Deep text</p><button id="deep" type="button" data-testid="deep">Deep button</button>');
+make("x-price", "10");
+make("x-card", '<style>.box { padding: 8px; border: 1px solid }</style><div class="box">'
+    + '<h2 title="Shadow title">Card title</h2><img alt="Shadow logo" src="data:,">'
+    + '<button id="inner" type="button">Shadow button</button>'
+    + '<label for="n">Shadow name</label><input id="n">'
+    + '<span id="ref-label">Referenced label</span><input id="r" aria-labelledby="ref-label">'
+    + '<input id="s" placeholder="Shadow search">'
+    + '<label><input type="checkbox" id="agree" style="display: none">Shadow agree</label>'
+    + '<slot></slot><x-deep></x-deep><p>Price: <x-price></x-price></p>'
+    + '<div contenteditable="true" id="edit">old</div>'
+    + '<button id="slotbtn" type="button"><slot name="btn"></slot></button></div>');
+make("x-closed", '<button type="button">Closed button</button>', "closed");
+make("x-same", '<button id="shadow-same" type="button">Same</button>');
+make("x-off", '<button id="off-button" type="button">Off button</button>');
+</script>
+</body>
+</html>

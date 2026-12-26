@@ -68,7 +68,8 @@ and signed `nth=N` steps. Locator objects accept exactly one of `role`, `label`,
 `visible`, and `nth` modifiers. Regex role names use JSON-safe `{ regex, flags? }` objects.
 For example, `ref=e12 >> text=Save` scopes to a main-frame ref and `ref=` must be the first step;
 frame refs remain available through the direct `{ ref }` form. Snapshot roots and wait selector
-APIs remain selector/ref-only.
+APIs remain selector/ref-only. Persephone 5.0.27 lifts these frame and wait limits and lets selectors enter
+open shadow roots, with no bridge change: see [Frames and shadow DOM](../browser-frames.md).
 
 Bridge `1.60.0` also exposes `count`, `isVisible`, `isEnabled`, `isChecked`, `innerText`,
 `allInnerTexts`, `boundingBox`, `query`, and `waitForFunction` through `window.persephone.call()`.
@@ -80,7 +81,7 @@ results. Role and name are Chromium accessibility facts and may be null when no 
 exists. Returned refs are ordinary snapshot refs and remain valid while their element stays in the DOM.
 Snapshot pointer-generic names may include descendant text even when query's AX name is empty. Selector
 engines retain their own query ordering and visibility rules. `boundingBox` uses main-viewport CSS
-pixels; OOPIF refs are unsupported. `waitForFunction` accepts a function or source string, JSON-safe
+pixels; OOPIF refs were unsupported until Persephone 5.0.27. `waitForFunction` accepts a function or source string, JSON-safe
 args and results, rAF or numeric polling, and a timeout capped at 28 seconds. It runs caller-authored
 JavaScript in the board page and can mutate page state; over `persephone.call()` provide a source
 string because call arguments must be JSON. This wait does not extend the outer request timeout.

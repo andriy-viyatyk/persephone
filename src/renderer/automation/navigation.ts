@@ -2,7 +2,8 @@ import { type NavigationWaitOptions, type NavigationWaitResult, type BrowserResp
 import type { IAutomationTarget, INavigableTarget, ITabInfoTarget } from "./types";
 
 /**
- * A URL pattern for `waitForURL` / `waitForResponse`: an exact string, a RegExp, or — for callers
+ * A URL pattern for `waitForURL` / `waitForResponse`: a string (exact URL, glob or `/path`, read in
+ * `main/cdp/url-pattern.ts`), a RegExp, or — for callers
  * that pass JSON (MCP `call`, test stand-ins), which cannot carry a RegExp — `{ regex, flags? }`.
  */
 export type UrlPatternInput = string | RegExp | { regex: string; flags?: string };

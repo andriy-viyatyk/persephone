@@ -17,12 +17,17 @@ the test runner's MCP call boundary.
 
 ## Match a request
 
-Patterns are matched against the full request URL. A string uses glob syntax:
+A string is the exact request URL, or a glob:
 
 - `*` matches zero or more characters except `/`.
 - `**` can match `/` too.
 - `?` is a literal question mark.
-- `\\` escapes a wildcard.
+- `\*` is a literal asterisk.
+
+A string that starts with `/` is compared in the same way with the path of the request URL, on any host:
+`"/api/items"` also matches `/api/items?id=1` of a third-party host. The query counts only when the pattern
+has `?`. To pin the host, use a glob with the host. `waitForResponse` and `waitForURL` read strings by the
+same rule; a site extension's `requestRules` and a board's `browserUrlMasks` are different grammars.
 
 Renderer code may pass a `RegExp`. JSON callers use `{ regex, flags? }`:
 

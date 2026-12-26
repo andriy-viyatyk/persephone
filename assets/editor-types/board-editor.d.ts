@@ -156,7 +156,7 @@ export interface IBoardEditor extends Omit<IAutomationMethods, "clickAt" | "drag
     /** Click a board element; hoverFirst defaults true and reveals only after actionability reports not visible. */
     click(locator: IBrowserElementLocator, options?: IBrowserClickOptions): Promise<void>;
     networkRequests(options?: { tabId?: string }): Promise<IBrowserNetworkRequest[]>;
-    /** Wait for a matching completed response on the board frame; owned existing OOPIFs are included. */
+    /** Wait for a matching completed response on the board frame; owned existing OOPIFs are included. A string is the exact URL, a glob or a `/path`. */
     waitForResponse(urlOrRegex: string | RegExp | { regex: string; flags?: string }, options?: IBrowserResponseWaitOptions): Promise<IBrowserResponse>;
     /** Read host-owned dialogs without accessing the blocked board frame. */
     dialogs(options?: ITabOption): Promise<{ dialogs: IBoardDialogRecord[] }>;
