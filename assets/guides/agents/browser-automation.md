@@ -19,7 +19,8 @@ and read-only. A synthetic key with `target` goes to that element.
 Input and reads also work on a page or tab that is not visible, and the user's active page stays; a board
 screenshot is the exception ([Testing boards](./boards/testing.md)). A `wheel`, `screenshot` or `role=` lookup
 that gets no drawn page (a minimized or covered window, or a busy page) fails with `page-not-rendered` instead
-of staying pending: restore the window, call `pages.showPage(pageId)`, then retry.
+of staying pending: restore the window, call `pages.showPage(pageId)`, then retry. In a minimized window, input and
+locator reads make the page `visible` while they run; `evaluate` and `waitForFunction` read it as it is.
 
 Selector actions resolve visible matches strictly: multiple visible matches fail immediately.
 Narrow the selector, use a snapshot ref, or choose a zero-based `{ nth }` index among visible

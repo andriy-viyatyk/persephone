@@ -10,7 +10,7 @@ export const monaco = id => `${slot(id)} .monaco-editor-host-root .view-lines`;
  * Click the switch segment of `editorId`. The segment is marked first: an option can appear while the test reads
  * (File Diff, when git answers), and a position read before that would hit its neighbour.
  */
-export async function clickSwitch(ctx, id, editorId) {
+export async function clickSwitch(ctx, id, editorId, { dialog = false } = {}) {
     await ctx.waitFor(c => c.script(`const options = await app.pages.findPage(${JSON.stringify(id)}).editorSwitches.options;
         const radios = document.querySelectorAll(${JSON.stringify(segment(id))});
         const index = options.findIndex(option => option.id === ${JSON.stringify(editorId)});
@@ -18,7 +18,7 @@ export async function clickSwitch(ctx, id, editorId) {
         document.querySelectorAll('[data-test-target]').forEach(element => element.removeAttribute('data-test-target'));
         radios[index].setAttribute('data-test-target', '');
         return true;`), found => String(found) === 'true', { message: `the switch offers ${editorId}` });
-    await ctx.app.window.screen.click('[data-test-target]');
+    await ctx.call("window.screen.click", ["[data-test-target]"], { dialog });
 }
 
 /** Keep every `channel` request unsent until `release` or `window.__us2467.fail()`. The IPC limit is 30 s. */

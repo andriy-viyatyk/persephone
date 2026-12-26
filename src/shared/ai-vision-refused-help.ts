@@ -14,6 +14,7 @@ import {
     type ICallRequest,
     type ICallResult,
     type PathSegment,
+    type SeenKinds,
 } from "ai-vision";
 
 /** `listedKind` is the kind under which the refused node lists this child, if it lists it. */
@@ -48,7 +49,7 @@ export function helpOnlyNode(kind: string): HelpOnlyNode | undefined {
 }
 
 /** True for a path that only asks for help: it ends in `$help` or `$describe` and calls nothing. */
-export function isHelpOnlyPath(path: string): boolean {
+function isHelpOnlyPath(path: string): boolean {
     let steps: PathSegment[];
     try {
         steps = parsePath(path);
@@ -62,14 +63,17 @@ export function isHelpOnlyPath(path: string): boolean {
 /** `resolve`, and for a help-only path that it refused, the static help with the reason of the refusal. */
 export async function resolveHelpAlways(
     request: ICallRequest,
-    resolve: (request: ICallRequest) => Promise<ICallResult>,
+    seenKinds: SeenKinds,
+    resolve: (request: ICallRequest, seenKinds: SeenKinds) => Promise<ICallResult>,
 ): Promise<ICallResult> {
-    const refused = await resolve(request);
+    // The hint of a refused answer that is dropped below was never sent: it must not count as sent.
+    const sentBefore = new Set(seenKinds);
+    const refused = await resolve(request, seenKinds);
     const path = request.path ?? "";
     // An empty `resolvedUpTo` is a refused root (a board that is not permitted): that gate stays closed.
     if (refused.reason !== "restricted" || !refused.resolvedUpTo || !isHelpOnlyPath(path)) return refused;
     // `$describe` of the refused node itself does not step from it.
-    const described = await resolve({ path: `${refused.resolvedUpTo}.$describe`, maxLength: Number.MAX_SAFE_INTEGER });
+    const described = await resolve({ path: `${refused.resolvedUpTo}.$describe`, maxLength: Number.MAX_SAFE_INTEGER }, seenKinds);
     const node = described.result as IAiDescription | undefined;
     if (!node?.members) return refused;
     const reason = String(refused.error);
@@ -77,7 +81,7 @@ export async function resolveHelpAlways(
     const declared = helpOnlyNodes.get(node.kind);
     const { root, standInPath } = buildStandIn(node, parsePath(path), parsePath(refused.resolvedUpTo).length, reason,
         declared?.reason === reason ? declared : undefined);
-    return { ...await resolveCall(root, { ...request, path: standInPath }), path };
+    return { ...await resolveCall(root, { ...request, path: standInPath }, sentBefore), path };
 }
 
 function staticPart(node: IAiDescription | IAiVisionDescriptor): StaticNode {

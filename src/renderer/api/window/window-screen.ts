@@ -71,7 +71,11 @@ export function requireNoPrivateOverlay(): void {
 }
 
 export interface IWindowScreenOptions {
-    /** Agent callers: refuse every operation, and recording.start, while something private of the user shows (windowScreenRefusal). */
+    /**
+     * Agent callers: refuse every operation, and recording.start, while something private of the user shows
+     * (windowScreenRefusal). A recording that already runs goes on, by decision: the user sees and controls it, and
+     * may record any page.
+     */
     guardPrivatePages?: boolean;
 }
 

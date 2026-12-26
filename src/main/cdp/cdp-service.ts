@@ -213,10 +213,10 @@ export const cdpService = {
     async handleDialog(event: Electron.IpcMainInvokeEvent, key: string, accept: boolean, promptText?: string): Promise<void> {
         return cdpPageEvents.handleDialog(key, accept, promptText, resolveTarget(key, event.sender), resolveBoardSession);
     },
-    async automationBegin(event: Electron.IpcMainInvokeEvent, key: string): Promise<void> {
+    async automationBegin(event: Electron.IpcMainInvokeEvent, key: string, wake: boolean): Promise<void> {
         const route = resolveTarget(key, event.sender);
         await cdpPageEvents.automationBegin(key, route, resolveBoardSession, event.sender);
-        if (route.kind === "browser" && route.webContents) holdGuestRendering(key, route.webContents, event.sender);
+        if (route.kind === "browser" && route.webContents) holdGuestRendering(key, wake ? route.webContents : undefined, event.sender);
     },
     automationEnd(key: string): void {
         releaseGuestRendering(key);

@@ -14,7 +14,7 @@ type McpCallOutcome = { result: unknown } | { error: string };
 
 const MAX_REQUEST_LOG_ENTRIES = 200;
 /** What the renderer tells the main process beside an answer; the agent never gets it. */
-const INTERNAL_RESULT_KEYS = new Set(["_tipObservations", "_sourcePath", "_modelReads", "_eventCursor"]);
+const INTERNAL_RESULT_KEYS = new Set(["_tipObservations", "_sourcePath", "_modelReads", "_eventCursor", "seen"]);
 const requestHistory: McpRequestEntry[] = [];
 
 export function logIncomingRequest(

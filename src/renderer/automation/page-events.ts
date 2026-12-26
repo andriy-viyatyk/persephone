@@ -45,15 +45,19 @@ export async function snapshot(
     return result;
 }
 
-/** Keep the main-process automation activity lease around the complete public operation. */
+/**
+ * Keep the main-process automation activity lease around the complete public operation. `wake`: it needs a page that
+ * draws, so a page of a minimized window is not throttled meanwhile (the page then sees itself visible).
+ */
 export async function withAutomationActivity<T>(
     target: IAutomationTarget,
     tabId: string | undefined,
+    wake: boolean,
     operation: () => Promise<T>,
 ): Promise<T> {
     const key = target.cdp(tabId).registrationKey;
     // The pending-dialog preflight rejects here, with its message free of the IPC framing.
-    await invokeUnwrapped(BrowserChannel.automationBegin, key);
+    await invokeUnwrapped(BrowserChannel.automationBegin, key, wake);
     try {
         return await operation();
     } finally {

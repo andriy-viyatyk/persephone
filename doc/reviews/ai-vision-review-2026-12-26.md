@@ -1,6 +1,6 @@
 # Review of the live ai-vision model, 2026-12-26
 
-> **Status:** accepted on 2026-12-26; the four epics of section 8 are done. H1 and S4 wait for a decision about the `ai-vision` library.
+> **Status:** accepted on 2026-12-26; the four epics of section 8 are done, and H1 and S4 are fixed in `ai-vision` 2.1.0 (US-2673).
 >
 > **Reviewed:** installed Persephone 5.0.26, through the MCP `call` tool and over HTTP (`127.0.0.1:7865/mcp`), as an agent uses it.
 > Source references are to branch `upcoming-v5.0.27` at `c421bc91b`.
@@ -184,6 +184,8 @@ The same node prints a path that cannot be called: `capabilities["agent.session"
 
 ### S4. `helpSearch` ranks poorly
 
+**Fixed (US-2673, `ai-vision` 2.1.0).**
+
 - "open a file" returns `explorer.openSearch()`, `settings.elements` and `fs.showOpenDialog()` first. `pages.openFile` is not in the first five.
 - "click a button in a web page" puts a board page's `click` first and does not say that a browser page has it too.
 - One member appears twice (its line and its `$help`), and shared members appear once per host.
@@ -205,7 +207,7 @@ The same node prints a path that cannot be called: `capabilities["agent.session"
 
 | # | Finding | Suggested change |
 |---|---|---|
-| H1 | **`$help` always repeats the full member list,** also right after the hint sent it, and with `hints: "never"`. `pages.$help` is 6,207 characters each time. Reading `$help` also does not count as sent: the next plain read sends the members again. | Leave out members that this session already has ("members: sent earlier; `hints: "always"` repeats them"), and count `$help` as sent. |
+| H1 | **`$help` always repeats the full member list,** also right after the hint sent it, and with `hints: "never"`. `pages.$help` is 6,207 characters each time. Reading `$help` also does not count as sent: the next plain read sends the members again. | Leave out members that this session already has ("members: sent earlier; `hints: "always"` repeats them"), and count `$help` as sent. **Fixed (US-2673, `ai-vision` 2.1.0):** `$help` then prints the names, and says how to get the lines again. |
 | H2 | **Reading `guides` returns about 22,400 characters every time.** 19,900 are a cut JSON tree with entries such as `"…": "2 more fields"`. The hint below it (2,500 characters) already holds the useful list. | Return a short summary as the value, like other nodes. Keep the full tree behind a method. **Fixed (EPIC-291).** |
 | H3 | Every new session starts with an event about a changed board shape, for a page the agent never used. | Send this event only for pages the agent has read. **Fixed (EPIC-291).** |
 
@@ -221,7 +223,7 @@ Four epics, one after another. A wrong success is worse than an error, so it com
 | D. Help and structure | S1, S2, D1, D2, D5, D6 | Members are found faster; comprehension questions run before and after | [EPIC-292](../epics/EPIC-292.md) Done |
 
 **Not in these epics:** H1 (`$help` repeats the member list) and S4 (`helpSearch` ranking) are code of the `ai-vision` library
-(`core/hint`, `core/help-search`). They need a library release, which is a separate decision.
+(`core/hint`, `core/help-search`). They were released afterwards as `ai-vision` 2.1.0 (US-2673).
 
 B1, B2, B3 and B4 each need a UI test that fails without the fix. The current tests appear to use a visible page and complete navigations, which would
 explain why these were not found; I did not check the suite for this.

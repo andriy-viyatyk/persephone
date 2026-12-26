@@ -102,7 +102,8 @@ async function answerSwitch(ctx, pageId, editor, answer) {
     // A toast that an earlier test left covers the toolbar.
     await inApp(ctx, `document.querySelectorAll('[data-type="notification"] [data-part="close"] [data-type="icon-button"]')
         .forEach((button) => button.click())`);
-    await clickSwitch(ctx, pageId, editor);
+    // The question can open before the click has answered.
+    await clickSwitch(ctx, pageId, editor, { dialog: true });
     await waitForBoardDialog(ctx, QUESTION);
     await ctx.call("dialogs[0].click", [answer], { dialog: true });
     await ctx.waitFor(() => dialogTitle(ctx), (title) => title !== QUESTION);

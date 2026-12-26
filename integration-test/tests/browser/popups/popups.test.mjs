@@ -455,6 +455,8 @@ export default [
             for (let attempt = 0; attempt < 4; attempt += 1) {
                 await ctx.app.pages[page.id].editor.click("#open");
             }
+            // The limit is app-wide: the next test must wait until this burst is out of the window.
+            lastPopupOpenedAt = Date.now();
             const screen = await ctx.waitFor(
                 (activeContext) => activeContext.callText("window.screen.snapshot", [{ maxChars: 12000 }]),
                 (value) => value.includes("popup") && value.includes("blocked on this page"),

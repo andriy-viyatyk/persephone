@@ -37,6 +37,9 @@ export function isRequestTimeout(error: unknown): boolean {
     return error instanceof McpError && error.code === ErrorCode.RequestTimeout;
 }
 
+/** A test reads a whole `$help`, also when an earlier test of the session read the same list; no other call gets a hint. */
+const hintsFor = (path: string | undefined): "always" | "never" => path?.endsWith("$help") ? "always" : "never";
+
 export class McpClient {
     private client?: Client;
     private transport?: StreamableHTTPClientTransport;
@@ -76,23 +79,23 @@ export class McpClient {
         throw new Error(`--attach needs Persephone 5.0.25 or newer; the running app is ${version}. Restart or update the app, then run again.`);
     }
     async call(path?: string, args?: unknown, options: ClientCallOptions = {}): Promise<unknown> {
-        const result = await this.finalCall(path, args, { timeout: options.timeout ?? this.timeouts.request, maxLength: runnerCallMaxLength(options.maxLength), allowNavigation: options.allowNavigation ?? false, hints: "never" });
+        const result = await this.finalCall(path, args, { timeout: options.timeout ?? this.timeouts.request, maxLength: runnerCallMaxLength(options.maxLength), allowNavigation: options.allowNavigation ?? false });
         return this.decode(result, { path, args, maxLength: options.maxLength, allowDialog: options.dialog ?? false, textOnly: false, testWindowIndex: options.testWindowIndex });
     }
     async callText(path?: string, args?: unknown, options: ClientCallOptions = {}): Promise<string> {
-        const result = await this.finalCall(path, args, { timeout: options.timeout ?? this.timeouts.request, maxLength: runnerCallMaxLength(options.maxLength), allowNavigation: options.allowNavigation ?? false, hints: "never" });
+        const result = await this.finalCall(path, args, { timeout: options.timeout ?? this.timeouts.request, maxLength: runnerCallMaxLength(options.maxLength), allowNavigation: options.allowNavigation ?? false });
         return this.decode(result, { path, args, maxLength: options.maxLength, allowDialog: options.dialog ?? false, textOnly: true, testWindowIndex: options.testWindowIndex }) as string;
     }
     /** Assigns `value` to the writable property named by `path` (the `call` tool's `value` field). */
     async set(path: string, value: unknown, options: { timeout?: number; testWindowIndex?: number } = {}): Promise<unknown> {
-        const result = await this.finalCall(path, undefined, { timeout: options.timeout ?? this.timeouts.request, maxLength: runnerCallMaxLength(undefined), hints: "never", value });
+        const result = await this.finalCall(path, undefined, { timeout: options.timeout ?? this.timeouts.request, maxLength: runnerCallMaxLength(undefined), value });
         return this.decode(result, { path, args: { value }, allowDialog: false, textOnly: false, testWindowIndex: options.testWindowIndex });
     }
     async rawCall(path?: string, args?: unknown, options: { timeout?: number; maxLength?: number; allowNavigation?: boolean; hints?: "always" | "never"; value?: unknown } = {}): Promise<{ isError?: boolean; content?: ContentBlock[]; _meta?: Record<string, unknown> }> {
         // The crash check comes first: a stop closes the client of a dead app, and later calls must still say so.
         return untilAppExit(this.child, () => formatStep("call", path, args, this.redactor), async () => {
             if (!this.client) throw new Error("MCP connection is not healthy.");
-            const request: Record<string, unknown> = { hints: options.hints ?? "never" };
+            const request: Record<string, unknown> = { hints: options.hints ?? hintsFor(path) };
             if (path !== undefined) request.path = path;
             if (args !== undefined) request.args = args;
             if ("value" in options) request.value = options.value;
@@ -112,7 +115,7 @@ export class McpClient {
             if (pending?.reason !== "running" || !pending.runId || attention.length || remaining <= PENDING_FOLLOW_MARGIN_MS) return reply;
             reply = await this.rawCall(`${prefix}script.result`,
                 [pending.runId, { timeoutMs: remaining - PENDING_FOLLOW_MARGIN_MS }],
-                { timeout: remaining, maxLength: options.maxLength, hints: "never" });
+                { timeout: remaining, maxLength: options.maxLength });
         }
     }
     async listTools(): Promise<unknown> {

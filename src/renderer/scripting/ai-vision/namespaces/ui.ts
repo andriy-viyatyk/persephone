@@ -12,7 +12,7 @@ const USER_INTERFACE_MEMBERS: readonly IAiMember[] = [
     { name: "password", kind: "method", signature: "password(options?: { mode: 'encrypt' | 'decrypt' | 'change', message })", summary: "Password dialog.", caution: "blocks on the user; returns secret text" },
     {
         name: "notify", kind: "method", signature: "notify(message, type?: 'info' | 'success' | 'warning' | 'error', options?: { persistent })",
-        summary: "Toast; over call returns { key, runId } at once, without waiting for the user.",
+        summary: "Show the user a toast message; over call returns { key, runId } at once.",
         help: "type defaults to info. key is the toast's ui.alerts key. script.result(runId) gives \"clicked\", or null when it closed without a click; while the toast is up it answers pending ({ timeoutMs: 0 } only checks). In a script app.ui.notify resolves when the toast closes.",
     },
     { name: "textDialog", kind: "method", signature: "textDialog(options: { title, text, buttons, readOnly, options, width, height })", summary: "Monaco text dialog.", help: "readOnly defaults to true. options are editor settings: { language, wordWrap, minimap, lineNumbers }.", caution: "blocks on the user" },

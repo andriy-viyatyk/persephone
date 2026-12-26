@@ -45,7 +45,7 @@ export const BrowserChannel = {
     setDialogPolicy: "browser:set-dialog-policy",
     /** Renderer → Main (invoke): resolve the pending JavaScript dialog. */
     handleDialog: "browser:handle-dialog",
-    /** Renderer → Main (invoke): mark a target automation operation active/inactive. */
+    /** Renderer → Main (invoke): mark a target automation operation active/inactive. Begin args: (key, wake) */
     automationBegin: "browser:automation-begin",
     automationEnd: "browser:automation-end",
     /** Main → Renderer: a dialog of this registration key waits for automation (policy "manual"). Args: (key) */

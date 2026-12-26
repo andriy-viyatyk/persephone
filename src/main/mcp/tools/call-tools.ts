@@ -16,7 +16,7 @@ import { capabilityRouter } from "../../capability/capability-router";
 import { CAPABILITY_AGENT_BRIDGE_ALLOWANCE_MS } from "../../../shared/capability-limits";
 import { classifyCall } from "../../../shared/ai-vision-call-policy";
 import { cutScriptRunId, isPendingScriptResult, pendingScriptMarker } from "../../../shared/ai-vision-script-result";
-import { isHelpOnlyPath, resolveHelpAlways } from "../../../shared/ai-vision-refused-help";
+import { resolveHelpAlways } from "../../../shared/ai-vision-refused-help";
 import { pendingAfterFor } from "../../../shared/automation-timeouts";
 import type { CallBlockRole, ICallAttention } from "../../../shared/mcp-result-type";
 import { buildCallMeta, fillWindowIndex, mergeAttention } from "./call-result-meta";
@@ -213,7 +213,7 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry, mcpStatus:
                 path: z.string().optional().describe("Dotted path into the object model; omit for the overview."),
                 args: z.array(z.unknown()).optional().describe("Method arguments (JSON array); use it for any non-trivial value, such as strings with quotes or newlines."),
                 value: z.unknown().optional().describe("Value to assign to the property the path ends in. Not with args."),
-                hints: z.enum(["auto", "always", "never"]).optional().describe("auto (default): each kind's member list once per session, live children always; always: repeat member lists; never: no hints."),
+                hints: z.enum(["auto", "always", "never"]).optional().describe("auto (default): each kind's member list once per session, also in $help, live children always; always: repeat member lists; never: no hints."),
                 maxLength: z.number().int().min(1).optional().describe("Cap for string or structured results (default 20000); a cut result carries totalLength or shown/total. Images are returned whole."),
                 timeoutMs: z.number().int().positive().optional().describe("Wait for a call under pages[i].editor.app (a board's or web page's own model); default 30000. No effect elsewhere."),
                 allowNavigation: z.boolean().optional().describe("For a method call under pages[i].editor.app: return { navigated: true } if the page loses its document during the call."),
@@ -236,15 +236,13 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry, mcpStatus:
                     const result: ICallResult = { path, error: route.error };
                     response = { result };
                 } else if (route.local) {
-                    // A refused help request is resolved twice; the hint of the dropped answer was not sent.
-                    const seen = () => isHelpOnlyPath(path) ? new Set(seenKinds) : seenKinds;
                     const result = await resolveHelpAlways({
                         path,
                         args: Array.isArray(params.args) ? params.args as unknown[] : undefined,
                         hints: params.hints as HintMode | undefined,
                         maxLength: typeof params.maxLength === "number" ? params.maxLength : undefined,
                         ...("value" in params ? { value: params.value } : {}),
-                    }, (request) => resolveCall(mainRoot, request, seen()));
+                    }, new Set(seenKinds), (request, seen) => resolveCall(mainRoot, request, seen));
                     response = { result };
                 } else {
                     const forward = route.forward!;
@@ -339,10 +337,10 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry, mcpStatus:
                         envelope.tip = tips.observe(observations);
                     }
                 }
-                // Everything the hint has printed in full (the kind, its member list, shared member groups), so
-                // it is sent once per session even when the renderer answered.
-                const hint = (response.result as { hint?: { seen?: readonly string[] } } | undefined)?.hint;
-                for (const key of hint?.seen ?? []) seenKinds.add(key);
+                // Everything the hint or `$help` has printed in full (the kind, its member list, shared member groups),
+                // so it is sent once per session even when the renderer answered.
+                const sent = response.result as Pick<ICallResult, "hint" | "seen"> | undefined;
+                for (const key of [...sent?.hint?.seen ?? [], ...sent?.seen ?? []]) seenKinds.add(key);
                 return toCallResult(response, resultPrefix, ownsPendingState);
             },
         },

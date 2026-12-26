@@ -68,6 +68,8 @@ export class AutomationSurface {
             render?: boolean;
             /** False: a navigation or a wait that only listens to the page, so it does not wait for frames first. */
             frames?: boolean;
+            /** The operation runs the caller's own code: in a minimized window the page stays hidden, as that code may ask. */
+            asItIs?: boolean;
             /** The operation sends trusted keys (runOnDrawnPage guards where they go). */
             sendsKeys?: boolean;
         },
@@ -94,7 +96,8 @@ export class AutomationSurface {
         return runOnDrawnPage(this.target, drawing, ready,
             drawn => {
                 this.options.driving?.(tabId);
-                return withAutomationActivity(this.target, tabId, async () => { await drawn(); return invoke(); });
+                return withAutomationActivity(this.target, tabId, drawing.render && !options.asItIs,
+                    async () => { await drawn(); return invoke(); });
             });
     }
 
@@ -190,7 +193,7 @@ export class AutomationSurface {
         return this.run("setInputFiles", options?.tabId, () => setInputFiles(this.target, resolveElementLocator(locator), paths, options), { passive: false, tip: true });
     }
     evaluate(expression: string | IBrowserEvaluateFunction, options?: IBrowserEvaluateOptions): Promise<unknown> {
-        return this.run("evaluate", options?.tabId, () => evaluateInTarget(this.target, expression, options), { passive: false, tip: true });
+        return this.run("evaluate", options?.tabId, () => evaluateInTarget(this.target, expression, options), { passive: false, tip: true, asItIs: true });
     }
     count(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<number> {
         return this.run("count", options?.tabId, () => locatorCount(this.target, resolveElementLocator(locator), options), { passive: false, tip: true });
@@ -218,7 +221,7 @@ export class AutomationSurface {
         return this.run("query", options?.tabId, () => locatorQuery(this.target, resolveElementLocator(locator), options), { passive: false, tip: true });
     }
     waitForFunction(fn: string | IBrowserEvaluateFunction, options?: IBrowserWaitForFunctionOptions): Promise<IBrowserJsonValue> {
-        return this.run<IBrowserJsonValue>("waitForFunction", options?.tabId, () => waitForFunction(this.target, fn, options), { passive: false, tip: true });
+        return this.run<IBrowserJsonValue>("waitForFunction", options?.tabId, () => waitForFunction(this.target, fn, options), { passive: false, tip: true, asItIs: true });
     }
     waitFor(options: IWaitForOptions): Promise<void> {
         if (options.state !== undefined && options.selector === undefined) throw new Error("'state' can only be used with 'selector'.");

@@ -59,6 +59,9 @@ function raceTimeout(promise, timeout, message, onTimeout) {
     ]).finally(() => clearTimeout(timer));
 }
 
+/** A test reads a whole `$help`, also when an earlier test of the session read the same list; no other call gets a hint. */
+const hintsFor = (path) => path?.endsWith("$help") ? "always" : "never";
+
 export class McpClient {
     constructor(url, timeouts) {
         this.url = url;
@@ -91,9 +94,9 @@ export class McpClient {
         throw new Error(`MCP did not become ready before the startup deadline: ${lastError?.message ?? "no connection"}`);
     }
 
-    async rawCall(path, args, { maxLength, timeout = this.timeouts.request } = {}) {
+    async rawCall(path, args, { maxLength, timeout = this.timeouts.request, hints = hintsFor(path) } = {}) {
         if (!this.client) throw new Error("MCP connection is not healthy");
-        const request = { hints: "never" };
+        const request = { hints };
         if (args !== undefined) request.args = args;
         if (path !== undefined) request.path = path;
         if (maxLength !== undefined) request.maxLength = maxLength;

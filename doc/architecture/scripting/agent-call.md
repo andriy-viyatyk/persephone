@@ -224,8 +224,9 @@ call router, the board router, the main and board root descriptors, the renderer
 
 The MCP call tool keeps its `seenKinds` hint-deduplication set in the MCP server closure, so it is
 shared by calls in one session while the renderer remains stateless. With automatic hints, a
-descriptor kind's member list is sent once per session; live children and explicitly requested
-hints are still handled by the resolver. A call with an omitted or empty path clears that set
+descriptor kind's member list is sent once per session, in a hint or in `$help` (`hint.seen` and `seen` of the
+answer say which); after that `$help` prints the member names only, and `hints: "always"` repeats the lines. Live
+children are still handled by the resolver. A call with an omitted or empty path clears that set
 before resolving, making the root call an orientation/reset operation after a client-side context
 compaction. The root's overview is prose orientation, while its member list comes from the normal
 descriptor hint, so it is not duplicated in `AiRoot`'s root overview.

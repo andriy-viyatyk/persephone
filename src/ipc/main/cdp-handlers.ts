@@ -8,7 +8,7 @@ export function initCdpHandlers(): void {
     guardedIpcHandle(BrowserChannel.markDialogReported, (event, key: string) => cdpService.markDialogReported(event, key));
     guardedIpcHandle(BrowserChannel.setDialogPolicy, (event, key: string, policy: PageDialogPolicy) => cdpService.setDialogPolicy(event, key, policy));
     guardedIpcHandle(BrowserChannel.handleDialog, (event, key: string, accept: boolean, promptText?: string) => cdpService.handleDialog(event, key, accept, promptText));
-    guardedIpcHandle(BrowserChannel.automationBegin, (event, key: string) => cdpService.automationBegin(event, key));
+    guardedIpcHandle(BrowserChannel.automationBegin, (event, key: string, wake: boolean) => cdpService.automationBegin(event, key, wake));
     guardedIpcHandle(BrowserChannel.automationEnd, (_event, key: string) => cdpService.automationEnd(key));
     guardedIpcHandle(BrowserChannel.armNavigationWait, (_event, key: string, options: Parameters<typeof cdpService.armNavigationWait>[1]) => cdpService.armNavigationWait(key, options));
     guardedIpcHandle(BrowserChannel.awaitNavigationWait, (_event, token: string) => cdpService.awaitNavigationWait(token));

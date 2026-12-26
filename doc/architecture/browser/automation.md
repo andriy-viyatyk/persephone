@@ -82,7 +82,7 @@ The active page, what it shows and the user's focus stay as they are, and an ope
 | Lease, readiness, focus guard and the wait for the first frames, for every operation of `AutomationSurface.run` except a timed wait, a response wait and the reads of recorded events (requests, console, errors, dialogs, `handleDialog`). Navigations, `waitForNavigation` and `waitForURL` do not wait for frames: a pending load would hold the frame check | `automation/render-lease.ts` |
 | The user's focus: keys take the focus from another guest first, and the focus goes back after the operation | `automation/user-focus.ts` |
 | A wheel, screenshot or `role=` query that gets no answer (a minimized or covered window, or a busy page) fails with `page-not-rendered` at the operation timeout, but not before 2 s | `answerFromDrawnPage` in `automation/render-lease.ts` |
-| A guest of a minimized window is not throttled while an operation runs | `main/cdp/cdp-guest-rendering.ts` |
+| A guest of a minimized window is not throttled while an operation runs, and then the page sees itself visible. `evaluate` and `waitForFunction` (`asItIs`), a timed wait and a response wait wake nothing | `main/cdp/cdp-guest-rendering.ts` |
 
 Code that reacts to a frame, such as `dismissOverlays`, the popover's close, the URL bar's first focus and a board
 frame's focus on load, ignores an element that is drawn behind (`isDrawnBehind`, `core/utils/offstage.ts`; the mark

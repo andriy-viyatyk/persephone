@@ -42,7 +42,7 @@ function withWarning(result: IRendererCallResult, text: string | undefined): IRe
 // app.call() and persephone.call() intentionally remain plain-value APIs without this envelope.
 export async function aiCall(
     request: ICallRequest,
-    seenKinds?: SeenKinds,
+    seenKinds: SeenKinds = new Set(),
     eventCursor = 0,
     collectTips = false,
     pendingAfterMs = DEFAULT_PENDING_AFTER_MS,
@@ -58,7 +58,7 @@ export async function aiCall(
     // The context lives as long as the call, not as long as the request: a pending call still uses its wrappers.
     const run = async (): Promise<IRendererCallResult> => {
         try {
-            const resolved = await resolveHelpAlways(request, (next) => resolveAiCall(context, next, seenKinds, {
+            const resolved = await resolveHelpAlways(request, seenKinds, (next, seen) => resolveAiCall(context, next, seen, {
                 callContext: { eventCursor, tipCollector, pendingAfterMs, delivery, pageDialogs, modelReads },
             }));
             const answer = delivery.envelope && !resolved.error ? deliveredResult(request.path, delivery) : resolved;

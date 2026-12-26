@@ -19,7 +19,6 @@ Ideas and future tasks not yet planned for implementation.
 
 ## Follow-ups from EPIC-291 (ai-vision review, epic C)
 
-- [ ] **A window recording goes on when the user's private page comes to the front.** A recording that an agent started on a normal page keeps recording it, and a script can then stop it and read the file (`call` refuses `stop` only while the page is visible). Needs a choice: pause, stop or blank. Seen in US-2667.
 - [ ] **`pages[i].grouped.$help` creates the grouped page.** The library reads a property before it explains it, and reading `grouped` has a side effect. The refused form is safe since US-2667; the ordinary one is not. Confirmed live; the clean fix is in the library (explain a member with a `caution` from its row).
 - [ ] **`ui.addScreenLock()` over `call` cannot be released.** The handle with `release` does not survive the call, so the overlay stays until a reload. Found by reading in US-2666, not tried.
 - [ ] **`guides.agents["ai-vision"]` is close to the default answer length.** With CRLF line endings (a Windows checkout) the page is 20,121 characters and cut by 121; the limit is 20,000. Split it, or read guides with LF. Seen in US-2668.
@@ -35,7 +34,7 @@ Ideas and future tasks not yet planned for implementation.
 
 ## Follow-ups from EPIC-289 (ai-vision review, epic A)
 
-- [ ] **Automation in a minimized window is slow and has no screenshot.** Clicks took 0.1 to 18 s, and a screenshot fails with `page-not-rendered`. The final form was not measured.
+- [ ] **Automation in a minimized window is slow and has no screenshot.** Clicks took 0.1 to 18 s, and a screenshot failed with `page-not-rendered`. The final form was tried once (2026-12-26, a small page): a click took 0.1 s and a `role=` count 1 s; a screenshot was not tried.
 - [ ] **A click on a background page that opens a dialog under the policy `manual`** leaves the focus on that hidden page until the dialog is answered.
 - [ ] **A wheel in a script whose page handler opens a dialog under `manual`** ends with `page-not-rendered` (read in the code, not run).
 - [ ] **`waitForNavigation` right after a call that starts the navigation** timed out in 2 of 12 tries on a visible page, probably because the load was over before the wait was armed. Not proven.
@@ -560,7 +559,6 @@ The larger ones are in the [review's roadmap](../reviews/code-review-2026-12-24.
 - [ ] **A normal download that is running is lost at quit without a question.** Only private pages ask now. (US-2588)
 - [ ] **Downloads that automation captured in an Incognito page** can stay in the temporary folder of the computer for up to 24 hours
   (`download-capture.ts`); the end of the session could remove them. (US-2588)
-- [ ] **A window recording that already runs is not stopped** when a private page or its dialog appears; only the start is refused. (US-2591)
 - [ ] **Mute, hard reload, DOM and log reads and prompt answers do not check which window owns the guest** (rest of BRW-9 of the first review);
   `unregister` does.
 - [ ] **The permission policy still holds the app window, boards and web pages in one file** (rest of BRW2-4). The rules of web pages have their own
