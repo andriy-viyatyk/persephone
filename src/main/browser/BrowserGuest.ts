@@ -4,6 +4,7 @@ import { BrowserChannel, BrowserEvent } from "../../ipc/browser-ipc";
 import { errMessage } from "../../shared/utils";
 import { guestShortcut } from "../app-shortcuts";
 import { getNavigationScheme, getPageOpenAction } from "../../shared/browser-navigation-policy";
+import { navigationSourceUrl } from "./navigation-scheme-guards";
 import { destroyPopupWithNodeIntegration, guardPopupWindow, popupWindowOptions } from "./popup-policy";
 import { desktopPlacement } from "../test-mode/desktop-placement";
 import { BrowserPopupGate } from "./popup-gate";
@@ -151,7 +152,7 @@ export class BrowserGuest {
         });
         // Redirect and subframe scheme guards are attached when the guest is created
         // (`guardBrowserGuestAtCreation`); this listener adds the host hand-off for external schemes.
-        on("will-navigate", (event: Electron.Event, url: string) => this.handleNavigation(event, url));
+        on("will-navigate", (details: Electron.Event & Electron.WebContentsWillNavigateEventParams) => this.handleNavigation(details));
         on("context-menu", (event: Electron.Event, params: Electron.ContextMenuParams) => {
             event.preventDefault();
             this.sendEvent("context-menu", {
@@ -159,11 +160,13 @@ export class BrowserGuest {
                 mediaType: params.mediaType !== "none" ? params.mediaType : undefined,
                 selectionText: params.selectionText || undefined, isEditable: params.isEditable || undefined,
                 editFlags: params.editFlags, x: params.x, y: params.y,
+                sourceUrl: params.frameURL || params.pageURL,
             });
         });
         on("before-input-event", (event: Electron.Event, input: Electron.Input) => this.handleInput(event, input));
         this.webContents.setWindowOpenHandler(({ url, disposition, features }) => {
-            const action = getPageOpenAction(url);
+            const sourceUrl = this.webContents.getURL();
+            const action = getPageOpenAction(url, sourceUrl);
             if (action !== "open") {
                 if (action === "handoff") this.handOffExternal(url);
                 return { action: "deny" };
@@ -175,7 +178,7 @@ export class BrowserGuest {
             }
             if (tab) {
                 this.releaseLostPress("a new tab");
-                this.sendEvent("new-window", { url, disposition });
+                this.sendEvent("new-window", { url, disposition, sourceUrl });
                 return { action: "deny" };
             }
             const parentWindow = BrowserWindow.fromWebContents(this.senderWebContents) ?? undefined;
@@ -216,8 +219,9 @@ export class BrowserGuest {
         }
     }
 
-    private handleNavigation(event: Electron.Event, url: string): void {
-        const scheme = getNavigationScheme(url);
+    private handleNavigation(event: Electron.Event & Electron.WebContentsWillNavigateEventParams): void {
+        const url = event.url;
+        const scheme = getNavigationScheme(url, navigationSourceUrl(event));
         if (scheme === "invalid") return;
         if (scheme === "chromium") this.unload.noteIntent({ kind: "load", url });
         else if (scheme === "blocked") {

@@ -324,7 +324,7 @@ export class BrowserWebviewModel {
                 break;
             case "new-window":
             case "scheme-handoff": // a non-Chromium URL the page asked for; openLink sends it to the board-scheme hand-off
-                if (data.url) this.model.pageLinks.openLink(data.url, internalTabId, "page");
+                if (data.url) this.model.pageLinks.openLink(data.url, internalTabId, "page", data.sourceUrl);
                 break;
             case "popups-blocked":
                 this.model.prompts.countBlockedPopup(internalTabId, data.popupId); break;

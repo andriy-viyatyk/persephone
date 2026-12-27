@@ -381,6 +381,8 @@ export interface BrowserEventData {
     /** `popups-blocked`: the popup window that was refused; absent for the tab's own page. */
     popupId?: string;
     disposition?: string;
+    /** `new-window`, `context-menu`: the address of the document that holds the link. */
+    sourceUrl?: string;
     /** Context menu fields (from Electron's context-menu event params) */
     linkURL?: string;
     srcURL?: string;

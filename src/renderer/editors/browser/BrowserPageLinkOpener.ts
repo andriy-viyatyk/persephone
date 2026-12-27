@@ -26,8 +26,8 @@ export type PageLinkOrigin = "menu" | "page";
 /**
  * The only way out of a browser page: what is taken out of it (text, resources, results of site actions, link targets
  * and image sources) is opened here, so it carries the page's privacy and route (`sourceSession`).
- * URLs from page data follow the page-open policy (`getPageOpenAction`), never the address-bar path, so a page cannot
- * open a local file or a `data:` document as a top-level tab. Trusted sources (address bar, restore,
+ * URLs from page data follow the page-open policy (`getPageOpenAction`), never the address-bar path, so a web page
+ * cannot open a local file (a local page can, as in Chrome), and no page a `data:` document, as a top-level tab. Trusted sources (address bar, restore,
  * scripts, bookmarks) use `BrowserEditor.navigation.navigate()` / `addTab()` directly.
  */
 export class BrowserPageLinkOpener {
@@ -154,9 +154,10 @@ export class BrowserPageLinkOpener {
         return openSiteActionVideo(item, isCurrent, sourceSession, !!sourceSession?.route, editorRaiser(this.model));
     }
 
-    /** Open a page-supplied link in a new internal tab, in the group of the tab it came from. */
-    openLink(url: string, sourceTabId: string, origin: PageLinkOrigin): void {
-        const action = getPageOpenAction(url);
+    /** Open a page-supplied link in a new internal tab, in the group of the tab it came from. `sourceUrl` is the
+     *  document that holds the link; only a local one may open a local file. */
+    openLink(url: string, sourceTabId: string, origin: PageLinkOrigin, sourceUrl?: string): void {
+        const action = getPageOpenAction(url, sourceUrl);
         if (action === "handoff") {
             this.handOff(url, sourceTabId, origin);
             return;

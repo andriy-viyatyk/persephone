@@ -62,6 +62,12 @@ The scheme rules live in one module shared by both processes,
 - `getNavigationScheme(url)` classifies a URL as `blocked` (`file:`, `app-asset:`), `chromium`
   (`http`, `https`, `about`, `blob`, `mailto`, `tel`), `external` (anything else — `data:`,
   `javascript:`, Persephone's and boards' schemes) or `invalid`.
+- Both functions take the address of the **document that asks** (`sourceUrl`). A `file:` page may open a
+  `file:` URL, as in Chrome, so `blocked` becomes `chromium` / `open`. Without a source, or from any other
+  page, local files stay blocked. Stricter than Chrome: a network path (`file://host/…`) opens only from a page
+  on the same host, so a page on disk cannot make the computer sign in to a server it names. The source is the
+  initiating frame for navigations (`navigationSourceUrl`), the top document for `window.open` (Chromium itself
+  refuses a web frame's local URL there), and the frame that holds the link for the context menu.
 - `getPageOpenAction(url)` is the rule for a URL **taken from page data** that would become a new
   top-level document: `chromium` → `open`, `external` → `handoff`, `blocked`/`invalid` → `refuse`.
 
@@ -87,7 +93,7 @@ A refused context-menu item shows one notification; a refused `target=_blank`/`w
 silent, as in Chrome. Chromium itself rewrites a `javascript:` link target to `about:blank#blocked`
 before it reaches the context menu.
 
-**`BLOCKED_PROTOCOLS` is a navigation guard only.** It stops a page from *navigating* (main frame,
+**`BLOCKED_PROTOCOLS` is a navigation guard only.** It stops a web page from *navigating* (main frame,
 subframe or redirect) to `file:` or `app-asset:` — it does not and cannot stop a `fetch`, an
 `XMLHttpRequest` or a `<script src>`. A `file:` document that the user opened on purpose still has
 the extra `file:` privileges of the `grantFileProtocolExtraPrivileges` fuse (left on because the
@@ -119,13 +125,13 @@ Keep both mechanisms in mind when changing either. Removing `app-asset:` from
 protocol to that list does **not** make it unreadable from page script.
 
 The main process owns navigation policy as well as event forwarding. Page-initiated navigation to
-`file:` and `app-asset:` is denied; other non-Chromium schemes, including Persephone's internal
+`file:` (except from a `file:` page) and `app-asset:` is denied; other non-Chromium schemes, including Persephone's internal
 schemes, are prevented from navigating the page and are handed to the host only after a recent user
 activation, where only a registered board claim can consume them. The scheme guards are attached when
 the guest is created, before registration. App-initiated navigation such as restoring a local page is
 separate from page-initiated navigation; URLs the renderer opens on a page's behalf go through
 `BrowserPageLinkOpener` and the same shared rule. Popup windows receive their own guards: they cannot
-navigate to local files or non-Chromium schemes, cannot open non-Chromium URLs, and a popup that enables
+navigate to local files (except from a local page) or non-Chromium schemes, cannot open non-Chromium URLs, and a popup that enables
 Node integration is destroyed.
 
 ## Reload and the `beforeunload` guard

@@ -86,14 +86,15 @@ export function guardPopupWindow(
     applyPopupPageGuards(childContents);
     showPopupOrigin(childWindow);
     childContents.setWindowOpenHandler(({ url, disposition, features }) => {
-        if (getPageOpenAction(url) !== "open") return { action: "deny" };
+        const sourceUrl = childContents.getURL();
+        if (getPageOpenAction(url, sourceUrl) !== "open") return { action: "deny" };
         const tab = disposition === "foreground-tab" || disposition === "background-tab";
         if (!gate.allowOpen(tab ? "tabs" : "popups")) {
             sendEvent("popups-blocked", { url, popupId }); // assigned below, before the handler can run
             return { action: "deny" };
         }
         if (tab) {
-            sendEvent("new-window", { url, disposition });
+            sendEvent("new-window", { url, disposition, sourceUrl });
             return { action: "deny" };
         }
         return { action: "allow", overrideBrowserWindowOptions: popupWindowOptions(childWindow.getBounds(), features) };

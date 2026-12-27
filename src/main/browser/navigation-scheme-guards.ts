@@ -7,21 +7,27 @@ interface NavigationEventTarget {
     on(event: string, handler: (...args: unknown[]) => void): void;
 }
 
+/** The address of the frame that asked for a navigation; undefined (no local files) when it is unknown. */
+export function navigationSourceUrl(details: { initiator?: Electron.WebFrameMain | null }): string | undefined {
+    return details.initiator?.url;
+}
+
 /**
  * Scheme guards for a guest page or popup: its main frame navigates only to Chromium schemes, and no
- * redirect or subframe reaches a blocked (local) scheme. A registered browser tab additionally hands
- * external schemes to the host from `BrowserGuest`.
+ * redirect or subframe reaches a blocked (local) scheme, except a local page opening a local file.
+ * A registered browser tab additionally hands external schemes to the host from `BrowserGuest`.
  */
 export function attachNavigationSchemeGuards(contents: WebContents): void {
     const events = contents as unknown as NavigationEventTarget;
-    events.on("will-navigate", ((event: Electron.Event, url: string) => {
-        if (getNavigationScheme(url) !== "chromium") event.preventDefault();
+    events.on("will-navigate", ((details: Electron.Event & Electron.WebContentsWillNavigateEventParams) => {
+        if (getNavigationScheme(details.url, navigationSourceUrl(details)) !== "chromium") details.preventDefault();
     }));
     events.on("will-redirect", ((event: Electron.Event, details: Electron.WebContentsWillRedirectEventParams) => {
         if (getNavigationScheme(details.url) === "blocked") event.preventDefault();
     }));
     events.on("will-frame-navigate", ((details: Electron.Event & Electron.WebContentsWillFrameNavigateEventParams) => {
-        if (!details.isMainFrame && getNavigationScheme(details.url) === "blocked") details.preventDefault();
+        if (details.isMainFrame) return;
+        if (getNavigationScheme(details.url, navigationSourceUrl(details)) === "blocked") details.preventDefault();
     }));
 }
 

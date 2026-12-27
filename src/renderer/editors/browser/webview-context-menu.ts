@@ -85,7 +85,7 @@ export async function showBrowserContextMenu({
             items.push({
                 id: "open-link-in-new-tab",
                 label: t("browser.toolbarOpenLinkNewTab"),
-                onClick: () => model.pageLinks.openLink(linkURL, internalTabId, "menu"),
+                onClick: () => model.pageLinks.openLink(linkURL, internalTabId, "menu", data.sourceUrl),
             });
             items.push({
                 id: "copy-link-address",

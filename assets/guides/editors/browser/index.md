@@ -94,7 +94,8 @@ Click **+** at the bottom of the browser tab panel to create a blank inner tab; 
 A web page can open web addresses in new tabs and windows (**Open Link in New Tab**, links and
 scripts that open a new window), but not a local file, a `data:` URL, or another address a page has
 no business opening; **Open Image in New Tab** likewise refuses a local image. To open such an
-address yourself, paste it into the URL bar.
+address yourself, paste it into the URL bar. A page opened from disk can open local files, as in Chrome;
+network shares only from pages on the same host.
 
 ### Downloads
 

@@ -10,9 +10,35 @@ export const USER_ACTIVATION_WINDOW_MS = 5000;
 
 export type NavigationScheme = "blocked" | "chromium" | "external" | "invalid";
 
-export function getNavigationScheme(url: string): NavigationScheme {
+/** The host of a `file:` URL ("" for a local disk), or null for a path that only looks local
+ *  (`file:////server/share`, encoded separators), which Chromium may read as a network path. */
+function fileUrlHost(url: URL): string | null {
+    return url.pathname.startsWith("//") || /%2f|%5c/i.test(url.pathname) ? null : url.host;
+}
+
+/**
+ * Whether the document at `sourceUrl` may open the `file:` URL `target`: as in Chrome, only a document that
+ * is a `file:` page itself. Stricter than Chrome for network paths: only the share host the source came from,
+ * so a page on the local disk cannot make the computer connect (and sign in) to a server it names.
+ */
+function mayOpenFile(target: URL, sourceUrl: string | undefined): boolean {
+    if (target.protocol !== "file:" || !sourceUrl) return false;
     try {
-        const protocol = new URL(url).protocol;
+        const source = new URL(sourceUrl);
+        if (source.protocol !== "file:") return false;
+        const host = fileUrlHost(target);
+        return host === "" || (host !== null && host === fileUrlHost(source));
+    } catch {
+        return false;
+    }
+}
+
+/** `sourceUrl` is the address of the document that asks; without it every local file is blocked. */
+export function getNavigationScheme(url: string, sourceUrl?: string): NavigationScheme {
+    try {
+        const parsed = new URL(url);
+        const protocol = parsed.protocol;
+        if (mayOpenFile(parsed, sourceUrl)) return "chromium";
         if (BLOCKED_PROTOCOLS.includes(protocol)) return "blocked";
         if (CHROMIUM_NAVIGATION_PROTOCOLS.includes(protocol)) return "chromium";
         return "external";
@@ -26,12 +52,12 @@ export function getNavigationScheme(url: string): NavigationScheme {
  * (a link opened in a new tab, `target=_blank`, `window.open`). The same rule as page-initiated
  * navigation: Chromium schemes open, other schemes are handed to the host (where only a trusted
  * board's claimed scheme is consumed, so `data:` and `javascript:` go nowhere), and local schemes
- * and unparsable URLs are refused.
+ * and unparsable URLs are refused, except a local file asked for by a local page (`sourceUrl`).
  */
 export type PageOpenAction = "open" | "handoff" | "refuse";
 
-export function getPageOpenAction(url: string): PageOpenAction {
-    const scheme = getNavigationScheme(url);
+export function getPageOpenAction(url: string, sourceUrl?: string): PageOpenAction {
+    const scheme = getNavigationScheme(url, sourceUrl);
     if (scheme === "chromium") return "open";
     if (scheme === "external") return "handoff";
     return "refuse";

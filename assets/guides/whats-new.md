@@ -33,6 +33,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### Bug Fixes
 
+- **Links between local pages work in the Browser.** An HTML page opened from disk can open other local files in the same tab, a new tab or a frame, as in Chrome and Edge. Web pages still cannot, and network shares open only from pages on the same host.
 - **Synthetic typing in a cross-site frame.** `type` with `synthetic: true` no longer crashes the page when it types key by key, or into an editable area, inside a cross-site frame.
 
 ---
