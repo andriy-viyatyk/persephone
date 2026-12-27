@@ -10,7 +10,13 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ---
 
-## Version 5.0.27 (Upcoming)
+## Version 5.0.28 (Upcoming)
+
+*No changes yet.*
+
+---
+
+## Version 5.0.27
 
 ### Improvements
 
@@ -648,45 +654,13 @@ The move removes note script execution; HTML, Mermaid, and SVG previews; Monaco 
 
 ### New Features
 
-- **Optional agent tips:** MCP agents may suggest a site extension for recurring site automation
-  after finishing their current task. Control suggestions with **Allow optional agent tips** in
-  Settings → MCP Server / Mneme.
-- **Site extension trust:** Agents trust extensions they build at your request; downloaded or
-  received extensions remain your choice unless you ask an agent to review and trust one. See the
-  [Site Extensions guide](./site-extensions.md).
-- **Separate application profiles:** Launch with `--profile demo` to keep a separate set of data
-  and run it alongside the usual instance. See [Getting Started](./getting-started.md#separate-application-profiles).
-- **Script folder watches:** `app.fs.watch()` reports local file changes to scripts and can resume
-  watching a folder after it is recreated. See the [filesystem reference](./scripting/api/fs.md#watching-paths).
-- **Browser page zoom:** Adjust each browser tab independently with the toolbar slider, presets,
-  keyboard shortcuts, or mouse wheel.
-- **Editor categories:** Organize built-in editors and trusted boards into ordered categories. The
-  **+** menu groups editors under Top, named categories, and Other; the Tools & Editors hub includes
-  a category manager beside the merged Editors tree.
-- **Boards as standalone apps:** Create a Windows shortcut from a board's context menu and open it
-  in its own window. The board stays locked in the first tab while pages it opens use regular tabs.
-  You can also ask an AI agent to create the shortcut or open the board window for a trusted or
-  bundled board. See the [Boards guide](./boards/getting-started.md#run-a-board-in-its-own-window).
-- **Recover pages after a restore error:** A page that fails to restore stays available with its
-  error and a **Retry** action. Closing it can discard unrecovered changes after confirmation.
-
-### Improvements
-
-- **Browser downloads:** Completed downloads can be opened in a matching Persephone editor or board,
-  or handed to their Windows default app.
-- **Lazy browser tab restore:** After restart, only the active tab loads right away. Other tabs keep
-  their saved titles and icons and load when you first activate them; restored muted tabs stay muted.
-- **Show Resources:** Browser resource collections include loaded fonts. Open favicons in Image
-  Viewer and audio or video resources in Video Player; compatible custom editor boards can open
-  matching web resources such as fonts.
-- **Board dialogs:** a board's `alert`, `confirm` and `prompt` now show as Persephone dialogs that
-  you and agents can answer; a lost dialog can no longer freeze every board.
-- **Runtime update:** Persephone now uses Electron 44 and Chromium 152.
-
-### Bug Fixes
-
-- **Git Changes panel:** the changed-files lists fill the panel and follow it when you resize it,
-  instead of stopping short until you switched tabs.
+- **Boards as standalone apps:** a Windows shortcut opens a board in its own window.
+- **Editor categories:** organize built-in editors and trusted boards in the **+** menu and the Tools & Editors hub.
+- **Browser page zoom:** each browser tab has its own zoom.
+- **Separate application profiles:** `--profile demo` runs a second instance with its own data.
+- **Recover pages after a restore error:** a page that fails to restore stays available with a **Retry** action.
+- **Script folder watches:** `app.fs.watch()` reports local file changes to scripts.
+- **Site extensions and agents:** agents trust extensions they build at your request, and may suggest one for recurring site automation.
 
 ---
 
