@@ -127,6 +127,21 @@ When the user says **"let's publish new build"** (or similar), follow the steps 
    https://github.com/andriy-viyatyk/persephone/actions
    ```
 
+6.5 **Copy the release notes into the draft's description.** The build creates the draft with an empty
+   description. When the build is complete, fill it with this version's section of
+   `assets/guides/whats-new.md`, without the `## Version` heading, before you tell the user that the
+   draft is ready to publish:
+
+   ```bash
+   git show vX.Y.Z:assets/guides/whats-new.md | tr -d '\r' \
+     | awk '$0=="## Version X.Y.Z"{on=1;next} on&&/^---$/{exit} on' > <temp-file>
+   gh release edit vX.Y.Z --repo andriy-viyatyk/persephone --draft --notes-file <temp-file>
+   gh release view vX.Y.Z --repo andriy-viyatyk/persephone --json isDraft,body
+   ```
+
+   `--draft` keeps the release a draft. Check that the description is complete and that the release is
+   still a draft. Give the user the draft's link after this step: the edit changes the link.
+
 7. **Wait** for the user to confirm that the GitHub build is complete and the release is published.
 
 7.5 **Close the GitHub issues this release fixes.** A fix is not delivered until it is
