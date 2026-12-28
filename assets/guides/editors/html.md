@@ -52,7 +52,9 @@ remains available in Text Editor; agents can create an HTML content page with
 
 ## Preview and capture
 
-JavaScript runs inside the isolated preview and updates as the source changes. **Show Resources**
+JavaScript runs inside the isolated preview and updates as the source changes. Links within the page
+(`#section`, or the `#/page` tabs of a prototype) work; links to other pages do nothing, so use
+**Open in browser** to follow them. **Show Resources**
 extracts images, scripts, stylesheets, media, fonts, iframes, favicons, and links into a categorized
 link collection. Favicons open in Image Viewer, and audio and video resources open in Video Player.
 Capture the rendered page at its current window size to **Copy**, **Save**, open in

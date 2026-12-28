@@ -10,10 +10,11 @@ import { mayLoadDirectly } from "../../api/pages/page-source-session";
 // Injected into the previewed HTML. The nested browser document owns both listeners
 // until navigation replaces that document; they are not host view/model resources.
 // Two capture-phase listeners:
-//  1. Block <a> navigation inside the preview.
+//  1. Block <a> navigation out of the previewed document. A link to a `#` address of the same
+//     document works: prototypes switch their pages with it.
 //  2. On any pointerdown, ping the host (`html:interact`) so it can dismiss open
 //     menus / popovers. Its click events don't bubble to the host document.
-const injectedScript = `<script>document.addEventListener("click",function(e){var a=e.target.closest("a");if(a&&a.href){e.preventDefault();}},true);document.addEventListener("pointerdown",function(){try{window.parent.postMessage({__persephone:"html:interact"},"*");}catch(e){}},true);</script>`;
+const injectedScript = `<script>document.addEventListener("click",function(e){var path=e.composedPath?e.composedPath():[e.target],a=null;for(var i=0;i<path.length;i++){if(path[i]&&path[i].localName==="a"){a=path[i];break;}}if(!a)return;var href=a.href;if(typeof href!=="string")href=href&&href.baseVal;if(!href)return;var to=new URL(href,document.baseURI),from=new URL(location.href);to.hash="";from.hash="";if(href.indexOf("#")!==-1&&to.href===from.href)return;e.preventDefault();},true);document.addEventListener("pointerdown",function(){try{window.parent.postMessage({__persephone:"html:interact"},"*");}catch(e){}},true);</script>`;
 
 // Injected ahead of the previewed document's own scripts, so it must go at the very top.
 //

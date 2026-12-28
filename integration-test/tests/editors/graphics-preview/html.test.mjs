@@ -89,6 +89,51 @@ export default [
         }
     }),
 
+    test("A # link switches the page of a prototype, a link to another document does nothing", async (ctx) => {
+        const folder = "us-2676/html/hash-links";
+        const html = [
+            "<!doctype html><html><body>",
+            '<nav><a href="#/second">Second tab</a> <a href="other.html">Other document</a></nav>',
+            '<svg width="120" height="24"><a href="#/drawn"><text y="18">Drawn tab</text></a></svg><div id="host"></div>',
+            '<p id="shown">First page shown</p>',
+            "<script>",
+            'const shown=document.querySelector("#shown");',
+            'document.querySelector("#host").attachShadow({mode:"open"}).innerHTML=\'<a href="other.html">Component link</a>\';',
+            'addEventListener("hashchange",()=>{shown.textContent=`Page ${location.hash} shown`});',
+            'addEventListener("click",(event)=>{const link=event.composedPath()[0].textContent;if(/Other|Component/.test(link))shown.textContent+=`, ${link} clicked`});',
+            "</script></body></html>",
+            "",
+        ].join("\n");
+        await ctx.app.fs.write(ctx.fixture(`${folder}/other.html`), "<!doctype html><p>Other document opened</p>\n");
+        const clickLink = async (name) => {
+            const snapshot = await ctx.waitFor(
+                (activeContext) => renderedSnapshot(activeContext),
+                (value) => value.includes(`link "${name}"`),
+            );
+            const ref = new RegExp(`link "${name}" \\[ref=([\\w-]+)`).exec(snapshot)?.[1];
+            await ctx.app.window.screen.click({ ref });
+        };
+        let page;
+        try {
+            page = await openHtmlPage(ctx, folder, "page.html", html);
+            const waitForText = (text) => ctx.waitFor(
+                (activeContext) => renderedSnapshot(activeContext),
+                (value) => value.includes(text) || value.includes("Other document opened"),
+            );
+            await clickLink("Drawn tab");
+            ctx.expect(await waitForText("Page #/drawn shown")).toContain("Page #/drawn shown");
+            await clickLink("Second tab");
+            ctx.expect(await waitForText("Page #/second shown")).toContain("Page #/second shown");
+            // The click reaches the page, and the page stays.
+            await clickLink("Other document");
+            await clickLink("Component link");
+            const shown = "Page #/second shown, Other document clicked, Component link clicked";
+            ctx.expect(await waitForText(shown)).toContain(shown);
+        } finally {
+            await closeEditorPage(ctx, page);
+        }
+    }),
+
     test("Show Resources opens a collection containing page resources", async (ctx) => {
         const folder = "us-2048/html/resources";
         const source = [

@@ -12,7 +12,9 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ## Version 5.0.28 (Upcoming)
 
-*No changes yet.*
+### Bug Fixes
+
+- **Links within a page work in HTML Preview.** Clicking a `#` link, such as a table of contents or the page tabs of a prototype, now goes there. Links to other pages are still blocked; use **Open in browser** for them.
 
 ---
 

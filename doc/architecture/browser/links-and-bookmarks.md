@@ -132,7 +132,7 @@ Right-clicking a link in Markdown Preview shows additional items for external UR
 ### Exceptions
 
 - **About card links** (repository, issue reporting, and downloads) continue to use the OS default browser or the update flow as appropriate. The About guide browser handles application-guide links in-pane; its **Open in tab** action uses the `persephone-guide://` content pipeline.
-- **HTML Preview** blocks all link navigation (unchanged)
+- **HTML Preview** follows links to a `#` address of the previewed document and blocks all other link navigation
 - **Browser Editor** has its own link handling (new internal tabs, context menu) — not affected
 - **Local markdown links in Markdown Preview** are, on a plain left click, intercepted in the renderer and navigate the **current page** in place (with a per-page Back history) — they never reach the main-process `will-navigate` → new-tab path above. Only non-markdown and external links from the Markdown view use the routing described here. See [Pages Architecture → Markdown in-page navigation](../pages/navigation.md#markdown-in-page-navigation).
 
