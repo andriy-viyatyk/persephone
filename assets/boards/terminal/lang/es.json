@@ -27,6 +27,8 @@
     "action.restart": "Reiniciar",
     "action.close": "Cerrar",
     "action.closeTab": "Cerrar {title}",
+    "action.closeOthers": "Cerrar las demás pestañas",
+    "action.closeBelow": "Cerrar pestañas de abajo",
     "font.title": "Tamaño de fuente",
     "font.default": "Predeterminado",
     "search.placeholder": "Buscar…",

@@ -27,6 +27,8 @@
     "action.restart": "Paleisti iš naujo",
     "action.close": "Uždaryti",
     "action.closeTab": "Uždaryti {title}",
+    "action.closeOthers": "Uždaryti kitus skirtukus",
+    "action.closeBelow": "Uždaryti žemiau esančius skirtukus",
     "font.title": "Šrifto dydis",
     "font.default": "Numatytasis",
     "search.placeholder": "Rasti…",

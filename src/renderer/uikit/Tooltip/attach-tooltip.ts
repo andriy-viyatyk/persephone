@@ -16,6 +16,8 @@ import "./Tooltip.css";
 
 export interface TooltipOptions {
     content: SlotContent;
+    /** Optional content loaded once the tooltip opens. Empty or failed loads keep `content`. */
+    loadContent?: () => Promise<SlotContent>;
     placement?: Placement;
     offset?: [number, number];
     delayShow?: number;
@@ -93,6 +95,19 @@ export function attachTooltip(
     let contentDisposer: (() => void) | undefined;
     let stopAutoUpdate: (() => void) | undefined;
     let positionGeneration = 0;
+    let contentGeneration = 0;
+
+    /** Replaces the shown content when the load ends, unless the tooltip closed or got other content meanwhile. */
+    const loadContent = (): void => {
+        const loader = options.loadContent;
+        if (!loader) return;
+        const generation = contentGeneration;
+        void Promise.resolve().then(loader).then((loaded) => {
+            if (generation !== contentGeneration || isEmptyContent(loaded) || loaded === "" || !contentHost) return;
+            contentDisposer = fillSlot(contentHost, loaded);
+            position();
+        }).catch((): void => undefined);
+    };
 
     const clearTimers = (): void => {
         if (showTimer !== undefined) {
@@ -112,6 +127,7 @@ export function attachTooltip(
         }
 
         open = false;
+        contentGeneration++;
         clearTimers();
         stopAutoUpdate?.();
         stopAutoUpdate = undefined;
@@ -201,6 +217,7 @@ export function attachTooltip(
             floatingRoot = root;
             contentHost = body;
             contentDisposer = fillSlot(body, options.content);
+            loadContent();
 
             root.addEventListener("mouseenter", clearTimers);
             root.addEventListener("mouseleave", scheduleHide);
@@ -248,6 +265,7 @@ export function attachTooltip(
             const previousPlacement = options.placement ?? DEFAULT_PLACEMENT;
             const previousOffset = options.offset ?? DEFAULT_OFFSET;
             const previousAnchor = options.anchor ?? trigger;
+            const previousContent = options.content;
             options = nextOptions;
 
             if (options.disabled || isEmptyContent(options.content)) {
@@ -256,9 +274,16 @@ export function attachTooltip(
             }
 
             if (open && contentHost && floatingRoot) {
-                // fillSlot owns the host across arms; the superseded cleanup is
-                // a no-op, but the reference must not be kept.
-                contentDisposer = fillSlot(contentHost, options.content);
+                // A pooled row repaints often: the same text keeps what was loaded for it.
+                const keepLoaded = !!options.loadContent && typeof previousContent === "string"
+                    && previousContent === options.content;
+                if (!keepLoaded) {
+                    // fillSlot owns the host across arms; the superseded cleanup is
+                    // a no-op, but the reference must not be kept.
+                    contentDisposer = fillSlot(contentHost, options.content);
+                    contentGeneration++;
+                    loadContent();
+                }
                 applyName(floatingRoot, options.name);
                 const nextOffset = options.offset ?? DEFAULT_OFFSET;
                 const nextAnchor = options.anchor ?? trigger;

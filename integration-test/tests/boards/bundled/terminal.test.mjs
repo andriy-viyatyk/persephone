@@ -267,4 +267,52 @@ export default [
                 .toEqual({ position: 0, startFolder: true });
         });
     }, { requires: ["launch", "windows"] }),
+
+    test("the tab menu closes one tab, the tabs below and the other tabs", async (ctx) => {
+        await withTerminal(ctx, "us2678-tab-menu", async ({ pageId, editor }) => {
+            const newTab = () => ctx.call(`pages[${JSON.stringify(pageId)}].editor.app.newTab`, [], { timeout: 60000 });
+            const read = () => editor.evaluate(`async () => {
+                const { state } = ${boardModule};
+                return { ids: state.tabs.map((tab) => tab.id), selected: state.selected };
+            }`);
+            const openMenu = async (id) => {
+                await editor.click(`.tab-row[data-id="${id}"]`, { button: "right" });
+                return ctx.waitFor(() => editor.evaluate(`() => [...document.querySelectorAll(".popup-menu-item")]
+                    .map((item) => item.textContent + (item.disabled ? " (disabled)" : ""))`), (items) => items.length > 0);
+            };
+            const choose = (index) => editor.click(`.popup-menu-item:nth-child(${index})`);
+            const menuGone = () => ctx.waitFor(() => editor.evaluate("() => !document.querySelector('.popup-menu')"), Boolean);
+
+            for (let count = 0; count < 4; count += 1) await newTab();
+            const [first, second, third, fourth, fifth] = (await read()).ids;
+
+            // The last tab has nothing below it; Escape closes nothing.
+            ctx.expect(await openMenu(fifth)).toEqual(["Close", "Close Other Tabs", "Close Tabs Below (disabled)"]);
+            await editor.pressKey("Escape");
+            await menuGone();
+            ctx.expect((await read()).ids).toEqual([first, second, third, fourth, fifth]);
+
+            // Closing a tab that is not selected keeps the selection.
+            await editor.click(`.tab-row[data-id="${fourth}"]`);
+            await openMenu(first);
+            await choose(1);
+            ctx.expect(await ctx.waitFor(read, (value) => value.ids.length === 4))
+                .toEqual({ ids: [second, third, fourth, fifth], selected: fourth });
+
+            // The selected tab is among the closed ones, so the tab of the menu becomes the selected one.
+            await openMenu(third);
+            await choose(3);
+            ctx.expect(await ctx.waitFor(read, (value) => value.ids.length === 2))
+                .toEqual({ ids: [second, third], selected: third });
+
+            await openMenu(second);
+            await choose(2);
+            ctx.expect(await ctx.waitFor(read, (value) => value.ids.length === 1)).toEqual({ ids: [second], selected: second });
+            ctx.expect(await openMenu(second)).toEqual(["Close", "Close Other Tabs (disabled)", "Close Tabs Below (disabled)"]);
+            await editor.pressKey("Escape");
+            await menuGone();
+            const run = await runAtPrompt(ctx, pageId, 0, "echo us2678-alive");
+            ctx.expect(run.output).toContain("us2678-alive");
+        });
+    }, { requires: ["launch"] }),
 ];

@@ -11,7 +11,8 @@ import {
   visibleTab,
 } from "./board-context.js";
 import { terminalPalette } from "./theme.js";
-import { closeShellMenu, showShellMenu } from "./shell-menu.js";
+import { closePopupMenu } from "./popup-menu.js";
+import { showShellMenu } from "./shell-menu.js";
 import { hideLinkHover, showLinkHover } from "./link-hover.js";
 
 const {
@@ -687,7 +688,7 @@ export async function openDefaultTab() {
 
 /** The ▾ button: a dropdown of every shell (the default first, checked); one click opens the chosen one. */
 export async function openShellChoice(anchor) {
-  if (closeShellMenu() || !state.binding) return null;
+  if (closePopupMenu() || !state.binding) return null;
   let shells;
   let defaultId;
   try {

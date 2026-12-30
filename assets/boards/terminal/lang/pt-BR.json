@@ -27,6 +27,8 @@
     "action.restart": "Reiniciar",
     "action.close": "Fechar",
     "action.closeTab": "Fechar {title}",
+    "action.closeOthers": "Fechar outras guias",
+    "action.closeBelow": "Fechar guias abaixo",
     "font.title": "Tamanho da fonte",
     "font.default": "Padrão",
     "search.placeholder": "Localizar…",

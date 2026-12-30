@@ -27,6 +27,8 @@
     "action.restart": "Uruchom ponownie",
     "action.close": "Zamknij",
     "action.closeTab": "Zamknij {title}",
+    "action.closeOthers": "Zamknij pozostałe karty",
+    "action.closeBelow": "Zamknij karty poniżej",
     "font.title": "Rozmiar czcionki",
     "font.default": "Domyślny",
     "search.placeholder": "Znajdź…",

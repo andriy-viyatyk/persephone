@@ -3,6 +3,7 @@ import { closeTab, fitTerminal, openDefaultTab, openShellChoice, restartTab } fr
 import { rememberPanelWidth, setPanelWidth } from "./page-state.js";
 import { showRestart } from "./toolbar.js";
 import { hideLinkHover } from "./link-hover.js";
+import { showPopupMenu } from "./popup-menu.js";
 
 // Persephone's close (24-unit box) and chevron-down (16-unit box) icons.
 const CLOSE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7L7 17M7 7L17 17" fill="none" '
@@ -90,6 +91,17 @@ function showFloat(anchor, kind, children) {
   floatEl.hidden = false;
 }
 
+/** Keeps the float open while a menu opened from it is, then lets it close unless the pointer is back on it. */
+async function withPinnedFloat(showMenu) {
+  floatPinned = true;
+  try {
+    return await showMenu();
+  } finally {
+    floatPinned = false;
+    if (floatOwner && !floatEl.matches(":hover") && !floatOwner.matches(":hover")) scheduleFloatClose();
+  }
+}
+
 function showTabFloat(row, tab) {
   const title = document.createElement("span");
   title.className = "tab-title";
@@ -106,16 +118,8 @@ function showAddFloat() {
   menu.innerHTML = CHEVRON_SVG;
   menu.title = t("action.otherShells");
   menu.setAttribute("aria-label", t("action.otherShells"));
-  menu.addEventListener("click", async () => {
-    // The shell menu is placed under this button once the shells are listed, so the float stays while it is open.
-    floatPinned = true;
-    try {
-      await openShellChoice(menu);
-    } finally {
-      floatPinned = false;
-      if (floatOwner === el.newTabRow && !floatEl.matches(":hover")) scheduleFloatClose();
-    }
-  });
+  // The shell menu is placed under this button once the shells are listed, so the float stays while it is open.
+  menu.addEventListener("click", () => void withPinnedFloat(() => openShellChoice(menu)));
   showFloat(el.newTabRow, "add", [menu]);
 }
 
@@ -150,6 +154,7 @@ function createRow(tab, index) {
   row.append(icon, title, createStateDot(tab), createCloseButton(tab, title.textContent));
   row.addEventListener("click", () => activateTab(tab.id));
   row.addEventListener("keydown", (event) => onRowKey(event, index));
+  row.addEventListener("contextmenu", (event) => void openTabMenu(event, tab.id));
   row.addEventListener("mouseenter", () => {
     if (isCompact()) showTabFloat(row, tab);
   });
@@ -219,6 +224,43 @@ export function activateTab(id) {
   void run("savePageState");
 }
 
+/** The right-click menu of a tab, with the same three items as a tab of the browser page. */
+async function openTabMenu(event, id) {
+  event.preventDefault();
+  const index = state.tabs.findIndex((tab) => tab.id === id);
+  if (index < 0) return;
+  const close = await withPinnedFloat(() => showPopupMenu({
+    point: { x: event.clientX, y: event.clientY },
+    // The rows may have been rebuilt while the menu was open, so the row is looked up again.
+    onEscape: () => [...el.rows.children].find((row) => row.dataset.id === id)?.focus(),
+    items: [
+      { label: t("action.close"), value: () => closeTab(id) },
+      { label: t("action.closeOthers"), value: () => closeOtherTabs(id), disabled: state.tabs.length <= 1 },
+      { label: t("action.closeBelow"), value: () => closeTabsBelow(id), disabled: index >= state.tabs.length - 1 },
+    ],
+  }));
+  if (!close) return;
+  hideFloat();
+  await close();
+  visibleTab()?.term?.focus();
+}
+
+function closeOtherTabs(id) {
+  return closeTabsAround(id, state.tabs.filter((tab) => tab.id !== id));
+}
+
+function closeTabsBelow(id) {
+  return closeTabsAround(id, state.tabs.slice(state.tabs.findIndex((tab) => tab.id === id) + 1));
+}
+
+/** Closes `tabs`; when the selected tab is one of them, the tab `keptId` is selected first. */
+async function closeTabsAround(keptId, tabs) {
+  // The kept tab can be gone by now: an agent may close it while the menu is open.
+  if (!state.tabs.some((tab) => tab.id === keptId)) return;
+  if (tabs.some((tab) => tab.id === state.selected)) activateTab(keptId);
+  for (const tab of tabs) await closeTab(tab.id);
+}
+
 function reorder(from, to) {
   if (from === to || from < 0 || to < 0) return;
   const [tab] = state.tabs.splice(from, 1);
@@ -261,6 +303,9 @@ export function connectTabListEvents() {
   floatEl.addEventListener("mouseleave", scheduleFloatClose);
   floatEl.addEventListener("click", () => {
     if (floatTabId) activateTab(floatTabId);
+  });
+  floatEl.addEventListener("contextmenu", (event) => {
+    if (floatTabId) void openTabMenu(event, floatTabId);
   });
   el.panel.addEventListener("scroll", hideFloat, true);
   el.newTabMenu.innerHTML = CHEVRON_SVG;

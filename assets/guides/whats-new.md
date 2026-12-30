@@ -12,6 +12,11 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ## Version 5.0.28 (Upcoming)
 
+### Improvements
+
+- **Close several terminals at once.** Right-click a tab of the Terminal board for **Close**, **Close Other Tabs** and **Close Tabs Below**.
+- **Explorer tooltips show file details.** Point at a file in the Explorer to see its size and modified time under its path.
+
 ### Bug Fixes
 
 - **Links within a page work in HTML Preview.** Clicking a `#` link, such as a table of contents or the page tabs of a prototype, now goes there. Links to other pages are still blocked; use **Open in browser** for them.

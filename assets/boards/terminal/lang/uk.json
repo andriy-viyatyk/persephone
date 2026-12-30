@@ -27,6 +27,8 @@
     "action.restart": "Перезапустити",
     "action.close": "Закрити",
     "action.closeTab": "Закрити {title}",
+    "action.closeOthers": "Закрити інші вкладки",
+    "action.closeBelow": "Закрити вкладки нижче",
     "font.title": "Розмір шрифту",
     "font.default": "Типовий",
     "search.placeholder": "Знайти…",

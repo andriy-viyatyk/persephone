@@ -39,6 +39,8 @@ export interface TreeItemOwnProps {
      * or empty string, no tooltip is rendered.
      */
     tooltip?: SlotText;
+    /** Loads replacement tooltip content after the standard hover delay. */
+    loadTooltip?: () => Promise<SlotText>;
     /** Indentation step in pixels per level. Default: 16. */
     indentSize?: number;
     /**

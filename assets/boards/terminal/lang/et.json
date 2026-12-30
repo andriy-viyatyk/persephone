@@ -27,6 +27,8 @@
     "action.restart": "Taaskäivita",
     "action.close": "Sulge",
     "action.closeTab": "Sulge {title}",
+    "action.closeOthers": "Sulge muud vahekaardid",
+    "action.closeBelow": "Sulge allpool olevad vahekaardid",
     "font.title": "Fondi suurus",
     "font.default": "Vaikimisi",
     "search.placeholder": "Otsi…",

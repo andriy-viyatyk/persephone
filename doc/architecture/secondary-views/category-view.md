@@ -127,6 +127,8 @@ collapse do the same in `publishExpansionChange`.
 limit; a link to a folder is a directory item with `isLink`, a broken or unanswered one a file row. Deleting a link
 removes the link only. Walks do not follow links: transfer skips a directory link, copy and file search skip links.
 
+**File-row tooltips.** `FileTreeProvider` offers the optional `fileDetails` capability. `TreeProviderView` reads it only after a file row's tooltip opens and formats the file size and modified time beneath its path; folders keep the path-only tooltip. A caller-supplied `getTooltip` takes precedence and does not trigger the capability. The stat is bounded and unavailable metadata leaves the path tooltip intact.
+
 **Link trees** expose `TreeLinkCapability` (`treeLinkCapability(provider)`): their items are links, not files,
 so delete and move take the item (two links can share an href). The policy offers no New File, and
 `policy.canDeleteItem(item)` refuses a category. Only a category has `isDirectory: true` in a link tree: a saved

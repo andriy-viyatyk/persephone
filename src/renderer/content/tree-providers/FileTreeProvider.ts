@@ -23,7 +23,7 @@ import { toForwardSlashPath } from "../../../shared/platform";
 import { t } from "../../../shared/i18n/t";
 import { assertLocalEntryName } from "./local-entry-name";
 import { LOCAL_PATH_SEMANTICS } from "./tree-path-semantics";
-import type { ClassifiedTreeWatchBatch, TransferEntry, TransferNodeKind, TreeTransferCapability, TreeTrashCapability } from "./tree-provider-capabilities";
+import type { ClassifiedTreeWatchBatch, TransferEntry, TransferNodeKind, TreeFileDetailsCapability, TreeTransferCapability, TreeTrashCapability } from "./tree-provider-capabilities";
 
 // Direct Node.js imports — FileTreeProvider is a low-level filesystem provider
 // that intentionally bypasses app.fs archive transparency. Listed in
@@ -31,8 +31,8 @@ import type { ClassifiedTreeWatchBatch, TransferEntry, TransferNodeKind, TreeTra
 const nodefs = require("fs") as typeof import("fs");
 const path = require("path") as typeof import("path");
 
-/** A link whose target does not answer in this time is shown as a file. */
-const LINK_STAT_TIMEOUT_MS = 2000;
+/** A filesystem stat that does not answer in this time is treated as unavailable. */
+const FILE_STAT_TIMEOUT_MS = 2000;
 
 const IMAGE_EXTENSIONS = new Set([
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".svg",
@@ -108,6 +108,14 @@ export class FileTreeProvider implements ITreeProvider {
         moveToTrash: async (href) => api.moveToTrash(this.requireInsideRoot(href)),
     };
 
+    readonly fileDetails: TreeFileDetailsCapability = {
+        read: async (href) => {
+            if (!fpIsInside(this.rootPath, href, { allowSame: false })) return undefined;
+            const stat = await withTimeout(originalFs.promises.stat(href), FILE_STAT_TIMEOUT_MS, undefined);
+            return stat?.isFile() ? { size: stat.size, mtime: stat.mtime } : undefined;
+        },
+    };
+
     constructor(public readonly sourceUrl: string) {
         this.displayName = path.basename(sourceUrl);
         this.rootPath = sourceUrl;
@@ -136,7 +144,7 @@ export class FileTreeProvider implements ITreeProvider {
         await Promise.all(entries.filter((entry) => entry.isSymbolicLink()).map(async (entry) => {
             // Unpatched: Electron reports an .asar file as a folder.
             const target = originalFs.promises.stat(path.join(dirPath, entry.name)).then((s) => s.isDirectory());
-            if (await withTimeout(target, LINK_STAT_TIMEOUT_MS, false)) linkFolders.add(entry.name);
+            if (await withTimeout(target, FILE_STAT_TIMEOUT_MS, false)) linkFolders.add(entry.name);
         }));
 
         const folders: ITreeProviderItem[] = [];

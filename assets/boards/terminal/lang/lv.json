@@ -27,6 +27,8 @@
     "action.restart": "Restartēt",
     "action.close": "Aizvērt",
     "action.closeTab": "Aizvērt {title}",
+    "action.closeOthers": "Aizvērt citas cilnes",
+    "action.closeBelow": "Aizvērt tālāk esošās cilnes",
     "font.title": "Fonta lielums",
     "font.default": "Noklusējuma",
     "search.placeholder": "Meklēt…",

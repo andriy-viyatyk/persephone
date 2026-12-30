@@ -27,6 +27,8 @@
     "action.restart": "重新启动",
     "action.close": "关闭",
     "action.closeTab": "关闭 {title}",
+    "action.closeOthers": "关闭其他选项卡",
+    "action.closeBelow": "关闭下方选项卡",
     "font.title": "字体大小",
     "font.default": "默认",
     "search.placeholder": "查找…",

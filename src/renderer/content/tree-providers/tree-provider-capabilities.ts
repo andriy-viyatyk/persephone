@@ -60,6 +60,15 @@ export function treeTrashCapability(provider: ITreeProvider): TreeTrashCapabilit
     return (provider as ITreeProvider & { trash?: TreeTrashCapability }).trash;
 }
 
+/** Cheap metadata for one file, requested on hover; undefined means unavailable. */
+export interface TreeFileDetailsCapability {
+    read(href: string): Promise<{ size: number; mtime: Date } | undefined>;
+}
+
+export function treeFileDetailsCapability(provider: ITreeProvider): TreeFileDetailsCapability | undefined {
+    return (provider as ITreeProvider & { fileDetails?: TreeFileDetailsCapability }).fileDetails;
+}
+
 /** A tree whose items are links, not files: operations take the item, because two links can share an href. */
 export interface TreeLinkCapability {
     deleteLink(item: ILink): Promise<void>;

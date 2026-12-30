@@ -27,6 +27,8 @@
     "action.restart": "Újraindítás",
     "action.close": "Bezárás",
     "action.closeTab": "{title} bezárása",
+    "action.closeOthers": "Többi lap bezárása",
+    "action.closeBelow": "Alatta lévő lapok bezárása",
     "font.title": "Betűméret",
     "font.default": "Alapértelmezett",
     "search.placeholder": "Keresés…",

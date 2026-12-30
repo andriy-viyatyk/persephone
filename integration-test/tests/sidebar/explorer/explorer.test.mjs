@@ -814,6 +814,38 @@ export default [
         }
     }),
 
+    test("file tooltips load metadata while folder tooltips stay path only", async (ctx) => {
+        const fixture = await openExplorerFixture(ctx, "us-2677/file-details-tooltip", {
+            "details.txt": "x".repeat(5530),
+            "folder/child.txt": "child\n",
+        });
+        const screen = ctx.app.window.screen;
+        const filePath = ctx.fixture("us-2677/file-details-tooltip/details.txt");
+        const mtime = new Date("2024-05-06T07:08:00");
+        try {
+            await nodeFs.utimes(filePath, mtime, mtime);
+            await screen.hover({ ref: await explorerRowRef(ctx, "details.txt") });
+            await ctx.waitFor(
+                (active) => active.app.window.screen.evaluate("() => document.querySelector('[data-type=\\\"tooltip\\\"]')?.textContent ?? ''"),
+                (text) => text.includes(filePath) && /Size: 5 kB\s+Modified: .*2024/.test(text),
+                { message: "File tooltip shows path, formatted size, and modified time" },
+            );
+
+            await screen.hover({ ref: await explorerRowRef(ctx, "folder") });
+            await ctx.waitFor(
+                (active) => active.app.window.screen.evaluate("() => document.querySelector('[data-type=\\\"tooltip\\\"]')?.textContent ?? ''"),
+                (text) => text === ctx.fixture("us-2677/file-details-tooltip/folder"),
+                { message: "Folder tooltip contains only its path" },
+            );
+            // Details would replace the text a moment later.
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            ctx.expect(await screen.evaluate("() => document.querySelector('[data-type=\\\"tooltip\\\"]')?.textContent ?? ''"))
+                .toBe(ctx.fixture("us-2677/file-details-tooltip/folder"));
+        } finally {
+            await closeExplorerFixture(ctx, fixture);
+        }
+    }),
+
 
     test("Small faults: a cut file that cannot be deleted is reported", async (ctx) => {
         await withUserClipboard(ctx, async () => {

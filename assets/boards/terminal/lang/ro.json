@@ -27,6 +27,8 @@
     "action.restart": "Reporniți",
     "action.close": "Închideți",
     "action.closeTab": "Închideți {title}",
+    "action.closeOthers": "Închidere alte file",
+    "action.closeBelow": "Închidere file de mai jos",
     "font.title": "Dimensiunea fontului",
     "font.default": "Implicită",
     "search.placeholder": "Găsire…",

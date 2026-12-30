@@ -22,7 +22,7 @@ The capability bus: contract, registry, routing, clients and permission checks. 
 | Shared renderer capability error type and normalization | `/src/renderer/api/capability-error.ts` |
 | Missing image/diagram capability feedback (user-facing no-handler messages) | `/src/renderer/api/capability-feedback.ts` |
 | Capability API types (`ICapabilities`) | `/src/renderer/api/types/capabilities.d.ts` |
-| Watch contract and action policy (`isWatchable`, `watchTreeFolder`, `treeActionPolicy`: which clipboard, drop, delete, create a tree allows) | `/src/renderer/content/tree-providers/tree-provider-capabilities.ts` |
+| Watch contract, file details and action policy (`isWatchable`, `watchTreeFolder`, `treeActionPolicy`: which clipboard, drop, delete, create a tree allows) | `/src/renderer/content/tree-providers/tree-provider-capabilities.ts` |
 | Agent capability discovery and method nodes | `/src/renderer/scripting/ai-vision/namespaces/capabilities.ts` |
 | Named capability proxy builder | `/src/shared/capability-client.ts` |
 | Capability declarations, normalization and shared contract | `/src/shared/capability-contract.ts` |

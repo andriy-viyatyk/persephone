@@ -66,12 +66,12 @@ body { display: flex; flex-direction: column; color: var(--p-text, #d4d4d4); bac
 #search button { width: 25px; height: 25px; border: 0; border-radius: 3px; color: inherit; background: transparent; cursor: pointer; }
 #search button:hover { background: var(--p-hover, #444); }
 button:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
-/* The ▾ shell dropdown (shell-menu.js), sized like Persephone's own menus. */
-.shell-menu { position: fixed; z-index: 10; display: flex; min-width: 180px; flex-direction: column; padding: 4px; border: 1px solid var(--p-border-light, #444); border-radius: 4px; background: var(--p-panel, #252526); box-shadow: 0 4px 16px #0006; }
-.shell-menu-item { display: flex; height: 26px; align-items: center; gap: 6px; padding: 0 10px 0 6px; border: 0; border-radius: 3px; color: var(--p-text, #ddd); background: transparent; font: inherit; font-size: 12px; text-align: left; white-space: nowrap; cursor: pointer; outline: none; }
-.shell-menu-item:hover, .shell-menu-item:focus-visible { background: var(--p-hover, #3a3d41); }
-.shell-menu-check { display: flex; width: 16px; height: 16px; flex: 0 0 16px; }
-.shell-menu-check svg { width: 16px; height: 16px; }
+/* The ▾ shell dropdown and the tab menu (popup-menu.js), sized like Persephone's own menus. */
+.popup-menu { position: fixed; z-index: 10; display: flex; min-width: 180px; flex-direction: column; padding: 4px; border: 1px solid var(--p-border-light, #444); border-radius: 4px; background: var(--p-panel, #252526); box-shadow: 0 4px 16px #0006; }
+.popup-menu-item { display: flex; height: 26px; align-items: center; gap: 6px; padding: 0 10px; border: 0; border-radius: 3px; color: var(--p-text, #ddd); background: transparent; font: inherit; font-size: 12px; text-align: left; white-space: nowrap; cursor: pointer; outline: none; }
+.popup-menu-item:hover:not(:disabled), .popup-menu-item:focus-visible { background: var(--p-hover, #3a3d41); }
+.popup-menu-icon { display: flex; width: 16px; height: 16px; flex: 0 0 16px; margin-left: -4px; }
+.popup-menu-icon svg { width: 16px; height: 16px; }
 /* The target of an OSC 8 link (link-hover.js). */
 #link-hover { position: fixed; z-index: 20; max-width: min(640px, calc(100vw - 16px)); padding: 4px 8px; border: 1px solid var(--p-border-light, #444); border-radius: 4px; color: var(--p-text, #ddd); background: var(--p-panel, #252526); box-shadow: 0 4px 16px #0006; font-size: 12px; line-height: 16px; overflow-wrap: anywhere; pointer-events: none; }
 #link-hover[hidden] { display: none; }

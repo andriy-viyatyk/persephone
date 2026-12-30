@@ -27,6 +27,8 @@
     "action.restart": "Neu starten",
     "action.close": "Schließen",
     "action.closeTab": "{title} schließen",
+    "action.closeOthers": "Andere Registerkarten schließen",
+    "action.closeBelow": "Registerkarten darunter schließen",
     "font.title": "Schriftgröße",
     "font.default": "Standard",
     "search.placeholder": "Suchen…",

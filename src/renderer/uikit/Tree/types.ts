@@ -113,6 +113,8 @@ export interface TreeOwnProps<T = ITreeItem> {
      * tooltip on that row. Forwarded to the default `<TreeItem>` via the `tooltip` prop.
      */
     getTooltip?: (item: T, level: number) => SlotText;
+    /** Optional tooltip content loaded after the tooltip opens. */
+    loadTooltip?: (item: T, level: number) => Promise<SlotText> | undefined;
     /** Optional stable DOM name for each default-rendered row. */
     getName?: (item: T, level: number) => string | undefined;
     /** Optional secondary content rendered beside the primary label. */

@@ -2,7 +2,7 @@ import { hrefKey, sameHref } from "./href-utils";
 import { createComponentModelDriver, type ComponentModelDriver } from "../../core/state/model";
 import { TraitSet, traited, type Traited } from "../../core/traits/traits";
 import { isTraitTypeId, TraitTypeId, type TraitDragPayload } from "../../core/traits";
-import { treeActionPolicy, treeDragSourceId } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy, treeDragSourceId, treeFileDetailsCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import {
     TreeProviderViewModel,
     type TreeProviderViewProps,
@@ -32,6 +32,7 @@ import { isProviderResolutionError, ProviderUnavailableError } from "../../conte
 import { errMessage } from "../../../shared/utils";
 import { isPlainCtrlShortcut, letterShortcuts } from "../../../shared/shortcut-keys";
 import { clearTreeDragSource, registerTreeDragSource } from "./tree-drag-source";
+import { loadFileDetailsTooltip } from "./file-details-tooltip";
 
 type ViewProps = TreeProviderViewProps;
 
@@ -369,6 +370,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
             onExpandedChange: this.model.onExpandedChange,
             getHasChildren: this.getHasChildren,
             getTooltip: this.getTooltip,
+            loadTooltip: !this.props.getTooltip && treeFileDetailsCapability(provider) ? this.loadTooltip : undefined,
             getSecondaryLabel: this.getSecondaryLabel,
             getIconElement: this.getIconElement,
             getHideChevron: this.getHideChevron,
@@ -494,6 +496,12 @@ export class TreeProviderView extends VanillaView<ViewProps> {
 
     private readonly getTooltip = (node: TreeProviderNode): SlotText =>
         this.props.getTooltip?.(node.data) ?? itemLocationText(node.data);
+
+    /** One stable function: Tree repaints every row when this prop changes. */
+    private readonly loadTooltip = (node: TreeProviderNode): Promise<SlotText> | undefined => {
+        const details = treeFileDetailsCapability(this.props.provider);
+        return details && loadFileDetailsTooltip(node.data, details);
+    };
 
     private readonly getSecondaryLabel = (
         node: TreeProviderNode,

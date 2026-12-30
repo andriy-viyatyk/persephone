@@ -17,5 +17,7 @@
         display: block;
         /* A string content may carry line breaks (one line per entry). */
         white-space: pre-line;
+        /* A long path has no space to break at; it wraps instead of leaving the box. */
+        overflow-wrap: anywhere;
     }
 }

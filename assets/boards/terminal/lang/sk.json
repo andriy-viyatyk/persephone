@@ -27,6 +27,8 @@
     "action.restart": "Reštartovať",
     "action.close": "Zavrieť",
     "action.closeTab": "Zavrieť {title}",
+    "action.closeOthers": "Zavrieť ostatné karty",
+    "action.closeBelow": "Zavrieť karty pod touto kartou",
     "font.title": "Veľkosť písma",
     "font.default": "Predvolená",
     "search.placeholder": "Hľadať…",

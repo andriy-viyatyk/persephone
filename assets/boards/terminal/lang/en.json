@@ -27,6 +27,8 @@
     "action.restart": "Restart",
     "action.close": "Close",
     "action.closeTab": "Close {title}",
+    "action.closeOthers": "Close Other Tabs",
+    "action.closeBelow": "Close Tabs Below",
     "font.title": "Font size",
     "font.default": "Default",
     "search.placeholder": "Find…",

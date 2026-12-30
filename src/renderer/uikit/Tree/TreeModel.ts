@@ -54,7 +54,7 @@ const treeRowRepaintKeys = [
 ] as const satisfies readonly (keyof TreeProps<unknown>)[];
 
 const treeGlobalRepaintKeys = [
-    "searchText", "indentSize", "isSelected", "getTooltip", "getName", "getSecondaryLabel",
+    "searchText", "indentSize", "isSelected", "getTooltip", "loadTooltip", "getName", "getSecondaryLabel",
     "getIconElement", "getHideChevron", "getTrailingVisibility", "renderTrailing", "trailingElement",
     "id", "traitTypeId", "getDragData", "acceptsDrop", "onDragStartOverride", "repaintSignal",
 ] as const satisfies readonly (keyof TreeProps<unknown>)[];

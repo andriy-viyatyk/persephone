@@ -27,6 +27,8 @@
     "action.restart": "Redémarrer",
     "action.close": "Fermer",
     "action.closeTab": "Fermer {title}",
+    "action.closeOthers": "Fermer les autres onglets",
+    "action.closeBelow": "Fermer les onglets en dessous",
     "font.title": "Taille de police",
     "font.default": "Par défaut",
     "search.placeholder": "Rechercher…",

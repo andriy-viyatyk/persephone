@@ -131,6 +131,8 @@ export const menusCatalog = {
     copySkippedLink: { message: "\"{path}\" is a link and was not copied.", note: "Copy or move report line; `{path}` is a symbolic link or junction inside a copied folder." },
     moveSourceKept: { message: "\"{name}\" was not removed from its place, because not everything in it was moved.", note: "Move report line; `{name}` is the source folder name." },
     linkTooltip: { message: "{path} (link)", note: "Tooltip of a file or folder that is a symbolic link or junction; `{path}` is its path." },
+    fileSizeTooltip: { message: "Size: {size}", note: "File tooltip line; `{size}` is the formatted file size." },
+    fileModifiedTooltip: { message: "Modified: {date}", note: "File tooltip line; `{date}` is the formatted last modified date and time." },
     closePage: { message: "Close page" },
     contentLoadingProgress: { message: "Content loading progress" },
     closeSearch: { message: "Close Search" },

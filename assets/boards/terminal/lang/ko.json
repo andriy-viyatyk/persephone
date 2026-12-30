@@ -27,6 +27,8 @@
     "action.restart": "다시 시작",
     "action.close": "닫기",
     "action.closeTab": "{title} 닫기",
+    "action.closeOthers": "다른 탭 닫기",
+    "action.closeBelow": "아래 탭 닫기",
     "font.title": "글꼴 크기",
     "font.default": "기본값",
     "search.placeholder": "찾기…",

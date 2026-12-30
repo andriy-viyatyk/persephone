@@ -16,6 +16,8 @@ other pages. You can create more tabs and choose a saved provider target from Te
 was opened in. A right click pastes at once, also a text of several lines. A click opens a web link. A link
 whose text differs from its address shows the real target when you point at it.
 
+Right-click a tab, or its floating title when the panel is collapsed, for **Close**, **Close Other Tabs** and **Close Tabs Below**. Closing a tab ends its shell.
+
 | Keys | Action |
 | --- | --- |
 | Ctrl+Shift+C | Copy the selection |

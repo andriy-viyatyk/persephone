@@ -102,6 +102,11 @@ export async function selectedExplorerRows(ctx) {
 }
 
 export async function explorerRowRefs(ctx, names) {
+    // The panel lists its items before its tree is drawn, and a snapshot of a missing root is an error, not a retry.
+    await ctx.waitFor(
+        (activeContext) => activeContext.app.window.screen.count('[data-type="tree-provider-view"]'),
+        (count) => count > 0,
+    );
     return ctx.waitFor(
         async (activeContext) => {
             const snapshot = await activeContext.callText("window.screen.snapshot", [{ interactive: true, root: '[data-type="tree-provider-view"]' }]);

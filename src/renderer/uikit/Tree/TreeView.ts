@@ -379,6 +379,7 @@ export class TreeView<T = ITreeItem> extends VanillaView<TreeProps<T>> {
             dropActive: this.model.dnd.isDropTargetAt(index),
             disabled: row.item.disabled,
             tooltip: this.props.getTooltip?.(row.source, row.level),
+            loadTooltip: this.props.loadTooltip ? () => this.props.loadTooltip?.(row.source, row.level) ?? Promise.resolve("") : undefined,
             name: this.props.getName?.(row.source, row.level),
             secondaryLabel: this.props.getSecondaryLabel?.(row.source, row.level),
             indentSize: this.props.indentSize ?? defaultIndentSize,

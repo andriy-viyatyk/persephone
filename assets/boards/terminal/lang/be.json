@@ -27,6 +27,8 @@
     "action.restart": "Перазапусціць",
     "action.close": "Закрыць",
     "action.closeTab": "Закрыць {title}",
+    "action.closeOthers": "Закрыць іншыя ўкладкі",
+    "action.closeBelow": "Закрыць укладкі ніжэй",
     "font.title": "Памер шрыфту",
     "font.default": "Стандартны",
     "search.placeholder": "Знайсці…",

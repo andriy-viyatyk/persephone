@@ -27,6 +27,8 @@
     "action.restart": "Riavvia",
     "action.close": "Chiudi",
     "action.closeTab": "Chiudi {title}",
+    "action.closeOthers": "Chiudi altre schede",
+    "action.closeBelow": "Chiudi schede sottostanti",
     "font.title": "Dimensione carattere",
     "font.default": "Predefinita",
     "search.placeholder": "Trova…",

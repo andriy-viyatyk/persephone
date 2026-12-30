@@ -39,7 +39,7 @@ const defaultIndentSize = 16;
 export type TreeItemViewProps = TreeItemProps;
 // Consumed by the tooltip attachment, never forwarded to the DOM.
 // The row callback is owned by this view and must not enter the residual-prop listener path.
-const TREE_OWN_KEYS = ["name", "id", "level", "expanded", "hasChildren", "icon", "iconElement", "label", "secondaryLabel", "searchText", "selected", "active", "dragging", "dropActive", "disabled", "tooltip", "indentSize", "hideChevron", "onChevronClick", "onContextMenu", "trailing", "trailingElement", "trailingVisibility"] as const satisfies readonly (keyof TreeItemOwnProps)[];
+const TREE_OWN_KEYS = ["name", "id", "level", "expanded", "hasChildren", "icon", "iconElement", "label", "secondaryLabel", "searchText", "selected", "active", "dragging", "dropActive", "disabled", "tooltip", "loadTooltip", "indentSize", "hideChevron", "onChevronClick", "onContextMenu", "trailing", "trailingElement", "trailingVisibility"] as const satisfies readonly (keyof TreeItemOwnProps)[];
 const checkedOwnKeys: CompleteKeys<TreeItemOwnProps, typeof TREE_OWN_KEYS> = TREE_OWN_KEYS;
 const TREE_LEGACY_KEYS = [] as const satisfies readonly (keyof TreeItemProps)[];
 
@@ -391,7 +391,11 @@ export class TreeItemView extends VanillaView<TreeItemViewProps> {
     private tooltipOptions(props: TreeItemProps): TooltipOptions {
         const content: SlotText | undefined = props.tooltip;
         const empty = content == null || content === false || content === "";
-        return { content: empty ? null : content, disabled: empty };
+        return {
+            content: empty ? null : content,
+            disabled: empty,
+            loadContent: props.loadTooltip,
+        };
     }
 
     private clearSlots(): void {
