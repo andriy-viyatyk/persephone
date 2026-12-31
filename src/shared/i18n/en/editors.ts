@@ -39,7 +39,6 @@ export const editorsCatalog = {
     toolsAndEditors: { message: "Tools & Editors" },
     mcpInspector: { message: "MCP Inspector", note: "Keep MCP unchanged as the product/protocol name." },
     mneme: { message: "Mneme", note: "Keep Mneme unchanged as the product name." },
-    storybook: { message: "Storybook" },
     folderView: { message: "Folder View" },
     gitTree: { message: "Git Tree", note: "Git is a product name and must stay unchanged." },
     boards: { message: "Boards" },

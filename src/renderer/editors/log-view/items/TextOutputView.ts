@@ -116,7 +116,7 @@ export class TextOutputView extends VanillaView<TextOutputViewProps> {
         this.root.style.display = "contents";
         this.header = new DialogHeaderView({ title: props.entry.title });
         this.host = new TextEditorHostView(this.hostProps(props));
-        this.action = new IconButtonView({ name: "log-text-open-in-editor", hideUntilParentHover: true, size: "sm", icon: "open-link", title: t("logView.openInTextEditor"), onClick: this.handleOpenInEditor });
+        this.action = new IconButtonView({ name: "log-text-open-in-editor", hideUntilParentHover: true, size: "small", icon: "open-link", title: t("logView.openInTextEditor"), onClick: this.handleOpenInEditor });
         this.hostPanel.append(this.host.root);
         const actions = createPanelElement({ name: "log-text-hover-actions", position: "absolute", top: 4, right: 4, zIndex: 1 });
         actions.append(this.action.root);

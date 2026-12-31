@@ -7,7 +7,6 @@ import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { t, untranslated } from "../../../../shared/i18n/t";
 import type { BoardSourceModel, BoardSourceState, BoardSourceTab } from "../BoardSourceModel";
 import "./BoardSourceSection.css";
-import "../../../uikit/Button/Button.css";
 import "../../../uikit/Panel/Panel.css";
 import "../../../uikit/ProgressBar/ProgressBar.css";
 import "../../../uikit/Text/Text.css";
@@ -51,7 +50,7 @@ export class BoardSourceSectionView extends VanillaView<{ model: BoardSourceMode
         }
         else if (state.statusState === "error") {
             header.append(text(state.error ?? t("board.sourceStatusFailed"), { size: "sm", color: "danger" }));
-            this.addButton(header, { name: "board-info-source-retry", size: "sm", variant: "link", disabled: state.busy,
+            this.addButton(header, { name: "board-info-source-retry", size: "small", disabled: state.busy,
                 ...(state.busy ? { title: t("board.sourceBusy") } : {}),
                 children: t("menus.retry"), onClick: () => void this.props.model.refreshStatus() });
         } else if (state.status) {
@@ -76,7 +75,7 @@ export class BoardSourceSectionView extends VanillaView<{ model: BoardSourceMode
             ["commits", "board-info-source-commits", t("board.sourceCommits")],
         ];
         for (const [tab, name, label] of labels) {
-            const button = this.addButton(tabs, { name, size: "sm", variant: state.tab === tab ? "primary" : "link",
+            const button = this.addButton(tabs, { name, size: "small", 
                 children: label, "aria-pressed": state.tab === tab,
                 onClick: () => void this.props.model.selectTab(tab) });
             button.root.dataset.selected = state.tab === tab ? "" : undefined;
@@ -113,7 +112,7 @@ export class BoardSourceSectionView extends VanillaView<{ model: BoardSourceMode
         if (release.error) row.append(text(release.error, { size: "sm", color: "danger" }));
         const disabled = state.busy || !!release.error || !release.treeHash;
         const reason = release.error ?? (!release.treeHash ? t("board.sourceReleaseUnavailable") : undefined);
-        if (!current) this.addButton(row, { name: "board-info-source-release-switch", size: "sm", variant: "link",
+        if (!current) this.addButton(row, { name: "board-info-source-release-switch", size: "small",
             disabled, title: reason ?? (state.busy ? t("board.sourceBusy") : undefined), children: t("board.sourceSwitchToRelease"),
             onClick: () => void this.props.model.switchTo({ kind: "release", version: release.version, expectedCommit: release.commit }) });
         return row;
@@ -132,7 +131,7 @@ export class BoardSourceSectionView extends VanillaView<{ model: BoardSourceMode
             const row = panel({ direction: "row", align: "center", gap: "sm", border: true, rounded: "sm", paddingX: "md", paddingY: "sm" });
             row.dataset.name = "board-info-source-branch-row";
             row.append(text(branch.name, { size: "sm" }), text(branch.commit.slice(0, 8), { size: "sm", color: "light" }));
-            this.addButton(row, { name: "board-info-source-branch-switch", size: "sm", variant: "link", disabled: state.busy,
+            this.addButton(row, { name: "board-info-source-branch-switch", size: "small", disabled: state.busy,
                 ...(state.busy ? { title: t("board.sourceBusy") } : {}),
                 children: t("board.sourceSwitch"), onClick: () => void this.props.model.switchTo({ kind: "branch", name: branch.name }) });
             list.append(row);
@@ -157,7 +156,7 @@ export class BoardSourceSectionView extends VanillaView<{ model: BoardSourceMode
             details.append(text(commit.subject, { size: "sm" }));
             details.append(text(commit.author, { size: "sm", color: "light" }));
             row.append(details);
-            this.addButton(row, { name: "board-info-source-commit-switch", size: "sm", variant: "link", disabled: state.busy,
+            this.addButton(row, { name: "board-info-source-commit-switch", size: "small", disabled: state.busy,
                 ...(state.busy ? { title: t("board.sourceBusy") } : {}),
                 children: t("board.sourceSwitch"), onClick: () => void this.props.model.switchTo({ kind: "commit", commit: commit.commit }) });
             list.append(row);
@@ -167,7 +166,7 @@ export class BoardSourceSectionView extends VanillaView<{ model: BoardSourceMode
 
     private renderListError(parent: HTMLElement, list: "releases" | "branches" | "commits", busy: boolean): void {
         const row = panel({ direction: "row", align: "center", gap: "sm" }, text(t("board.sourceListFailed"), { size: "sm", color: "danger" }));
-        this.addButton(row, { name: "board-info-source-retry", size: "sm", variant: "link", disabled: busy,
+        this.addButton(row, { name: "board-info-source-retry", size: "small", disabled: busy,
             ...(busy ? { title: t("board.sourceBusy") } : {}), children: t("menus.retry"),
             onClick: () => list === "releases" ? void this.props.model.selectTab("versions")
                 : list === "branches" ? void this.props.model.selectTab("branches") : void this.props.model.selectTab("commits") });
@@ -178,18 +177,18 @@ export class BoardSourceSectionView extends VanillaView<{ model: BoardSourceMode
         const actions = panel({ direction: "row", align: "center", gap: "sm", wrap: true });
         const publisher = this.props.model.publisher;
         if (publisher) {
-            this.addButton(actions, { name: "board-info-push", size: "sm", variant: "primary", disabled: state.busy,
+            this.addButton(actions, { name: "board-info-push", size: "small", variant: "primary", disabled: state.busy,
                 children: t("board.push"), onClick: () => { void showBoardPublishDialog(publisher, "push"); } });
-            this.addButton(actions, { name: "board-info-release", size: "sm", variant: "primary", disabled: state.busy,
+            this.addButton(actions, { name: "board-info-release", size: "small", variant: "primary", disabled: state.busy,
                 children: t("board.release"), onClick: () => { void showBoardPublishDialog(publisher, "release"); } });
         }
         const hasLatest = !!state.latestRelease;
-        if (state.pinned) this.addButton(actions, { name: "board-info-source-back-latest", size: "sm", variant: "link", disabled: state.busy || !hasLatest,
+        if (state.pinned) this.addButton(actions, { name: "board-info-source-back-latest", size: "small", disabled: state.busy || !hasLatest,
             title: hasLatest ? t("board.sourceBackLatest") : t("board.sourceNoStableRelease"), children: t("board.sourceBackLatest"),
             onClick: () => void this.props.model.backToLatestRelease() });
         if (state.statusState === "idle" && state.status
             && (state.status.modified.length > 0 || state.status.deleted.length > 0)) {
-            this.addButton(actions, { name: "board-info-source-discard", size: "sm", variant: "danger", disabled: state.busy,
+            this.addButton(actions, { name: "board-info-source-discard", size: "small", variant: "danger", disabled: state.busy,
                 ...(state.busy ? { title: t("board.sourceBusy") } : {}),
                 children: t("board.sourceDiscard"), onClick: () => void this.props.model.discard() });
         }

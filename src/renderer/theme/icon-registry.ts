@@ -1,5 +1,4 @@
 import {
-    StorybookIcon,
     BoardIcon,
     BoardColorIcon,
     ToolsIcon,
@@ -140,7 +139,6 @@ import type { SvgIconComponent } from "./icons";
 // Excluded by design: language-icons.ts, components/icons/* resolver components,
 // SvgIcon/SvgIconProps/SvgIconComponent, createIcon, and createIconWithViewBox.
 const ICONS = {
-    "storybook": StorybookIcon,
     "board": BoardIcon,
     "board-color": BoardColorIcon,
     "tools": ToolsIcon,

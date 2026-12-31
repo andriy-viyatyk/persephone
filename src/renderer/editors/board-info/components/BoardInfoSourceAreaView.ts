@@ -9,7 +9,6 @@ import type { BoardInfoEditorModel, BoardPropsInfo } from "../BoardInfoEditorMod
 import { showBoardPublishDialog } from "../BoardPublishDialog";
 import { t } from "../../../../shared/i18n/t";
 import { createTextElement } from "../../../uikit/Text/text-style";
-import "../../../uikit/Button/Button.css";
 
 interface Props {
     model: BoardInfoEditorModel;

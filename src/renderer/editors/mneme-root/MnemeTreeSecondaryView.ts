@@ -52,7 +52,7 @@ export default class MnemeTreeSecondaryView extends VanillaView<SecondaryViewPro
     protected onMount(): void {
         this.closeButton = this.child(new IconButtonView({
             name: "mneme-tree-close",
-            size: "sm",
+            size: "small",
             title: t("mneme.close"),
             icon: "close",
             onClick: (event) => {

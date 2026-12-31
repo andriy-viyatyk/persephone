@@ -19,14 +19,22 @@ function buildGlobalStyles(): string {
 
         input,
         textarea,
-        select,
-        button {
+        select {
             font-family: var(
                 --vscode-editor-font-family,
                 var(--p-font-family)
             );
             font-size: var(--vscode-editor-font-size, 14px);
             font-weight: var(--vscode-editor-font-weight, normal);
+        }
+
+        /* In a layer, so that a component decides the size of its buttons. */
+        @layer base {
+            button {
+                font-family: var(--p-font-family);
+                font-size: 14px;
+                font-weight: normal;
+            }
         }
 
         /* Include the custom scrollbar styles */

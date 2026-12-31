@@ -153,14 +153,14 @@ export class PageTabView extends VanillaView<PageTabProps> {
         this.pinnedTooltipTrigger.dataset.part = "pinned-tooltip-trigger";
         this.languageButton = new IconButtonView({
             name: "tab-language",
-            size: "sm",
+            size: "small",
             title: "",
             icon: "close",
             onClick: (event) => this.onLanguageClick(event),
         });
         this.closeButton = new IconButtonView({
             name: "tab-close",
-            size: "sm",
+            size: "small",
             title: t("shell.closePage"),
             icon: "close",
             ...{"data-part": "close-button"},
@@ -371,7 +371,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
         this.syncSessionsButton();
         this.closeButton.update({
             name: "tab-close",
-            size: "sm",
+            size: "small",
             title: this.isGrouped ? t("shell.ungroup") : t("shell.closePage"),
             icon: "close",
             ...{"data-part": "close-button"},
@@ -409,7 +409,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
             if (!this.languageButton.root.parentNode) this.root.insertBefore(this.languageButton.root, this.titleLabel);
             this.languageButton.update({
                 name: "tab-language",
-                size: "sm",
+                size: "small",
                 title: this.projection.language,
                 icon: "close",
                 onClick: (event) => this.onLanguageClick(event),
@@ -445,9 +445,9 @@ export class PageTabView extends VanillaView<PageTabProps> {
         if (show && !this.soundButton) {
             this.soundButton = this.child(new IconButtonView({
                 name: "tab-sound",
-                size: "sm",
+                size: "small",
                 ...{"data-part": "sound-button"},
-                active: this.projection.anyTabAudible || this.projection.pageMuted || undefined,
+                tone: this.projection.anyTabAudible || this.projection.pageMuted ? "accent" : undefined,
                 title: this.projection.pageMuted ? t("shell.unmutePage") : t("shell.mutePage"),
                 icon: this.projection.pageMuted
                     ? createIconElement("volume-muted")
@@ -466,9 +466,9 @@ export class PageTabView extends VanillaView<PageTabProps> {
         } else if (this.soundButton) {
             this.soundButton.update({
                 name: "tab-sound",
-                size: "sm",
+                size: "small",
                 ...{"data-part": "sound-button"},
-                active: this.projection.anyTabAudible || this.projection.pageMuted || undefined,
+                tone: this.projection.anyTabAudible || this.projection.pageMuted ? "accent" : undefined,
                 title: this.projection.pageMuted ? t("shell.unmutePage") : t("shell.mutePage"),
                 icon: this.projection.pageMuted
                     ? createIconElement("volume-muted")

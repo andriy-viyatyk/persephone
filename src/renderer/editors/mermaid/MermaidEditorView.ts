@@ -22,14 +22,14 @@ function mermaidItems(model: MermaidEditor, state: MermaidEditorState): Readonly
     };
     const themeButtonProps: IconButtonProps = {
         name: "mermaid-theme",
-        size: "sm",
+        size: "small",
         title: state.lightMode ? t("editors.switchToDarkTheme") : t("editors.switchToLightTheme"),
         onClick: model.toggleLightMode,
         icon: state.lightMode ? "moon" : "sun",
     };
     const convertButtonProps: IconButtonProps = {
         name: "mermaid-convert-excalidraw",
-        size: "sm",
+        size: "small",
         title: t("editors.convertToExcalidraw"),
         disabled: !state.svgUrl,
         onClick: () => {

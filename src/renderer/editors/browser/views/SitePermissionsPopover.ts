@@ -42,10 +42,10 @@ export class SitePermissionsContentView extends VanillaView<SitePermissionsConte
     public constructor(props: SitePermissionsContentProps, host: HTMLElement) {
         super(props, host);
         this.rows.dataset.part = "permission-list";
-        this.reset = this.child(new ButtonView({ name: "site-permissions-reset", variant: "ghost", size: "sm", children: t("browser.sitePermissionsReset"), onClick: () => this.props.onReset() }));
-        this.reload = this.child(new ButtonView({ name: "site-permissions-reload", variant: "link", size: "sm", children: t("browser.reload"), onClick: () => this.props.onReload() }));
+        this.reset = this.child(new ButtonView({ name: "site-permissions-reset", variant: "quiet", size: "small", children: t("browser.sitePermissionsReset"), onClick: () => this.props.onReset() }));
+        this.reload = this.child(new ButtonView({ name: "site-permissions-reload", size: "small", children: t("browser.reload"), onClick: () => this.props.onReload() }));
         this.aiVisionBadge = this.child(new TagView({ name: "site-permissions-ai-vision-badge", label: "", variant: "outlined", size: "sm" }));
-        this.certificateButton = this.child(new ButtonView({ name: "site-certificate-view", size: "sm", children: t("browser.certificateView"), onClick: () => this.props.onViewCertificate() }));
+        this.certificateButton = this.child(new ButtonView({ name: "site-certificate-view", size: "small", children: t("browser.certificateView"), onClick: () => this.props.onViewCertificate() }));
     }
 
     protected onMount(): void {
@@ -101,7 +101,7 @@ export class SitePermissionsContentView extends VanillaView<SitePermissionsConte
         this.certificateButton.root.hidden = !props.certificateVisible;
         this.certificateButton.update({
             name: "site-certificate-view",
-            size: "sm",
+            size: "small",
             children: t("browser.certificateView"),
             onClick: () => this.props.onViewCertificate(),
         });

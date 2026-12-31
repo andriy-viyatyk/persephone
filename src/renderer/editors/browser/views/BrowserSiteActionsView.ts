@@ -25,7 +25,7 @@ export class BrowserSiteActionsView extends VanillaView<BrowserSiteActionsProps>
         let openSiteActions = (): void => undefined;
         const button = new IconButtonView({
             name: "toolbar-site-actions",
-            size: "sm",
+            size: "small",
             icon: "extension",
             title: t("browser.siteActions"),
             "aria-label": t("browser.siteActions"),

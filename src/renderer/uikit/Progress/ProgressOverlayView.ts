@@ -7,7 +7,6 @@ import "./Progress.css";
 import "../Spinner/Spinner.css";
 import "../Text/Text.css";
 import { ButtonView } from "../Button/ButtonView";
-import "../Button/Button.css";
 
 export interface ProgressOverlayProps {
     /** Optional debug label emitted as `data-name` on the root element. Use to disambiguate

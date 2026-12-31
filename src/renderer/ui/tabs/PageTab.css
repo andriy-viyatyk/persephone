@@ -65,7 +65,7 @@
         display: none;
     }
 
-    [data-type="page-tab"] [data-part="sound-button"][data-active] {
+    [data-type="page-tab"] [data-part="sound-button"][data-tone] {
         visibility: visible;
     }
 

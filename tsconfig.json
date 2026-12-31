@@ -15,7 +15,14 @@
         // resolution cannot read a package's `exports` map — which is the only way `ai-vision`
         // and `ai-vision/dom` resolve (US-1389).
         "moduleResolution": "bundler",
-        "resolveJsonModule": true
+        "resolveJsonModule": true,
+        // persephone-ui-kit by the names of its packages; vite.renderer.config.ts takes the same from ui-kit/vite.aliases.ts.
+        "paths": {
+            "@persephone-ui/render-grid": ["./ui-kit/packages/render-grid/src/index.ts"],
+            "@persephone-ui/core": ["./ui-kit/packages/core/src/index.ts"],
+            "@persephone-ui/av-grid": ["./ui-kit/packages/av-grid/src/index.ts"],
+            "@persephone-ui/markdown-viewer": ["./ui-kit/packages/markdown-viewer/src/index.ts"]
+        }
     },
     "include": [
         "src/**/*"

@@ -304,7 +304,7 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
             title: state.hasSelection
                 ? t("editors.runSelectedScriptShortcut", { shortcut: "F5" })
                 : t("editors.runScriptShortcut", { shortcut: "F5" }),
-            size: "sm",
+            size: "small",
             icon: "run",
             onClick: () => { void this.runRelatedScript(); },
         };
@@ -313,7 +313,7 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
     private runAllButtonProps(): IconButtonProps {
         return {
             name: "script-run-all",
-            size: "sm",
+            size: "small",
             title: t("editors.runAllScript"),
             icon: "run-all",
             onClick: () => { void this.runRelatedScript(true); },
@@ -337,7 +337,7 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
         return {
             name: "script-save",
             title: t("editors.saveScriptToLibrary"),
-            size: "sm",
+            size: "small",
             icon: "save",
             disabled: !state.dirty,
             onClick: () => { void this.scriptModel.save(this.model.state.get().language); },
@@ -348,7 +348,7 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
         return {
             name: "script-open-tab",
             title: t("editors.openInNewTab"),
-            size: "sm",
+            size: "small",
             icon: "open-file",
             onClick: () => { void this.scriptModel.openInTab(scriptTabOpeners); },
         };
@@ -358,7 +358,7 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
         return {
             name: "script-close",
             title: t("editors.closeScriptEditor"),
-            size: "sm",
+            size: "small",
             icon: "close",
             onClick: this.scriptModel.toggleOpen,
         };

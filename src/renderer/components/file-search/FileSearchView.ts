@@ -92,7 +92,7 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
             onChange: this.model.setExcludePattern,
         }));
         this.filterButton = this.child(new IconButtonView({
-            size: "sm",
+            size: "small",
             title: t("menus.toggleFilters"),
             onClick: this.model.toggleFilters,
             icon: state.showFilters ? "filter-arrow-up" : "filter-arrow-down",
@@ -211,7 +211,7 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
         this.includeInput.root.toggleAttribute("data-hidden", !state.showFilters);
         this.excludeInput.root.toggleAttribute("data-hidden", !state.showFilters);
         this.filterButton.update({
-            size: "sm",
+            size: "small",
             title: t("menus.toggleFilters"),
             onClick: this.model.toggleFilters,
             icon: state.showFilters ? "filter-arrow-up" : "filter-arrow-down",

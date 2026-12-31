@@ -15,7 +15,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { AboutEditor, type AboutGuideLocation } from "./AboutEditor";
 import { AboutGuidePageView } from "./AboutGuidePageView";
 import { t, untranslated } from "../../../shared/i18n/t";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Checkbox/Checkbox.css";
 import "./AboutView.css";
 
@@ -235,8 +234,7 @@ export class AboutGuideBrowserView extends VanillaView<AboutGuideBrowserProps> {
         whatsNew.append(this.releaseNotesText);
         const openWhatsNew = this.child(new ButtonView({
             name: "about-whats-new-open",
-            variant: "link",
-            size: "sm",
+            size: "small",
             onClick: () => { void this.openGuide("whats-new"); },
             children: t("about.viewFullWhatsNew"),
         }));
@@ -323,8 +321,7 @@ export class AboutGuideBrowserView extends VanillaView<AboutGuideBrowserProps> {
     ): void {
         const button = this.child(new ButtonView({
             name,
-            variant: "link",
-            size: "sm",
+            size: "small",
             onClick,
             children: label,
         }));

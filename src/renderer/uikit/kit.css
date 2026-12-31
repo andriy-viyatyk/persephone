@@ -1,0 +1,20 @@
+/*
+ * The stylesheet of persephone-ui-kit, in the layer of the UIKit: without a layer it would win over every rule of Persephone.
+ * Loaded once, by renderer.ts, before any stylesheet of a component.
+ */
+@import url("@persephone-ui/core/core.css") layer(uikit);
+
+@layer uikit {
+    /* The icons of Persephone don't have the class that the kit gives to its own. */
+    [data-type="button"] svg,
+    [data-type="icon-button"] svg {
+        flex: none;
+        width: var(--pk-icon);
+        height: var(--pk-icon);
+    }
+
+    [data-type="button"][data-block] {
+        display: flex;
+        width: 100%;
+    }
+}

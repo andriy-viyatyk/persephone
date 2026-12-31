@@ -55,7 +55,7 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
         filterView.mount();
         const showAll = this.child(new ButtonView({
             name: "editor-category-show-all",
-            size: "sm",
+            size: "small",
             icon: "tools-hub",
             title: t("editors.toolsAndEditors"),
             children: t("shell.editorCategoryShowAll"),

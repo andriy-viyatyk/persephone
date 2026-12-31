@@ -2,7 +2,6 @@
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { ToolsHubStatus } from "./tools-hub-status";
-import "../../uikit/Button/Button.css";
 import "./ToolsHubStatusFooterView.css";
 
 export class ToolsHubStatusFooterView extends VanillaView<{ status: ToolsHubStatus }> {
@@ -47,8 +46,7 @@ export class ToolsHubStatusFooterView extends VanillaView<{ status: ToolsHubStat
                 const action = entry.action;
                 const button = this.child(new ButtonView({
                     name: action.name,
-                    size: "sm",
-                    variant: "link",
+                    size: "small",
                     disabled: action.disabled,
                     children: action.label,
                     onClick: action.run,

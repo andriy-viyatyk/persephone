@@ -93,7 +93,7 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
             const capturing = this.modelState.capturing ?? false;
             return {
                 name: item.buttonName,
-                size: "sm",
+                size: "small",
                 title: item.title,
                 "aria-label": item.title,
                 icon: item.icon,
@@ -114,7 +114,7 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
                     : t("editors.copyImageWithShortcut", { shortcut: formatShortcut(keymap.copyImage) });
         return {
             name: `${prefix}${action === "draw" ? "open-draw" : action}`,
-            size: "sm",
+            size: "small",
             title,
             icon,
             disabled: (prefix === "mermaid-" && !this.modelStateUrl)

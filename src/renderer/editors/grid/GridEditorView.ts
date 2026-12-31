@@ -10,7 +10,6 @@ import { showColumnsOptions } from "./components/ColumnsOptions";
 import { showCsvOptions } from "./components/CsvOptions";
 import { GridEditor, type GridEditorState } from "./GridEditor";
 import { GridBodyView, getVisibleRowsLabel } from "./GridBodyView";
-import "../../uikit/Button/Button.css";
 
 
 
@@ -72,7 +71,7 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
     private columnsButtonProps(): IconButtonViewProps {
         return {
             name: "grid-columns",
-            size: "sm",
+            size: "small",
             title: t("editors.editColumns"),
             icon: "columns",
             disabled: !this.model.gridAvailable.get() || !this.model.canWrite,
@@ -101,8 +100,8 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
     private csvButtonProps(): ButtonViewProps {
         return {
             name: "grid-csv-options",
-            size: "sm",
-            variant: "ghost",
+            size: "small",
+            variant: "quiet",
             title: t("editors.csvOptions"),
             onClick: () => {
                 const button = this.csvButton?.root;
@@ -196,7 +195,7 @@ class GridSearchInputView extends VanillaView<{ model: GridEditor }> {
     private clearButtonProps(): IconButtonViewProps {
         return {
             name: "grid-search-clear",
-            size: "sm",
+            size: "small",
             title: t("menus.clearSearch"),
             icon: "close",
             onClick: this.model.clearSearch,

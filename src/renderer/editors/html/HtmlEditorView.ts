@@ -13,7 +13,7 @@ const MENU_CLOSE_DELAY_MS = 250;
 function htmlItems(model: HtmlEditor): ReadonlyArray<ImageToolbarItem> {
     const browserButtonProps: IconButtonProps = {
         name: "html-open-in-browser",
-        size: "sm",
+        size: "small",
         title: t("editors.openInBrowserTitle"),
         icon: "globe",
         hidden: model.browserUrl() === undefined,

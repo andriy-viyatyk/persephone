@@ -46,7 +46,7 @@ export class McpRequestView extends VanillaView<McpRequestViewProps> {
         super(props, document.createElement("div"));
         this.root.style.display = "contents";
         this.headerHost.append(this.header);
-        this.toggleButton = new IconButtonView({ name: "log-mcp-toggle", size: "sm", icon: "chevron-right", onClick: this.handleToggleClick });
+        this.toggleButton = new IconButtonView({ name: "log-mcp-toggle", size: "small", icon: "chevron-right", onClick: this.handleToggleClick });
         this.header.append(this.toggleButton.root, this.methodText, this.detailText, this.spacer, this.errorText, this.durationText);
         this.requestCode = new ColorizedCodeView({ code: "", language: "json", tabSize: 2 });
         this.responseCode = new ColorizedCodeView({ code: "", language: "json", tabSize: 2 });
@@ -97,7 +97,7 @@ export class McpRequestView extends VanillaView<McpRequestViewProps> {
         this.spacer.style.display = detail ? "none" : "";
         this.errorText.style.display = entry.error ? "" : "none";
         this.durationText.textContent = untranslated(`${entry.durationMs}ms`);
-        this.toggleButton.update({ name: "log-mcp-toggle", size: "sm", icon: this.expanded ? "chevron-down" : "chevron-right", onClick: this.handleToggleClick });
+        this.toggleButton.update({ name: "log-mcp-toggle", size: "small", icon: this.expanded ? "chevron-down" : "chevron-right", onClick: this.handleToggleClick });
         this.requestCode.update({ code: entry.params != null ? JSON.stringify(entry.params, null, 2) : t("logView.noParams"), language: "json", tabSize: 2 });
         this.responseCode.update({ code: entry.error ? entry.error : entry.result != null ? JSON.stringify(entry.result, null, 2) : t("logView.noResult"), language: "json", tabSize: 2 });
         this.card.style.display = this.expanded ? "" : "none";

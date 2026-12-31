@@ -55,7 +55,7 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
         const source = this.syncColumns(props);
         this.header = new DialogHeaderView({ title: props.entry.title });
         this.grid = new DataGridView(this.gridProps(source));
-        this.action = new IconButtonView({ name: "log-grid-open-in-editor", hideUntilParentHover: true, size: "sm", icon: "open-link", title: t("logView.openInGridEditor"), onClick: this.handleOpenInGrid });
+        this.action = new IconButtonView({ name: "log-grid-open-in-editor", hideUntilParentHover: true, size: "small", icon: "open-link", title: t("logView.openInGridEditor"), onClick: this.handleOpenInGrid });
         const actions = createPanelElement({ name: "log-grid-hover-actions", position: "absolute", top: 4, right: 4, zIndex: 1 });
         actions.append(this.action.root);
         this.unlisted.dataset.name = "log-grid-unlisted";

@@ -122,14 +122,14 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
             onKeyDown: this.onSearchKeyDown,
         }));
         this.clearButton = this.child(new IconButtonView({
-            size: "sm",
+            size: "small",
             title: t("menus.clearSearch"),
             icon: "close",
             onClick: this.onSearchClose,
         }));
         this.viewModeButton = this.child(new IconButtonView({
             name: "folder-view-mode",
-            size: "sm",
+            size: "small",
             title: t("menus.viewMode"),
             icon: VIEW_MODE_ICONS.list,
             onClick: this.onViewModeMenu,
@@ -263,7 +263,7 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
     private getRetryButton(): ButtonView {
         const props = {
             name: "folder-view-retry",
-            size: "sm" as const,
+            size: "small" as const,
             children: t("menus.retry"),
             onClick: this.model.retry,
         };
@@ -425,7 +425,7 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
         });
         this.viewModeButton.update({
             name: "folder-view-mode",
-            size: "sm",
+            size: "small",
             title: t("menus.viewMode"),
             icon: VIEW_MODE_ICONS[this.props.viewMode ?? "list"],
             onClick: this.onViewModeMenu,

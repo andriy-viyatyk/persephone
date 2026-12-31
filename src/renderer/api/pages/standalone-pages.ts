@@ -10,13 +10,12 @@ import type { PageModel } from "./PageModel";
 import { ABOUT_PAGE_ID } from "../../editors/about/about-page-id";
 import { SETTINGS_PAGE_ID } from "../../editors/settings/settings-page-id";
 import { MNEME_CONFIG_PAGE_ID } from "../../editors/mneme-config/mneme-config-page-id";
-import { STORYBOOK_PAGE_ID } from "../../editors/storybook/storybook-page-id";
 import { TOOLS_HUB_PAGE_ID } from "../../editors/tools-hub/tools-hub-page-id";
 import type { HubTabInput } from "../../editors/tools-hub";
 
 type TextHostPageId = "mcp-ui-log" | "mcp-server-log";
 type FixedStandalonePageId =
-    | "about-page" | "settings-page" | "mneme-config-page" | "storybook-page"
+    | "about-page" | "settings-page" | "mneme-config-page"
     | "tools-hub-page" | "clipboard-page" | TextHostPageId;
 type StandalonePageId = FixedStandalonePageId | "video-player";
 type EditorOrCustomPageId = Exclude<StandalonePageId, TextHostPageId>;
@@ -57,10 +56,6 @@ export class StandalonePages {
         [MNEME_CONFIG_PAGE_ID, {
             id: MNEME_CONFIG_PAGE_ID,
             build: { kind: "editor", editorId: EditorId.mnemeConfig },
-        }],
-        [STORYBOOK_PAGE_ID, {
-            id: STORYBOOK_PAGE_ID,
-            build: { kind: "editor", editorId: EditorId.storybookView },
         }],
         [TOOLS_HUB_PAGE_ID, {
             id: TOOLS_HUB_PAGE_ID,

@@ -25,8 +25,6 @@ import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "../../uikit/Spacer/Spacer.css";
 import "../../uikit/Splitter/Splitter.css";
-import "../../uikit/Button/Button.css";
-import "../../uikit/IconButton/IconButton.css";
 
 export interface GitChangesViewProps {
     model: GitTreeEditorModel;
@@ -316,7 +314,7 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
     private stageButtonProps(): Parameters<IconButtonView["update"]>[0] {
         return {
             name: "git-stage",
-            size: "sm",
+            size: "small",
             title: t("git.stageSelected"),
             icon: "filter-arrow-down",
             disabled: !this.selUnstaged.length,
@@ -327,7 +325,7 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
     private unstageButtonProps(): Parameters<IconButtonView["update"]>[0] {
         return {
             name: "git-unstage",
-            size: "sm",
+            size: "small",
             title: t("git.unstageSelected"),
             icon: "filter-arrow-up",
             disabled: !this.selStaged.length,

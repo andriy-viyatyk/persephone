@@ -19,7 +19,6 @@ import type { LinksListProps } from "./LinksList";
 import type { ImageRoute } from "./routed-src";
 import { FaviconRowTracker } from "./FaviconRowTracker";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/IconButton/IconButton.css";
 import "../../uikit/ListBox/ListItem.css";
 import "../../uikit/Panel/Panel.css";
 
@@ -339,7 +338,7 @@ export class LinksListView extends VanillaView<LinksListProps> {
 
         const button = new IconButtonView({
             name: kind === "edit" ? "link-row-edit" : "link-row-delete",
-            size: "sm",
+            size: "small",
             title: kind === "edit" ? t("links.edit") : t("menus.delete"),
             icon: createIconElement(kind === "edit" ? "rename" : "delete"),
             hideUntilParentHover: true,

@@ -18,7 +18,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { t, untranslated } from "../../../shared/i18n/t";
 import { AboutGuideBrowserView } from "./AboutGuideBrowserView";
 import "./AboutView.css";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Divider/Divider.css";
 
 export interface AboutEditorProps {
@@ -170,15 +169,13 @@ export class AboutEditorView extends VanillaView<AboutEditorProps> {
         const links = createPanelElement({ direction: "row", justify: "center", wrap: true, gap: "lg", width: "100%" });
         const github = this.child(new ButtonView({
             name: "about-github",
-            variant: "link",
-            size: "sm",
+            size: "small",
             onClick: () => { void shell.openExternal("https://github.com/andriy-viyatyk/persephone"); },
             children: t("about.githubRepository", { brand: untranslated("GitHub") }),
         }));
         const reportIssue = this.child(new ButtonView({
             name: "about-report-issue",
-            variant: "link",
-            size: "sm",
+            size: "small",
             onClick: () => { void shell.openExternal("https://github.com/andriy-viyatyk/persephone/issues"); },
             children: t("about.reportIssue"),
         }));
@@ -289,15 +286,13 @@ export class AboutEditorView extends VanillaView<AboutEditorProps> {
             const actions = createPanelElement({ justify: "center", wrap: true, gap: "lg" });
             const download = this.child(new ButtonView({
                 name: "about-update-download",
-                variant: "link",
-                size: "sm",
+                size: "small",
                 onClick: () => { void shell.openExternal(downloadUrl ?? releaseUrl); },
                 children: downloadUrl ? t("board.download") : t("about.openReleasePage"),
             }));
             const whatsNew = this.child(new ButtonView({
                 name: "about-update-whats-new",
-                variant: "link",
-                size: "sm",
+                size: "small",
                 onClick: () => {
                     void guard("Failed to open What's New", () =>
                         app.events.openRawLink.sendAsync(

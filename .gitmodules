@@ -1,0 +1,3 @@
+[submodule "ui-kit"]
+	path = ui-kit
+	url = https://github.com/andriy-viyatyk/persephone-ui-kit.git

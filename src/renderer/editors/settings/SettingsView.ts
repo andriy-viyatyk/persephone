@@ -37,7 +37,6 @@ import { VideoPlayerSectionView } from "./sections/VideoPlayerSection";
 import { WindowBehaviorSectionView } from "./sections/WindowBehaviorSection";
 import { helpHeader, sectionTitle } from "./sections/settings-native";
 import "./settings.css";
-import "../../uikit/Button/Button.css";
 
 export interface SettingsEditorProps {
     model: import("./SettingsEditor").SettingsEditor;
@@ -220,9 +219,7 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
         this.footerElement = footer;
         const viewFileButton = this.child(new ButtonView({
             name: "settings-view-file",
-            variant: "link",
-            size: "sm",
-            background: "light",
+            size: "small",
             onClick: this.handleOpenSettingsFile,
             title: t("settings.viewSettingsFile"),
             children: t("settings.viewSettingsFile"),

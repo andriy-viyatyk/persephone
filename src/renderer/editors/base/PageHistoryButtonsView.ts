@@ -80,7 +80,7 @@ export class PageHistoryButtonsView extends VanillaView<PageHistoryButtonsViewPr
             : title ? t("shell.pageHistoryForward", { title }) : t("shell.pageHistoryForwardEmpty");
         return {
             name: back ? "page-history-back" : "page-history-forward",
-            size: "sm",
+            size: "small",
             icon: back ? "arrow-left" : "arrow-right",
             disabled: !enabled,
             "aria-label": label,

@@ -75,7 +75,7 @@ export class ButtonsPanelView extends VanillaView<ButtonsPanelViewProps> {
         const isResult = resolved && this.props.button === button.id;
         return {
             name: `log-button-${button.id}`,
-            size: "sm",
+            size: "small",
             disabled: resolved || (button.requiresInput && this.props.requirementNotMet === true),
             onClick: this.clickHandler(button.id, button.label),
             icon: isResult ? "check" : undefined,

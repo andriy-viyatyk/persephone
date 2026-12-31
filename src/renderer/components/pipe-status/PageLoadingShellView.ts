@@ -37,7 +37,7 @@ export class PageLoadingShellView extends VanillaView<PageLoadingShellViewProps>
         this.message.setAttribute("aria-live", "polite");
         this.closeButton = this.child(new IconButtonView({
             name: "page-loading-close",
-            size: "sm",
+            size: "small",
             icon: "close",
             title: t("menus.closePage"),
             "data-part": "close",

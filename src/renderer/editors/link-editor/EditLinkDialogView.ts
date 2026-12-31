@@ -340,7 +340,7 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
     private createClearImageButton(): IconButtonView {
         return this.mountChild(new IconButtonView({
             name: "edit-link-img-clear",
-            size: "sm",
+            size: "small",
             icon: "close",
             title: t("links.clearImageUrl"),
             onClick: () => this.model.setImgSrc(""),

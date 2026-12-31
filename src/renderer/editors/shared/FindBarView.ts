@@ -53,21 +53,21 @@ export class FindBarView extends VanillaView<FindBarProps> {
         this.inputView = this.child(new InputView(this.inputProps(props)));
         this.previousButton = this.child(new IconButtonView({
             name: "find-prev",
-            size: "sm",
+            size: "small",
             title: t("menus.previousMatch", { shortcut: "Shift+F3" }),
             onClick: props.onPrev,
             icon: "chevron-up",
         }));
         this.nextButton = this.child(new IconButtonView({
             name: "find-next",
-            size: "sm",
+            size: "small",
             title: t("menus.nextMatch", { shortcut: "F3" }),
             onClick: props.onNext,
             icon: "chevron-down",
         }));
         this.closeButton = this.child(new IconButtonView({
             name: "find-close",
-            size: "sm",
+            size: "small",
             title: t("menus.closeWithShortcut", { shortcut: "Esc" }),
             onClick: props.onClose,
             icon: "close",
@@ -103,21 +103,21 @@ export class FindBarView extends VanillaView<FindBarProps> {
         this.inputView.update(this.inputProps(props));
         this.previousButton.update({
             name: "find-prev",
-            size: "sm",
+            size: "small",
             title: t("menus.previousMatch", { shortcut: "Shift+F3" }),
             onClick: props.onPrev,
             icon: "chevron-up",
         });
         this.nextButton.update({
             name: "find-next",
-            size: "sm",
+            size: "small",
             title: t("menus.nextMatch", { shortcut: "F3" }),
             onClick: props.onNext,
             icon: "chevron-down",
         });
         this.closeButton.update({
             name: "find-close",
-            size: "sm",
+            size: "small",
             title: t("menus.closeWithShortcut", { shortcut: "Esc" }),
             onClick: props.onClose,
             icon: "close",

@@ -8,7 +8,6 @@ import { syntheticCommitRow, type GitCommitRow } from "../../components/git-tree
 import type { GitTreeModel } from "../../components/git-tree/GitTreeModel";
 import type { RevSel } from "./FileDiffEditor";
 import { t, untranslated } from "../../../shared/i18n/t";
-import "../../uikit/Button/Button.css";
 import { nextElementId } from "../../uikit/shared/element-id";
 
 export interface RevisionPickerViewProps {
@@ -123,8 +122,8 @@ export class RevisionPickerView extends VanillaView<RevisionPickerViewProps> {
     private buttonProps(props: RevisionPickerViewProps): ButtonViewProps {
         return {
             name: `file-diff-picker-${props.side}`,
-            size: "sm",
-            variant: "ghost",
+            size: "small",
+            variant: "quiet",
             onClick: this.toggle,
             children: labelFor(props.value),
         };

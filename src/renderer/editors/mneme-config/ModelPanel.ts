@@ -13,7 +13,6 @@ import type { MnemeConfigEditorState } from "./MnemeConfigEditorModel";
 import { t } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Button/Button.css";
 import "../../uikit/ProgressBar/ProgressBar.css";
 
 export interface ModelPanelProps { model: MnemeConfigEditorModel; state: MnemeConfigEditorState; }
@@ -119,5 +118,5 @@ export class ModelPanelView extends VanillaView<ModelPanelProps> {
         else if (model && this.modelArm instanceof ModelDetailsView) this.modelArm.update({ model, ready });
         else if (model && this.modelArm) { this.releaseChild(this.modelArm); const view = this.child(new ModelDetailsView({ model, ready })); this.modelArm = view; this.body.append(view.root); view.mount(); }
     }
-    private buttonProps() { const status = this.props.state.status; const model = status?.model; const downloading = isDownloadActive(model?.download); const ready = isModelReady(status); return { name: "mneme-update-model", size: "sm" as const, variant: ready ? "default" as const : "primary" as const, disabled: downloading, children: downloading ? t("mneme.downloading") : ready ? t("mneme.updateModel") : t("mneme.loadModel"), onClick: () => { void this.props.model.updateModel(); } }; }
+    private buttonProps() { const status = this.props.state.status; const model = status?.model; const downloading = isDownloadActive(model?.download); const ready = isModelReady(status); return { name: "mneme-update-model", size: "small" as const, variant: ready ? undefined : "primary" as const, disabled: downloading, children: downloading ? t("mneme.downloading") : ready ? t("mneme.updateModel") : t("mneme.loadModel"), onClick: () => { void this.props.model.updateModel(); } }; }
 }

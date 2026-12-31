@@ -22,7 +22,6 @@ export interface SegmentedControlProps {
     value: string;
     onChange: (value: string) => void;
     size?: "sm" | "md";
-    background?: "default" | "light" | "dark";
     disabled?: boolean;
 }
 
@@ -90,9 +89,8 @@ export class SegmentedControlView extends VanillaView<SegmentedControlViewProps>
         const disabled = Boolean(this.props.disabled || segment.disabled);
         return {
             name: segment.name,
-            variant: selected ? "primary" : "link",
-            size: this.props.size ?? "md",
-            background: this.props.background ?? "default",
+            variant: selected ? "primary" : undefined,
+            size: this.props.size === "sm" ? "small" : undefined,
             icon: segment.icon,
             title: segment.title,
             disabled,

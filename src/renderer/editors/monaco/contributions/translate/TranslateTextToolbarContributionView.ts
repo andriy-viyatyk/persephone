@@ -28,7 +28,7 @@ export class TranslateTextToolbarContributionView extends VanillaView<Props> {
             { id: "translate-selection", label: t("translation.selection"), onClick: () => { void this.props.controller.start("selection"); } },
             { id: "translate-page", label: t("translation.page"), onClick: () => { void this.props.controller.start("page"); } },
         ];
-        this.button = this.child(new IconButtonView({ name: "translate-text-button", size: "sm", icon: "translate", title: t("translation.button"), "aria-label": t("translation.button"), disabled: true, onClick: this.toggle }));
+        this.button = this.child(new IconButtonView({ name: "translate-text-button", size: "small", icon: "translate", title: t("translation.button"), "aria-label": t("translation.button"), disabled: true, onClick: this.toggle }));
         this.menu = this.child(new MenuView({ name: "translate-text-menu", elementRef: this.button.root, placement: "bottom-end", open: false, items: this.items, onClose: this.onMenuClose }));
     }
 
@@ -67,7 +67,7 @@ export class TranslateTextToolbarContributionView extends VanillaView<Props> {
         const supported = this.language === "plaintext" || this.language === "markdown";
         const visible = supported && this.providerAvailable;
         this.root.hidden = !visible;
-        this.button.update({ name: "translate-text-button", size: "sm", icon: "translate", title: t("translation.button"), "aria-label": t("translation.button"), disabled: !visible, onClick: this.toggle });
+        this.button.update({ name: "translate-text-button", size: "small", icon: "translate", title: t("translation.button"), "aria-label": t("translation.button"), disabled: !visible, onClick: this.toggle });
         this.menu.update({ name: "translate-text-menu", elementRef: this.button.root, placement: "bottom-end", open: this.menuOpen && visible, items: this.items, onClose: this.onMenuClose });
     }
 }

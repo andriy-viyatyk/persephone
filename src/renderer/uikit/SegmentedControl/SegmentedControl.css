@@ -6,14 +6,13 @@
         border-radius: 0;
     }
     [data-type="segmented-control"] > [data-type="button"]:first-of-type {
-        border-top-left-radius: var(--radius-md, 4px);
-        border-bottom-left-radius: var(--radius-md, 4px);
+        border-top-left-radius: var(--pk-radius-control);
+        border-bottom-left-radius: var(--pk-radius-control);
     }
     [data-type="segmented-control"] > [data-type="button"]:last-of-type {
-        border-top-right-radius: var(--radius-md, 4px);
-        border-bottom-right-radius: var(--radius-md, 4px);
+        border-top-right-radius: var(--pk-radius-control);
+        border-bottom-right-radius: var(--pk-radius-control);
     }
-    [data-type="segmented-control"] > [data-type="button"]:not(:first-of-type) { margin-left: -1px; }
     [data-type="segmented-control"] > [data-variant="primary"] {
         position: relative;
         z-index: 1;

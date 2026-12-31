@@ -14,7 +14,6 @@ import type { CatalogPublishDialogModel } from "./CatalogPublishDialog";
 import { t } from "../../../shared/i18n/t";
 import { openExternal } from "../../api/shell/shell-calls";
 import { isHttpUrl } from "../../content/link-utils";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Checkbox/Checkbox.css";
 import "../../uikit/Dialog/Dialog.css";
 import "../../uikit/Input/Input.css";
@@ -160,12 +159,12 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
             result.dataset.name = names.outcome;
             body.append(result);
             if (outcome.url) {
-                const link = new ButtonView({ name: names.openPullRequest, variant: "link", children: t("board.openPullRequest"), onClick: () => { const url = outcome.url as string; if (isHttpUrl(url)) void openExternal(url); } });
+                const link = new ButtonView({ name: names.openPullRequest, children: t("board.openPullRequest"), onClick: () => { const url = outcome.url as string; if (isHttpUrl(url)) void openExternal(url); } });
                 body.append(this.button(link).root);
             }
             if (outcome.guidance) body.append(createTextElement(outcome.guidance, { size: "sm" }));
             if (outcome.kind === "refused") {
-                const retry = new ButtonView({ name: names.retry, variant: "link", children: t("board.retryAsPullRequest"), onClick: () => { void publisher.retryAsPullRequest(); } });
+                const retry = new ButtonView({ name: names.retry, children: t("board.retryAsPullRequest"), onClick: () => { void publisher.retryAsPullRequest(); } });
                 body.append(this.button(retry).root);
             }
         }

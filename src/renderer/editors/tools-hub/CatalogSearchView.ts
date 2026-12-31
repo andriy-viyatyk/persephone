@@ -9,12 +9,10 @@ import { catalogKindUi } from "../../api/catalog/catalog-kind-ui";
 import { filterCatalogSources } from "../../api/catalog/on-demand-catalog";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import "../../uikit/IconButton/IconButton.css";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { SpinnerView } from "../../uikit/Spinner/SpinnerView";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Spinner/Spinner.css";
 import "../../uikit/Text/Text.css";
@@ -168,7 +166,7 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
     private refreshButtonProps() {
         return {
             name: "tools-hub-search-refresh",
-            size: "sm" as const,
+            size: "small" as const,
             icon: "refresh" as const,
             title: t("tools.refresh"),
             disabled: this.refreshing,

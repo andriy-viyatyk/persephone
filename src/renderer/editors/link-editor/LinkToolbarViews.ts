@@ -217,8 +217,7 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
     private addButtonProps(): ButtonViewProps {
         return {
             name: "link-editor-add",
-            size: "sm",
-            variant: "link",
+            size: "small",
             title: t("links.addLink"),
             icon: "plus",
             onClick: () => { void this.model.showLinkDialog(); },
@@ -229,8 +228,8 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
     private viewModeButtonProps(viewMode: LinkViewMode): ButtonViewProps {
         return {
             name: "link-editor-view-mode",
-            size: "sm",
-            variant: "ghost",
+            size: "small",
+            variant: "quiet",
             title: t("links.viewMode"),
             icon: VIEW_MODE_ICONS[viewMode],
             onClick: (event) => this.openViewModeMenu(event),
@@ -253,7 +252,7 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
     private clearButtonProps(): IconButtonViewProps {
         return {
             name: "link-editor-search-clear",
-            size: "sm",
+            size: "small",
             title: t("links.clearSearch"),
             icon: "close",
             onClick: this.model.clearSearch,

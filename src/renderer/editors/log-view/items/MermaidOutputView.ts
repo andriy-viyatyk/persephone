@@ -48,8 +48,8 @@ export class MermaidOutputView extends VanillaView<MermaidOutputViewProps> {
         super(props, document.createElement("div"));
         this.root.style.display = "contents";
         this.header = new DialogHeaderView({ title: props.entry.title });
-        this.openButton = new IconButtonView({ name: "log-mermaid-open-in-editor", hideUntilParentHover: true, size: "sm", icon: "open-link", title: t("logView.openInMermaidEditor"), onClick: this.handleOpenInEditor });
-        this.copyButton = new IconButtonView({ name: "log-mermaid-copy", hideUntilParentHover: true, size: "sm", icon: "copy", title: t("editors.copyImageToClipboard"), onClick: this.handleCopy });
+        this.openButton = new IconButtonView({ name: "log-mermaid-open-in-editor", hideUntilParentHover: true, size: "small", icon: "open-link", title: t("logView.openInMermaidEditor"), onClick: this.handleOpenInEditor });
+        this.copyButton = new IconButtonView({ name: "log-mermaid-copy", hideUntilParentHover: true, size: "small", icon: "copy", title: t("editors.copyImageToClipboard"), onClick: this.handleCopy });
         this.actions.append(this.openButton.root, this.copyButton.root);
         this.panel.append(this.header.root, this.content, this.actions);
         this.child(this.header);
@@ -122,7 +122,7 @@ export class MermaidOutputView extends VanillaView<MermaidOutputViewProps> {
             this.image.style.height = "auto";
             this.content.append(this.image);
         }
-        this.copyButton.update({ name: "log-mermaid-copy", hideUntilParentHover: true, size: "sm", icon: "copy", title: t("editors.copyImageToClipboard"), disabled: !this.svgUrl, onClick: this.handleCopy });
+        this.copyButton.update({ name: "log-mermaid-copy", hideUntilParentHover: true, size: "small", icon: "copy", title: t("editors.copyImageToClipboard"), disabled: !this.svgUrl, onClick: this.handleCopy });
     }
 
     private readonly handleCopy = (): void => {

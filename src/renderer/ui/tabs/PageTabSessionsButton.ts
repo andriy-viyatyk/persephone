@@ -27,7 +27,7 @@ export class PageTabSessionsButton extends VanillaView<PageTabSessionsButtonProp
         super(props, document.createElement("span"));
         this.button = new IconButtonView({
             name: "tab-sessions",
-            size: "sm",
+            size: "small",
             title: t("shell.browserSessionsButton"),
             icon: createIconElement("globe"),
             onClick: (event) => {
@@ -62,9 +62,9 @@ export class PageTabSessionsButton extends VanillaView<PageTabSessionsButtonProp
         this.dot.root.hidden = !attention;
         this.button.update({
             name: "tab-sessions",
-            size: "sm",
+            size: "small",
             title: this.tooltipText(sessions),
-            warning: attention || undefined,
+            tone: attention ? "warning" : undefined,
             icon: createIconElement("globe"),
             onClick: (event) => {
                 event.stopPropagation();

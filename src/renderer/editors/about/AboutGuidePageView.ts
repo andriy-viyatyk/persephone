@@ -84,8 +84,8 @@ export class AboutGuidePageView extends VanillaView<AboutGuidePageViewProps> {
 
         this.backButton = this.child(new ButtonView({
             name: "about-guide-back",
-            variant: "ghost",
-            size: "sm",
+            variant: "quiet",
+            size: "small",
             disabled: true,
             onClick: props.back,
             children: t("about.back"),
@@ -93,7 +93,7 @@ export class AboutGuidePageView extends VanillaView<AboutGuidePageViewProps> {
         this.openInTabButton = this.child(new ButtonView({
             name: "about-guide-open-in-tab",
             variant: "primary",
-            size: "sm",
+            size: "small",
             disabled: true,
             onClick: this.openInTab,
             children: t("about.openInTab"),
@@ -224,8 +224,7 @@ export class AboutGuidePageView extends VanillaView<AboutGuidePageViewProps> {
             }
             if (crumb.path) {
                 const button = this.child(new ButtonView({
-                    variant: "link",
-                    size: "sm",
+                    size: "small",
                     onClick: () => { void this.props.openGuide(crumb.path as string); },
                     children: crumb.label,
                 }));
@@ -247,8 +246,8 @@ export class AboutGuidePageView extends VanillaView<AboutGuidePageViewProps> {
         const isGuide = location.kind === "guide";
         this.backButton.update({
             name: "about-guide-back",
-            variant: "ghost",
-            size: "sm",
+            variant: "quiet",
+            size: "small",
             disabled: !this.props.browser.canGoBack,
             onClick: this.props.back,
             children: t("about.back"),
@@ -256,7 +255,7 @@ export class AboutGuidePageView extends VanillaView<AboutGuidePageViewProps> {
         this.openInTabButton.update({
             name: "about-guide-open-in-tab",
             variant: "primary",
-            size: "sm",
+            size: "small",
             disabled: !isGuide,
             onClick: this.openInTab,
             children: t("about.openInTab"),

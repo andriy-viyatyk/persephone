@@ -10,7 +10,6 @@ import { themeState } from "../../../theme/theme-state";
 import { applyPanelAttributes, resolvePanelAttributes } from "../../../uikit/Panel/panel-style";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
-import "../../../uikit/IconButton/IconButton.css";
 import { ThemePreviewView } from "../../../uikit/ThemePreview/ThemePreviewView";
 import { ContextMenuEvent } from "../../../core/events/context-menu";
 import { settings } from "../../../api/settings/settings";
@@ -106,7 +105,7 @@ export class ThemeSectionView extends VanillaView<Record<string, never>> {
                 option.element.setAttribute("aria-label", t("settings.themeOptionAria", { name: theme.name }));
                 option.panel.setAttribute("aria-label", t("settings.themeApplyAria", { name: theme.name }));
                 option.editButton.update({
-                    size: "sm", icon: "edit", title: t("settings.themeEditAria", { name: theme.name }),
+                    size: "small", icon: "edit", title: t("settings.themeEditAria", { name: theme.name }),
                     "aria-label": t("settings.themeEditAria", { name: theme.name }),
                     onClick: (event) => {
                         event.stopPropagation();
@@ -114,7 +113,7 @@ export class ThemeSectionView extends VanillaView<Record<string, never>> {
                     },
                 });
                 option.removeButton?.update({
-                    size: "sm", icon: "close", title: t("settings.themeDeleteAria", { name: theme.name }),
+                    size: "small", icon: "close", title: t("settings.themeDeleteAria", { name: theme.name }),
                     "aria-label": t("settings.themeDeleteAria", { name: theme.name }),
                     onClick: (event) => {
                         event.stopPropagation();
@@ -203,7 +202,7 @@ export class ThemeSectionView extends VanillaView<Record<string, never>> {
         const actions = document.createElement("div");
         actions.dataset.part = "actions";
         const editButton = this.child(new IconButtonView({
-            size: "sm",
+            size: "small",
             icon: "edit",
             title: t("settings.themeEditAria", { name: theme.name }),
             "aria-label": t("settings.themeEditAria", { name: theme.name }),
@@ -218,7 +217,7 @@ export class ThemeSectionView extends VanillaView<Record<string, never>> {
         let removeButton: IconButtonView | undefined;
         if (isCustomTheme(theme.id)) {
             removeButton = this.child(new IconButtonView({
-                size: "sm", icon: "close", title: t("settings.themeDeleteAria", { name: theme.name }),
+                size: "small", icon: "close", title: t("settings.themeDeleteAria", { name: theme.name }),
                 "aria-label": t("settings.themeDeleteAria", { name: theme.name }),
                 onClick: (event) => {
                     event.stopPropagation();
@@ -289,7 +288,6 @@ export class ThemeSectionView extends VanillaView<Record<string, never>> {
     private getCreateThemeButton(): IconButtonView {
         if (this.createThemeButton) return this.createThemeButton;
         const button = this.child(new IconButtonView({
-            size: "md",
             icon: "plus",
             title: t("settings.themeCreate"),
             "aria-label": t("settings.themeCreate"),

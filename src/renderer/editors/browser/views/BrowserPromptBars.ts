@@ -38,7 +38,7 @@ export class PopupBlockedView extends VanillaView<{ model: BrowserEditor; count:
     private readonly dismiss: IconButtonView;
     public constructor(props: { model: BrowserEditor; count: number }) {
         const root = createPanelElement({ name: "popup-blocked-bar", direction: "row", align: "center", gap: "md", paddingX: "md", paddingY: "xs", background: "light", borderBottom: true, shrink: false });
-        super(props, root); this.allow = this.child(new ButtonView({ name: "popup-allow", size: "sm", variant: "ghost", children: t("browser.allow"), onClick: props.model.prompts.allowPopups })); this.dismiss = this.child(new IconButtonView({ name: "popup-dismiss", size: "sm", icon: "close", title: t("browser.dismiss"), onClick: props.model.prompts.dismissBlockedPopups }));
+        super(props, root); this.allow = this.child(new ButtonView({ name: "popup-allow", size: "small", variant: "quiet", children: t("browser.allow"), onClick: props.model.prompts.allowPopups })); this.dismiss = this.child(new IconButtonView({ name: "popup-dismiss", size: "small", icon: "close", title: t("browser.dismiss"), onClick: props.model.prompts.dismissBlockedPopups }));
         root.append(createPanelElement({ flex: true }, [this.text]), this.allow.root, this.dismiss.root);
     }
     protected onMount(): void { this.allow.mount(); this.dismiss.mount(); this.sync(); }
@@ -86,8 +86,8 @@ export class PermissionPromptBarView extends VanillaView<PermissionPromptBarProp
         const details = createPanelElement({ name: "permission-prompt-copy", flex: true, direction: "column", gap: "xs" });
         this.requestText.dataset.part = "attention-request";
         details.append(this.requestText, this.origin);
-        this.allow = this.child(new ButtonView({ name: "permission-allow", size: "sm", variant: "primary", children: t("browser.allow"), onClick: () => this.resolve("allow") }));
-        this.block = this.child(new ButtonView({ name: "permission-block", size: "sm", variant: "ghost", children: t("browser.block"), onClick: () => this.resolve("block") }));
+        this.allow = this.child(new ButtonView({ name: "permission-allow", size: "small", variant: "primary", children: t("browser.allow"), onClick: () => this.resolve("allow") }));
+        this.block = this.child(new ButtonView({ name: "permission-block", size: "small", variant: "quiet", children: t("browser.block"), onClick: () => this.resolve("block") }));
         root.append(details, this.allow.root, this.block.root);
         this.shown = shownPermission(props);
     }
@@ -133,8 +133,8 @@ export class SiteExtensionTrustPromptBarView extends VanillaView<{ model: Browse
         const details = createPanelElement({ name: "site-extension-trust-copy", flex: true, direction: "column", gap: "xs" });
         this.copy.dataset.part = "attention-message";
         details.append(this.copy);
-        this.trust = this.child(new ButtonView({ name: "site-extension-trust", size: "sm", variant: "primary", children: t("browser.trust"), onClick: () => void props.model.siteExtensions.trustPrompt(props.prompt.internalTabId, props.prompt.documentId) }));
-        this.notNow = this.child(new ButtonView({ name: "site-extension-not-now", size: "sm", variant: "ghost", children: t("browser.notNow"), onClick: () => props.model.siteExtensions.dismissPrompt(props.prompt.internalTabId, props.prompt.documentId) }));
+        this.trust = this.child(new ButtonView({ name: "site-extension-trust", size: "small", variant: "primary", children: t("browser.trust"), onClick: () => void props.model.siteExtensions.trustPrompt(props.prompt.internalTabId, props.prompt.documentId) }));
+        this.notNow = this.child(new ButtonView({ name: "site-extension-not-now", size: "small", variant: "quiet", children: t("browser.notNow"), onClick: () => props.model.siteExtensions.dismissPrompt(props.prompt.internalTabId, props.prompt.documentId) }));
         root.append(details, this.trust.root, this.notNow.root);
         this.shown = { tabId: props.prompt.internalTabId, documentId: props.prompt.documentId };
     }

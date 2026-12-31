@@ -26,7 +26,6 @@ import { BoardToolbarControls } from "./BoardToolbarControls";
 import type { ToolbarAction } from "./chrome/board-chrome-protocol";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/IconButton/IconButton.css";
 import "../../uikit/Dot/Dot.css";
 import "../../uikit/Menu/Menu.css";
 import "./BoardToolbar.css";
@@ -68,7 +67,7 @@ export class BoardToolbarView extends VanillaView<{
         }));
         this.model = props.model;
         this.explorerButton = new IconButtonView({
-            name: "board-toolbar-explorer", size: "sm", title: t("board.fileExplorer"),
+            name: "board-toolbar-explorer", size: "small", title: t("board.fileExplorer"),
             icon: createIconElement("nav-panel", { width: 14, height: 14 }),
             onClick: () => this.openExplorer(),
         });
@@ -77,7 +76,7 @@ export class BoardToolbarView extends VanillaView<{
         // controls read as if they belonged to the board. One … button keeps them one
         // click away without competing with what the board put there.
         this.moreButton = new IconButtonView({
-            name: "board-toolbar-more", size: "sm", title: t("board.boardActions"),
+            name: "board-toolbar-more", size: "small", title: t("board.boardActions"),
             icon: createIconElement("more-horiz", { width: 14, height: 14 }),
             onClick: () => this.openBoardMenu(),
         });
@@ -179,7 +178,7 @@ export class BoardToolbarView extends VanillaView<{
         );
         this.moreButton.update({
             name: "board-toolbar-more",
-            size: "sm",
+            size: "small",
             title: hasUpdate ? t("board.boardActionsUpdateAvailable") : t("board.boardActions"),
             icon: createIconElement("more-horiz", { width: 14, height: 14 }),
             onClick: () => this.openBoardMenu(),

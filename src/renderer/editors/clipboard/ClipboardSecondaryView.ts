@@ -24,8 +24,6 @@ import { createIconElement } from "../../uikit/shared/slots";
 import type { MenuItem } from "../../uikit/Menu";
 import type { ClipboardPanelEditor } from "./ClipboardPanelEditorModel";
 import { clipboardTimeLabel } from "./clipboard-date";
-import "../../uikit/Button/Button.css";
-import "../../uikit/IconButton/IconButton.css";
 import "../../uikit/Notification/Notification.css";
 import "../../uikit/Tag/Tag.css";
 import "./ClipboardSecondaryView.css";
@@ -99,7 +97,7 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
     protected onMount(): void {
         this.closeButton = this.child(new IconButtonView({
             name: "clipboard-close",
-            size: "sm",
+            size: "small",
             title: t("explorer.closeClipboard"),
             icon: "close",
             onClick: (event) => {
@@ -109,15 +107,15 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
         }));
         this.clearButton = this.child(new ButtonView({
             name: "clipboard-clear",
-            size: "sm",
-            variant: "ghost",
+            size: "small",
+            variant: "quiet",
             children: t("menus.clear"),
             onClick: () => { void this.clearHistory(); },
         }));
         this.restartButton = this.child(new ButtonView({
             name: "clipboard-restart",
-            size: "sm",
-            variant: "ghost",
+            size: "small",
+            variant: "quiet",
             children: t("explorer.restartClipboard"),
             onClick: () => { void this.restart(); },
         }));
@@ -141,7 +139,7 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
         });
         this.openSettingsButton = this.child(new ButtonView({
             name: "clipboard-open-settings",
-            size: "sm",
+            size: "small",
             children: t("shell.openQuickSettings"),
             onClick: () => { void pages.standalonePages.show("settings-page").then((): undefined => undefined); },
         }));
@@ -288,7 +286,7 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
         }));
         const copyButton = this.child(new IconButtonView({
             name: `clipboard-copy-${item.id}`,
-            size: "sm",
+            size: "small",
             title: t("menus.copy"),
             icon: "copy",
             onClick: (event) => {
@@ -531,16 +529,16 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
         }
         this.clearButton?.update({
             name: "clipboard-clear",
-            size: "sm",
-            variant: "ghost",
+            size: "small",
+            variant: "quiet",
             children: t("menus.clear"),
             disabled: this.items.length === 0,
             onClick: () => { void this.clearHistory(); },
         });
         this.restartButton?.update({
             name: "clipboard-restart",
-            size: "sm",
-            variant: "ghost",
+            size: "small",
+            variant: "quiet",
             children: t("explorer.restartClipboard"),
             disabled: this.restarting,
             onClick: () => { void this.restart(); },

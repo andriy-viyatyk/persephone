@@ -18,7 +18,6 @@ import {
     type FileDiffBodyState,
 } from "./FileDiffBodyModel";
 import type { FileDiffEditor, RevSel } from "./FileDiffEditor";
-import "../../uikit/Button/Button.css";
 
 type BodyProjection = Pick<FileDiffBodyState, "fromText" | "toText" | "toRev">;
 

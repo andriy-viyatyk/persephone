@@ -20,7 +20,6 @@ export const EditorId = {
     archiveView: "archive-view",
     categoryView: "category-view",
     videoView: "video-view",
-    storybookView: "storybook-view",
     gitTree: "git-tree",
     mnemeRoot: "mneme-root",
     boardView: "board-view",

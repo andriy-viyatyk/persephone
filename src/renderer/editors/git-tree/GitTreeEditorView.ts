@@ -190,7 +190,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
         this.toolbarDivider = this.child(new DividerView({ name: "git-toolbar-divider", orientation: "vertical" }));
         this.refreshButton = this.child(new IconButtonView({
             name: "git-tree-refresh",
-            size: "sm",
+            size: "small",
             title: t("git.refresh"),
             icon: "refresh",
             disabled: this.model.gitTree.state.get().loading,
@@ -272,7 +272,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
         this.errorLine.set(state.error);
         this.refreshButton.update({
             name: "git-tree-refresh",
-            size: "sm",
+            size: "small",
             title: t("git.refresh"),
             icon: "refresh",
             disabled: state.loading,
@@ -557,7 +557,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
         const { aheadBehind, pulling, fetching } = this.toolbarState;
         return {
             name: "git-tree-pull",
-            size: "sm" as const,
+            size: "small" as const,
             icon: "download" as const,
             title: !aheadBehind.hasUpstream
                 ? t("git.pullNoUpstream")
@@ -589,7 +589,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
         const { aheadBehind, pushing } = this.toolbarState;
         return {
             name: "git-tree-push",
-            size: "sm" as const,
+            size: "small",
             title: !aheadBehind.hasUpstream
                 ? t("git.pushSetUpstream")
                 : aheadBehind.ahead > 0

@@ -32,7 +32,7 @@ class DefaultBrowserStatusView extends VanillaView<{ descriptor: DefaultBrowserD
 
     protected onMount(): void {
         const d = this.props.descriptor;
-        const link = { variant: "link", size: "sm", background: "light" } as const;
+        const link = { size: "small", background: "light" } as const;
         if (this.props.registered === null) {
             this.statusPanel.append(text(t("settings.defaultBrowserChecking"), { size: "sm", color: "light" }));
         } else if (this.props.registered) {

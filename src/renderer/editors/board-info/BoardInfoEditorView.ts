@@ -25,7 +25,6 @@ import { t, untranslated } from "../../../shared/i18n/t";
 import type { MessageKey } from "../../../shared/i18n/en";
 import { BoardInfoSourceAreaView } from "./components/BoardInfoSourceAreaView";
 import { BoardInfoInstallListView } from "./components/BoardInfoInstallListView";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/ProgressBar/ProgressBar.css";
 import "../../uikit/Text/Text.css";
@@ -189,8 +188,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             text(props.installDir ?? "", { size: "sm" }));
         this.addButton(locationRow, {
             name: "board-info-browse",
-            size: "sm",
-            variant: "link",
+            size: "small",
             children: t("dialogs.createBoardBrowse"),
             onClick: () => void props.model.changeInstallDir(),
         });

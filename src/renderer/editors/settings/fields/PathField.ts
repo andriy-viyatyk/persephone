@@ -7,8 +7,6 @@ import { panel, settingsLink, settingsPath, settingsPlaceholder, text } from "..
 import { errMessage } from "../../../../shared/utils";
 import { t } from "../../../../shared/i18n/t";
 import type { SettingsStore } from "./settings-store";
-import "../../../uikit/Button/Button.css";
-import "../../../uikit/IconButton/IconButton.css";
 
 export interface PathFieldProps {
     variant?: "value-box" | "link-or-placeholder";
@@ -93,7 +91,7 @@ export class PathField extends VanillaView<PathFieldProps> {
         this.valuePanel = panel({ flex: true, minWidth: 0, paddingY: "sm", paddingX: "md", background: "dark", border: true, rounded: "sm", overflow: "hidden" });
         if (this.props.name !== undefined) this.valuePanel.dataset.name = this.props.name;
         this.root.append(this.valuePanel);
-        const browse = this.child(new ButtonView({ variant: "link", size: "sm", background: "light", onClick: () => void this.handleBrowse(), children: t("settings.browse") }));
+        const browse = this.child(new ButtonView({ size: "small", onClick: () => void this.handleBrowse(), children: t("settings.browse") }));
         this.root.append(browse.root);
         browse.mount();
         const extraActions = this.props.extraActions;
@@ -147,7 +145,7 @@ export class PathField extends VanillaView<PathFieldProps> {
         }
         this.valuePanel?.replaceChildren(value ? settingsPath(value) : text(this.props.emptyText, { size: "sm", italic: true, color: "light" }));
         if (value && !this.clearButton) {
-            const clearButton = this.child(new ButtonView({ variant: "link", size: "sm", background: "light", onClick: () => void this.handleClear(), children: this.props.clearLabel }));
+            const clearButton = this.child(new ButtonView({ size: "small", onClick: () => void this.handleClear(), children: this.props.clearLabel }));
             this.clearButton = clearButton;
             this.root.append(clearButton.root);
             clearButton.mount();
@@ -159,7 +157,7 @@ export class PathField extends VanillaView<PathFieldProps> {
 
     private createLinkClearButton(): Node {
         const button = this.child(new IconButtonView({
-            size: "sm",
+            size: "small",
             icon: "close",
             title: this.props.clearTitle ?? t("settings.removeVlcPath"),
             onClick: () => void this.handleClear(),

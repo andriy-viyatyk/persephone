@@ -19,8 +19,6 @@ import { cardDetail, cardDetailRow } from "./card-detail";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { CatalogInstalledDetailsView } from "./CatalogInstalledDetailsView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import "../../uikit/Button/Button.css";
-import "../../uikit/IconButton/IconButton.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Switch/Switch.css";
 import "../../uikit/Text/Text.css";
@@ -63,7 +61,7 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
         this.alive = true;
         this.refreshAction = this.child(new IconButtonView({
             name: "site-extensions-refresh",
-            size: "sm",
+            size: "small",
             icon: "refresh",
             title: t("tools.refresh"),
             onClick: () => this.loadCatalog(),
@@ -71,7 +69,7 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
         this.openRootAction = this.child(new IconButtonView(this.openRootProps()));
         this.helpAction = this.child(new IconButtonView({
             name: "site-extensions-help",
-            size: "sm",
+            size: "small",
             icon: "help-circle",
             title: `${t("tools.siteExtensionsDescription")}\n\n${t("tools.openSiteExtensionsGuide")}`,
             onClick: () => void app.events.openRawLink.sendAsync(createLinkData(guideUrl("site-extensions"))),
@@ -122,7 +120,7 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
         const label = t("tools.openSiteExtensionsFolder");
         return {
             name: "site-extensions-open-root",
-            size: "sm",
+            size: "small",
             icon: "folder-open",
             // The folder path is the tooltip's second line once it is known.
             title: this.extensionRoot ? `${label}\n${this.extensionRoot}` : label,
@@ -220,7 +218,7 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
         // Every card, catalog-installed or local, removes through the same × in its top-right corner.
         if (listing || entry.grant) {
             this.addRowView(header, new IconButtonView({
-                name: `site-extension-remove-${entry.id}`, size: "sm", icon: "close", title: t("tools.removeExtension"),
+                name: `site-extension-remove-${entry.id}`, size: "small", icon: "close", title: t("tools.removeExtension"),
                 onClick: () => void this.perform(async () => {
                     const displayName = listing && listing.status !== "invalid" ? listing.name : entry.id;
                     const result = await confirmAndRemoveSiteExtension(entry.id, displayName);
@@ -248,7 +246,7 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
         if (catalogRecord) {
             const update = this.catalogSurface.updates.get(entry.id);
             const installed = this.child(new CatalogInstalledDetailsView({
-                kind: "siteExtension", id: entry.id, background: "light", buttonVariant: "link",
+                kind: "siteExtension", id: entry.id,
                 source: this.catalogSurface.sourceNames.get(catalogRecord.sourceKey) ?? catalogRecord.sourceKey,
                 installedVersion: catalogRecord.version, updateVersion: update?.release.version,
                 onUpdate: () => this.perform(async () => {
@@ -266,7 +264,7 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
         const actions = panel({ direction: "row", align: "center", gap: "sm", wrap: true });
         if (listing) {
             this.addRowView(actions, new IconButtonView({
-                name: `site-extension-open-folder-${entry.id}`, size: "sm", icon: "folder-open", title: t("tools.openFolder"),
+                name: `site-extension-open-folder-${entry.id}`, size: "small", icon: "folder-open", title: t("tools.openFolder"),
                 onClick: () => void this.perform(async () => { await pages.lifecycle.addEmptyPageWithNavPanel(await siteExtensionFolder(entry.id)); }),
             }));
         }
@@ -283,7 +281,7 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
     }
 
     private addButton(host: HTMLElement, name: string, label: string, action: () => Promise<void>): void {
-        this.addRowView(host, new ButtonView({ name, variant: "link", size: "sm", background: "light", children: label, onClick: () => void this.perform(action) }));
+        this.addRowView(host, new ButtonView({ name, size: "small", children: label, onClick: () => void this.perform(action) }));
     }
 
     private addRowView(host: HTMLElement, view: RowView): void {

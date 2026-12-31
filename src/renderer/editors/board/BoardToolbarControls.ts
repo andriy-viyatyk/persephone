@@ -10,7 +10,6 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
 import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
-import "../../uikit/Button/Button.css";
 import { BreadcrumbView, type BreadcrumbProps } from "../../uikit/Breadcrumb/BreadcrumbView";
 import { InputView } from "../../uikit/Input/InputView";
 import { SelectView, type SelectViewProps } from "../../uikit/Select/SelectView";
@@ -138,7 +137,7 @@ class ToolbarControlRecord {
             this.root = this.view.root;
         } else if (descriptor.type === "input") {
             this.clearButton = new IconButtonView({
-                name: `${this.dataName()}-clear`, icon: "close", title: t("menus.clear"), size: "sm",
+                name: `${this.dataName()}-clear`, icon: "close", title: t("menus.clear"), size: "small",
                 onClick: this.clearInput,
             });
             this.view = new InputView(this.inputProps(descriptor));
@@ -336,7 +335,7 @@ class ToolbarControlRecord {
         const descriptor = this.descriptor;
         return {
             name: this.dataName(), icon: this.iconRef, title: titleOf(descriptor), disabled: descriptor.disabled,
-            size: "sm", "aria-label": labelOf(descriptor),
+            size: "small", "aria-label": labelOf(descriptor),
             onClick: descriptor.type === "menu" ? this.openMenu : this.buttonClicked,
         };
     }
@@ -347,7 +346,7 @@ class ToolbarControlRecord {
         return {
             name: this.dataName(), icon: hasIcon && this.iconResolved ? this.iconRef : undefined,
             children: descriptor.label ?? "", title: descriptor.title, disabled: descriptor.disabled,
-            size: "sm", variant: "ghost",
+            size: "small", variant: "quiet",
             onClick: descriptor.type === "menu" ? this.openMenu : this.buttonClicked,
         };
     }

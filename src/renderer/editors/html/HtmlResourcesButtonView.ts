@@ -33,7 +33,7 @@ export class HtmlResourcesButtonView extends VanillaView<{ host: TextFileModel }
     private sync(): void {
         const buttonProps: IconButtonProps = {
             name: "text-show-resources",
-            size: "sm",
+            size: "small",
             title: t("editors.showResources"),
             icon: "web-scraper",
             onClick: () => { void this.showResources(); },

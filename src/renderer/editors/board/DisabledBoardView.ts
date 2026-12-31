@@ -6,7 +6,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { t } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Button/Button.css";
 
 interface DisabledBoardViewProps {
     name: string;

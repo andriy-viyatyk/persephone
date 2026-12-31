@@ -12,7 +12,6 @@ import { createBoardSettingsStore, type SettingsStore } from "../fields/settings
 import { NumberField } from "../fields/NumberField";
 import { PathField } from "../fields/PathField";
 import { createSectionRoot, helpHeader, helpIcon, panel, settingsFieldLabel } from "./settings-native";
-import "../../../uikit/Button/Button.css";
 
 export interface BoardSettingsSectionProps {
     boardRoot: string;
@@ -162,9 +161,7 @@ export class BoardSettingsSectionView extends VanillaView<BoardSettingsSectionPr
         }
 
         const reset = this.child(new ButtonView({
-            variant: "link",
-            size: "sm",
-            background: "light",
+            size: "small",
             onClick: () => void field.reset(),
             children: t("settings.reset"),
         }));

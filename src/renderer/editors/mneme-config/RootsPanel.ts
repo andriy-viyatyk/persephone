@@ -17,7 +17,6 @@ import { isReindexActive, mnemeRootState, mnemeRootStateText } from "../../api/m
 import { t, untranslated } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Input/Input.css";
 import "../../uikit/Tag/Tag.css";
 import "../../uikit/ProgressBar/ProgressBar.css";
@@ -58,8 +57,8 @@ export class RootsPanelView extends VanillaView<RootsPanelProps> {
             paddingX: "lg", paddingY: "sm",
         });
         header.append(text(t("mneme.roots"), undefined, "base"), createPanelElement({ flex: true }));
-        this.addButton = this.child(new ButtonView({ name: "mneme-add-root", size: "sm", children: t("mneme.addRoot"), onClick: this.addRoot }));
-        this.reindexAllButton = this.child(new ButtonView({ name: "mneme-reindex-all", size: "sm", children: t("mneme.reindexAll"), onClick: this.reindexAll }));
+        this.addButton = this.child(new ButtonView({ name: "mneme-add-root", size: "small", children: t("mneme.addRoot"), onClick: this.addRoot }));
+        this.reindexAllButton = this.child(new ButtonView({ name: "mneme-reindex-all", size: "small", children: t("mneme.reindexAll"), onClick: this.reindexAll }));
         header.append(this.addButton.root, this.reindexAllButton.root);
         this.addButton.mount(); this.reindexAllButton.mount();
 
@@ -92,9 +91,9 @@ export class RootsPanelView extends VanillaView<RootsPanelProps> {
         if (!emptyMessage || !addButton || !reindexAllButton || !rows) return;
         const roots = state.status?.roots ?? [];
         emptyMessage.hidden = roots.length !== 0;
-        addButton.update({ name: "mneme-add-root", size: "sm", children: t("mneme.addRoot"), onClick: this.addRoot });
+        addButton.update({ name: "mneme-add-root", size: "small", children: t("mneme.addRoot"), onClick: this.addRoot });
         reindexAllButton.update({
-            name: "mneme-reindex-all", size: "sm", children: t("mneme.reindexAll"), disabled: state.connectionStatus !== "connected" || !!state.reindexProgress.__all__, onClick: this.reindexAll,
+            name: "mneme-reindex-all", size: "small", children: t("mneme.reindexAll"), disabled: state.connectionStatus !== "connected" || !!state.reindexProgress.__all__, onClick: this.reindexAll,
         });
         rows.update(roots);
     }
@@ -163,7 +162,7 @@ class RootRowView extends VanillaView<RootRowProps> {
         const activeDot = this.activeDot = this.child(new DotView({ size: "xs", color: "success" }));
         const activeText = this.activeText = text(t("mneme.active"), "success", "xs");
         const fill = createPanelElement({ flex: true });
-        this.filtersButton = this.child(new ButtonView({ name: this.filterName(), size: "sm", variant: "link", children: t("mneme.filters"), onClick: this.toggleFilters }));
+        this.filtersButton = this.child(new ButtonView({ name: this.filterName(), size: "small", children: t("mneme.filters"), onClick: this.toggleFilters }));
         this.reindexButton = this.child(new ButtonView(this.reindexProps()));
         this.removeButton = this.child(new ButtonView(this.removeProps()));
         actions.append(this.indexInfo, activeDot.root, activeText, fill, this.filtersButton.root, this.reindexButton.root, this.removeButton.root);
@@ -213,7 +212,7 @@ class RootRowView extends VanillaView<RootRowProps> {
             this.stateText.hidden = !this.stateText.textContent;
             this.stateText.dataset.color = state === "opening" ? "light" : "error";
         }
-        filtersButton.update({ name: this.filterName(), size: "sm", variant: "link", children: this.expanded ? t("mneme.hideFilters") : t("mneme.filters"), onClick: this.toggleFilters });
+        filtersButton.update({ name: this.filterName(), size: "small", children: this.expanded ? t("mneme.hideFilters") : t("mneme.filters"), onClick: this.toggleFilters });
         reindexButton.update(this.reindexProps()); removeButton.update(this.removeProps());
         const problem = manual ? undefined : bg?.error;
         errorText.textContent = problem ? t("mneme.indexProblem", { error: problem })
@@ -265,19 +264,19 @@ class RootRowView extends VanillaView<RootRowProps> {
         this.expanded = !this.expanded;
         if (!this.expanded && this.filtersView) { this.releaseChild(this.filtersView); this.filtersView = undefined; }
         if (this.expanded && !this.props.rootConfigs[this.props.root.name]) void this.props.model.getRootConfig(this.props.root.name);
-        this.filtersButton.update({ name: this.filterName(), size: "sm", variant: "link", children: this.expanded ? t("mneme.hideFilters") : t("mneme.filters"), onClick: this.toggleFilters });
+        this.filtersButton.update({ name: this.filterName(), size: "small", children: this.expanded ? t("mneme.hideFilters") : t("mneme.filters"), onClick: this.toggleFilters });
         if (this.expanded) this.sync(this.props);
     };
     private reindexProps() {
         const manual = this.props.reindexProgress[this.props.root.name]; const bgActive = mnemeRootState(this.props.root) === "ready" && isReindexActive(this.props.root.reindex);
-        return manual ? { name: `mneme-cancel-${this.props.root.name}`, size: "sm" as const, variant: "danger" as const, children: t("common.cancel"), onClick: () => this.props.model.cancelReindex(this.props.root.name) }
-            : { name: `mneme-reindex-${this.props.root.name}`, size: "sm" as const, variant: "default" as const, children: bgActive ? t("mneme.indexing") : t("mneme.reindex"), disabled: bgActive, onClick: () => { void this.props.model.reindex(this.props.root.name); } };
+        return manual ? { name: `mneme-cancel-${this.props.root.name}`, size: "small" as const, variant: "danger" as const, children: t("common.cancel"), onClick: () => this.props.model.cancelReindex(this.props.root.name) }
+            : { name: `mneme-reindex-${this.props.root.name}`, size: "small" as const, children: bgActive ? t("mneme.indexing") : t("mneme.reindex"), disabled: bgActive, onClick: () => { void this.props.model.reindex(this.props.root.name); } };
     }
     private removeProps() {
         // Remove is the way out for a root that is not ready, so nothing disables it there.
         const busy = mnemeRootState(this.props.root) === "ready"
             && (!!this.props.reindexProgress[this.props.root.name] || isReindexActive(this.props.root.reindex));
-        return { name: `mneme-remove-${this.props.root.name}`, size: "sm" as const, variant: "danger" as const, children: t("common.remove"), disabled: busy, onClick: () => { void this.props.model.removeRoot(this.props.root.name); } };
+        return { name: `mneme-remove-${this.props.root.name}`, size: "small" as const, variant: "danger" as const, children: t("common.remove"), disabled: busy, onClick: () => { void this.props.model.removeRoot(this.props.root.name); } };
     }
 }
 
@@ -291,7 +290,7 @@ class StaleIndexRowView extends VanillaView<StaleIndexRowProps> {
     }
     protected onUpdate(props: StaleIndexRowProps): void { this.sync(props); }
     private sync(props: StaleIndexRowProps): void { const { label, bytes, button } = this; if (!label || !bytes || !button) return; label.textContent = t("mneme.staleIndex", { model: props.entry.modelId, version: props.entry.schemaVer }); bytes.textContent = formatBytes(props.entry.bytes); button.update(this.buttonProps()); }
-    private buttonProps() { const e = this.props.entry; return { name: `mneme-delidx-${this.props.root}-${e.modelId}-${e.schemaVer}`, size: "sm" as const, variant: "danger" as const, children: t("menus.delete"), onClick: () => { void this.props.model.deleteIndex(this.props.root, e.modelId, e.schemaVer); } }; }
+    private buttonProps() { const e = this.props.entry; return { name: `mneme-delidx-${this.props.root}-${e.modelId}-${e.schemaVer}`, size: "small" as const, variant: "danger" as const, children: t("menus.delete"), onClick: () => { void this.props.model.deleteIndex(this.props.root, e.modelId, e.schemaVer); } }; }
 }
 
 interface FiltersEditorProps { model: MnemeConfigEditorModel; root: string; config?: WikiRootConfig; }
@@ -331,8 +330,8 @@ export class FiltersEditorView extends VanillaView<FiltersEditorProps> {
         includeInput.update({ name: `mneme-include-add-${props.root}`, size: "sm", placeholder: t("mneme.includeGlobPlaceholder", { pattern: "**/*.md" }), value: this.includeDraft, onChange: (v) => { this.includeDraft = v; this.includeInput?.update(this.includeInputProps("include")); }, onKeyDown: this.keyHandler("include"), width: 260 });
         ignoreInput.update({ name: `mneme-ignore-add-${props.root}`, size: "sm", placeholder: t("mneme.ignoreGlobPlaceholder", { pattern: "drafts/**" }), value: this.ignoreDraft, onChange: (v) => { this.ignoreDraft = v; this.ignoreInput?.update(this.includeInputProps("ignore")); }, onKeyDown: this.keyHandler("ignore"), width: 260 });
         const dirty = JSON.stringify(inc) !== JSON.stringify(cfg.include) || JSON.stringify(ign) !== JSON.stringify(cfg.ignore);
-        resetButton.update({ name: `mneme-filters-reset-${props.root}`, size: "sm", variant: "ghost", children: t("mneme.reset"), disabled: !dirty, onClick: this.reset });
-        applyButton.update({ name: `mneme-filters-apply-${props.root}`, size: "sm", variant: "primary", children: t("mneme.applyReindex"), disabled: !dirty, onClick: this.apply });
+        resetButton.update({ name: `mneme-filters-reset-${props.root}`, size: "small", variant: "quiet", children: t("mneme.reset"), disabled: !dirty, onClick: this.reset });
+        applyButton.update({ name: `mneme-filters-apply-${props.root}`, size: "small", variant: "primary", children: t("mneme.applyReindex"), disabled: !dirty, onClick: this.apply });
     }
 
     private hasControls(): boolean { return !!this.includeInput; }
@@ -340,11 +339,11 @@ export class FiltersEditorView extends VanillaView<FiltersEditorProps> {
         this.content.replaceChildren(); this.divider = this.child(new DividerView({})); this.content.append(this.divider.root); this.divider.mount();
         this.content.append(text(t("mneme.includeDefaults", { pattern: "*.md" }), "light", "xs"));
         this.includeTags = createPanelElement({ direction: "row", wrap: true, gap: "xs", align: "center" }); this.content.append(this.includeTags);
-        this.includeInput = this.child(new InputView(this.includeInputProps("include"))); this.addIncludeButton = this.child(new ButtonView({ name: `mneme-include-addbtn-${this.props.root}`, size: "sm", children: t("dialogs.buttonAdd"), onClick: () => this.addGlob("include") }));
+        this.includeInput = this.child(new InputView(this.includeInputProps("include"))); this.addIncludeButton = this.child(new ButtonView({ name: `mneme-include-addbtn-${this.props.root}`, size: "small", children: t("dialogs.buttonAdd"), onClick: () => this.addGlob("include") }));
         const includeRow = createPanelElement({ direction: "row", gap: "xs", align: "center" }); includeRow.append(this.includeInput.root, this.addIncludeButton.root); this.content.append(includeRow); this.includeInput.mount(); this.addIncludeButton.mount();
         this.content.append(text(t("mneme.ignoreGitignore"), "light", "xs"));
         this.ignoreTags = createPanelElement({ direction: "row", wrap: true, gap: "xs", align: "center" }); this.content.append(this.ignoreTags);
-        this.ignoreInput = this.child(new InputView(this.includeInputProps("ignore"))); this.addIgnoreButton = this.child(new ButtonView({ name: `mneme-ignore-addbtn-${this.props.root}`, size: "sm", children: t("dialogs.buttonAdd"), onClick: () => this.addGlob("ignore") }));
+        this.ignoreInput = this.child(new InputView(this.includeInputProps("ignore"))); this.addIgnoreButton = this.child(new ButtonView({ name: `mneme-ignore-addbtn-${this.props.root}`, size: "small", children: t("dialogs.buttonAdd"), onClick: () => this.addGlob("ignore") }));
         const ignoreRow = createPanelElement({ direction: "row", gap: "xs", align: "center" }); ignoreRow.append(this.ignoreInput.root, this.addIgnoreButton.root); this.content.append(ignoreRow); this.ignoreInput.mount(); this.addIgnoreButton.mount();
         const actions = createPanelElement({ direction: "row", gap: "sm", justify: "end" }); this.resetButton = this.child(new ButtonView({})); this.applyButton = this.child(new ButtonView({})); actions.append(this.resetButton.root, this.applyButton.root); this.content.append(actions); this.resetButton.mount(); this.applyButton.mount();
         this.includeList = this.makeTagList(this.includeTags, "include"); this.ignoreList = this.makeTagList(this.ignoreTags, "ignore");

@@ -52,9 +52,7 @@ function profileColorMenuId(name: string): string {
     return `profile-color-${name.toLowerCase().replace(/\s+/g, "-")}`;
 }
 import { createSectionRoot, helpIcon, panel, settingsFieldLabel, settingsLabel, text } from "./settings-native";
-import "../../../uikit/Button/Button.css";
 import "../../../uikit/Dot/Dot.css";
-import "../../../uikit/IconButton/IconButton.css";
 import "../../../uikit/Input/Input.css";
 import "../../../uikit/Select/Select.css";
 
@@ -174,19 +172,19 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
             this.header.append(this.badge(t("settings.defaultBadge")));
         } else {
             this.defaultButton = this.child(new ButtonView({
-                variant: "ghost", size: "sm", background: "light", onClick: () => props.model.handleSetDefault(props.name), children: t("settings.setDefault"),
+                variant: "quiet", size: "small", onClick: () => props.model.handleSetDefault(props.name), children: t("settings.setDefault"),
             }));
             this.header.append(this.defaultButton.root);
             this.defaultButton.mount();
         }
         if (props.cleared) this.header.append(text(t("settings.profileCleared"), { color: "success", size: "xs" }));
         this.clearButton = this.child(new ButtonView({
-            variant: "ghost", size: "sm", background: "light", onClick: () => void props.model.handleClearData(props.name), children: t("settings.clearData"),
+            variant: "quiet", size: "small", onClick: () => void props.model.handleClearData(props.name), children: t("settings.clearData"),
         }));
         this.header.append(this.clearButton.root);
         this.clearButton.mount();
         const permissionsButton: ButtonView = this.child(new ButtonView({
-            name: "browser-profile-permissions", variant: "ghost", size: "sm", background: "light",
+            name: "browser-profile-permissions", variant: "quiet", size: "small",
             onClick: (): void => { void this.openPermissionsMenu(permissionsButton.root); }, children: t("settings.sitePermissions"),
         }));
         this.permissionsButton = permissionsButton;
@@ -194,7 +192,7 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
         permissionsButton.mount();
         if (props.name) {
             this.removeButton = this.child(new IconButtonView({
-                size: "sm", icon: "close", title: t("settings.removeProfile"), onClick: () => void props.model.handleRemoveProfile(props.name),
+                size: "small", icon: "close", title: t("settings.removeProfile"), onClick: () => void props.model.handleRemoveProfile(props.name),
             }));
             this.header.append(this.removeButton.root);
             this.removeButton.mount();
@@ -491,7 +489,7 @@ export class BrowserProfilesSectionView extends VanillaView<Record<string, never
         this.newNameInput = this.child(new InputView({ size: "sm", placeholder: t("settings.profileNamePlaceholder"), value: model.state.get().newName, onChange: model.setNewName, onKeyDown: model.handleKeyDown }));
         namePanel.append(this.newNameInput.root);
         addRow.append(namePanel);
-        this.addButton = this.child(new ButtonView({ variant: "default", size: "sm", background: "light", disabled: !model.canAdd, onClick: model.handleAddProfile, children: t("settings.profileAdd") }));
+        this.addButton = this.child(new ButtonView({ size: "small", disabled: !model.canAdd, onClick: model.handleAddProfile, children: t("settings.profileAdd") }));
         addRow.append(this.addButton.root);
         this.newNameInput.mount();
         this.addButton.mount();
@@ -575,7 +573,7 @@ export class BrowserProfilesSectionView extends VanillaView<Record<string, never
         this.incognitoNetwork?.update({ network: settings.get("browser-incognito-network"), onChange: model.handleIncognitoNetworkChange });
         this.profilesList?.update(model.props.profiles);
         this.newNameInput?.update({ size: "sm", placeholder: t("settings.profileNamePlaceholder"), value: state.newName, onChange: model.setNewName, onKeyDown: model.handleKeyDown });
-        this.addButton?.update({ variant: "default", size: "sm", background: "light", disabled: !model.canAdd, onClick: model.handleAddProfile, children: t("settings.profileAdd") });
+        this.addButton?.update({ size: "small", disabled: !model.canAdd, onClick: model.handleAddProfile, children: t("settings.profileAdd") });
         this.colorDots.forEach((dot, index) => dot.update({ size: "lg", color: TAG_COLORS[index].hex, selected: state.newColor === TAG_COLORS[index].hex, title: profileColorLabel(TAG_COLORS[index].name), onClick: () => model.setNewColor(TAG_COLORS[index].hex) }));
     }
 

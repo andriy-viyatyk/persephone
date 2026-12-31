@@ -94,10 +94,10 @@ class MonacoToolbarBitsView extends VanillaView<MonacoToolbarBitsProps> {
     private diagnosticsButtonProps(diagnostics = this.model.diagnostics): IconButtonViewProps {
         return {
             name: "text-ts-diagnostics-toggle",
-            size: "sm",
+            size: "small",
             // Visibility travels with the props: every update() re-applies `hidden`.
             hidden: !this.projectActive,
-            active: diagnostics,
+            pressed: diagnostics,
             title: diagnostics ? t("editors.turnTsDiagnosticsOff") : t("editors.turnTsDiagnosticsOn"),
             icon: "warning",
             onClick: this.model.toggleDiagnostics,
@@ -107,8 +107,8 @@ class MonacoToolbarBitsView extends VanillaView<MonacoToolbarBitsProps> {
     private buttonProps(wordWrap = this.model.wordWrap): IconButtonViewProps {
         return {
             name: "text-word-wrap-toggle",
-            size: "sm",
-            active: wordWrap,
+            size: "small",
+            pressed: wordWrap,
             title: wordWrap ? t("editors.turnWordWrapOff") : t("editors.turnWordWrapOn"),
             icon: "wrap-text",
             onClick: this.model.toggleWordWrap,

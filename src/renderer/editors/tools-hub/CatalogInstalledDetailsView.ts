@@ -7,7 +7,6 @@ import { ButtonView } from "../../uikit/Button/ButtonView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 
@@ -21,10 +20,8 @@ export interface CatalogInstalledDetailsProps {
     /** Omit when the owner renders its own remove control (the Site extensions row has an × button). */
     onRemove?: () => void | Promise<void>;
     onRelease?: () => void | Promise<void>;
-    /** Background the buttons sit on, so their hover stays visible (default: the page background). */
-    background?: "default" | "light";
-    /** Button style (default: ghost). */
-    buttonVariant?: "ghost" | "link";
+    /** `quiet` in a row of a tree, where a ground on every row would be too much. */
+    buttonVariant?: "quiet";
 }
 
 /** Shared presentation for an installed item whose lifecycle remains owned by its tab. */
@@ -46,12 +43,12 @@ export class CatalogInstalledDetailsView extends VanillaView<CatalogInstalledDet
     private render(): void {
         for (const button of this.buttons) this.releaseChild(button);
         this.buttons = [];
-        const { kind, id, source, installedVersion, updateVersion, onUpdate, onRemove, onRelease, background, buttonVariant = "ghost" } = this.props;
+        const { kind, id, source, installedVersion, updateVersion, onUpdate, onRemove, onRelease, buttonVariant } = this.props;
         const sourceVersion = createTextElement(t("tools.catalogInstalledFrom", { source, version: installedVersion }), { color: "light", size: "xs" });
         sourceVersion.dataset.part = "source-version";
         this.root.replaceChildren(sourceVersion);
         if (onRelease) {
-            const release = this.child(new ButtonView({ name: `catalog-${kind}-release-${id}`, variant: buttonVariant, background, size: "sm",
+            const release = this.child(new ButtonView({ name: `catalog-${kind}-release-${id}`, variant: buttonVariant, size: "small",
                 children: t(catalogKindUi[kind].releaseTitle), onClick: () => {
                     void Promise.resolve(onRelease()).catch((error: unknown) => ui.notify(errMessage(error, t(catalogKindUi[kind].actionFailed)), "error"));
                 } }));
@@ -60,12 +57,12 @@ export class CatalogInstalledDetailsView extends VanillaView<CatalogInstalledDet
             release.mount();
         }
         if (updateVersion) {
-            const update = this.child(new ButtonView({ name: `catalog-${kind}-update-${id}`, variant: buttonVariant, background, size: "sm", children: t("tools.updateToVersion", { version: updateVersion }), onClick: () => { void onUpdate(); } }));
+            const update = this.child(new ButtonView({ name: `catalog-${kind}-update-${id}`, variant: buttonVariant, size: "small", children: t("tools.updateToVersion", { version: updateVersion }), onClick: () => { void onUpdate(); } }));
             this.buttons.push(update);
             this.root.append(update.root); update.mount();
         }
         if (onRemove) {
-            const remove = this.child(new ButtonView({ name: `catalog-${kind}-remove-${id}`, variant: buttonVariant, background, size: "sm", children: t("common.remove"), onClick: () => { void onRemove(); } }));
+            const remove = this.child(new ButtonView({ name: `catalog-${kind}-remove-${id}`, variant: buttonVariant, size: "small", children: t("common.remove"), onClick: () => { void onRemove(); } }));
             this.buttons.push(remove);
             this.root.append(remove.root); remove.mount();
         }

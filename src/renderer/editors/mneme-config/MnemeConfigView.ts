@@ -15,8 +15,6 @@ import { RootsPanelView } from "./RootsPanel";
 import { t, untranslated } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Button/Button.css";
-import "../../uikit/IconButton/IconButton.css";
 import "../../uikit/Spacer/Spacer.css";
 import "../../uikit/Dot/Dot.css";
 
@@ -62,8 +60,8 @@ class RunningConfigView extends VanillaView<RunningConfigProps> {
         this.connectionDot = this.child(new DotView({ size: "xs", color: "neutral" })); this.connectionText = createTextElement(""); bar.append(this.connectionDot.root, this.connectionText);
         this.warningHost = createPanelElement({}); this.errorHost = createPanelElement({});
         const spacer = this.child(new SpacerView({}));
-        const mcp = this.child(new IconButtonView({ name: "mneme-open-mcp-inspector", size: "sm", icon: "mcp", title: t("mneme.openInspector", { protocol: untranslated("MCP") }), onClick: () => { void this.props.model.openInMcpInspector(); } }));
-        const log = this.child(new IconButtonView({ name: "mneme-open-log", size: "sm", icon: "log", title: t("mneme.openLog", { product: untranslated("Mneme") }), onClick: () => { void this.props.model.openLog(); } }));
+        const mcp = this.child(new IconButtonView({ name: "mneme-open-mcp-inspector", size: "small", icon: "mcp", title: t("mneme.openInspector", { protocol: untranslated("MCP") }), onClick: () => { void this.props.model.openInMcpInspector(); } }));
+        const log = this.child(new IconButtonView({ name: "mneme-open-log", size: "small", icon: "log", title: t("mneme.openLog", { product: untranslated("Mneme") }), onClick: () => { void this.props.model.openLog(); } }));
         bar.append(this.warningHost, spacer.root, mcp.root, log.root); this.connectionDot.mount(); spacer.mount(); mcp.mount(); log.mount();
         const toolbar = this.child(new EditorToolbarView({ borderBottom: true, children: bar }));
         this.body = createPanelElement({ name: "mneme-body", direction: "column", flex: true, overflow: "auto", height: 0 });
@@ -76,7 +74,7 @@ class RunningConfigView extends VanillaView<RunningConfigProps> {
     private sync(props: RunningConfigProps): void {
         const state = props.state; const connected = state.connectionStatus === "connected";
         this.connectionDot.update({ size: "xs", color: connectionDotColor(state.connectionStatus) }); this.connectionText.textContent = connected ? t("mneme.connected") : state.connectionStatus === "connecting" ? t("mneme.connecting") : t("mneme.disconnected");
-        if (!connected && !this.restartButton) { this.restartButton = this.child(new IconButtonView({ name: "mneme-restart", size: "sm", warning: true, icon: "refresh", title: t("mneme.restart", { product: untranslated("Mneme") }), onClick: () => { void this.props.model.restartMneme(); } })); this.warningHost.insertBefore(this.restartButton.root, this.warningHost.firstChild); this.restartButton.mount(); }
+        if (!connected && !this.restartButton) { this.restartButton = this.child(new IconButtonView({ name: "mneme-restart", size: "small", tone: "warning", icon: "refresh", title: t("mneme.restart", { product: untranslated("Mneme") }), onClick: () => { void this.props.model.restartMneme(); } })); this.warningHost.insertBefore(this.restartButton.root, this.warningHost.firstChild); this.restartButton.mount(); }
         else if (connected && this.restartButton) { this.releaseChild(this.restartButton); this.restartButton = undefined; }
         if (state.url) { if (!this.urlText) { this.urlText = createTextElement(state.url, { size: "md", color: "light" }); this.warningHost.append(this.urlText); } else this.urlText.textContent = state.url; }
         else { this.urlText?.remove(); this.urlText = undefined; }

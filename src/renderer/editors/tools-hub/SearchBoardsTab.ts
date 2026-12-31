@@ -15,8 +15,6 @@ import type { BoardUsageGroup } from "../../../shared/board/board-manifest-queri
 import { formatBytes } from "../../core/utils/format-bytes";
 import { cardDetail } from "./card-detail";
 import { publishedBoardIdentity } from "../../../shared/board/published-catalog-projection";
-import "../../uikit/Button/Button.css";
-import "../../uikit/IconButton/IconButton.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Tag/Tag.css";
 import "../../uikit/Text/Text.css";
@@ -122,7 +120,7 @@ export class SearchBoardsTabView extends VanillaView<{ sourceKey: string | null 
     private refreshButtonProps() {
         return {
             name: "search-boards-refresh",
-            size: "sm" as const,
+            size: "small" as const,
             icon: "refresh" as const,
             title: t("tools.refreshCatalog"),
             disabled: this.refreshing,
@@ -403,15 +401,13 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
                 source: entry.installedElsewhere.displayName,
             }), { size: "sm", color: "warning" }));
             this.addChild(actions, new ButtonView({
-                size: "sm",
-                variant: "link", background: "light",
+                size: "small",
                 disabled: true,
                 children: t("tools.install"),
             }));
         } else if (!installed) {
             this.addChild(actions, new ButtonView({
-                size: "sm",
-                variant: "link", background: "light",
+                size: "small",
                 disabled: !compatible,
                 onClick: () => this.openInstall(board),
                 children: t("tools.install"),
@@ -419,15 +415,13 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
         } else {
             if (update) {
                 this.addChild(actions, new ButtonView({
-                    size: "sm",
-                    variant: "link", background: "light",
+                    size: "small",
                     onClick: () => this.openProperties(installed.root),
                     children: t("tools.update"),
                 }));
             }
             this.addChild(actions, new ButtonView({
-                size: "sm",
-                variant: "link", background: "light",
+                size: "small",
                 onClick: () => this.openProperties(installed.root),
                 children: t("tools.properties"),
             }));

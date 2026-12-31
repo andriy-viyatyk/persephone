@@ -17,7 +17,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { EditorModelInstance as EditorModel } from "./EditorModel";
 import { EditorToolbarView } from "./EditorToolbarView";
 import type { TextFileModel } from "../content-host/TextFileModel";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Divider/Divider.css";
 import "../../uikit/Spacer/Spacer.css";
 import "./EditorStatusBar.css";
@@ -101,8 +100,8 @@ export class EditorStatusBarView extends VanillaView<EditorStatusBarViewProps> {
             scriptLabel.textContent = t("editors.script");
             const scriptButton = this.child(new ButtonView({
                 name: "text-toggle-script",
-                variant: "ghost",
-                size: "sm",
+                variant: "quiet",
+                size: "small",
                 onClick: host.script.toggleOpen,
                 children: scriptLabel,
             }));

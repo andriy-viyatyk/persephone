@@ -5,7 +5,6 @@ import { VanillaView, type IMountableView } from "../shared/vanilla-view";
 import { createDialogScrollBody, DialogContentView, type DialogContentProps } from "./DialogContentView";
 import { DialogView } from "./DialogView";
 import { isDialogSubmitKey } from "./dialog-keys";
-import "../Button/Button.css";
 import "./Dialog.css";
 
 export interface DialogFrameButton {

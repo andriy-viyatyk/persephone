@@ -13,7 +13,6 @@ import { createPanelElement } from "../../../uikit/Panel/panel-style";
 import { createTextElement } from "../../../uikit/Text/text-style";
 import { VanillaView, type IOwnedView } from "../../../uikit/shared/vanilla-view";
 import type { BoardInfoEditorModel } from "../BoardInfoEditorModel";
-import "../../../uikit/Button/Button.css";
 import "../../../uikit/Panel/Panel.css";
 import "../../../uikit/ProgressBar/ProgressBar.css";
 import "../../../uikit/Text/Text.css";
@@ -84,7 +83,7 @@ export class BoardInfoInstallListView extends VanillaView<Props> {
 
     private renderStatus(details: HTMLElement, entry: PublishedCatalogEntry): void {
         const status = this.tileStatus(entry);
-        if (status.kind === "idle") this.add(details, new ButtonView({ name: "board-info-download", variant: "link",
+        if (status.kind === "idle") this.add(details, new ButtonView({ name: "board-info-download",
             children: t("board.download"), onClick: () => void this.props.model.installModel.download(entry) }));
         else if (status.kind === "installing-git") {
             this.add(details, new ProgressBarView({ name: "board-info-git-progress", value: undefined }));
@@ -99,13 +98,13 @@ export class BoardInfoInstallListView extends VanillaView<Props> {
             const progress = panel({ direction: "row", align: "center", gap: "sm" }, createTextElement(
                 total !== undefined ? `${formatBytes(status.received ?? 0)} / ${formatBytes(total)}` : formatBytes(status.received ?? 0),
                 { size: "sm", color: "light" }));
-            this.addButton(progress, { name: "board-info-cancel", size: "sm", variant: "link", children: t("common.cancel"),
+            this.addButton(progress, { name: "board-info-cancel", size: "small", children: t("common.cancel"),
                 onClick: () => this.props.model.installModel.cancelDownload(entry) });
             downloading.append(progress); details.append(downloading);
         } else if (status.kind === "error") {
             const error = panel({ direction: "column", gap: "xs", align: "stretch" }, createTextElement(
                 status.error ?? t("board.downloadFailed"), { size: "sm", color: "danger" }));
-            if (!status.conflict) this.addButton(error, { name: "board-info-retry", variant: "link", children: t("menus.retry"),
+            if (!status.conflict) this.addButton(error, { name: "board-info-retry", children: t("menus.retry"),
                 onClick: () => void this.props.model.installModel.download(entry) });
             details.append(error);
         } else if (status.kind === "downloaded") {
@@ -114,7 +113,7 @@ export class BoardInfoInstallListView extends VanillaView<Props> {
                 createTextElement(status.root, { size: "sm", color: "light" }),
                 createTextElement(t("board.askAgentReviewBoard"), { size: "sm", color: "light" }));
             const actions = createPanelElement({ direction: "row", gap: "sm" });
-            this.addButton(actions, { name: "board-info-register", variant: "link", children: t("board.registerBoard"), onClick: () => void this.props.model.register(entry) });
+            this.addButton(actions, { name: "board-info-register", children: t("board.registerBoard"), onClick: () => void this.props.model.register(entry) });
             this.addButton(actions, { name: "board-info-delete", variant: "danger", children: t("board.deleteDownload"), onClick: () => void this.props.model.installModel.deleteDownload(entry) });
             downloaded.append(actions); details.append(downloaded);
         } else details.append(createTextElement(t("board.installed"), { size: "sm", color: "success" }));

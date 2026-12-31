@@ -12,9 +12,7 @@ import type { SettingsStore } from "../fields/settings-store";
 import { CheckboxField } from "../fields/CheckboxField";
 import { ChoiceField } from "../fields/ChoiceField";
 import { createShortcutCaptureState, ShortcutField } from "../fields/ShortcutField";
-import "../../../uikit/Button/Button.css";
 import "../../../uikit/Dot/Dot.css";
-import "../../../uikit/IconButton/IconButton.css";
 
 const LINK_ITEM_LABELS = ["settings.openDefaultOsBrowser", "settings.openInternalBrowser"] as const;
 const LINK_ITEMS = settingOptions("link-open-behavior").map((value, index) => ({ value, key: LINK_ITEM_LABELS[index] }));
@@ -72,7 +70,7 @@ export class BoardVarsSectionView extends VanillaView<Record<string, never>> {
     public constructor(props: Record<string, never>) { super(props, createSectionRoot("settings-section")); }
 
     protected onMount(): void {
-        this.createButton = this.child(new ButtonView({ variant: "link", size: "sm", background: "light", onClick: () => void this.handleCreate(), children: t("settings.create") }));
+        this.createButton = this.child(new ButtonView({ size: "small", onClick: () => void this.handleCreate(), children: t("settings.create") }));
         const field = this.child(new PathField({
             store: appSettingsStore as SettingsStore<string>,
             id: "board-vars.file",
@@ -174,8 +172,7 @@ export class VoiceTypingSettingsSectionView extends VanillaView<Record<string, n
         row.append(this.shortcutField.root);
         this.shortcutField.mount();
         const reset = this.child(new ButtonView({
-            size: "sm",
-            variant: "default",
+            size: "small",
             onClick: () => { void this.shortcutField?.reset(); },
             children: t("settings.voiceTypingResetShortcut"),
         }));
@@ -196,8 +193,7 @@ export class VoiceTypingSettingsSectionView extends VanillaView<Record<string, n
         translateRow.append(this.translateShortcutField.root);
         this.translateShortcutField.mount();
         const translateReset = this.child(new ButtonView({
-            size: "sm",
-            variant: "default",
+            size: "small",
             onClick: () => { void this.translateShortcutField?.reset(); },
             children: t("settings.voiceTypingResetShortcut"),
         }));

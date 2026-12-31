@@ -116,7 +116,7 @@ export default class SearchSecondaryView extends VanillaView<SecondaryViewProps<
     private createCloseButton(): IconButtonView {
         return new IconButtonView({
             name: "search-secondary-close",
-            size: "sm",
+            size: "small",
             title: t("explorer.closeSearch"),
             icon: "close",
             onClick: (event) => {

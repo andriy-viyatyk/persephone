@@ -30,7 +30,6 @@ import {
     type FolderItemRecord,
 } from "./folder-item-record";
 import { createFolderRightView, getFolderUiEntry, type MenuBarFolderUiContext, type MenuBarRightViewHandle } from "./menu-bar-folder-ui";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Spacer/Spacer.css";
 import "./MenuBar.css";
@@ -77,14 +76,12 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
     });
     private readonly openFileButton = new IconButtonView({
         name: "menubar-open-file",
-        size: "md",
         icon: "open-file",
         title: t("shell.openFileCtrlO", { shortcut: formatShortcut(keymap.openFile) }),
         onClick: () => { void this.openFile(); },
     });
     private readonly newWindowButton = new IconButtonView({
         name: "menubar-new-window",
-        size: "md",
         icon: "new-window",
         title: t("shell.newWindowCtrlShiftN", { shortcut: formatShortcut(keymap.newWindow) }),
         onClick: () => { void this.newWindow(); },
@@ -92,14 +89,12 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
     private readonly spacer = new SpacerView({});
     private readonly aboutButton = new IconButtonView({
         name: "menubar-about",
-        size: "md",
         icon: "info",
         title: t("shell.about"),
         onClick: () => this.openAbout(),
     });
     private readonly settingsButton = new IconButtonView({
         name: "menubar-settings",
-        size: "md",
         icon: "settings",
         title: t("shell.settings"),
         onClick: () => this.openSettings(),
@@ -108,7 +103,7 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         name: "menubar-add-folder-button",
         icon: "folder-plus",
         title: t("shell.addAFolderToTheSidebar"),
-        size: "sm",
+        size: "small",
         onClick: () => { void menuFolders.addWithDialog(); },
         children: t("shell.addFolder"),
     });

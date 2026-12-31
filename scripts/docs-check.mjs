@@ -11,7 +11,7 @@
  * generated folders are never read.
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { posix } from "node:path";
 
 const PURPOSE_LIMIT = 180;
@@ -28,9 +28,11 @@ const listed = execFileSync("git", ["ls-files", "-z", "-t", "--cached", "--delet
     .filter(Boolean)
     .map((entry) => ({ tag: entry[0], file: entry.slice(2) }));
 const deleted = new Set(listed.filter((entry) => entry.tag === "R").map((entry) => entry.file));
-const files = [...new Set(listed.map((entry) => entry.file))].filter((file) => !deleted.has(file));
+// Git lists a submodule as one entry, which is a folder; its files belong to another repository.
+const submodules = new Set(listed.map((entry) => entry.file).filter((file) => !deleted.has(file) && lstatSync(file, { throwIfNoEntry: false })?.isDirectory()));
+const files = [...new Set(listed.map((entry) => entry.file))].filter((file) => !deleted.has(file) && !submodules.has(file));
 const fileSet = new Set(files);
-const directories = new Set([""]);
+const directories = new Set(["", ...submodules]);
 for (const file of files) {
     for (let dir = posix.dirname(file); dir !== "." && !directories.has(dir); dir = posix.dirname(dir)) directories.add(dir);
 }

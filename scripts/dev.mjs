@@ -1,3 +1,4 @@
+import "./lib/ui-kit-present.mjs";
 import "./check-capability-contract.mjs";
 /**
  * Development script — Forge-free replacement for `electron-forge start`.

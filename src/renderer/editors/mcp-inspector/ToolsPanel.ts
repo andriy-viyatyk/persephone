@@ -113,7 +113,7 @@ class ToolsDetailView extends VanillaView<ToolsDetailProps> {
         const bottomHeader = createPanelElement({ direction: "row", align: "center", gap: "md", paddingX: "lg", paddingY: "xs", borderBottom: true, shrink: false, background: "dark" });
         this.listen(bottomHeader, "dblclick", () => this.props.onToggleHeight(0.7));
         this.resultLabel = createTextElement(t("tools.mcpResult"), { size: "xs", variant: "uppercased", color: "light", bold: true }); bottomHeader.append(this.resultLabel);
-        this.resultButton = this.child(new ButtonView({ name: "mcp-call-tool", variant: "primary", size: "sm", onClick: () => void this.props.model.tools.callTool() }));
+        this.resultButton = this.child(new ButtonView({ name: "mcp-call-tool", variant: "primary", size: "small", onClick: () => void this.props.model.tools.callTool() }));
         const spacer = this.child(new SpacerView({})); bottomHeader.append(spacer.root, this.resultButton.root); spacer.mount(); this.resultButton.mount(); this.bottom.append(bottomHeader);
         const resultHost = createPanelElement({ direction: "column", flex: true, overflow: "hidden", paddingX: "lg", paddingY: "md" });
         const resultBranchHost = document.createElement("div"); resultBranchHost.style.display = "contents"; resultHost.append(resultBranchHost); this.bottom.append(resultHost); this.root.append(this.bottom);
@@ -147,7 +147,7 @@ class ToolsDetailView extends VanillaView<ToolsDetailProps> {
         if (tool.annotations?.readOnlyHint) { const tag = this.child(new TagView({ label: t("tools.mcpReadOnly"), size: "sm" })); this.annotationViews.push(tag); this.annotationHost.append(tag.root); tag.mount(); }
         if (tool.annotations?.destructiveHint) { const tag = this.child(new TagView({ label: t("tools.mcpDestructive"), size: "sm", tone: "error" })); this.annotationViews.push(tag); this.annotationHost.append(tag.root); tag.mount(); }
         this.resultLabel.textContent = t("tools.mcpResult");
-        this.resultButton.update({ name: "mcp-call-tool", variant: "primary", size: "sm", onClick: () => void this.props.model.tools.callTool(), disabled: state.toolCallLoading, children: state.toolCallLoading ? t("tools.mcpCalling") : t("tools.mcpCallTool") });
+        this.resultButton.update({ name: "mcp-call-tool", variant: "primary", size: "small", onClick: () => void this.props.model.tools.callTool(), disabled: state.toolCallLoading, children: state.toolCallLoading ? t("tools.mcpCalling") : t("tools.mcpCallTool") });
     }
     private applyLayout(resultHeight: number | null): void {
         const height = resultHeight ?? (this.detailRoot.clientHeight > 0 ? this.detailRoot.clientHeight * 0.3 : 200);

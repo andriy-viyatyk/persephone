@@ -13,7 +13,6 @@ import { ButtonView } from "../../uikit/Button/ButtonView";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 
@@ -57,7 +56,6 @@ export class ScriptLibraryPanelView extends VanillaView<ScriptLibraryPanelProps>
         });
         this.setupButton = new ButtonView({
             name: "script-library-setup",
-            background: "dark",
             icon: "folder-open",
             onClick: () => { void this.selectFolder(); },
             children: t("shell.selectFolder"),

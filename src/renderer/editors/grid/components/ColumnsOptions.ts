@@ -8,7 +8,6 @@ import { DataGridView } from "../../../uikit/DataGrid/DataGridView";
 import { PopoverView } from "../../../uikit/Popover/PopoverView";
 import type { PopoverViewProps } from "../../../uikit/Popover/PopoverView";
 import { ButtonView } from "../../../uikit/Button/ButtonView";
-import "../../../uikit/Button/Button.css";
 import { SpacerView } from "../../../uikit/Spacer/SpacerView";
 import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../../uikit/Panel/panel-style";
 import { createTextElement } from "../../../uikit/Text/text-style";

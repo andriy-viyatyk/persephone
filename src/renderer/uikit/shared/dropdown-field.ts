@@ -89,7 +89,7 @@ export class DropdownFieldView extends VanillaView<DropdownFieldProps> {
     private chevronProps(): IconButtonProps {
         return {
             icon: this.props.open ? "chevron-up" : "chevron-down",
-            size: "sm",
+            size: "small",
             tabIndex: -1,
             disabled: this.props.blocked,
             onClick: this.handleChevronClick,

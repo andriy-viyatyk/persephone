@@ -17,7 +17,6 @@ import { translatedFeatureUnavailableReason } from "../../../../shared/platform-
 import { NumberField } from "../fields/NumberField";
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
-import "../../../uikit/Button/Button.css";
 import "../../../uikit/Checkbox/Checkbox.css";
 import "../../../uikit/Input/Input.css";
 import "../../../uikit/Select/Select.css";
@@ -84,7 +83,7 @@ export class MicrophoneAudioSectionView extends VanillaView<Record<string, never
         this.root.append(panel({ paddingTop: "sm", paddingBottom: "md" }, text(t("settings.microphoneEnrollment"), { color: "light", size: "xs" })));
 
         this.own(microphoneSettings.onStatus(this.handleStatus));
-        const retry = this.child(new ButtonView({ size: "sm", variant: "default", children: t("settings.microphoneRetry"), onClick: () => microphoneSettings.retry() }));
+        const retry = this.child(new ButtonView({ size: "small", children: t("settings.microphoneRetry"), onClick: () => microphoneSettings.retry() }));
         this.root.append(retry.root);
         retry.mount();
 

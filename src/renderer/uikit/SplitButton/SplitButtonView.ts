@@ -18,8 +18,6 @@ import {
 import { VanillaView } from "../shared/vanilla-view";
 import { uikitText } from "../shared/uikit-text";
 import "./SplitButton.css";
-import "../Button/Button.css";
-import "../IconButton/IconButton.css";
 
 export interface SplitButtonOwnProps {
     /** Optional debug label emitted as `data-name` on the root element. Use to disambiguate
@@ -39,8 +37,8 @@ export interface SplitButtonOwnProps {
     disabled?: boolean;
     /** Disables the caret / dropdown. */
     menuDisabled?: boolean;
-    /** Control size — matches IconButton. Default "md". */
-    size?: "sm" | "md";
+    /** As that of the icon button. */
+    size?: "small";
     /** Caret tooltip. Default "More actions". */
     menuTitle?: string;
     /** Optional primary-region label. When provided, the primary renders as a text

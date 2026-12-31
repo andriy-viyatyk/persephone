@@ -77,7 +77,7 @@ class MarkdownToolbarBitsView extends VanillaView<{ model: MarkdownEditor }> {
     private expandProps(state: MarkdownToolbarState): IconButtonViewProps {
         return {
             name: "markdown-expand-all",
-            size: "sm",
+            size: "small",
             hidden: state.detailsCount === 0,
             title: t("editors.markdownExpandAll"),
             icon: "tree-expanded",
@@ -88,7 +88,7 @@ class MarkdownToolbarBitsView extends VanillaView<{ model: MarkdownEditor }> {
     private collapseProps(state: MarkdownToolbarState): IconButtonViewProps {
         return {
             name: "markdown-collapse-all",
-            size: "sm",
+            size: "small",
             hidden: state.detailsCount === 0,
             title: t("editors.markdownCollapseAll"),
             icon: "tree-collapsed",
@@ -99,8 +99,8 @@ class MarkdownToolbarBitsView extends VanillaView<{ model: MarkdownEditor }> {
     private compactProps(state: MarkdownToolbarState): IconButtonViewProps {
         return {
             name: "markdown-compact-toggle",
-            size: "sm",
-            active: state.compactMode,
+            size: "small",
+            pressed: state.compactMode,
             title: state.compactMode ? "Normal View" : "Compact View",
             icon: state.compactMode ? "normal-view" : "compact-view",
             onClick: this.model.toggleCompact,

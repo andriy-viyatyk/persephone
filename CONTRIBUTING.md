@@ -14,9 +14,11 @@ Thank you for your interest in contributing to Persephone! This document provide
 
 1. Fork and clone the repository:
    ```bash
-   git clone https://github.com/andriy-viyatyk/persephone.git
-   cd js-notepad
+   git clone --recurse-submodules https://github.com/andriy-viyatyk/persephone.git
+   cd persephone
    ```
+   The UI is built from the source of [persephone-ui-kit](https://github.com/andriy-viyatyk/persephone-ui-kit), a submodule in `ui-kit/`. In a
+   clone that has an empty `ui-kit/`, run `git submodule update --init`.
 
 2. Install dependencies:
    ```bash

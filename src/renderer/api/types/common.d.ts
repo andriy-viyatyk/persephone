@@ -46,7 +46,6 @@ export type EditorView =
     | "archive-view"
     | "category-view"
     | "video-view"
-    | "storybook-view"
     | "git-tree"
     | "mneme-root"
     | "board-view"

@@ -74,7 +74,7 @@ export class ToolsetEditorView extends VanillaView<{ model: ToolsetEditorModel }
         this.spacer = this.child(new SpacerView({}));
         this.refreshButton = this.child(new IconButtonView({
             name: "toolset-refresh",
-            size: "sm",
+            size: "small",
             title: t("board.refresh"),
             icon: "refresh",
             onClick: () => { void this.handleRefresh(); },

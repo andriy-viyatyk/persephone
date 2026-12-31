@@ -151,16 +151,15 @@ export class ImageAnnotationPanelView extends VanillaView<ImageAnnotationPanelVi
         this.patch(clearButton, { disabled: !selection.hasMarks });
         this.patch(pinButton, {
             icon: selection.pinned ? "pin-filled" : "pin",
-            active: selection.pinned,
+            pressed: selection.pinned,
             title: selection.pinned
                 ? t("editors.annotationUnpin", { key: primaryModifier })
                 : t("editors.annotationPin", { key: primaryModifier }),
-            "aria-pressed": String(selection.pinned),
         });
     }
 
     private setPressed(button: IconButtonView, pressed: boolean): void {
-        this.patch(button, { active: pressed, "aria-pressed": String(pressed) });
+        this.patch(button, { pressed });
     }
 
     private patch(button: IconButtonView, change: Partial<IconButtonViewProps>): void {
@@ -172,7 +171,7 @@ export class ImageAnnotationPanelView extends VanillaView<ImageAnnotationPanelVi
     }
 
     private iconButton(name: string, icon: IconName, title: string, onClick: () => void): IconButtonView {
-        const props: IconButtonViewProps = { name, icon, title, size: "md", onClick };
+        const props: IconButtonViewProps = { name, icon, title, onClick };
         const button = this.child(new IconButtonView(props));
         this.buttonProps.set(button, props);
         button.mount();

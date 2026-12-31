@@ -17,7 +17,6 @@ import { getPlatformFeature } from "../../../../shared/platform-features";
 import { mcpEndpointUrl } from "../../../../shared/mcp-endpoint";
 import { McpSectionModel, defaultMcpSectionState, type McpSectionProps, type McpSectionState } from "./McpSectionModel";
 import { createSectionRoot, helpHeader, panel, text } from "./settings-native";
-import "../../../uikit/Button/Button.css";
 import "../../../uikit/Dot/Dot.css";
 interface StatusProps {
     status: { running: boolean; url: string; clientCount: number } | { running: boolean; url: string };
@@ -82,9 +81,7 @@ class McpStatusView extends VanillaView<StatusProps> {
     private copyButtonProps(props: StatusProps): ButtonProps {
         const label = props.mneme ? "mneme-url" : "url";
         return {
-            variant: "default",
-            size: "sm",
-            background: "light",
+            size: "small",
             onClick: () => props.onCopy(props.status.url, label),
             children: props.copied === label ? t("settings.copied") : t("settings.copyUrl"),
         };
@@ -177,8 +174,7 @@ export class McpSectionView extends VanillaView<Record<string, never>> {
         this.configCode = this.child(new ColorizedCodeView({ code: this.configJson(), language: "json" }));
         code.append(this.configCode.root);
         this.root.append(code, panel({ paddingTop: "md" }));
-        const copyButton = this.child(new ButtonView({
-            variant: "default", size: "sm", background: "light",
+        const copyButton = this.child(new ButtonView({ size: "small",
             onClick: () => this.model?.handleCopy(this.configJson(), "config"),
             children: t("settings.copy"),
         }));
@@ -242,8 +238,7 @@ export class McpSectionView extends VanillaView<Record<string, never>> {
         this.mnemePortField?.setDisabled(model.props.mnemeEnabled);
         this.configCode?.update({ code: this.configJson(), language: "json" });
         const copyLabel = state.copied === "config" ? t("settings.copied") : t("settings.copy");
-        this.configCopyButton?.update({
-            variant: "default", size: "sm", background: "light",
+        this.configCopyButton?.update({ size: "small",
             onClick: () => model.handleCopy(this.configJson(), "config"),
             children: copyLabel,
         });

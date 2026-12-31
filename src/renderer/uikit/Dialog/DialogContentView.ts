@@ -260,7 +260,7 @@ export class DialogContentView extends VanillaView<DialogContentProps> {
         }
 
         const closeProps = {
-            size: "sm" as const,
+            size: "small" as const,
             icon: "close" as const,
             onClick: onClose,
             "aria-label": uikitText("close"),

@@ -4,7 +4,6 @@ import { t } from "../../../../shared/i18n/t";
 import { TComponentState } from "../../../core/state/state";
 import { formatBytes } from "../../../core/utils/format";
 import { ButtonView } from "../../../uikit/Button/ButtonView";
-import "../../../uikit/Button/Button.css";
 import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import { PopoverView } from "../../../uikit/Popover/PopoverView";
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
@@ -189,8 +188,8 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
         if (hasCompleted && !this.clearButton) {
             const clearButton = this.child(new ButtonView({
                 name: "downloads-clear",
-                size: "sm",
-                variant: "ghost",
+                size: "small",
+                variant: "quiet",
                 onClick: this.clearCompleted,
                 children: t("dialogs.buttonClear"),
             }));
@@ -255,8 +254,8 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
         if (isDownloading) {
             addButton(new ButtonView({
                 name: "downloads-cancel",
-                size: "sm",
-                variant: "ghost",
+                size: "small",
+                variant: "quiet",
                 onClick: () => { void downloads.cancelDownload(id); },
                 children: t("common.cancel"),
             }));
@@ -268,8 +267,8 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
             if (savePath && canOpenInPersephone(savePath)) {
                 addButton(new ButtonView({
                     name: "downloads-open",
-                    size: "sm",
-                    variant: "ghost",
+                    size: "small",
+                    variant: "quiet",
                     title: t("browser.downloadsOpenInPersephone"),
                     icon: createOpenIconPair(createIconElement("persephone")),
                     onClick: () => {
@@ -280,15 +279,15 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
             }
             addButton(new ButtonView({
                 name: "downloads-open-default-app",
-                size: "sm",
-                variant: "ghost",
+                size: "small",
+                variant: "quiet",
                 title: t("browser.downloadsOpenInDefaultApp"),
                 icon: createOpenIconPair(WindowsIcon.createElement()),
                 onClick: () => { void downloads.openDownload(id); },
             }));
             addButton(new IconButtonView({
                 name: "downloads-show-in-folder",
-                size: "sm",
+                size: "small",
                 title: t("browser.downloadsShowInFolder"),
                 icon: "folder-open",
                 onClick: () => { void downloads.showInFolder(id); },
@@ -297,8 +296,8 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
         if (entry.canSaveAgain) {
             addButton(new ButtonView({
                 name: "downloads-save-again",
-                size: "sm",
-                variant: "ghost",
+                size: "small",
+                variant: "quiet",
                 onClick: () => { void downloads.saveAgain(id); },
                 children: t("browser.downloadsSaveAgain"),
             }));
@@ -306,7 +305,7 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
         if (status === "failed" || status === "cancelled") {
             addButton(new IconButtonView({
                 name: "downloads-dismiss",
-                size: "sm",
+                size: "small",
                 title: t("browser.downloadsDismiss"),
                 icon: "close",
                 onClick: entry.canSaveAgain ? () => { void downloads.discardDownload(id); } : () => { void downloads.removeDownload(id); },

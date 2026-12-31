@@ -55,7 +55,7 @@ export class FileListView extends VanillaView<FileListProps> {
             name: "file-list-search-clear",
             icon: "close",
             title: t("menus.clearSearch"),
-            size: "sm",
+            size: "small",
             onClick: () => this.hideSearchAndFocus(),
         }));
 

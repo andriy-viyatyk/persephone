@@ -61,7 +61,7 @@ export class CompareEditor extends VanillaView<CompareEditorProps> {
 
         this.exitButton = this.child(new IconButtonView({
             name: "compare-exit",
-            size: "sm",
+            size: "small",
             title: t("git.exitCompareMode"),
             icon: "compare",
             onClick: () => pages.layout.exitCompareMode(this.leftPageId),

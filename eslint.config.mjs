@@ -441,8 +441,8 @@ function isExcludedI18nFile(filename) {
         || filename.includes("/src/board-shim/")
         // Settings catalog: descriptions, row labels, purposes and paths are agent-only (ai-vision).
         || filename.endsWith("/src/renderer/editors/settings/settings-catalog.ts")
-        || /\/(?:test|tests|__tests__|stories)\//.test(filename)
-        || /(?:^|\/)[^/]*(?:\.test|\.spec|\.story)\.[jt]sx?$/.test(filename);
+        || /\/(?:test|tests|__tests__)\//.test(filename)
+        || /(?:^|\/)[^/]*(?:\.test|\.spec)\.[jt]sx?$/.test(filename);
 }
 
 function createConstructorCallRule(matcher, message) {
@@ -834,6 +834,8 @@ export default tseslint.config(
     {
         ignores: [
             "scratches/**",
+            // A submodule with checks of its own.
+            "ui-kit/**",
             ".cache/dugite-git/**",
             ".persephone/**",
             "assets/editor-types/**",
@@ -984,8 +986,6 @@ export default tseslint.config(
             "src/renderer/uikit/DataGrid/**/*.tsx",
             "src/renderer/editors/grid/**/*.ts",
             "src/renderer/editors/grid/**/*.tsx",
-            "**/*.story.ts",
-            "**/*.story.tsx",
             "assets/script-library/**/*.ts",
             "assets/script-library/**/*.tsx",
         ],
@@ -1052,15 +1052,12 @@ export default tseslint.config(
     },
     {
         files: ["src/renderer/components/**/*.{ts,tsx}"],
-        ignores: ["src/renderer/components/**/*.story.ts", "src/renderer/components/**/*.story.tsx"],
         rules: { "import-x/no-restricted-paths": ["error", { zones: [uiImportZone, componentsZone, componentsScriptingZone] }] },
     },
-    // Rule 6: UIKit must not reach into application-layer modules. Stories are harnesses and
-    // are intentionally excluded from Rule 6; the ui/ lock still applies to them. Resolved paths
+    // Rule 6: UIKit must not reach into application-layer modules. Resolved paths
     // distinguish uikit/shared from src/shared.
     {
         files: ["src/renderer/uikit/**/*.{ts,tsx}"],
-        ignores: ["src/renderer/uikit/**/*.story.ts", "src/renderer/uikit/**/*.story.tsx"],
         rules: { "import-x/no-restricted-paths": ["error", { zones: [uiImportZone, uikitZone] }] },
     },
     {
@@ -1148,7 +1145,10 @@ export default tseslint.config(
                     name: "react-dom",
                     message: "EPIC-110 D4: React is not part of the Persephone renderer source. Nothing in src/ may import React.",
                 }],
-                patterns: ["av-grid/*", "react-dom/*"],
+                patterns: [{ group: ["av-grid/*", "react-dom/*"] }, {
+                    group: ["**/ui-kit/**"],
+                    message: "EPIC-293: import the kit by the names of its packages, @persephone-ui/core for example.",
+                }],
             }],
         },
     },

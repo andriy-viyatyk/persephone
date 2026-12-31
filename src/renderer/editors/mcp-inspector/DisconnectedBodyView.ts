@@ -107,7 +107,7 @@ class SavedConnectionRowView extends VanillaView<{
         this.tag = this.child(new TagView({ label: "", size: "sm" }));
         this.close = this.child(new IconButtonView({
             icon: "close",
-            size: "sm",
+            size: "small",
             title: t("tools.mcpDeleteConnection"),
             hideUntilParentHover: true,
             onClick: (event) => {

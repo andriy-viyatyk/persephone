@@ -194,7 +194,7 @@ class NavPanelButtonView extends VanillaView<{ model: EditorModel }> {
 
         const buttonProps: IconButtonViewProps = {
             name: "page-nav-panel",
-            size: "sm",
+            size: "small",
             title: t("editors.fileExplorer"),
             icon: "nav-panel",
             onClick: this.handleClick,

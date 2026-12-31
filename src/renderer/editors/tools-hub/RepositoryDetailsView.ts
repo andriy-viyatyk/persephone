@@ -51,8 +51,7 @@ export class RepositoryDetailsView extends VanillaView<{ model: RepositoriesMode
         const url = catalogSourceWebUrl(source);
         if (url) {
             const link = this.child(new ButtonView({
-                variant: "link",
-                size: "sm",
+                size: "small",
                 children: t("tools.repositoryOpenPage"),
                 onClick: () => {
                     void app.events.openRawLink.sendAsync(createLinkData(url));
@@ -74,7 +73,7 @@ export class RepositoryDetailsView extends VanillaView<{ model: RepositoriesMode
         if (facts.errors.length) {
             const retry = this.child(new ButtonView({
                 name: `repositories-source-${source.key}-retry`,
-                size: "sm",
+                size: "small",
                 children: t("settings.boardCatalogRetry"),
                 disabled: state.busy || !source.enabled,
                 onClick: () => {

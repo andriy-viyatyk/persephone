@@ -25,7 +25,6 @@ import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "../../uikit/Textarea/Textarea.css";
 import "../../uikit/Select/Select.css";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Spinner/Spinner.css";
 import "../../uikit/TagsInput/TagsInput.css";
 import "../../uikit/Input/Input.css";
@@ -56,7 +55,7 @@ function projectState(state: MnemeRootEditorState): RootProjection {
 }
 
 function buttonProps(name: string, children: string, onClick: () => void): ButtonViewProps {
-    return { name, size: "sm", children, onClick };
+    return { name, size: "small", children, onClick };
 }
 
 interface RootFiltersProps { model: MnemeRootEditorModel; state: RootProjection; onClear: () => void; }
@@ -126,14 +125,14 @@ class RootFiltersView extends VanillaView<RootFiltersProps> {
             || Boolean(props.state.dateFrom || props.state.dateTo);
         if (hasFilters && !this.clearButton) {
             this.clearButton = this.child(new ButtonView({
-                ...buttonProps("mneme-filters-clear", t("mneme.clear"), props.onClear), variant: "link", icon: "close",
+                ...buttonProps("mneme-filters-clear", t("mneme.clear"), props.onClear), icon: "close",
             }));
             clearHost.append(this.clearButton.root); this.clearButton.mount();
         } else if (!hasFilters && this.clearButton) {
             this.releaseChild(this.clearButton); this.clearButton = undefined;
         } else {
             this.clearButton?.update({
-                ...buttonProps("mneme-filters-clear", t("mneme.clear"), props.onClear), variant: "link", icon: "close",
+                ...buttonProps("mneme-filters-clear", t("mneme.clear"), props.onClear), icon: "close",
             });
         }
     }
@@ -421,14 +420,14 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
         const count = (state.filterTags.length ? 1 : 0) + (state.filterExcludeTags.length ? 1 : 0)
             + (state.dateFrom || state.dateTo ? 1 : 0);
         return {
-            name: "mneme-filters-toggle", size: "sm", icon: this.filtersOpen ? "chevron-down" : "chevron-right",
+            name: "mneme-filters-toggle", size: "small", icon: this.filtersOpen ? "chevron-down" : "chevron-right",
             children: count > 0 ? t("mneme.filtersCount", { count }) : t("mneme.filters"), onClick: this.toggleFilters,
         };
     }
 
     private searchButtonProps(state = projectState(this.model.state.get()), disabled = state.resolving || state.searching): ButtonViewProps {
         return {
-            name: "mneme-search-run", size: "sm", icon: "search", children: t("mneme.search"),
+            name: "mneme-search-run", size: "small", icon: "search", children: t("mneme.search"),
             onClick: () => { void this.model.runSearch(); }, disabled: disabled || !state.rootName || state.rootState !== "ready",
         };
     }

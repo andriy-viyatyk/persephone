@@ -42,7 +42,7 @@ export default class ArchiveSecondaryView extends VanillaView<SecondaryViewProps
 
         this.closeButton = this.child(new IconButtonView({
             name: "archive-secondary-close",
-            size: "sm",
+            size: "small",
             title: t("git.closePanel"),
             icon: "close",
             onClick: this.onCloseClick,

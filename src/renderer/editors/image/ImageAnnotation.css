@@ -28,14 +28,6 @@
         height: 1px;
         background: var(--color-border-default);
     }
-    [data-type="image-annotation-panel"] [data-type="icon-button"][data-active] {
-        background: var(--color-bg-overlay-hover);
-        box-shadow: inset 0 0 0 1px var(--color-border-active);
-    }
-    [data-type="image-annotation-panel"] [data-type="icon-button"]:disabled {
-        opacity: 0.4;
-        cursor: default;
-    }
     [data-type="image-annotation-panel"] [data-part="swatch"] {
         width: var(--size-control-md, 26px);
         height: var(--size-control-md, 26px);

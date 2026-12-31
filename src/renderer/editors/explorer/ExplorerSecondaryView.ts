@@ -29,7 +29,6 @@ import { openBoardsPanel, openClipboardPanel } from "./page-explorer";
 import { openBoardForPage, openToolsetForPage } from "../board/BoardsPanelEditorModel";
 import type { PageModel } from "../../api/pages/PageModel";
 import { TreeRevealController } from "../base/tree-provider-host";
-import "../../uikit/IconButton/IconButton.css";
 import { t } from "../../../shared/i18n/t";
 import { getPlatformFeature } from "../../../shared/platform-features";
 
@@ -124,7 +123,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
         });
         this.upButton = this.child(new IconButtonView({
             name: "explorer-up",
-            size: "sm",
+            size: "small",
             title: t("explorer.alreadyAtRoot"),
             icon: "folder-up",
             onClick: (event) => {
@@ -134,7 +133,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
         }));
         this.searchButton = this.child(new IconButtonView({
             name: "explorer-search",
-            size: "sm",
+            size: "small",
             title: t("shell.search"),
             icon: "search",
             onClick: (event) => {
@@ -144,7 +143,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
         }));
         this.boardsButton = this.child(new IconButtonView({
             name: "explorer-boards",
-            size: "sm",
+            size: "small",
             title: t("shell.boards"),
             icon: "board",
             onClick: (event) => {
@@ -154,7 +153,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
         }));
         this.collapseButton = this.child(new IconButtonView({
             name: "explorer-collapse-all",
-            size: "sm",
+            size: "small",
             title: t("explorer.collapseAll"),
             icon: "collapse-all",
             onClick: (event) => {
@@ -164,7 +163,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
         }));
         this.closeButton = this.child(new IconButtonView({
             name: "explorer-close",
-            size: "sm",
+            size: "small",
             title: t("explorer.closePanel"),
             icon: "close",
             onClick: (event) => {
@@ -185,7 +184,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
             if (this.clipboardButton) return;
             this.clipboardButton = this.child(new IconButtonView({
                 name: "explorer-clipboard",
-                size: "sm",
+                size: "small",
                 title: t("shell.clipboard"),
                 icon: "paste",
                 onClick: (event) => {
@@ -346,7 +345,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
         onClick: NonNullable<IconButtonProps["onClick"]>,
     ): Node {
         let button = this.trailingButtons.get(href);
-        const props = { name, size: "sm" as const, title, icon, onClick };
+        const props = { name, size: "small" as const, title, icon, onClick };
         if (!button) {
             button = this.child(new IconButtonView(props));
             this.trailingButtons.set(href, button);
@@ -390,7 +389,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
         const canNavigateUp = !!provider?.navigable && parentPath !== rootPath && rootPath !== "";
         this.upButton?.update({
             name: "explorer-up",
-            size: "sm",
+            size: "small",
         title: canNavigateUp ? t("explorer.upToFolder", {
             folder: provider ? treePathBasename(provider, parentPath) : parentPath,
         }) : t("explorer.alreadyAtRoot"),

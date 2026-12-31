@@ -33,11 +33,11 @@ export class HistoryPanelView extends VanillaView<{ model: McpInspectorEditorMod
         panel.append(createTextElement(t("tools.mcpHistoryRequests", { count }), { size: "sm", color: "light" }));
         const buttons = createPanelElement({ direction: "row", gap: "md" });
         const show = this.child(new ButtonView({
-            name: "mcp-open-history", variant: "default", size: "sm", onClick: this.showHistory,
+            name: "mcp-open-history", size: "small", onClick: this.showHistory,
             children: t("tools.mcpOpenLog"),
         }));
         const clear = this.child(new ButtonView({
-            name: "mcp-clear-history", variant: "default", size: "sm", onClick: this.clearHistory,
+            name: "mcp-clear-history", size: "small", onClick: this.clearHistory,
             children: t("tools.mcpClearHistory"),
         }));
         this.actionButtons.add(show);

@@ -5,10 +5,7 @@ import { createIconElement, createIconPlaceholderElement, isIconName } from "../
 import { fillSlot } from "../shared/fill-slot";
 import { VanillaView } from "../shared/vanilla-view";
 import type { IconRef } from "../shared/slots";
-// Owned by the view, not the shim: a vanilla parent may compose `IconButtonView` directly (`Select`
-// does, for its chevron), and it imports `IconButton` type-only — which erases at compile time — so
-// the stylesheet has to travel with the DOM-owning view. Matches `InputView`.
-import "./IconButton.css";
+import { setData } from "../shared/set-data";
 
 export interface IconButtonOwnProps {
     name?: string;
@@ -17,12 +14,14 @@ export interface IconButtonOwnProps {
     disabled?: boolean;
     // DOM Node icons support registry-excluded language icons.
     icon: IconRef;
-    size?: "sm" | "md";
-    variant?: "default" | "chip";
-    active?: boolean;
-    warning?: boolean;
+    size?: "small";
+    /** `danger` turns red under the mouse. */
+    variant?: "danger";
+    /** For a button that switches something on and off: whether it is on. */
+    pressed?: boolean;
+    /** The icon shows a state, such as a bookmark that is set. */
+    tone?: "accent" | "success" | "warning" | "danger" | "info";
     hideUntilParentHover?: boolean;
-    strikethrough?: boolean;
 }
 
 
@@ -32,7 +31,7 @@ export interface IconButtonProps extends Pick<NativeButtonHTMLAttributes<HTMLBut
 
 export type IconButtonViewProps = IconButtonProps;
 
-const ICONBUTTON_OWN_KEYS = ["name", "title", "onClick", "disabled", "icon", "size", "variant", "active", "warning", "hideUntilParentHover", "strikethrough"] as const satisfies readonly (keyof IconButtonOwnProps)[];
+const ICONBUTTON_OWN_KEYS = ["name", "title", "onClick", "disabled", "icon", "size", "variant", "pressed", "tone", "hideUntilParentHover"] as const satisfies readonly (keyof IconButtonOwnProps)[];
 const checkedOwnKeys: CompleteKeys<IconButtonOwnProps, typeof ICONBUTTON_OWN_KEYS> = ICONBUTTON_OWN_KEYS;
 const ICONBUTTON_LEGACY_KEYS = ["hidden", "children"] as const satisfies readonly (keyof IconButtonProps)[];
 
@@ -53,7 +52,9 @@ export class IconButtonView extends VanillaView<IconButtonViewProps> {
 
     public constructor(props: IconButtonViewProps) {
         super(props, document.createElement("button"));
+        this.root.classList.add("pk-icon-button");
         this.iconHost.dataset.part = "icon";
+        this.iconHost.style.display = "contents";
     }
 
     protected onMount(): void {
@@ -74,34 +75,26 @@ export class IconButtonView extends VanillaView<IconButtonViewProps> {
     }
 
     private applyProps(props: IconButtonViewProps): void {
-        const { name, size = "md", variant = "default", active, warning, disabled, hidden, hideUntilParentHover, strikethrough } = props;
+        const { name, size, variant, pressed, tone, disabled, hidden, hideUntilParentHover } = props;
         const rest = splitProps(props, [...checkedOwnKeys, ...ICONBUTTON_LEGACY_KEYS] as const);
         if (rest["aria-label"] == null && props.title != null) rest["aria-label"] = props.title;
+        if (pressed !== undefined) rest["aria-pressed"] = String(pressed);
         applyRestProps(this.root, rest as Record<string, unknown>, this.restPropsState);
 
         const button = this.root as HTMLButtonElement;
         button.type = props.type ?? "button";
         button.disabled = Boolean(disabled);
         // `hidden` is applied here, not left to the construction-time rest props: a caller that
-        // toggles visibility does so on `update()`, and the rest-prop path runs only once. The
-        // matching `[data-type="icon-button"][hidden]` rule in IconButton.css beats the author
-        // display rule that the UA `[hidden]` rule would otherwise lose to.
+        // toggles visibility does so on `update()`, and the rest-prop path runs only once.
         button.hidden = Boolean(hidden);
-        this.root.dataset.type = "icon-button";
-        if (name === undefined) delete this.root.dataset.name;
-        else this.root.dataset.name = name;
-        this.root.dataset.size = size;
-        this.root.dataset.variant = variant;
-        if (active && !warning) this.root.dataset.active = "";
-        else delete this.root.dataset.active;
-        if (warning) this.root.dataset.warning = "";
-        else delete this.root.dataset.warning;
-        if (disabled) this.root.dataset.disabled = "";
-        else delete this.root.dataset.disabled;
-        if (strikethrough) this.root.dataset.strikethrough = "";
-        else delete this.root.dataset.strikethrough;
-        if (hideUntilParentHover) this.root.dataset.visibility = "parent-hover";
-        else delete this.root.dataset.visibility;
+        const { dataset } = button;
+        dataset.type = "icon-button";
+        setData(dataset, "name", name);
+        setData(dataset, "size", size);
+        setData(dataset, "variant", variant);
+        setData(dataset, "tone", tone);
+        setData(dataset, "disabled", disabled ? "" : undefined);
+        setData(dataset, "visibility", hideUntilParentHover ? "parent-hover" : undefined);
     }
 
     /**

@@ -8,7 +8,6 @@ import { createTextElement as text } from "../../../uikit/Text/text-style";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { t, untranslated } from "../../../../shared/i18n/t";
 import type { BoardInfoEditorModel, BoardPropsInfo } from "../BoardInfoEditorModel";
-import "../../../uikit/Button/Button.css";
 import "../../../uikit/Panel/Panel.css";
 import "../../../uikit/ProgressBar/ProgressBar.css";
 import "../../../uikit/Text/Text.css";
@@ -47,7 +46,7 @@ export class BoardZipVersionsSectionView extends VanillaView<BoardZipVersionsSec
         if (this.props.versionsState === "error") {
             const error = panel({ direction: "row", gap: "sm", align: "center" },
                 text(t("board.versionsLoadFailed"), { size: "sm", color: "danger" }));
-            const retry = this.addChild(new ButtonView({ name: "board-info-versions-retry", size: "sm", variant: "link",
+            const retry = this.addChild(new ButtonView({ name: "board-info-versions-retry", size: "small",
                 children: t("menus.retry"), onClick: () => {
                     const id = this.props.model.state.get().props?.catalogId;
                     if (id) void this.props.model.loadVersions(id);
@@ -85,7 +84,7 @@ export class BoardZipVersionsSectionView extends VanillaView<BoardZipVersionsSec
             { size: "sm", color: "warning" }));
         row.append(details);
         if (!current) {
-            const install = this.addChild(new ButtonView({ name: "board-info-version-install", size: "sm", variant: "link",
+            const install = this.addChild(new ButtonView({ name: "board-info-version-install", size: "small",
                 disabled: !compatible, children: newer ? t("shell.update") : t("board.installVersion"),
                 onClick: () => void this.props.model.installBoardVersion(version) }));
             row.append(install.root);

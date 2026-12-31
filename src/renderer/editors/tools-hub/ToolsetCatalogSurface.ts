@@ -62,7 +62,7 @@ export class ToolsetCatalogSurface {
             if (!toolset?.valid || !toolsetCatalogKind.isValidId(id)) return undefined;
             // Stays in the row, disabled, while its dialog is open: a row that drops its trailing content is not re-filled.
             const disabled = this.publishSurface.isBusy(root);
-            const props = { name: `catalog-publish-toolset-${id}`, variant: "ghost" as const, size: "sm" as const, disabled,
+            const props = { name: `catalog-publish-toolset-${id}`, variant: "quiet" as const, size: "small" as const, disabled,
                 children: t("tools.catalogPublishToolset"), onClick: (event: MouseEvent): void => { event.stopPropagation(); void this.publishSurface.open(root,
                     () => this.lifecycle.openPublish({ id, root }, () => this.render())).catch((error: unknown) => {
                     ui.notify(errMessage(error, t("tools.catalogActionFailed")), "error");
@@ -78,6 +78,7 @@ export class ToolsetCatalogSurface {
         let view = this.detailViews.get(root);
         const record = this.recordForRoot(root);
         const props = { kind: "toolset" as const, id: row.id, source: row.source, installedVersion: row.installedVersion,
+            buttonVariant: "quiet" as const,
             updateVersion: row.updateVersion, onUpdate: row.update, onRemove: row.remove,
             onRelease: record ? () => this.publishSurface.open(record.root,
                 () => this.lifecycle.openRelease(record, () => this.render())) : undefined };

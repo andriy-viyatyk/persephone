@@ -74,18 +74,18 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         this.searchEngineButton.type = "button"; this.searchEngineButton.dataset.searchEngineChip = "";
         this.proxyChip.type = "button"; this.proxyChip.dataset.proxyChip = ""; this.proxyChip.dataset.name = "url-proxy-indicator"; this.proxyChip.textContent = t("browser.proxy");
         this.inputPanel = createPanelElement({ name: "url-bar", flex: true }); this.inputPanel.dataset.urlBar = "";
-        const make = (name: string, icon: IconRef, title: string, onClick: () => void): IconButtonView => this.child(new IconButtonView({ name, size: "sm", icon, title, onClick }));
+        const make = (name: string, icon: IconRef, title: string, onClick: () => void): IconButtonView => this.child(new IconButtonView({ name, size: "small", icon, title, onClick }));
         this.homeButton = this.child(new IconButtonView(this.homeProps(props.state)));
         this.backButton = this.child(new IconButtonView(this.backProps(props.state)));
         this.forwardButton = this.child(new IconButtonView(this.forwardProps(props.state)));
         this.reloadButton = this.child(new IconButtonView(this.reloadProps(props.state)));
         this.translateButton = make("toolbar-translate", "translate", t("translation.button"), this.handleTranslateClick);
-        this.translateButton.update({ name: "toolbar-translate", size: "sm", icon: "translate", title: t("translation.button"), "aria-label": t("translation.button"), onClick: this.handleTranslateClick });
+        this.translateButton.update({ name: "toolbar-translate", size: "small", icon: "translate", title: t("translation.button"), "aria-label": t("translation.button"), onClick: this.handleTranslateClick });
         this.translatePopover = this.child(new PopoverView(this.translatePopoverProps()));
-        this.navigate = this.child(new IconButtonView({ name: "url-navigate", size: "sm", icon: "arrow-right", title: t("browser.navigate"), onClick: this.model.urlBar.handleNavigate }));
-        this.sitePermissionsButton = this.child(new IconButtonView({ name: "url-site-permissions", size: "sm", icon: "info", title: t("browser.sitePermissions"), onClick: this.toggleSitePermissions }));
+        this.navigate = this.child(new IconButtonView({ name: "url-navigate", size: "small", icon: "arrow-right", title: t("browser.navigate"), onClick: this.model.urlBar.handleNavigate }));
+        this.sitePermissionsButton = this.child(new IconButtonView({ name: "url-site-permissions", size: "small", icon: "info", title: t("browser.sitePermissions"), onClick: this.toggleSitePermissions }));
         this.sitePermissionsPopover = this.child(new PopoverView(this.sitePermissionsPopoverProps()));
-        this.star = this.child(new IconButtonView({ name: "url-bookmark-toggle", size: "sm", icon: "star", title: t("browser.bookmarkAdd"), onClick: this.model.bookmarks.handleStarClick }));
+        this.star = this.child(new IconButtonView({ name: "url-bookmark-toggle", size: "small", icon: "star", title: t("browser.bookmarkAdd"), onClick: this.model.bookmarks.handleStarClick }));
         const urlBarState = this.model.urlBar.state.get();
         this.urlDisplay = this.child(new BrowserUrlDisplayView({ url: urlBarState.urlInput }));
         this.input = this.child(new InputView(this.urlInputProps(urlBarState.urlInput, urlBarState.userHasTyped)));
@@ -132,7 +132,7 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
             : aiVisionIndicator.source === "extension"
                 ? t("browser.sitePermissionsTitleExtension", { name: aiVisionIndicator.extensionName })
                 : t("browser.sitePermissions");
-        this.sitePermissionsButton.update({ name: "url-site-permissions", size: "sm", icon: "info", title: sitePermissionsTitle, onClick: this.toggleSitePermissions });
+        this.sitePermissionsButton.update({ name: "url-site-permissions", size: "small", icon: "info", title: sitePermissionsTitle, onClick: this.toggleSitePermissions });
         if (aiVisionIndicator.source === "none") delete this.sitePermissionsButton.root.dataset.aiVisionSource;
         else this.sitePermissionsButton.root.dataset.aiVisionSource = aiVisionIndicator.source;
         this.zoomButton.update(this.zoomButtonProps(state));
@@ -142,8 +142,8 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         this.backButton.update(this.backProps(state));
         this.forwardButton.update(this.forwardProps(state));
         this.reloadButton.update(this.reloadProps(state));
-        this.navigate.update({ name: "url-navigate", size: "sm", icon: "arrow-right", title: t("browser.navigate"), onClick: this.model.urlBar.handleNavigate });
-        this.star.update({ name: "url-bookmark-toggle", size: "sm", icon: state.isBookmarked ? "star-filled" : "star", title: state.isBookmarked ? t("browser.bookmarkEdit") : t("browser.bookmarkAdd"), active: state.isBookmarked, onClick: this.model.bookmarks.handleStarClick });
+        this.navigate.update({ name: "url-navigate", size: "small", icon: "arrow-right", title: t("browser.navigate"), onClick: this.model.urlBar.handleNavigate });
+        this.star.update({ name: "url-bookmark-toggle", size: "small", icon: state.isBookmarked ? "star-filled" : "star", title: state.isBookmarked ? t("browser.bookmarkEdit") : t("browser.bookmarkAdd"), tone: state.isBookmarked ? "accent" : undefined, onClick: this.model.bookmarks.handleStarClick });
         this.bookmarksButton.update(this.bookmarksProps(state));
         this.torInfoButton.update(this.torInfoProps(state));
         this.moreButton.update(this.moreProps(state));
@@ -153,7 +153,7 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         this.sitePermissionsPopover.update(this.sitePermissionsPopoverProps());
         this.permissionsContent?.update(this.sitePermissionsContentProps());
         const translation = translationView.state;
-        this.translateButton.update({ name: "toolbar-translate", size: "sm", icon: "translate", title: t("translation.button"), "aria-label": t("translation.button"), active: translation.active, hidden: !translation.available, onClick: this.handleTranslateClick });
+        this.translateButton.update({ name: "toolbar-translate", size: "small", icon: "translate", title: t("translation.button"), "aria-label": t("translation.button"), tone: translation.active ? "accent" : undefined, hidden: !translation.available, onClick: this.handleTranslateClick });
         this.translatePopover.update(this.translatePopoverProps());
         this.translateContent?.update({ tabId: state.activeTabId, state: translation, pageError: translationView.page.lastError, onChange: this.model.translation.correctSource });
         this.pageMenu.update(() => ({ name: "page-menu", items: getPageMenuItems(this.model), placement: "bottom-end" }));
@@ -263,43 +263,43 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
 
     private homeProps(_state: BrowserEditorState) {
         const active = this.model.activeTab;
-        return { name: "toolbar-home", size: "sm" as const, icon: "home" as const,
+        return { name: "toolbar-home", size: "small" as const, icon: "home" as const,
             title: active?.homeUrl ? t("browser.toolbarGoToHome", { url: active.homeUrl }) : t("browser.toolbarHome"),
             onClick: this.model.navigation.goHome, disabled: !active?.homeUrl };
     }
     private backProps(_state: BrowserEditorState) {
         const active = this.model.activeTab;
-        return { name: "toolbar-back", size: "sm" as const, icon: "arrow-left" as const,
+        return { name: "toolbar-back", size: "small" as const, icon: "arrow-left" as const,
             title: t("browser.toolbarBack", { shortcut: "Alt+Left" }), onClick: this.model.webview.goBack, disabled: !active?.canGoBack };
     }
     private forwardProps(_state: BrowserEditorState) {
         const active = this.model.activeTab;
-        return { name: "toolbar-forward", size: "sm" as const, icon: "arrow-right" as const,
+        return { name: "toolbar-forward", size: "small" as const, icon: "arrow-right" as const,
             title: t("browser.toolbarForward", { shortcut: "Alt+Right" }), onClick: this.model.webview.goForward, disabled: !active?.canGoForward };
     }
     private reloadProps(_state: BrowserEditorState) {
         const loading = !!this.model.activeTab?.loading;
-        return { name: "toolbar-reload", size: "sm" as const, icon: (loading ? "stop" : "refresh") as IconRef,
+        return { name: "toolbar-reload", size: "small" as const, icon: (loading ? "stop" : "refresh") as IconRef,
             title: loading ? t("browser.toolbarStop") : t("browser.toolbarReload"), onClick: this.model.webview.reloadOrStop };
     }
     private bookmarksProps(_state: BrowserEditorState) {
-        return { name: "toolbar-bookmarks", size: "sm" as const, icon: "bookmark" as const,
+        return { name: "toolbar-bookmarks", size: "small" as const, icon: "bookmark" as const,
             title: t("browser.toolbarOpenBookmarks"), onClick: this.model.bookmarks.handleOpenBookmarks };
     }
     private torInfoProps(state: BrowserEditorState) {
-        return { name: "toolbar-tor-info", size: "sm" as const, icon: "question" as const,
+        return { name: "toolbar-tor-info", size: "small" as const, icon: "question" as const,
             title: t("browser.toolbarTorInfo"), onClick: this.model.tor.showInfoDialog, hidden: !state.isTor };
     }
     private moreProps(_state: BrowserEditorState) {
-        return { name: "toolbar-more", size: "sm" as const, icon: "more-vert" as const,
+        return { name: "toolbar-more", size: "small" as const, icon: "more-vert" as const,
             title: t("browser.toolbarPageMenu"), onClick: this.openPageMenuCommand };
     }
     private devtoolsProps(_state: BrowserEditorState) {
-        return { name: "toolbar-devtools", size: "sm" as const, icon: "settings" as const,
+        return { name: "toolbar-devtools", size: "small" as const, icon: "settings" as const,
             title: t("browser.toolbarDevTools"), onClick: this.model.webview.openDevTools };
     }
     private closeProps(_state: BrowserEditorState) {
-        return { name: "toolbar-close", size: "sm" as const, icon: "close" as const,
+        return { name: "toolbar-close", size: "small" as const, icon: "close" as const,
             title: t("shell.closeTab"), onClick: this.closeActiveTab };
     }
 
@@ -315,7 +315,7 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
 
     private zoomButtonProps(_state: BrowserEditorState) {
         const value = this.model.activeTab?.zoomPercent ?? PAGE_ZOOM_DEFAULT;
-        return { name: "toolbar-page-zoom", size: "sm" as const, children: `${value}%`, title: t("browser.pageZoom"), "aria-label": t("browser.pageZoom"), "aria-expanded": this.zoomOpen, onClick: () => { this.zoomOpen = !this.zoomOpen; if (!this.zoomOpen) this.zoomContent = undefined; this.zoomPopover.update(this.zoomPopoverProps()); this.zoomButton.update(this.zoomButtonProps(this.model.state.get())); } };
+        return { name: "toolbar-page-zoom", size: "small" as const, children: `${value}%`, title: t("browser.pageZoom"), "aria-label": t("browser.pageZoom"), "aria-expanded": this.zoomOpen, onClick: () => { this.zoomOpen = !this.zoomOpen; if (!this.zoomOpen) this.zoomContent = undefined; this.zoomPopover.update(this.zoomPopoverProps()); this.zoomButton.update(this.zoomButtonProps(this.model.state.get())); } };
     }
 
     private zoomPopoverProps() {

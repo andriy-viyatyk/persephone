@@ -13,7 +13,7 @@ export interface IEditorInfo {
      * Link, SVG, HTML, Mermaid, Log View) — share a
      * common text content and can switch between each other.
      * `false` for standalone editors (PDF, Image, Browser, Archive, Video, MCP
-     * Inspector, Storybook, About, Settings, Category) — own their own state
+     * Inspector, About, Settings, Category) — own their own state
      * and do not participate in content-based editor switching.
      */
     readonly hasContentHost: boolean;

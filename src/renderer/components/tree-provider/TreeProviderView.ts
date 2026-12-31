@@ -25,7 +25,6 @@ import { createTextElement } from "../../uikit/Text/text-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Panel/Panel.css";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Text/Text.css";
 import "./TreeProviderView.css";
 import { isProviderResolutionError, ProviderUnavailableError } from "../../content/registry";
@@ -257,7 +256,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
             this.messageDetail = undefined;
         }
         if (retry) {
-            const buttonProps = { name: "tree-provider-retry", size: "sm" as const, children: t("menus.retry"), onClick: retry };
+            const buttonProps = { name: "tree-provider-retry", size: "small" as const, children: t("menus.retry"), onClick: retry };
             if (!this.retryButton) {
                 this.retryButton = this.child(new ButtonView(buttonProps));
                 this.retryButton.mount();
@@ -293,7 +292,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
 
         this.searchClose = this.child(new IconButtonView({
             name: "tree-provider-search-close",
-            size: "sm",
+            size: "small",
             title: t("menus.closeSearch"),
             icon: "close",
             onClick: this.onSearchClose,
@@ -423,7 +422,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
             if (error) {
                 const props = {
                     name: "tree-provider-folder-retry",
-                    size: "sm" as const,
+                    size: "small" as const,
                     title: error,
                     children: t("menus.retry"),
                     onClick: (event: MouseEvent) => {

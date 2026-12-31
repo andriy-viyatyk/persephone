@@ -56,19 +56,18 @@ export class PageTabsView extends VanillaView<object> {
         this.wrapper.dataset.name = "page-tabs-wrapper";
         this.scrollLeftButton = new IconButtonView({
             name: "page-tabs-scroll-left",
-            size: "sm",
+            size: "small",
             icon: "arrow-left",
             onClick: () => this.scrollLeft(),
         });
         this.scrollRightButton = new IconButtonView({
             name: "page-tabs-scroll-right",
-            size: "sm",
+            size: "small",
             icon: "arrow-right",
             onClick: () => this.scrollRight(),
         });
         this.addButton = new SplitButtonView({
             name: "page-tabs-add",
-            size: "md",
             title: t("shell.addPageCtrlN", { shortcut: formatShortcut(keymap.newPage) }),
             icon: "plus",
             onClick: () => pages.lifecycle.addEmptyPage(),
@@ -354,7 +353,6 @@ export class PageTabsView extends VanillaView<object> {
         });
         this.addButton.update({
             name: "page-tabs-add",
-            size: "md",
             title: t("shell.addPageCtrlN", { shortcut: formatShortcut(keymap.newPage) }),
             icon: "plus",
             onClick: () => pages.lifecycle.addEmptyPage(),

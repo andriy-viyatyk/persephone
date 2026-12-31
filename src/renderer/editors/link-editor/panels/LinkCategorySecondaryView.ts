@@ -37,7 +37,7 @@ export default class LinkCategorySecondaryView extends VanillaView<SecondaryView
         this.editor = editor;
         this.saveButton = new IconButtonView({
             name: "link-category-secondary-save",
-            size: "sm",
+            size: "small",
             title: t("dialogs.buttonSave"),
             icon: "save",
             onClick: (event) => {

@@ -120,6 +120,8 @@ Use Node 24 from the official Linux tarball (the validated setup used v24.22.3 u
 `~/.local/node`) and put `~/.local/node/bin` before the Windows PATH entries in the WSL user's
 `PATH`. Otherwise WSL interop may find Windows `npm` instead of Linux `npm`.
 
+The UI is built from a git submodule: in a clone that has an empty `ui-kit/`, run `git submodule update --init` first.
+
 From the Linux checkout, install the locked dependencies and fetch the Castlabs Electron runtime:
 
 ```bash

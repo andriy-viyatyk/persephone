@@ -13,7 +13,6 @@ import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/IconButton/IconButton.css";
 import { createGitReadErrorLine } from "../../components/git-tree/git-read-error-line";
 import { t } from "../../../shared/i18n/t";
 
@@ -59,7 +58,7 @@ export default class GitDiffRevisionsSecondaryView extends VanillaView<Secondary
 
         this.refreshButton = this.child(new IconButtonView({
             name: "git-diff-revisions-refresh",
-            size: "sm",
+            size: "small",
             title: t("git.refresh"),
             icon: "refresh",
             onClick: (event) => {

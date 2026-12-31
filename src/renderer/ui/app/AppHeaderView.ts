@@ -29,7 +29,7 @@ export class AppHeaderView extends VanillaView<AppHeaderViewProps> {
     private readonly globalMute = this.child(new GlobalMuteButtonView({}));
     private readonly autoloadButton = this.child(new IconButtonView({
         name: "autoload-reload",
-        size: "sm",
+        size: "small",
         icon: "refresh",
         title: t("shell.applicationScriptsNeedToBeReloadedClickToReload"),
         onClick: () => autoloadService.loadScripts(),

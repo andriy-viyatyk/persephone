@@ -9,7 +9,6 @@ import { uikitText } from "../shared/uikit-text";
 import type { IconButtonProps } from "../IconButton/IconButtonView";
 import "./Notification.css";
 import "../Text/Text.css";
-import "../IconButton/IconButton.css";
 
 // --- Types ---
 
@@ -67,7 +66,7 @@ class CloseButtonView extends VanillaView<CloseButtonProps> {
         super(props, document.createElement("span"));
         this.root.dataset.part = "close";
         const buttonProps: IconButtonProps = {
-            size: "sm",
+            size: "small",
             icon: "close",
             title: uikitText("close"),
             onClick: (event) => {

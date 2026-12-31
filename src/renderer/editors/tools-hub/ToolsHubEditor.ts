@@ -50,7 +50,7 @@ export const getDefaultToolsHubEditorState = (): ToolsHubEditorState => ({
 /**
  * Tools & Editors hub — a singleton full-page counterpart to the AppBar "Tools & Editors"
  * slide-out panel. Four content tabs (Editors / Tools / Site extensions / Search)
- * plus a Pinned rail. Like About/Storybook it is a page-sized
+ * plus a Pinned rail. Like About it is a page-sized
  * `hasContentHost: false` editor reached only via `showToolsHubPage`; the fixed page id makes
  * it a singleton (`addPage` dedupes).
  */

@@ -19,7 +19,6 @@ import { t } from "../../../shared/i18n/t";
 import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
 import { DEFAULT_PROFILE } from "../../api/board-vars/types";
 import type { EnvVarsEditor, EnvVarsEditorState } from "./EnvVarsEditor";
-import "../../uikit/Button/Button.css";
 import "../../uikit/SegmentedControl/SegmentedControl.css";
 
 type EnvVarsBodyProps = {
@@ -168,7 +167,7 @@ class NamespaceRowView extends VanillaView<NamespaceRowProps> {
     private deleteButtonProps(): IconButtonProps {
         return {
             name: "env-vars-delete-namespace",
-            size: "sm",
+            size: "small",
             icon: "delete",
             title: t("board.deleteNamespace"),
             onClick: (event) => {
@@ -588,7 +587,7 @@ class ProfilePaneView extends VanillaView<ProfilePaneProps> {
     private deleteProfileProps(): IconButtonProps {
         return {
             name: "env-vars-delete-profile",
-            size: "sm",
+            size: "small",
             icon: "delete",
             title: t("board.deleteProfile"),
             onClick: () => void this.props.model.deleteProfile(this.props.namespace, this.props.profile),

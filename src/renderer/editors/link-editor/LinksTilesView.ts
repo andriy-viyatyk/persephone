@@ -19,7 +19,6 @@ import { getPipeImageSrcSync, resolvePipeImageSrc } from "./pipe-image-src";
 import { isRemoteFileUrl } from "../../content/link-utils";
 import { resolveRoutedSrc, type ImageRoute } from "./routed-src";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/IconButton/IconButton.css";
 import "../../uikit/Panel/Panel.css";
 
 interface TileDimensions {
@@ -488,7 +487,7 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
     private createActionButton(record: CellRecord, kind: "edit" | "delete"): IconButtonView {
         const button = new IconButtonView({
             name: kind === "edit" ? "link-tile-edit" : "link-tile-delete",
-            size: "sm",
+            size: "small",
             title: kind === "edit" ? t("links.edit") : t("menus.delete"),
             icon: kind === "edit" ? "rename" : "delete",
             hideUntilParentHover: true,

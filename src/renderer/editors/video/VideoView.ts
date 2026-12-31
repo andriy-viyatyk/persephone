@@ -12,7 +12,6 @@ import { app } from "../../api/app";
 import { errMessage } from "../../../shared/utils";
 import type { PlayerState, VideoFormat } from "./video-types";
 import { VPlayerView, type VPlayerProps } from "./VPlayer";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "../../uikit/Textarea/Textarea.css";
@@ -88,8 +87,8 @@ export class VideoEditorView extends VanillaView<{ model: VideoEditor }> {
         this.recordingActions = document.createElement("div");
         this.recordingActions.dataset.name = "temporary-recording-actions";
         this.recordingActions.className = "video-recording-actions";
-        this.saveRecordingButton = this.child(new ButtonView({ name: "video-recording-save", variant: "default", icon: "save", children: t("editors.saveAsEllipsis"), onClick: () => { void this.runTemporaryAction(this.model.saveTemporaryRecording); } }));
-        this.discardRecordingButton = this.child(new ButtonView({ name: "video-recording-discard", variant: "default", icon: "delete", children: t("editors.discard"), onClick: () => { void this.runTemporaryAction(this.model.discardTemporaryRecording); } }));
+        this.saveRecordingButton = this.child(new ButtonView({ name: "video-recording-save", icon: "save", children: t("editors.saveAsEllipsis"), onClick: () => { void this.runTemporaryAction(this.model.saveTemporaryRecording); } }));
+        this.discardRecordingButton = this.child(new ButtonView({ name: "video-recording-discard", icon: "delete", children: t("editors.discard"), onClick: () => { void this.runTemporaryAction(this.model.discardTemporaryRecording); } }));
         this.recordingActions.append(this.saveRecordingButton.root, this.discardRecordingButton.root);
         this.toolbarChildren.append(this.recordingActions);
 
@@ -116,7 +115,6 @@ export class VideoEditorView extends VanillaView<{ model: VideoEditor }> {
         this.vlcContainer.dataset.part = "video-vlc-container";
         this.vlcButton = this.child(new ButtonView({
             name: "video-open-vlc",
-            variant: "link",
             icon: "vlc",
             children: t("editors.openInVlc"),
             onClick: this.model.openInVlc,

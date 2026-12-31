@@ -114,9 +114,9 @@ export class TranscriptToolbarContributionView extends VanillaView<TranscriptToo
         const active = this.state.status !== "idle";
         return {
             name: active ? "transcript-stop" : "transcript-button",
-            size: "sm",
+            size: "small",
             icon: active ? "stop" : "transcript",
-            active,
+            tone: active ? "accent" : undefined,
             title: active ? t("transcript.stop") : t("transcript.button"),
             disabled: !active && !this.available,
             onClick: this.toggle,

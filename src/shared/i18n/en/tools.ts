@@ -208,17 +208,4 @@ export const toolsCatalog = {
     catalogPublishSelectSource: { message: "Select a catalog source." },
     catalogPublishRecordUnavailable: { message: "The catalog install record is unavailable." },
 
-    storybookDark: { message: "Dark" },
-    storybookDefault: { message: "Default" },
-    storybookLight: { message: "Light" },
-    storybookBackground: { message: "Background:" },
-    storybookToolbar: { message: "Storybook editor toolbar" },
-    storybookEmpty: { message: "(empty)" },
-    storybookNoEditableProps: { message: "No editable props" },
-    storybookResetProps: { message: "Reset Props" },
-    iconNone: { message: "None", note: "Storybook icon choice with no icon; ‘None’ is an option label." },
-    iconFolder: { message: "Folder", note: "Storybook icon choice showing a folder symbol." },
-    iconPlus: { message: "Plus", note: "Storybook icon choice showing a plus symbol." },
-    iconSave: { message: "Save", note: "Storybook icon choice showing a save symbol." },
-    iconSettings: { message: "Settings", note: "Storybook icon choice showing a settings symbol." },
 } satisfies Record<string, EnglishCatalogEntry>;

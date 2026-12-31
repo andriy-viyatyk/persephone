@@ -6,7 +6,6 @@ import { ButtonView } from "../../uikit/Button/ButtonView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "./CatalogSearchCardView.css";
@@ -61,11 +60,11 @@ export class CatalogSearchCardView extends VanillaView<CatalogSearchCardProps> {
         const footer = createPanelElement({ direction: "row", align: "center", justify: "between", gap: "sm", wrap: true });
         footer.dataset.part = "tile-actions";
         if (action.detail) footer.append(createTextElement(action.detail, { color: "light", size: "xs" }));
-        const button = this.child(new ButtonView({ name: `catalog-search-${kind}-${entry.id}`, variant: "link", background: "light", size: "sm", disabled: action.disabled, children: action.label, onClick: () => { void action.onClick(); } }));
+        const button = this.child(new ButtonView({ name: `catalog-search-${kind}-${entry.id}`, size: "small", disabled: action.disabled, children: action.label, onClick: () => { void action.onClick(); } }));
         this.actionButton = button;
         const buttons = createPanelElement({ direction: "row", align: "center", gap: "sm" });
         if (onRemove) {
-            const remove = this.child(new ButtonView({ name: `catalog-search-${kind}-${entry.id}-remove`, variant: "link", background: "light", size: "sm", children: t("common.remove"), onClick: () => { void onRemove(); } }));
+            const remove = this.child(new ButtonView({ name: `catalog-search-${kind}-${entry.id}-remove`, size: "small", children: t("common.remove"), onClick: () => { void onRemove(); } }));
             this.removeButton = remove;
             buttons.append(remove.root); remove.mount();
         }

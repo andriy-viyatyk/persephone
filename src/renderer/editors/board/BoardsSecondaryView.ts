@@ -33,7 +33,6 @@ import { BoardsTreeView } from "./BoardsTreeView";
 import { createBoardShortcut } from "../board/board-shortcut";
 import { ToolsTreeView } from "../tools/ToolsTreeView";
 import { isBoardRootBusy, subscribeBusyBoardRoots } from "../../api/boards/busy-boards";
-import "../../uikit/Button/Button.css";
 import "../../uikit/SegmentedControl/SegmentedControl.css";
 import { t } from "../../../shared/i18n/t";
 import { getPlatformFeature } from "../../../shared/platform-features";
@@ -197,7 +196,7 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
     private closeButtonProps(): IconButtonProps {
         return {
             name: "boards-close",
-            size: "sm",
+            size: "small",
             title: t("explorer.closePanel"),
             icon: "close",
             onClick: (event: Parameters<NonNullable<IconButtonProps["onClick"]>>[0]) => {
@@ -225,7 +224,7 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
     private splitButtonProps() {
         return {
             name: "boards-create",
-            size: "sm" as const,
+            size: "small" as const,
             icon: "plus" as const,
             onClick: () => { void this.createBoard(); },
             menuTitle: t("explorer.moreBoardOptions"),

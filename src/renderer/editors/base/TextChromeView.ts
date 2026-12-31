@@ -76,7 +76,7 @@ class CompareButtonView extends VanillaView<{ model: EditorModel }> {
 
         const buttonProps: IconButtonProps = {
             name: "text-compare-left",
-            size: "sm",
+            size: "small",
             title: t("editors.compareWithLeftPage"),
             icon: "compare",
             onClick: this.handleClick,
@@ -127,7 +127,7 @@ class RunButtonsView extends VanillaView<{ model: EditorModel; host: TextFileMod
         const hasSelection = selectHasSelection(this.model);
         const runButtonProps: IconButtonProps = {
             name: "text-run-script",
-            size: "sm",
+            size: "small",
             title: hasSelection
                 ? t("editors.runSelectedScriptShortcut", { shortcut: "F5" })
                 : t("editors.runScriptShortcut", { shortcut: "F5" }),
@@ -143,7 +143,7 @@ class RunButtonsView extends VanillaView<{ model: EditorModel; host: TextFileMod
         if (hasSelection && !this.runAllButton) {
             this.runAllButton = this.child(new IconButtonView({
                 name: "text-run-all-script",
-                size: "sm",
+                size: "small",
                 title: t("editors.runAllScript"),
                 icon: "run-all",
                 onClick: () => this.runScript(true),

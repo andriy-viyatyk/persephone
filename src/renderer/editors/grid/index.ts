@@ -3,7 +3,6 @@ import { TComponentState } from "../../core/state/state";
 import { defineEditorModule, type EditorModule } from "../base/editorRegistry";
 import { GridEditor, defaultGridEditorState } from "./GridEditor";
 import type { GridEditorId } from "./utils/grid-format";
-import "../../uikit/Button/Button.css";
 import { GridEditorView } from "./GridEditorView";
 
 function makeModule(id: GridEditorId): EditorModule {

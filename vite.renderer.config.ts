@@ -4,6 +4,7 @@ import electronRenderer from 'vite-plugin-electron-renderer';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { aliases as uiKit } from './ui-kit/vite.aliases';
 
 const INLINE_HASHES_TOKEN = "'inline-script-hashes'";
 
@@ -112,7 +113,8 @@ export default defineConfig({
   // registration). strictPort fails fast instead of hopping to 5174+, so the
   // URL stays deterministic.
   server: {
-    port: 5273,
+    // A second checkout, such as a git worktree, needs its own port.
+    port: Number(process.env.PERSEPHONE_DEV_PORT) || 5273,
     strictPort: true,
     watch: {
       // Cargo build output must not be watched. A `cargo build` running while the
@@ -154,9 +156,14 @@ export default defineConfig({
         '**/launcher/target/**',
         '**/release/**',
         '**/assets/boards/*/lib/**',
+        // Of the submodule only the source of the packages is imported.
+        '**/ui-kit/{apps,dev,docs,scripts,node_modules}/**',
+        '**/ui-kit/packages/*/{dist,docs,node_modules}/**',
       ],
     },
   },
+  // The packages of persephone-ui-kit by name, straight from their source in the submodule. tsconfig.json has the same names.
+  resolve: { alias: uiKit },
   optimizeDeps: {
     // Scope the dependency scanner to the real renderer entry.
     //

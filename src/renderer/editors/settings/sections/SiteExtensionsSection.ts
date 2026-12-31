@@ -10,7 +10,6 @@ import { ui } from "../../../api/ui";
 import { ButtonView } from "../../../uikit/Button/ButtonView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { createSectionRoot, panel, settingsPath, text } from "./settings-native";
-import "../../../uikit/Button/Button.css";
 
 /**
  * Settings summary for site extensions: the extensions folder, installed and trusted
@@ -30,15 +29,15 @@ export class SiteExtensionsSectionView extends VanillaView<Record<string, never>
         const root = createSectionRoot("settings-section");
         super(props, root);
         this.browseButton = this.child(new ButtonView({
-            name: "site-extensions-folder-browse", variant: "link", size: "sm", background: "light",
+            name: "site-extensions-folder-browse", size: "small",
             children: t("settings.siteExtensionsFolderBrowse"), onClick: () => void this.browse(),
         }));
         this.resetButton = this.child(new ButtonView({
-            name: "site-extensions-folder-reset", variant: "link", size: "sm", background: "light",
+            name: "site-extensions-folder-reset", size: "small",
             children: t("settings.siteExtensionsUseDefault"), onClick: () => settings.set("site-extensions.path", ""),
         }));
         this.openButton = this.child(new ButtonView({
-            name: "site-extensions-open", variant: "ghost", size: "sm", background: "light",
+            name: "site-extensions-open", variant: "quiet", size: "small",
             children: t("settings.siteExtensionsOpenList"),
             onClick: () => void pages.standalonePages.show("tools-hub-page", { tab: "site-extensions" }).then((): undefined => undefined),
         }));

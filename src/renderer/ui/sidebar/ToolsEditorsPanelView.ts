@@ -33,7 +33,7 @@ export class ToolsEditorsPanelView extends VanillaView<ToolsEditorsPanelProps> {
 
     public constructor(props: ToolsEditorsPanelProps) {
         super(props);
-        this.openButton = new IconButtonView({ name: "tools-editors-open-in-tab", size: "sm", icon: "new-window", title: t("shell.openInNewTab2"), onClick: () => this.openInNewTab() });
+        this.openButton = new IconButtonView({ name: "tools-editors-open-in-tab", size: "small", icon: "new-window", title: t("shell.openInNewTab2"), onClick: () => this.openInNewTab() });
         this.tabs = new SegmentedControlView(this.tabsProps);
         this.previousOnClose = props.onClose;
     }

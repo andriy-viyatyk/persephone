@@ -2,7 +2,7 @@
     .split-button-root {
         display: inline-flex;
         align-items: center;
-        border-radius: var(--radius-sm, 3px);
+        border-radius: var(--pk-radius-control);
         flex-shrink: 0;
     }
 
@@ -29,11 +29,11 @@
         padding: 0;
     }
 
-    .split-button-root .split-caret-slot [data-type="icon-button"][data-name="split-caret"][data-size="sm"] {
+    .split-button-root .split-caret-slot [data-type="icon-button"][data-name="split-caret"][data-size="small"] {
         width: 14px;
     }
 
-    .split-button-root .split-caret-slot [data-type="icon-button"][data-name="split-caret"][data-size="md"] {
+    .split-button-root .split-caret-slot [data-type="icon-button"][data-name="split-caret"]:not([data-size]) {
         width: 16px;
     }
 

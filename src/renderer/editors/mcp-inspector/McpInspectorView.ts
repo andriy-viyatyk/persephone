@@ -97,7 +97,7 @@ export class McpInspectorEditorView extends VanillaView<{ model: McpInspectorEdi
         this.connectionBar.append(inputsHost);
         this.inputsSwap = new SubtreeSwap(inputsHost);
         this.own(() => this.inputsSwap?.dispose());
-        this.connectButton = this.child(new ButtonView({ name: "mcp-connect", variant: "default", size: "sm", onClick: this.toggleConnection }));
+        this.connectButton = this.child(new ButtonView({ name: "mcp-connect", size: "small", onClick: this.toggleConnection }));
         this.connectionBar.append(this.connectButton.root);
         this.connectButton.mount();
 
@@ -160,7 +160,7 @@ export class McpInspectorEditorView extends VanillaView<{ model: McpInspectorEdi
         if (this.inputsView && !createdInput) this.inputsView.update({ model: this.model, state });
         createdInput?.mount();
         this.connectButton?.update({
-            name: "mcp-connect", variant: "default", size: "sm", onClick: this.toggleConnection,
+            name: "mcp-connect", size: "small", onClick: this.toggleConnection,
             disabled: connecting,
             children: connecting ? t("tools.mcpConnecting") : connected ? t("tools.mcpDisconnect") : t("tools.mcpConnect"),
         });

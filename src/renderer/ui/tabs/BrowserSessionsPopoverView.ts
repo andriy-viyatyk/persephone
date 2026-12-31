@@ -50,7 +50,7 @@ class BrowserSessionRowView extends VanillaView<SessionRowProps> {
         this.toggleButton = new ButtonView(this.toggleProps(props.session));
         this.closeButton = new ButtonView({
             name: "tab-session-close",
-            size: "sm",
+            size: "small",
             children: t("shell.sessionClose"),
             onClick: () => this.run(() => browserSessions.user.close(this.props.session.id)),
         });
@@ -106,7 +106,7 @@ class BrowserSessionRowView extends VanillaView<SessionRowProps> {
     private toggleProps(session: BrowserSessionState): ButtonViewProps {
         return {
             name: "tab-session-toggle",
-            size: "sm",
+            size: "small",
             disabled: hideBlocked(session),
             children: session.visible ? t("shell.sessionHide") : t("shell.sessionShow"),
             onClick: () => {

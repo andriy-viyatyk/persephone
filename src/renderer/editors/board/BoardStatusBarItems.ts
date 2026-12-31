@@ -94,8 +94,8 @@ export class BoardStatusBarItems extends VanillaView<BoardStatusBarItemsProps> {
         } else {
             button = new ButtonView({
                 name: `board-status-bar-item-${item.id}`,
-                size: "sm",
-                variant: "ghost",
+                size: "small",
+                variant: "quiet",
                 title: item.title ?? item.text,
                 disabled: item.disabled,
                 children: item.text,
@@ -108,8 +108,8 @@ export class BoardStatusBarItems extends VanillaView<BoardStatusBarItemsProps> {
                 if (!root.isConnected || !resolved) return;
                 button?.update({
                     name: `board-status-bar-item-${item.id}`,
-                    size: "sm",
-                    variant: "ghost",
+                    size: "small",
+                    variant: "quiet",
                     title: item.title ?? item.text,
                     disabled: item.disabled,
                     icon: resolved,

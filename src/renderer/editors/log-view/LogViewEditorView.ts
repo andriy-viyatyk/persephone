@@ -108,7 +108,7 @@ class LogToolbarBitsView extends VanillaView<{ model: LogViewEditor }> {
     private clearButtonProps(): IconButtonViewProps {
         return {
             name: "log-clear",
-            size: "sm",
+            size: "small",
             icon: createClearIconElement(),
             title: t("logView.clearLog"),
             onClick: async () => {
@@ -121,7 +121,7 @@ class LogToolbarBitsView extends VanillaView<{ model: LogViewEditor }> {
     private timestampButtonProps(showTimestamps = this.model.state.get().showTimestamps): IconButtonViewProps {
         return {
             name: "log-toggle-timestamps",
-            size: "sm",
+            size: "small",
             icon: createTimestampIconElement(showTimestamps),
             title: showTimestamps ? "Hide timestamps" : "Show timestamps",
             onClick: this.model.toggleTimestamps,

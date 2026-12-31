@@ -3,7 +3,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { t } from "../../../shared/i18n/t";
 import { RestoreFailedEditor } from "./RestoreFailedEditor";
-import "../../uikit/Button/Button.css";
 import "./restore-failed.css";
 
 export class RestoreFailedView extends VanillaView<{ model: EditorModel }> {

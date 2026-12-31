@@ -26,8 +26,6 @@ import "./BrowserView.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "../../uikit/Input/Input.css";
-import "../../uikit/IconButton/IconButton.css";
-import "../../uikit/Button/Button.css";
 import "../../uikit/Slider/Slider.css";
 import "../../uikit/Switch/Switch.css";
 import "../../uikit/Popover/Popover.css";

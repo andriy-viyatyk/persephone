@@ -34,7 +34,7 @@ export class BrowserZoomContentView extends VanillaView<BrowserZoomContentProps>
         buttons.dataset.part = "presets";
         buttons.style.height = `${PAGE_ZOOM_SLIDER_HEIGHT}px`;
         this.presets = PAGE_ZOOM_PRESETS.map((value) => {
-            const button = this.child(new ButtonView({ name: `zoom-preset-${value}`, size: "sm", variant: "ghost", children: `${value}%`, title: t("browser.pageZoomPreset", { percent: value }), "aria-label": t("browser.pageZoomPreset", { percent: value }), onClick: () => this.props.onChange(value) }));
+            const button = this.child(new ButtonView({ name: `zoom-preset-${value}`, size: "small", variant: "quiet", children: `${value}%`, title: t("browser.pageZoomPreset", { percent: value }), "aria-label": t("browser.pageZoomPreset", { percent: value }), onClick: () => this.props.onChange(value) }));
             button.root.style.top = `${pageZoomOffset(value)}px`;
             buttons.append(button.root);
             return button;

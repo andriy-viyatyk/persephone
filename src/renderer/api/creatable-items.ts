@@ -180,14 +180,6 @@ const staticItems: CreatableItem[] = [
         category: "tool",
     },
     {
-        id: "storybook",
-        labelKey: "editors.storybook",
-        label: englishMessage("editors.storybook"),
-        createIcon: () => createIconElement("storybook"),
-        create: () => { pages.standalonePages.show("storybook-page").then((): undefined => undefined); },
-        category: "tool",
-    },
-    {
         id: EditorId.videoView,
         labelKey: "editors.videoPlayer",
         label: englishMessage("editors.videoPlayer"),

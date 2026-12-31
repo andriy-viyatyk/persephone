@@ -19,7 +19,6 @@ import { englishMessage, t, untranslated } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "../../uikit/Tag/Tag.css";
-import "../../uikit/IconButton/IconButton.css";
 import "../../uikit/SegmentedControl/SegmentedControl.css";
 import "../../uikit/Spacer/Spacer.css";
 
@@ -92,8 +91,8 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
         const toolbarSpacer = this.child(new SpacerView({}));
         this.sortButton = this.child(new IconButtonView({
             name: "git-branches-sort-alpha",
-            size: "sm",
-            active: this.alphabetical,
+            size: "small",
+            pressed: this.alphabetical,
             title: t("git.sortAlphabeticallyOff"),
             icon: "sort-alpha",
             onClick: (event) => {
@@ -112,7 +111,7 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
         });
         this.refreshButton = this.child(new IconButtonView({
             name: "git-panel-refresh",
-            size: "sm",
+            size: "small",
             title: t("git.refresh"),
             icon: "refresh",
             onClick: (event) => {
@@ -122,7 +121,7 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
         }));
         this.closeButton = this.child(new IconButtonView({
             name: "git-panel-close",
-            size: "sm",
+            size: "small",
             title: t("git.closeGitTree"),
             icon: "close",
             onClick: (event) => {
@@ -249,8 +248,8 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
         if (this.sortButton) {
             this.sortButton.update({
                 name: "git-branches-sort-alpha",
-                size: "sm",
-                active: this.alphabetical,
+                size: "small",
+                pressed: this.alphabetical,
                 title: this.alphabetical
                     ? t("git.sortAlphabeticallyOn")
                     : t("git.sortAlphabeticallyOff"),
