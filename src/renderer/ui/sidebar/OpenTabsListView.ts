@@ -7,8 +7,8 @@ import type { PageModel } from "../../api/pages/PageModel";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import { createFileTypeIconElement } from "../../components/icons/icon-elements";
 import { List, type ListItem } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { nameElement } from "../../view/name-element";
+import { VanillaView } from "../../view/vanilla-view";
 import { displayPageTitle } from "../../editors/tab-title-registry";
 import { boardIdentity } from "../../editors/board/board-identity";
 

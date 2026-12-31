@@ -12,9 +12,9 @@ import {
 import { ProviderItemController } from "./provider-item-controller";
 import { handleTreeClipboardKeyDown } from "./tree-keyboard-actions";
 import { DragEnterCounter } from "./drag-enter-counter";
-import type { IMountableView } from "../../uikit/shared/vanilla-view";
+import type { IMountableView } from "../../view/vanilla-view";
 import { sameHref, sameHrefs } from "./href-utils";
-import type { GridModelCapability } from "../../uikit/shared/pooled-row-host";
+import type { GridModelCapability } from "../../view/pooled-row-host";
 import { t } from "../../../shared/i18n/t";
 import { joinTreeChild } from "./tree-path";
 import { parentRowFor } from "../../content/tree-providers/parent-row";

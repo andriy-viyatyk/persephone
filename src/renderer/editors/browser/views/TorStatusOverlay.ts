@@ -1,9 +1,9 @@
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { createTextElement } from "../../../uikit/Text/text-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
-import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
-import { ButtonView } from "../../../uikit/Button/ButtonView";
-import { SpinnerView } from "../../../uikit/Spinner/SpinnerView";
+import { createPanelElement } from "../../../controls/panel-style";
+import { createTextElement } from "../../../controls/text-style";
+import { VanillaView } from "../../../view/vanilla-view";
+import { IconButtonView } from "../../../controls/IconButtonView";
+import { ButtonView } from "../../../controls/ButtonView";
+import { SpinnerView } from "../../../controls/SpinnerView";
 import { ColorizedCodeView } from "../../shared/ColorizedCodeView";
 import { TorIcon } from "../../../theme/language-icons";
 import { TOR_BROWSER_COLOR } from "../../../theme/palette-colors";

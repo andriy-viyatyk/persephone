@@ -3,8 +3,8 @@ import {
     createSideBarPanelHeader,
     type SideBarPanelHeaderHandle,
 } from "../../base/secondary-views/SideBarPanelHeaderView";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../../controls/panel-style";
+import { VanillaView } from "../../../view/vanilla-view";
 import { LinkEditor } from "../LinkEditor";
 import { LinkFilterNavigationPanelView } from "../LinkFilterNavigationPanelView";
 import { linkHostnamesNavigationStrategy } from "./LinkHostnamesNavigationPanel";

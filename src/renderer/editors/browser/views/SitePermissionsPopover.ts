@@ -1,10 +1,10 @@
 import { t } from "../../../../shared/i18n/t";
 import type { BrowserSitePermissionEntry, BrowserSitePermissionKey, BrowserSitePermissions } from "../../../../ipc/browser-ipc";
-import { createTextElement } from "../../../uikit/Text/text-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
-import { ButtonView } from "../../../uikit/Button/ButtonView";
-import { SwitchView } from "../../../uikit/Switch/SwitchView";
-import { TagView } from "../../../uikit/Tag/TagView";
+import { createTextElement } from "../../../controls/text-style";
+import { VanillaView } from "../../../view/vanilla-view";
+import { ButtonView } from "../../../controls/ButtonView";
+import { SwitchView } from "../../../controls/SwitchView";
+import { TagView } from "../../../controls/TagView";
 import { setTooltip } from "@persephone-ui/core";
 import { BROWSER_PERMISSION_LABELS } from "../browser-permission-labels";
 

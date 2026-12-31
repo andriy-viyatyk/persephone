@@ -1,7 +1,7 @@
 import { List, type ListItem } from "@persephone-ui/core";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { addListMenu } from "../../uikit/shared/list-rows";
-import { nameElement } from "../../uikit/shared/name-element";
+import { VanillaView } from "../../view/vanilla-view";
+import { addListMenu } from "../../controls/list-rows";
+import { nameElement } from "../../view/name-element";
 import { t } from "../../../shared/i18n/t";
 import { focusAfterPaint } from "../../core/utils/scheduling";
 import { createFileRowIconElement, subscribeFileIconElements } from "../icons/icon-elements";

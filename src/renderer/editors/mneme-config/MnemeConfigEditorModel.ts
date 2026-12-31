@@ -11,7 +11,7 @@ import { ui } from "../../api/ui";
 import { fs } from "../../api/fs";
 import { settings } from "../../api/settings/settings";
 import { fpJoin, fpBasename } from "../../core/utils/file-path";
-import { showProgress } from "../../uikit/Progress/progressModel";
+import { showProgress } from "../../controls/progressModel";
 import { mnemeStatusModel } from "../../api/mneme/mneme-status";
 import { mnemeConnection } from "../../api/mneme/mneme-connection";
 import { mnemeClient } from "../../api/mneme/mneme-client";

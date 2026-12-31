@@ -1,7 +1,7 @@
 import { guard } from "../../core/utils/guard";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
+import { IconButtonView } from "../../controls/IconButtonView";
+import { VanillaView } from "../../view/vanilla-view";
 import { FileSearchView } from "../../components/file-search/FileSearchView";
 import type { SecondaryViewProps } from "../base/secondary-views/secondary-view-registry";
 import {

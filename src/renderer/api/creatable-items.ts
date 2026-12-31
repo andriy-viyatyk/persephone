@@ -14,7 +14,7 @@ import {
 } from "../theme/language-icons";
 import { DEFAULT_BROWSER_COLOR, MEMORY_ICON_COLOR } from "../theme/palette-colors";
 import { createFolderIconElement } from "../components/icons/icon-elements";
-import { createIconElement } from "../uikit/shared/slots";
+import { createIconElement } from "../view/slots";
 import { englishMessage, t } from "../../shared/i18n/t";
 import { isFeatureRequirementMet, type PlatformFeatureId } from "../../shared/platform-features";
 import type { MessageKey } from "../../shared/i18n/en";

@@ -1,8 +1,8 @@
 import color from "../../../theme/color";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../../controls/panel-style";
+import { VanillaView } from "../../../view/vanilla-view";
 import { Splitter } from "@persephone-ui/core";
-import { nameElement } from "../../../uikit/shared/name-element";
+import { nameElement } from "../../../view/name-element";
 import { LinkActionView, LinkBreadcrumbView, LinkFooterView } from "../../link-editor/LinkToolbarViews";
 import { LinkBodyView } from "../../link-editor/LinkBody";
 import { BrowserBookmarks } from "../BrowserBookmarks";

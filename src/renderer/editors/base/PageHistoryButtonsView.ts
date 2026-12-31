@@ -1,8 +1,8 @@
 import type { IPageHost } from "../../api/pages/IPageHost";
 import { pageHistoryControls } from "../../api/internal/PageHistoryControls";
 import { t } from "../../../shared/i18n/t";
-import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { IconButtonView, type IconButtonProps } from "../../controls/IconButtonView";
+import { VanillaView } from "../../view/vanilla-view";
 import type { EditorModelInstance as EditorModel } from "./EditorModel";
 import "./PageHistoryButtons.css";
 

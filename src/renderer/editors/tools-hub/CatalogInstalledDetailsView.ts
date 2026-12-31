@@ -3,10 +3,10 @@ import { ui } from "../../api/ui";
 import type { OnDemandCatalogKind } from "../../../shared/catalog/catalog-result";
 import { t } from "../../../shared/i18n/t";
 import { catalogKindUi } from "../../api/catalog/catalog-kind-ui";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { ButtonView } from "../../controls/ButtonView";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 
 export interface CatalogInstalledDetailsProps {
     kind: OnDemandCatalogKind;

@@ -6,15 +6,15 @@ import {
 import { GitTreeEditorModel } from "./GitTreeEditorModel";
 import { GitChangesView } from "./GitChangesView";
 import { GitRefsView } from "./GitRefsView";
-import { createPanelElement, createSpacerElement } from "../../uikit/Panel/panel-style";
-import { TagView } from "../../uikit/Tag/TagView";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
+import { createPanelElement, createSpacerElement } from "../../controls/panel-style";
+import { TagView } from "../../controls/TagView";
+import { IconButtonView } from "../../controls/IconButtonView";
 import { SegmentedControl } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { nameElement } from "../../view/name-element";
+import { SubtreeSwap } from "../../view/subtree-swap";
+import { VanillaView } from "../../view/vanilla-view";
 import { englishMessage, t, untranslated } from "../../../shared/i18n/t";
-import "../../uikit/Text/Text.css";
+import "../../controls/Text.css";
 
 type GitPanelTab = "changes" | "branches" | "tags";
 

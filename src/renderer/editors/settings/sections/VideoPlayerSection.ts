@@ -6,7 +6,7 @@ import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
 import { createExecutablePathField } from "../fields/ExecutablePathField";
 import { PortField } from "../fields/PortField";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../../view/vanilla-view";
 import { createSectionRoot, panel, settingsFieldLabel } from "./settings-native";
 
 export class VideoPlayerSectionView extends VanillaView<Record<string, never>> {

@@ -7,7 +7,7 @@ workflow for all coding agents working in this repository.
 Do **not** read the root `CLAUDE.md` — it contains only Claude-Code-specific rules layered
 on top of the same shared document, and none of them apply to Codex. (Editor-scoped
 `CLAUDE.md` files that the shared guidelines link to, such as
-`src/renderer/uikit/CLAUDE.md`, remain authoritative references and should be read when
+`src/renderer/controls/CLAUDE.md`, remain authoritative references and should be read when
 working in those areas.)
 
 ## Codex compatibility

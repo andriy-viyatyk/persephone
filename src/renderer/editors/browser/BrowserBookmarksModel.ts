@@ -12,7 +12,7 @@ import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 import { isWebImageUrl } from "../../../shared/browser-navigation-policy";
 import { isPrivateBrowserSession } from "./agent-access";
-import { createIconElement } from "../../uikit/shared/slots";
+import { createIconElement } from "../../view/slots";
 import { resolveBrowserProfile } from "./browser-profile";
 import { DEFAULT_URL } from "./browser-state";
 import { editorRaiser } from "../../api/dialogs/agent-visibility";

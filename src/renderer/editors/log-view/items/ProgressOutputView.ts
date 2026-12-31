@@ -1,7 +1,7 @@
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { createTextElement } from "../../../uikit/Text/text-style";
-import { ProgressBarView, type ProgressBarProps } from "../../../uikit/ProgressBar/ProgressBarView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../../controls/panel-style";
+import { createTextElement } from "../../../controls/text-style";
+import { ProgressBarView, type ProgressBarProps } from "../../../controls/ProgressBarView";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { ProgressOutputEntry } from "../logTypes";
 import { StyledTextView } from "../StyledTextView";
 

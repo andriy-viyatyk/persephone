@@ -1,6 +1,6 @@
-import { createContentsElement } from "../../uikit/shared/create-contents-element";
-import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
-import { MenuView } from "../../uikit/Menu/MenuView";
+import { createContentsElement } from "../../view/create-contents-element";
+import { IconButtonView, type IconButtonProps } from "../../controls/IconButtonView";
+import { MenuView } from "../../controls/MenuView";
 import type { MenuItem } from "../../core/events/context-menu";
 import { DrawIcon } from "../../theme/language-icons";
 import { createIconComponentElement } from "../../theme/icons";
@@ -10,7 +10,7 @@ import { notifyEditCapabilityFailure } from "../../api/capability-feedback";
 import { ui } from "../../api/ui";
 import { errMessage } from "../../../shared/utils";
 import { guard } from "../../core/utils/guard";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import type { ImageActionSource, ImageActions } from "./image-actions";
 import { editorRaiser } from "../../api/dialogs/agent-visibility";
 

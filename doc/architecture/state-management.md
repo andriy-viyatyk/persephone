@@ -275,7 +275,7 @@ become stale during a synchronous state update. `TComponentModel` has no `memo()
 See [Model-View Pattern](/doc/standards/model-view-pattern.md) for full documentation.
 
 For dependency-gated prop work, keep a fixed-length dependency signature in the model and compare
-it explicitly (the shared `depsChanged` helper and `uikit/shared/deps-gate.ts` use
+it explicitly (the shared `depsChanged` helper and `view/deps-gate.ts` use
 `Object.is` slot comparison). Model subscriptions belong in `init()` and are released through
 `own()`; DOM reads and layout work belong in the `VanillaView` mount/update hooks.
 

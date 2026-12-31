@@ -1,5 +1,5 @@
 import { pages } from "../../api/pages";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import { PageTabsView } from "../tabs/PageTabsView";
 import { PagesView } from "./PagesView";
 import "./SessionWindow.css";

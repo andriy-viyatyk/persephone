@@ -1,5 +1,5 @@
 @layer app {
-    /* Adopts the popover shell as its root, so it declares its whole layout (see uikit/CLAUDE.md). */
+    /* Adopts the popover shell as its root, so it declares its whole layout (see controls/CLAUDE.md). */
     [data-name="editor-categories-popover"] > .popover-content {
         position: relative;
         display: flex;

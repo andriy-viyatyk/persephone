@@ -1,6 +1,6 @@
 // Keep this first so the shared cascade layer order is established before any component stylesheet.
 import "./renderer/theme/style-layers.css";
-import "./renderer/uikit/kit.css";
+import "./renderer/controls/kit.css";
 import "./renderer/i18n/startup";
 import { loadMonacoNls } from "./renderer/i18n/monaco-nls";
 import "./renderer/theme/root.css";

@@ -13,13 +13,13 @@ import type {
     TreeProviderViewModel,
     TreeProviderViewSavedState,
 } from "../../components/tree-provider/TreeProviderViewModel";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import type { IconButtonProps } from "../../uikit/IconButton/IconButtonView";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
+import { IconButtonView } from "../../controls/IconButtonView";
+import type { IconButtonProps } from "../../controls/IconButtonView";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import type { Cleanup } from "../../../shared/disposable-store";
-import { createIconElement } from "../../uikit/shared/slots";
+import { createIconElement } from "../../view/slots";
 import { fpBasename, fpDirname } from "../../core/utils/file-path";
 import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import { treeParentPath, treeItemListPath, treePathBasename, sameTreePath } from "../../components/tree-provider/tree-provider-path";

@@ -1,9 +1,9 @@
 import { t } from "../../../shared/i18n/t";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { addListMenu } from "../../uikit/shared/list-rows";
-import { nameElement } from "../../uikit/shared/name-element";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { ButtonView } from "../../controls/ButtonView";
+import { createPanelElement } from "../../controls/panel-style";
+import { addListMenu } from "../../controls/list-rows";
+import { nameElement } from "../../view/name-element";
+import { VanillaView } from "../../view/vanilla-view";
 import type { ToolsHubStatus, ToolsHubStatusScope } from "./tools-hub-status";
 import type { RepositoriesModel } from "./RepositoriesModel";
 import { RepositoryList, repositoryMenu } from "./RepositoryList";

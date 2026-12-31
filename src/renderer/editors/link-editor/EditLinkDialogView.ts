@@ -1,17 +1,17 @@
-import { DialogFrameView } from "../../uikit/Dialog/DialogFrameView";
-import { InputView, type InputProps } from "../../uikit/Input/InputView";
+import { DialogFrameView } from "../../controls/DialogFrameView";
+import { InputView, type InputProps } from "../../controls/InputView";
 import {
     applyPanelAttributes,
     createPanelElement,
     resolvePanelAttributes,
-} from "../../uikit/Panel/panel-style";
-import { PathInput, TagsInput } from "../../uikit/kit-advanced";
+} from "../../controls/panel-style";
+import { PathInput, TagsInput } from "../../controls/kit-advanced";
 import { Select, Textarea } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { KeyedList } from "../../uikit/shared/keyed-list";
-import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
-import { VanillaView, type IOwnedView } from "../../uikit/shared/vanilla-view";
+import { nameElement } from "../../view/name-element";
+import { createTextElement } from "../../controls/text-style";
+import { KeyedList } from "../../view/keyed-list";
+import { SubtreeSwap } from "../../view/subtree-swap";
+import { VanillaView, type IOwnedView } from "../../view/vanilla-view";
 import type { ImageRoute } from "./routed-src";
 import { resolveRoutedSrc } from "./routed-src";
 import { t } from "../../../shared/i18n/t";

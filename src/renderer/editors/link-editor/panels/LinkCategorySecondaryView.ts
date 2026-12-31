@@ -3,9 +3,9 @@ import {
     createSideBarPanelHeader,
     type SideBarPanelHeaderHandle,
 } from "../../base/secondary-views/SideBarPanelHeaderView";
-import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { IconButtonView } from "../../../controls/IconButtonView";
+import { createPanelElement } from "../../../controls/panel-style";
+import { VanillaView } from "../../../view/vanilla-view";
 import { LinkEditor } from "../LinkEditor";
 import { LinkCategoryPanelView } from "./LinkCategoryPanel";
 import { t } from "../../../../shared/i18n/t";

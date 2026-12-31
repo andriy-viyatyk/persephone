@@ -1,8 +1,8 @@
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { createIconElement } from "../../uikit/shared/slots";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { ButtonView } from "../../controls/ButtonView";
+import { createIconElement } from "../../view/slots";
+import { VanillaView } from "../../view/vanilla-view";
 import { t } from "../../../shared/i18n/t";
 
 interface UntrustedBoardViewProps {

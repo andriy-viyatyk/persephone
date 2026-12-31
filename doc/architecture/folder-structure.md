@@ -171,7 +171,7 @@ import { pages } from "../../api/pages";
 import { app } from "../../api/app";
 
 // Specific component imports — UIKit primitives
-import { ButtonView } from "../../uikit/Button/ButtonView";
+import { ButtonView } from "../../controls/ButtonView";
 
 // Type-only imports for code splitting (erased at compile time)
 import type { BrowserEditor } from "../../editors/browser/BrowserEditor";

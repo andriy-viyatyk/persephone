@@ -1,6 +1,6 @@
 /*
  * The cells are strings from `render` hooks. The grid writes `data-column-key` on each of its cells. The layer `app` wins over
- * its stylesheet, which is in the layer `uikit`.
+ * its stylesheet, which is in the layer `controls`.
  */
 @layer app {
     [data-type="git-tree"] {
@@ -99,7 +99,7 @@
         color: var(--color-text-default);
     }
 
-    /* Active = the accent pair the UIKit primary Button uses, so the chosen side reads clearly. */
+    /* Active = the accent pair the primary button uses, so the chosen side reads clearly. */
     .pk-grid .pk-grid-data-cell .git-side-toggle[data-active] {
         background: var(--color-bg-selection);
         color: var(--color-text-selection);

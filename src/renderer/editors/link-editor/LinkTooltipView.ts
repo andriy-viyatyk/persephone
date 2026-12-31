@@ -1,6 +1,6 @@
 import color from "../../theme/color";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createIconElement } from "../../uikit/shared/slots";
+import { createPanelElement } from "../../controls/panel-style";
+import { createIconElement } from "../../view/slots";
 import { itemLocationText } from "../../components/icons/icon-elements";
 import { spacing } from "../../theme/tokens";
 import { toClipboard } from "../../api/clipboard";

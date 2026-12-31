@@ -3,11 +3,11 @@ import type { ITreeProviderItem } from "../../api/types/io.tree";
 import { createLinkData } from "../../../shared/link-data";
 import { TreeProviderView } from "../../components/tree-provider/TreeProviderView";
 import type { TreeProviderViewSavedState } from "../../components/tree-provider/TreeProviderViewModel";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { TagView } from "../../uikit/Tag/TagView";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { IconButtonView } from "../../controls/IconButtonView";
+import { createPanelElement } from "../../controls/panel-style";
+import { TagView } from "../../controls/TagView";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import {
     createSideBarPanelHeader,
     type SideBarPanelHeaderHandle,

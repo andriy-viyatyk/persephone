@@ -1,10 +1,10 @@
-import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
-import { InputView } from "../../uikit/Input/InputView";
+import { DialogFrameView, type DialogFrameButton } from "../../controls/DialogFrameView";
+import { InputView } from "../../controls/InputView";
 import { Textarea } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { nameElement } from "../../view/name-element";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import {
     branchMissing,

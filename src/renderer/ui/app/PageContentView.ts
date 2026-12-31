@@ -7,7 +7,7 @@ import { pageLoadState, retryPageLoad, subscribePageLoadState } from "../../api/
 import { SecondaryViewsView } from "../../editors/base/secondary-views/SecondaryViewsView";
 import { afterDispatch } from "../../core/state/dispatch";
 import { guard } from "../../core/utils/guard";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import { createOrnamentElement } from "../../theme/Ornament";
 import { RenderEditorView } from "./RenderEditorView";
 import { PageLoadingShellView } from "../../components/pipe-status/PageLoadingShellView";

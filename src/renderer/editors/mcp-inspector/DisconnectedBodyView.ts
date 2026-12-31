@@ -1,10 +1,10 @@
 import { t } from "../../../shared/i18n/t";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { TagView } from "../../uikit/Tag/TagView";
-import { KeyedList } from "../../uikit/shared/keyed-list";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { IconButtonView } from "../../controls/IconButtonView";
+import { TagView } from "../../controls/TagView";
+import { KeyedList } from "../../view/keyed-list";
+import { VanillaView } from "../../view/vanilla-view";
 import type { SavedMcpConnection } from "./McpConnectionStore";
 import type { McpInspectorEditorModel, McpInspectorEditorState } from "./McpInspectorEditorModel";
 

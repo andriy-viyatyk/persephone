@@ -2,7 +2,7 @@ import { editorRegistry } from "../../editors/base";
 import type { EditorModelInstance as EditorModel } from "../../editors/base/EditorModel";
 import type { EditorViewModule } from "../../editors/types";
 import { guard } from "../../core/utils/guard";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import { AsyncEditorView } from "./AsyncEditorView";
 
 export interface RenderEditorViewProps { model: EditorModel; }

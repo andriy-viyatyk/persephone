@@ -1,6 +1,6 @@
-import { InputView } from "../../../uikit/Input/InputView";
-import type { InputProps } from "../../../uikit/Input/InputView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { InputView } from "../../../controls/InputView";
+import type { InputProps } from "../../../controls/InputView";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { SettingsStore } from "./settings-store";
 
 export interface NumberFieldProps {

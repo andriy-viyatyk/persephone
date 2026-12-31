@@ -1,15 +1,15 @@
-import { createContentsElement } from "../../uikit/shared/create-contents-element";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createContentsElement } from "../../view/create-contents-element";
+import { createPanelElement } from "../../controls/panel-style";
 import { t } from "../../../shared/i18n/t";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { ButtonView } from "../../uikit/Button/ButtonView";
+import { createTextElement } from "../../controls/text-style";
+import { ButtonView } from "../../controls/ButtonView";
 import { Splitter, List } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
+import { nameElement } from "../../view/name-element";
 import { createListPanel, createListSplitter, createPanelHeader } from "./mcp-panels";
 
-import { TagView } from "../../uikit/Tag/TagView";
-import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { TagView } from "../../controls/TagView";
+import { SubtreeSwap } from "../../view/subtree-swap";
+import { VanillaView } from "../../view/vanilla-view";
 import { ToolArgFormView } from "./ToolArgForm";
 import { ToolResultView } from "./ToolResultView";
 import type { McpInspectorEditorModel } from "./McpInspectorEditorModel";

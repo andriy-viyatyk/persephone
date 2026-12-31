@@ -1,4 +1,4 @@
-import { alertsBarModel } from "../../../uikit/Notification/AlertsBar";
+import { alertsBarModel } from "../../../controls/AlertsBar";
 import type { IAlert, IAlerts, NotificationType } from "../../../api/types/ui";
 import {
     choiceRule,

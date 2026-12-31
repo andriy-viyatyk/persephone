@@ -1,9 +1,9 @@
-import { createContentsElement } from "../../uikit/shared/create-contents-element";
+import { createContentsElement } from "../../view/create-contents-element";
 import { FileDiffEditor } from "./FileDiffEditor";
 import { FileDiffBodyView } from "./FileDiffBodyView";
 import { FileDiffToolbarView } from "./FileDiffToolbarView";
 import { TextEditorPageView } from "../base/TextEditorPageView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 
 
 export class FileDiffEditorView extends VanillaView<{ model: FileDiffEditor }> {

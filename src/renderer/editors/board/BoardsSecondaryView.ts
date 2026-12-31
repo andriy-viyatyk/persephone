@@ -13,17 +13,17 @@ import { BoardRoot } from "../../../shared/board/board-root";
 import { toClipboard } from "../../api/clipboard";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
 import type { MenuItem } from "../../core/events/context-menu";
-import type { IconButtonProps } from "../../uikit/IconButton/IconButtonView";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { SplitButtonView } from "../../uikit/SplitButton/SplitButtonView";
-import { ButtonView } from "../../uikit/Button/ButtonView";
+import type { IconButtonProps } from "../../controls/IconButtonView";
+import { IconButtonView } from "../../controls/IconButtonView";
+import { SplitButtonView } from "../../controls/SplitButtonView";
+import { ButtonView } from "../../controls/ButtonView";
 import { SegmentedControl } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { DotView } from "../../uikit/Dot/DotView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { createIconElement } from "../../uikit/shared/slots";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
+import { nameElement } from "../../view/name-element";
+import { DotView } from "../../controls/DotView";
+import { VanillaView } from "../../view/vanilla-view";
+import { createIconElement } from "../../view/slots";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
 import {
     createSideBarPanelHeader,
     type SideBarPanelHeaderHandle,

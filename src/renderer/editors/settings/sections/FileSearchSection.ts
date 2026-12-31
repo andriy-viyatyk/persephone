@@ -1,7 +1,7 @@
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
 import { TextListField } from "../fields/TextListField";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../../view/vanilla-view";
 import { t } from "../../../../shared/i18n/t";
 import { createSectionRoot, helpIcon, panel, settingsFieldLabel } from "./settings-native";
 

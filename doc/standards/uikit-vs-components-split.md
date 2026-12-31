@@ -9,7 +9,7 @@
 - Canonical home for **all new reusable UI primitives**.
 - No imports from `src/renderer/api/`, `src/renderer/ui/`, `src/renderer/editors/`, or any app-specific code. The only allowed dependencies are `core/` (state primitives and platform-independent type contracts), `theme/` (design tokens), and other UIKit primitives.
 - Pure, prop-driven, testable in isolation.
-- Authoring rules live in [`src/renderer/uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md) — read that before adding or modifying a primitive.
+- Authoring rules live in [`src/renderer/controls/CLAUDE.md`](../../src/renderer/controls/CLAUDE.md) — read that before adding or modifying a primitive.
 - **Future split target:** the folder is structured to be extractable as a separate npm package. Every "must not import from `api/`" rule exists to keep that option open.
 
 ### `src/renderer/components/` — persephone-coupled components
@@ -40,6 +40,6 @@ If a primitive *could* depend on `app.*` but the dependency can be injected as a
 
 ## Cross-references
 
-- [`src/renderer/uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md) — UIKit authoring rules (data-attributes, controlled components, traits, model-view, naming, file template).
+- [`src/renderer/controls/CLAUDE.md`](../../src/renderer/controls/CLAUDE.md) — UIKit authoring rules (data-attributes, controlled components, traits, model-view, naming, file template).
 - [`/doc/standards/component-guide.md`](./component-guide.md) — decision tree for where a new component goes.
 - [`/doc/standards/coding-style.md`](./coding-style.md) — static CSS / `style=` / `className=` boundary (Rule 7).

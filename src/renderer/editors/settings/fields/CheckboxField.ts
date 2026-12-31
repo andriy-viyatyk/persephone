@@ -1,6 +1,6 @@
-import { CheckboxView } from "../../../uikit/Checkbox/CheckboxView";
-import type { CheckboxProps } from "../../../uikit/Checkbox/CheckboxView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { CheckboxView } from "../../../controls/CheckboxView";
+import type { CheckboxProps } from "../../../controls/CheckboxView";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { SettingsStore } from "./settings-store";
 
 export interface CheckboxFieldProps {

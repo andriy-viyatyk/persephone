@@ -2,7 +2,7 @@ import { AppPageManagerView, type AppPageManagerProps } from "../../components/p
 import { isDrawnBehind } from "../../core/utils/offstage";
 import { pages } from "../../api/pages";
 import type { OpenFilesState } from "../../api/pages/PagesModel";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import { PageContentView } from "./PageContentView";
 import "./Pages.css";
 import { isBehindLayers } from "@persephone-ui/core";

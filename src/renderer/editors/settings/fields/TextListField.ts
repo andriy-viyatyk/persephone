@@ -1,6 +1,6 @@
 import { Textarea } from "@persephone-ui/core";
-import { nameElement } from "../../../uikit/shared/name-element";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { nameElement } from "../../../view/name-element";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { SettingsStore } from "./settings-store";
 
 export interface TextListFieldProps {

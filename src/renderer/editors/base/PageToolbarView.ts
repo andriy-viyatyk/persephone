@@ -1,4 +1,4 @@
-import { createContentsElement } from "../../uikit/shared/create-contents-element";
+import { createContentsElement } from "../../view/create-contents-element";
 import { guard } from "../../core/utils/guard";
 import type { IPageHost } from "../../api/pages/IPageHost";
 import type { EditorModelInstance as EditorModel, EditorStateBase } from "./EditorModel";
@@ -7,13 +7,13 @@ import { EditorToolbarView } from "./EditorToolbarView";
 import { PageHistoryButtonsView } from "./PageHistoryButtonsView";
 import { TextHostEditorModel } from "./TextHostEditorModel";
 import type { TextFileEditorModelState, TextFileModel } from "../content-host/TextFileModel";
-import type { IconButtonProps } from "../../uikit/IconButton/IconButtonView";
+import type { IconButtonProps } from "../../controls/IconButtonView";
 import { SegmentedControl, type Segment } from "@persephone-ui/core";
-import { createSpacerElement } from "../../uikit/Panel/panel-style";
-import { nameElement } from "../../uikit/shared/name-element";
-import { fillSlot, type SlotContent } from "../../uikit/shared/fill-slot";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { ToggledIconButton } from "../../uikit/shared/toggled-icon-button";
+import { createSpacerElement } from "../../controls/panel-style";
+import { nameElement } from "../../view/name-element";
+import { fillSlot, type SlotContent } from "../../view/fill-slot";
+import { VanillaView } from "../../view/vanilla-view";
+import { ToggledIconButton } from "../../controls/toggled-icon-button";
 import { t } from "../../../shared/i18n/t";
 
 export interface PageToolbarViewProps {

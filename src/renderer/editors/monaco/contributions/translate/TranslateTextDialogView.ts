@@ -1,11 +1,11 @@
 import { TDialogModel } from "../../../../core/state/model";
-import { DialogFrameView, type DialogFrameButton } from "../../../../uikit/Dialog/DialogFrameView";
-import { ProgressBarView } from "../../../../uikit/ProgressBar/ProgressBarView";
+import { DialogFrameView, type DialogFrameButton } from "../../../../controls/DialogFrameView";
+import { ProgressBarView } from "../../../../controls/ProgressBarView";
 import { Select, type ListItem } from "@persephone-ui/core";
-import { nameElement } from "../../../../uikit/shared/name-element";
-import { VanillaView } from "../../../../uikit/shared/vanilla-view";
-import { createPanelElement } from "../../../../uikit/Panel/panel-style";
-import { createTextElement } from "../../../../uikit/Text/text-style";
+import { nameElement } from "../../../../view/name-element";
+import { VanillaView } from "../../../../view/vanilla-view";
+import { createPanelElement } from "../../../../controls/panel-style";
+import { createTextElement } from "../../../../controls/text-style";
 import { t } from "../../../../../shared/i18n/t";
 import type { DialogViewProps } from "../../../../api/dialogs/dialog-view-registry";
 import "./TranslateTextDialogView.css";

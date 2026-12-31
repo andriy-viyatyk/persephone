@@ -1,6 +1,6 @@
 import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
-import { alertsBarModel } from "../../uikit/Notification/AlertsBar";
+import { alertsBarModel } from "../../controls/AlertsBar";
 import { errMessage } from "../../../shared/utils";
 import { showDialog } from "./dialogs-state";
 import { isHiddenFromAgents, type DialogRaiser } from "./agent-visibility";

@@ -1,6 +1,6 @@
-import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../../uikit/Panel/panel-style";
-import { ButtonView, type ButtonProps } from "../../../uikit/Button/ButtonView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../../controls/panel-style";
+import { ButtonView, type ButtonProps } from "../../../controls/ButtonView";
+import { VanillaView } from "../../../view/vanilla-view";
 import { normalizeLogDialogButtons, type LogDialogButton } from "../logTypes";
 
 type ParsedButton = LogDialogButton;

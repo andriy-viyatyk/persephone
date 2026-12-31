@@ -7,8 +7,8 @@ import { settings } from "../../../api/settings/settings";
 import { pages } from "../../../api/pages";
 import { fs } from "../../../api/fs";
 import { ui } from "../../../api/ui";
-import { ButtonView } from "../../../uikit/Button/ButtonView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { ButtonView } from "../../../controls/ButtonView";
+import { VanillaView } from "../../../view/vanilla-view";
 import { createSectionRoot, panel, settingsPath, text } from "./settings-native";
 
 /**

@@ -1,8 +1,8 @@
 import { t } from "../../../../shared/i18n/t";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { createTextElement } from "../../../uikit/Text/text-style";
-import { IconButtonView, type IconButtonProps } from "../../../uikit/IconButton/IconButtonView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../../controls/panel-style";
+import { createTextElement } from "../../../controls/text-style";
+import { IconButtonView, type IconButtonProps } from "../../../controls/IconButtonView";
+import { VanillaView } from "../../../view/vanilla-view";
 import { app } from "../../../api/app";
 import { guard } from "../../../core/utils/guard";
 import { imageElementToPngBlob } from "../../../core/utils/image-raster";

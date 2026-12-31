@@ -7,7 +7,7 @@
 /* Focusable container, not a control: the root carries tabindex -1 so the editor can take focus
    without being Tab-reachable. Chromium would paint its `outline: auto` focus ring around the whole
    browser area. `.browser-root` is a plain div rather than a Panel, so it is not covered by the
-   equivalent `.panel-root` rule in `uikit/Panel/Panel.css` and needs its own. */
+   equivalent `.panel-root` rule in `controls/Panel.css` and needs its own. */
 .browser-root:focus,
 .browser-root:focus-visible { outline: none; }
 /* Its panels lie beside each other, the splitter in the gap. */

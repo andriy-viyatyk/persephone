@@ -20,7 +20,7 @@ import { TreeTransfer, type TreeConflictAction, type TreeTransferResult } from "
 import { resolveNewChild, treeItemListPath, treePathBasename } from "./tree-provider-path";
 import { showTreeTransferConflictDialog } from "../../api/dialogs/TreeTransferConflictDialog";
 import { showTextDialog } from "../../api/dialogs/TextDialog";
-import { createProgress } from "../../uikit/Progress/progressModel";
+import { createProgress } from "../../controls/progressModel";
 import type { TreeDropMode } from "./tree-drop-mode";
 import { createOsTreeDropProvider, osTreeDropRoot, resolveOsTreeDropItem } from "./tree-drop-os-source";
 import { confirmOverwriteClashes, transferLocalFiles } from "./local-file-actions";

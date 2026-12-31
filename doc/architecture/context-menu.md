@@ -280,7 +280,7 @@ interface MenuItem {
 
 ## Menu View
 
-`MenuView` (`/src/renderer/uikit/Menu/MenuView.ts`) renders the actual menu:
+`MenuView` (`/src/renderer/controls/MenuView.ts`) renders the actual menu:
 
 - **Portal-based** — attaches the native menu root to the overlay layer
 - **Virtualized** — uses the `ListBox` primitive for performance with many items

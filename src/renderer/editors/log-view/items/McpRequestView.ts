@@ -1,8 +1,8 @@
 import { t, untranslated } from "../../../../shared/i18n/t";
-import { createDividerElement, createPanelElement } from "../../../uikit/Panel/panel-style";
-import { createTextElement } from "../../../uikit/Text/text-style";
-import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { createDividerElement, createPanelElement } from "../../../controls/panel-style";
+import { createTextElement } from "../../../controls/text-style";
+import { IconButtonView } from "../../../controls/IconButtonView";
+import { VanillaView } from "../../../view/vanilla-view";
 import { ColorizedCodeView } from "../../shared/ColorizedCodeView";
 import type { McpRequestEntry } from "../logTypes";
 

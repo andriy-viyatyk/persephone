@@ -4,7 +4,7 @@ import { app } from "../../api/app";
 import { htmlToClipboard, toClipboard } from "../../api/clipboard";
 import { imageElementToPngBlob } from "../../core/utils/image-raster";
 import { monacoLanguages } from "../../core/utils/monaco-languages";
-import { knowsLanguage, type BlockButton, type Highlighter, type MarkdownBlock } from "../../uikit/kit-markdown";
+import { knowsLanguage, type BlockButton, type Highlighter, type MarkdownBlock } from "../../controls/kit-markdown";
 import { MermaidDiagramView } from "../mermaid/MermaidDiagramView";
 import { ColorizedCodeView } from "../shared/ColorizedCodeView";
 import { copyPngBlobToClipboard } from "../shared/image-actions";

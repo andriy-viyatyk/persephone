@@ -1,6 +1,6 @@
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { createTextElement } from "../../../uikit/Text/text-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../../controls/panel-style";
+import { createTextElement } from "../../../controls/text-style";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { ConfirmEntry } from "../logTypes";
 import type { LogViewEditor } from "../LogViewEditor";
 import { StyledTextView } from "../StyledTextView";

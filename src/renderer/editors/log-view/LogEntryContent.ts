@@ -1,11 +1,11 @@
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 import { builtInDialogButtonLabel } from "../../api/dialogs/dialog-buttons";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import type { LogEntry } from "./logTypes";
 import type { LogViewEditor } from "./LogViewEditor";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createPanelElement } from "../../controls/panel-style";
 import { getLogEntryType, isDialogEntry, isOutputEntry } from "./log-entry-types";
 import { LOG_ENTRY_VIEW_FACTORIES, type IEntryView } from "./log-entry-view-factories";
 

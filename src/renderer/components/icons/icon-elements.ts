@@ -12,7 +12,7 @@ import {
     subscribeFileIconChanges,
     type FileTypeIconProps,
 } from "./language-icon-resolver";
-import { createIconElement } from "../../uikit/shared/slots";
+import { createIconElement } from "../../view/slots";
 import { t } from "../../../shared/i18n/t";
 import "./icon-elements.css";
 

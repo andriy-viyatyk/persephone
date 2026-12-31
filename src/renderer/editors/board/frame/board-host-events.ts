@@ -3,7 +3,7 @@ import { errMessage } from "../../../../shared/utils";
 import { app } from "../../../api/app";
 import { themeService } from "../../../api/theme/theme-service";
 import { getPreviewGeneration } from "../../../theme/themes";
-import { reportFramePress } from "../../../uikit/shared/frame-press";
+import { reportFramePress } from "../../../view/frame-press";
 import type { BoardEditorModel } from "../BoardEditorModel";
 import { BoardFrameSession } from "./BoardFrameSession";
 

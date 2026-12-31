@@ -1,5 +1,5 @@
 import { BrowserGuestMessageChannel, type GuestMessage } from "../../../ipc/browser-guest-messages";
-import { reportFramePress } from "../../uikit/shared/frame-press";
+import { reportFramePress } from "../../view/frame-press";
 import type { BrowserEditor } from "./BrowserEditor";
 import { BrowserNotificationFocus } from "./browser-notification-focus";
 

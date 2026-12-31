@@ -1,10 +1,10 @@
 import { PanelStack, Splitter, type StackPanel } from "@persephone-ui/core";
 import type { EditorModelInstance as EditorModel } from "../EditorModel";
 import { createEditorIconElement, subscribeFileIconElements } from "../../../components/icons/icon-elements";
-import { createIconElement } from "../../../uikit/shared/slots";
-import { nameElement } from "../../../uikit/shared/name-element";
+import { createIconElement } from "../../../view/slots";
+import { nameElement } from "../../../view/name-element";
 import { guard } from "../../../core/utils/guard";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { SecondaryViewsModel } from "../../../api/pages/SecondaryViewsModel";
 import { LazySecondaryViewView } from "./LazySecondaryViewView";
 import type { SidePanelHeaderHost, SidePanelHeaderParts } from "./SideBarPanelHeaderView";

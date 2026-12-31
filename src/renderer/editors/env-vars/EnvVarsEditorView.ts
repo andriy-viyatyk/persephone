@@ -1,8 +1,8 @@
-import { createContentsElement } from "../../uikit/shared/create-contents-element";
+import { createContentsElement } from "../../view/create-contents-element";
 import { EnvVarsEditor } from "./EnvVarsEditor";
 import { EnvVarsBodyView } from "./EnvVarsBodyView";
 import { TextEditorPageView } from "../base/TextEditorPageView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 
 
 export class EnvVarsEditorView extends VanillaView<{ model: EnvVarsEditor }> {

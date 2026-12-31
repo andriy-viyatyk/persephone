@@ -19,8 +19,8 @@ import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
 import { convertHtmlToMarkdown, readClipboardHtml } from "./paste-rich-text";
 import { bindProjectPage, projectModelUri, type ProjectPageBinding } from "../shared/monaco-project-intellisense";
 import { attachDiagnostics } from "../shared/monaco-project-diagnostics";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
+import { VanillaView } from "../../view/vanilla-view";
 
 interface HostSlice {
     content: string;

@@ -1,5 +1,5 @@
-import { fillSlot, type SlotContent } from "../../uikit/shared/fill-slot";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { fillSlot, type SlotContent } from "../../view/fill-slot";
+import { VanillaView } from "../../view/vanilla-view";
 import "./EditorToolbar.css";
 
 export interface EditorToolbarViewProps {

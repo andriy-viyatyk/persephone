@@ -1,14 +1,14 @@
 import { createComponentModelDriver, type ComponentModelDriver } from "../../core/state/model";
 import color from "../../theme/color";
-import { PopoverView } from "../../uikit/Popover/PopoverView";
-import { ProgressBarView } from "../../uikit/ProgressBar/ProgressBarView";
-import { SpinnerView } from "../../uikit/Spinner/SpinnerView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { PopoverView } from "../../controls/PopoverView";
+import { ProgressBarView } from "../../controls/ProgressBarView";
+import { SpinnerView } from "../../controls/SpinnerView";
+import { VanillaView } from "../../view/vanilla-view";
 import { initialPagePipeStatusState, PagePipeStatusModel, type PagePipeStatusProps, type PagePipeStatusState } from "./PagePipeStatusModel";
 import { PipeStageListView } from "./PipeStageListView";
 import "./PagePipeStatusView.css";
 import { t } from "../../../shared/i18n/t";
-import { nextElementId } from "../../uikit/shared/element-id";
+import { nextElementId } from "../../view/element-id";
 
 export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
     private readonly driver: ComponentModelDriver<PagePipeStatusState, PagePipeStatusProps, PagePipeStatusModel>;

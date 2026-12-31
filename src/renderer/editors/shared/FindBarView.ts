@@ -1,9 +1,9 @@
-import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
-import { InputView, type InputProps } from "../../uikit/Input/InputView";
-import { nameElement } from "../../uikit/shared/name-element";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { IconButtonView, type IconButtonProps } from "../../controls/IconButtonView";
+import { InputView, type InputProps } from "../../controls/InputView";
+import { nameElement } from "../../view/name-element";
+import { VanillaView } from "../../view/vanilla-view";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/kit-advanced";
+import "../../controls/kit-advanced";
 
 export interface FindBarProps {
     text: string;

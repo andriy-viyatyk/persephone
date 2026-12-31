@@ -83,8 +83,8 @@ growth during rebinding.
 DOM structure should use `document.createElement`, explicit properties, and `append`. Static,
 code-owned `innerHTML` is acceptable when clearer, but runtime data must never be interpolated
 into markup. `replaceChildren` is allowed for a region the view owns outright, never for a
-[`KeyedList`](../../src/renderer/uikit/shared/keyed-list.ts)-managed container. For conditional
-owned roots, use [`SubtreeSwap`](../../src/renderer/uikit/shared/subtree-swap.ts); both helpers
+[`KeyedList`](../../src/renderer/view/keyed-list.ts)-managed container. For conditional
+owned roots, use [`SubtreeSwap`](../../src/renderer/view/subtree-swap.ts); both helpers
 are direct imports from `uikit/shared/`.
 
 ## The props-pump convention
@@ -191,8 +191,8 @@ projection site; otherwise it can silently stop updating or report the wrong der
 
 ### Dynamic children: two structural patterns
 
-[`KeyedList`](../../src/renderer/uikit/shared/keyed-list.ts) and
-[`SubtreeSwap`](../../src/renderer/uikit/shared/subtree-swap.ts) are the only sanctioned answers
+[`KeyedList`](../../src/renderer/view/keyed-list.ts) and
+[`SubtreeSwap`](../../src/renderer/view/subtree-swap.ts) are the only sanctioned answers
 for dynamic children. Use `KeyedList` for a collection: it validates keys, removes and detaches
 missing records, creates new records, preserves retained nodes while reconciling order, and then
 updates each record. Use `SubtreeSwap` for one conditional branch: the same key is a no-op, and a
@@ -206,7 +206,7 @@ as a substitute for keyed collection reconciliation or conditional subtree swapp
 
 `update(props)` carries configuration, not live data. `VanillaView.update()` stores the new props and
 calls `onUpdate()` only after mount
-([`vanilla-view.ts`](../../src/renderer/uikit/shared/vanilla-view.ts)); inside `onUpdate()`,
+([`vanilla-view.ts`](../../src/renderer/view/vanilla-view.ts)); inside `onUpdate()`,
 `this.props` is therefore already the new value. It has no shallow-equality gate. A child that needs live data must bind to the relevant model state or expose a
 targeted setter; a props update should be reserved for construction-style configuration. This is the house
 convention, not an enforced type contract: many call sites still pass data through `update()`.
@@ -232,7 +232,7 @@ small `GridModelCapability` shape rather than leaking more engine details.
 
 The cell contract is deliberately framework-free: `renderCell` returns an `HTMLElement` or
 `undefined`, and the renderer applies the computed pixel geometry to that element with
-`applyCellStyle` from [`uikit/shared/cell-style.ts`](../../src/renderer/uikit/shared/cell-style.ts).
+`applyCellStyle` from [`view/cell-style.ts`](../../src/renderer/view/cell-style.ts).
 This is required for both fixed-height and measured-row grids: `MeasuredRowGrid` owns observation
 and row-height updates, but delegates cell positioning to each renderer. A cell renderer should
 update an existing `previous` element when possible, use `recycle()` only for a detached pooled
@@ -331,7 +331,7 @@ releases references asynchronously. Widget geometry belongs to scoped static CSS
 not to a generic adapter prop.
 
 For a native slot inside a vanilla view, use `fillSlot` from
-[`uikit/shared/fill-slot.ts`](../../src/renderer/uikit/shared/fill-slot.ts). It owns the supplied
+[`view/fill-slot.ts`](../../src/renderer/view/fill-slot.ts). It owns the supplied
 host and replaces text or DOM-node content with generation-safe cleanup. If the requested native
 nodes already exactly match the host's direct children, it leaves them attached while still
 advancing the generation; text content is deliberately not compared. Do not mutate a fill-slot

@@ -1,8 +1,8 @@
 import { TDialogModel } from "../../core/state/model";
-import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { DialogFrameView, type DialogFrameButton } from "../../controls/DialogFrameView";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import type { TrustBoardDialogProps, TrustBoardDialogResult } from "../../api/dialogs/TrustBoardDialog";
 import {

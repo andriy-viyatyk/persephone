@@ -1,8 +1,8 @@
 import { t } from "../../../shared/i18n/t";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { ButtonView } from "../../controls/ButtonView";
+import { VanillaView } from "../../view/vanilla-view";
 import type { McpInspectorEditorModel } from "./McpInspectorEditorModel";
 
 export class HistoryPanelView extends VanillaView<{ model: McpInspectorEditorModel }> {

@@ -1,6 +1,6 @@
 import type { TModel } from "../../core/state/model";
 import type { IDialogViewData } from "./dialog-types";
-import type { VanillaViewCtor } from "../../uikit/shared/vanilla-view";
+import type { VanillaViewCtor } from "../../view/vanilla-view";
 
 export interface ViewProps<M extends TModel<T>, T = unknown> {
     model: M;

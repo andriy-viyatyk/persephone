@@ -123,8 +123,8 @@ presentation only. Keep custom caller labels and returned values as caller data.
 ### Catalog and component conventions
 
 UIKit stays independent of the app catalog. Component defaults come from
-`src/renderer/uikit/shared/uikit-text.ts` via `uikitText()`; Persephone supplies localized
-overrides once with `setUikitText()` at startup. Explicit caller-provided text remains authoritative.
+`src/renderer/controls/control-text.ts` via `controlText()`; Persephone supplies localized
+overrides once with `setControlText()` at startup. Explicit caller-provided text remains authoritative.
 
 Monaco NLS uses the explicit language allow-list in `src/renderer/i18n/monaco-nls.ts` (`cs`, `de`,
 `es`, `fr`, `it`, `ja`, `ko`, `pl`, `pt-BR`, `tr`, `zh-CN`, `zh-TW`). Unsupported languages keep

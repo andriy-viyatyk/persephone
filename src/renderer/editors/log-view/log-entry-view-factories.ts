@@ -1,4 +1,4 @@
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import type { LogEntryContentProps, EntryUpdater } from "./LogEntryContent";
 import type {
     ButtonsEntry, CheckboxesEntry, ConfirmEntry, GridOutputEntry, LogMessageEntry,

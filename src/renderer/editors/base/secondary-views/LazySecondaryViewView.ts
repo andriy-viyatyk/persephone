@@ -1,9 +1,9 @@
 import { errMessage } from "../../../../shared/utils";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { createTextElement } from "../../../uikit/Text/text-style";
+import { createPanelElement } from "../../../controls/panel-style";
+import { createTextElement } from "../../../controls/text-style";
 import { guard } from "../../../core/utils/guard";
-import { type VanillaViewCtor } from "../../../uikit/shared/vanilla-view";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { type VanillaViewCtor } from "../../../view/vanilla-view";
+import { VanillaView } from "../../../view/vanilla-view";
 import {
     secondaryViewRegistry,
     type SecondaryViewProps,

@@ -1,7 +1,7 @@
 import { pages } from "../../api/pages";
 import { TraitTypeId, getTraitDragData } from "../../core/traits";
-import { KeyedList } from "../../uikit/shared/keyed-list";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { KeyedList } from "../../view/keyed-list";
+import { VanillaView } from "../../view/vanilla-view";
 import type { PageModel } from "../../api/pages/PageModel";
 import { PageTabView } from "./PageTabView";
 import "./PageTabs.css";

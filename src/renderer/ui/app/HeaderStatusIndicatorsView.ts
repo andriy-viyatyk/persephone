@@ -5,8 +5,8 @@ import { pages } from "../../api/pages";
 import { app } from "../../api/app";
 import { showMcpRequestLog } from "../../api/mcp/request-log";
 import { windowRecording } from "../../api/window/window-recording";
-import { createIconElement } from "../../uikit/shared/slots";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createIconElement } from "../../view/slots";
+import { VanillaView } from "../../view/vanilla-view";
 import { englishMessage, t } from "../../../shared/i18n/t";
 
 interface HeaderWindowState {

@@ -3,8 +3,8 @@ import type { GlobalMuteSnapshot } from "../../../ipc/global-mute-channels";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 import { app } from "../../api/app";
-import { createIconElement } from "../../uikit/shared/slots";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createIconElement } from "../../view/slots";
+import { VanillaView } from "../../view/vanilla-view";
 
 export class GlobalMuteButtonView extends VanillaView<object> {
     private revision = -1;

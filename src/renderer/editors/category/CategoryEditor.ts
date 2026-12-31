@@ -6,10 +6,10 @@ import type {
 } from "../../api/types/io.tree";
 import { PageToolbarView, type PageToolbarViewProps } from "../base/PageToolbarView";
 import { Breadcrumb } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { nameElement } from "../../view/name-element";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import { hrefKey } from "../../components/tree-provider/href-utils";
 import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import { CategoryView } from "../../components/tree-provider/CategoryView";

@@ -4,8 +4,8 @@ import { removeToolsetFromTools } from "../../api/catalog/toolset-removal";
 import { openToolset } from "../../content/persephone-toolset-link";
 import { ToolsTree } from "../tools/ToolsTree";
 import type { MenuItem } from "../../core/events/context-menu";
-import { createIconElement } from "../../uikit/shared/slots";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createIconElement } from "../../view/slots";
+import { VanillaView } from "../../view/vanilla-view";
 import { ToolsetCatalogSurface } from "./ToolsetCatalogSurface";
 
 export interface TrustedToolsListProps {

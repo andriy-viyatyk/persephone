@@ -33,7 +33,7 @@ import { BoardFrameRegistry } from "./model/BoardFrameRegistry";
 import { BoardAiVisionChannel } from "./model/BoardAiVisionChannel";
 import { BoardTargetModel } from "./BoardTargetModel";
 import { createBoardGlyphElement } from "../../components/icons/board-glyph-element";
-import { createIconElement } from "../../uikit/shared/slots";
+import { createIconElement } from "../../view/slots";
 import { app } from "../../api/app";
 import { ui } from "../../api/ui";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";

@@ -1,4 +1,4 @@
-import { createIconElement } from "../../uikit/shared/slots";
+import { createIconElement } from "../../view/slots";
 
 export function createSystemButton(
     name: string,

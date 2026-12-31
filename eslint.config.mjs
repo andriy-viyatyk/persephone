@@ -751,7 +751,7 @@ const uiImportZone = {
         "./src/renderer/components", "./src/renderer/content", "./src/renderer/core",
         "./src/renderer/editors", "./src/renderer/guides", "./src/renderer/i18n",
         "./src/renderer/scripting", "./src/renderer/theme", "./src/renderer/types",
-        "./src/renderer/uikit",
+        "./src/renderer/view", "./src/renderer/controls",
     ],
     from: "./src/renderer/ui",
     message: "Nothing outside ui/ imports ui/ (EPIC-176): ui/ holds shell views only. Put models and services in api/, editor-owned views in their editor folder.",
@@ -780,19 +780,21 @@ const componentsZone = { target: "./src/renderer/components", from: "./src/rende
     message: "components/ may import only the generic editor catalog from editors/." };
 const componentsScriptingZone = { target: "./src/renderer/components", from: "./src/renderer/scripting",
     message: "components/ must not import scripting/." };
-const uikitZone = { target: "./src/renderer/uikit", from: "./src",
-    // shared/disposable-store.ts: the one dependency-free cleanup primitive that VanillaView and three models own (moved from
-    // core/utils so main can use it, US-2372). shared/shortcut-keys.ts: the shortcut letter rule, no imports (US-2533).
-    // Copying the two files is all a standalone uikit package needs.
-    except: ["renderer/uikit", "renderer/core", "renderer/theme", "shared/disposable-store.ts",
-        "shared/shortcut-keys.ts"],
-    message: "Rule 6: uikit/ imports only core/, theme/, itself, shared/disposable-store.ts and shared/shortcut-keys.ts." };
+// view/ is what every view is built on; controls/ is what Persephone adds to persephone-ui-kit and builds on view/.
+const viewZone = { target: "./src/renderer/view", from: "./src",
+    // shared/disposable-store.ts: the one dependency-free cleanup primitive that VanillaView owns (moved from core/utils so
+    // main can use it, US-2372).
+    except: ["renderer/view", "renderer/core", "renderer/theme", "shared/disposable-store.ts"],
+    message: "Rule 6: view/ imports only core/, theme/, itself and shared/disposable-store.ts." };
+const controlsZone = { target: "./src/renderer/controls", from: "./src",
+    except: ["renderer/controls", "renderer/view", "renderer/core", "renderer/theme"],
+    message: "Rule 6: controls/ imports only view/, core/, theme/ and itself." };
 const themeZones = [
     { target: "./src/renderer/theme", from: ["./src/renderer/api", "./src/renderer/audio",
         "./src/renderer/automation", "./src/renderer/components", "./src/renderer/content",
         "./src/renderer/editors", "./src/renderer/guides", "./src/renderer/i18n",
-        "./src/renderer/scripting", "./src/renderer/types", "./src/renderer/uikit", "./src/main"],
-        message: "theme/ must not import application layers or uikit/." },
+        "./src/renderer/scripting", "./src/renderer/types", "./src/renderer/view", "./src/renderer/controls", "./src/main"],
+        message: "theme/ must not import application layers, view/ or controls/." },
     { target: "./src/renderer/theme", from: "./src/shared", except: ["platform.ts"],
         message: "theme/ may import only shared/platform.ts for platform-specific theme values." },
     { target: "./src/renderer/theme", from: "./src/ipc", except: ["renderer/api.ts"],
@@ -805,10 +807,10 @@ const capabilitiesBoardZone = { target: "./src/renderer/api/capabilities", from:
 const audioZone = { target: "./src/renderer/audio", from: ["./src/renderer/api", "./src/renderer/automation",
     "./src/renderer/components", "./src/renderer/content", "./src/renderer/core", "./src/renderer/editors",
     "./src/renderer/guides", "./src/renderer/i18n", "./src/renderer/scripting", "./src/renderer/theme",
-    "./src/renderer/types", "./src/renderer/uikit"], message: "audio/ must not import other renderer layers." };
+    "./src/renderer/types", "./src/renderer/view", "./src/renderer/controls"], message: "audio/ must not import other renderer layers." };
 const guidesZone = { target: "./src/renderer/guides", from: ["./src/renderer/audio", "./src/renderer/automation",
     "./src/renderer/components", "./src/renderer/content", "./src/renderer/editors", "./src/renderer/i18n",
-    "./src/renderer/scripting", "./src/renderer/theme", "./src/renderer/types", "./src/renderer/uikit"],
+    "./src/renderer/scripting", "./src/renderer/theme", "./src/renderer/types", "./src/renderer/view", "./src/renderer/controls"],
     message: "guides/ must not import upper renderer layers." };
 const i18nZone = { target: "./src/renderer/i18n", from: ["./src/renderer/api", "./src/renderer/audio", "./src/renderer/automation",
     "./src/renderer/components", "./src/renderer/content", "./src/renderer/editors", "./src/renderer/guides",
@@ -816,7 +818,7 @@ const i18nZone = { target: "./src/renderer/i18n", from: ["./src/renderer/api", "
     message: "i18n/ must not import upper application layers." };
 const automationZone = { target: "./src/renderer/automation", from: ["./src/renderer/audio", "./src/renderer/components",
     "./src/renderer/content", "./src/renderer/editors", "./src/renderer/guides", "./src/renderer/i18n",
-    "./src/renderer/scripting", "./src/renderer/theme", "./src/renderer/types", "./src/renderer/uikit"],
+    "./src/renderer/scripting", "./src/renderer/theme", "./src/renderer/types", "./src/renderer/view", "./src/renderer/controls"],
     message: "automation/ imports only api/, core/, IPC, and shared contracts." };
 // EPIC-235: the generic Git plumbing never depends on board rules; board code builds on it.
 const mainGitZone = { target: "./src/main/git",
@@ -1050,11 +1052,14 @@ export default tseslint.config(
         files: ["src/renderer/components/**/*.{ts,tsx}"],
         rules: { "import-x/no-restricted-paths": ["error", { zones: [uiImportZone, componentsZone, componentsScriptingZone] }] },
     },
-    // Rule 6: UIKit must not reach into application-layer modules. Resolved paths
-    // distinguish uikit/shared from src/shared.
+    // Rule 6: view/ and controls/ must not reach into application-layer modules.
     {
-        files: ["src/renderer/uikit/**/*.{ts,tsx}"],
-        rules: { "import-x/no-restricted-paths": ["error", { zones: [uiImportZone, uikitZone] }] },
+        files: ["src/renderer/view/**/*.{ts,tsx}"],
+        rules: { "import-x/no-restricted-paths": ["error", { zones: [uiImportZone, viewZone] }] },
+    },
+    {
+        files: ["src/renderer/controls/**/*.{ts,tsx}"],
+        rules: { "import-x/no-restricted-paths": ["error", { zones: [uiImportZone, controlsZone] }] },
     },
     {
         files: ["src/renderer/theme/**/*.{ts,tsx}"],

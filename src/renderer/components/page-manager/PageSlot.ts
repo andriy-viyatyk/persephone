@@ -1,4 +1,4 @@
-import type { VanillaView, VanillaViewCtor } from "../../uikit/shared/vanilla-view";
+import type { VanillaView, VanillaViewCtor } from "../../view/vanilla-view";
 import { t } from "../../../shared/i18n/t";
 
 export type PageSlotStyle = (element: HTMLDivElement) => void;

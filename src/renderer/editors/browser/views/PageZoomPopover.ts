@@ -1,8 +1,8 @@
 import { PAGE_ZOOM_MIN, PAGE_ZOOM_MAX, PAGE_ZOOM_STEP, clampPageZoom } from "../../../../shared/browser-zoom";
 import { t } from "../../../../shared/i18n/t";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
-import { ButtonView } from "../../../uikit/Button/ButtonView";
-import { nameElement } from "../../../uikit/shared/name-element";
+import { VanillaView } from "../../../view/vanilla-view";
+import { ButtonView } from "../../../controls/ButtonView";
+import { nameElement } from "../../../view/name-element";
 
 export interface BrowserZoomContentProps {
     value: number;

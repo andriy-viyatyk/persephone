@@ -3,8 +3,8 @@
 import Hls from "hls.js";
 import type { HlsConfig } from "hls.js";
 import type { ParsedHttpRequest } from "../../core/utils/http-request";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { VanillaView } from "../../view/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
 import type { PlayerState, VideoFormat } from "./video-types";
 import { createNodeFetchLoaderClass } from "./NodeFetchHlsLoader";
 import "./video-editor.css";

@@ -1,10 +1,10 @@
 import type { TextFileEditorModelState, TextFileModel } from "../content-host/TextFileModel";
 import { pages } from "../../api/pages";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
 import { EditorToolbarView } from "../base/EditorToolbarView";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { IconButtonView } from "../../controls/IconButtonView";
+import { VanillaView } from "../../view/vanilla-view";
 import { MonacoDiffEditorHostView } from "../shared/MonacoDiffEditorHostView";
 import { t } from "../../../shared/i18n/t";
 import { documentKind, type DocumentKind } from "../content-host/document-state";

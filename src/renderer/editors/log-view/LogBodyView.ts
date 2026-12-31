@@ -1,14 +1,14 @@
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
-import { applyPanelAttributes, createPanelElement, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
+import { applyPanelAttributes, createPanelElement, resolvePanelAttributes } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
 import { MeasuredRowGrid } from "@persephone-ui/render-grid";
 import type { MeasuredRowCellFunc, MeasuredRowGridOptions, Percent } from "@persephone-ui/render-grid";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import type { LogEntry } from "./logTypes";
 import type { LogRenderChange, LogViewEditor, LogViewEditorState } from "./LogViewEditor";
 import { LogEntryWrapperView } from "./LogEntryWrapper";
-import { applyCellStyle } from "../../uikit/shared/cell-style";
+import { applyCellStyle } from "../../view/cell-style";
 
 const RIGHT_GUTTER = 40;
 const AUTO_SCROLL_THRESHOLD = 50;

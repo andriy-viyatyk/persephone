@@ -1,5 +1,5 @@
-import type { VanillaViewCtor } from "../../uikit/shared/vanilla-view";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import type { VanillaViewCtor } from "../../view/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import { DisposableStore } from "../../../shared/disposable-store";
 import { PageSlot, type PageSlotViewProps } from "./PageSlot";
 import { offstageLeases, setSlotPresence, slotNeedsPlacement, slotPresence } from "./offstage-leases";

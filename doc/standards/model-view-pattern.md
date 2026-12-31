@@ -248,7 +248,7 @@ error. Do not use the port to move rendering, DOM creation, or layout reads into
 ## Vanilla lifecycle
 
 `VanillaView<P>` is the framework-free lifecycle base at
-[`src/renderer/uikit/shared/vanilla-view.ts`](../../src/renderer/uikit/shared/vanilla-view.ts).
+[`src/renderer/view/vanilla-view.ts`](../../src/renderer/view/vanilla-view.ts).
 Concrete views extend `VanillaView` directly; compose shared behavior through owned child views
 rather than extending another view class, so every view remains inside the lifecycle checks.
 Every concrete `VanillaView` declares a public constructor because the base constructor is

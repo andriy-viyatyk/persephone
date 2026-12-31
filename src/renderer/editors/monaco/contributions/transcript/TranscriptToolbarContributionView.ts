@@ -1,7 +1,7 @@
-import { MenuView } from "../../../../uikit/Menu/MenuView";
+import { MenuView } from "../../../../controls/MenuView";
 import type { MenuItem } from "../../../../core/events/context-menu";
-import { IconButtonView, type IconButtonProps } from "../../../../uikit/IconButton/IconButtonView";
-import { VanillaView } from "../../../../uikit/shared/vanilla-view";
+import { IconButtonView, type IconButtonProps } from "../../../../controls/IconButtonView";
+import { VanillaView } from "../../../../view/vanilla-view";
 import { api } from "../../../../../ipc/renderer/api";
 import { boardRegistry } from "../../../../api/boards/board-registry";
 import { t } from "../../../../../shared/i18n/t";

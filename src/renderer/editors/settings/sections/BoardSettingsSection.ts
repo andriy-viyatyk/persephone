@@ -1,8 +1,8 @@
 import { api } from "../../../../ipc/renderer/api";
 import { ui } from "../../../api/ui";
 import type { BoardSettingDeclaration, BoardSettingValue } from "../../../../shared/board/board-settings-declarations";
-import { ButtonView } from "../../../uikit/Button/ButtonView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { ButtonView } from "../../../controls/ButtonView";
+import { VanillaView } from "../../../view/vanilla-view";
 import { errMessage } from "../../../../shared/utils";
 import { t } from "../../../../shared/i18n/t";
 import { boardDisplayText, boardMetadataKeys } from "../../../api/boards/board-display-text";

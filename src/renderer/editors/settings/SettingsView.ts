@@ -6,11 +6,11 @@ import { boardSettingsDisplayName, ensureBoardDisplayNames } from "../../api/boa
 import { createLinkData } from "../../../shared/link-data";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { ButtonView } from "../../controls/ButtonView";
+import { createPanelElement } from "../../controls/panel-style";
 import { Tree, type TreeItem } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { VanillaView, type IOwnedView } from "../../uikit/shared/vanilla-view";
+import { nameElement } from "../../view/name-element";
+import { VanillaView, type IOwnedView } from "../../view/vanilla-view";
 import { createSettingsSectionDescriptors } from "./settings-catalog";
 import { SettingsLayoutModel, type SettingsContentItem, type SettingsLayoutSection } from "./SettingsLayoutModel";
 import { ScrollSpy } from "./ScrollSpy";

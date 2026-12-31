@@ -11,8 +11,8 @@ import {
 } from "../../api/theme/default-themes";
 import { themePreviewColors } from "../../api/theme/theme-preview-colors";
 import { themeState } from "../../theme/theme-state";
-import { ThemePreviewView } from "../../uikit/ThemePreview/ThemePreviewView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { ThemePreviewView } from "../../controls/ThemePreviewView";
+import { VanillaView } from "../../view/vanilla-view";
 import "./HeaderQuickSettingsPopover.css";
 
 interface SlotTile {

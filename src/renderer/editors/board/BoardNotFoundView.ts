@@ -1,7 +1,7 @@
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { createIconElement } from "../../uikit/shared/slots";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { createIconElement } from "../../view/slots";
+import { VanillaView } from "../../view/vanilla-view";
 import { t, untranslated } from "../../../shared/i18n/t";
 
 interface BoardNotFoundViewProps {

@@ -1,7 +1,7 @@
 import { ContextMenuEvent } from "../../../api/events/events";
-import { nameElement } from "../../../uikit/shared/name-element";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
-import { TabList, type TabItem } from "../../../uikit/kit-advanced";
+import { nameElement } from "../../../view/name-element";
+import { VanillaView } from "../../../view/vanilla-view";
+import { TabList, type TabItem } from "../../../controls/kit-advanced";
 import type { BrowserEditor } from "../BrowserEditor";
 import type { BrowserTabData } from "../browser-state";
 import { t } from "../../../../shared/i18n/t";

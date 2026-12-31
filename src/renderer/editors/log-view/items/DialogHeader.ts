@@ -1,6 +1,6 @@
-import { applyPanelAttributes, createPanelElement, resolvePanelAttributes } from "../../../uikit/Panel/panel-style";
-import { createTextElement } from "../../../uikit/Text/text-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { applyPanelAttributes, createPanelElement, resolvePanelAttributes } from "../../../controls/panel-style";
+import { createTextElement } from "../../../controls/text-style";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { StyledText } from "../logTypes";
 import { StyledTextView } from "../StyledTextView";
 

@@ -1,9 +1,9 @@
-import { InputView } from "../../../uikit/Input/InputView";
-import type { InputProps } from "../../../uikit/Input/InputView";
+import { InputView } from "../../../controls/InputView";
+import type { InputProps } from "../../../controls/InputView";
 import { MultiSelect, Select, Textarea, type ListItem, type MultiSelectProps, type SelectProps } from "@persephone-ui/core";
-import { nameElement } from "../../../uikit/shared/name-element";
-import { CheckboxView } from "../../../uikit/Checkbox/CheckboxView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { nameElement } from "../../../view/name-element";
+import { CheckboxView } from "../../../controls/CheckboxView";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { BoardSettingDeclaration, BoardSettingValue } from "../../../../shared/board/board-settings-declarations";
 import { decodeMultiSelect, encodeMultiSelect } from "../../../api/board-settings/types";
 import type { SettingsStore } from "./settings-store";

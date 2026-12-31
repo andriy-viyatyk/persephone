@@ -1,4 +1,4 @@
-import { createContentsElement } from "../../uikit/shared/create-contents-element";
+import { createContentsElement } from "../../view/create-contents-element";
 import { t } from "../../../shared/i18n/t";
 import { MermaidEditor, type MermaidEditorState } from "./MermaidEditor";
 import { MermaidBodyView } from "./MermaidBodyView";
@@ -6,9 +6,9 @@ import { TextEditorPageView } from "../base/TextEditorPageView";
 import { ImageActionsToolbarView, type ImageToolbarItem } from "../shared/ImageActionsToolbarView";
 import { DrawOrangeIcon } from "../../theme/language-icons";
 import { createIconComponentElement } from "../../theme/icons";
-import type { IconButtonProps } from "../../uikit/IconButton/IconButtonView";
+import type { IconButtonProps } from "../../controls/IconButtonView";
 import { notifyEditCapabilityFailure } from "../../api/capability-feedback";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 
 function mermaidItems(model: MermaidEditor, state: MermaidEditorState): ReadonlyArray<ImageToolbarItem> {
     const lookLabels = {

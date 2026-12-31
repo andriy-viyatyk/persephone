@@ -1,0 +1,32 @@
+import { setTooltip } from "@persephone-ui/core";
+import { createIconElement } from "../view/slots";
+import { VanillaView } from "../view/vanilla-view";
+import "./HelpIcon.css";
+
+export interface HelpIconProps { text: string; label: string; }
+
+let nextDescriptionId = 0;
+
+export class HelpIconView extends VanillaView<HelpIconProps> {
+    private readonly description = document.createElement("span");
+    public constructor(props: HelpIconProps) { super(props, document.createElement("button")); }
+    protected onMount(): void {
+        const button = this.root as HTMLButtonElement;
+        button.type = "button";
+        button.dataset.type = "help-icon";
+        this.description.id = `help-icon-description-${++nextDescriptionId}`;
+        this.description.dataset.part = "description";
+        button.setAttribute("aria-describedby", this.description.id);
+        button.append(createIconElement("question", { width: 12, height: 12 }), this.description);
+        this.applyProps(this.props);
+    }
+    protected onUpdate(props: HelpIconProps): void {
+        this.applyProps(props);
+    }
+    private applyProps(props: HelpIconProps): void {
+        this.root.setAttribute("aria-label", props.label);
+        this.root.setAttribute("aria-description", props.text);
+        this.description.textContent = props.text;
+        setTooltip(this.root, props.text);
+    }
+}

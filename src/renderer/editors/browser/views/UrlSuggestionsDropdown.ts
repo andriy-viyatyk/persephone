@@ -1,10 +1,10 @@
-import { PopoverView } from "../../../uikit/Popover/PopoverView";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { createTextElement } from "../../../uikit/Text/text-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
-import { ButtonView } from "../../../uikit/Button/ButtonView";
+import { PopoverView } from "../../../controls/PopoverView";
+import { createPanelElement } from "../../../controls/panel-style";
+import { createTextElement } from "../../../controls/text-style";
+import { VanillaView } from "../../../view/vanilla-view";
+import { ButtonView } from "../../../controls/ButtonView";
 import { List, searchWords } from "@persephone-ui/core";
-import { nameElement } from "../../../uikit/shared/name-element";
+import { nameElement } from "../../../view/name-element";
 import { t } from "../../../../shared/i18n/t";
 
 export type SuggestionsMode = "search" | "navigation";

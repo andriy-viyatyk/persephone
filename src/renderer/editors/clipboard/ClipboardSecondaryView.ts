@@ -11,17 +11,17 @@ import {
     createSideBarPanelHeader,
     type SideBarPanelHeaderHandle,
 } from "../base/secondary-views/SideBarPanelHeaderView";
-import { ButtonView } from "../../uikit/Button/ButtonView";
+import { ButtonView } from "../../controls/ButtonView";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
+import { IconButtonView } from "../../controls/IconButtonView";
 import { List, type ListItem, type ListProps } from "@persephone-ui/core";
-import { addListMenu } from "../../uikit/shared/list-rows";
-import { nameElement } from "../../uikit/shared/name-element";
-import { NotificationView } from "../../uikit/Notification/NotificationView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { TagView } from "../../uikit/Tag/TagView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { createIconElement } from "../../uikit/shared/slots";
+import { addListMenu } from "../../controls/list-rows";
+import { nameElement } from "../../view/name-element";
+import { NotificationView } from "../../controls/NotificationView";
+import { createPanelElement } from "../../controls/panel-style";
+import { TagView } from "../../controls/TagView";
+import { VanillaView } from "../../view/vanilla-view";
+import { createIconElement } from "../../view/slots";
 import type { MenuItem } from "../../core/events/context-menu";
 import type { ClipboardPanelEditor } from "./ClipboardPanelEditorModel";
 import { clipboardTimeLabel } from "./clipboard-date";

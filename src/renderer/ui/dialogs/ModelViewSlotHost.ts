@@ -1,8 +1,8 @@
 import { TGlobalState } from "../../core/state/state";
 import type { IDialogViewData } from "../../api/dialogs/dialog-types";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import { getDialogView, type DialogViewCtor, type DialogViewProps } from "../../api/dialogs/dialog-view-registry";
-import { alertsBarModel } from "../../uikit/Notification/AlertsBar";
+import { alertsBarModel } from "../../controls/AlertsBar";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 

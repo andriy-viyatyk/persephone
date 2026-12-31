@@ -2,7 +2,7 @@ import { EditorId } from "../../../shared/editor-ids";
 import type { EditorModelInstance as EditorModel } from "./EditorModel";
 import type { EditorDescriptor } from "../../../shared/persistence";
 import type { TextFileModel } from "../content-host/TextFileModel";
-import type { VanillaViewCtor } from "../../uikit/shared/vanilla-view";
+import type { VanillaViewCtor } from "../../view/vanilla-view";
 import { monacoLanguages } from "../../core/utils/monaco-languages";
 import type { ContentRepresentation } from "../../api/types/capabilities";
 import type { MessageKey } from "../../../shared/i18n/en";

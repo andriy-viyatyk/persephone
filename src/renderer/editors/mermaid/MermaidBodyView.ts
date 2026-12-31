@@ -1,13 +1,13 @@
 import { t } from "../../../shared/i18n/t";
 import type { MermaidEditor, MermaidEditorState } from "./MermaidEditor";
-import { createPanelElement, type PanelStyleProps } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { SpinnerView } from "../../uikit/Spinner/SpinnerView";
-import { ImageViewport } from "../../uikit/kit-advanced";
-import { nameElement } from "../../uikit/shared/name-element";
+import { createPanelElement, type PanelStyleProps } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { SpinnerView } from "../../controls/SpinnerView";
+import { ImageViewport } from "../../controls/kit-advanced";
+import { nameElement } from "../../view/name-element";
 import { guard } from "../../core/utils/guard";
-import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { SubtreeSwap } from "../../view/subtree-swap";
+import { VanillaView } from "../../view/vanilla-view";
 
 export interface MermaidBodyViewProps {
     model: MermaidEditor;

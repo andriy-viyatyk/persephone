@@ -1,8 +1,8 @@
 import { guard } from "../../core/utils/guard";
-import { ImageViewport } from "../../uikit/kit-advanced";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { nameElement } from "../../uikit/shared/name-element";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { ImageViewport } from "../../controls/kit-advanced";
+import { createPanelElement } from "../../controls/panel-style";
+import { nameElement } from "../../view/name-element";
+import { VanillaView } from "../../view/vanilla-view";
 import type { SvgEditor } from "./SvgEditor";
 
 export interface SvgBodyViewProps {

@@ -1,7 +1,7 @@
 import { t } from "../../../../shared/i18n/t";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../../controls/panel-style";
+import { IconButtonView } from "../../../controls/IconButtonView";
+import { VanillaView } from "../../../view/vanilla-view";
 import { app } from "../../../api/app";
 import { guard } from "../../../core/utils/guard";
 import { MarkdownView, type MarkdownSource } from "../../markdown/MarkdownView";

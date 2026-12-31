@@ -259,7 +259,7 @@ rather than creating a duplicate Monaco model.
 ### Native view example
 
 ```typescript
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import type { MyEditor } from "./MyEditor";
 
 export class MyEditorView extends VanillaView<{ model: MyEditor }> {

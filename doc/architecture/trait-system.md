@@ -12,7 +12,7 @@ The trait system is a universal mechanism for **capability declaration and drag-
 
 ### Trait-based data binding
 
-`Traited<T>` also lets UIKit list components read any item shape: `ListBox`, `Select`, `MultiSelect` and `MultiListBox` use `LIST_ITEM_KEY` (`uikit/ListBox/types.ts`), `SegmentedControl` uses `SEGMENT_KEY`, and `RadioGroup` has its own key. The authoring rule is [UIKit Rule 3](../../src/renderer/uikit/CLAUDE.md#rule-3--trait-based-data-binding-listcollection-components).
+`Traited<T>` also lets UIKit list components read any item shape: `ListBox`, `Select`, `MultiSelect` and `MultiListBox` use `LIST_ITEM_KEY` (`uikit/ListBox/types.ts`), `SegmentedControl` uses `SEGMENT_KEY`, and `RadioGroup` has its own key. The authoring rule is [UIKit Rule 3](../../src/renderer/controls/CLAUDE.md#rule-3--trait-based-data-binding-listcollection-components).
 
 ---
 

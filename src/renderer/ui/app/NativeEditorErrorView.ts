@@ -1,6 +1,6 @@
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import "./NativeEditorErrorView.css";
 
 interface NativeEditorErrorViewProps {

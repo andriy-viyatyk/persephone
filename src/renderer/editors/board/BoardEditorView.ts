@@ -1,9 +1,9 @@
 import type { EditorModelInstance as EditorModel } from "../base/EditorModel";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { createIconElement } from "../../uikit/shared/slots";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { createIconElement } from "../../view/slots";
+import { VanillaView } from "../../view/vanilla-view";
+import { SubtreeSwap } from "../../view/subtree-swap";
 import { BoardEditorModel } from "./BoardEditorModel";
 import { UntrustedBoardView } from "./UntrustedBoardView";
 import { BoardNotFoundView } from "./BoardNotFoundView";

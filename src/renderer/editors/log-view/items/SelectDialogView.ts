@@ -1,7 +1,7 @@
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
+import { createPanelElement } from "../../../controls/panel-style";
 import { Select, type ListItem, type SelectProps } from "@persephone-ui/core";
-import { nameElement } from "../../../uikit/shared/name-element";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { nameElement } from "../../../view/name-element";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { SelectEntry } from "../logTypes";
 import type { LogViewEditor } from "../LogViewEditor";
 import type { EntryUpdater } from "../LogEntryContent";

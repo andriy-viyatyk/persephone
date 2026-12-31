@@ -1,9 +1,9 @@
-import { DialogFrameView } from "../../uikit/Dialog/DialogFrameView";
-import { InputView } from "../../uikit/Input/InputView";
-import { createInputField } from "../../uikit/Input/input-field";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { DialogFrameView } from "../../controls/DialogFrameView";
+import { InputView } from "../../controls/InputView";
+import { createInputField } from "../../controls/input-field";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import type { PasswordDialogModel } from "../../api/dialogs/PasswordDialog";
 import { t } from "../../../shared/i18n/t";

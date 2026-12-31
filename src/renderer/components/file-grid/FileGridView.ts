@@ -1,10 +1,10 @@
 import type { Column } from "@persephone-ui/av-grid";
-import { AVGrid } from "../../uikit/kit-grid";
+import { AVGrid } from "../../controls/kit-grid";
 import { showGridContextMenu } from "../../api/dialogs/grid-context-menu";
 import { fpBasename, fpExtname } from "../../core/utils/file-path";
 import { createFileRowIconElement, subscribeFileIconElements } from "../icons/icon-elements";
 import { prepareFileIcon } from "../icons/language-icon-resolver";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import type { FileGridItem, FileGridProps } from "./FileGrid";
 import "./FileGrid.css";
 

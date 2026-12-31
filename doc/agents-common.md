@@ -125,7 +125,7 @@ New or changed English messages in `src/shared/i18n/en/` reach **every** built-i
 | Work with boards              | [architecture/boards.md](architecture/boards.md) |
 | Work with another subsystem (data files, platform, MCP server, security, theming, …) | the page that [architecture/overview.md](architecture/overview.md#related-documentation) links |
 | Modify the browser editor     | [architecture/browser-editor.md](architecture/browser-editor.md) |
-| Add a UI component            | [standards/component-guide.md](standards/component-guide.md) — see also [`src/renderer/uikit/CLAUDE.md`](../src/renderer/uikit/CLAUDE.md) |
+| Add a UI component            | [standards/component-guide.md](standards/component-guide.md) — see also [`src/renderer/controls/CLAUDE.md`](../src/renderer/controls/CLAUDE.md) |
 | UIKit vs components/ split    | [standards/uikit-vs-components-split.md](standards/uikit-vs-components-split.md) |
 | Work with context menus       | [architecture/context-menu.md](architecture/context-menu.md) |
 | Work with drag-and-drop       | [architecture/trait-system.md](architecture/trait-system.md) |
@@ -201,8 +201,8 @@ may leave the old package in place and skip its binary download. For the current
 | `/src/renderer/scripting` | Script execution, wrappers, editor facades, worker | |
 | `/src/renderer/automation` | Path-based browser-like automation, CDP, snapshots | |
 | `/src/renderer/audio` | Hidden audio window, capture sources, playback, DSP | |
-| `/src/renderer/uikit` | Standalone component library: the home of every reusable UI primitive | [`CLAUDE.md`](../src/renderer/uikit/CLAUDE.md) (authoring rules) |
-| `/src/renderer/components` | Persephone-coupled views and models (icons, file lists, trees, page manager); never a new pure primitive | [uikit-vs-components-split.md](standards/uikit-vs-components-split.md) |
+| `/src/renderer/view` | What every view is built on: `VanillaView`, keyed lists, slots, pooled rows | `vanilla-view.ts` |
+| `/src/renderer/controls` | What Persephone adds to persephone-ui-kit (submodule `/ui-kit`): small views with its icons and names, dialogs, menus, panel and text helpers, and the files that load the kit | [`CLAUDE.md`](../src/renderer/controls/CLAUDE.md) (from before the kit; rewritten when EPIC-293 closes) || `/src/renderer/components` | Persephone-coupled views and models (icons, file lists, trees, page manager); never a new pure primitive | [uikit-vs-components-split.md](standards/uikit-vs-components-split.md) |
 | `/src/renderer/core` | State primitives (`state/`), utilities (`utils/file-path.ts` for paths) | |
 | `/src/renderer/theme` | Styling | `color.ts` (color tokens) |
 | `/boards-assets` | Recommended-components catalog for Boards | |

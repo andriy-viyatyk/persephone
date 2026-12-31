@@ -1,6 +1,6 @@
-import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { DialogFrameView, type DialogFrameButton } from "../../controls/DialogFrameView";
+import { createPanelElement } from "../../controls/panel-style";
+import { VanillaView } from "../../view/vanilla-view";
 import { MonacoEditorHostView } from "../../editors/shared/MonacoEditorHostView";
 import type { MonacoEditorHostProps } from "../../editors/shared/MonacoEditorHostView";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";

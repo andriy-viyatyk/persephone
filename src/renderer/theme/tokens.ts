@@ -1,7 +1,7 @@
-// Design token constants for UIKit components.
+// Design token constants for views.
 // Numeric values align with the app's spacing, size, and typography tokens.
 //
-// Usage in UIKit view styles:
+// Usage in view styles:
 //   import { spacing, gap, radius, height, fontSize } from "./tokens";
 //
 // Values are pixels. Add CSS units when assigning them through CSSOM; static

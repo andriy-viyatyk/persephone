@@ -1,5 +1,5 @@
 import { RootsTree, type RootsTreeOptions } from "../../components/RootsTree";
-import { createIconElement } from "../../uikit/shared/slots";
+import { createIconElement } from "../../view/slots";
 
 /** Toolsets in the tree of their folders. */
 export class ToolsTree extends RootsTree {

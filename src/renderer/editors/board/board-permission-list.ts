@@ -1,8 +1,8 @@
 import color from "../../theme/color";
-import { createIconElement } from "../../uikit/shared/slots";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import type { TextSize } from "../../uikit/Text/text-style";
+import { createIconElement } from "../../view/slots";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import type { TextSize } from "../../controls/text-style";
 import { boardPermissionDiffLines, boardPermissionLines, boardServiceUsesLine } from "../../api/boards/board-permission-copy";
 import { BoardGrant, type BoardGrantInput } from "../../../shared/board/board-grant";
 import type { BoardPermissionLine } from "../../api/boards/board-permission-copy";

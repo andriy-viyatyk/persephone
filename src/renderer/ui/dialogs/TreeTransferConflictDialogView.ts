@@ -1,8 +1,8 @@
-import { CheckboxView } from "../../uikit/Checkbox/CheckboxView";
-import { DialogFrameView } from "../../uikit/Dialog/DialogFrameView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { CheckboxView } from "../../controls/CheckboxView";
+import { DialogFrameView } from "../../controls/DialogFrameView";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import type { TreeTransferConflictDialogModel } from "../../api/dialogs/TreeTransferConflictDialog";
 import { t } from "../../../shared/i18n/t";

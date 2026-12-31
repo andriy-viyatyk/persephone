@@ -1,10 +1,10 @@
 import { t } from "../../../shared/i18n/t";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { reportFramePress } from "../../uikit/shared/frame-press";
+import { VanillaView } from "../../view/vanilla-view";
+import { reportFramePress } from "../../view/frame-press";
 import type { HtmlEditor } from "./HtmlEditor";
 import { api } from "../../../ipc/renderer/api";
 import { errMessage } from "../../../shared/utils";
-import { createTextElement } from "../../uikit/Text/text-style";
+import { createTextElement } from "../../controls/text-style";
 import { mayLoadDirectly } from "../../api/pages/page-source-session";
 
 // Injected into the previewed HTML. The nested browser document owns both listeners

@@ -1,6 +1,6 @@
 # Component Creation Guide
 
-> Read this before creating a new UI component. For the full set of UIKit authoring rules (data-attribute state model, controlled-component contract, trait-based data binding, naming conventions, design tokens, file template), see [`src/renderer/uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md) — that file is the canonical reference.
+> Read this before creating a new UI component. For the full set of UIKit authoring rules (data-attribute state model, controlled-component contract, trait-based data binding, naming conventions, design tokens, file template), see [`src/renderer/controls/CLAUDE.md`](../../src/renderer/controls/CLAUDE.md) — that file is the canonical reference.
 
 ## Where to put your component
 
@@ -49,7 +49,7 @@ Open URL dialog: `api/dialogs/OpenUrlDialog.ts`, `ui/dialogs/OpenUrlDialogView.t
    Commit dialog). After an `await`, check `isLive`. Register listeners with `own()`.
 
 2. **View**, `ui/dialogs/XDialogView.ts`: build a `DialogFrameView`
-   (`uikit/Dialog/DialogFrameView.ts`) with `name` (the dialog's `data-name`), `title`, `icon`, `body`,
+   (`controls/DialogFrameView.ts`) with `name` (the dialog's `data-name`), `title`, `icon`, `body`,
    `views` (the body's views, which the frame mounts and owns), `buttons` and `onCancel`. Pass
    `frame.root` to `super()`, keep the frame with `this.child(frame)` and call `frame.mount()` in
    `onMount()`. Bind state there; update the body views and call `frame.setButtons()` when a label or
@@ -61,7 +61,7 @@ Open URL dialog: `api/dialogs/OpenUrlDialog.ts`, `ui/dialogs/OpenUrlDialogView.t
 3. **Focus and keys.** Mark the safe button with `cancel: true`: it gets the first focus unless you name
    another with `initialFocus` (the example focuses its textarea). Without either, no button is focused.
    `onSubmit` handles Enter from a single-line text input only; other keys, such as the example's
-   Ctrl+Enter, go through `onKeyDown`. See [UIKit Rule 5](../../src/renderer/uikit/CLAUDE.md#rule-5--focus-trap-modal-dialogs-only).
+   Ctrl+Enter, go through `onKeyDown`. See [UIKit Rule 5](../../src/renderer/controls/CLAUDE.md#rule-5--focus-trap-modal-dialogs-only).
 
 4. **Register the view.** A dialog in `ui/dialogs/` adds one line to
    `ui/dialogs/register-dialog-views.ts`. A dialog that belongs to a lazily loaded editor calls
@@ -84,7 +84,7 @@ Open URL dialog: `api/dialogs/OpenUrlDialog.ts`, `ui/dialogs/OpenUrlDialogView.t
 
 ## Authoring rules
 
-**UIKit primitives** follow the rules in [`src/renderer/uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md). Briefly:
+**UIKit primitives** follow the rules in [`src/renderer/controls/CLAUDE.md`](../../src/renderer/controls/CLAUDE.md). Briefly:
 
 - **Rule 1** — `data-type` (required) + `data-*` state attributes on the root element; style state via scoped attribute selectors, never via state classes. Components use co-located static CSS.
 - **Rule 2** — controlled components only; the view never owns the component's primary value.
@@ -101,7 +101,7 @@ Open URL dialog: `api/dialogs/OpenUrlDialog.ts`, `ui/dialogs/OpenUrlDialogView.t
 Two traps are part of the contract: claiming a child view does not mount it, so call `mount()` exactly
 once before inserting or returning its root; and a root whose CSS sets `display` needs a same-layer
 `<root-selector>[hidden] { display: none; }` counter-rule so `.hidden = ...` remains effective. The full
-lifecycle and styling details live in `uikit/CLAUDE.md`.
+lifecycle and styling details live in `controls/CLAUDE.md`.
 
 `DialogView` owns the shared Escape boundary. Its `onKeyDown` callback runs first for every key;
 when it calls `preventDefault()`, the dialog does not invoke `onEscape`. Otherwise an Escape key
@@ -181,7 +181,7 @@ rejects it and the runtime resolver throws if the type boundary has been bypasse
 Runtime-sourced names must be validated at their boundary and use the visible icon placeholder; an
 empty `<svg>` is never a valid fallback.
 
-`SlotContent` is the native slot-content type exported by `uikit/shared/fill-slot.ts`; it accepts
+`SlotContent` is the native slot-content type exported by `view/fill-slot.ts`; it accepts
 text, DOM nodes, and arrays of those values. `fillSlot` owns replacement and cleanup for a
 view-owned DOM region. When the requested native nodes are already the host's exact direct
 children, it preserves them in place while still advancing its generation; text content is not
@@ -266,10 +266,10 @@ UIKit components and Storybook demos use framework-free `VanillaView` implementa
 - Component name — PascalCase (`Button`, `MultiSelect`).
 - File name — `<ComponentName>View.ts` inside the component's own subfolder.
 - `data-type` attribute — kebab-case matching the component name (`data-type="multi-select"`).
-- `name?: string` debug prop — every UIKit primitive accepts it and emits it as `data-name="…"` on the same root element that carries `data-type`; see `uikit/CLAUDE.md` for the naming contract.
-- For prop-naming guidelines, see the **Naming conventions** section in [`uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md).
+- `name?: string` debug prop — every UIKit primitive accepts it and emits it as `data-name="…"` on the same root element that carries `data-type`; see `controls/CLAUDE.md` for the naming contract.
+- For prop-naming guidelines, see the **Naming conventions** section in [`controls/CLAUDE.md`](../../src/renderer/controls/CLAUDE.md).
 
 ## Component file template
 
-Use the template at the bottom of [`uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md) — single
+Use the template at the bottom of [`controls/CLAUDE.md`](../../src/renderer/controls/CLAUDE.md) — single
 native root, co-located static CSS, `data-type` + `data-*` state, and `name?: string` debug prop.

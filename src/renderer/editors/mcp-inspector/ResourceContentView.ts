@@ -1,8 +1,8 @@
 import type { editor } from "monaco-editor";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createPanelElement } from "../../controls/panel-style";
 import { t } from "../../../shared/i18n/t";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import { ui } from "../../api/ui";
 import { MarkdownView } from "../markdown/MarkdownView";
 import { MonacoEditorHostView } from "../shared/MonacoEditorHostView";

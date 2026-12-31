@@ -1,4 +1,4 @@
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import type { ImageAnnotationMark, ImageAnnotationModel } from "./ImageAnnotationModel";
 import { renderAnnotationSvg } from "./annotation-render";
 import { ANNOTATION_CANVAS_COLOR, annotationCanvasBounds, clampToReach, isCanvasExtended } from "./annotation-canvas";

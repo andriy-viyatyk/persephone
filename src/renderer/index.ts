@@ -1,6 +1,6 @@
 import { startClearButtons, startTooltips } from "@persephone-ui/core";
-import { setProgressPlace } from "./uikit/Progress/progressModel";
-import { ignoreFocusBehind } from "./uikit/shared/frame-press";
+import { setProgressPlace } from "./controls/progressModel";
+import { ignoreFocusBehind } from "./view/frame-press";
 import { DialogsView } from "./ui/dialogs/DialogsView";
 import { installBoardDialogController } from "./ui/dialogs/board-dialog-controller";
 import { PoppersView } from "./ui/dialogs/poppers/PoppersView";

@@ -1,6 +1,6 @@
 import { NumberField } from "./NumberField";
 import type { SettingsStore } from "./settings-store";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../../view/vanilla-view";
 
 export interface PortFieldProps {
     store: SettingsStore<number>;

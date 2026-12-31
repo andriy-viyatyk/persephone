@@ -99,7 +99,7 @@ provider when the category is strictly below the root (`TreePathSemantics.parent
 `isParentRowOf` recognizes it, including a copy that passed through the scripting facade. It opens
 the parent's folder view, even when the parent folder is claimed.
 
-The UIKit `Breadcrumb` is used with its opt-in `clipStart` prop: on overflow it shrinks within the toolbar row and clips the **start** (root) side, keeping the trailing (current) folder visible. See [`uikit/CLAUDE.md`](../../../src/renderer/uikit/CLAUDE.md) for the component contract.
+The UIKit `Breadcrumb` is used with its opt-in `clipStart` prop: on overflow it shrinks within the toolbar row and clips the **start** (root) side, keeping the trailing (current) folder visible. See [`controls/CLAUDE.md`](../../../src/renderer/controls/CLAUDE.md) for the component contract.
 
 ### Selection, Drag-and-Drop and Live Refresh
 

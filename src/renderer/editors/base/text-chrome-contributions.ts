@@ -1,5 +1,5 @@
 import type { TextFileModel } from "../content-host/TextFileModel";
-import type { VanillaView } from "../../uikit/shared/vanilla-view";
+import type { VanillaView } from "../../view/vanilla-view";
 
 export type TextChromeContributionSlot = "right-leading";
 

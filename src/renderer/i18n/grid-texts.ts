@@ -1,5 +1,5 @@
 import { t } from "../../shared/i18n/t";
-import type { GridTexts } from "../uikit/shared/uikit-text";
+import type { GridTexts } from "../controls/control-text";
 
 /** The texts of the data grid. What a row is called is the option `rowNoun` of a grid: "row", "column" or "variable". */
 export function translatedGridTexts(): Partial<GridTexts> {

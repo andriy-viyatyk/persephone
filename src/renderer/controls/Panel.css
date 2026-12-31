@@ -1,0 +1,101 @@
+@layer controls {
+    .panel-root {
+        display: flex;
+        box-sizing: border-box;
+        flex-direction: row;
+    }
+
+    .panel-root[data-direction="column"] { flex-direction: column; }
+    .panel-root[data-direction="row-reverse"] { flex-direction: row-reverse; }
+    .panel-root[data-direction="column-reverse"] { flex-direction: column-reverse; }
+
+    .panel-root[data-bg="default"] { background-color: var(--color-bg-default); }
+    .panel-root[data-bg="light"] { background-color: var(--color-bg-light); }
+    .panel-root[data-bg="dark"] { background-color: var(--color-bg-dark); }
+    .panel-root[data-bg="overlay"] { background-color: var(--color-bg-overlay); }
+
+    /* Borders (subtle = color.border.light, default = color.border.default). */
+    .panel-root[data-border] { border: 1px solid var(--color-border-light); }
+    .panel-root[data-border-top] { border-top: 1px solid var(--color-border-light); }
+    .panel-root[data-border-bottom] { border-bottom: 1px solid var(--color-border-light); }
+
+    .panel-root[data-border-color="default"] { border-color: var(--color-border-default); }
+    .panel-root[data-border-color="default"][data-border-top] {
+        border-top-color: var(--color-border-default);
+    }
+    .panel-root[data-border-color="default"][data-border-bottom] {
+        border-bottom-color: var(--color-border-default);
+    }
+
+    .panel-root[data-border-color="active"] { border-color: var(--color-border-active); }
+    .panel-root[data-border-color="active"][data-border-top] {
+        border-top-color: var(--color-border-active);
+    }
+    .panel-root[data-border-color="active"][data-border-bottom] {
+        border-bottom-color: var(--color-border-active);
+    }
+
+    /* Accent stripe (3 px left border). Keep this order relative to border-color overrides. */
+    .panel-root[data-accent="info"] { border-left: 3px solid var(--color-misc-blue); }
+    .panel-root[data-accent="warn"] { border-left: 3px solid var(--color-misc-yellow); }
+    .panel-root[data-accent="error"] { border-left: 3px solid var(--color-misc-red); }
+    .panel-root[data-accent="success"] { border-left: 3px solid var(--color-misc-green); }
+
+    /* A Panel is a layout box, never a control, so it must not paint a focus ring.
+     *
+     * Several views make their root panel focusable to receive keyboard routing or scroll keys --
+     * `TextChromeView` (tabindex 0, the chrome shared by the text-based editors) and
+     * `MarkdownBodyView` (tabindex -1) both do. Chromium's UA rule then paints
+     * `outline: auto 1px` on `:focus-visible`, drawn in the platform accent colour, which reads as
+     * a light border around the whole editor area on the dark theme. It appears only after
+     * keyboard interaction -- `:focus-visible` does not match a plain mouse click -- which is why
+     * it looked intermittent.
+     *
+     * Scoped to the layout primitive rather than reset globally: real controls (Button, Input,
+     * Checkbox, ...) keep their own focus affordances, so nothing that a keyboard user relies on
+     * is being removed here.
+     */
+    .panel-root:focus,
+    .panel-root:focus-visible {
+        outline: none;
+    }
+
+    .panel-root[data-clickable] { cursor: pointer; }
+    .panel-root[data-clickable]:hover { background-color: var(--color-bg-light); }
+
+    /* Descendants tagged with data-visibility="parent-hover" are hidden until the panel is
+       hovered or contains keyboard focus. This also intentionally reaches into child widgets. */
+    .panel-root[data-reveal-on-hover] [data-visibility="parent-hover"] {
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.15s;
+    }
+    .panel-root[data-reveal-on-hover]:hover [data-visibility="parent-hover"],
+    .panel-root[data-reveal-on-hover]:focus-within [data-visibility="parent-hover"] {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
+/* The HTML hidden attribute loses to the author display rule above (UA [hidden]
+   has lower precedence), so vanilla views toggling .hidden need this counter-rule. */
+@layer controls {
+    .panel-root[hidden] { display: none; }
+}
+
+@layer controls {
+    [data-type="spacer"] { flex: 1 1 auto; }
+
+    [data-type="divider"] {
+        flex-shrink: 0;
+        width: 100%;
+        height: 1px;
+        background-color: var(--color-border-default);
+    }
+
+    [data-type="divider"][data-orientation="vertical"] {
+        align-self: stretch;
+        width: 1px;
+        height: auto;
+    }
+}

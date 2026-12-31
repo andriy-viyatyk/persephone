@@ -1,6 +1,6 @@
 import { Splitter } from "@persephone-ui/core";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { nameElement } from "../../uikit/shared/name-element";
+import { createPanelElement } from "../../controls/panel-style";
+import { nameElement } from "../../view/name-element";
 
 /** The header of a panel: its title, and what follows it. */
 export function createPanelHeader(title: string, ...rest: Element[]): HTMLElement {

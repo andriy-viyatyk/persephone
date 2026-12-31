@@ -3,8 +3,8 @@ import {
     applyPanelAttributes,
     createPanelElement,
     resolvePanelAttributes,
-} from "../../uikit/Panel/panel-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+} from "../../controls/panel-style";
+import { VanillaView } from "../../view/vanilla-view";
 
 // The image is loaded straight from the catalog URL, not fetched through main or stored by the app,
 // so screenshots are the one part of a catalog that may be missing offline.

@@ -12,7 +12,7 @@ import { formatDate, formatDateTime, formatTime, formatRelativeTime, formatNumbe
 import { api } from "../../ipc/renderer/api";
 import type { LanguagePack } from "../../shared/i18n/pack";
 import { texts } from "@persephone-ui/core";
-import { setGridTexts, setUikitText } from "../uikit/shared/uikit-text";
+import { setGridTexts, setControlText } from "../controls/control-text";
 import { translatedGridTexts } from "./grid-texts";
 
 const nodeFs = require("fs") as typeof import("fs");
@@ -80,7 +80,7 @@ const pseudoPack = activeLocale === "en-XA" ? createPseudoLocalePack() : undefin
 
 setActiveLocale(activeLocale);
 setLocalePacks(userPack ?? pseudoPack, builtInPack);
-setUikitText({
+setControlText({
     dateLocale: activeLocale === "en-XA" ? "en" : activeLocale,
     loading: t("common.loading"),
     searchPlaceholder: t("menus.searchPlaceholder"),

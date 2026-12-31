@@ -1,10 +1,10 @@
 import { rendererProfileName } from "../../../../shared/application-profile";
 import { TComponentState } from "../../../core/state/state";
 import { api } from "../../../../ipc/renderer/api";
-import { ButtonView } from "../../../uikit/Button/ButtonView";
-import type { ButtonProps } from "../../../uikit/Button/ButtonView";
-import { SubtreeSwap } from "../../../uikit/shared/subtree-swap";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { ButtonView } from "../../../controls/ButtonView";
+import type { ButtonProps } from "../../../controls/ButtonView";
+import { SubtreeSwap } from "../../../view/subtree-swap";
+import { VanillaView } from "../../../view/vanilla-view";
 import { t } from "../../../../shared/i18n/t";
 import { createSectionRoot, panel, text } from "./settings-native";
 import { defaultBrowserDescriptor, type DefaultBrowserDescriptor } from "../default-browser-descriptor";

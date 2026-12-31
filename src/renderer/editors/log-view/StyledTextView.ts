@@ -1,5 +1,5 @@
 import type { StyledText } from "./logTypes";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 
 export interface StyledTextViewProps {
     text: StyledText;

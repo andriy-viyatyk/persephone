@@ -2,7 +2,7 @@ import { SvgEditor } from "./SvgEditor";
 import { SvgBodyView } from "./SvgBodyView";
 import { TextEditorPageView } from "../base/TextEditorPageView";
 import { ImageActionsToolbarView, type ImageToolbarItem } from "../shared/ImageActionsToolbarView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 
 const svgItems: ReadonlyArray<ImageToolbarItem> = [
     { kind: "action", action: "draw" },

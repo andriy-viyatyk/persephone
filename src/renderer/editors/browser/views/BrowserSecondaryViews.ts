@@ -1,6 +1,6 @@
 import { SecondaryViewsView } from "../../base/secondary-views/SecondaryViewsView";
 import type { EditorModelInstance as EditorModel } from "../../base/EditorModel";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { BrowserPanelHost } from "../BrowserPanelHost";
 import { sameItems } from "../../../core/utils/utils";
 

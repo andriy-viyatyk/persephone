@@ -1,7 +1,7 @@
-import { HelpIconView } from "../../../uikit/HelpIcon/HelpIconView";
+import { HelpIconView } from "../../../controls/HelpIconView";
 import { t } from "../../../../shared/i18n/t";
-import { createPanelElement, type PanelStyleProps } from "../../../uikit/Panel/panel-style";
-import { createTextElement, type TextStyleProps } from "../../../uikit/Text/text-style";
+import { createPanelElement, type PanelStyleProps } from "../../../controls/panel-style";
+import { createTextElement, type TextStyleProps } from "../../../controls/text-style";
 import "../settings.css";
 
 export type EmptyProps = Record<string, never>;

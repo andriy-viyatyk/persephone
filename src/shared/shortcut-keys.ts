@@ -1,7 +1,7 @@
 /**
  * The letter shortcuts and the rule that matches them on any keyboard layout.
  *
- * No imports: the board frame, the guest preload, uikit and main all load this file.
+ * No imports: the board frame, the guest preload, the renderer and main all load this file.
  */
 
 export type ShortcutModifier = "Alt" | "Shift";

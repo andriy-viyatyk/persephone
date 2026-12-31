@@ -1,9 +1,9 @@
 import { pages } from "../../api/pages";
 import { pageSourceSession, type SourceSession } from "../../api/pages/page-source-session";
-import { FindBar, Minimap } from "../../uikit/kit-advanced";
-import { applyPanelAttributes, createPanelElement, resolvePanelAttributes, type PanelStyleProps } from "../../uikit/Panel/panel-style";
-import { nameElement } from "../../uikit/shared/name-element";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { FindBar, Minimap } from "../../controls/kit-advanced";
+import { applyPanelAttributes, createPanelElement, resolvePanelAttributes, type PanelStyleProps } from "../../controls/panel-style";
+import { nameElement } from "../../view/name-element";
+import { VanillaView } from "../../view/vanilla-view";
 import type { MarkdownBodyHostState, MarkdownBodyModel, MarkdownQueueEvent } from "./MarkdownBodyModel";
 import { MarkdownView, type MarkdownSource } from "./MarkdownView";
 import { markdownOriginForPath, type MarkdownOrigin } from "./markdown-links";

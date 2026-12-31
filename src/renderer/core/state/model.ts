@@ -3,7 +3,7 @@ import { DisposableStore } from "../../../shared/disposable-store";
 import { OwnerScheduler } from "../utils/scheduling";
 
 /**
- * Slot-by-slot dependency comparison, shared with `uikit/shared/deps-gate.ts` so a vanilla view's
+ * Slot-by-slot dependency comparison, shared with `view/deps-gate.ts` so a vanilla view's
  * change detection uses the same identity semantics everywhere.
  * A length mismatch counts as changed.
  */

@@ -2,7 +2,7 @@
 
 This folder holds **persephone-coupled components only**. Each remaining sub-folder depends on `app.*` APIs, the page model, the file system, or the scripting system — that's the criterion for living here.
 
-**New reusable primitives do NOT go here.** They go in [`src/renderer/uikit/`](../uikit/CLAUDE.md).
+**New reusable primitives do NOT go here.** They go in [`src/renderer/controls/`](../controls/CLAUDE.md).
 
 Remaining folders:
 - `icons/` — uses Persephone's icon registration system

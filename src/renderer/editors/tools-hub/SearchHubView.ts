@@ -1,10 +1,10 @@
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createPanelElement } from "../../controls/panel-style";
 import { t } from "../../../shared/i18n/t";
 import type { ToolsHubStatus } from "./tools-hub-status";
 import type { SearchHubTab, ToolsHubEditor } from "./ToolsHubEditor";
 import { SegmentedControl } from "@persephone-ui/core";
-import { nameElement, nameSegments } from "../../uikit/shared/name-element";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { nameElement, nameSegments } from "../../view/name-element";
+import { VanillaView } from "../../view/vanilla-view";
 import "./SearchHubView.css";
 import { SearchBoardsTabView } from "./SearchBoardsTab";
 import { catalogLifecycles } from "../../api/catalog/catalog-lifecycles";

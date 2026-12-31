@@ -1,5 +1,5 @@
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
+import { VanillaView } from "../../view/vanilla-view";
+import { IconButtonView, type IconButtonProps } from "../../controls/IconButtonView";
 import type { IconName } from "../../theme/icon-registry";
 import { t } from "../../../shared/i18n/t";
 import type { MessageKey } from "../../../shared/i18n/en";

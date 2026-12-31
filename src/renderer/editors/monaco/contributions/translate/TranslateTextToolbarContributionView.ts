@@ -1,7 +1,7 @@
-import { IconButtonView } from "../../../../uikit/IconButton/IconButtonView";
-import { MenuView } from "../../../../uikit/Menu/MenuView";
+import { IconButtonView } from "../../../../controls/IconButtonView";
+import { MenuView } from "../../../../controls/MenuView";
 import type { MenuItem } from "../../../../core/events/context-menu";
-import { VanillaView } from "../../../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../../../view/vanilla-view";
 import { t } from "../../../../../shared/i18n/t";
 import type { TranslateTextPageController } from "./TranslateTextPageController";
 import type { MonacoEditor } from "../../MonacoEditor";

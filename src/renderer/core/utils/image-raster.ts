@@ -1,4 +1,4 @@
-/** Pure raster and Blob conversion helpers shared by editor actions and UIKit. */
+/** Pure raster and Blob conversion helpers shared by editor actions. */
 
 function loadImage(src: string): Promise<HTMLImageElement> {
     return new Promise((resolve, reject) => {

@@ -32,8 +32,7 @@ nothing of the old components is left. Boards get the kit after this epic, not i
 | [US-2685](../tasks/US-2685-ui-kit-tree/README.md) | Tree and Explorer | Implemented |
 | [US-2686](../tasks/US-2686-ui-kit-grid/README.md) | Data grid | Implemented |
 | [US-2687](../tasks/US-2687-ui-kit-markdown/README.md) | Markdown viewer, search, minimap, image viewport | Implemented |
-| [US-2688](../tasks/US-2688-ui-kit-clean-up/README.md) | Clean-up: components, options, colours and texts without use; name and shape of the folder `uikit/` | In progress |
-| — | Cleaning up: the rest of the old components, name and shape of the folder `uikit/` | |
+| [US-2688](../tasks/US-2688-ui-kit-clean-up/README.md) | Clean-up: components, options, colours and texts without use; `uikit/` divided into `view/` and `controls/` | Implemented |
 | — | Completion of the whole epic: code review, developer documents, user guides, translations, UI tests | |
 
 A task gets its number and its document when its turn comes, because each one changes what the next one finds.
@@ -87,7 +86,7 @@ nearly all of the renderer is touched, and much of it several times.
 ### Left for the end
 
 - `npm run docs:check` names files and types in the documents that are gone; it isn't run as a gate until then.
-- Documents that name the storybook: `doc/architecture/`, `doc/standards/` (component guide), `src/renderer/uikit/CLAUDE.md`,
+- Documents that name the storybook: `doc/architecture/`, `doc/standards/` (component guide), `src/renderer/controls/CLAUDE.md`,
   `assets/guides/scripting/api/editors.md`.
 - UI tests: `[data-active]` on an icon button is now `aria-pressed` or `data-tone`; `data-size` is `small` or not there, `data-variant` has the kit's words.
 - UI tests and guides: `grid-search-clear`, `link-editor-search-clear`, `edit-link-img-clear` and `board-toolbar-control-<id>-clear` are gone (the kit's x is
@@ -111,15 +110,18 @@ nearly all of the renderer is touched, and much of it several times.
   `.pk-image-viewport-content` and `.pk-image-viewport-bar`. The find bar of a Markdown page is always there, hidden while it is closed.
 - UI tests and guides, after US-2688: `tabs-panel-host` is `browser-tabs-root` (guides `editors/browser/layout.md`, `network-and-agent.md`); rows of repositories are `.pk-list-item` and keep their names, `aria-selected` instead of `data-selected`; an icon is a direct child of
   its icon button. `app.themes.contrast()` has other names for the status texts.
-- Documents that describe the old Markdown view: `doc/architecture/`, `src/renderer/uikit/CLAUDE.md`; user guides `editors/markdown.md`, those of the image, SVG and Mermaid pages.
-- Documents that describe the old grid: `src/renderer/uikit/CLAUDE.md`, `src/renderer/components/CLAUDE.md`, `doc/architecture/`; user guides about the Grid editor (filters, columns) and `page.editor.filters`.
+- Documents that describe the old Markdown view: `doc/architecture/`, `src/renderer/controls/CLAUDE.md`; user guides `editors/markdown.md`, those of the image, SVG and Mermaid pages.
+- Documents that describe the old grid: `src/renderer/controls/CLAUDE.md`, `src/renderer/components/CLAUDE.md`, `doc/architecture/`; user guides about the Grid editor (filters, columns) and `page.editor.filters`.
 - Documents that describe the old tree: `doc/architecture/` (trait-system, key-files, secondary-views), `doc/standards/`, `src/renderer/components/CLAUDE.md`; user guides about the Explorer's search and keys.
-- Documents that describe the old frame: `secondary-views` (header host), `browser-editor`, `component-guide`, `src/renderer/uikit/CLAUDE.md`; user guides with pictures or descriptions of
+- Documents that describe the old frame: `secondary-views` (header host), `browser-editor`, `component-guide`, `src/renderer/controls/CLAUDE.md`; user guides with pictures or descriptions of
   the side panels and browser tabs.
 - Documents that describe the old lists: `doc/architecture/` (context-menu, overview, trait-system, ui-element-contract, secondary-views/panels,
   key-files/ui-theme), `doc/standards/` (component-guide, uikit-vs-components-split, vanilla-views), `src/renderer/components/CLAUDE.md`.
 - Translations: the new texts in `uikit` (`resetZoom` is gone there), `mneme.searchMode`, `shell.resizeGroupedPages` and `browser.tabs`, in all languages.
-- Documents that describe the old overlays: `src/renderer/uikit/CLAUDE.md`, `doc/architecture/context-menu.md`, `ui.d.ts` (`notifyProgress` says "centered").
+- Documents that describe the old overlays: `src/renderer/controls/CLAUDE.md`, `doc/architecture/context-menu.md`, `ui.d.ts` (`notifyProgress` says "centered").
+- `src/renderer/controls/CLAUDE.md` is still the authoring guide of the old components: rewrite it for `view/` and `controls/`. `doc/standards/uikit-vs-components-split.md` needs a new name and content; `data-type`, layer and path
+  names with `uikit` in `doc/architecture/`.
+- Layer `components` of `PagePipeStatusView.css` and `PipeStageListView.css` isn't in the order of `style-layers.css`, so it wins over all others.
 - A page of the Storybook editor that is still open in a saved session: what the user sees on start.
 
 ## Notes

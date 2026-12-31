@@ -7,10 +7,10 @@ import { FileDiffEditor, type FileDiffEditorState } from "./FileDiffEditor";
 import { GitTreeView } from "../../components/git-tree/GitTreeView";
 import type { GitTreeProps, GitTreeSideSelect } from "../../components/git-tree/GitTreeView";
 import { syntheticCommitRow, type GitCommitRow } from "../../components/git-tree/swimlane-layout";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { IconButtonView } from "../../controls/IconButtonView";
+import { VanillaView } from "../../view/vanilla-view";
 import { createGitReadErrorLine } from "../../components/git-tree/git-read-error-line";
 import { t } from "../../../shared/i18n/t";
 

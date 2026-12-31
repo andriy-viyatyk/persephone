@@ -4,8 +4,8 @@ import { getPlatformFeature } from "../../../../shared/platform-features";
 import { CheckboxField } from "../fields/CheckboxField";
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
-import { HelpIconView } from "../../../uikit/HelpIcon/HelpIconView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { HelpIconView } from "../../../controls/HelpIconView";
+import { VanillaView } from "../../../view/vanilla-view";
 import { createSectionRoot, helpIcon, panel } from "./settings-native";
 import { t } from "../../../../shared/i18n/t";
 

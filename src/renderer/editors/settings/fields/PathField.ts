@@ -1,6 +1,6 @@
-import { ButtonView } from "../../../uikit/Button/ButtonView";
-import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { ButtonView } from "../../../controls/ButtonView";
+import { IconButtonView } from "../../../controls/IconButtonView";
+import { VanillaView } from "../../../view/vanilla-view";
 import { fpBasename } from "../../../core/utils/file-path";
 import { ui } from "../../../api/ui";
 import { panel, settingsLink, settingsPath, settingsPlaceholder, text } from "../sections/settings-native";

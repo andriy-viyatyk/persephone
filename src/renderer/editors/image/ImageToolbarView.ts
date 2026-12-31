@@ -1,8 +1,8 @@
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createPanelElement } from "../../controls/panel-style";
 import type { MenuItem } from "../../core/events/context-menu";
 import { t } from "../../../shared/i18n/t";
 import { ImageActionsToolbarView, type ImageToolbarItem } from "../shared/ImageActionsToolbarView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import type { ImageEditor } from "./ImageEditor";
 
 export interface ImageToolbarViewProps {

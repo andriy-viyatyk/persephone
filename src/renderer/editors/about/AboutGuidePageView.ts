@@ -6,11 +6,11 @@ import { createLinkData } from "../../../shared/link-data";
 import type { GuideTreeNode } from "../../../shared/guides";
 import { guideUrl, parseGuideUrl } from "../../../shared/guides/guide-links";
 import { errMessage } from "../../../shared/utils";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import type { IOwnedView } from "../../uikit/shared/vanilla-view";
+import { ButtonView } from "../../controls/ButtonView";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
+import type { IOwnedView } from "../../view/vanilla-view";
 import type {
     MarkdownBodyModel,
 } from "../markdown/MarkdownBodyModel";

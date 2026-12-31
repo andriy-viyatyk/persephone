@@ -1,8 +1,8 @@
 import { app } from "../../api/app";
 import { rendererProfileName } from "../../../shared/application-profile";
 import { t } from "../../../shared/i18n/t";
-import { createIconElement } from "../../uikit/shared/slots";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createIconElement } from "../../view/slots";
+import { VanillaView } from "../../view/vanilla-view";
 import { createSystemButton, createWindowToggleButton, updateWindowToggle } from "./header-buttons";
 import { GlobalMuteButtonView } from "./GlobalMuteButtonView";
 

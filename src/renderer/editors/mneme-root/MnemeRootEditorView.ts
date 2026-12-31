@@ -1,14 +1,14 @@
-import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
+import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
 import { Select, Textarea, type ListItem, type SelectProps, type TextareaProps } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import type { ButtonProps } from "../../uikit/Button/ButtonView";
-import { SpinnerView } from "../../uikit/Spinner/SpinnerView";
-import { TagsInput, type TagsInputProps } from "../../uikit/kit-advanced";
-import { DateInput, isDate, type DateInputProps } from "../../uikit/kit-dates";
+import { nameElement } from "../../view/name-element";
+import { ButtonView } from "../../controls/ButtonView";
+import type { ButtonProps } from "../../controls/ButtonView";
+import { SpinnerView } from "../../controls/SpinnerView";
+import { TagsInput, type TagsInputProps } from "../../controls/kit-advanced";
+import { DateInput, isDate, type DateInputProps } from "../../controls/kit-dates";
 import { MarkdownView } from "../markdown/MarkdownView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import { PageToolbarView, type PageToolbarViewProps } from "../base/PageToolbarView";
 import {
     MnemeRootEditorModel,

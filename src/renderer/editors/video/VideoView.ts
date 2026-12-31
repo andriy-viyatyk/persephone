@@ -1,11 +1,11 @@
 import { t } from "../../../shared/i18n/t";
 import type { ParsedHttpRequest } from "../../core/utils/http-request";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { ButtonView } from "../../controls/ButtonView";
+import { createPanelElement } from "../../controls/panel-style";
 import { Textarea, type TextareaProps } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { nameElement } from "../../view/name-element";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import { PageToolbarView, type PageToolbarViewProps } from "../base/PageToolbarView";
 import { EditorStatusBarView } from "../base/EditorStatusBarView";
 import { VideoEditor } from "./VideoEditor";

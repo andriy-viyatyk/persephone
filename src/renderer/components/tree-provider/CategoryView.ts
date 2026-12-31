@@ -1,12 +1,12 @@
 import { showAppPopupMenu } from "../../api/dialogs/showPopupMenu";
 import { createComponentModelDriver, type ComponentModelDriver } from "../../core/state/model";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import type { GridModelCapability } from "../../uikit/shared/pooled-row-host";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { InputView } from "../../uikit/Input/InputView";
-import { createIconElement } from "../../uikit/shared/slots";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { createPanelElement, createSpacerElement } from "../../uikit/Panel/panel-style";
+import { ButtonView } from "../../controls/ButtonView";
+import type { GridModelCapability } from "../../view/pooled-row-host";
+import { IconButtonView } from "../../controls/IconButtonView";
+import { InputView } from "../../controls/InputView";
+import { createIconElement } from "../../view/slots";
+import { VanillaView } from "../../view/vanilla-view";
+import { createPanelElement, createSpacerElement } from "../../controls/panel-style";
 import { t } from "../../../shared/i18n/t";
 import type { ITreeProviderItem } from "../../api/types/io.tree";
 import type { IconName } from "../../theme/icon-registry";
@@ -20,8 +20,8 @@ import {
     type CategoryViewState,
     defaultCategoryViewState,
 } from "./CategoryViewModel";
-import { createDepsGate, type DepsGate } from "../../uikit/shared/deps-gate";
-import "../../uikit/Text/Text.css";
+import { createDepsGate, type DepsGate } from "../../view/deps-gate";
+import "../../controls/Text.css";
 import "./CategoryView.css";
 
 const VIEW_MODE_LABELS: Record<CategoryViewMode, () => string> = {

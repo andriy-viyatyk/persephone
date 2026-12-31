@@ -1,6 +1,6 @@
 import type { IPipeStage } from "../../api/types/io.pipe";
 import { formatBytes } from "../../core/utils/format-bytes";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import "./PipeStageListView.css";
 import { t } from "../../../shared/i18n/t";
 import { httpStatusDisplayText } from "./http-status-text";

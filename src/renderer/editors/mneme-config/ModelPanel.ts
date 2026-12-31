@@ -1,10 +1,10 @@
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { DotView } from "../../uikit/Dot/DotView";
-import { ProgressBarView } from "../../uikit/ProgressBar/ProgressBarView";
-import { KeyedList } from "../../uikit/shared/keyed-list";
-import { claimViewOwnership, VanillaView } from "../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { ButtonView } from "../../controls/ButtonView";
+import { DotView } from "../../controls/DotView";
+import { ProgressBarView } from "../../controls/ProgressBarView";
+import { KeyedList } from "../../view/keyed-list";
+import { claimViewOwnership, VanillaView } from "../../view/vanilla-view";
 import { MnemeConfigEditorModel } from "./MnemeConfigEditorModel";
 import type { WikiModelDownload, WikiModelFile, WikiModelStatus } from "../../api/mneme/mneme-types";
 import { formatBytes } from "../../core/utils/format";

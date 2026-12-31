@@ -1,12 +1,12 @@
 import { List, type ListItem } from "@persephone-ui/core";
 import color from "../../theme/color";
 import { createTreeProviderItemIconElement } from "../../components/icons/icon-elements";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createIconElement } from "../../uikit/shared/slots";
-import { indexAfterDrop } from "../../uikit/shared/list-rows";
-import { nameElement } from "../../uikit/shared/name-element";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { createTextElement } from "../../uikit/Text/text-style";
+import { createPanelElement } from "../../controls/panel-style";
+import { createIconElement } from "../../view/slots";
+import { indexAfterDrop } from "../../controls/list-rows";
+import { nameElement } from "../../view/name-element";
+import { VanillaView } from "../../view/vanilla-view";
+import { createTextElement } from "../../controls/text-style";
 import { t } from "../../../shared/i18n/t";
 import type { LinkItem, LinkSource } from "./linkTypes";
 import { FaviconRowTracker } from "./FaviconRowTracker";

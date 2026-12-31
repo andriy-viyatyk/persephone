@@ -6,19 +6,19 @@ import {
     type ToolbarAction,
 } from "./chrome/board-chrome-protocol";
 import type { BoardChromeOwner, BoardToolbarCatalog } from "./model/BoardFrameChrome";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
-import { ButtonView, type ButtonProps } from "../../uikit/Button/ButtonView";
-import { InputView } from "../../uikit/Input/InputView";
-import { SwitchView, type SwitchProps } from "../../uikit/Switch/SwitchView";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { IconButtonView, type IconButtonProps } from "../../controls/IconButtonView";
+import { ButtonView, type ButtonProps } from "../../controls/ButtonView";
+import { InputView } from "../../controls/InputView";
+import { SwitchView, type SwitchProps } from "../../controls/SwitchView";
 import { Breadcrumb, CLEAR_EVENT, SegmentedControl, Select, type BreadcrumbProps, type ListItem, type Segment, type SegmentedControlProps, type SelectProps } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { MenuView } from "../../uikit/Menu/MenuView";
+import { nameElement } from "../../view/name-element";
+import { MenuView } from "../../controls/MenuView";
 import type { MenuItem } from "../../core/events/context-menu";
-import { fillSlot } from "../../uikit/shared/fill-slot";
-import { createIconElement, isIconName, type IconRef } from "../../uikit/shared/slots";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { fillSlot } from "../../view/fill-slot";
+import { createIconElement, isIconName, type IconRef } from "../../view/slots";
+import { VanillaView } from "../../view/vanilla-view";
 import type { BoardEditorModel } from "./BoardEditorModel";
 import {
     createToolbarIconFallback,

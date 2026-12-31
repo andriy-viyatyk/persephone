@@ -1,10 +1,10 @@
 /** Native implementation of the reusable Git Tree. */
 import type { CellContext, CellRenderer, Column, GridContextMenuEvent } from "@persephone-ui/av-grid";
 import { defaultColumnWidth } from "@persephone-ui/render-grid";
-import { AVGrid, type AVGridOptions } from "../../uikit/kit-grid";
+import { AVGrid, type AVGridOptions } from "../../controls/kit-grid";
 import type { MenuItem } from "../../core/events/context-menu";
 import { showGridContextMenu } from "../../api/dialogs/grid-context-menu";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import { TAG_COLORS } from "../../theme/palette-colors";
 import { REF_COLOR } from "./git-ref-color";
 import { dateText } from "./git-date";

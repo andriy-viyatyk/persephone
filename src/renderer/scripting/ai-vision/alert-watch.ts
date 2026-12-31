@@ -1,11 +1,11 @@
-import { alertsBarModel } from "../../uikit/Notification/AlertsBar";
-import type { AlertData } from "../../uikit/Notification/AlertsBar";
+import { alertsBarModel } from "../../controls/AlertsBar";
+import type { AlertData } from "../../controls/AlertsBar";
 import { logAlertRaised } from "./event-log";
 
 /**
  * Push newly raised error/warning toasts into the agent event feed.
  *
- * The subscription lives here rather than in `AlertsBar` on purpose: UIKit is agnostic of the
+ * The subscription lives here rather than in `AlertsBar` on purpose: controls/ is agnostic of the
  * ai-vision layer, and established that this layer imports the alerts model and never
  * the reverse. Watching the model also catches every producer — `ui.notify`, the unhandled
  * rejection handler, anything that reaches `addAlert` — instead of only the one entry point a

@@ -1,5 +1,5 @@
-import { createContentsElement } from "../../uikit/shared/create-contents-element";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createContentsElement } from "../../view/create-contents-element";
+import { VanillaView } from "../../view/vanilla-view";
 import { TextEditorPageView } from "../base/TextEditorPageView";
 import { LinkEditor } from "./LinkEditor";
 import { LinkBodyView } from "./LinkBody";

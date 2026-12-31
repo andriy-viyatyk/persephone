@@ -1,6 +1,6 @@
-import { createContentsElement } from "../../../uikit/shared/create-contents-element";
+import { createContentsElement } from "../../../view/create-contents-element";
 import { setTooltip } from "@persephone-ui/core";
-import { createIconElement } from "../../../uikit/shared/slots";
+import { createIconElement } from "../../../view/slots";
 import { t } from "../../../../shared/i18n/t";
 
 /** What stands in the header of a side panel. */

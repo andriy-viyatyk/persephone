@@ -1,7 +1,7 @@
-import { CategoryList, type CategoryListProps } from "../../../uikit/kit-advanced";
-import { nameElement } from "../../../uikit/shared/name-element";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { CategoryList, type CategoryListProps } from "../../../controls/kit-advanced";
+import { nameElement } from "../../../view/name-element";
+import { createPanelElement } from "../../../controls/panel-style";
+import { VanillaView } from "../../../view/vanilla-view";
 import { LinkEditor } from "../LinkEditor";
 
 export interface LinkTagsPanelProps {

@@ -1,7 +1,7 @@
 import type { EditorModelInstance as EditorModel } from "./EditorModel";
 import { TextChromeView } from "./TextChromeView";
-import type { SlotContent } from "../../uikit/shared/fill-slot";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import type { SlotContent } from "../../view/fill-slot";
+import { VanillaView } from "../../view/vanilla-view";
 
 export interface TextEditorPageParts {
     body: SlotContent;

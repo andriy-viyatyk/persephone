@@ -1,5 +1,5 @@
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { nameElement } from "../../uikit/shared/name-element";
+import { VanillaView } from "../../view/vanilla-view";
+import { nameElement } from "../../view/name-element";
 import { t } from "../../../shared/i18n/t";
 
 export interface GroupSplitterProps {

@@ -2,13 +2,13 @@ import { t } from "../../../shared/i18n/t";
 import type { BrowserSessionState } from "../../../shared/browser-session/browser-session-types";
 import type { PageModel } from "../../api/pages/PageModel";
 import { tabBrowserSessions } from "../../api/pages/page-tab-state";
-import { createIconElement } from "../../uikit/shared/slots";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { DotView } from "../../uikit/Dot/DotView";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { PopoverView } from "../../uikit/Popover/PopoverView";
+import { createIconElement } from "../../view/slots";
+import { VanillaView } from "../../view/vanilla-view";
+import { DotView } from "../../controls/DotView";
+import { IconButtonView } from "../../controls/IconButtonView";
+import { PopoverView } from "../../controls/PopoverView";
 import { BrowserSessionsPopoverContent, sessionSite } from "./BrowserSessionsPopoverView";
-import { nextElementId } from "../../uikit/shared/element-id";
+import { nextElementId } from "../../view/element-id";
 
 export interface PageTabSessionsButtonProps { page: PageModel }
 

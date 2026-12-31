@@ -1,12 +1,12 @@
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
-import { AVGrid, type AVGridOptions } from "../../uikit/kit-grid";
+import { AVGrid, type AVGridOptions } from "../../controls/kit-grid";
 import {
     createPanelElement,
     type PanelStyleProps,
-} from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+} from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
 import { showGridContextMenu } from "../../api/dialogs/grid-context-menu";
 import type { GridEditor, GridEditorState, GridQueueEvent } from "./GridEditor";

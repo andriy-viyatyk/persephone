@@ -1,5 +1,5 @@
 import { t } from "../../../../shared/i18n/t";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { ExclusiveAccessNotice } from "../BrowserExclusiveAccessModel";
 
 /**

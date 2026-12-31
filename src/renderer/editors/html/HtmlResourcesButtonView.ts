@@ -6,9 +6,9 @@ import { fpDirname } from "../../core/utils/file-path";
 import { extractHtmlResources } from "../../core/utils/html-resources";
 import { t } from "../../../shared/i18n/t";
 import type { TextFileModel } from "../content-host/TextFileModel";
-import type { IconButtonProps } from "../../uikit/IconButton/IconButtonView";
-import { ToggledIconButton } from "../../uikit/shared/toggled-icon-button";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import type { IconButtonProps } from "../../controls/IconButtonView";
+import { ToggledIconButton } from "../../controls/toggled-icon-button";
+import { VanillaView } from "../../view/vanilla-view";
 
 export class HtmlResourcesButtonView extends VanillaView<{ host: TextFileModel }> {
     private readonly host: TextFileModel;

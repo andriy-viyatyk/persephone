@@ -138,7 +138,7 @@ Renderer styling is co-located static CSS. Do not add runtime-generated styles. 
 outside `src/renderer/uikit/` and `src/renderer/ui/` (editors, `components/` folders, feature code)
 **must not** pass `style=` or `className=` to UIKit components: compose UIKit primitives by props.
 The full set of UIKit authoring rules (data-attribute state model, controlled-component contract,
-trait-based data binding, naming) is in [`src/renderer/uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md);
+trait-based data binding, naming) is in [`src/renderer/controls/CLAUDE.md`](../../src/renderer/controls/CLAUDE.md);
 that file is the canonical authoring reference, and this section is the project-wide rule.
 
 When an editor owns presentation for generated content or a third-party/native host, keep that CSS in
@@ -157,7 +157,7 @@ computed-style precedence. `theme/root.css` owns the static application geometry
 
 A component has one styling system for its DOM subtree: plain Vite CSS, not a CSS module, a runtime
 class-name generator, or a second global style registry. The stylesheet is co-located and imported by
-its owner (`uikit/Button/ButtonView.ts` imports `Button.css`). Editor-local stylesheets are a model
+its owner (`controls/ButtonView.ts` imports `Button.css`). Editor-local stylesheets are a model
 for co-location and loading only: their class-root selectors and literal values are not the model for
 UIKit scoping or token usage. New component styles must begin at the required root selector:
 
@@ -363,7 +363,7 @@ files. Only `uikit/DataGrid` and `uikit/Menu` have an `index.ts` surface.
 // 2. Internal absolute imports (if configured)
 
 // 3. Relative imports - parents first
-import { ButtonView } from '../../uikit/Button/ButtonView';
+import { ButtonView } from '../../controls/ButtonView';
 import { pages } from '../../api/pages';
 
 // 4. Relative imports - siblings/children

@@ -1,6 +1,6 @@
 import type { Drop, TooltipContent, TreeItem } from "@persephone-ui/core";
 import type { ITreeProviderItem } from "../../api/types/io.tree";
-import { MultiTree } from "../../uikit/kit-advanced";
+import { MultiTree } from "../../controls/kit-advanced";
 import { createTreeProviderItemIconElement } from "../icons/icon-elements";
 import { hrefKey } from "./href-utils";
 import type { TreeProviderNode } from "./tree-provider-node";

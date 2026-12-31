@@ -1,9 +1,9 @@
 import type { BoardStatusBarItem } from "../../../ipc/board-bridge/ui-catalog";
 import type { BoardChromeWarning as Warning } from "./chrome/board-chrome-protocol";
 import type { BoardChromeCatalog, BoardChromeOwner } from "./model/BoardFrameChrome";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { ButtonView } from "../../controls/ButtonView";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import type { BoardEditorModel } from "./BoardEditorModel";
 import { resolveBoardToolbarIcon } from "./board-toolbar-icon";
 import { errMessage } from "../../../shared/utils";

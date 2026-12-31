@@ -1,6 +1,6 @@
 import type { MessageKey } from "../../../shared/i18n/en";
 import type { AppSettingsKey } from "../../api/settings/settings-schema";
-import type { IOwnedView } from "../../uikit/shared/vanilla-view";
+import type { IOwnedView } from "../../view/vanilla-view";
 import { externalExecutableSetting } from "../../api/settings/external-executable-settings";
 import { defaultBrowserDescriptor } from "./default-browser-descriptor";
 import {

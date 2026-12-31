@@ -1,5 +1,5 @@
 import type { EditorModelInstance as EditorModel } from "./base";
-import type { VanillaViewCtor } from "../uikit/shared/vanilla-view";
+import type { VanillaViewCtor } from "../view/vanilla-view";
 
 export interface EditorViewModule {
     View: FileEditorView;

@@ -1,5 +1,5 @@
 import * as monaco from "monaco-editor";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 
 // =============================================================================
 // JSON Monarch Grammar

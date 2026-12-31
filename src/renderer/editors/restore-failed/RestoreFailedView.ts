@@ -1,6 +1,6 @@
 import type { EditorModelInstance as EditorModel } from "../base/EditorModel";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { ButtonView } from "../../uikit/Button/ButtonView";
+import { VanillaView } from "../../view/vanilla-view";
+import { ButtonView } from "../../controls/ButtonView";
 import { t } from "../../../shared/i18n/t";
 import { RestoreFailedEditor } from "./RestoreFailedEditor";
 import "./restore-failed.css";

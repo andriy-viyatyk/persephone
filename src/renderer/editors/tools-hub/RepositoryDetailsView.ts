@@ -3,10 +3,10 @@ import { catalogSourceWebUrl } from "../../../shared/catalog/catalog-source";
 import { createLinkData } from "../../../shared/link-data";
 import { t } from "../../../shared/i18n/t";
 import { getActiveLocale } from "../../../shared/i18n/active-locale";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { ButtonView } from "../../controls/ButtonView";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import type { RepositoriesModel } from "./RepositoriesModel";
 
 export class RepositoryDetailsView extends VanillaView<{ model: RepositoriesModel; selected: string | null }> {

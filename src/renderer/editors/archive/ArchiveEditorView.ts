@@ -1,12 +1,12 @@
 import type { ITreeProviderItem } from "../../api/types/io.tree";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
+import { IconButtonView } from "../../controls/IconButtonView";
 import {
     applyPanelAttributes,
     createPanelElement,
     resolvePanelAttributes,
-} from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+} from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import { TreeProviderView } from "../../components/tree-provider/TreeProviderView";
 import type { TreeProviderViewModel } from "../../components/tree-provider/TreeProviderViewModel";
 import { PageToolbarView, type PageToolbarViewProps } from "../base/PageToolbarView";

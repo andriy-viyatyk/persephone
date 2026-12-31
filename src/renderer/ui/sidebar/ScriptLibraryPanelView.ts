@@ -9,10 +9,10 @@ import type {
     TreeProviderViewSavedState,
 } from "../../components/tree-provider/TreeProviderViewModel";
 import { FileTreeProvider } from "../../content/tree-providers/FileTreeProvider";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { ButtonView } from "../../controls/ButtonView";
+import { createTextElement } from "../../controls/text-style";
+import { createPanelElement } from "../../controls/panel-style";
+import { VanillaView } from "../../view/vanilla-view";
 
 export interface ScriptLibraryPanelProps {
     onClose?: () => void;

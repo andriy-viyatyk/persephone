@@ -1,6 +1,6 @@
 import { t } from "../../../../shared/i18n/t";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
-import { createIconElement } from "../../../uikit/shared/slots";
+import { VanillaView } from "../../../view/vanilla-view";
+import { createIconElement } from "../../../view/slots";
 import { urlDisplayParts } from "../url-display";
 
 interface BrowserUrlDisplayProps {

@@ -1,6 +1,6 @@
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { RadioGroupView, type RadioGroupProps } from "../../../uikit/RadioGroup/RadioGroupView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../../controls/panel-style";
+import { RadioGroupView, type RadioGroupProps } from "../../../controls/RadioGroupView";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { RadioboxesEntry } from "../logTypes";
 import type { LogViewEditor } from "../LogViewEditor";
 import { DIALOG_CONTENT_MAX_HEIGHT } from "../logConstants";

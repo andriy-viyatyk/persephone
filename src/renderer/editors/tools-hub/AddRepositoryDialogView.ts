@@ -1,7 +1,7 @@
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
-import { InputView } from "../../uikit/Input/InputView";
-import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { InputView } from "../../controls/InputView";
+import { DialogFrameView, type DialogFrameButton } from "../../controls/DialogFrameView";
+import { VanillaView } from "../../view/vanilla-view";
 import { t } from "../../../shared/i18n/t";
 import type { AddRepositoryDialogModel } from "./AddRepositoryDialog";
 

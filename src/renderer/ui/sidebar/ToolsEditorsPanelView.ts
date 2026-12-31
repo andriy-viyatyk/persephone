@@ -1,9 +1,9 @@
 import { t } from "../../../shared/i18n/t";
 import { pages } from "../../api/pages";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
+import { IconButtonView } from "../../controls/IconButtonView";
 import { SegmentedControl } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { nameElement } from "../../view/name-element";
+import { VanillaView } from "../../view/vanilla-view";
 import type { HubTab } from "../../editors/tools-hub";
 import { EditorsTreeView } from "../../editors/tools-hub/EditorsTreeView";
 import { TrustedToolsListView } from "../../editors/tools-hub/TrustedToolsListView";

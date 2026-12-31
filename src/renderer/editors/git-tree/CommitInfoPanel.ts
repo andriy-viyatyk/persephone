@@ -1,8 +1,8 @@
 import { git } from "../../api/git";
 import type { GitCommit, GitRef } from "../../../ipc/git-ipc";
-import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import type { GitTreeModel } from "../../components/git-tree/GitTreeModel";
 import { REF_COLOR } from "../../components/git-tree/git-ref-color";
 import { dateText } from "../../components/git-tree/git-date";

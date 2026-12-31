@@ -1,7 +1,7 @@
 import type { IContentPipe } from "../../api/types/io.pipe";
 import type { PageModel } from "../../api/pages/PageModel";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { IconButtonView } from "../../controls/IconButtonView";
+import { VanillaView } from "../../view/vanilla-view";
 import { PipeStageListView } from "./PipeStageListView";
 import "./PageLoadingShellView.css";
 import { t } from "../../../shared/i18n/t";

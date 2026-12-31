@@ -17,10 +17,10 @@ import {
     type BoardPropsInfo,
 } from "./BoardInfoEditorModel";
 import { BoardScreenshotView } from "./BoardScreenshotView";
-import { ButtonView, type ButtonProps } from "../../uikit/Button/ButtonView";
-import { createPanelElement, type PanelStyleProps } from "../../uikit/Panel/panel-style";
-import { createTextElement, type TextStyleProps } from "../../uikit/Text/text-style";
-import { VanillaView, type IOwnedView } from "../../uikit/shared/vanilla-view";
+import { ButtonView, type ButtonProps } from "../../controls/ButtonView";
+import { createPanelElement, type PanelStyleProps } from "../../controls/panel-style";
+import { createTextElement, type TextStyleProps } from "../../controls/text-style";
+import { VanillaView, type IOwnedView } from "../../view/vanilla-view";
 import { t, untranslated } from "../../../shared/i18n/t";
 import type { MessageKey } from "../../../shared/i18n/en";
 import { BoardInfoSourceAreaView } from "./components/BoardInfoSourceAreaView";

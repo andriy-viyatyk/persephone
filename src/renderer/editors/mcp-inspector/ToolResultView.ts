@@ -1,8 +1,8 @@
 import type { editor } from "monaco-editor";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { KeyedList } from "../../uikit/shared/keyed-list";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { KeyedList } from "../../view/keyed-list";
+import { VanillaView } from "../../view/vanilla-view";
 import { MonacoEditorHostView } from "../shared/MonacoEditorHostView";
 import type { McpToolResult, McpToolResultContent } from "./McpToolsModel";
 import "./mcp-inspector.css";

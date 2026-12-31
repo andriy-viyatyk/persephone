@@ -1,6 +1,6 @@
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
+import { VanillaView } from "../../view/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
 import type { FileDiffEditor, FileDiffEditorState } from "./FileDiffEditor";
 import { RevisionPickerView } from "./RevisionPickerView";
 import { t } from "../../../shared/i18n/t";

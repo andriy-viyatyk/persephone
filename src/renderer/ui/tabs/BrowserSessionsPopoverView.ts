@@ -4,10 +4,10 @@ import type { BrowserSessionProfile, BrowserSessionState } from "../../../shared
 import { browserSessions } from "../../api/browser-sessions";
 import { browserSessionsStore } from "../../api/browser-sessions/session-store";
 import { guard } from "../../core/utils/guard";
-import { ButtonView, type ButtonProps } from "../../uikit/Button/ButtonView";
+import { ButtonView, type ButtonProps } from "../../controls/ButtonView";
 import { setTooltip } from "@persephone-ui/core";
-import { KeyedList } from "../../uikit/shared/keyed-list";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { KeyedList } from "../../view/keyed-list";
+import { VanillaView } from "../../view/vanilla-view";
 import "./BrowserSessionsPopover.css";
 
 export function sessionSite(session: BrowserSessionState): string {

@@ -1,6 +1,6 @@
 import * as monaco from "monaco-editor";
 import { MONACO_THEME_NAME } from "../../api/setup/configure-monaco";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import "./MonacoEditorHostView.css";
 
 export type MonacoModelOwnership = "owned" | "borrowed";

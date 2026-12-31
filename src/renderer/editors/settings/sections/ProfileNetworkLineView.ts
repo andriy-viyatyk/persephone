@@ -1,11 +1,11 @@
 import type { BrowserNetwork, BrowserProxyProtocol } from "../../../../ipc/browser-network-ipc";
 import { validateProxyEndpoint } from "../../../../ipc/browser-network-ipc";
-import { InputView } from "../../../uikit/Input/InputView";
-import type { InputProps } from "../../../uikit/Input/InputView";
+import { InputView } from "../../../controls/InputView";
+import type { InputProps } from "../../../controls/InputView";
 import { Select, type ListItem, type SelectProps } from "@persephone-ui/core";
-import { nameElement } from "../../../uikit/shared/name-element";
+import { nameElement } from "../../../view/name-element";
 import { t } from "../../../../shared/i18n/t";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../../view/vanilla-view";
 import { panel, settingsFieldLabel, text } from "./settings-native";
 
 type NetworkMode = "direct" | BrowserProxyProtocol;

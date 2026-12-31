@@ -11,7 +11,7 @@ import { errMessage } from "../../../shared/utils";
 
 /** Show the blocking progress with a Cancel button while main downloads and applies a catalog item. */
 export async function runCancellableDownload<T>(label: string, run: (operationId: string) => Promise<T>): Promise<T> {
-    const { createProgress } = await import("../../uikit/Progress/progressModel");
+    const { createProgress } = await import("../../controls/progressModel");
     const operationId = crypto.randomUUID();
     const progress = createProgress(label, { canCancel: true });
     progress.signal.addEventListener("abort", () => void api.cancelCatalogOperation(operationId));

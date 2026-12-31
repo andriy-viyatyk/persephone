@@ -5,8 +5,8 @@ import { HtmlEditor } from "./HtmlEditor";
 import { HtmlBodyView } from "./HtmlBodyView";
 import { TextEditorPageView } from "../base/TextEditorPageView";
 import { ImageActionsToolbarView, type ImageToolbarItem } from "../shared/ImageActionsToolbarView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import type { IconButtonProps } from "../../uikit/IconButton/IconButtonView";
+import { VanillaView } from "../../view/vanilla-view";
+import type { IconButtonProps } from "../../controls/IconButtonView";
 
 const MENU_CLOSE_DELAY_MS = 250;
 

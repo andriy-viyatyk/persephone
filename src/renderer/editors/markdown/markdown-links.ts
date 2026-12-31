@@ -2,7 +2,7 @@ import { schemeOf } from "../../content/scheme-registry";
 import { resolveRelatedLink } from "../../core/utils/path-utils";
 import { isWebImageUrl } from "../../../shared/browser-navigation-policy";
 import { parseGuideUrl, resolveGuideHref } from "../../../shared/guides/guide-links";
-import type { ResolveUrl } from "../../uikit/kit-markdown";
+import type { ResolveUrl } from "../../controls/kit-markdown";
 
 // Content-origin policy: rendered Markdown that did not come from a local file must not make the
 // app window load a `file:` or network-share resource. The kit's viewer keeps addresses only in

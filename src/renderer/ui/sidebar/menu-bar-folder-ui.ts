@@ -21,9 +21,9 @@ import type {
     TreeProviderViewSavedState,
 } from "../../components/tree-provider/TreeProviderViewModel";
 import { createFolderIconElement } from "../../components/icons/icon-elements";
-import { createIconElement, type IconRef } from "../../uikit/shared/slots";
+import { createIconElement, type IconRef } from "../../view/slots";
 import type { MenuItem } from "../../core/events/context-menu";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import { OpenTabsListView } from "./OpenTabsListView";
 import { RecentFileListView } from "./RecentFileListView";
 import { ScriptLibraryPanelView } from "./ScriptLibraryPanelView";

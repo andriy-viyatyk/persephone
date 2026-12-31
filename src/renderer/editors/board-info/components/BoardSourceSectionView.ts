@@ -1,9 +1,9 @@
 import type { BoardReleaseEntry } from "../../../../shared/board/board-checkout";
-import { ButtonView } from "../../../uikit/Button/ButtonView";
-import { ProgressBarView } from "../../../uikit/ProgressBar/ProgressBarView";
-import { createPanelElement, type PanelStyleProps } from "../../../uikit/Panel/panel-style";
-import { createTextElement as text } from "../../../uikit/Text/text-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { ButtonView } from "../../../controls/ButtonView";
+import { ProgressBarView } from "../../../controls/ProgressBarView";
+import { createPanelElement, type PanelStyleProps } from "../../../controls/panel-style";
+import { createTextElement as text } from "../../../controls/text-style";
+import { VanillaView } from "../../../view/vanilla-view";
 import { t, untranslated } from "../../../../shared/i18n/t";
 import type { BoardSourceModel, BoardSourceState, BoardSourceTab } from "../BoardSourceModel";
 import "./BoardSourceSection.css";

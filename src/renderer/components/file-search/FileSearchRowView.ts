@@ -1,5 +1,5 @@
-import { createIconElement } from "../../uikit/shared/slots";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createIconElement } from "../../view/slots";
+import { VanillaView } from "../../view/vanilla-view";
 import { createFileIconElement } from "../icons/icon-elements";
 import type { SearchResultFileRow, SearchResultLineRow, SearchResultRow } from "./FileSearchModel";
 

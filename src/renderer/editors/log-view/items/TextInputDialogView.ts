@@ -1,7 +1,7 @@
-import { InputView } from "../../../uikit/Input/InputView";
-import type { InputProps } from "../../../uikit/Input/InputView";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { InputView } from "../../../controls/InputView";
+import type { InputProps } from "../../../controls/InputView";
+import { createPanelElement } from "../../../controls/panel-style";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { TextInputEntry } from "../logTypes";
 import type { LogViewEditor } from "../LogViewEditor";
 import { ButtonsPanelView } from "./ButtonsPanel";

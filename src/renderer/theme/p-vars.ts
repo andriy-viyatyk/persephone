@@ -16,7 +16,7 @@ import { isWindows } from "../../shared/platform";
 
 /** Color `--p-*` var → source `color.ts` (`--color-*`) var. `--p-accent*` is a
  *  deliberate mapping (there is no one-to-one `accent` token): it mirrors the filled
- *  primary Button (`uikit/Button`, the `selection` pair), NOT the `primary.*`
+ *  primary Button (`controls/ButtonView.ts`, the `selection` pair), NOT the `primary.*`
  *  group — which is a *text-color* semantic (`primary.background` is `#000`), so
  *  using it as a fill produced a black button with invisible-on-hover text. */
 export const P_VAR_SOURCES: Record<string, string> = {

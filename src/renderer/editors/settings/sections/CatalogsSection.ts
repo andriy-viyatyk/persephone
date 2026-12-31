@@ -2,8 +2,8 @@ import { app } from "../../../api/app";
 import { ui } from "../../../api/ui";
 import { errMessage } from "../../../../shared/utils";
 import { t } from "../../../../shared/i18n/t";
-import { ButtonView } from "../../../uikit/Button/ButtonView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { ButtonView } from "../../../controls/ButtonView";
+import { VanillaView } from "../../../view/vanilla-view";
 import { createSectionRoot } from "./settings-native";
 
 export class CatalogsSectionView extends VanillaView<Record<string, never>> {

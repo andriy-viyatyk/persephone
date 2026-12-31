@@ -1,5 +1,5 @@
-import { CategoryList, type CategoryListProps } from "../../../uikit/kit-advanced";
-import { nameElement } from "../../../uikit/shared/name-element";
+import { CategoryList, type CategoryListProps } from "../../../controls/kit-advanced";
+import { nameElement } from "../../../view/name-element";
 import type { LinkFilterNavigationStrategy } from "../LinkFilterNavigationPanelView";
 import { t } from "../../../../shared/i18n/t";
 

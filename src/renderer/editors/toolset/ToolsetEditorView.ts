@@ -1,14 +1,14 @@
 import { guard } from "../../core/utils/guard";
 import { toolsTrust } from "../../api/tools/tools-trust";
 import { type ToolDef, type ToolsManifest } from "../../api/tools/tools-manifest";
-import { createPanelElement, createSpacerElement } from "../../uikit/Panel/panel-style";
-import { createTextElement, applyTextAttributes, resolveTextAttributes } from "../../uikit/Text/text-style";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { createIconElement } from "../../uikit/shared/slots";
-import { KeyedList } from "../../uikit/shared/keyed-list";
-import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createPanelElement, createSpacerElement } from "../../controls/panel-style";
+import { createTextElement, applyTextAttributes, resolveTextAttributes } from "../../controls/text-style";
+import { ButtonView } from "../../controls/ButtonView";
+import { IconButtonView } from "../../controls/IconButtonView";
+import { createIconElement } from "../../view/slots";
+import { KeyedList } from "../../view/keyed-list";
+import { SubtreeSwap } from "../../view/subtree-swap";
+import { VanillaView } from "../../view/vanilla-view";
 import type { ToolsetEditorState, ToolsetEditorModel } from "./ToolsetEditorModel";
 import { t } from "../../../shared/i18n/t";
 
@@ -33,7 +33,7 @@ function selectToolsetState(state: ToolsetEditorState): ToolsetProjection {
 type BranchKey = "errors" | "tools";
 
 // Read-only view of a registered toolset: manifest info and tool list, with
-// Open-Folder / Open-Log actions. The view composes UIKit components directly.
+// Open-Folder / Open-Log actions. The view composes the controls directly.
 export class ToolsetEditorView extends VanillaView<{ model: ToolsetEditorModel }> {
     private model: ToolsetEditorModel;
     private modelSubscription: (() => void) | undefined;

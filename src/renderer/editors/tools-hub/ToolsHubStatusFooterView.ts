@@ -1,6 +1,6 @@
 ﻿import { EditorToolbarView } from "../base/EditorToolbarView";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { ButtonView } from "../../controls/ButtonView";
+import { VanillaView } from "../../view/vanilla-view";
 import type { ToolsHubStatus } from "./tools-hub-status";
 import "./ToolsHubStatusFooterView.css";
 

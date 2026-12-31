@@ -1,6 +1,6 @@
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
-import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
+import { createPanelElement } from "../../../controls/panel-style";
+import { VanillaView } from "../../../view/vanilla-view";
+import { IconButtonView } from "../../../controls/IconButtonView";
 import { t } from "../../../../shared/i18n/t";
 import color from "../../../theme/color";
 import { downloads, downloadsInScope } from "../../../api/downloads";

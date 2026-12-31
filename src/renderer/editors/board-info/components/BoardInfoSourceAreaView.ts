@@ -1,14 +1,14 @@
 import type { PublishedBoardVersion } from "../../../../ipc/api-param-types";
-import { ButtonView } from "../../../uikit/Button/ButtonView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
-import type { IOwnedView } from "../../../uikit/shared/vanilla-view";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
+import { ButtonView } from "../../../controls/ButtonView";
+import { VanillaView } from "../../../view/vanilla-view";
+import type { IOwnedView } from "../../../view/vanilla-view";
+import { createPanelElement } from "../../../controls/panel-style";
 import { BoardSourceSectionView } from "./BoardSourceSectionView";
 import { BoardZipVersionsSectionView } from "./BoardZipVersionsSectionView";
 import type { BoardInfoEditorModel, BoardPropsInfo } from "../BoardInfoEditorModel";
 import { showBoardPublishDialog } from "../BoardPublishDialog";
 import { t } from "../../../../shared/i18n/t";
-import { createTextElement } from "../../../uikit/Text/text-style";
+import { createTextElement } from "../../../controls/text-style";
 
 interface Props {
     model: BoardInfoEditorModel;

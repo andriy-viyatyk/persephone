@@ -1,9 +1,9 @@
 import type { ILink } from "../../api/types/io.tree";
-import type { GridModelCapability } from "../../uikit/shared/pooled-row-host";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import type { GridModelCapability } from "../../view/pooled-row-host";
+import { createPanelElement } from "../../controls/panel-style";
 import { Splitter, type SplitterSize } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { nameElement } from "../../view/name-element";
+import { VanillaView } from "../../view/vanilla-view";
 import { LinksListView } from "./LinksListView";
 import type { LinksListProps } from "./LinksList";
 import { LinkEditor, type LinkEditorState } from "./LinkEditor";

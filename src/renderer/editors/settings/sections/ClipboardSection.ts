@@ -4,8 +4,8 @@ import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
 import { CheckboxField } from "../fields/CheckboxField";
 import { NumberField } from "../fields/NumberField";
-import { NotificationView } from "../../../uikit/Notification/NotificationView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { NotificationView } from "../../../controls/NotificationView";
+import { VanillaView } from "../../../view/vanilla-view";
 import { t } from "../../../../shared/i18n/t";
 import { createSectionRoot, panel, text } from "./settings-native";
 

@@ -7,11 +7,11 @@ import { getActiveLocale } from "../../../../shared/i18n/active-locale";
 import { t, untranslated } from "../../../../shared/i18n/t";
 import { formatBytes } from "../../../core/utils/format-bytes";
 import { BoardScreenshotView } from "../BoardScreenshotView";
-import { ButtonView, type ButtonProps } from "../../../uikit/Button/ButtonView";
-import { ProgressBarView } from "../../../uikit/ProgressBar/ProgressBarView";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { createTextElement } from "../../../uikit/Text/text-style";
-import { VanillaView, type IOwnedView } from "../../../uikit/shared/vanilla-view";
+import { ButtonView, type ButtonProps } from "../../../controls/ButtonView";
+import { ProgressBarView } from "../../../controls/ProgressBarView";
+import { createPanelElement } from "../../../controls/panel-style";
+import { createTextElement } from "../../../controls/text-style";
+import { VanillaView, type IOwnedView } from "../../../view/vanilla-view";
 import type { BoardInfoEditorModel } from "../BoardInfoEditorModel";
 
 interface Props { model: BoardInfoEditorModel; matches: PublishedCatalogEntry[]; }

@@ -1,11 +1,11 @@
 import type { ILink } from "../../api/types/io.tree";
 import { getTraitDragData, hasTraitDragData, LINK, resolveTraits } from "../../core/traits";
-import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
+import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../controls/panel-style";
 import { Splitter } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { createTextElement } from "../../uikit/Text/text-style";
-import type { GridModelCapability } from "../../uikit/shared/pooled-row-host";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { nameElement } from "../../view/name-element";
+import { createTextElement } from "../../controls/text-style";
+import type { GridModelCapability } from "../../view/pooled-row-host";
+import { VanillaView } from "../../view/vanilla-view";
 import type { LinkItem, LinkViewMode } from "./linkTypes";
 import { LinkEditor, type LinkEditorState } from "./LinkEditor";
 import { LinksListView } from "./LinksListView";

@@ -5,7 +5,7 @@ import { ui } from "../../api/ui";
 import { errMessage } from "../../../shared/utils";
 import { CatalogInstalledDetailsView } from "./CatalogInstalledDetailsView";
 import { CatalogPublishSurface } from "./CatalogPublishSurface";
-import { ButtonView } from "../../uikit/Button/ButtonView";
+import { ButtonView } from "../../controls/ButtonView";
 import { registeredTools } from "../../api/tools/registered-tools";
 import { toolsetCatalogKind } from "../../../shared/catalog/catalog-kinds";
 import { fpBasename, fpNormalizeForCompare } from "../../core/utils/file-path";

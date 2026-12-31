@@ -1,4 +1,4 @@
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import { TraitTypeId, getTraitDragData, hasTraitDragData, setTraitDragData } from "../../core/traits";
 import { editorCategories, type CategoryRef } from "../../api/editor-categories";
 import "./EditorCategoryColumnListView.css";

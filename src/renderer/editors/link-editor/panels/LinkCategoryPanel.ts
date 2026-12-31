@@ -1,9 +1,9 @@
 import type { ITreeProvider, ITreeProviderItem } from "../../../api/types/io.tree";
 import type { ContextMenuEvent } from "../../../api/events/events";
 import { TreeProviderView } from "../../../components/tree-provider/TreeProviderView";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { createTextElement } from "../../../uikit/Text/text-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../../controls/panel-style";
+import { createTextElement } from "../../../controls/text-style";
+import { VanillaView } from "../../../view/vanilla-view";
 import { LinkEditor } from "../LinkEditor";
 import { TREE_PROVIDER_HOST_TRAIT } from "../../base/tree-provider-host";
 import { createLinkTooltipContent } from "../LinkTooltipView";

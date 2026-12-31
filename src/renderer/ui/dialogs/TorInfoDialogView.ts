@@ -1,8 +1,8 @@
-import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
-import { SpinnerView } from "../../uikit/Spinner/SpinnerView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { DialogFrameView, type DialogFrameButton } from "../../controls/DialogFrameView";
+import { SpinnerView } from "../../controls/SpinnerView";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import { TorIcon } from "../../theme/language-icons";
 import { GlobeIcon } from "../../theme/icons";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";

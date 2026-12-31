@@ -1,7 +1,7 @@
-import { CheckboxView } from "../../../uikit/Checkbox/CheckboxView";
-import type { CheckboxProps } from "../../../uikit/Checkbox/CheckboxView";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { CheckboxView } from "../../../controls/CheckboxView";
+import type { CheckboxProps } from "../../../controls/CheckboxView";
+import { createPanelElement } from "../../../controls/panel-style";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { CheckboxesEntry } from "../logTypes";
 import type { LogViewEditor } from "../LogViewEditor";
 import { DIALOG_CONTENT_MAX_HEIGHT } from "../logConstants";

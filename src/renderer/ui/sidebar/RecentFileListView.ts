@@ -8,8 +8,8 @@ import { FileListView } from "../../components/file-list/FileListView";
 import type { FileListItem, FileListProps } from "../../components/file-list/FileList";
 import type { MenuItem } from "../../core/events/context-menu";
 import { api } from "../../../ipc/renderer/api";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { createIconElement } from "../../uikit/shared/slots";
+import { VanillaView } from "../../view/vanilla-view";
+import { createIconElement } from "../../view/slots";
 import { createOpenWithMenuItem } from "../link-menus/open-with-editor";
 
 export interface RecentFileListProps {

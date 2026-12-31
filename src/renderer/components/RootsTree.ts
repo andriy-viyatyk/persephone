@@ -1,7 +1,7 @@
 import { Tree, type TreeItem } from "@persephone-ui/core";
 import type { MenuItem } from "../core/events/context-menu";
-import { addListMenu } from "../uikit/shared/list-rows";
-import { nameElement } from "../uikit/shared/name-element";
+import { addListMenu } from "../controls/list-rows";
+import { nameElement } from "../view/name-element";
 import { createFolderIconElement } from "./icons/icon-elements";
 import { buildRootsTree, type RootsTreeNode } from "./roots-tree-build";
 

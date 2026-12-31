@@ -1,4 +1,4 @@
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { ButtonsEntry } from "../logTypes";
 import type { LogViewEditor } from "../LogViewEditor";
 import { ButtonsPanelView } from "./ButtonsPanel";

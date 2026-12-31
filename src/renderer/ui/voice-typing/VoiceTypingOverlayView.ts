@@ -1,7 +1,7 @@
 import { t } from "../../../shared/i18n/t";
 import { voiceTypingService, type VoiceTypingOverlayState } from "../../api/speech/voice-typing/VoiceTypingService";
 import { keepOnTop } from "@persephone-ui/core";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import "./VoiceTypingOverlayView.css";
 
 /** Speech RMS rarely exceeds 0.4; this matches the Speech to Text board's recorder meter. */

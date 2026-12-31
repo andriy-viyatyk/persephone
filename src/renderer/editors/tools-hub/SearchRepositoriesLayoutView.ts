@@ -1,8 +1,8 @@
 import { createComponentModelDriver } from "../../core/state/model";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createPanelElement } from "../../controls/panel-style";
 import { Splitter } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { nameElement } from "../../view/name-element";
+import { VanillaView } from "../../view/vanilla-view";
 import { ToolsHubEditor, normalizeRepositoryWidth } from "./ToolsHubEditor";
 import { RepositoriesModel } from "./RepositoriesModel";
 import { RepositoriesView } from "./RepositoriesView";

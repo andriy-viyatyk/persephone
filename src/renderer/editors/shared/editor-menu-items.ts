@@ -1,7 +1,7 @@
 import { api } from "../../../ipc/renderer/api";
 import { createLinkData } from "../../../shared/link-data";
 import { toClipboard } from "../../api/clipboard";
-import { createIconElement } from "../../uikit/shared/slots";
+import { createIconElement } from "../../view/slots";
 import type { MenuItem } from "../../core/events/context-menu";
 import type { TextFileModel } from "../content-host/TextFileModel";
 import { t } from "../../../shared/i18n/t";

@@ -1,10 +1,10 @@
-import { createContentsElement } from "../../uikit/shared/create-contents-element";
+import { createContentsElement } from "../../view/create-contents-element";
 import { t } from "../../../shared/i18n/t";
 import { LogViewEditor } from "./LogViewEditor";
 import { LogBodyView } from "./LogBodyView";
 import { TextEditorPageView } from "../base/TextEditorPageView";
-import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { IconButtonView, type IconButtonProps } from "../../controls/IconButtonView";
+import { VanillaView } from "../../view/vanilla-view";
 import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
 

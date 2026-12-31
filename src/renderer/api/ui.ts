@@ -15,8 +15,8 @@ import type {
 } from "./types/ui";
 import type { IAiHighlightApi } from "ai-vision/dom";
 import { installHighlightOverlay } from "ai-vision/dom";
-import { alertsBarModel, visibleAlerts } from "../uikit/Notification/AlertsBar";
-import type { AlertData } from "../uikit/Notification/AlertsBar";
+import { alertsBarModel, visibleAlerts } from "../controls/AlertsBar";
+import type { AlertData } from "../controls/AlertsBar";
 import { showConfirmationDialog } from "./dialogs/ConfirmationDialog";
 import { showInputDialog } from "./dialogs/InputDialog";
 import { showPasswordDialog } from "./dialogs/PasswordDialog";
@@ -159,14 +159,14 @@ class UserInterface implements IUserInterface {
     }
 
     async showProgress<T>(promise: Promise<T>, label?: string): Promise<T> {
-        const { showProgress } = await import("../uikit/Progress/progressModel");
+        const { showProgress } = await import("../controls/progressModel");
         return showProgress(promise, label ?? "Processing...");
     }
 
-    async createProgress(label?: string): Promise<import("../uikit/Progress/progressModel").ProgressHandle> {
-        const { createProgress } = await import("../uikit/Progress/progressModel");
+    async createProgress(label?: string): Promise<import("../controls/progressModel").ProgressHandle> {
+        const { createProgress } = await import("../controls/progressModel");
         const handle = createProgress(label ?? "Processing...");
-        // Checked here: the uikit model may not import the owner of value types.
+        // Checked here: the model in controls/ may not import the owner of value types.
         return {
             get label() { return handle.label; },
             set label(value: string) {
@@ -178,13 +178,13 @@ class UserInterface implements IUserInterface {
     }
 
     notifyProgress(label: string, timeout?: number): void {
-        import("../uikit/Progress/progressModel").then(({ notifyProgress }) => {
+        import("../controls/progressModel").then(({ notifyProgress }) => {
             notifyProgress(label, timeout);
         });
     }
 
     async addScreenLock(): Promise<{ release: () => void }> {
-        const { addScreenLock } = await import("../uikit/Progress/progressModel");
+        const { addScreenLock } = await import("../controls/progressModel");
         return addScreenLock();
     }
 

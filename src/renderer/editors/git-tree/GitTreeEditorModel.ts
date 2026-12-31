@@ -20,7 +20,7 @@ import { GitRepoWatch } from "../../api/git-repo-watch";
 import { decodeGitTreeLink, encodeGitTreeLink } from "../../content/git-tree-link";
 import type { GitFileChange, GitSwitchTarget, GitPullOptions } from "../../../ipc/git-ipc";
 import type { ILinkDiffRevision } from "../../api/types/io.link-data";
-import { createIconElement } from "../../uikit/shared/slots";
+import { createIconElement } from "../../view/slots";
 import { editorRegistry } from "../base/editorRegistry";
 import { writeGitTreeColumnLayout } from "./git-tree-preferences";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";

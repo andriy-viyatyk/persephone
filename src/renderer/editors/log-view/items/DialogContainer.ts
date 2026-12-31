@@ -1,5 +1,5 @@
-import { applyPanelAttributes, createPanelElement, resolvePanelAttributes } from "../../../uikit/Panel/panel-style";
-import { VanillaView, type IMountableView } from "../../../uikit/shared/vanilla-view";
+import { applyPanelAttributes, createPanelElement, resolvePanelAttributes } from "../../../controls/panel-style";
+import { VanillaView, type IMountableView } from "../../../view/vanilla-view";
 
 export interface DialogContainerViewProps {
     resolved: boolean;

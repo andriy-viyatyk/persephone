@@ -13,7 +13,7 @@ import type { IPageHost } from "../pages/IPageHost";
 import { pageAgentRefusal } from "../../scripting/page-caller-access";
 import { dialogsState } from "../dialogs/dialogs-state";
 import { getVisibleAppPopupMenu } from "../dialogs/showPopupMenu";
-import { alertsBarModel, visibleAlerts } from "../../uikit/Notification/AlertsBar";
+import { alertsBarModel, visibleAlerts } from "../../controls/AlertsBar";
 
 /** Why the window cannot be shown while this page is in it: a page that is private to the user. */
 function visiblePageRefusal(page: IPageHost): string | undefined {

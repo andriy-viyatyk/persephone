@@ -6,8 +6,8 @@ import { getActiveLocale } from "../../../../shared/i18n/active-locale";
 import { t } from "../../../../shared/i18n/t";
 import type { LanguageSummary } from "../../../api/types/languages";
 import { Select, type ListItem, type SelectProps } from "@persephone-ui/core";
-import { nameElement } from "../../../uikit/shared/name-element";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { nameElement } from "../../../view/name-element";
+import { VanillaView } from "../../../view/vanilla-view";
 import { createSectionRoot, panel, text } from "./settings-native";
 
 export class LanguageSectionView extends VanillaView<Record<string, never>> {

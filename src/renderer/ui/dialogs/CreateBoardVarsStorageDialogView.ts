@@ -1,9 +1,9 @@
-import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { InputView } from "../../uikit/Input/InputView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { DialogFrameView, type DialogFrameButton } from "../../controls/DialogFrameView";
+import { ButtonView } from "../../controls/ButtonView";
+import { InputView } from "../../controls/InputView";
+import { createPanelElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { VanillaView } from "../../view/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import type { CreateBoardVarsStorageDialogModel } from "../../api/dialogs/CreateBoardVarsStorageDialog";
 import { t } from "../../../shared/i18n/t";

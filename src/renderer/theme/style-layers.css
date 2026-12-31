@@ -3,4 +3,4 @@
  * Converted styles opt into these layers; their declared order remains stable
  * even when lazy stylesheets load later.
  */
-@layer base, uikit, app, editor;
+@layer base, controls, app, editor;

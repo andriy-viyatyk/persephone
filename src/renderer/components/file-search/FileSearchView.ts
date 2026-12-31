@@ -1,8 +1,8 @@
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { InputView } from "../../uikit/Input/InputView";
-import { PooledRowHost } from "../../uikit/shared/pooled-row-host";
-import type { RowAdapter } from "../../uikit/shared/pooled-row-host";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { IconButtonView } from "../../controls/IconButtonView";
+import { InputView } from "../../controls/InputView";
+import { PooledRowHost } from "../../view/pooled-row-host";
+import type { RowAdapter } from "../../view/pooled-row-host";
+import { VanillaView } from "../../view/vanilla-view";
 import type { Cleanup } from "../../../shared/disposable-store";
 import { t } from "../../../shared/i18n/t";
 import { subscribeFileIconElements } from "../icons/icon-elements";

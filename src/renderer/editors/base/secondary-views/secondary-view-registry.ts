@@ -1,6 +1,6 @@
 import type { EditorModelInstance as EditorModel } from "../EditorModel";
 import type { IconName } from "../../../theme/icon-registry";
-import type { VanillaViewCtor } from "../../../uikit/shared/vanilla-view";
+import type { VanillaViewCtor } from "../../../view/vanilla-view";
 import type { SidePanelHeaderHost } from "./SideBarPanelHeaderView";
 import type { MessageKey } from "../../../../shared/i18n/en";
 

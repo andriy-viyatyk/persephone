@@ -1,7 +1,7 @@
 import { rendererProfileName } from "../../../shared/application-profile";
 import { app } from "../../api/app";
 import { appWindow } from "../../api/window/window";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import { PageTabsView } from "../tabs/PageTabsView";
 import { RightPageTabsView } from "../tabs/RightPageTabsView";
 import { VoiceTypingOverlayView } from "../voice-typing/VoiceTypingOverlayView";

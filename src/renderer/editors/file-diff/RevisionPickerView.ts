@@ -1,14 +1,14 @@
-import { createContentsElement } from "../../uikit/shared/create-contents-element";
-import { ButtonView, type ButtonProps } from "../../uikit/Button/ButtonView";
-import { PopoverView } from "../../uikit/Popover/PopoverView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createContentsElement } from "../../view/create-contents-element";
+import { ButtonView, type ButtonProps } from "../../controls/ButtonView";
+import { PopoverView } from "../../controls/PopoverView";
+import { VanillaView } from "../../view/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
 import { GitTreeView, type GitTreeProps } from "../../components/git-tree/GitTreeView";
 import { syntheticCommitRow, type GitCommitRow } from "../../components/git-tree/swimlane-layout";
 import type { GitTreeModel } from "../../components/git-tree/GitTreeModel";
 import type { RevSel } from "./FileDiffEditor";
 import { t, untranslated } from "../../../shared/i18n/t";
-import { nextElementId } from "../../uikit/shared/element-id";
+import { nextElementId } from "../../view/element-id";
 
 export interface RevisionPickerViewProps {
     /** Which diff side this picker controls. `from` (left) omits the "Unstaged" option. */

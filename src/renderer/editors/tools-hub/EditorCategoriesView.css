@@ -27,7 +27,7 @@
         background: var(--color-bg-message, transparent);
     }
     [data-type="editor-categories-view"] [data-part="heading"] > span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    /* The inline rename field is a uikit Input; keep the heading's uppercase/bold off it. */
+    /* The inline rename field is an InputView; keep the heading's uppercase/bold off it. */
     [data-type="editor-categories-view"] [data-part="heading"] > [data-type="input"] {
         flex: 1 1 auto;
         min-width: 0;

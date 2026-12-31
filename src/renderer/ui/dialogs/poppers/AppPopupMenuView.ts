@@ -1,6 +1,6 @@
-import { MenuView } from "../../../uikit/Menu/MenuView";
-import { createContentsElement } from "../../../uikit/shared/create-contents-element";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { MenuView } from "../../../controls/MenuView";
+import { createContentsElement } from "../../../view/create-contents-element";
+import { VanillaView } from "../../../view/vanilla-view";
 import type { DialogViewProps } from "../../../api/dialogs/dialog-view-registry";
 import type { AppPopupMenuModel } from "../../../api/dialogs/showPopupMenu";
 

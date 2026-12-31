@@ -1,7 +1,7 @@
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
 import { themeState } from "../../theme/theme-state";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import { renderMermaidSvg, svgToDataUrl } from "./render-mermaid";
 import "./MermaidDiagram.css";
 

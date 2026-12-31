@@ -1,10 +1,10 @@
 import { t } from "../../../../shared/i18n/t";
 import type { Column } from "@persephone-ui/av-grid";
-import { AVGrid, type AVGridOptions } from "../../../uikit/kit-grid";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { createTextElement } from "../../../uikit/Text/text-style";
-import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
-import { VanillaView } from "../../../uikit/shared/vanilla-view";
+import { AVGrid, type AVGridOptions } from "../../../controls/kit-grid";
+import { createPanelElement } from "../../../controls/panel-style";
+import { createTextElement } from "../../../controls/text-style";
+import { IconButtonView } from "../../../controls/IconButtonView";
+import { VanillaView } from "../../../view/vanilla-view";
 import { app } from "../../../api/app";
 import { guard } from "../../../core/utils/guard";
 import { getGridDataWithColumns, getRowKey, registerRows, unlistedColumnCount } from "../../grid/utils/grid-utils";

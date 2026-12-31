@@ -1,11 +1,11 @@
-import { createPanelElement, createSpacerElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { DotView } from "../../uikit/Dot/DotView";
-import type { DotTone } from "../../uikit/Dot/DotView";
+import { createPanelElement, createSpacerElement } from "../../controls/panel-style";
+import { createTextElement } from "../../controls/text-style";
+import { ButtonView } from "../../controls/ButtonView";
+import { IconButtonView } from "../../controls/IconButtonView";
+import { DotView } from "../../controls/DotView";
+import type { DotTone } from "../../controls/DotView";
 import { EditorToolbarView } from "../base/EditorToolbarView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView } from "../../view/vanilla-view";
 import { pages } from "../../api/pages";
 import { MnemeConfigEditorModel, type MnemeConfigEditorState } from "./MnemeConfigEditorModel";
 import { isModelMissing } from "../../api/mneme/mneme-types";

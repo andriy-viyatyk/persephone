@@ -1,8 +1,8 @@
-import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
+import { DialogFrameView, type DialogFrameButton } from "../../controls/DialogFrameView";
 import { Textarea } from "@persephone-ui/core";
-import { nameElement } from "../../uikit/shared/name-element";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { nameElement } from "../../view/name-element";
+import { createPanelElement } from "../../controls/panel-style";
+import { VanillaView } from "../../view/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import type { OpenUrlDialogModel } from "../../api/dialogs/OpenUrlDialog";
 import { t } from "../../../shared/i18n/t";

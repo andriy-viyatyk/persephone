@@ -1,7 +1,7 @@
 import type { ITreeProviderItem } from "../../api/types/io.tree";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { createPanelElement } from "../../controls/panel-style";
+import { IconButtonView } from "../../controls/IconButtonView";
+import { VanillaView } from "../../view/vanilla-view";
 import { TreeProviderView } from "../../components/tree-provider/TreeProviderView";
 import type { TreeProviderViewModel } from "../../components/tree-provider/TreeProviderViewModel";
 import { TreeRevealController } from "../base/tree-provider-host";
