@@ -65,7 +65,7 @@ export class ListShellArms {
     private fillMessage(arm: Exclude<ListShellArm, "real">, emptyMessage?: SlotContent): void {
         if (arm === "loading") {
             if (!this.spinner) {
-                this.spinner = new SpinnerView({ size: 16 });
+                this.spinner = new SpinnerView({  });
                 this.spinner.mount();
             }
             const fragment = document.createDocumentFragment();

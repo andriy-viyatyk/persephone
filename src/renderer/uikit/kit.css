@@ -7,7 +7,8 @@
 @layer uikit {
     /* The icons of Persephone don't have the class that the kit gives to its own. */
     [data-type="button"] svg,
-    [data-type="icon-button"] svg {
+    [data-type="icon-button"] svg,
+    [data-type="segmented-control"] svg {
         flex: none;
         width: var(--pk-icon);
         height: var(--pk-icon);

@@ -11,6 +11,7 @@ import { hashEnglishMessage } from "../../shared/i18n/hash";
 import { formatDate, formatDateTime, formatTime, formatRelativeTime, formatNumber, formatUnit, formatBytes } from "../core/utils/format";
 import { api } from "../../ipc/renderer/api";
 import type { LanguagePack } from "../../shared/i18n/pack";
+import { texts } from "@persephone-ui/core";
 import { setUikitText } from "../uikit/shared/uikit-text";
 
 const nodeFs = require("fs") as typeof import("fs");
@@ -97,6 +98,7 @@ setUikitText({
     all: t("uikit.all"),
     selectAll: t("uikit.selectAll"),
 });
+texts.clear = t("menus.clear");
 
 export interface RefreshedLanguagePacks {
     readonly builtInPacks: LanguagePack[];

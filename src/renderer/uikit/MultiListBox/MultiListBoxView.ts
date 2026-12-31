@@ -314,12 +314,12 @@ export class MultiListBoxView<T = IListBoxItem> extends VanillaView<MultiListBox
         const { searchText } = this.model.state.get();
         return {
             name: "multilistbox-search",
-            size: "sm",
+            size: "small",
             value: searchText,
             onChange: this.model.setSearchText,
             placeholder: props.searchPlaceholder ?? uikitText("searchPlaceholder"),
             disabled: props.disabled,
-            tone: searchText ? "accent" : "default",
+            tone: searchText ? "accent" : undefined,
         };
     }
 

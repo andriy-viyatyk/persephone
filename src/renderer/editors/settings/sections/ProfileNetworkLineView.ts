@@ -8,7 +8,6 @@ import type { IListBoxItem } from "../../../uikit/ListBox/types";
 import { t } from "../../../../shared/i18n/t";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { panel, settingsFieldLabel, text } from "./settings-native";
-import "../../../uikit/Input/Input.css";
 import "../../../uikit/Select/Select.css";
 
 type NetworkMode = "direct" | BrowserProxyProtocol;
@@ -131,7 +130,7 @@ export class ProfileNetworkLineView extends VanillaView<ProfileNetworkLineProps>
 
     private hostProps(): InputProps {
         return {
-            name: "profile-network-host", size: "sm", width: 130, type: "text", placeholder: t("settings.hostPlaceholder"),
+            name: "profile-network-host", size: "small", width: 130, type: "text", placeholder: t("settings.hostPlaceholder"),
             value: this.host,
             onChange: (value) => { this.host = value; },
             onBlur: () => this.commit(),
@@ -141,7 +140,7 @@ export class ProfileNetworkLineView extends VanillaView<ProfileNetworkLineProps>
 
     private portProps(): InputProps {
         return {
-            name: "profile-network-port", size: "sm", width: 56, type: "text", placeholder: t("settings.portPlaceholder"),
+            name: "profile-network-port", size: "small", width: 56, type: "text", placeholder: t("settings.portPlaceholder"),
             value: this.port,
             onChange: (value) => { this.port = value; },
             onBlur: () => this.commit(),

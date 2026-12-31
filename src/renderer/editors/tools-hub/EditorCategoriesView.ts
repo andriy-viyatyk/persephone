@@ -190,7 +190,7 @@ export class EditorCategoriesView extends VanillaView<EditorCategoriesViewProps>
         let value = category.name;
         const inputProps = (): ConstructorParameters<typeof InputView>[0] => ({
             name: "editor-category-name",
-            size: "sm",
+            size: "small",
             value,
             placeholder: t("shell.editorCategoryNamePlaceholder"),
             onChange: (next: string) => { value = next; renameView.update(inputProps()); },

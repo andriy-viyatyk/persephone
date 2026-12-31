@@ -8,16 +8,12 @@ import { PageHistoryButtonsView } from "./PageHistoryButtonsView";
 import { TextHostEditorModel } from "./TextHostEditorModel";
 import type { TextFileEditorModelState, TextFileModel } from "../content-host/TextFileModel";
 import type { IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
-import {
-    SegmentedControlView,
-    type ISegment,
-    type SegmentedControlViewProps,
-} from "../../uikit/SegmentedControl/SegmentedControlView";
+import { SegmentedControl, type Segment } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { fillSlot, type SlotContent } from "../../uikit/shared/fill-slot";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { ToggledIconButton } from "../../uikit/shared/toggled-icon-button";
-import "../../uikit/SegmentedControl/SegmentedControl.css";
 import { t } from "../../../shared/i18n/t";
 
 export interface PageToolbarViewProps {
@@ -213,7 +209,7 @@ export class SwitchWidgetView extends VanillaView<SwitchWidgetViewProps> {
     private model: EditorModel;
     private host: TextFileModel | null = null;
     private hostStateUnsubscribe: (() => void) | undefined;
-    private segmented: SegmentedControlView | undefined;
+    private segmented: SegmentedControl | undefined;
 
     public constructor(props: SwitchWidgetViewProps) {
         super(props, document.createElement("span"));
@@ -266,24 +262,22 @@ export class SwitchWidgetView extends VanillaView<SwitchWidgetViewProps> {
             return;
         }
 
-        const items: ISegment[] = options.map((option) => ({
+        const items: Segment[] = options.map((option) => ({
             value: option.id,
             label: option.displayLabel ?? (option.labelKey ? t(option.labelKey, option.labelParams as never) : option.label),
-            title: option.titleKey ? t(option.titleKey, option.labelParams as never) : option.title,
+            tooltip: option.titleKey ? t(option.titleKey, option.labelParams as never) : option.title,
         }));
-        const props: SegmentedControlViewProps = {
-            name: "page-editor-switch",
-            items,
-            value: this.model.editorId,
-            onChange: this.onSwitch,
-            size: "sm",
-        };
         if (!this.segmented) {
-            this.segmented = this.child(new SegmentedControlView(props));
+            this.segmented = nameElement(this.child(new SegmentedControl({
+                items,
+                value: this.model.editorId,
+                onChange: this.onSwitch,
+                size: "small",
+            })), "segmented-control", "page-editor-switch");
             this.root.append(this.segmented.root);
             this.segmented.mount();
         } else {
-            this.segmented.update(props);
+            this.segmented.update({ items, value: this.model.editorId });
         }
     }
 
@@ -300,7 +294,10 @@ export class SwitchWidgetView extends VanillaView<SwitchWidgetViewProps> {
     private readonly onSwitch = (newEditorId: string): void => {
         const page = this.model.page;
         if (!page) return;
-        void guard("Failed to switch editor", () => page.switchMainEditor(newEditorId, "user"));
+        void guard("Failed to switch editor", () => page.switchMainEditor(newEditorId, "user")).then(() => {
+            // Refused or failed: the control shows the chosen editor already, but the old one is still there.
+            if (!this.isDisposed) this.segmented?.update({ value: this.model.editorId });
+        });
     };
 }
 

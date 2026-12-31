@@ -36,14 +36,15 @@ export class PageTabSessionsButton extends VanillaView<PageTabSessionsButtonProp
             },
         });
         this.button.root.dataset.id = nextElementId("tab-sessions");
-        this.dot = new DotView({ name: "tab-sessions-attention", color: "warning", size: "xs" });
+        this.dot = new DotView({ name: "tab-sessions-attention", tone: "warning" });
     }
 
     protected onMount(): void {
         this.root.dataset.part = "sessions-button";
         this.child(this.button).mount();
         this.child(this.dot).mount();
-        this.root.append(this.button.root, this.dot.root);
+        this.root.append(this.button.root);
+        this.button.root.append(this.dot.root);
         this.dot.root.hidden = true;
     }
 

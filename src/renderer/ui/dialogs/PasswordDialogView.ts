@@ -1,6 +1,6 @@
 import { DialogFrameView } from "../../uikit/Dialog/DialogFrameView";
 import { InputView } from "../../uikit/Input/InputView";
-import { LabelView } from "../../uikit/Label/LabelView";
+import { createInputField } from "../../uikit/Input/input-field";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -26,14 +26,9 @@ export class PasswordDialogView extends VanillaView<DialogViewProps> {
             value: state.password,
             onChange: model.setPassword,
         });
-        const passwordLabel = new LabelView({ children: t("dialogs.passwordLabel") });
-        const passwordPanel = createPanelElement(
-            { direction: "column", gap: "xs" },
-            [passwordLabel.root, passwordInput.root],
-        );
+        const passwordPanel = createInputField(t("dialogs.passwordLabel"), passwordInput);
 
         let confirmInput: InputView | undefined;
-        let confirmLabel: LabelView | undefined;
         let confirmPanel: HTMLDivElement | undefined;
         if (!isDecrypt) {
             confirmInput = new InputView({
@@ -42,11 +37,7 @@ export class PasswordDialogView extends VanillaView<DialogViewProps> {
                 value: state.confirm,
                 onChange: model.setConfirm,
             });
-            confirmLabel = new LabelView({ children: t("dialogs.confirmPasswordLabel") });
-            confirmPanel = createPanelElement(
-                { direction: "column", gap: "xs" },
-                [confirmLabel.root, confirmInput.root],
-            );
+            confirmPanel = createInputField(t("dialogs.confirmPasswordLabel"), confirmInput);
         }
 
         const bodyChildren: Node[] = [];
@@ -70,7 +61,7 @@ export class PasswordDialogView extends VanillaView<DialogViewProps> {
             minWidth: 340,
             maxWidth: 500,
             body: bodyPanel,
-            views: [passwordLabel, passwordInput, ...(confirmInput && confirmLabel ? [confirmLabel, confirmInput] : [])],
+            views: [passwordInput, ...(confirmInput ? [confirmInput] : [])],
             buttons: [
                 {
                     id: "submit",

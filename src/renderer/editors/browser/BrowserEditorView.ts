@@ -25,13 +25,8 @@ import { PopupBlockedView, PermissionPromptBarView, SiteExtensionTrustPromptBarV
 import "./BrowserView.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Input/Input.css";
-import "../../uikit/Slider/Slider.css";
-import "../../uikit/Switch/Switch.css";
 import "../../uikit/Popover/Popover.css";
 import "../../uikit/Select/Select.css";
-import "../../uikit/Spinner/Spinner.css";
-import "../../uikit/Dot/Dot.css";
 import "../../uikit/Splitter/Splitter.css";
 
 interface ProfileNetworkErrorProps { model: BrowserEditor; error: string; reason?: "missing-profile" | "unread-settings"; }

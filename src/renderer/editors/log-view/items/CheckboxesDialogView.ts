@@ -47,7 +47,7 @@ export class CheckboxesDialogView extends VanillaView<CheckboxesDialogViewProps>
         this.list.dataset.direction = props.entry.layout === "flex" ? "row" : "column";
         this.list.style.flexDirection = props.entry.layout === "flex" ? "row" : "column";
         this.list.style.flexWrap = props.entry.layout === "flex" ? "wrap" : "nowrap";
-        this.list.style.gap = props.entry.layout === "flex" ? "8px" : "4px";
+        this.list.style.columnGap = "16px"; // the lines have their own distance, as those of a radio group
         for (const [index, view] of this.checkboxes) {
             if (index >= props.entry.items.length) { this.releaseChild(view); this.checkboxes.delete(index); this.toggleHandlers.delete(index); }
         }

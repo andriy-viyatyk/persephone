@@ -44,7 +44,7 @@ export class SitePermissionsContentView extends VanillaView<SitePermissionsConte
         this.rows.dataset.part = "permission-list";
         this.reset = this.child(new ButtonView({ name: "site-permissions-reset", variant: "quiet", size: "small", children: t("browser.sitePermissionsReset"), onClick: () => this.props.onReset() }));
         this.reload = this.child(new ButtonView({ name: "site-permissions-reload", size: "small", children: t("browser.reload"), onClick: () => this.props.onReload() }));
-        this.aiVisionBadge = this.child(new TagView({ name: "site-permissions-ai-vision-badge", label: "", variant: "outlined", size: "sm" }));
+        this.aiVisionBadge = this.child(new TagView({ name: "site-permissions-ai-vision-badge", label: "" }));
         this.certificateButton = this.child(new ButtonView({ name: "site-certificate-view", size: "small", children: t("browser.certificateView"), onClick: () => this.props.onViewCertificate() }));
     }
 
@@ -86,9 +86,7 @@ export class SitePermissionsContentView extends VanillaView<SitePermissionsConte
             this.aiVisionBadge.root.dataset.aiVisionSource = indicator.source;
             this.aiVisionBadge.update({
                 name: "site-permissions-ai-vision-badge",
-                variant: "outlined",
-                size: "sm",
-            label: isPage ? t("browser.aiVisionBuiltinBadge") : t("browser.aiVisionExtensionBadge", { name: extensionName }),
+                label: isPage ? t("browser.aiVisionBuiltinBadge") : t("browser.aiVisionExtensionBadge", { name: extensionName }),
             });
             this.aiVisionBadgeTooltip?.update({
                 content: isPage
@@ -122,7 +120,7 @@ export class SitePermissionsContentView extends VanillaView<SitePermissionsConte
             row.label.textContent = this.permissionLabel(entry.key);
             row.hint.textContent = entry.decision === undefined ? t("browser.permissionAsk") : "";
             row.hint.hidden = entry.decision !== undefined;
-            row.toggle.update({ name: `site-permission-${entry.key.replace(/[^a-z0-9-]/gi, "-")}`, label: this.permissionLabel(entry.key), checked: entry.decision === "allow", size: "sm", onChange: (checked) => this.props.onSet(entry.key, checked ? "allow" : "block") });
+            row.toggle.update({ name: `site-permission-${entry.key.replace(/[^a-z0-9-]/gi, "-")}`, label: this.permissionLabel(entry.key), checked: entry.decision === "allow", onChange: (checked) => this.props.onSet(entry.key, checked ? "allow" : "block") });
             orderedRows.push(row.row);
         }
         this.rows.replaceChildren(...orderedRows);
@@ -141,7 +139,7 @@ export class SitePermissionsContentView extends VanillaView<SitePermissionsConte
         const hint = createTextElement("", { size: "sm", color: "light" });
         hint.dataset.part = "permission-ask";
         copy.append(label, hint);
-        const toggle = this.child(new SwitchView({ name: `site-permission-${entry.key}`, label: this.permissionLabel(entry.key), checked: entry.decision === "allow", size: "sm", onChange: (checked) => this.props.onSet(entry.key, checked ? "allow" : "block") }));
+        const toggle = this.child(new SwitchView({ name: `site-permission-${entry.key}`, label: this.permissionLabel(entry.key), checked: entry.decision === "allow", onChange: (checked) => this.props.onSet(entry.key, checked ? "allow" : "block") }));
         row.append(copy, toggle.root);
         if (this.root.isConnected) toggle.mount();
         const view = { row, label, hint, toggle };

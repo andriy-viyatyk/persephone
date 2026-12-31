@@ -6,7 +6,6 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { t } from "../../../shared/i18n/t";
 import type { AddRepositoryDialogModel } from "./AddRepositoryDialog";
-import "../../uikit/Input/Input.css";
 
 export class AddRepositoryDialogView extends VanillaView<DialogViewProps> {
     private readonly model: AddRepositoryDialogModel;

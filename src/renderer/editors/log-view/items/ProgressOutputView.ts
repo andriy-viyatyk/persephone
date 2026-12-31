@@ -1,6 +1,6 @@
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
 import { createTextElement } from "../../../uikit/Text/text-style";
-import { ProgressBarView } from "../../../uikit/ProgressBar/ProgressBarView";
+import { ProgressBarView, type ProgressBarProps } from "../../../uikit/ProgressBar/ProgressBarView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import type { ProgressOutputEntry } from "../logTypes";
 import { StyledTextView } from "../StyledTextView";
@@ -45,7 +45,10 @@ export class ProgressOutputView extends VanillaView<ProgressOutputViewProps> {
         this.valueText.textContent = entry.value != null && !entry.completed ? `${entry.value} / ${entry.max ?? 100}` : "";
     }
 
-    private progressProps(props: ProgressOutputViewProps) {
-        return { name: "log-progress", value: props.entry.value, max: props.entry.max, completed: props.entry.completed, width: 160 };
+    private progressProps(props: ProgressOutputViewProps): ProgressBarProps {
+        const { value, max, completed } = props.entry;
+        return completed
+            ? { name: "log-progress", value: 100, tone: "success", width: 160 }
+            : { name: "log-progress", value: value ?? undefined, max, width: 160 };
     }
 }

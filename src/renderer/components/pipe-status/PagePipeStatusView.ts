@@ -7,8 +7,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { initialPagePipeStatusState, PagePipeStatusModel, type PagePipeStatusProps, type PagePipeStatusState } from "./PagePipeStatusModel";
 import { PipeStageListView } from "./PipeStageListView";
 import "../../uikit/Popover/Popover.css";
-import "../../uikit/ProgressBar/ProgressBar.css";
-import "../../uikit/Spinner/Spinner.css";
 import "./PagePipeStatusView.css";
 import { t } from "../../../shared/i18n/t";
 import { nextElementId } from "../../uikit/shared/element-id";
@@ -19,8 +17,8 @@ export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
     private readonly trigger = document.createElement("button");
     private readonly label = document.createElement("span");
     private readonly dismiss = document.createElement("button");
-    private readonly spinner = this.child(new SpinnerView({ size: 14, color: color.icon.default }));
-    private readonly progress = this.child(new ProgressBarView({ height: 2, "aria-label": t("menus.contentLoadingProgress") }));
+    private readonly spinner = this.child(new SpinnerView({ color: color.icon.default }));
+    private readonly progress = this.child(new ProgressBarView({ "aria-label": t("menus.contentLoadingProgress") }));
     private readonly popover: PopoverView;
     private stageList: PipeStageListView | undefined;
     private popoverOpen = false;
@@ -81,7 +79,6 @@ export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
         this.trigger.setAttribute("aria-label", t("menus.pipeStatus", { state: state.label }));
         this.progress.update({
             name: "page-pipe-status-progress",
-            height: 2,
             value: state.hasProgress ? state.loaded : undefined,
             max: state.hasProgress ? state.total : undefined,
             "aria-label": t("menus.contentLoadingProgress"),

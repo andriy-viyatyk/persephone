@@ -128,7 +128,7 @@ export class FindBarView extends VanillaView<FindBarProps> {
     private inputProps(props: FindBarProps): InputProps {
         return {
             name: "find-input",
-            size: "sm",
+            size: "small",
             value: props.text,
             onChange: props.onTextChange,
             onKeyDown: this.handleInputKeyDown,

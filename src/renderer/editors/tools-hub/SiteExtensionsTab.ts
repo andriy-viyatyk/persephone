@@ -20,7 +20,6 @@ import { createTextElement } from "../../uikit/Text/text-style";
 import { CatalogInstalledDetailsView } from "./CatalogInstalledDetailsView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Panel/Panel.css";
-import "../../uikit/Switch/Switch.css";
 import "../../uikit/Text/Text.css";
 import "./SiteExtensionsTab.css";
 import type { ToolsHubStatus, ToolsHubStatusScope } from "./tools-hub-status";
@@ -208,7 +207,7 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
         const trusted = !!entry.grant?.enabled && (!usable || sameSiteExtensionPermissions(entry.grant, usable));
         header.append(createTextElement(trusted ? t("tools.trusted") : t("tools.notTrusted"), { color: trusted ? "success" : "light", size: "xs" }));
         this.addRowView(header, new SwitchView({
-            name: `site-extension-trusted-${entry.id}`, label: t("tools.trustExtension", { id: entry.id }), size: "sm", checked: trusted,
+            name: `site-extension-trusted-${entry.id}`, label: t("tools.trustExtension", { id: entry.id }), checked: trusted,
             disabled: !trusted && (!usable || usable.status !== "valid"),
             onChange: (value) => void this.perform(async () => {
                 if (!value) { await siteExtensionTrust.revoke(entry.id); this.reloadRequired = true; }

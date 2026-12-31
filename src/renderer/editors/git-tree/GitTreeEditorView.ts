@@ -1,7 +1,8 @@
 import type { MenuItem } from "../../uikit/Menu";
 import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
 import { DividerView } from "../../uikit/Divider/DividerView";
-import { SegmentedControlView } from "../../uikit/SegmentedControl/SegmentedControlView";
+import { SegmentedControl } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { SplitButtonView } from "../../uikit/SplitButton/SplitButtonView";
 import { SplitterView } from "../../uikit/Splitter/SplitterView";
 import { TagView } from "../../uikit/Tag/TagView";
@@ -141,7 +142,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
     private bottomPanel: HTMLDivElement | undefined;
     private bottomTabsPanel: HTMLDivElement | undefined;
     private bottomScrollPanel: HTMLDivElement | undefined;
-    private bottomTabControl: SegmentedControlView | undefined;
+    private bottomTabControl: SegmentedControl<"commit" | "diff"> | undefined;
     private activeBottomView: CommitInfoPanelView | CommitDiffPanelView | undefined;
     private activeBottomTab: "commit" | "diff" | undefined;
     private readonly errorLine = createGitReadErrorLine("git-history-error");
@@ -180,8 +181,6 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
 
         this.repoTag = this.child(new TagView({
             name: "git-repo-name",
-            variant: "outlined",
-            size: "sm",
             label: this.model.repoName,
             title: this.model.state.get().repoRoot,
         }));
@@ -255,8 +254,6 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
         this.commitDiffListWidth = state.commitDiffListWidth;
         this.repoTag.update({
             name: "git-repo-name",
-            variant: "outlined",
-            size: "sm",
             label: this.model.repoName,
             title: state.repoRoot,
         });
@@ -438,7 +435,15 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
                 overflowX: "hidden",
                 overflowY: "auto",
             });
-            this.bottomTabControl = this.child(new SegmentedControlView(this.bottomTabProps()));
+            this.bottomTabControl = nameElement(this.child(new SegmentedControl<"commit" | "diff">({
+                size: "small",
+                value: this.bottomPanelTab ?? "commit",
+                onChange: (value) => this.model.setBottomPanelTab(value),
+                items: [
+                    { value: "commit", label: t("git.commitTab") },
+                    { value: "diff", label: t("git.diffTab") },
+                ],
+            })), "segmented-control", "git-tree-bottom-tab-select");
             this.bottomTabsPanel.append(this.bottomTabControl.root);
             this.bottomPanel.append(this.bottomTabsPanel, this.bottomScrollPanel);
             this.root.append(this.bottomSplitter.root, this.bottomPanel);
@@ -449,23 +454,10 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
         this.syncBottomView();
     }
 
-    private bottomTabProps() {
-        return {
-            name: "git-tree-bottom-tab-select",
-            size: "sm" as const,
-            value: this.bottomPanelTab ?? "commit",
-            onChange: (value: string) => this.model.setBottomPanelTab(value as "commit" | "diff"),
-            items: [
-                { value: "commit", label: t("git.commitTab") },
-                { value: "diff", label: t("git.diffTab") },
-            ],
-        };
-    }
-
     private syncBottomView(): void {
         if (!this.bottomTabControl || !this.bottomScrollPanel || !this.hasCommits || !this.gitOk) return;
         const tab = this.bottomPanelTab ?? "commit";
-        this.bottomTabControl.update(this.bottomTabProps());
+        this.bottomTabControl.update({ value: tab });
         if (this.activeBottomView && this.activeBottomTab === tab) {
             if (tab === "commit") {
                 (this.activeBottomView as CommitInfoPanelView).update(this.bottomViewProps("commit"));

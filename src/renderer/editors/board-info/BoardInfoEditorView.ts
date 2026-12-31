@@ -26,7 +26,6 @@ import type { MessageKey } from "../../../shared/i18n/en";
 import { BoardInfoSourceAreaView } from "./components/BoardInfoSourceAreaView";
 import { BoardInfoInstallListView } from "./components/BoardInfoInstallListView";
 import "../../uikit/Panel/Panel.css";
-import "../../uikit/ProgressBar/ProgressBar.css";
 import "../../uikit/Text/Text.css";
 
 function isHttpUrl(value: string | undefined): boolean {

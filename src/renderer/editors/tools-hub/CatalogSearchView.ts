@@ -14,7 +14,6 @@ import { SpinnerView } from "../../uikit/Spinner/SpinnerView";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Panel/Panel.css";
-import "../../uikit/Spinner/Spinner.css";
 import "../../uikit/Text/Text.css";
 import "./CatalogSearchView.css";
 import type { ToolsHubStatus, ToolsHubStatusScope, ToolsHubStatusEntry } from "./tools-hub-status";
@@ -94,7 +93,7 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
             paddingX: "lg",
             paddingBottom: "lg",
         });
-        this.spinner = this.child(new SpinnerView({ size: 18 }));
+        this.spinner = this.child(new SpinnerView({  }));
         this.toolbar.append(this.spinner.root);
         this.root.append(this.toolbar, this.results);
         const scope = this.props.status.createScope();

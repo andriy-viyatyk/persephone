@@ -104,7 +104,7 @@ class SavedConnectionRowView extends VanillaView<{
         const textPanel = createPanelElement({ direction: "column", flex: true, overflow: "hidden", minWidth: 0 });
         this.text = createTextElement("", { size: "sm", color: "default", truncate: true });
         textPanel.append(this.text);
-        this.tag = this.child(new TagView({ label: "", size: "sm" }));
+        this.tag = this.child(new TagView({ label: "" }));
         this.close = this.child(new IconButtonView({
             icon: "close",
             size: "small",
@@ -131,7 +131,7 @@ class SavedConnectionRowView extends VanillaView<{
     private apply(props: { connection: SavedMcpConnection; state: McpInspectorEditorState; model: McpInspectorEditorModel }): void {
         const connection = props.connection;
         this.text!.textContent = connection.transport === "http" ? connection.url : `${connection.command} ${connection.args}`;
-        this.tag!.update({ label: connection.transport.toUpperCase(), size: "sm" });
+        this.tag!.update({ label: connection.transport.toUpperCase() });
         const active = connection.transport === props.state.transportType && (connection.transport === "http"
             ? connection.url === props.state.url
             : connection.command === props.state.command && connection.args === props.state.args);

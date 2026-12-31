@@ -4,7 +4,8 @@ import { createTextElement } from "../../uikit/Text/text-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { SplitterView } from "../../uikit/Splitter/SplitterView";
 import { TagView } from "../../uikit/Tag/TagView";
-import { TextareaView } from "../../uikit/Textarea/TextareaView";
+import { Textarea } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { KeyedList } from "../../uikit/shared/keyed-list";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -12,7 +13,6 @@ import type { McpInspectorEditorModel } from "./McpInspectorEditorModel";
 import type { McpPromptInfo, McpPromptMessage, McpPromptMessageContent, McpPromptsPanelState } from "./McpPromptsModel";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Textarea/Textarea.css";
 import "./mcp-inspector.css";
 
 export interface PromptsPanelProps {
@@ -34,7 +34,7 @@ export class PromptsPanelView extends VanillaView<PromptsPanelProps> {
         const sidebar = createPanelElement({ name: "mcp-prompts-sidebar", direction: "column", overflow: "hidden", shrink: false, width: this.sidebarWidth });
         const header = createPanelElement({ direction: "row", align: "center", justify: "between", paddingX: "lg", paddingY: "md", borderBottom: true, shrink: false });
         header.append(createTextElement(t("tools.mcpPrompts"), { size: "xs", variant: "uppercased", color: "light", bold: true }));
-        this.countTag = this.child(new TagView({ label: "0", size: "sm" }));
+        this.countTag = this.child(new TagView({ label: "0" }));
         header.append(this.countTag.root);
         this.countTag.mount();
         sidebar.append(header);
@@ -90,7 +90,7 @@ export class PromptsPanelView extends VanillaView<PromptsPanelProps> {
     protected onUpdate(_props: PromptsPanelProps): void {}
 
     private readonly sync = (state: McpPromptsPanelState): void => {
-        this.countTag.update({ label: String(state.prompts.length), size: "sm" });
+        this.countTag.update({ label: String(state.prompts.length) });
         this.list.update(state.prompts);
         const selected = state.prompts.find((prompt) => prompt.name === state.selectedPromptName);
         const key = selected ? `selected:${selected.name}` : "empty";
@@ -289,12 +289,12 @@ class PromptDetailView extends VanillaView<PromptDetailProps> {
 interface PromptArgProps { argument: McpPromptInfo["arguments"][number]; model: McpInspectorEditorModel; }
 type PromptArgRoot = HTMLElement & { view?: PromptArgView };
 class PromptArgView extends VanillaView<PromptArgProps> {
-    private input: TextareaView | undefined;
+    private input: Textarea | undefined;
     public constructor(props: PromptArgProps) { super(props, createPanelElement({ direction: "column", gap: "xs" })); (this.root as PromptArgRoot).view = this; }
     protected onMount(): void {
         const row = createPanelElement({ direction: "row", gap: "md", align: "center" }, [createTextElement(this.props.argument.name, { size: "sm", color: "default" })]);
         if (this.props.argument.required) row.append(createTextElement(t("tools.mcpRequired"), { size: "xs", color: "error" }));
-        this.input = this.child(new TextareaView({ value: "", onChange: (value) => this.props.model.prompts.setPromptArg(this.props.argument.name, value), placeholder: this.props.argument.description, readOnly: false, size: "sm" }));
+        this.input = nameElement(this.child(new Textarea({ onChange: (value) => this.props.model.prompts.setPromptArg(this.props.argument.name, value), label: this.props.argument.name, size: "small" })), "textarea");
         this.root.append(row, this.input.root);
         this.input.mount();
         if (this.props.argument.description) this.root.append(createTextElement(this.props.argument.description, { size: "xs", color: "light" }));
@@ -302,7 +302,7 @@ class PromptArgView extends VanillaView<PromptArgProps> {
     }
     protected onUpdate(props: PromptArgProps): void { this.sync(props); }
     protected onDispose(): void { delete (this.root as PromptArgRoot).view; }
-    private sync(props: PromptArgProps): void { const state = props.model.prompts.state.get(); this.input?.update({ value: state.promptArgs[props.argument.name] || "", onChange: (value) => props.model.prompts.setPromptArg(props.argument.name, value), placeholder: props.argument.description, readOnly: state.getPromptLoading, size: "sm" }); }
+    private sync(props: PromptArgProps): void { const state = props.model.prompts.state.get(); this.input?.update({ value: state.promptArgs[props.argument.name] || "", placeholder: props.argument.description, readOnly: state.getPromptLoading }); }
 }
 
 interface IndexedMessage { message: McpPromptMessage; key: number; }
@@ -313,7 +313,7 @@ class MessageView extends VanillaView<MessageProps> {
     private list: KeyedList<IndexedBlock, number, HTMLElement> | undefined;
     public constructor(props: MessageProps) { super(props, createPanelElement({ direction: "column", paddingY: "md", borderBottom: true, gap: "sm" })); (this.root as MessageRoot).view = this; }
     protected onMount(): void {
-        this.tag = this.child(new TagView({ size: "sm", label: this.props.message.role.toUpperCase(), tone: this.props.message.role === "assistant" ? "success" : "default" }));
+        this.tag = this.child(new TagView({ label: this.props.message.role.toUpperCase(), tone: this.props.message.role === "assistant" ? "success" : undefined }));
         this.root.append(createPanelElement({ direction: "row" }, [this.tag.root]));
         this.tag.mount();
         const host = document.createElement("div"); host.style.display = "contents"; this.root.append(host);
@@ -322,7 +322,7 @@ class MessageView extends VanillaView<MessageProps> {
         this.list.update(this.props.message.content.map((block, key) => ({ block, key })));
     }
     protected onUpdate(props: MessageProps): void {
-        this.tag.update({ size: "sm", label: props.message.role.toUpperCase(), tone: props.message.role === "assistant" ? "success" : "default" });
+        this.tag.update({ label: props.message.role.toUpperCase(), tone: props.message.role === "assistant" ? "success" : undefined });
         this.list.update(props.message.content.map((block, key) => ({ block, key })));
     }
     protected onDispose(): void { delete (this.root as MessageRoot).view; }

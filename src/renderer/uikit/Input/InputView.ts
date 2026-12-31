@@ -1,40 +1,20 @@
 import { applyRestProps, clearRestListeners, createRestPropsState, setRestProp, cssLength, setOrRemoveAttr, toggleAttr, splitProps, type CompleteKeys, NativeInputHTMLAttributes, RestPropsState } from "../shared/dom-props";
 
 import { fillSlot, type SlotContent } from "../shared/fill-slot";
+import { nameElement } from "../shared/name-element";
 import { VanillaView } from "../shared/vanilla-view";
-// Owned by the view, not the shim: a vanilla parent may compose `InputView` directly (MultiListBox
-// does), and the stylesheet has to travel with the DOM-owning view.
 import "./Input.css";
 
 export interface InputOwnProps {
-    /** Optional debug label emitted as `data-name` on the root element. Use to disambiguate
-     *  multiple instances of this primitive in DOM inspector output. Never used for styling. */
     name?: string;
-    /** Change handler — receives the string value directly, not the event. */
     onChange?: (value: string) => void;
     onKeyDown?: (event: KeyboardEvent) => void;
-    /** Control height. Default: "md". */
-    size?: "sm" | "md";
-    /**
-     * Visual variant. `"default"` renders the standard chrome (dark background, gray border).
-     * `"ghost"` renders transparent background and border at rest, with a gray border on hover
-     * and a blue border on focus — for inline-edit fields embedded in list/grid rows. Default:
-     * `"default"`.
-     */
-    variant?: "default" | "ghost";
-    /**
-     * Text tone. `"default"` uses the theme text colour. `"accent"` paints the input text in
-     * `color.misc.blue` — use for inputs whose value carries "filter is active" semantics
-     * (search boxes, etc.). Default: `"default"`.
-     */
-    tone?: "default" | "accent";
-    /**
-     * Content rendered inside the input chrome, before the text. A DOM `Node` is appended directly
-     * as a DOM node — that is how a native parent supplies a composed view's root
-     * (`Select` passes its chevron `IconButtonView`'s root here).
-     */
+    size?: "small";
+    /** `accent` for a search text that is in effect. */
+    tone?: "accent";
+    /** Stands in the input, before the text. */
     startSlot?: SlotContent;
-    /** Content rendered inside the input chrome, after the text. See `startSlot`. */
+    /** Stands in the input, after the text. */
     endSlot?: SlotContent;
     /**
      * A formatted, read-only rendering of the value, drawn over the text while the field does not
@@ -42,18 +22,15 @@ export interface InputOwnProps {
      * keeps its size and the real value, so clicks, focus, selection, copy and automation reach it.
      */
     display?: SlotContent;
-    /** When true, paints a red border (`color.error.border`) — for required/validated
-     *  fields whose current value is rejected. Persists through focus. Default: false. */
+    /** The value is wrong or missing. */
     invalid?: boolean;
-    /** Fixed width — number → px, string passes through. Default: fills parent (100%). */
+    /** `false`: no x to empty it when the mouse is on it. */
+    clearable?: boolean;
+    /** Default: as wide as its container. */
     width?: number | string;
-    /** Minimum width — number → px, string passes through. */
     minWidth?: number | string;
-    /** Maximum width — number → px, string passes through. */
     maxWidth?: number | string;
 }
-
-
 
 export interface InputProps
     extends Pick<NativeInputHTMLAttributes<HTMLInputElement>,
@@ -85,12 +62,13 @@ function hasSlot(value: SlotContent): boolean {
     return value !== undefined && value !== null && value !== false;
 }
 
-const INPUT_OWN_KEYS = ["name", "onChange", "onKeyDown", "size", "variant", "tone", "startSlot", "endSlot", "display", "invalid", "width", "minWidth", "maxWidth"] as const satisfies readonly (keyof InputOwnProps)[];
+const INPUT_OWN_KEYS = ["name", "onChange", "onKeyDown", "size", "tone", "startSlot", "endSlot", "display", "invalid", "clearable", "width", "minWidth", "maxWidth"] as const satisfies readonly (keyof InputOwnProps)[];
 const checkedOwnKeys: CompleteKeys<InputOwnProps, typeof INPUT_OWN_KEYS> = INPUT_OWN_KEYS;
 const INPUT_LEGACY_KEYS = ["disabled", "readOnly", "value", "defaultValue", "checked", "autoFocus"] as const satisfies readonly (keyof InputProps)[];
 
 
 
+/** The kit's input, which is a class on a box around a native one, with a name, slots and a formatted rendering. */
 export class InputView extends VanillaView<InputProps> {
     private readonly field: HTMLInputElement;
     private readonly restPropsState: RestPropsState = createRestPropsState();
@@ -109,6 +87,7 @@ export class InputView extends VanillaView<InputProps> {
 
     public constructor(props: InputProps) {
         super(props, document.createElement("div"));
+        this.root.className = "pk-input";
         this.field = document.createElement("input");
     }
 
@@ -142,17 +121,12 @@ export class InputView extends VanillaView<InputProps> {
     private applyProps(props: InputProps): void {
         const {
             name,
-            onChange: _onChange,
-            onKeyDown: _onKeyDown,
-            size = "md",
-            variant = "default",
-            tone = "default",
+            size,
+            tone,
             disabled,
             readOnly,
-            startSlot: _startSlot,
-            endSlot: _endSlot,
-            display: _display,
             invalid,
+            clearable,
             width,
             minWidth,
             maxWidth,
@@ -160,23 +134,17 @@ export class InputView extends VanillaView<InputProps> {
             defaultValue,
             checked,
             autoFocus,
-            ..._rest
         } = props;
 
-        this.root.dataset.type = "input";
-        this.setOptionalDataset("name", name);
-        this.root.dataset.size = size;
-        this.root.dataset.variant = variant;
-        this.root.dataset.tone = tone;
-        this.setBooleanDataset("disabled", disabled);
-        this.setBooleanDataset("readonly", readOnly);
-        this.setBooleanDataset("invalid", invalid);
-        this.setBooleanDataset("has-display", hasSlot(props.display));
+        nameElement(this, "input", name);
+        setOrRemoveAttr(this.root, "data-size", size);
+        setOrRemoveAttr(this.root, "data-tone", tone);
+        toggleAttr(this.root, "data-disabled", Boolean(disabled));
+        toggleAttr(this.root, "data-readonly", Boolean(readOnly));
+        toggleAttr(this.root, "data-has-display", hasSlot(props.display));
 
-        this.field.dataset.size = size;
-        this.field.dataset.tone = tone;
-        this.setBooleanDatasetOnField("has-start", hasSlot(props.startSlot));
-        this.setBooleanDatasetOnField("has-end", hasSlot(props.endSlot));
+        setOrRemoveAttr(this.field, "aria-invalid", invalid ? "true" : undefined);
+        setOrRemoveAttr(this.field, "data-clearable", clearable === false ? "false" : undefined);
         this.field.disabled = Boolean(disabled);
         this.field.readOnly = Boolean(readOnly);
 
@@ -190,12 +158,10 @@ export class InputView extends VanillaView<InputProps> {
             this.field.checked = Boolean(checked);
         }
 
-        if (width === undefined) this.root.style.removeProperty("--input-width");
-        else this.root.style.setProperty("--input-width", cssLength(width));
-        if (minWidth === undefined) this.root.style.removeProperty("--input-min-width");
-        else this.root.style.setProperty("--input-min-width", cssLength(minWidth));
-        if (maxWidth === undefined) this.root.style.removeProperty("--input-max-width");
-        else this.root.style.setProperty("--input-max-width", cssLength(maxWidth));
+        const { style } = this.root;
+        style.width = cssLength(width) ?? "";
+        style.minWidth = cssLength(minWidth) ?? "";
+        style.maxWidth = cssLength(maxWidth) ?? "";
 
         if (autoFocus && !this.previousAutoFocus) {
             this.field.focus();
@@ -204,9 +170,7 @@ export class InputView extends VanillaView<InputProps> {
     }
 
     private applyConstructionRestProps(props: InputProps): void {
-        const { name } = props;
-const rest = splitProps(props, [...checkedOwnKeys, ...INPUT_LEGACY_KEYS] as const);
-        void name;
+        const rest = splitProps(props, [...checkedOwnKeys, ...INPUT_LEGACY_KEYS] as const);
         applyRestProps(this.field, rest as Record<string, unknown>, this.restPropsState);
     }
 
@@ -273,18 +237,6 @@ const rest = splitProps(props, [...checkedOwnKeys, ...INPUT_LEGACY_KEYS] as cons
         this.appliedSlots.clear();
         for (const host of this.slotHosts.values()) host.remove();
         this.slotHosts.clear();
-    }
-
-    private setOptionalDataset(key: string, value: string | undefined): void {
-        setOrRemoveAttr(this.root, `data-${key}`, value);
-    }
-
-    private setBooleanDataset(key: string, value: boolean | undefined): void {
-        toggleAttr(this.root, `data-${key}`, value ?? false);
-    }
-
-    private setBooleanDatasetOnField(key: string, value: boolean): void {
-        toggleAttr(this.field, `data-${key}`, value);
     }
 
     private readonly handleInput = (event: Event): void => {

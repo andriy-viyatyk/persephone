@@ -8,7 +8,6 @@ import { GlobeIcon } from "../../theme/icons";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import type { TorInfoDialogModel } from "../../api/dialogs/TorInfoDialog";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Spinner/Spinner.css";
 
 function formatLocation(info: { city?: string; region?: string; country?: string }): string {
     const parts = [info.city, info.region, info.country].filter(Boolean);
@@ -48,7 +47,7 @@ export class TorInfoDialogView extends VanillaView<DialogViewProps> {
         const model = props.model as TorInfoDialogModel;
         const { mode, proxyLabel } = model.state.get();
         const isTor = mode === "tor";
-        const spinnerView = new SpinnerView({ size: 16 });
+        const spinnerView = new SpinnerView({  });
         const busyText = createTextElement(isTor ? t("dialogs.torLookingUp") : t("dialogs.proxyLookingUp"), {
             size: "sm",
             color: "light",

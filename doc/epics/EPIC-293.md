@@ -25,7 +25,7 @@ nothing of the old components is left. Boards get the kit after this epic, not i
 |------|-------|--------|
 | [US-2679](../tasks/US-2679-ui-kit-ground/README.md) | The submodule, with the button and the icon button | Implemented |
 | [US-2680](#us-2680-the-storybook-editor-is-dropped) | The Storybook editor is dropped, as the kit has a storybook | Implemented |
-| — | Small controls: checkbox, radio, switch, slider, segmented control, tag, dot, spinner, progress bar, input, textarea, label | |
+| [US-2681](../tasks/US-2681-ui-kit-small-controls/README.md) | Small controls: checkbox, radio, switch, slider, segmented control, tag, dot, spinner, progress bar, input, textarea, label | Implemented |
 | — | All that lies above the page: popover, menu, tooltip, dialog, notification, progress, split button | |
 | — | Lists: list, select, multi-select, category list, breadcrumb, path, tags and date input | |
 | — | The frame: panels, toolbars, splitters, collapsible panels, tabs of the browser page | |
@@ -64,9 +64,8 @@ all languages, its icon, and the UIKit's toolbar, which only stories used. It is
 
 ## How the work is done
 
-- In a worktree of its own, `C:\projects\persephone-kit`, because the user works with a development copy from the main folder. Its dev server has
-  another port: `PERSEPHONE_DEV_PORT=5283 npm start -- --profile=dev`.
-
+- In the main folder `C:\projects\persephone` (user, 2026-12-31), so that the user sees every change in their own running `npm start`. Before that it
+  was a worktree. For its own checks Claude opens a second window from the same dev server, with the profile `dev`.
 - On the branch `ui-kit`, from `upcoming-v5.0.28`, which is merged into it from time to time. It goes back when Persephone looks like one piece
   again and has been reviewed.
 - Claude does the work, with Opus agents where one is needed, and no Codex (user, 2026-12-31).
@@ -90,6 +89,10 @@ nearly all of the renderer is touched, and much of it several times.
 - Documents that name the storybook: `doc/architecture/`, `doc/standards/` (component guide), `src/renderer/uikit/CLAUDE.md`,
   `assets/guides/scripting/api/editors.md`.
 - UI tests: `[data-active]` on an icon button is now `aria-pressed` or `data-tone`; `data-size` is `small` or not there, `data-variant` has the kit's words.
+- UI tests and guides: `grid-search-clear`, `link-editor-search-clear`, `edit-link-img-clear` and `board-toolbar-control-<id>-clear` are gone (the kit's x is
+  `.pk-clear`). `data-checked`, `data-invalid` and `data-has-start`/`-end` are gone: the native `checked` and `aria-invalid`. `data-type="checkbox"` and `"radio"`
+  are on the `<label>` around the native input. A segment is a `<label>` with a radio button.
+- Texts that nobody uses any more: `menus.clearSearch`, `links.clearSearch`, `links.clearImageUrl` where they have no other use.
 - A page of the Storybook editor that is still open in a saved session: what the user sees on start.
 
 ## Notes

@@ -94,7 +94,7 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
     private filterProps(): ConstructorParameters<typeof InputView>[0] {
         return {
             name: "editor-categories-filter",
-            size: "sm",
+            size: "small",
             value: this.query,
             placeholder: t("shell.editorCategoryFilterPlaceholder"),
             onChange: this.onFilterChange,

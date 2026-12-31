@@ -1,7 +1,6 @@
 import { VanillaView } from "../shared/vanilla-view";
 import { InputView } from "../Input/InputView";
 import type { InputProps } from "../Input/InputView";
-import "../Input/Input.css";
 
 // --- Types ---
 

@@ -12,7 +12,6 @@ import { MEMORY_ICON_COLOR } from "../../theme/palette-colors";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { HeaderDefaultThemesView } from "./HeaderDefaultThemesView";
 import type { RecordingRegion } from "../../../ipc/api-param-types";
-import "../../uikit/Switch/Switch.css";
 import "./HeaderQuickSettingsPopover.css";
 import type { MessageKey } from "../../../shared/i18n/en";
 
@@ -82,7 +81,6 @@ class HeaderQuickSettingsContentView extends VanillaView<HeaderQuickSettingsCont
             label: t("shell.keepScreenAwake"),
             checked: keepScreenAwakeModel.state.get().active,
             disabled: keepScreenAwakeModel.state.get().pending,
-            size: "sm",
             onChange: this.onKeepScreenAwakeChange,
         }));
         const control = document.createElement("span");
@@ -116,7 +114,6 @@ class HeaderQuickSettingsContentView extends VanillaView<HeaderQuickSettingsCont
                 label: t("shell.keepScreenAwake"),
                 checked: state.active,
                 disabled: state.pending,
-                size: "sm",
                 onChange: this.onKeepScreenAwakeChange,
             });
         });
@@ -233,7 +230,6 @@ class HeaderQuickSettingsContentView extends VanillaView<HeaderQuickSettingsCont
             name: `header-quick-settings-${entry.key.replace(".", "-")}`,
             label: quickServiceLabel(entry),
             checked: Boolean(settings.get(entry.key)),
-            size: "sm",
             onChange,
         }));
         const control = document.createElement("span");
@@ -257,7 +253,6 @@ class HeaderQuickSettingsContentView extends VanillaView<HeaderQuickSettingsCont
                 name: `header-quick-settings-${entry.key.replace(".", "-")}`,
                 label: quickServiceLabel(entry),
                 checked: Boolean(settings.get(entry.key)),
-                size: "sm",
                 onChange,
             });
         });

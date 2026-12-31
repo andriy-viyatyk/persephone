@@ -2,16 +2,13 @@ import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/Dial
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { CheckboxView } from "../../uikit/Checkbox/CheckboxView";
 import { InputView } from "../../uikit/Input/InputView";
-import { LabelView } from "../../uikit/Label/LabelView";
+import { createInputField } from "../../uikit/Input/input-field";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import type { LibrarySetupDialogModel } from "../../api/dialogs/LibrarySetupDialog";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Checkbox/Checkbox.css";
-import "../../uikit/Input/Input.css";
-import "../../uikit/Label/Label.css";
 
 function librarySetupButtons(model: LibrarySetupDialogModel): DialogFrameButton[] {
     const state = model.state.get();
@@ -50,20 +47,13 @@ export class LibrarySetupDialogView extends VanillaView<DialogViewProps> {
             onChange: model.setCopyExamples,
             children: t("dialogs.libraryCopyExamples"),
         });
-        const folderLabel = new LabelView({ children: t("dialogs.libraryFolderLabel") });
         const bodyPanel = createPanelElement(
             { direction: "column", paddingX: "xxl", paddingY: "xl", gap: "lg" },
             [
-                createPanelElement(
-                    { direction: "column", gap: "xs" },
-                    [
-                        folderLabel.root,
-                        createPanelElement(
-                            { direction: "row", gap: "sm", align: "center" },
-                            [createPanelElement({ flex: 1 }, [folderInput.root]), browseButton.root],
-                        ),
-                    ],
-                ),
+                createInputField(t("dialogs.libraryFolderLabel"), folderInput, createPanelElement(
+                    { direction: "row", gap: "sm", align: "center" },
+                    [createPanelElement({ flex: 1 }, [folderInput.root]), browseButton.root],
+                )),
                 createPanelElement(
                     { direction: "column", gap: "xs" },
                     [
@@ -83,7 +73,7 @@ export class LibrarySetupDialogView extends VanillaView<DialogViewProps> {
             minWidth: 400,
             maxWidth: 600,
             body: bodyPanel,
-            views: [folderInput, folderLabel, browseButton, copyExamplesCheckbox],
+            views: [folderInput, browseButton, copyExamplesCheckbox],
             buttons: librarySetupButtons(model),
             onCancel: () => { void model.close(undefined); },
             onSubmit: () => { void model.link(); },

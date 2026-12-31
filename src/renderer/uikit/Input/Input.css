@@ -1,100 +1,39 @@
+/* What Persephone adds to the input of the kit. The input itself is `.pk-input`. */
 @layer uikit {
-    [data-type="input"] {
-        display: flex;
-        align-items: stretch;
-        background-color: var(--color-bg-dark, currentColor);
-        border: 1px solid var(--color-border-light, currentColor);
-        border-radius: var(--radius-md, 4px);
-        box-sizing: border-box;
-        width: var(--input-width, 100%);
-        min-width: var(--input-min-width, auto);
-        max-width: var(--input-max-width, none);
+    /* What stands in the input before and after the text belongs directly into its row. */
+    [data-type="input"] > [data-part="start-slot"],
+    [data-type="input"] > [data-part="end-slot"] {
+        display: contents;
     }
 
-    [data-type="input"]:focus-within { border-color: var(--color-border-active, currentColor); }
-    [data-type="input"][data-readonly]:focus-within { border-color: var(--color-border-light, currentColor); }
-    [data-type="input"][data-invalid],
-    [data-type="input"][data-invalid]:focus-within { border-color: var(--color-error-border, currentColor); }
-
-    [data-type="input"][data-size="sm"] { height: var(--size-control-sm, 24px); }
-    [data-type="input"][data-size="md"] { height: var(--size-control-md, 26px); }
-
-    [data-type="input"][data-disabled] { opacity: 0.5; pointer-events: none; }
-
-    [data-type="input"][data-variant="ghost"] {
-        background-color: transparent;
-        border-color: transparent;
+    /* As the kit draws the buttons that are directly in an input. */
+    [data-type="input"] > [data-part$="-slot"] .pk-icon-button {
+        width: calc(var(--pk-height) - 6px);
+        height: calc(var(--pk-height) - 6px);
+        border-radius: calc(var(--pk-radius-control) - 2px);
     }
-    [data-type="input"][data-variant="ghost"]:hover { border-color: var(--color-border-default, currentColor); }
-    [data-type="input"][data-variant="ghost"]:focus-within { border-color: var(--color-border-active, currentColor); }
-    [data-type="input"][data-variant="ghost"][data-readonly]:focus-within { border-color: transparent; }
 
-    [data-type="input"] > input {
-        flex: 1 1 auto;
-        min-width: 0;
-        background-color: transparent;
-        color: var(--color-text-dark, currentColor);
-        border: none;
-        outline: none;
-        margin: 0;
-        height: 100%;
-        box-sizing: border-box;
-        padding-top: 0;
-        padding-bottom: 0;
-        padding-left: var(--space-md, 8px);
-        padding-right: var(--space-md, 8px);
-    }
-    [data-type="input"] > input[data-size="sm"] { font-size: var(--font-sm, 12px); }
-    [data-type="input"] > input[data-size="md"] { font-size: var(--font-base, 14px); }
-    [data-type="input"] > input[data-tone="accent"] { color: var(--color-misc-blue, currentColor); }
-    [data-type="input"] > input[data-has-start] { padding-left: 0; }
-    [data-type="input"] > input[data-has-end] { padding-right: 0; }
-    [data-type="input"] > input[type="number"]:not([data-has-end]) { padding-right: var(--space-xs, 2px); }
-    [data-type="input"] > input[type="number"]::-webkit-inner-spin-button {
-        cursor: pointer;
-        background: transparent;
-        opacity: 0.5;
-        transition: opacity 0.15s;
-        margin-right: calc(-1 * var(--space-xs, 2px));
-    }
-    [data-type="input"] > input[type="number"]:hover::-webkit-inner-spin-button,
-    [data-type="input"] > input[type="number"]:focus::-webkit-inner-spin-button { opacity: 1; }
+    /* A search text that is in effect. */
+    [data-type="input"][data-tone="accent"] > input { color: var(--color-misc-blue); }
 
-    /* `display` prop: while the field is not focused, a formatted rendering is drawn over the
-       field's own text, which turns transparent. Both share one grid cell; the rendering ignores
-       the mouse, so the field keeps its size and takes every click, and focus, selection and
-       automation behave as without it. Focusing the field brings the editable text back. */
+    /* `display`: while the field has no focus, a formatted rendering is drawn over its own text, which turns transparent.
+       Both share one cell. The rendering ignores the mouse, so the field keeps its size and takes every click, and focus,
+       selection and automation behave as without it. */
     [data-type="input"][data-has-display] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
-    [data-type="input"][data-has-display] > [data-part="start-slot"] { grid-area: 1 / 1; }
+    [data-type="input"][data-has-display] > [data-part="start-slot"] { display: flex; align-items: center; grid-area: 1 / 1; }
     [data-type="input"][data-has-display] > input { grid-area: 1 / 2; width: 100%; }
-    [data-type="input"][data-has-display] > [data-part="end-slot"] { grid-area: 1 / 3; }
+    [data-type="input"][data-has-display] > [data-part="end-slot"] { display: flex; align-items: center; grid-area: 1 / 3; }
     [data-type="input"][data-has-display] > input:not(:focus) { color: transparent; }
-    [data-type="input"][data-has-display] > input:not(:focus) + [data-part="display"] { display: flex; }
     [data-type="input"] > [data-part="display"] {
         display: none;
         grid-area: 1 / 2;
         align-items: center;
-        /* The rendering is as long as the URL; it must never widen the field. */
-        contain: inline-size;
+        contain: inline-size; /* a long rendering never widens the field */
         min-width: 0;
         overflow: hidden;
         white-space: nowrap;
         pointer-events: none;
-        color: var(--color-text-dark, currentColor);
-        padding-left: var(--space-md, 8px);
-        padding-right: var(--space-md, 8px);
+        color: var(--pk-text);
     }
-    [data-type="input"][data-size="sm"] > [data-part="display"] { font-size: var(--font-sm, 12px); }
-    [data-type="input"][data-size="md"] > [data-part="display"] { font-size: var(--font-base, 14px); }
-    [data-type="input"] > [data-part="start-slot"] ~ [data-part="display"] { padding-left: 0; }
-    [data-type="input"] > [data-part="display"]:has(+ [data-part="end-slot"]) { padding-right: 0; }
-
-    [data-type="input"] > [data-part="start-slot"],
-    [data-type="input"] > [data-part="end-slot"] {
-        display: flex;
-        align-items: center;
-        flex-shrink: 0;
-        padding-left: var(--space-sm, 4px);
-        padding-right: var(--space-sm, 4px);
-    }
+    [data-type="input"][data-has-display] > input:not(:focus) + [data-part="display"] { display: flex; }
 }

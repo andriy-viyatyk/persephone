@@ -16,7 +16,6 @@ import { formatBytes } from "../../core/utils/format-bytes";
 import { cardDetail } from "./card-detail";
 import { publishedBoardIdentity } from "../../../shared/board/published-catalog-projection";
 import "../../uikit/Panel/Panel.css";
-import "../../uikit/Tag/Tag.css";
 import "../../uikit/Text/Text.css";
 
 interface BoardCardProps {
@@ -357,14 +356,11 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
         if (installed && update) {
             this.addChild(header, new TagView({
                 label: t("tools.updateAvailable"),
-                size: "sm",
                 title: t("tools.updateToVersion", { version: update.latestVersion }),
             }));
         } else if (installed) {
             this.addChild(header, new TagView({
                 label: t("tools.installedVersion", { version: installed.version }),
-                size: "sm",
-                variant: "outlined",
             }));
         }
         details.append(header);
@@ -382,7 +378,7 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
             const masks = createPanelElement({ direction: "row", wrap: true, gap: "xs", align: "center" });
             masks.append(createTextElement(t("tools.boardFiles"), { size: "sm", color: "light" }));
             for (const mask of fileMasks) {
-                this.addChild(masks, new TagView({ label: mask, size: "sm", variant: "outlined" }));
+                this.addChild(masks, new TagView({ label: mask }));
             }
             details.append(masks);
         }

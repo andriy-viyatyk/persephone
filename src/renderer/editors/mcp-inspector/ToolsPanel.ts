@@ -37,7 +37,7 @@ export class ToolsPanelView extends VanillaView<ToolsPanelProps> {
         const sidebar = createPanelElement({ name: "mcp-tools-sidebar", direction: "column", overflow: "hidden", shrink: false, width: this.sidebarWidth });
         const header = createPanelElement({ direction: "row", align: "center", justify: "between", paddingX: "lg", paddingY: "md", borderBottom: true, shrink: false });
         header.append(createTextElement(t("tools.mcpTools"), { size: "xs", variant: "uppercased", color: "light", bold: true }));
-        this.countTag = this.child(new TagView({ label: "0", size: "sm" }));
+        this.countTag = this.child(new TagView({ label: "0" }));
         header.append(this.countTag.root); this.countTag.mount(); sidebar.append(header);
         const listHost = createPanelElement({ direction: "column", flex: true, overflow: "hidden" });
         this.list = this.child(new ListBoxView<IListBoxItem>({ items: [], value: null, onChange: this.selectTool, variant: "browse", selectionStyle: "focus", keyboardNav: true, getTooltip: (item) => String(item.value) }));
@@ -52,7 +52,7 @@ export class ToolsPanelView extends VanillaView<ToolsPanelProps> {
     protected onUpdate(_props: ToolsPanelProps): void {}
 
     private readonly sync = (state: McpToolsPanelState): void => {
-        this.countTag.update({ label: String(state.tools.length), size: "sm" });
+        this.countTag.update({ label: String(state.tools.length) });
         const items = state.tools.map((tool) => ({ value: tool.name, label: tool.name }));
         const selected = items.find((item) => item.value === state.selectedToolName) || null;
         const listProps: ListBoxProps<IListBoxItem> = { items, value: selected, onChange: this.selectTool, variant: "browse", selectionStyle: "focus", keyboardNav: true, getTooltip: (item) => String(item.value) };
@@ -144,8 +144,8 @@ class ToolsDetailView extends VanillaView<ToolsDetailProps> {
         this.toolTitle.textContent = tool.name;
         this.annotationViews.forEach((tag) => this.releaseChild(tag));
         this.annotationViews = [];
-        if (tool.annotations?.readOnlyHint) { const tag = this.child(new TagView({ label: t("tools.mcpReadOnly"), size: "sm" })); this.annotationViews.push(tag); this.annotationHost.append(tag.root); tag.mount(); }
-        if (tool.annotations?.destructiveHint) { const tag = this.child(new TagView({ label: t("tools.mcpDestructive"), size: "sm", tone: "error" })); this.annotationViews.push(tag); this.annotationHost.append(tag.root); tag.mount(); }
+        if (tool.annotations?.readOnlyHint) { const tag = this.child(new TagView({ label: t("tools.mcpReadOnly") })); this.annotationViews.push(tag); this.annotationHost.append(tag.root); tag.mount(); }
+        if (tool.annotations?.destructiveHint) { const tag = this.child(new TagView({ label: t("tools.mcpDestructive"), tone: "danger" })); this.annotationViews.push(tag); this.annotationHost.append(tag.root); tag.mount(); }
         this.resultLabel.textContent = t("tools.mcpResult");
         this.resultButton.update({ name: "mcp-call-tool", variant: "primary", size: "small", onClick: () => void this.props.model.tools.callTool(), disabled: state.toolCallLoading, children: state.toolCallLoading ? t("tools.mcpCalling") : t("tools.mcpCallTool") });
     }

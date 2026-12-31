@@ -2,7 +2,6 @@ import { CheckboxView } from "../../../uikit/Checkbox/CheckboxView";
 import type { CheckboxProps } from "../../../uikit/Checkbox/CheckboxView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import type { SettingsStore } from "./settings-store";
-import "../../../uikit/Checkbox/Checkbox.css";
 
 export interface CheckboxFieldProps {
     store: SettingsStore<boolean>;

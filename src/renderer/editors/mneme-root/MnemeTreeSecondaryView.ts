@@ -146,8 +146,6 @@ export default class MnemeTreeSecondaryView extends VanillaView<SecondaryViewPro
         if (!this.rootTag) {
             this.rootTag = this.child(new TagView({
                 name: "mneme-root-name",
-                variant: "outlined",
-                size: "sm",
                 truncate: true,
                 label: state.rootName,
                 title: state.rootFolder,
@@ -158,8 +156,6 @@ export default class MnemeTreeSecondaryView extends VanillaView<SecondaryViewPro
 
         this.rootTag.update({
             name: "mneme-root-name",
-            variant: "outlined",
-            size: "sm",
             truncate: true,
             label: state.rootName,
             title: state.rootFolder,

@@ -9,7 +9,6 @@ import { createPanelElement } from "../../../../uikit/Panel/panel-style";
 import { createTextElement } from "../../../../uikit/Text/text-style";
 import { t } from "../../../../../shared/i18n/t";
 import type { DialogViewProps } from "../../../../api/dialogs/dialog-view-registry";
-import "../../../../uikit/ProgressBar/ProgressBar.css";
 import "../../../../uikit/Select/Select.css";
 import "./TranslateTextDialogView.css";
 

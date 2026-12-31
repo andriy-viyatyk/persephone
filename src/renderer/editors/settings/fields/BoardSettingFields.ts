@@ -1,7 +1,7 @@
 import { InputView } from "../../../uikit/Input/InputView";
 import type { InputProps } from "../../../uikit/Input/InputView";
-import { TextareaView } from "../../../uikit/Textarea/TextareaView";
-import type { TextareaProps } from "../../../uikit/Textarea/TextareaView";
+import { Textarea } from "@persephone-ui/core";
+import { nameElement } from "../../../uikit/shared/name-element";
 import { MultiSelectView } from "../../../uikit/MultiSelect/MultiSelectView";
 import type { MultiSelectViewProps } from "../../../uikit/MultiSelect/MultiSelectView";
 import { CheckboxView } from "../../../uikit/Checkbox/CheckboxView";
@@ -11,11 +11,8 @@ import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import type { BoardSettingDeclaration, BoardSettingValue } from "../../../../shared/board/board-settings-declarations";
 import { decodeMultiSelect, encodeMultiSelect } from "../../../api/board-settings/types";
 import type { SettingsStore } from "./settings-store";
-import "../../../uikit/Checkbox/Checkbox.css";
-import "../../../uikit/Input/Input.css";
 import "../../../uikit/MultiSelect/MultiSelect.css";
 import "../../../uikit/Select/Select.css";
-import "../../../uikit/Textarea/Textarea.css";
 
 export type BoardSettingErrorOperation = "read" | "write" | "reset";
 
@@ -196,7 +193,7 @@ export class BoardStringField extends VanillaView<BoardStringFieldProps> {
     private readonly controller: BoardSettingController<string>;
 
     public constructor(props: BoardStringFieldProps) {
-        const input = new InputView({ type: "text", size: "sm", value: props.fallback, onChange: () => {} });
+        const input = new InputView({ type: "text", size: "small", value: props.fallback, onChange: () => {} });
         super(props, input.root);
         this.input = this.child(input);
         this.draft = props.fallback;
@@ -220,7 +217,7 @@ export class BoardStringField extends VanillaView<BoardStringFieldProps> {
         return {
             name: this.props.name,
             type: "text",
-            size: "sm",
+            size: "small",
             width: this.props.width,
             value: this.draft,
             onChange: (value) => { this.draft = value; void this.controller.write(value); },
@@ -295,12 +292,12 @@ export class BoardMultiselectField extends VanillaView<BoardMultiselectFieldProp
 interface BoardMultilineFieldProps extends BoardSettingFieldProps<string> {}
 
 export class BoardMultilineField extends VanillaView<BoardMultilineFieldProps> {
-    private textarea: TextareaView;
+    private readonly textarea: Textarea;
     private draft: string;
     private readonly controller: BoardSettingController<string>;
 
     public constructor(props: BoardMultilineFieldProps) {
-        const textarea = new TextareaView({ value: props.fallback, size: "sm", onChange: () => {} });
+        const textarea = nameElement(new Textarea({ value: props.fallback, size: "small" }), "textarea", props.name);
         super(props, textarea.root);
         this.textarea = this.child(textarea);
         this.draft = props.fallback;
@@ -308,8 +305,11 @@ export class BoardMultilineField extends VanillaView<BoardMultilineFieldProps> {
     }
 
     protected onMount(): void {
-        this.textarea.update(this.textareaProps());
+        this.textarea.update({ onChange: (value) => { this.draft = value; } });
         this.textarea.mount();
+        this.listen(this.textarea.root, "blur", () => {
+            if (this.draft !== this.controller.persistedValue) void this.controller.write(this.draft ?? "");
+        });
         this.controller.start();
     }
 
@@ -325,19 +325,7 @@ export class BoardMultilineField extends VanillaView<BoardMultilineFieldProps> {
         }
         this.draft = nextValue;
         this.controller.persistedValue = nextValue;
-        this.textarea.update(this.textareaProps());
-    }
-
-    private textareaProps(): TextareaProps {
-        return {
-            name: this.props.name,
-            value: this.draft,
-            size: "sm",
-            onChange: (value: string) => { this.draft = value; },
-            onBlur: () => {
-                if (this.draft !== this.controller.persistedValue) void this.controller.write(this.draft ?? "");
-            },
-        };
+        this.textarea.update({ value: nextValue });
     }
 
     public reset(): Promise<void> { return this.controller.reset(); }

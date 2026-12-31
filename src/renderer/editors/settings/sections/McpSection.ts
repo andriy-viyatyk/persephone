@@ -17,7 +17,6 @@ import { getPlatformFeature } from "../../../../shared/platform-features";
 import { mcpEndpointUrl } from "../../../../shared/mcp-endpoint";
 import { McpSectionModel, defaultMcpSectionState, type McpSectionProps, type McpSectionState } from "./McpSectionModel";
 import { createSectionRoot, helpHeader, panel, text } from "./settings-native";
-import "../../../uikit/Dot/Dot.css";
 interface StatusProps {
     status: { running: boolean; url: string; clientCount: number } | { running: boolean; url: string };
     mneme: boolean;
@@ -41,7 +40,7 @@ class McpStatusView extends VanillaView<StatusProps> {
         super(props, root);
         this.statusPanel = statusPanel;
         this.urlPanel = urlPanel;
-        this.dot = this.child(new DotView({ size: "sm", color: props.status.running ? "success" : "neutral" }));
+        this.dot = this.child(new DotView({ tone: props.status.running ? "success" : undefined }));
         this.statusText = text("", { size: "sm", color: "light" });
         this.urlText = document.createElement("span");
         this.urlText.dataset.type = "settings-url";
@@ -68,7 +67,7 @@ class McpStatusView extends VanillaView<StatusProps> {
     private applyProps(props: StatusProps): void {
         const running = props.status.running;
         const status = props.status as { running: boolean; url: string; clientCount?: number };
-        this.dot.update({ size: "sm", color: running ? "success" : "neutral" });
+        this.dot.update({ tone: running ? "success" : undefined });
         this.statusText.textContent = props.mneme
             ? running ? t("settings.running") : t("settings.stopped")
             : running && status.clientCount && status.clientCount > 0

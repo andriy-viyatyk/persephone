@@ -1,121 +1,46 @@
-import {
-    applyRestProps,
-    clearRestListeners,
-    createRestPropsState,
-    type NativeHTMLAttributes,
-    type RestPropsState,
-    cssLength,
-    splitProps,
-    type CompleteKeys,
-} from "../shared/dom-props";
-import { VanillaView } from "../shared/vanilla-view";
+import { nameElement } from "../shared/name-element";
+import { setData } from "../shared/set-data";
 import { uikitText } from "../shared/uikit-text";
-import "./ProgressBar.css";
+import { cssLength } from "../shared/dom-props";
+import { VanillaView } from "../shared/vanilla-view";
 
-type Variant = "default" | "success" | "warning" | "danger";
-
-export interface ProgressBarOwnProps {
+export interface ProgressBarProps {
     name?: string;
+    /** Without it nobody knows how much is left, and a part of the bar moves. */
     value?: number;
+    /** Default: 100. */
     max?: number;
-    completed?: boolean;
+    tone?: "success" | "warning" | "danger" | "info";
+    /** Default: as wide as its container. */
     width?: number | string;
-    height?: number;
-    variant?: Variant;
+    /** What is going on, for screen readers and agents. */
     "aria-label"?: string;
 }
 
-
-
-export interface ProgressBarProps
-    extends Omit<NativeHTMLAttributes<HTMLDivElement>, "style" | "className"> , ProgressBarOwnProps{
-}
-
-type ProgressState = "completed" | "determinate" | "indeterminate";
-
-function clampPercent(value: number, max: number): number {
-    if (!Number.isFinite(value) || !Number.isFinite(max) || max <= 0) return 0;
-    const pct = (value / max) * 100;
-    if (pct < 0) return 0;
-    if (pct > 100) return 100;
-    return pct;
-}
-
-const PROGRESSBAR_OWN_KEYS = ["name", "value", "max", "completed", "width", "height", "variant", "aria-label"] as const satisfies readonly (keyof ProgressBarOwnProps)[];
-const checkedOwnKeys: CompleteKeys<ProgressBarOwnProps, typeof PROGRESSBAR_OWN_KEYS> = PROGRESSBAR_OWN_KEYS;
-const PROGRESSBAR_LEGACY_KEYS = ["children"] as const satisfies readonly (keyof ProgressBarProps)[];
-
-
-
+/** The kit's progress bar, which is a class on the native `<progress>`, as a view. */
 export class ProgressBarView extends VanillaView<ProgressBarProps> {
-    private readonly restPropsState: RestPropsState = createRestPropsState();
-    private fill: HTMLDivElement | undefined;
-
     public constructor(props: ProgressBarProps) {
-        super(props, document.createElement("div"));
+        super(props, document.createElement("progress"));
+        this.root.className = "pk-progress";
     }
 
     protected onMount(): void {
-        this.fill = document.createElement("div");
-        this.fill.dataset.part = "fill";
-        this.root.append(this.fill);
-        this.applyProps(this.props);
-        this.applyConstructionRestProps(this.props);
-        this.own(() => clearRestListeners(this.root, this.restPropsState));
+        this.applyProps();
     }
 
-    protected onUpdate(props: ProgressBarProps): void {
-        this.applyProps(props);
+    protected onUpdate(): void {
+        this.applyProps();
     }
 
-    protected onDispose(): void {
-        clearRestListeners(this.root, this.restPropsState);
-    }
-
-    private applyProps(props: ProgressBarProps): void {
-        const {
-            name,
-            value,
-            max = 100,
-            completed,
-            width,
-            height = 6,
-            variant = "default",
-            "aria-label": ariaLabel = uikitText("progress"),
-            children: _children,
-            ..._rest
-        } = props;
-        const state: ProgressState = completed ? "completed" : value != null ? "determinate" : "indeterminate";
-        const percent = state === "completed" ? 100 : state === "determinate" ? clampPercent(value ?? 0, max) : 0;
-
-        this.root.dataset.type = "progress-bar";
-        if (name === undefined) delete this.root.dataset.name;
-        else this.root.dataset.name = name;
-        this.root.dataset.state = state;
-        this.root.dataset.variant = variant;
-        this.root.setAttribute("role", "progressbar");
-        this.root.setAttribute("aria-label", ariaLabel);
-        if (state === "indeterminate") {
-            this.root.setAttribute("aria-busy", "true");
-            this.root.setAttribute("aria-valuemin", "0");
-            this.root.setAttribute("aria-valuemax", String(max));
-            this.root.removeAttribute("aria-valuenow");
-        } else {
-            this.root.removeAttribute("aria-busy");
-            this.root.setAttribute("aria-valuemin", "0");
-            this.root.setAttribute("aria-valuemax", String(max));
-            this.root.setAttribute("aria-valuenow", String(state === "completed" ? max : value));
-        }
-        this.root.style.setProperty("--progress-bar-width", width === undefined ? "100%" : cssLength(width));
-        this.root.style.setProperty("--progress-bar-height", `${height}px`);
-        if (!this.fill) return;
-        if (state === "indeterminate") this.fill.style.removeProperty("--progress-bar-fill-width");
-        else this.fill.style.setProperty("--progress-bar-fill-width", `${percent}%`);
-    }
-
-    private applyConstructionRestProps(props: ProgressBarProps): void {
-        const rest = splitProps(props, [...checkedOwnKeys, ...PROGRESSBAR_LEGACY_KEYS] as const);
-        // `ariaProps` precede residual props, so callers can override these attributes.
-        applyRestProps(this.root, rest as Record<string, unknown>, this.restPropsState);
+    private applyProps(): void {
+        const { name, value, max, tone, width } = this.props;
+        const bar = this.root as HTMLProgressElement;
+        nameElement(this, "progress-bar", name);
+        setData(bar.dataset, "tone", tone);
+        bar.max = max !== undefined && max > 0 ? max : 100;
+        if (value === undefined) bar.removeAttribute("value");
+        else bar.value = Number.isFinite(value) ? value : 0;
+        bar.style.width = cssLength(width) ?? "";
+        bar.setAttribute("aria-label", this.props["aria-label"] ?? uikitText("progress"));
     }
 }

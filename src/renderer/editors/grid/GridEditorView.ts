@@ -127,7 +127,6 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
 class GridSearchInputView extends VanillaView<{ model: GridEditor }> {
     private model: GridEditor;
     private input: InputView | undefined;
-    private clearButton: IconButtonView | undefined;
     private stateSubscription: (() => void) | undefined;
 
     public constructor(props: { model: GridEditor }) {
@@ -157,7 +156,6 @@ class GridSearchInputView extends VanillaView<{ model: GridEditor }> {
 
     protected onDispose(): void {
         this.input = undefined;
-        this.clearButton = undefined;
     }
 
     private bindState(): void {
@@ -169,36 +167,17 @@ class GridSearchInputView extends VanillaView<{ model: GridEditor }> {
     }
 
     private sync(search: string): void {
-        if (search && !this.clearButton) {
-            this.clearButton = this.child(new IconButtonView(this.clearButtonProps()));
-            this.root.append(this.clearButton.root);
-            this.clearButton.mount();
-        } else if (!search && this.clearButton) {
-            this.releaseChild(this.clearButton);
-            this.clearButton = undefined;
-        }
         this.input?.update(this.inputProps(search));
     }
 
     private inputProps(search: string): InputProps {
         return {
             name: "grid-search",
-            size: "sm",
+            size: "small",
             width: 200,
             value: search,
             onChange: this.model.setSearch,
             placeholder: t("menus.searchPlaceholder"),
-            endSlot: this.clearButton?.root,
-        };
-    }
-
-    private clearButtonProps(): IconButtonViewProps {
-        return {
-            name: "grid-search-clear",
-            size: "small",
-            title: t("menus.clearSearch"),
-            icon: "close",
-            onClick: this.model.clearSearch,
         };
     }
 }

@@ -33,8 +33,6 @@ export interface TagsInputOwnProps {
     maxDepth?: number;
     /** Placeholder for the add-tag input. Default: "Type + Enter to add". */
     placeholder?: string;
-    /** Tag visual variant. Default: "filled". */
-    tagVariant?: "filled" | "outlined";
     /** Size — applied to both rendered tags and the inline input. Default: "md". */
     size?: "sm" | "md";
     /** Disabled state — input and remove buttons inert. Default: false. */
@@ -60,7 +58,7 @@ interface TagRecord {
     key: string;
 }
 
-const TAGSINPUT_OWN_KEYS = ["name", "value", "onChange", "items", "separator", "maxDepth", "placeholder", "tagVariant", "size", "disabled", "readOnly", "aria-label"] as const satisfies readonly (keyof TagsInputOwnProps)[];
+const TAGSINPUT_OWN_KEYS = ["name", "value", "onChange", "items", "separator", "maxDepth", "placeholder", "size", "disabled", "readOnly", "aria-label"] as const satisfies readonly (keyof TagsInputOwnProps)[];
 const checkedOwnKeys: CompleteKeys<TagsInputOwnProps, typeof TAGSINPUT_OWN_KEYS> = TAGSINPUT_OWN_KEYS;
 const TAGSINPUT_LEGACY_KEYS = ["children"] as const satisfies readonly (keyof TagsInputProps)[];
 
@@ -138,8 +136,6 @@ export class TagsInputView extends VanillaView<TagsInputProps> {
         const props = this.props;
         return {
             label: tag,
-            variant: props.tagVariant ?? "filled",
-            size: props.size ?? "md",
             disabled: props.disabled,
             onRemove: props.readOnly ? undefined : () => this.handleRemove(tag),
         };
@@ -212,7 +208,6 @@ export class TagsInputView extends VanillaView<TagsInputProps> {
             separator: _separator,
             maxDepth: _maxDepth,
             placeholder: _placeholder,
-            tagVariant: _tagVariant,
             size: _size,
             disabled,
             readOnly,

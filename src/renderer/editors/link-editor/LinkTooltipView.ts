@@ -8,8 +8,6 @@ import type { ILink } from "../../api/types/io.tree";
 import { resolveRoutedSrc, type ImageRoute } from "./routed-src";
 import { t } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
-import "../../uikit/Tag/Tag.css";
-import "../../uikit/Input/Input.css";
 
 export interface LinkTooltipContentProps {
     link: ILink;

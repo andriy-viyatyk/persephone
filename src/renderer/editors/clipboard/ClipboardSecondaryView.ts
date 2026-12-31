@@ -25,7 +25,6 @@ import type { MenuItem } from "../../uikit/Menu";
 import type { ClipboardPanelEditor } from "./ClipboardPanelEditorModel";
 import { clipboardTimeLabel } from "./clipboard-date";
 import "../../uikit/Notification/Notification.css";
-import "../../uikit/Tag/Tag.css";
 import "./ClipboardSecondaryView.css";
 
 interface ClipboardListItem extends IListBoxItem {
@@ -123,7 +122,6 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
             name: "clipboard-health",
             label: t("explorer.unavailable"),
             tone: "warning",
-            size: "sm",
         }));
         // Column, not row: the sidebar is narrow, and putting the message beside the
         // button squeezed the notification into a few words per line and pushed the
@@ -251,8 +249,6 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
                     name: `clipboard-time-${item.id}`,
                     label: time.badge,
                     title: time.tooltip,
-                    variant: "outlined",
-                    size: "sm",
                 });
             }
             return {
@@ -281,8 +277,6 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
             name: `clipboard-time-${item.id}`,
             label: time.badge,
             title: time.tooltip,
-            variant: "outlined",
-            size: "sm",
         }));
         const copyButton = this.child(new IconButtonView({
             name: `clipboard-copy-${item.id}`,
@@ -516,12 +510,11 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
         const badge = this.healthBadge;
         const status = this.status;
         if (badge) {
-            const health = disabled ? "default" : status?.health === "error" ? "error" : "warning";
+            const tone = disabled ? undefined : status?.health === "error" ? "danger" : "warning";
             badge.update({
                 name: "clipboard-health",
                 label: disabled ? t("explorer.clipboardDisabled") : status?.health === "deaf" ? t("explorer.clipboardDeaf") : t("explorer.clipboardError"),
-                tone: health,
-                size: "sm",
+                tone,
                 title: disabled
             ? t("explorer.clipboardHistoryDisabled")
             : status?.error ?? t("explorer.clipboardListenerUnavailable"),

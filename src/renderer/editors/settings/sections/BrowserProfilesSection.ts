@@ -52,8 +52,6 @@ function profileColorMenuId(name: string): string {
     return `profile-color-${name.toLowerCase().replace(/\s+/g, "-")}`;
 }
 import { createSectionRoot, helpIcon, panel, settingsFieldLabel, settingsLabel, text } from "./settings-native";
-import "../../../uikit/Dot/Dot.css";
-import "../../../uikit/Input/Input.css";
 import "../../../uikit/Select/Select.css";
 
 function groupPermissionDecisions(entries: BrowserPermissionDecisionEntry[]): Array<[string, BrowserPermissionDecisionEntry[]]> {
@@ -116,6 +114,7 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
     private readonly header: HTMLDivElement;
     private readonly menu = new MenuToggle();
     private colorDot: DotView | undefined;
+    private colorButton: IconButtonView | undefined;
     private defaultButton: ButtonView | undefined;
     private clearButton: ButtonView | undefined;
     private permissionsButton: ButtonView | undefined;
@@ -138,6 +137,7 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
     protected onDispose(): void {
         this.menu.dispose();
         this.colorDot = undefined;
+        this.colorButton = undefined;
         this.defaultButton = undefined;
         this.clearButton = undefined;
         this.permissionsButton = undefined;
@@ -146,25 +146,31 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
 
     private renderHeader(props: ProfileHeaderProps): void {
         this.menu.close();
-        [this.colorDot, this.defaultButton, this.clearButton, this.permissionsButton, this.removeButton].forEach((view) => {
+        [this.colorButton, this.colorDot, this.defaultButton, this.clearButton, this.permissionsButton, this.removeButton].forEach((view) => {
             if (view) this.releaseChild(view);
         });
         this.colorDot = undefined;
+        this.colorButton = undefined;
         this.defaultButton = undefined;
         this.clearButton = undefined;
         this.permissionsButton = undefined;
         this.removeButton = undefined;
         this.header.replaceChildren();
 
-        const colorDot = this.child(new DotView({
-            size: "md", color: props.color, bordered: true, onClick: props.name
-                ? (event) => this.openColorMenu(event.currentTarget as Element)
-                : undefined,
-            title: props.name ? t("settings.changeColor") : undefined,
-        }));
+        const colorDot = this.child(new DotView({ size: "large", color: props.color }));
         this.colorDot = colorDot;
-        this.header.append(colorDot.root);
         colorDot.mount();
+        if (props.name) {
+            const button: IconButtonView = this.child(new IconButtonView({
+                name: "browser-profile-color", size: "small", icon: colorDot.root, title: t("settings.changeColor"),
+                onClick: (): void => this.openColorMenu(button.root),
+            }));
+            this.colorButton = button;
+            this.header.append(button.root);
+            button.mount();
+        } else {
+            this.header.append(colorDot.root);
+        }
         const namePanel = panel({ flex: true });
         namePanel.append(text(props.name || t("settings.defaultProfile"), { size: "sm" }));
         this.header.append(namePanel);
@@ -201,7 +207,8 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
 
     private badge(value: string): HTMLSpanElement {
         const badge = document.createElement("span");
-        badge.dataset.type = "settings-badge";
+        badge.className = "pk-tag";
+        badge.dataset.type = "tag";
         badge.textContent = value;
         return badge;
     }
@@ -243,9 +250,9 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
 
     private createTagColorIcon(tagColor: string): HTMLSpanElement {
         const icon = document.createElement("span");
-        icon.dataset.type = "dot";
-        icon.style.setProperty("--dot-size", "10px");
-        icon.style.setProperty("--dot-color", tagColor);
+        icon.className = "pk-dot";
+        icon.dataset.size = "large";
+        icon.style.setProperty("--tone", tagColor);
         return icon;
     }
 }
@@ -382,7 +389,7 @@ export class BrowserProfilesSectionView extends VanillaView<Record<string, never
     private torRow: TorProfileRowView | undefined;
     private newNameInput: InputView | undefined;
     private addButton: ButtonView | undefined;
-    private colorDots: DotView[] = [];
+    private colorDots: HTMLInputElement[] = [];
     private windowsSso: CheckboxField | undefined;
     private translateTarget: ChoiceField<string> | undefined;
     private translationTargets: ChoiceFieldItem<string>[] = [{ value: "app", label: t("translation.appLanguage") }];
@@ -486,22 +493,15 @@ export class BrowserProfilesSectionView extends VanillaView<Record<string, never
         const addPanel = panel({ direction: "column", gap: "md" });
         const addRow = panel({ direction: "row", align: "center", gap: "md" });
         const namePanel = panel({ flex: true });
-        this.newNameInput = this.child(new InputView({ size: "sm", placeholder: t("settings.profileNamePlaceholder"), value: model.state.get().newName, onChange: model.setNewName, onKeyDown: model.handleKeyDown }));
+        this.newNameInput = this.child(new InputView({ size: "small", placeholder: t("settings.profileNamePlaceholder"), value: model.state.get().newName, onChange: model.setNewName, onKeyDown: model.handleKeyDown }));
         namePanel.append(this.newNameInput.root);
         addRow.append(namePanel);
         this.addButton = this.child(new ButtonView({ size: "small", disabled: !model.canAdd, onClick: model.handleAddProfile, children: t("settings.profileAdd") }));
         addRow.append(this.addButton.root);
         this.newNameInput.mount();
         this.addButton.mount();
-        addPanel.append(addRow, text(t("settings.profileColor"), { color: "light", size: "xs" }));
-        const colorPanel = panel({ direction: "row", wrap: true, gap: "md" });
-        TAG_COLORS.forEach((tagColor) => {
-            const dot = this.child(new DotView({ size: "lg", color: tagColor.hex, selected: model.state.get().newColor === tagColor.hex, title: profileColorLabel(tagColor.name), onClick: () => model.setNewColor(tagColor.hex) }));
-            this.colorDots.push(dot);
-            colorPanel.append(dot.root);
-            dot.mount();
-        });
-        addPanel.append(colorPanel);
+        addPanel.append(addRow);
+        addPanel.append(this.createColorDots(model));
         this.root.append(addPanel);
 
         // Windows website sign-in has no Linux counterpart; the option is not offered there (EPIC-214 decision 4).
@@ -554,6 +554,30 @@ export class BrowserProfilesSectionView extends VanillaView<Record<string, never
         this.colorDots = [];
     }
 
+    /** The kit's colour dots: radio buttons, each with its colour. */
+    private createColorDots(model: BrowserProfilesSectionModel): HTMLFieldSetElement {
+        const group = document.createElement("fieldset");
+        group.className = "pk-color-dots";
+        group.dataset.name = "browser-profile-new-color";
+        const legend = document.createElement("legend");
+        legend.className = "pk-field-label";
+        legend.textContent = t("settings.profileColor");
+        this.colorDots = TAG_COLORS.map(({ name, hex }) => {
+            const dot = document.createElement("input");
+            dot.type = "radio";
+            dot.name = "browser-profile-new-color";
+            dot.className = "pk-color-dot";
+            dot.value = hex;
+            dot.title = profileColorLabel(name);
+            dot.setAttribute("aria-label", profileColorLabel(name));
+            dot.style.setProperty("--tone", hex);
+            this.listen(dot, "change", () => model.setNewColor(hex));
+            return dot;
+        });
+        group.append(legend, ...this.colorDots);
+        return group;
+    }
+
     private currentProps(): BrowserProfilesSectionProps {
         return {
             profiles: browserProfiles.list(),
@@ -572,9 +596,9 @@ export class BrowserProfilesSectionView extends VanillaView<Record<string, never
         this.defaultNetwork?.update({ network: settings.get("browser-default-network"), onChange: model.handleDefaultNetworkChange });
         this.incognitoNetwork?.update({ network: settings.get("browser-incognito-network"), onChange: model.handleIncognitoNetworkChange });
         this.profilesList?.update(model.props.profiles);
-        this.newNameInput?.update({ size: "sm", placeholder: t("settings.profileNamePlaceholder"), value: state.newName, onChange: model.setNewName, onKeyDown: model.handleKeyDown });
+        this.newNameInput?.update({ size: "small", placeholder: t("settings.profileNamePlaceholder"), value: state.newName, onChange: model.setNewName, onKeyDown: model.handleKeyDown });
         this.addButton?.update({ size: "small", disabled: !model.canAdd, onClick: model.handleAddProfile, children: t("settings.profileAdd") });
-        this.colorDots.forEach((dot, index) => dot.update({ size: "lg", color: TAG_COLORS[index].hex, selected: state.newColor === TAG_COLORS[index].hex, title: profileColorLabel(TAG_COLORS[index].name), onClick: () => model.setNewColor(TAG_COLORS[index].hex) }));
+        for (const dot of this.colorDots) dot.checked = dot.value === state.newColor;
     }
 
     private translateTargetProps(): ChoiceFieldProps<string> {

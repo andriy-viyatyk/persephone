@@ -13,7 +13,6 @@ import type { MnemeConfigEditorState } from "./MnemeConfigEditorModel";
 import { t } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/ProgressBar/ProgressBar.css";
 
 export interface ModelPanelProps { model: MnemeConfigEditorModel; state: MnemeConfigEditorState; }
 
@@ -43,7 +42,7 @@ class DownloadProgressView extends VanillaView<{ download: WikiModelDownload }> 
 
 class NoModelView extends VanillaView<Record<string, never>> {
     public constructor() { super({}, createPanelElement({ direction: "row", align: "center", gap: "sm" })); }
-    protected onMount(): void { const dot = this.child(new DotView({ size: "xs", color: "warning" })); this.root.append(dot.root, text(t("mneme.noModelResolved"), "warning")); dot.mount(); }
+    protected onMount(): void { const dot = this.child(new DotView({ tone: "warning" })); this.root.append(dot.root, text(t("mneme.noModelResolved"), "warning")); dot.mount(); }
 }
 
 interface ModelDetailsProps { model: WikiModelStatus; ready: boolean; }
@@ -54,7 +53,7 @@ class ModelDetailsView extends VanillaView<ModelDetailsProps> {
     public constructor(props: ModelDetailsProps) { super(props, createPanelElement({ direction: "column", gap: "sm" })); }
     protected onMount(): void {
         const head = createPanelElement({ direction: "row", align: "center", gap: "md" });
-        this.heading = text(""); this.statusDot = this.child(new DotView({ size: "xs", color: "warning" })); this.statusText = text("");
+        this.heading = text(""); this.statusDot = this.child(new DotView({ tone: "warning" })); this.statusText = text("");
         head.append(this.heading, this.statusDot.root, this.statusText); this.statusDot.mount();
         this.engineError = text("", "error", "xs"); this.engineError.dataset.name = "mneme-engine-error";
         this.cache = text("", "light", "xs");
@@ -67,7 +66,7 @@ class ModelDetailsView extends VanillaView<ModelDetailsProps> {
     protected onDispose(): void { this.fileViews.clear(); this.filesList = undefined; this.filesHost = undefined; }
     private sync(props: ModelDetailsProps): void {
         const model = props.model; this.heading.textContent = t("mneme.modelDetails", { model: model.name, precision: model.precision, version: model.version }); this.cache.textContent = t("mneme.cache", { directory: model.dir });
-        this.statusDot.update({ size: "xs", color: props.ready ? "success" : "warning" }); this.statusText.dataset.color = props.ready ? "success" : "warning"; this.statusText.textContent = props.ready ? t("mneme.ready") : t("mneme.notLoaded"); this.filesList.update(model.files);
+        this.statusDot.update({ tone: props.ready ? "success" : "warning" }); this.statusText.dataset.color = props.ready ? "success" : "warning"; this.statusText.textContent = props.ready ? t("mneme.ready") : t("mneme.notLoaded"); this.filesList.update(model.files);
         const reason = model.engine === "failed" ? model.engineError ?? "" : "";
         this.engineError.textContent = reason; this.engineError.hidden = !reason;
     }
@@ -88,7 +87,7 @@ class ModelFileView extends VanillaView<{ file: WikiModelFile }> {
 
 class ModelWarningView extends VanillaView<Record<string, never>> {
     public constructor() { super({}, createPanelElement({ direction: "row", align: "center", gap: "xs" })); }
-    protected onMount(): void { const dot = this.child(new DotView({ size: "xs", color: "warning" })); this.root.append(dot.root, text(t("mneme.modelNotLoaded"), "warning")); dot.mount(); }
+    protected onMount(): void { const dot = this.child(new DotView({ tone: "warning" })); this.root.append(dot.root, text(t("mneme.modelNotLoaded"), "warning")); dot.mount(); }
 }
 
 export class ModelPanelView extends VanillaView<ModelPanelProps> {

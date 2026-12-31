@@ -4,7 +4,8 @@ import { createTextElement } from "../../uikit/Text/text-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { SplitterView } from "../../uikit/Splitter/SplitterView";
 import { TagView } from "../../uikit/Tag/TagView";
-import { TextareaView } from "../../uikit/Textarea/TextareaView";
+import { Textarea } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { KeyedList } from "../../uikit/shared/keyed-list";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -13,7 +14,6 @@ import { extractTemplateParams, type McpResourceInfo, type McpResourceTemplateIn
 import { ResourceContentView } from "./ResourceContentView";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Textarea/Textarea.css";
 import "./mcp-inspector.css";
 
 export interface ResourcesPanelProps { model: McpInspectorEditorModel; }
@@ -39,7 +39,7 @@ export class ResourcesPanelView extends VanillaView<ResourcesPanelProps> {
         const sidebar = createPanelElement({ name: "mcp-resources-sidebar", direction: "column", overflow: "hidden", shrink: false, width: this.sidebarWidth });
         const header = createPanelElement({ direction: "row", align: "center", justify: "between", paddingX: "lg", paddingY: "md", borderBottom: true, shrink: false });
         header.append(createTextElement(t("tools.mcpResources"), { size: "xs", variant: "uppercased", color: "light", bold: true }));
-        this.countTag = this.child(new TagView({ label: "0", size: "sm" }));
+        this.countTag = this.child(new TagView({ label: "0" }));
         header.append(this.countTag.root);
         this.countTag.mount();
         sidebar.append(header);
@@ -95,7 +95,7 @@ export class ResourcesPanelView extends VanillaView<ResourcesPanelProps> {
     protected onUpdate(_props: ResourcesPanelProps): void {}
 
     private readonly sync = (state: McpResourcesPanelState): void => {
-        this.countTag.update({ label: String(state.resources.length + state.templates.length), size: "sm" });
+        this.countTag.update({ label: String(state.resources.length + state.templates.length) });
         const entries: ResourceEntry[] = state.resources.map((resource) => ({ kind: "resource", resource }));
         if (state.templates.length > 0) entries.push({ kind: "header" });
         entries.push(...state.templates.map((template) => ({ kind: "template" as const, template })));
@@ -227,7 +227,7 @@ class ResourceDetailView extends VanillaView<ResourceDetailProps> {
     }
     private syncOptional(description: string, mimeType: string): void {
         if (description) { this.description ??= createTextElement("", { size: "sm", color: "light" }); this.description.textContent = description; if (!this.description.parentNode) this.root.firstElementChild?.insertBefore(this.description, this.button.root); } else this.description?.remove();
-        if (mimeType) { this.mimeTag ??= this.child(new TagView({ label: mimeType, size: "sm" })); if (!this.mimeTag.root.parentNode) this.root.firstElementChild?.insertBefore(this.mimeTag.root, this.button.root); this.mimeTag.update({ label: mimeType, size: "sm" }); this.mimeTag.mount(); } else if (this.mimeTag) { this.releaseChild(this.mimeTag); this.mimeTag = undefined; }
+        if (mimeType) { this.mimeTag ??= this.child(new TagView({ label: mimeType })); if (!this.mimeTag.root.parentNode) this.root.firstElementChild?.insertBefore(this.mimeTag.root, this.button.root); this.mimeTag.update({ label: mimeType }); this.mimeTag.mount(); } else if (this.mimeTag) { this.releaseChild(this.mimeTag); this.mimeTag = undefined; }
     }
     private syncContent(content: McpResourcesPanelState["readContent"]): void {
         if (!content) { this.contentView = undefined; this.contentSwap.clear(); return; }
@@ -244,10 +244,10 @@ class ResourceDetailView extends VanillaView<ResourceDetailProps> {
 interface TemplateArgProps { param: string; model: McpInspectorEditorModel; }
 type TemplateArgRoot = HTMLElement & { view?: TemplateArgView };
 class TemplateArgView extends VanillaView<TemplateArgProps> {
-    private input: TextareaView | undefined;
+    private input: Textarea | undefined;
     public constructor(props: TemplateArgProps) { super(props, createPanelElement({ direction: "column", gap: "xs" })); (this.root as TemplateArgRoot).view = this; }
-    protected onMount(): void { this.root.append(createTextElement(this.props.param, { size: "sm", color: "default" })); this.input = new TextareaView({ value: "", onChange: (value) => this.props.model.resources.setTemplateArg(this.props.param, value), placeholder: this.props.param, size: "sm" }); this.root.append(this.input.root); this.input.mount(); this.sync(this.props); }
+    protected onMount(): void { this.root.append(createTextElement(this.props.param, { size: "sm", color: "default" })); this.input = nameElement(new Textarea({ onChange: (value) => this.props.model.resources.setTemplateArg(this.props.param, value), label: this.props.param, size: "small" }), "textarea"); this.root.append(this.input.root); this.input.mount(); this.sync(this.props); }
     protected onUpdate(props: TemplateArgProps): void { this.sync(props); }
     protected onDispose(): void { this.input.dispose(); delete (this.root as TemplateArgRoot).view; }
-    private sync(props: TemplateArgProps): void { const state = props.model.resources.state.get(); this.input?.update({ value: state.templateArgs[props.param] || "", onChange: (value) => props.model.resources.setTemplateArg(props.param, value), placeholder: props.param, readOnly: state.templateReadLoading, size: "sm" }); }
+    private sync(props: TemplateArgProps): void { const state = props.model.resources.state.get(); this.input?.update({ value: state.templateArgs[props.param] || "", placeholder: props.param, readOnly: state.templateReadLoading }); }
 }

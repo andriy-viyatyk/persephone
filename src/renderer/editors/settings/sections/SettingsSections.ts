@@ -12,7 +12,6 @@ import type { SettingsStore } from "../fields/settings-store";
 import { CheckboxField } from "../fields/CheckboxField";
 import { ChoiceField } from "../fields/ChoiceField";
 import { createShortcutCaptureState, ShortcutField } from "../fields/ShortcutField";
-import "../../../uikit/Dot/Dot.css";
 
 const LINK_ITEM_LABELS = ["settings.openDefaultOsBrowser", "settings.openInternalBrowser"] as const;
 const LINK_ITEMS = settingOptions("link-open-behavior").map((value, index) => ({ value, key: LINK_ITEM_LABELS[index] }));

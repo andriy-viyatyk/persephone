@@ -4,7 +4,7 @@ import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { DotView } from "../../uikit/Dot/DotView";
-import type { DotColor } from "../../uikit/Dot/DotView";
+import type { DotTone } from "../../uikit/Dot/DotView";
 import { EditorToolbarView } from "../base/EditorToolbarView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { pages } from "../../api/pages";
@@ -16,14 +16,13 @@ import { t, untranslated } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "../../uikit/Spacer/Spacer.css";
-import "../../uikit/Dot/Dot.css";
 
-function connectionDotColor(status: string): DotColor {
+function connectionTone(status: string): DotTone | undefined {
     switch (status) {
         case "connected": return "success";
         case "connecting": return "warning";
-        case "error": return "error";
-        default: return "neutral";
+        case "error": return "danger";
+        default: return undefined;
     }
 }
 
@@ -32,7 +31,7 @@ class StoppedConfigView extends VanillaView<StoppedConfigProps> {
     private start: ButtonView | undefined; private settings: ButtonView | undefined;
     public constructor(props: StoppedConfigProps) { super(props, createPanelElement({ direction: "column", flex: true, align: "center", justify: "center", gap: "md" })); }
     protected onMount(): void {
-        const dot = this.child(new DotView({ size: "md", color: "neutral" }));
+        const dot = this.child(new DotView({ size: "large" }));
         this.start = this.child(new ButtonView({ name: "mneme-start", variant: "primary", children: t("mneme.start", { product: untranslated("Mneme") }), onClick: () => { void this.props.model.startMneme(); } }));
         this.settings = this.child(new ButtonView({ name: "mneme-open-settings", children: t("mneme.openSettings"), onClick: () => { void pages.standalonePages.show("settings-page").then((): undefined => undefined); } }));
         const actions = createPanelElement({ direction: "row", gap: "sm" }); actions.append(this.start.root, this.settings.root);
@@ -45,7 +44,7 @@ interface WarningProps { message: string; }
 class ConfigWarningView extends VanillaView<WarningProps> {
     private message: HTMLSpanElement | undefined;
     public constructor(props: WarningProps) { super(props, createPanelElement({ direction: "row", align: "center", gap: "sm", paddingX: "lg", paddingY: "xs", background: "light", borderBottom: true })); }
-    protected onMount(): void { const dot = this.child(new DotView({ size: "xs", color: "warning" })); this.message = createTextElement(this.props.message, { size: "md", color: "warning" }); this.root.append(dot.root, this.message); dot.mount(); }
+    protected onMount(): void { const dot = this.child(new DotView({ tone: "warning" })); this.message = createTextElement(this.props.message, { size: "md", color: "warning" }); this.root.append(dot.root, this.message); dot.mount(); }
     protected onUpdate(props: WarningProps): void { this.message.textContent = props.message; }
 }
 
@@ -57,7 +56,7 @@ class RunningConfigView extends VanillaView<RunningConfigProps> {
     public constructor(props: RunningConfigProps) { super(props, createPanelElement({ direction: "column", flex: true, overflow: "hidden" })); this.root.tabIndex = -1; }
     protected onMount(): void {
         const bar = createPanelElement({ name: "mneme-status-bar", direction: "row", align: "center", gap: "sm", paddingLeft: "lg", paddingRight: "lg", paddingY: "sm", flex: true });
-        this.connectionDot = this.child(new DotView({ size: "xs", color: "neutral" })); this.connectionText = createTextElement(""); bar.append(this.connectionDot.root, this.connectionText);
+        this.connectionDot = this.child(new DotView({})); this.connectionText = createTextElement(""); bar.append(this.connectionDot.root, this.connectionText);
         this.warningHost = createPanelElement({}); this.errorHost = createPanelElement({});
         const spacer = this.child(new SpacerView({}));
         const mcp = this.child(new IconButtonView({ name: "mneme-open-mcp-inspector", size: "small", icon: "mcp", title: t("mneme.openInspector", { protocol: untranslated("MCP") }), onClick: () => { void this.props.model.openInMcpInspector(); } }));
@@ -73,7 +72,7 @@ class RunningConfigView extends VanillaView<RunningConfigProps> {
     protected onDispose(): void { this.restartButton = undefined; this.healthWarning = undefined; this.urlText = undefined; this.warningHost = undefined; this.errorHost = undefined; this.body = undefined; }
     private sync(props: RunningConfigProps): void {
         const state = props.state; const connected = state.connectionStatus === "connected";
-        this.connectionDot.update({ size: "xs", color: connectionDotColor(state.connectionStatus) }); this.connectionText.textContent = connected ? t("mneme.connected") : state.connectionStatus === "connecting" ? t("mneme.connecting") : t("mneme.disconnected");
+        this.connectionDot.update({ tone: connectionTone(state.connectionStatus) }); this.connectionText.textContent = connected ? t("mneme.connected") : state.connectionStatus === "connecting" ? t("mneme.connecting") : t("mneme.disconnected");
         if (!connected && !this.restartButton) { this.restartButton = this.child(new IconButtonView({ name: "mneme-restart", size: "small", tone: "warning", icon: "refresh", title: t("mneme.restart", { product: untranslated("Mneme") }), onClick: () => { void this.props.model.restartMneme(); } })); this.warningHost.insertBefore(this.restartButton.root, this.warningHost.firstChild); this.restartButton.mount(); }
         else if (connected && this.restartButton) { this.releaseChild(this.restartButton); this.restartButton = undefined; }
         if (state.url) { if (!this.urlText) { this.urlText = createTextElement(state.url, { size: "md", color: "light" }); this.warningHost.append(this.urlText); } else this.urlText.textContent = state.url; }

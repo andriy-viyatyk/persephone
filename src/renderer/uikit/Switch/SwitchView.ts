@@ -1,56 +1,49 @@
+import { nameElement } from "../shared/name-element";
+import { setData } from "../shared/set-data";
 import { VanillaView } from "../shared/vanilla-view";
-import "./Switch.css";
 
 export interface SwitchProps {
-    /** Optional debug label emitted as `data-name` on the control. */
     name?: string;
-    /** Accessible name for the switch. */
+    /** What it switches, for screen readers and agents. */
     label: string;
-    /** Checked state (controlled). */
     checked: boolean;
-    /** Change handler — receives the new checked value. */
+    /** The switch shows the new value only when the owner gives it back by `update`. */
     onChange: (checked: boolean) => void;
-    /** Disables interaction. */
     disabled?: boolean;
-    /** Control size. */
-    size?: "sm" | "md";
 }
 
+/** The kit's switch, which is a class on a native checkbox. */
 export class SwitchView extends VanillaView<SwitchProps> {
-    private readonly thumb = document.createElement("span");
-
     public constructor(props: SwitchProps) {
-        super(props, document.createElement("button"));
-        this.thumb.dataset.part = "thumb";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.className = "pk-switch";
+        input.setAttribute("role", "switch");
+        super(props, input);
     }
 
     protected onMount(): void {
-        this.root.append(this.thumb);
-        this.applyProps(this.props);
-        this.listen(this.root, "click", this.handleClick);
+        this.applyProps();
+        this.listen(this.root, "change", this.handleChange);
     }
 
-    protected onUpdate(props: SwitchProps): void {
-        this.applyProps(props);
+    protected onUpdate(): void {
+        this.applyProps();
     }
 
-    private applyProps(props: SwitchProps): void {
-        const button = this.root as HTMLButtonElement;
-        button.type = "button";
-        button.disabled = Boolean(props.disabled);
-        button.setAttribute("role", "switch");
-        button.setAttribute("aria-label", props.label);
-        button.setAttribute("aria-checked", String(props.checked));
-        this.root.dataset.type = "switch";
-        if (props.name === undefined) delete this.root.dataset.name;
-        else this.root.dataset.name = props.name;
-        this.root.dataset.checked = String(props.checked);
-        this.root.dataset.size = props.size ?? "md";
-        if (props.disabled) this.root.dataset.disabled = "";
-        else delete this.root.dataset.disabled;
+    private applyProps(): void {
+        const { name, label, checked, disabled } = this.props;
+        const input = this.root as HTMLInputElement;
+        nameElement(this, "switch", name);
+        setData(input.dataset, "disabled", disabled ? "" : undefined);
+        input.setAttribute("aria-label", label);
+        input.checked = checked;
+        input.disabled = Boolean(disabled);
     }
 
-    private readonly handleClick = (): void => {
-        if (!this.props.disabled) this.props.onChange(!this.props.checked);
+    private readonly handleChange = (): void => {
+        const input = this.root as HTMLInputElement;
+        this.props.onChange(input.checked);
+        input.checked = this.props.checked;
     };
 }

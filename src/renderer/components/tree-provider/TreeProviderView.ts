@@ -301,7 +301,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
 
         this.searchInput = this.child(new InputView({
             name: "tree-provider-search-input",
-            size: "sm",
+            size: "small",
             value: "",
             placeholder: t("menus.searchPlaceholder"),
             onChange: this.model.setSearchText,
@@ -332,7 +332,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
         this.ensureSearch();
         this.searchInput?.update({
             name: "tree-provider-search-input",
-            size: "sm",
+            size: "small",
             value: state.searchText,
             placeholder: t("menus.searchPlaceholder"),
             onChange: this.model.setSearchText,

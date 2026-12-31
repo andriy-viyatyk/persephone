@@ -17,19 +17,19 @@ function buildGlobalStyles(): string {
             overflow: hidden;
         }
 
-        input,
-        textarea,
-        select {
-            font-family: var(
-                --vscode-editor-font-family,
-                var(--p-font-family)
-            );
-            font-size: var(--vscode-editor-font-size, 14px);
-            font-weight: var(--vscode-editor-font-weight, normal);
-        }
-
-        /* In a layer, so that a component decides the size of its buttons. */
+        /* In a layer, so that a component decides about the font of its controls. */
         @layer base {
+            input,
+            textarea,
+            select {
+                font-family: var(
+                    --vscode-editor-font-family,
+                    var(--p-font-family)
+                );
+                font-size: var(--vscode-editor-font-size, 14px);
+                font-weight: var(--vscode-editor-font-weight, normal);
+            }
+
             button {
                 font-family: var(--p-font-family);
                 font-size: 14px;

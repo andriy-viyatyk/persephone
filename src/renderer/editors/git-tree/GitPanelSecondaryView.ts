@@ -10,7 +10,8 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { TagView } from "../../uikit/Tag/TagView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { SegmentedControlView } from "../../uikit/SegmentedControl/SegmentedControlView";
+import { SegmentedControl } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -18,8 +19,6 @@ import color from "../../theme/color";
 import { englishMessage, t, untranslated } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Tag/Tag.css";
-import "../../uikit/SegmentedControl/SegmentedControl.css";
 import "../../uikit/Spacer/Spacer.css";
 
 type GitPanelTab = "changes" | "branches" | "tags";
@@ -35,7 +34,7 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
     private refreshButton: IconButtonView | undefined;
     private closeButton: IconButtonView | undefined;
     private sortButton: IconButtonView | undefined;
-    private segments: SegmentedControlView | undefined;
+    private segments: SegmentedControl<GitPanelTab> | undefined;
     private bodySwap: SubtreeSwap<GitPanelTab> | undefined;
     private tab: GitPanelTab = "changes";
     private alphabetical = false;
@@ -77,17 +76,16 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
         });
         this.root.append(toolbar, bodyHost);
 
-        this.segments = this.child(new SegmentedControlView({
-            name: "git-panel-tabs",
-            size: "sm",
+        this.segments = nameElement(this.child(new SegmentedControl<GitPanelTab>({
+            size: "small",
             value: this.tab,
-            onChange: (value) => model.setGitPanelTab(value as GitPanelTab),
+            onChange: (value) => this.model?.setGitPanelTab(value),
             items: [
                 { value: "changes", label: t("git.changesTab") },
                 { value: "branches", label: t("menus.branches") },
                 { value: "tags", label: t("menus.tags") },
             ],
-        }));
+        })), "segmented-control", "git-panel-tabs");
         const toolbarSpacer = this.child(new SpacerView({}));
         this.sortButton = this.child(new IconButtonView({
             name: "git-branches-sort-alpha",
@@ -135,8 +133,6 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
         this.repoRoot = model.state.get().repoRoot;
         this.repoBadge = this.child(new TagView({
             name: "git-panel-repo-name",
-            variant: "outlined",
-            size: "sm",
             truncate: true,
             label: this.repoName,
             title: this.repoRoot,
@@ -223,8 +219,6 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
             this.repoRoot = repoRoot;
             this.repoBadge?.update({
                 name: "git-panel-repo-name",
-                variant: "outlined",
-                size: "sm",
                 truncate: true,
                 label: repoName,
                 title: repoRoot,
@@ -234,17 +228,7 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
     }
 
     private syncControls(): void {
-        this.segments?.update({
-            name: "git-panel-tabs",
-            size: "sm",
-            value: this.tab,
-            onChange: (value) => this.model?.setGitPanelTab(value as GitPanelTab),
-            items: [
-                { value: "changes", label: t("git.changesTab") },
-                { value: "branches", label: t("menus.branches") },
-                { value: "tags", label: t("menus.tags") },
-            ],
-        });
+        this.segments?.update({ value: this.tab });
         if (this.sortButton) {
             this.sortButton.update({
                 name: "git-branches-sort-alpha",

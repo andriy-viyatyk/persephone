@@ -2,7 +2,6 @@ import { InputView } from "../../../uikit/Input/InputView";
 import type { InputProps } from "../../../uikit/Input/InputView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import type { SettingsStore } from "./settings-store";
-import "../../../uikit/Input/Input.css";
 
 export interface NumberFieldProps {
     store: SettingsStore<number>;
@@ -33,7 +32,7 @@ export class NumberField extends VanillaView<NumberFieldProps> {
     public constructor(props: NumberFieldProps) {
         const input = new InputView({
             type: "text",
-            size: "sm",
+            size: "small",
             value: (props.format ?? String)(props.fallback),
             onChange: () => {},
         });
@@ -69,7 +68,7 @@ export class NumberField extends VanillaView<NumberFieldProps> {
         return {
             name: this.props.name,
             type: "text",
-            size: "sm",
+            size: "small",
             width: this.props.width,
             disabled: this.disabled,
             value: this.draft,

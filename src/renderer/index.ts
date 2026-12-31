@@ -1,3 +1,4 @@
+import { startClearButtons } from "@persephone-ui/core";
 import { AlertsBarView } from "./uikit/Notification/AlertsBar";
 import { ProgressOverlayView } from "./uikit/Progress/ProgressOverlayView";
 import { dialogsState, isModalOpen } from "./api/dialogs/dialogs-state";
@@ -24,6 +25,7 @@ registerTreeContextMenuHandlers();
 export function mount(container: HTMLElement): () => void {
     const disposeGlobalStyles = installGlobalStyles();
     const disposePageActivationEvents = installPageActivationEvents();
+    const stopClearButtons = startClearButtons();
 
     const disposeBoardWindowIdentity = installBoardWindowIdentity();
     // A browser-session window shows only its one browser page; dialogs, progress, alerts and poppers stay for it.
@@ -52,6 +54,7 @@ export function mount(container: HTMLElement): () => void {
     return () => {
         disposeBoardDialogs();
         disposePageActivationEvents();
+        stopClearButtons();
         poppers.dispose();
         poppers.root.remove();
         alerts.dispose();

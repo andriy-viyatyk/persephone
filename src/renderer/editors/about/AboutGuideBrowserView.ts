@@ -15,7 +15,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { AboutEditor, type AboutGuideLocation } from "./AboutEditor";
 import { AboutGuidePageView } from "./AboutGuidePageView";
 import { t, untranslated } from "../../../shared/i18n/t";
-import "../../uikit/Checkbox/Checkbox.css";
 import "./AboutView.css";
 
 interface AboutGuideBrowserProps {

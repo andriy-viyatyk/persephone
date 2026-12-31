@@ -1,6 +1,5 @@
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { RadioGroupView } from "../../../uikit/RadioGroup/RadioGroupView";
-import type { IRadio, RadioGroupProps } from "../../../uikit/RadioGroup/RadioGroup";
+import { RadioGroupView, type RadioGroupProps } from "../../../uikit/RadioGroup/RadioGroupView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import type { RadioboxesEntry } from "../logTypes";
 import type { LogViewEditor } from "../LogViewEditor";
@@ -44,8 +43,8 @@ export class RadioboxesDialogView extends VanillaView<RadioboxesDialogViewProps>
     }
 
     private radioProps(props: RadioboxesDialogViewProps): RadioGroupProps {
-        const items: IRadio[] = props.entry.items.map((label) => ({ value: label, label }));
-        return { name: "log-radio-group", items, value: props.entry.checked ?? "", onChange: this.handleSelect, orientation: props.entry.layout === "flex" ? "horizontal" : "vertical", wrap: props.entry.layout === "flex", gap: "xs", disabled: props.entry.button !== undefined };
+        const items = props.entry.items.map((value) => ({ value }));
+        return { name: "log-radio-group", items, value: props.entry.checked ?? "", onChange: this.handleSelect, layout: props.entry.layout === "flex" ? "row" : undefined, disabled: props.entry.button !== undefined };
     }
 
     private readonly handleSelect = (label: string): void => { this.props.updateEntry((draft) => { draft.checked = label; }); };

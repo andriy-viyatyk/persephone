@@ -2,7 +2,6 @@ import { createContentsElement } from "../../uikit/shared/create-contents-elemen
 import type { BreadcrumbProps } from "../../uikit/Breadcrumb/BreadcrumbView";
 import { BreadcrumbView } from "../../uikit/Breadcrumb/BreadcrumbView";
 import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
-import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
 import { InputView } from "../../uikit/Input/InputView";
 import type { InputProps } from "../../uikit/Input/InputView";
 import { MenuToggle, type MenuItem } from "../../uikit/Menu";
@@ -142,7 +141,6 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
     private addButton: ButtonView | undefined;
     private viewModeButton: ButtonView | undefined;
     private searchInput: InputView | undefined;
-    private clearButton: IconButtonView | undefined;
     private stateSubscription: (() => void) | undefined;
     private readonly menu = new MenuToggle();
 
@@ -155,7 +153,6 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
         const projection = selectLinkActions(this.model)(this.model.state.get());
         this.addButton = this.child(new ButtonView(this.addButtonProps()));
         this.viewModeButton = this.child(new ButtonView(this.viewModeButtonProps(projection.viewMode)));
-        this.syncClearButton(projection.searchText);
         this.searchInput = this.child(new InputView(this.searchInputProps(projection.searchText)));
         this.root.append(this.addButton.root, this.viewModeButton.root, this.searchInput.root);
         this.addButton.mount();
@@ -180,7 +177,6 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
         this.addButton = undefined;
         this.viewModeButton = undefined;
         this.searchInput = undefined;
-        this.clearButton = undefined;
     }
 
     private bindState(): void {
@@ -195,23 +191,12 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
     private sync(projection: LinkActionProjection): void {
         this.addButton?.update(this.addButtonProps());
         this.viewModeButton?.update(this.viewModeButtonProps(projection.viewMode));
-        this.syncClearButton(projection.searchText);
         this.searchInput?.update(this.searchInputProps(projection.searchText));
         this.menu.update(() => ({
             items: this.viewModeMenuItems(projection.viewMode),
             placement: "bottom-start",
             offset: [-4, 4],
         }));
-    }
-
-    private syncClearButton(searchText: string): void {
-        if (searchText && !this.clearButton) {
-            this.clearButton = this.child(new IconButtonView(this.clearButtonProps()));
-            this.clearButton.mount();
-        } else if (!searchText && this.clearButton) {
-            this.releaseChild(this.clearButton);
-            this.clearButton = undefined;
-        }
     }
 
     private addButtonProps(): ButtonViewProps {
@@ -240,22 +225,12 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
     private searchInputProps(searchText: string): InputProps {
         return {
             name: "link-editor-search",
-            tone: "accent",
+            size: "small",
+            tone: searchText ? "accent" : undefined,
             width: 180,
             value: searchText,
             onChange: this.model.setSearchText,
             placeholder: t("menus.searchPlaceholder"),
-            endSlot: this.clearButton?.root,
-        };
-    }
-
-    private clearButtonProps(): IconButtonViewProps {
-        return {
-            name: "link-editor-search-clear",
-            size: "small",
-            title: t("links.clearSearch"),
-            icon: "close",
-            onClick: this.model.clearSearch,
         };
     }
 

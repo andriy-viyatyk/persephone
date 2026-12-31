@@ -6,7 +6,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import type { TreeTransferConflictDialogModel } from "../../api/dialogs/TreeTransferConflictDialog";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Checkbox/Checkbox.css";
 
 export class TreeTransferConflictDialogView extends VanillaView<DialogViewProps> {
     private readonly model: TreeTransferConflictDialogModel;

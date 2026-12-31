@@ -2,9 +2,9 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { t } from "../../../shared/i18n/t";
 import type { ToolsHubStatus } from "./tools-hub-status";
 import type { SearchHubTab, ToolsHubEditor } from "./ToolsHubEditor";
-import { SegmentedControlView } from "../../uikit/SegmentedControl/SegmentedControlView";
+import { SegmentedControl } from "@persephone-ui/core";
+import { nameElement, nameSegments } from "../../uikit/shared/name-element";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import "../../uikit/SegmentedControl/SegmentedControl.css";
 import "./SearchHubView.css";
 import { SearchBoardsTabView } from "./SearchBoardsTab";
 import { catalogLifecycles } from "../../api/catalog/catalog-lifecycles";
@@ -19,7 +19,7 @@ export interface SearchHubViewProps {
 
 export class SearchHubView extends VanillaView<SearchHubViewProps> {
     private filter = "";
-    private tabs: SegmentedControlView | undefined;
+    private tabs: SegmentedControl<SearchHubTab> | undefined;
     private body: HTMLDivElement | undefined;
     private activeTab: SearchHubTab | undefined;
     private activeChild: SearchBoardsTabView | CatalogSearchView | undefined;
@@ -32,7 +32,15 @@ export class SearchHubView extends VanillaView<SearchHubViewProps> {
     protected onMount(): void {
         this.body = document.createElement("div");
         this.body.dataset.part = "search-body";
-        this.tabs = this.child(new SegmentedControlView(this.tabProps()));
+        this.tabs = nameElement(this.child(new SegmentedControl<SearchHubTab>({
+            value: this.props.model.state.get().searchTab,
+            onChange: (tab) => this.props.model.setSearchTab(tab),
+            items: [
+                { value: "boards", label: t("shell.boards") },
+                { value: "tools", label: t("tools.hubTools") },
+                { value: "site-extensions", label: t("tools.hubSiteExtensions") },
+            ],
+        })), "segmented-control", "tools-hub-search-tabs");
         // Dark header row like the hub's own tab row (page-toolbar look).
         const header = createPanelElement({
             direction: "row",
@@ -46,6 +54,7 @@ export class SearchHubView extends VanillaView<SearchHubViewProps> {
         header.append(this.tabs.root);
         this.root.append(header, this.body);
         this.tabs.mount();
+        nameSegments(this.tabs, "tools-hub-search-tab-");
         this.mountTab(this.props.model.state.get().searchTab);
         this.own(this.props.model.state.subscribe<SearchHubTab>((tab) => this.applyTab(tab), (state) => state.searchTab));
     }
@@ -67,36 +76,8 @@ export class SearchHubView extends VanillaView<SearchHubViewProps> {
         return this.activeChild?.toolbarActions() ?? [];
     }
 
-    private tabProps() {
-        return {
-            name: "tools-hub-search-tabs",
-            value: this.props.model.state.get().searchTab,
-            onChange: (value: string) => this.props.model.setSearchTab(value as SearchHubTab),
-            items: [
-                {
-                    value: "boards",
-                    name: "tools-hub-search-tab-boards",
-                    label: t("shell.boards"),
-                },
-                {
-                    value: "tools",
-                    name: "tools-hub-search-tab-tools",
-                    label: t("tools.hubTools"),
-                },
-                {
-                    value: "site-extensions",
-                    name: "tools-hub-search-tab-site-extensions",
-                    label: t("tools.hubSiteExtensions"),
-                },
-            ],
-        };
-    }
-
     private applyTab(tab: SearchHubTab): void {
-        this.tabs?.update({
-            ...this.tabProps(),
-            value: tab,
-        });
+        this.tabs?.update({ value: tab });
         if (tab !== this.activeTab) this.mountTab(tab);
         else this.updateActiveChild();
         this.props.onToolbarChanged();

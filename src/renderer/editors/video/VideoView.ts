@@ -2,7 +2,8 @@ import { t } from "../../../shared/i18n/t";
 import type { ParsedHttpRequest } from "../../core/utils/http-request";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { TextareaView } from "../../uikit/Textarea/TextareaView";
+import { Textarea, type TextareaProps } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { PageToolbarView, type PageToolbarViewProps } from "../base/PageToolbarView";
@@ -14,7 +15,6 @@ import type { PlayerState, VideoFormat } from "./video-types";
 import { VPlayerView, type VPlayerProps } from "./VPlayer";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Textarea/Textarea.css";
 import "./video-editor.css";
 
 interface VideoSurfaceState {
@@ -33,7 +33,7 @@ export class VideoEditorView extends VanillaView<{ model: VideoEditor }> {
     private model: VideoEditor;
     private pageToolbar!: PageToolbarView;
     private toolbarChildren!: HTMLDivElement;
-    private urlInput!: TextareaView;
+    private urlInput!: Textarea;
     private playerArea!: HTMLDivElement;
     private player!: VPlayerView;
     private prompt!: HTMLSpanElement;
@@ -71,12 +71,18 @@ export class VideoEditorView extends VanillaView<{ model: VideoEditor }> {
             flex: 1,
             minWidth: 0,
         });
-        this.urlInput = this.child(new TextareaView(this.urlInputProps(state.inputText)));
+        this.urlInput = nameElement(this.child(new Textarea(this.urlInputProps(state.inputText))), "textarea", "video-url-input");
         // A fixed one-line slot keeps the toolbar height; the input is positioned inside it and,
         // when focused, grows downward over the player instead of pushing the layout.
         const urlSlot = document.createElement("div");
         urlSlot.dataset.part = "video-url-slot";
         urlSlot.append(this.urlInput.root);
+        this.listen(this.urlInput.root, "keydown", (event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.altKey) {
+                event.preventDefault();
+                void this.model.submitUrl(this.model.state.get().inputText);
+            }
+        });
         this.listen(this.urlInput.root, "focus", () => { urlSlot.dataset.expanded = "true"; });
         this.listen(this.urlInput.root, "blur", () => {
             delete urlSlot.dataset.expanded;
@@ -182,21 +188,12 @@ export class VideoEditorView extends VanillaView<{ model: VideoEditor }> {
         };
     }
 
-    private urlInputProps(value: string) {
+    private urlInputProps(value: string): TextareaProps {
         return {
-            name: "video-url-input",
             value,
             onChange: this.model.setInputText,
             placeholder: t("editors.videoUrlOrCurl", { shortcut: "Enter" }),
             singleLine: true,
-            onKeyDown: (event: KeyboardEvent) => {
-                if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.altKey) {
-                    event.preventDefault();
-                    void this.model.submitUrl(this.model.state.get().inputText);
-                }
-            },
-            minHeight: 28,
-            size: "sm" as const,
         };
     }
 

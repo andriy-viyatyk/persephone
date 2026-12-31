@@ -1,8 +1,7 @@
-import { TextareaView } from "../../../uikit/Textarea/TextareaView";
-import type { TextareaProps } from "../../../uikit/Textarea/TextareaView";
+import { Textarea } from "@persephone-ui/core";
+import { nameElement } from "../../../uikit/shared/name-element";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import type { SettingsStore } from "./settings-store";
-import "../../../uikit/Textarea/Textarea.css";
 
 export interface TextListFieldProps {
     store: SettingsStore<string[]>;
@@ -11,39 +10,28 @@ export interface TextListFieldProps {
 }
 
 export class TextListField extends VanillaView<TextListFieldProps> {
-    private readonly textarea: TextareaView;
+    private readonly textarea: Textarea;
     private draft: string;
     private readGeneration = 0;
 
     public constructor(props: TextListFieldProps) {
-        const textarea = new TextareaView({ value: "", size: "sm", onChange: () => {} });
+        const textarea = nameElement(new Textarea({ label: props.ariaLabel, singleLine: true, maxRows: 10, size: "small" }), "textarea");
         super(props, textarea.root);
         this.textarea = this.child(textarea);
         this.draft = "";
     }
 
     protected onMount(): void {
-        this.textarea.update(this.textareaProps());
+        this.textarea.update({ onChange: (value) => { this.draft = value; } });
         this.textarea.mount();
+        this.listen(this.textarea.root, "blur", () => { void this.commit(); });
         this.own(this.props.store.subscribe(this.props.id, (value) => this.applyValue(value)));
         void this.loadValue();
     }
 
-    private textareaProps(): TextareaProps {
-        return {
-            "aria-label": this.props.ariaLabel,
-            value: this.draft,
-            singleLine: true,
-            maxHeight: 200,
-            size: "sm",
-            onChange: (value) => { this.draft = value; },
-            onBlur: () => { void this.commit(); },
-        };
-    }
-
     private applyValue(value: string[]): void {
         this.draft = value.join(", ");
-        this.textarea.update(this.textareaProps());
+        this.textarea.update({ value: this.draft });
     }
 
     private async loadValue(): Promise<void> {

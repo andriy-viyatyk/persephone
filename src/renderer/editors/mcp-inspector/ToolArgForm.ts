@@ -7,21 +7,18 @@ import { InputView } from "../../uikit/Input/InputView";
 import type { InputProps } from "../../uikit/Input/InputView";
 import { SelectView } from "../../uikit/Select/SelectView";
 import type { SelectViewProps } from "../../uikit/Select/SelectView";
-import { TextareaView } from "../../uikit/Textarea/TextareaView";
-import type { TextareaProps } from "../../uikit/Textarea/TextareaView";
+import { Textarea, type TextareaProps } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { KeyedList } from "../../uikit/shared/keyed-list";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { VanillaView, type IMountableView } from "../../uikit/shared/vanilla-view";
 import type { IListBoxItem } from "../../uikit/ListBox/types";
 import { MonacoEditorHostView } from "../shared/MonacoEditorHostView";
 import type { McpToolInfo } from "./McpToolsModel";
 import { enumText, readArgumentType, type ArgumentKind, type ArgumentType } from "./argument-schema";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Checkbox/Checkbox.css";
-import "../../uikit/Input/Input.css";
 import "../../uikit/Select/Select.css";
-import "../../uikit/Textarea/Textarea.css";
 import "./mcp-inspector.css";
 
 const CODE_FIELD_PATTERNS = /^(script|code|content|body|query|json|yaml|xml|source|template|expression|command)$/i;
@@ -121,11 +118,12 @@ interface ArgFieldProps extends ArgEntry {
     disabled?: boolean;
 }
 
+type ControlView = IMountableView & { update(props: unknown): void };
 type ArgFieldRoot = HTMLElement & { view?: ArgFieldView };
 
 class ArgFieldView extends VanillaView<ArgFieldProps> {
     private readonly controlSwap: SubtreeSwap<string>;
-    private controlView: VanillaView<unknown> | undefined;
+    private controlView: ControlView | undefined;
     private controlKey = "";
     private controlHost: HTMLDivElement | undefined;
     private descriptionText: HTMLSpanElement | undefined;
@@ -200,8 +198,8 @@ class ArgFieldView extends VanillaView<ArgFieldProps> {
         }
     }
 
-    private createControlView(key: string, props: ArgFieldProps, kind: ArgumentKind): VanillaView<unknown> {
-        let view: VanillaView<unknown>;
+    private createControlView(key: string, props: ArgFieldProps, kind: ArgumentKind): ControlView {
+        let view: ControlView;
         if (key === "boolean") {
             view = new CheckboxView(this.controlProps(key, props) as CheckboxProps);
         } else if (key === "enum") {
@@ -211,7 +209,7 @@ class ArgFieldView extends VanillaView<ArgFieldProps> {
         } else if (key === "code") {
             view = new CodeFieldView(this.codeProps(props, kind));
         } else {
-            view = new TextareaView(this.controlProps(key, props) as TextareaProps);
+            view = nameElement(new Textarea(this.controlProps(key, props) as TextareaProps), "textarea");
         }
         return view;
     }
@@ -243,9 +241,9 @@ class ArgFieldView extends VanillaView<ArgFieldProps> {
             } satisfies SelectViewProps<IListBoxItem>;
         }
         if (key === "number") {
-            return { value: props.value, onChange, placeholder, disabled: props.disabled, size: "sm" } satisfies InputProps;
+            return { value: props.value, onChange, placeholder, disabled: props.disabled, size: "small" } satisfies InputProps;
         }
-        return { value: props.value, onChange, placeholder, readOnly: props.disabled, size: "sm" } satisfies TextareaProps;
+        return { value: props.value, onChange, placeholder, label: props.name, readOnly: props.disabled, size: "small" } satisfies TextareaProps;
     }
 
     private codeProps(props: ArgFieldProps, kind: ArgumentKind): CodeFieldProps {

@@ -134,7 +134,8 @@ export class SelectView<T = IListBoxItem> extends VanillaView<SelectViewProps<T>
             blocked: !!(props.disabled || props.readOnly),
             typeable: true,
             input: {
-                size: props.size ?? "md",
+                size: props.size === "sm" ? "small" : undefined,
+                clearable: false,
                 value: this.model.displayText,
                 onChange: this.model.onInputChange,
                 placeholder: props.placeholder,

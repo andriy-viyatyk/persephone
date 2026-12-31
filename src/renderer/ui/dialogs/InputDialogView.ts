@@ -6,7 +6,6 @@ import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import type { InputDialogModel } from "../../api/dialogs/InputDialog";
-import "../../uikit/RadioGroup/RadioGroup.css";
 import { dialogButtonLabel, type DialogButtonDefinition } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 
@@ -48,8 +47,7 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
         if (state.options && state.options.length > 0) {
             radioGroupView = new RadioGroupView({
                 name: "input-dialog-radio",
-                orientation: "horizontal",
-                wrap: true,
+                layout: "row",
                 items: state.options.map((value) => ({ value })),
                 value: state.selectedOption ?? "",
                 onChange: model.setSelectedOption,
@@ -105,8 +103,7 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
                 const current = this.model.state.get();
                 this.radioGroupView?.update({
                     name: "input-dialog-radio",
-                    orientation: "horizontal",
-                    wrap: true,
+                    layout: "row",
                     items: (current.options ?? []).map((option) => ({ value: option })),
                     value,
                     onChange: this.model.setSelectedOption,

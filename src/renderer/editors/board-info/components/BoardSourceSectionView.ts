@@ -8,7 +8,6 @@ import { t, untranslated } from "../../../../shared/i18n/t";
 import type { BoardSourceModel, BoardSourceState, BoardSourceTab } from "../BoardSourceModel";
 import "./BoardSourceSection.css";
 import "../../../uikit/Panel/Panel.css";
-import "../../../uikit/ProgressBar/ProgressBar.css";
 import "../../../uikit/Text/Text.css";
 import { showBoardPublishDialog } from "../BoardPublishDialog";
 

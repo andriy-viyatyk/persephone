@@ -14,17 +14,13 @@ import { BreadcrumbView, type BreadcrumbProps } from "../../uikit/Breadcrumb/Bre
 import { InputView } from "../../uikit/Input/InputView";
 import { SelectView, type SelectViewProps } from "../../uikit/Select/SelectView";
 import { SwitchView, type SwitchProps } from "../../uikit/Switch/SwitchView";
-import {
-    SegmentedControlView,
-    type ISegment,
-    type SegmentedControlViewProps,
-} from "../../uikit/SegmentedControl/SegmentedControlView";
-import "../../uikit/SegmentedControl/SegmentedControl.css";
+import { CLEAR_EVENT, SegmentedControl, type Segment, type SegmentedControlProps } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { MenuToggle } from "../../uikit/Menu/MenuToggle";
 import type { MenuItem } from "../../uikit/Menu/types";
 import type { IListBoxItem } from "../../uikit/ListBox/types";
 import { fillSlot } from "../../uikit/shared/fill-slot";
-import type { IconRef } from "../../uikit/shared/slots";
+import { createIconElement, isIconName, type IconRef } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { BoardEditorModel } from "./BoardEditorModel";
 import {
@@ -33,7 +29,6 @@ import {
     resolveBoardToolbarIcon,
 } from "./board-toolbar-icon";
 import { errMessage } from "../../../shared/utils";
-import { t } from "../../../shared/i18n/t";
 
 type BoardToolbarToggleDescriptor = Extract<BoardToolbarControlDescriptor, { type: "toggle" }>;
 type BoardToolbarSelectDescriptor = Extract<BoardToolbarControlDescriptor, { type: "select" }>;
@@ -46,7 +41,7 @@ type ToolbarRecordView =
     | ButtonView
     | SwitchView
     | SelectView<IListBoxItem>
-    | SegmentedControlView
+    | SegmentedControl
     | InputView;
 
 function titleOf(descriptor: BoardToolbarControlDescriptor): string {
@@ -59,6 +54,12 @@ function hasTextLabel(descriptor: BoardToolbarControlDescriptor): boolean {
 
 function labelOf(descriptor: BoardToolbarControlDescriptor): string {
     return descriptor.label ?? descriptor.title ?? descriptor.id;
+}
+
+/** The kit takes an element: an icon by name is one of Persephone's own. */
+function segmentIcon(icon: IconRef | undefined): Element | undefined {
+    if (typeof icon === "string") return isIconName(icon) ? createIconElement(icon) : undefined;
+    return icon instanceof Element ? icon : undefined;
 }
 
 function menuItems(
@@ -100,8 +101,6 @@ class ToolbarControlRecord {
     private segmentIcons = new Map<string, IconRef>();
     private readonly menu = new MenuToggle();
     private inputDebounce: ReturnType<typeof setTimeout> | undefined;
-    /** An input's clear button, shown inside the field while it holds text. */
-    private clearButton: IconButtonView | undefined;
     private iconRequest = 0;
     private disposed = false;
 
@@ -133,15 +132,14 @@ class ToolbarControlRecord {
             this.view = new SelectView<IListBoxItem>(this.selectProps(descriptor));
             this.root = this.view.root;
         } else if (descriptor.type === "segmented") {
-            this.view = new SegmentedControlView(this.segmentedProps(descriptor));
+            this.view = nameElement(new SegmentedControl(this.segmentedProps(descriptor)), "segmented-control", this.dataName());
             this.root = this.view.root;
         } else if (descriptor.type === "input") {
-            this.clearButton = new IconButtonView({
-                name: `${this.dataName()}-clear`, icon: "close", title: t("menus.clear"), size: "small",
-                onClick: this.clearInput,
-            });
-            this.view = new InputView(this.inputProps(descriptor));
-            this.root = this.view.root;
+            const input = new InputView(this.inputProps(descriptor));
+            // The x that the field shows under the mouse.
+            input.inputElement.addEventListener(CLEAR_EVENT, this.clearInput);
+            this.view = input;
+            this.root = input.root;
         } else if (descriptor.type === "toggle") {
             const toggle = new SwitchView(this.switchProps(descriptor));
             this.view = toggle;
@@ -164,7 +162,6 @@ class ToolbarControlRecord {
     }
 
     mount(): void {
-        this.clearButton?.mount();
         this.view.mount();
         this.syncBreadcrumbAttributes();
         this.startIconResolution();
@@ -204,7 +201,7 @@ class ToolbarControlRecord {
         }
         else if (this.view instanceof SelectView && descriptor.type === "select") {
             this.view.update(this.selectProps(descriptor));
-        } else if (this.view instanceof SegmentedControlView && descriptor.type === "segmented") {
+        } else if (this.view instanceof SegmentedControl && descriptor.type === "segmented") {
             this.view.update(this.segmentedProps(descriptor));
         } else if (this.view instanceof InputView && descriptor.type === "input") {
             this.view.update(this.inputProps(descriptor));
@@ -233,6 +230,7 @@ class ToolbarControlRecord {
         if (this.view instanceof SelectView) {
             return this.view.inputElement ?? this.view.root.querySelector<HTMLElement>("input");
         }
+        if (this.view instanceof SegmentedControl) return this.view.root.querySelector<HTMLElement>("input:checked") ?? undefined;
         return this.view.root;
     }
 
@@ -248,8 +246,6 @@ class ToolbarControlRecord {
         this.disposed = true;
         this.cancelPendingInput();
         this.menu.dispose();
-        this.clearButton?.dispose();
-        this.clearButton = undefined;
     }
 
     private dataName(): string {
@@ -279,7 +275,7 @@ class ToolbarControlRecord {
     private switchProps(descriptor: BoardToolbarToggleDescriptor): SwitchProps {
         return {
             name: this.dataName(), label: labelOf(descriptor), checked: descriptor.value,
-            disabled: descriptor.disabled, size: "sm", onChange: (value) => this.toggleChanged(value),
+            disabled: descriptor.disabled, onChange: (value) => this.toggleChanged(value),
         };
     }
 
@@ -292,17 +288,16 @@ class ToolbarControlRecord {
         };
     }
 
-    private segmentedProps(descriptor: BoardToolbarSegmentedDescriptor): SegmentedControlViewProps {
-        const items: ISegment[] = descriptor.options.map((option) => ({
+    private segmentedProps(descriptor: BoardToolbarSegmentedDescriptor): SegmentedControlProps {
+        const items: Segment[] = descriptor.options.map((option) => ({
             value: option.value,
-            // SegmentedControlView falls back to the value as text; an icon-only segment has none.
-            label: option.label ?? "",
-            icon: this.segmentIcons.get(option.value),
-            title: option.title ?? option.label,
+            label: option.label,
+            icon: segmentIcon(this.segmentIcons.get(option.value)),
+            tooltip: option.title ?? option.label,
             disabled: option.disabled,
         }));
         return {
-            name: this.dataName(), items, value: descriptor.value, size: "sm", disabled: descriptor.disabled,
+            items, value: descriptor.value, size: "small", disabled: descriptor.disabled, label: labelOf(descriptor),
             onChange: (value) => this.segmentedChanged(value),
         };
     }
@@ -317,7 +312,7 @@ class ToolbarControlRecord {
             void resolveBoardToolbarIcon(option.icon, this.boardRoot).then((resolved) => {
                 if (this.disposed || request !== this.iconRequest || !resolved) return;
                 this.segmentIcons.set(option.value, resolved);
-                if (this.view instanceof SegmentedControlView && this.descriptor.type === "segmented") {
+                if (this.view instanceof SegmentedControl && this.descriptor.type === "segmented") {
                     this.view.update(this.segmentedProps(this.descriptor));
                 }
             }).catch((error: unknown) => {
@@ -391,25 +386,25 @@ class ToolbarControlRecord {
         if (this.descriptor.type !== "segmented" || value === this.descriptor.value) return;
         const { id, type } = this.descriptor;
         if (this.write(id, value)) this.emit({ id, type, value });
+        else if (this.view instanceof SegmentedControl) this.view.update({ value: this.descriptor.value }); // refused
     };
 
     private inputProps(descriptor: BoardToolbarInputDescriptor) {
         return {
             name: this.dataName(), value: descriptor.value, placeholder: descriptor.placeholder,
-            disabled: descriptor.disabled, size: "sm" as const, "aria-label": labelOf(descriptor),
+            disabled: descriptor.disabled, size: "small" as const, "aria-label": labelOf(descriptor),
+            width: 180, // of its own, or it would grow when the x comes
             onChange: this.inputChanged,
-            // Every board input gets a clear button while it holds text.
-            endSlot: descriptor.value && !descriptor.disabled ? this.clearButton?.root : undefined,
         };
     }
 
     /** Empties the field and tells the board at once, without the typing debounce. */
-    private readonly clearInput = (): void => {
+    private readonly clearInput = (event: Event): void => {
+        event.preventDefault();
         const { id, type } = this.descriptor;
         if (type !== "input" || this.disposed) return;
         this.cancelPendingInput();
         if (!this.write(id, "")) return;
-        if (this.view instanceof InputView) this.view.inputElement.focus();
         this.emit({ id, type, value: "" });
     };
 

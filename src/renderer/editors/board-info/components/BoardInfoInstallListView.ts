@@ -14,7 +14,6 @@ import { createTextElement } from "../../../uikit/Text/text-style";
 import { VanillaView, type IOwnedView } from "../../../uikit/shared/vanilla-view";
 import type { BoardInfoEditorModel } from "../BoardInfoEditorModel";
 import "../../../uikit/Panel/Panel.css";
-import "../../../uikit/ProgressBar/ProgressBar.css";
 import "../../../uikit/Text/Text.css";
 
 interface Props { model: BoardInfoEditorModel; matches: PublishedCatalogEntry[]; }

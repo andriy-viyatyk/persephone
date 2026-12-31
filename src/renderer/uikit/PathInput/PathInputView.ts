@@ -207,11 +207,11 @@ export class PathInputView extends VanillaView<PathInputViewProps> {
     }
 
     private inputProps(props: PathInputViewProps): InputProps {
-        const { value, placeholder, autoFocus, disabled, readOnly, size = "md" } = props;
+        const { value, placeholder, autoFocus, disabled, readOnly, size } = props;
         const showSuggestions = this.driver.model.state.get().open
             && this.driver.model.suggestions.length > 0;
         return {
-            size,
+            size: size === "sm" ? "small" : undefined,
             value,
             onChange: this.driver.model.onInputChange,
             placeholder,

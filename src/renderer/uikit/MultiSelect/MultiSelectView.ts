@@ -121,7 +121,8 @@ export class MultiSelectView<T = IListBoxItem> extends VanillaView<MultiSelectVi
             blocked: !!props.disabled,
             typeable: false,
             input: {
-                size: props.size ?? "md",
+                size: props.size === "sm" ? "small" : undefined,
+                clearable: false,
                 value: this.model.displayText,
                 placeholder: props.placeholder,
                 disabled: props.disabled,

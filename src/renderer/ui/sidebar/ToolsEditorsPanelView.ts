@@ -1,7 +1,8 @@
 import { t } from "../../../shared/i18n/t";
 import { pages } from "../../api/pages";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { SegmentedControlView, type SegmentedControlProps } from "../../uikit/SegmentedControl/SegmentedControlView";
+import { SegmentedControl } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { HubTab } from "../../editors/tools-hub";
 import { EditorsTreeView } from "../../editors/tools-hub/EditorsTreeView";
@@ -19,22 +20,21 @@ export class ToolsEditorsPanelView extends VanillaView<ToolsEditorsPanelProps> {
     private readonly tabsHost = document.createElement("div");
     private readonly body = document.createElement("div");
     private readonly openButton: IconButtonView;
-    private readonly tabs: SegmentedControlView;
+    private readonly tabs: SegmentedControl<PanelTab>;
     private bodyView: VanillaView<{ onClose?: () => void }> | undefined;
     private previousOnClose: (() => void) | undefined;
-    private readonly tabsProps: SegmentedControlProps = {
-        name: "tools-editors-tabs", size: "sm", value: this.tab,
-        onChange: (value) => this.onTabChange(value),
-        items: [
-            { value: "editors", label: t("shell.editorCategoryEditorsTab") },
-            { value: "tools", label: t("shell.tools") },
-        ],
-    };
 
     public constructor(props: ToolsEditorsPanelProps) {
         super(props);
         this.openButton = new IconButtonView({ name: "tools-editors-open-in-tab", size: "small", icon: "new-window", title: t("shell.openInNewTab2"), onClick: () => this.openInNewTab() });
-        this.tabs = new SegmentedControlView(this.tabsProps);
+        this.tabs = nameElement(new SegmentedControl<PanelTab>({
+            size: "small", value: this.tab,
+            onChange: (tab) => this.onTabChange(tab),
+            items: [
+                { value: "editors", label: t("shell.editorCategoryEditorsTab") },
+                { value: "tools", label: t("shell.tools") },
+            ],
+        }), "segmented-control", "tools-editors-tabs");
         this.previousOnClose = props.onClose;
     }
 
@@ -57,12 +57,9 @@ export class ToolsEditorsPanelView extends VanillaView<ToolsEditorsPanelProps> {
         this.bodyView?.update({ onClose: props.onClose });
     }
 
-    private onTabChange(value: string): void {
-        const next = value as PanelTab;
+    private onTabChange(next: PanelTab): void {
         if (next === this.tab) return;
         this.tab = next;
-        this.tabsProps.value = next;
-        this.tabs.update(this.tabsProps);
         this.mountBody();
     }
 

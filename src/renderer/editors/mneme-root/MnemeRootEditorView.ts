@@ -1,7 +1,7 @@
 import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
-import { TextareaView } from "../../uikit/Textarea/TextareaView";
-import type { TextareaProps } from "../../uikit/Textarea/TextareaView";
+import { Textarea, type TextareaProps } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { SelectView } from "../../uikit/Select/SelectView";
 import type { SelectViewProps } from "../../uikit/Select/SelectView";
 import { ButtonView } from "../../uikit/Button/ButtonView";
@@ -23,11 +23,8 @@ import type { IListBoxItem } from "../../uikit/ListBox/types";
 import { t, untranslated } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Textarea/Textarea.css";
 import "../../uikit/Select/Select.css";
-import "../../uikit/Spinner/Spinner.css";
 import "../../uikit/TagsInput/TagsInput.css";
-import "../../uikit/Input/Input.css";
 import "../markdown/MarkdownBlock.css";
 
 function modeItems(): IListBoxItem[] {
@@ -151,7 +148,7 @@ class RootFiltersView extends VanillaView<RootFiltersProps> {
             name: "mneme-filter-exclude-tags", value: this.props.state.filterExcludeTags,
             onChange: (value: string[]) => this.props.model.setExcludeTags(value),
             items: this.props.state.tagVocab, placeholder: t("mneme.addTag"), size: "sm" as const,
-            tagVariant: "outlined" as const, disabled: !this.props.state.rootName,
+            disabled: !this.props.state.rootName,
         };
     }
 
@@ -161,7 +158,7 @@ class RootFiltersView extends VanillaView<RootFiltersProps> {
             value: kind === "from" ? this.props.state.dateFrom : this.props.state.dateTo,
             onChange: (value: string) => kind === "from"
                 ? this.props.model.setDateFrom(value) : this.props.model.setDateTo(value),
-            size: "sm" as const, width: 150, disabled: !this.props.state.rootName,
+            size: "small" as const, width: 150, disabled: !this.props.state.rootName,
         };
     }
 }
@@ -191,7 +188,7 @@ class RootStatusView extends VanillaView<RootStatusProps> {
         const message = this.message;
         if (!message) return;
         if (props.searching && !this.spinner) {
-            this.spinner = this.child(new SpinnerView({ size: 14 }));
+            this.spinner = this.child(new SpinnerView({  }));
             this.root.insertBefore(this.spinner.root, message); this.spinner.mount();
         } else if (!props.searching && this.spinner) {
             this.releaseChild(this.spinner); this.spinner = undefined;
@@ -256,7 +253,7 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
     private filtersHost: HTMLDivElement | undefined;
     private statusHost: HTMLDivElement | undefined;
     private resultsHost: HTMLDivElement | undefined;
-    private queryInput: TextareaView | undefined;
+    private queryInput: Textarea | undefined;
     private modeSelect: SelectView<IListBoxItem> | undefined;
     private filtersButton: ButtonView | undefined;
     private searchButton: ButtonView | undefined;
@@ -304,7 +301,9 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
             borderBottom: true, shrink: false, paddingX: "sm", paddingY: "xs",
         });
         const controls = createPanelElement({ direction: "row", gap: "sm", align: "start" });
-        this.queryInput = this.child(new TextareaView(this.queryProps()));
+        this.queryInput = nameElement(this.child(new Textarea(this.queryProps())), "textarea", "mneme-search-input");
+        this.queryInput.root.style.flex = "1 1 0";
+        this.listen(this.queryInput.root, "keydown", this.queryKeyDown);
         this.modeSelect = this.child(new SelectView<IListBoxItem>(this.modeProps()));
         this.filtersButton = this.child(new ButtonView(this.filterButtonProps()));
         this.searchButton = this.child(new ButtonView(this.searchButtonProps()));
@@ -401,8 +400,8 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
 
     private queryProps(state = projectState(this.model.state.get()), disabled = state.resolving || state.searching): TextareaProps {
         return {
-            name: "mneme-search-input", singleLine: true, size: "sm", flex: true, minHeight: 24, maxHeight: 140,
-            value: state.searchQuery, onChange: (value) => this.model.setQuery(value), onKeyDown: this.queryKeyDown,
+            singleLine: true, size: "small", maxRows: 7,
+            value: state.searchQuery, onChange: (value) => this.model.setQuery(value),
             placeholder: state.rootName ? t("mneme.queryPlaceholder", { root: state.rootName }) : t("mneme.queryPlaceholderEmpty"), disabled,
         };
     }

@@ -1,65 +1,37 @@
-import { applyRestProps, clearRestListeners, createRestPropsState, splitProps, type CompleteKeys, NativeHTMLAttributes, RestPropsState } from "../shared/dom-props";
-
-import { createIconElement } from "../shared/slots";
-import { VanillaView } from "../shared/vanilla-view";
+import { nameElement } from "../shared/name-element";
+import { setData } from "../shared/set-data";
 import { uikitText } from "../shared/uikit-text";
+import { VanillaView } from "../shared/vanilla-view";
 
-export interface SpinnerOwnProps {
+export interface SpinnerProps {
     name?: string;
-    size?: number;
+    /** In the middle of an empty page. Otherwise it is as large as an icon. */
+    size?: "large";
+    /** Default: the colour of the text around it. */
     color?: string;
 }
 
-
-
-export interface SpinnerProps
-    extends Omit<NativeHTMLAttributes<HTMLSpanElement>, "style" | "className" | "color"> , SpinnerOwnProps{
-}
-
-const SPINNER_OWN_KEYS = ["name", "size", "color"] as const satisfies readonly (keyof SpinnerOwnProps)[];
-const checkedOwnKeys: CompleteKeys<SpinnerOwnProps, typeof SPINNER_OWN_KEYS> = SPINNER_OWN_KEYS;
-const SPINNER_LEGACY_KEYS = ["children"] as const satisfies readonly (keyof SpinnerProps)[];
-
-
-
+/** The kit's spinner, which is a class on an empty element, as a view. */
 export class SpinnerView extends VanillaView<SpinnerProps> {
-    private readonly restPropsState: RestPropsState = createRestPropsState();
-
     public constructor(props: SpinnerProps) {
         super(props, document.createElement("span"));
+        this.root.className = "pk-spinner";
+        this.root.setAttribute("role", "status");
+        this.root.setAttribute("aria-label", uikitText("loading"));
     }
 
     protected onMount(): void {
-        this.root.append(createIconElement("progress"));
-        this.applyConstructionRestProps(this.props);
-        this.applyProps(this.props);
-        this.own(() => clearRestListeners(this.root, this.restPropsState));
+        this.applyProps();
     }
 
-    protected onUpdate(props: SpinnerProps): void {
-        this.applyProps(props);
+    protected onUpdate(): void {
+        this.applyProps();
     }
 
-    protected onDispose(): void {
-        clearRestListeners(this.root, this.restPropsState);
-    }
-
-    private applyProps(props: SpinnerProps): void {
-        const { name, size = 32, color, children: _children, ..._rest } = props;
-        this.root.dataset.type = "spinner";
-        if (name === undefined) delete this.root.dataset.name;
-        else this.root.dataset.name = name;
-        this.root.setAttribute("role", "status");
-        this.root.setAttribute("aria-live", "polite");
-        this.root.setAttribute("aria-label", uikitText("loading"));
-        this.root.style.setProperty("--spinner-size", `${size}px`);
-        if (color) this.root.style.setProperty("--spinner-color", color);
-        else this.root.style.removeProperty("--spinner-color");
-    }
-
-    private applyConstructionRestProps(props: SpinnerProps): void {
-        const rest = splitProps(props, [...checkedOwnKeys, ...SPINNER_LEGACY_KEYS] as const);
-        // Spinner historically forwards residual props first, then owned data/ARIA/style fields.
-        applyRestProps(this.root, rest as Record<string, unknown>, this.restPropsState);
+    private applyProps(): void {
+        const { name, size, color } = this.props;
+        nameElement(this, "spinner", name);
+        setData(this.root.dataset, "size", size);
+        this.root.style.color = color ?? "";
     }
 }

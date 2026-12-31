@@ -26,7 +26,6 @@ import { BoardToolbarControls } from "./BoardToolbarControls";
 import type { ToolbarAction } from "./chrome/board-chrome-protocol";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Dot/Dot.css";
 import "../../uikit/Menu/Menu.css";
 import "./BoardToolbar.css";
 
@@ -39,10 +38,6 @@ export class BoardToolbarView extends VanillaView<{
         direction: "row", align: "center", flex: true, width: 0, overflow: "hidden",
     });
     private readonly pathText = createTextElement("", { size: "sm", color: "light", truncate: true });
-    /** Anchors the update dot over the … button; `relative` is what positions it. */
-    private readonly morePanel = createPanelElement({
-        position: "relative", direction: "row", align: "center",
-    });
     private readonly explorerButton: IconButtonView;
     private readonly moreButton: IconButtonView;
     private readonly historyButtons: PageHistoryButtonsView;
@@ -90,7 +85,6 @@ export class BoardToolbarView extends VanillaView<{
 
     protected onMount(): void {
         this.pathPanel.append(this.pathText);
-        this.morePanel.append(this.moreButton.root);
         this.root.append(
             this.explorerButton.root,
             this.historyButtons.root,
@@ -98,7 +92,7 @@ export class BoardToolbarView extends VanillaView<{
             this.pathPanel,
             this.boardControls.breadcrumbRoot,
             this.boardControls.root,
-            this.morePanel,
+            this.moreButton.root,
             this.switchWidget.root,
         );
         this.child(this.explorerButton).mount();
@@ -188,9 +182,9 @@ export class BoardToolbarView extends VanillaView<{
         this.menu.update(() => ({ name: "board-menu", items: this.menuItems(), placement: "bottom-end" }));
         if (hasUpdate && !this.dot) {
             this.dot = this.child(new DotView({
-                name: "board-toolbar-update-dot", color: "info", size: "xs", bordered: true,
+                name: "board-toolbar-update-dot", tone: "info",
             }));
-            this.morePanel.append(this.dot.root);
+            this.moreButton.root.append(this.dot.root);
             this.dot.mount();
         } else if (!hasUpdate && this.dot) {
             this.releaseChild(this.dot);

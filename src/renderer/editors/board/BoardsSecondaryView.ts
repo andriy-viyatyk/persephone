@@ -17,7 +17,8 @@ import type { IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { SplitButtonView } from "../../uikit/SplitButton/SplitButtonView";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import { SegmentedControlView } from "../../uikit/SegmentedControl/SegmentedControlView";
+import { SegmentedControl } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { DotView } from "../../uikit/Dot/DotView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { createIconElement } from "../../uikit/shared/slots";
@@ -33,7 +34,6 @@ import { BoardsTreeView } from "./BoardsTreeView";
 import { createBoardShortcut } from "../board/board-shortcut";
 import { ToolsTreeView } from "../tools/ToolsTreeView";
 import { isBoardRootBusy, subscribeBusyBoardRoots } from "../../api/boards/busy-boards";
-import "../../uikit/SegmentedControl/SegmentedControl.css";
 import { t } from "../../../shared/i18n/t";
 import { getPlatformFeature } from "../../../shared/platform-features";
 
@@ -111,7 +111,7 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
     private header: SideBarPanelHeaderHandle | undefined;
     private closeButton: IconButtonView | undefined;
     private switchBar: HTMLDivElement | undefined;
-    private segmentedControl: SegmentedControlView | undefined;
+    private segmentedControl: SegmentedControl<BoardsPanelTab> | undefined;
     private splitButton: SplitButtonView | undefined;
     private body: BodyView | undefined;
     private bodyKind: "boards" | "tools" | "empty" | undefined;
@@ -139,7 +139,15 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
         });
         this.own(() => this.header?.dispose());
 
-        this.segmentedControl = this.child(new SegmentedControlView(this.segmentedProps()));
+        this.segmentedControl = nameElement(this.child(new SegmentedControl<BoardsPanelTab>({
+            size: "small",
+            value: this.model.boardsTab,
+            onChange: (value) => { this.model.setBoardsTab(value); },
+            items: [
+                { value: "boards", label: t("shell.boards") },
+                { value: "tools", label: t("shell.tools") },
+            ],
+        })), "segmented-control", "boards-tools-switch");
         this.segmentedControl.mount();
         this.splitButton = this.child(new SplitButtonView(this.splitButtonProps()));
         this.splitButton.mount();
@@ -155,7 +163,7 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
 
         this.bind(this.model.rootRevision, state => state, () => this.refreshBody());
         this.bind(this.model.boardsTabState, (state) => state.value, () => {
-            this.segmentedControl?.update(this.segmentedProps());
+            this.segmentedControl?.update({ value: this.model.boardsTab });
             this.refreshBody();
         });
         this.own(boardRegistry.subscribeMembership(() => this.refreshBody()));
@@ -175,7 +183,7 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
             this.model = model;
             this.refreshBody();
         }
-        this.segmentedControl?.update(this.segmentedProps());
+        this.segmentedControl?.update({ value: this.model.boardsTab });
         this.splitButton?.update(this.splitButtonProps());
         this.updateSwitchBar();
         this.updateHeader(props);
@@ -203,21 +211,6 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
                 event.stopPropagation();
                 this.model.closeBoards();
             },
-        };
-    }
-
-    private segmentedProps() {
-        return {
-            name: "boards-tools-switch",
-            size: "sm" as const,
-            value: this.model.boardsTab,
-            onChange: (value: string) => {
-                this.model.setBoardsTab(value as BoardsPanelTab);
-            },
-            items: [
-                { value: "boards", label: t("shell.boards") },
-                { value: "tools", label: t("shell.tools") },
-            ],
         };
     }
 
@@ -350,7 +343,7 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
         let indicator = this.busyIndicators.get(key);
         if (!indicator) {
             indicator = this.child(new DotView({
-                color: "success",
+                tone: "success",
                 title: t("explorer.boardProcessesRunning"),
             }));
             indicator.mount();

@@ -7,21 +7,21 @@ import { SearchRepositoriesLayoutView } from "./SearchRepositoriesLayoutView";
 import { SplitterView } from "../../uikit/Splitter/SplitterView";
 import { InputView } from "../../uikit/Input/InputView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { SegmentedControlView } from "../../uikit/SegmentedControl/SegmentedControlView";
+import { SegmentedControl } from "@persephone-ui/core";
+import { nameElement, nameSegments } from "../../uikit/shared/name-element";
 import { VanillaView, type IOwnedView } from "../../uikit/shared/vanilla-view";
 import { t } from "../../../shared/i18n/t";
 import { ToolsHubStatus } from "./tools-hub-status";
 import { ToolsHubStatusFooterView } from "./ToolsHubStatusFooterView";
 import type { ToolsHubToolbarBody } from "./tools-hub-toolbar";
 import "../../uikit/Panel/Panel.css";
-import "../../uikit/SegmentedControl/SegmentedControl.css";
 import "./ToolsHubView.css";
 
 
 export class ToolsHubEditorView extends VanillaView<{ model: ToolsHubEditor }> {
     private model: ToolsHubEditor;
     private readonly status = new ToolsHubStatus();
-    private tabs: SegmentedControlView | undefined;
+    private tabs: SegmentedControl<HubTab> | undefined;
     private body: HTMLDivElement | undefined;
     private activeViews: IOwnedView[] = [];
     private activeTab: HubTab | undefined;
@@ -51,7 +51,16 @@ export class ToolsHubEditorView extends VanillaView<{ model: ToolsHubEditor }> {
         });
         this.body = createPanelElement({ direction: "column", flex: 1, minHeight: 0 });
         this.body.dataset.part = "body";
-        this.tabs = this.child(new SegmentedControlView(this.tabProps()));
+        this.tabs = nameElement(this.child(new SegmentedControl<HubTab>({
+            value: this.model.state.get().tab,
+            onChange: (tab) => this.model.setTab(tab),
+            items: [
+                { value: "editors", label: t("shell.editorCategoryEditorsTab") },
+                { value: "tools", label: t("tools.hubTools") },
+                { value: "site-extensions", label: t("tools.hubSiteExtensions") },
+                { value: "search", label: t("tools.hubSearch") },
+            ],
+        })), "segmented-control", "tools-hub-tabs");
         tabsHost.dataset.part = "tabs-row";
         const filterView = this.child(new InputView(this.filterProps()));
         this.filterView = filterView;
@@ -65,6 +74,7 @@ export class ToolsHubEditorView extends VanillaView<{ model: ToolsHubEditor }> {
         this.root.append(tabsHost, this.body, footer.root);
         footer.mount();
         this.tabs.mount();
+        nameSegments(this.tabs, "tools-hub-tab-");
         this.mountBody(this.model.state.get().tab);
         this.modelSubscription = this.model.state.subscribe<HubTab>((tab) => this.applyTab(tab), (state) => state.tab);
         this.own(() => { this.modelSubscription?.(); this.modelSubscription = undefined; });
@@ -98,29 +108,15 @@ export class ToolsHubEditorView extends VanillaView<{ model: ToolsHubEditor }> {
                     : t(searchTab === "boards" ? "tools.searchBoardsPlaceholder" : searchTab === "tools" ? "tools.searchToolsPlaceholder" : "tools.searchSiteExtensionsPlaceholder");
         return {
             name: "tools-hub-filter",
-            size: "sm",
+            size: "small",
             value: this.filters[tab],
             placeholder,
             onChange: this.onFilterChange,
         };
     }
 
-    private tabProps() {
-        return {
-            name: "tools-hub-tabs",
-            value: this.model.state.get().tab,
-            onChange: (value: string) => this.model.setTab(value as HubTab),
-            items: [
-                { value: "editors", name: "tools-hub-tab-editors", label: t("shell.editorCategoryEditorsTab") },
-                { value: "tools", name: "tools-hub-tab-tools", label: t("tools.hubTools") },
-                { value: "site-extensions", name: "tools-hub-tab-site-extensions", label: t("tools.hubSiteExtensions") },
-                { value: "search", name: "tools-hub-tab-search", label: t("tools.hubSearch") },
-            ],
-        };
-    }
-
     private applyTab(tab: HubTab): void {
-        this.tabs?.update({ ...this.tabProps(), value: tab });
+        this.tabs?.update({ value: tab });
         if (tab !== this.activeTab) this.mountBody(tab);
         else this.updateToolbar();
     }

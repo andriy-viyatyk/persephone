@@ -4,7 +4,6 @@ import { SubtreeSwap } from "../shared/subtree-swap";
 import { VanillaView } from "../shared/vanilla-view";
 import { progressState } from "./progressModel";
 import "./Progress.css";
-import "../Spinner/Spinner.css";
 import "../Text/Text.css";
 import { ButtonView } from "../Button/ButtonView";
 
@@ -99,7 +98,7 @@ class ProgressPillView extends VanillaView<OverlayProjection> {
     }
 
     protected onMount(): void {
-        this.spinner = this.child(new SpinnerView({ size: 18 }));
+        this.spinner = this.child(new SpinnerView({  }));
         this.message = document.createElement("span");
         this.root.append(this.spinner.root, this.message);
         this.spinner.mount();

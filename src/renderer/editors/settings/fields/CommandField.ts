@@ -2,7 +2,6 @@ import { InputView } from "../../../uikit/Input/InputView";
 import type { InputProps } from "../../../uikit/Input/InputView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import type { SettingsStore } from "./settings-store";
-import "../../../uikit/Input/Input.css";
 
 export interface CommandFieldProps {
     store: SettingsStore<string>;
@@ -21,7 +20,7 @@ export class CommandField extends VanillaView<CommandFieldProps> {
     private readGeneration = 0;
 
     public constructor(props: CommandFieldProps) {
-        const input = new InputView({ type: "text", size: "sm", value: "", onChange: () => {} });
+        const input = new InputView({ type: "text", size: "small", value: "", onChange: () => {} });
         super(props, input.root);
         this.input = this.child(input);
     }
@@ -41,7 +40,7 @@ export class CommandField extends VanillaView<CommandFieldProps> {
         return {
             name: this.props.name,
             type: "text",
-            size: "sm",
+            size: "small",
             width: this.props.width,
             "aria-label": this.props.ariaLabel,
             placeholder: this.props.placeholder,

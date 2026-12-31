@@ -1,6 +1,7 @@
 import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
 import { InputView } from "../../uikit/Input/InputView";
-import { TextareaView } from "../../uikit/Textarea/TextareaView";
+import { Textarea } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -12,7 +13,6 @@ import {
 } from "../../api/dialogs/CommitDialog";
 import { DialogButton, builtInDialogButtonLabel } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Textarea/Textarea.css";
 
 function commitButtons(model: CommitDialogModel): DialogFrameButton[] {
     const state = model.state.get();
@@ -40,7 +40,7 @@ export class CommitDialogView extends VanillaView<DialogViewProps> {
     private readonly branchInput: InputView;
     private readonly nameInput: InputView;
     private readonly emailInput: InputView;
-    private readonly messageInput: TextareaView;
+    private readonly messageInput: Textarea;
 
     public constructor(props: DialogViewProps) {
         const model = props.model as CommitDialogModel;
@@ -64,14 +64,13 @@ export class CommitDialogView extends VanillaView<DialogViewProps> {
             onChange: model.setEmail,
             placeholder: t("dialogs.commitEmailPlaceholder"),
         });
-        const messageInput = new TextareaView({
-            name: "commit-message",
+        const messageInput = nameElement(new Textarea({
             value: state.message ?? "",
             onChange: model.setMessage,
             placeholder: t("dialogs.commitMessagePlaceholder"),
-            minHeight: 120,
-            maxHeight: 300,
-        });
+            minRows: 5,
+            maxRows: 14,
+        }), "textarea", "commit-message");
         const bodyPanel = createPanelElement(
             { direction: "column", paddingX: "xxl", paddingTop: "xl", paddingBottom: "sm", gap: "md" },
             [
@@ -144,14 +143,7 @@ export class CommitDialogView extends VanillaView<DialogViewProps> {
             });
         });
         this.bind(this.model.state, (state) => state.message ?? "", (message) => {
-            this.messageInput.update({
-                name: "commit-message",
-                value: message,
-                onChange: this.model.setMessage,
-                placeholder: t("dialogs.commitMessagePlaceholder"),
-                minHeight: 120,
-                maxHeight: 300,
-            });
+            this.messageInput.update({ value: message });
             this.frame.setButtons(commitButtons(this.model));
         });
         this.bind(this.model.state, (state) => state.buttons, () => this.frame.setButtons(commitButtons(this.model)));

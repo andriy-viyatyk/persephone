@@ -66,7 +66,7 @@ class GitStatusView extends VanillaView<{ probe: GitProbeResult }> {
 
     protected onMount(): void {
         const { probe } = this.props;
-        this.dot = this.child(new DotView({ size: "sm", color: probe.installed ? "success" : "neutral" }));
+        this.dot = this.child(new DotView({ tone: probe.installed ? "success" : undefined }));
         const messages = this.statusMessages(probe);
         const messageColumn = panel({ direction: "column", align: "start", gap: "xs" });
         for (const message of messages) messageColumn.append(text(message, { size: "sm", color: "light" }));

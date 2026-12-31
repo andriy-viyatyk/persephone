@@ -5,8 +5,8 @@ import type { IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import type { InputProps } from "../../uikit/Input/InputView";
 import { InputView } from "../../uikit/Input/InputView";
-import type { ISegment, SegmentedControlProps } from "../../uikit/SegmentedControl/SegmentedControlView";
-import { SegmentedControlView } from "../../uikit/SegmentedControl/SegmentedControlView";
+import { SegmentedControl, type Segment } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import type { SelectableRowProps } from "../../uikit/SelectableRow/SelectableRowView";
 import { SelectableRowView } from "../../uikit/SelectableRow/SelectableRowView";
 import { DataGridView, type AddRowsEvent, type CellEditEvent, type Column, type DataGridInstance, type DataGridProps, type DeleteRowsEvent } from "../../uikit/DataGrid";
@@ -19,7 +19,6 @@ import { t } from "../../../shared/i18n/t";
 import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
 import { DEFAULT_PROFILE } from "../../api/board-vars/types";
 import type { EnvVarsEditor, EnvVarsEditorState } from "./EnvVarsEditor";
-import "../../uikit/SegmentedControl/SegmentedControl.css";
 
 type EnvVarsBodyProps = {
     model: EnvVarsEditor;
@@ -468,7 +467,7 @@ type ProfilePaneProps = {
 
 class ProfilePaneView extends VanillaView<ProfilePaneProps> {
     private readonly contentRegion = createContentsElement();
-    private segmentedControl: SegmentedControlView | undefined;
+    private segmentedControl: SegmentedControl | undefined;
     private input: InputView | undefined;
     private deleteButton: IconButtonView | undefined;
     private variablesGrid: VariablesGridView | undefined;
@@ -480,7 +479,11 @@ class ProfilePaneView extends VanillaView<ProfilePaneProps> {
 
     protected onMount(): void {
         const controls = createPanelElement({ direction: "row", align: "center", gap: "sm" });
-        const segmentedControl = this.child(new SegmentedControlView(this.segmentedProps()));
+        const segmentedControl = nameElement(this.child(new SegmentedControl({
+            items: this.profileSegments(),
+            value: this.props.profile,
+            onChange: (profile) => this.props.model.setSelectedProfile(profile),
+        })), "segmented-control", "env-vars-profile-tabs");
         const input = this.child(new InputView(this.inputProps()));
         const inputPanel = createPanelElement({ width: 140 }, [input.root]);
         controls.append(segmentedControl.root, inputPanel);
@@ -495,7 +498,7 @@ class ProfilePaneView extends VanillaView<ProfilePaneProps> {
     }
 
     protected onUpdate(_props: ProfilePaneProps): void {
-        this.segmentedControl?.update(this.segmentedProps());
+        this.segmentedControl?.update({ items: this.profileSegments(), value: this.props.profile });
         this.input?.update(this.inputProps());
         this.syncDeleteButton();
         this.syncContent();
@@ -508,14 +511,8 @@ class ProfilePaneView extends VanillaView<ProfilePaneProps> {
         this.variablesGrid = undefined;
     }
 
-    private segmentedProps(): SegmentedControlProps {
-        const items: ISegment[] = this.props.profiles.map((profile) => ({ value: profile, label: profile }));
-        return {
-            name: "env-vars-profile-tabs",
-            items,
-            value: this.props.profile,
-            onChange: this.props.model.setSelectedProfile,
-        };
+    private profileSegments(): Segment[] {
+        return this.props.profiles.map((profile) => ({ value: profile, label: profile }));
     }
 
     private inputProps(): InputProps {

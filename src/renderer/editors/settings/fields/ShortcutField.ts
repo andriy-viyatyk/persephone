@@ -3,7 +3,6 @@ import type { InputProps } from "../../../uikit/Input/InputView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { normalizeVoiceTypingShortcut, RIGHT_CTRL_SHORTCUT, SHIFT_RIGHT_CTRL_SHORTCUT, voiceTypingShortcutFromKeyboardEvent } from "../../../../shared/voice-typing-shortcut";
 import type { SettingsStore } from "./settings-store";
-import "../../../uikit/Input/Input.css";
 
 export interface ShortcutFieldProps {
     store: SettingsStore<string>;
@@ -32,7 +31,7 @@ export class ShortcutField extends VanillaView<ShortcutFieldProps> {
     private readGeneration = 0;
 
     public constructor(props: ShortcutFieldProps) {
-        const input = new InputView({ type: "text", size: "sm", value: props.resetValue, onChange: () => {} });
+        const input = new InputView({ type: "text", size: "small", value: props.resetValue, onChange: () => {} });
         super(props, input.root);
         this.input = this.child(input);
         this.value = props.resetValue;
@@ -49,7 +48,7 @@ export class ShortcutField extends VanillaView<ShortcutFieldProps> {
     private inputProps(): InputProps {
         return {
             type: "text",
-            size: "sm",
+            size: "small",
             width: this.props.width,
             value: this.value,
             readOnly: true,

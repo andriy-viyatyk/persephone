@@ -1,6 +1,5 @@
 import { DialogFrameView } from "../../uikit/Dialog/DialogFrameView";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { InputView } from "../../uikit/Input/InputView";
+import { InputView, type InputProps } from "../../uikit/Input/InputView";
 import { PathInputView } from "../../uikit/PathInput/PathInputView";
 import {
     applyPanelAttributes,
@@ -9,7 +8,8 @@ import {
 } from "../../uikit/Panel/panel-style";
 import { SelectView } from "../../uikit/Select/SelectView";
 import { TagsInputView } from "../../uikit/TagsInput/TagsInputView";
-import { TextareaView } from "../../uikit/Textarea/TextareaView";
+import { Textarea } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { KeyedList } from "../../uikit/shared/keyed-list";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
@@ -19,11 +19,9 @@ import { resolveRoutedSrc } from "./routed-src";
 import { t } from "../../../shared/i18n/t";
 import type { EditLinkDialogModel } from "./EditLinkDialog";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
-import "../../uikit/Input/Input.css";
 import "../../uikit/PathInput/PathInput.css";
 import "../../uikit/Select/Select.css";
 import "../../uikit/TagsInput/TagsInput.css";
-import "../../uikit/Textarea/Textarea.css";
 
 const LABEL_WIDTH = 80;
 
@@ -217,13 +215,12 @@ class DiscoveredImagesView extends VanillaView<DiscoveredImagesProps> {
 
 export class EditLinkDialogView extends VanillaView<DialogViewProps> {
     private readonly model: EditLinkDialogModel;
-    private titleView: TextareaView | undefined;
+    private titleView: Textarea | undefined;
     private hrefView: InputView | undefined;
     private categoryView: PathInputView | undefined;
     private targetView: SelectView<TargetOption> | undefined;
     private tagsView: TagsInputView | undefined;
     private imageView: InputView | undefined;
-    private clearImageButton: IconButtonView | undefined;
     private previewSwap: SubtreeSwap<string> | undefined;
     private discoveredImagesSwap: SubtreeSwap<"images"> | undefined;
     private discoveredImagesView: DiscoveredImagesView | undefined;
@@ -236,14 +233,12 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
 
     protected onMount(): void {
         const state = this.model.state.get();
-        const titleView = this.mountChild(new TextareaView({
-            name: "edit-link-title",
+        const titleView = nameElement(this.mountChild(new Textarea({
             singleLine: true,
             value: state.linkTitle,
             onChange: this.model.setTitle,
             placeholder: t("links.linkTitlePlaceholder"),
-            size: "sm",
-        }));
+        })), "textarea", "edit-link-title");
         const hrefView = this.mountChild(new InputView({
             name: "edit-link-href",
             value: state.href,
@@ -274,14 +269,7 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
             maxDepth: 1,
             placeholder: t("links.addTagPlaceholder"),
         }));
-        const clearImageButton = state.imgSrc ? this.createClearImageButton() : undefined;
-        const imageView = this.mountChild(new InputView({
-            name: "edit-link-img-src",
-            value: state.imgSrc,
-            onChange: this.model.setImgSrc,
-            placeholder: t("links.optionalImageUrlPlaceholder"),
-            endSlot: clearImageButton?.root,
-        }));
+        const imageView = this.mountChild(new InputView(this.imageProps(state)));
 
         this.titleView = titleView;
         this.hrefView = hrefView;
@@ -289,7 +277,6 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
         this.targetView = targetView;
         this.tagsView = tagsView;
         this.imageView = imageView;
-        this.clearImageButton = clearImageButton;
 
         const bodyPanel = createPanelElement(
             { direction: "column", gap: "sm", paddingX: "xl", paddingY: "md" },
@@ -337,30 +324,13 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
         return owned;
     }
 
-    private createClearImageButton(): IconButtonView {
-        return this.mountChild(new IconButtonView({
-            name: "edit-link-img-clear",
-            size: "small",
-            icon: "close",
-            title: t("links.clearImageUrl"),
-            onClick: () => this.model.setImgSrc(""),
-        }));
-    }
-
     private selectedTarget(value: string): TargetOption {
         const options = getTargetEditorOptions();
         return options.find((option) => option.value === value) ?? options[0];
     }
 
     private syncState(state: EditLinkDialogState): void {
-        this.titleView.update({
-            name: "edit-link-title",
-            singleLine: true,
-            value: state.linkTitle,
-            onChange: this.model.setTitle,
-            placeholder: t("links.linkTitlePlaceholder"),
-            size: "sm",
-        });
+        this.titleView.update({ value: state.linkTitle });
         this.hrefView.update({
             name: "edit-link-href",
             value: state.href,
@@ -392,33 +362,19 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
             placeholder: t("links.addTagPlaceholder"),
         });
 
-        const hadClearButton = this.clearImageButton;
-        if (!state.imgSrc && hadClearButton) {
-            this.imageView.update(this.imageProps(state, undefined));
-            this.clearImageButton = undefined;
-            this.releaseChild(hadClearButton);
-        } else if (state.imgSrc && !hadClearButton) {
-            this.clearImageButton = this.createClearImageButton();
-        }
-        if (state.imgSrc || !hadClearButton) {
-            this.imageView.update(this.imageProps(state, this.clearImageButton?.root));
-        }
+        this.imageView.update(this.imageProps(state));
 
         const previewSrc = resolveRoutedSrc(state.imgSrc, state.imageProxy);
         this.syncPreview(previewSrc);
         this.syncDiscoveredImages(state);
     }
 
-    private imageProps(
-        state: EditLinkDialogState,
-        endSlot: Node | undefined,
-    ): Parameters<InputView["update"]>[0] {
+    private imageProps(state: EditLinkDialogState): InputProps {
         return {
             name: "edit-link-img-src",
             value: state.imgSrc,
             onChange: this.model.setImgSrc,
             placeholder: t("links.optionalImageUrlPlaceholder"),
-            endSlot,
         };
     }
 

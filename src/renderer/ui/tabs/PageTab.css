@@ -54,17 +54,6 @@
         flex-shrink: 0;
     }
 
-    [data-type="page-tab"] [data-part="sessions-button"] > [data-type="dot"] {
-        position: absolute;
-        top: 1px;
-        right: 1px;
-        pointer-events: none;
-    }
-
-    [data-type="page-tab"] [data-part="sessions-button"] > [data-type="dot"][hidden] {
-        display: none;
-    }
-
     [data-type="page-tab"] [data-part="sound-button"][data-tone] {
         visibility: visible;
     }

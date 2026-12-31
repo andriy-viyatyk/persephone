@@ -17,7 +17,7 @@ export interface AsyncEditorViewProps {
 
 export class AsyncEditorView extends VanillaView<AsyncEditorViewProps> {
     private readonly editorHost = document.createElement("div");
-    private readonly spinner = new SpinnerView({ name: "async-editor", size: 16 });
+    private readonly spinner = new SpinnerView({ name: "async-editor" });
     private readonly loadingPanel = createPanelElement(
         { name: "async-editor-loading", flex: 1, align: "center", justify: "center" },
         [this.spinner.root],

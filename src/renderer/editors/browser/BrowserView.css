@@ -71,8 +71,9 @@
 
 @layer editor {
     [data-type="browser-zoom-controls"] { display: flex; align-items: stretch; gap: var(--gap-md, 8px); padding: var(--space-lg, 12px) var(--space-sm, 4px); }
-    /* Presets are placed at their slider values (top set in PageZoomPopover.ts), centred on that point. */
-    [data-type="browser-zoom-controls"] [data-part="presets"] { position: relative; width: 56px; }
+    /* High enough that the presets 75% and 50% don't overlap. */
+    [data-type="browser-zoom-controls"] > .pk-slider { height: 206px; }
+    [data-type="browser-zoom-controls"] > [data-part="presets"] { width: 56px; }
     /* Right-aligned: the labels are numbers, so their digits line up. */
-    [data-type="browser-zoom-controls"] [data-part="presets"] > * { position: absolute; right: 0; transform: translateY(-50%); }
+    [data-type="browser-zoom-controls"] > [data-part="presets"] > * { left: auto; right: 0; }
 }

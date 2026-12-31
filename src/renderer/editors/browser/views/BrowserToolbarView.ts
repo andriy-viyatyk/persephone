@@ -164,13 +164,13 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         this.startSlot.replaceChildren(); this.torIndicator.replaceChildren();
         if (state.isTor) {
             if (state.torStatus === "connecting") {
-                if (!this.spinner) { this.spinner = this.child(new SpinnerView({ size: 14 })); this.spinner.mount(); }
+                if (!this.spinner) { this.spinner = this.child(new SpinnerView({  })); this.spinner.mount(); }
                 this.torIndicator.append(this.spinner.root);
             } else {
                 if (this.spinner) { this.releaseChild(this.spinner); this.spinner = undefined; }
                 this.torIndicator.append(TorIcon.createElement());
-                if (!this.dot) { this.dot = this.child(new DotView({ size: 6, color: "warning" })); this.dot.mount(); }
-                this.dot.update({ size: 6, color: state.torStatus === "connected" ? "success" : state.torStatus === "error" ? "error" : "warning" });
+                if (!this.dot) { this.dot = this.child(new DotView({ tone: "warning" })); this.dot.mount(); }
+                this.dot.update({ tone: state.torStatus === "connected" ? "success" : state.torStatus === "error" ? "danger" : "warning" });
                 const dotHost = document.createElement("span"); dotHost.dataset.torStatusDot = ""; dotHost.append(this.dot.root);
                 this.torIndicator.append(dotHost);
             }
@@ -194,7 +194,7 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
     }
 
     /** The field shows the formatted rendering while unfocused, unless the user has typed something else. */
-    private urlInputProps(urlInput: string, userHasTyped: boolean) { return { name: "url-input", size: "sm" as const, value: urlInput, display: !userHasTyped && BrowserUrlDisplayView.supports(urlInput) ? this.urlDisplay.root : undefined, onChange: this.model.urlBar.handleUrlChange, onKeyDown: this.model.urlBar.handleUrlKeyDown, onFocus: this.model.urlBar.handleUrlFocus, onBlur: this.model.urlBar.handleUrlBlur, onContextMenu: (event: Event) => this.model.urlBar.handleUrlContextMenu(event as MouseEvent), placeholder: t("browser.urlPlaceholder"), autoComplete: "off", startSlot: this.startSlot, endSlot: this.endSlot }; }
+    private urlInputProps(urlInput: string, userHasTyped: boolean) { return { name: "url-input", size: "small" as const, clearable: false, value: urlInput, display: !userHasTyped && BrowserUrlDisplayView.supports(urlInput) ? this.urlDisplay.root : undefined, onChange: this.model.urlBar.handleUrlChange, onKeyDown: this.model.urlBar.handleUrlKeyDown, onFocus: this.model.urlBar.handleUrlFocus, onBlur: this.model.urlBar.handleUrlBlur, onContextMenu: (event: Event) => this.model.urlBar.handleUrlContextMenu(event as MouseEvent), placeholder: t("browser.urlPlaceholder"), autoComplete: "off", startSlot: this.startSlot, endSlot: this.endSlot }; }
 
     private readonly toggleSitePermissions = (): void => {
         if (this.model.sitePermissions.state.get().open) this.model.sitePermissions.close();

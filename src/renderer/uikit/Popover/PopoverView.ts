@@ -327,7 +327,7 @@ class PopoverFloatingView extends VanillaView<PopoverViewProps> {
     private readonly onDocumentPointerDown = (event: PointerEvent): void => {
         if (!this.model.internalRef || this.model.internalRef.contains(event.target as Node)) return;
         const target = event.target instanceof Element ? event.target : null;
-        if (target?.closest('[data-type="tooltip"]')) return;
+        if (target?.closest('[data-type="tooltip"], [data-no-layer]')) return; // the kit's x lies above its input
         const ignoreSelector = this.props.outsideClickIgnoreSelector;
         if (ignoreSelector && target?.closest(ignoreSelector)) return;
         if (target && this.anchorElement()?.contains(target)) return; // its button is not outside

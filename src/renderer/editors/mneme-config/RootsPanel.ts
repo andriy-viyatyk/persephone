@@ -17,9 +17,6 @@ import { isReindexActive, mnemeRootState, mnemeRootStateText } from "../../api/m
 import { t, untranslated } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Input/Input.css";
-import "../../uikit/Tag/Tag.css";
-import "../../uikit/ProgressBar/ProgressBar.css";
 import "../../uikit/Divider/Divider.css";
 
 export interface RootsPanelProps {
@@ -159,7 +156,7 @@ class RootRowView extends VanillaView<RootRowProps> {
 
         const actions = createPanelElement({ direction: "row", align: "center", gap: "sm" });
         this.indexInfo = text("");
-        const activeDot = this.activeDot = this.child(new DotView({ size: "xs", color: "success" }));
+        const activeDot = this.activeDot = this.child(new DotView({ tone: "success" }));
         const activeText = this.activeText = text(t("mneme.active"), "success", "xs");
         const fill = createPanelElement({ flex: true });
         this.filtersButton = this.child(new ButtonView({ name: this.filterName(), size: "small", children: t("mneme.filters"), onClick: this.toggleFilters }));
@@ -327,8 +324,8 @@ export class FiltersEditorView extends VanillaView<FiltersEditorProps> {
         if (!includeInput || !ignoreInput || !resetButton || !applyButton) return;
         const cfg = props.config; const inc = this.include ?? cfg.include; const ign = this.ignore ?? cfg.ignore;
         this.includeList?.update(inc); this.ignoreList?.update(ign);
-        includeInput.update({ name: `mneme-include-add-${props.root}`, size: "sm", placeholder: t("mneme.includeGlobPlaceholder", { pattern: "**/*.md" }), value: this.includeDraft, onChange: (v) => { this.includeDraft = v; this.includeInput?.update(this.includeInputProps("include")); }, onKeyDown: this.keyHandler("include"), width: 260 });
-        ignoreInput.update({ name: `mneme-ignore-add-${props.root}`, size: "sm", placeholder: t("mneme.ignoreGlobPlaceholder", { pattern: "drafts/**" }), value: this.ignoreDraft, onChange: (v) => { this.ignoreDraft = v; this.ignoreInput?.update(this.includeInputProps("ignore")); }, onKeyDown: this.keyHandler("ignore"), width: 260 });
+        includeInput.update({ name: `mneme-include-add-${props.root}`, size: "small", placeholder: t("mneme.includeGlobPlaceholder", { pattern: "**/*.md" }), value: this.includeDraft, onChange: (v) => { this.includeDraft = v; this.includeInput?.update(this.includeInputProps("include")); }, onKeyDown: this.keyHandler("include"), width: 260 });
+        ignoreInput.update({ name: `mneme-ignore-add-${props.root}`, size: "small", placeholder: t("mneme.ignoreGlobPlaceholder", { pattern: "drafts/**" }), value: this.ignoreDraft, onChange: (v) => { this.ignoreDraft = v; this.ignoreInput?.update(this.includeInputProps("ignore")); }, onKeyDown: this.keyHandler("ignore"), width: 260 });
         const dirty = JSON.stringify(inc) !== JSON.stringify(cfg.include) || JSON.stringify(ign) !== JSON.stringify(cfg.ignore);
         resetButton.update({ name: `mneme-filters-reset-${props.root}`, size: "small", variant: "quiet", children: t("mneme.reset"), disabled: !dirty, onClick: this.reset });
         applyButton.update({ name: `mneme-filters-apply-${props.root}`, size: "small", variant: "primary", children: t("mneme.applyReindex"), disabled: !dirty, onClick: this.apply });
@@ -358,13 +355,13 @@ export class FiltersEditorView extends VanillaView<FiltersEditorProps> {
         const list = new KeyedList<string, string, HTMLSpanElement>(host, { keyOf: (glob) => glob, create: (glob) => this.createTag(glob, kind), update: (element, glob) => this.updateTag(element, glob, kind), remove: (element) => this.removeTag(element) });
         return list;
     }
-    private createTag(glob: string, kind: "include" | "ignore"): HTMLSpanElement { const view = new TagView({ label: glob, size: "sm", onRemove: () => this.removeGlob(kind, glob) }); claimViewOwnership(view); view.mount(); this.tagViews.set(view.root, view); return view.root; }
-    private updateTag(element: HTMLSpanElement, glob: string, kind: "include" | "ignore"): void { this.tagViews.get(element)?.update({ label: glob, size: "sm", onRemove: () => this.removeGlob(kind, glob) }); }
+    private createTag(glob: string, kind: "include" | "ignore"): HTMLSpanElement { const view = new TagView({ label: glob, onRemove: () => this.removeGlob(kind, glob) }); claimViewOwnership(view); view.mount(); this.tagViews.set(view.root, view); return view.root; }
+    private updateTag(element: HTMLSpanElement, glob: string, kind: "include" | "ignore"): void { this.tagViews.get(element)?.update({ label: glob, onRemove: () => this.removeGlob(kind, glob) }); }
     private removeTag(element: HTMLSpanElement): void { this.tagViews.get(element)?.dispose(); this.tagViews.delete(element); }
     private addGlob(kind: "include" | "ignore"): void { const draft = (kind === "include" ? this.includeDraft : this.ignoreDraft).trim(); if (!draft) return; const current = kind === "include" ? this.include ?? this.props.config?.include ?? [] : this.ignore ?? this.props.config?.ignore ?? []; if (kind === "include") { this.include = [...current, draft]; this.includeDraft = ""; } else { this.ignore = [...current, draft]; this.ignoreDraft = ""; } this.sync(this.props); }
     private removeGlob(kind: "include" | "ignore", glob: string): void { const current = kind === "include" ? this.include ?? this.props.config?.include ?? [] : this.ignore ?? this.props.config?.ignore ?? []; if (kind === "include") this.include = current.filter((value) => value !== glob); else this.ignore = current.filter((value) => value !== glob); this.sync(this.props); }
     private readonly reset = (): void => { this.include = null; this.ignore = null; this.includeDraft = ""; this.ignoreDraft = ""; this.sync(this.props); };
     private readonly apply = async (): Promise<void> => { const cfg = this.props.config; if (!cfg) return; const include = this.include ?? cfg.include; const ignore = this.ignore ?? cfg.ignore; await this.props.model.setRootConfig(this.props.root, include, ignore); if (!this.live) return; this.include = null; this.ignore = null; this.sync(this.props); };
     private keyHandler(kind: "include" | "ignore") { return (event: KeyboardEvent): void => { if (event.key === "Enter") this.addGlob(kind); }; }
-    private includeInputProps(kind: "include" | "ignore") { return { name: `mneme-${kind}-add-${this.props.root}`, size: "sm" as const, placeholder: kind === "include" ? t("mneme.includeGlobPlaceholder", { pattern: "**/*.md" }) : t("mneme.ignoreGlobPlaceholder", { pattern: "drafts/**" }), value: kind === "include" ? this.includeDraft : this.ignoreDraft, onChange: (v: string) => { if (kind === "include") this.includeDraft = v; else this.ignoreDraft = v; }, onKeyDown: this.keyHandler(kind), width: 260 }; }
+    private includeInputProps(kind: "include" | "ignore") { return { name: `mneme-${kind}-add-${this.props.root}`, size: "small" as const, placeholder: kind === "include" ? t("mneme.includeGlobPlaceholder", { pattern: "**/*.md" }) : t("mneme.ignoreGlobPlaceholder", { pattern: "drafts/**" }), value: kind === "include" ? this.includeDraft : this.ignoreDraft, onChange: (v: string) => { if (kind === "include") this.includeDraft = v; else this.ignoreDraft = v; }, onKeyDown: this.keyHandler(kind), width: 260 }; }
 }

@@ -17,8 +17,6 @@ import { translatedFeatureUnavailableReason } from "../../../../shared/platform-
 import { NumberField } from "../fields/NumberField";
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
-import "../../../uikit/Checkbox/Checkbox.css";
-import "../../../uikit/Input/Input.css";
 import "../../../uikit/Select/Select.css";
 
 type MicrophoneProfileView = CheckboxView | InputView;
@@ -177,7 +175,7 @@ export class MicrophoneAudioSectionView extends VanillaView<Record<string, never
         ] as const) {
             let draft = String(current[key]);
             const props = (): InputProps => ({
-                size: "sm", width: 64, type: "text", value: draft, disabled: !current.enabled,
+                size: "small", width: 64, type: "text", value: draft, disabled: !current.enabled,
                 onChange: (value) => { draft = value; input.update(props()); },
                 onBlur: () => {
                     const value = Number(draft);

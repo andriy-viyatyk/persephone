@@ -1,13 +1,10 @@
 import { t, untranslated } from "../../../../shared/i18n/t";
 import { TComponentState } from "../../../core/state/state";
 import { CheckboxView } from "../../../uikit/Checkbox/CheckboxView";
-import "../../../uikit/Checkbox/Checkbox.css";
 import { InputView } from "../../../uikit/Input/InputView";
 import { PopoverView } from "../../../uikit/Popover/PopoverView";
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { RadioGroupView } from "../../../uikit/RadioGroup/RadioGroupView";
-import "../../../uikit/RadioGroup/RadioGroup.css";
-import type { IRadio } from "../../../uikit/RadioGroup/RadioGroup";
+import { RadioGroupView, type RadioItem } from "../../../uikit/RadioGroup/RadioGroupView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { createTextElement } from "../../../uikit/Text/text-style";
 import { closePopper, showPopper, visiblePoppers } from "../../../api/dialogs/dialogs-state";
@@ -52,10 +49,10 @@ class CsvOptionsModel extends TPopperModel<null, void> {
 const defaultOffset = [0, 2] as [number, number];
 const showCsvOptionsId = Symbol("ShowCsvOptions");
 
-const delimiterItems: IRadio[] = [
+const delimiterItems: RadioItem[] = [
     { value: ",", label: "," },
     { value: ";", label: ";" },
-                { value: "\t", label: untranslated("\\t") },
+    { value: "\t", label: untranslated("\\t") },
 ];
 
 class CsvOptionsContentView extends VanillaView<undefined> {
@@ -88,7 +85,7 @@ class CsvOptionsContentView extends VanillaView<undefined> {
         }));
         const inputView = this.child(new InputView({
             name: "csv-options-other",
-            size: "sm",
+            size: "small",
             value: this.model.other,
             onChange: this.handleOtherChange,
             width: 40,
@@ -150,7 +147,7 @@ class CsvOptionsContentView extends VanillaView<undefined> {
         });
         this.inputView.update({
             name: "csv-options-other",
-            size: "sm",
+            size: "small",
             value: this.model.other,
             onChange: this.handleOtherChange,
             width: 40,
@@ -161,7 +158,7 @@ class CsvOptionsContentView extends VanillaView<undefined> {
         this.model.setOtherProxy(value);
         this.inputView.update({
             name: "csv-options-other",
-            size: "sm",
+            size: "small",
             value: this.model.other,
             onChange: this.handleOtherChange,
             width: 40,

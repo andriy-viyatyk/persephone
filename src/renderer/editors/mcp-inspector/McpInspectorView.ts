@@ -3,12 +3,12 @@ import { t, untranslated } from "../../../shared/i18n/t";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { DividerView } from "../../uikit/Divider/DividerView";
-import { DotView } from "../../uikit/Dot/DotView";
+import { DotView, type DotTone } from "../../uikit/Dot/DotView";
 import { InputView } from "../../uikit/Input/InputView";
 import { SelectView } from "../../uikit/Select/SelectView";
 import type { IListBoxItem } from "../../uikit/ListBox/types";
-import { SegmentedControlView } from "../../uikit/SegmentedControl/SegmentedControlView";
-import type { ISegment } from "../../uikit/SegmentedControl/SegmentedControlView";
+import { SegmentedControl, type Segment } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { EditorToolbarView } from "../base/EditorToolbarView";
@@ -42,11 +42,11 @@ const PANEL_LABELS = {
 type ConnectedPanelView = ToolsPanelView | ResourcesPanelView | PromptsPanelView | HistoryPanelView | ServerInfoPanelView;
 type ActiveBodyView = ConnectedPanelView | DisconnectedBodyView;
 
-function dotColorFor(status: string): "success" | "warning" | "error" | "neutral" {
+function dotToneFor(status: string): DotTone | undefined {
     if (status === "connected") return "success";
     if (status === "connecting") return "warning";
-    if (status === "error") return "error";
-    return "neutral";
+    if (status === "error") return "danger";
+    return undefined;
 }
 
 export class McpInspectorEditorView extends VanillaView<{ model: McpInspectorEditorModel }> {
@@ -360,17 +360,17 @@ class TransportInputsView extends VanillaView<{ model: McpInspectorEditorModel; 
     private urlProps(disabled: boolean) {
         return { name: "mcp-url", placeholder: untranslated("http://127.0.0.1:7865/mcp"), value: this.props.state.url,
             onChange: (value: string) => this.props.model.state.update((state) => { state.url = value; }),
-            onKeyDown: this.onKeyDown, disabled, size: "sm" as const };
+            onKeyDown: this.onKeyDown, disabled, size: "small" as const };
     }
     private commandProps(disabled: boolean) {
         return { name: "mcp-command", placeholder: t("tools.mcpCommandPlaceholder"), value: this.props.state.command,
             onChange: (value: string) => this.props.model.state.update((state) => { state.command = value; }),
-            onKeyDown: this.onKeyDown, disabled, size: "sm" as const, width: 160 };
+            onKeyDown: this.onKeyDown, disabled, size: "small" as const, width: 160 };
     }
     private argsProps(disabled: boolean) {
         return { name: "mcp-args", placeholder: t("tools.mcpArgsPlaceholder"), value: this.props.state.args,
             onChange: (value: string) => this.props.model.state.update((state) => { state.args = value; }),
-            onKeyDown: this.onKeyDown, disabled, size: "sm" as const };
+            onKeyDown: this.onKeyDown, disabled, size: "small" as const };
     }
     private readonly onKeyDown = (event: KeyboardEvent): void => {
         const state = this.props.model.state.get();
@@ -417,19 +417,19 @@ class ServerBarView extends VanillaView<{ model: McpInspectorEditorModel; state:
     private dot: DotView | undefined;
     private title: HTMLSpanElement | undefined;
     private version: HTMLSpanElement | undefined;
-    private segments: SegmentedControlView | undefined;
+    private segments: SegmentedControl<McpPanelId> | undefined;
 
     constructor(props: { model: McpInspectorEditorModel; state: McpInspectorEditorState }) {
         super(props, createPanelElement({ direction: "row", align: "center", gap: "md", paddingX: "lg", paddingY: "xs", borderBottom: true }));
     }
 
     protected onMount(): void {
-        this.dot = this.child(new DotView({ size: "xs", color: dotColorFor(this.props.state.connectionStatus) }));
+        this.dot = this.child(new DotView({ tone: dotToneFor(this.props.state.connectionStatus) }));
         this.title = createTextElement("", { size: "sm", color: "default", bold: true });
-        this.segments = this.child(new SegmentedControlView({
-            name: "mcp-panel-switch", items: this.panelSegments(this.props.model), value: this.props.state.activePanel,
-            onChange: (value) => this.props.model.setActivePanel(value as McpPanelId), size: "sm",
-        }));
+        this.segments = nameElement(this.child(new SegmentedControl<McpPanelId>({
+            items: this.panelSegments(this.props.model), value: this.props.state.activePanel,
+            onChange: (value) => this.props.model.setActivePanel(value), size: "small",
+        })), "segmented-control", "mcp-panel-switch");
         this.root.append(this.dot.root, this.title, this.segments.root);
         this.dot.mount();
         this.segments.mount();
@@ -442,20 +442,17 @@ class ServerBarView extends VanillaView<{ model: McpInspectorEditorModel; state:
 
     private apply(props: { model: McpInspectorEditorModel; state: McpInspectorEditorState }): void {
         const state = props.state;
-        this.dot?.update({ size: "xs", color: dotColorFor(state.connectionStatus) });
+        this.dot?.update({ tone: dotToneFor(state.connectionStatus) });
         if (this.title) this.title.textContent = state.serverTitle || state.serverName;
         if (state.serverVersion) {
             this.version ??= createTextElement("", { size: "sm", color: "light" });
             this.version.textContent = untranslated(`v${state.serverVersion}`);
             if (!this.version.parentNode && this.segments) this.root.insertBefore(this.version, this.segments.root);
         } else this.version?.remove();
-        this.segments?.update({
-            name: "mcp-panel-switch", items: this.panelSegments(props.model), value: state.activePanel,
-            onChange: (value) => props.model.setActivePanel(value as McpPanelId), size: "sm",
-        });
+        this.segments?.update({ items: this.panelSegments(props.model), value: state.activePanel });
     }
 
-    private panelSegments(model: McpInspectorEditorModel): ISegment[] {
+    private panelSegments(model: McpInspectorEditorModel): Segment<McpPanelId>[] {
         return model.availablePanels.map((id) => ({ value: id, label: t(PANEL_LABELS[id]) }));
     }
 }
