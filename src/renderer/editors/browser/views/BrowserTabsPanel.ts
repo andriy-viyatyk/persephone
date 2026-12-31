@@ -140,11 +140,28 @@ export class BrowserTabsPanelView extends VanillaView<{ model: BrowserEditor; ta
     protected onDispose(): void { if (this.closeTimer) clearTimeout(this.closeTimer); this.disposePreview(); this.list?.dispose(); this.list = undefined; this.rows.clear(); }
     private sync(props: { model: BrowserEditor; tabs: BrowserTabData[]; activeTabId: string; width: number }): void { this.compact = props.width < COMPACT_THRESHOLD; this.showClose = !this.compact && props.width >= CLOSE_BUTTON_THRESHOLD; if (this.compact) this.addRow.setAttribute("data-compact", ""); else this.addRow.removeAttribute("data-compact"); this.groupColors = new Map(); props.tabs.forEach((tab) => { if (!this.groupColors.has(tab.groupId)) this.groupColors.set(tab.groupId, this.groupColors.size); }); this.list?.update(props.tabs); const hovered = this.hoveredTabId ? props.model.findTab(this.hoveredTabId) : undefined; if (!this.compact || !hovered) this.disposePreview(); else this.extension?.update(this.extensionProps(hovered, props.activeTabId)); }
     private rowProps(tab: BrowserTabData): TabItemProps { return { tab, model: this.props.model, isActive: tab.id === this.props.activeTabId, compact: this.compact, showClose: this.showClose, isHovered: tab.id === this.hoveredTabId, groupColorIndex: this.groupColors.get(tab.groupId) ?? 0, onHover: this.compact ? this.showPreview : undefined, onLeave: this.compact ? this.scheduleClose : undefined, onContextMenu: this.onContextMenu }; }
-    private readonly showPreview = (anchor: HTMLElement, tabId: string): void => { this.cancelClose(); this.hoveredTabId = tabId; const tab = this.props.model.findTab(tabId); if (!tab) return; if (!this.preview) { this.preview = this.child(new PopoverView(this.previewProps(anchor, tab))); this.root.append(this.preview.root); this.preview.mount(); } else { this.preview.update(this.previewProps(anchor, tab)); this.extension?.update(this.extensionProps(tab, this.props.activeTabId)); } };
+    private readonly showPreview = (anchor: HTMLElement, tabId: string): void => {
+        this.cancelClose();
+        const tab = this.props.model.findTab(tabId);
+        if (!tab || (tabId === this.hoveredTabId && this.preview?.isOpen)) return;
+        this.hoveredTabId = tabId;
+        this.preview ??= this.child(new PopoverView({
+            name: "tab-preview",
+            placement: "right-start",
+            gap: -1, // it goes on from the tab
+            scroll: false,
+            takesFocus: false,
+            onClose: () => { this.extension = undefined; },
+            view: (host) => {
+                const hovered = this.hoveredTabId === undefined ? undefined : this.props.model.findTab(this.hoveredTabId);
+                return this.extension = new TabExtensionView(this.extensionProps(hovered ?? tab, this.props.activeTabId), host);
+            },
+        }));
+        this.preview.open(anchor);
+    };
     private readonly cancelClose = (): void => { if (this.closeTimer) clearTimeout(this.closeTimer); this.closeTimer = undefined; };
     private readonly scheduleClose = (): void => { if (this.closeTimer) clearTimeout(this.closeTimer); this.closeTimer = setTimeout(() => { this.hoveredTabId = undefined; this.disposePreview(); }, 100); };
     private disposePreview(): void { if (this.closeTimer) clearTimeout(this.closeTimer); this.closeTimer = undefined; if (this.preview) { this.releaseChild(this.preview); this.preview = undefined; } this.extension = undefined; this.hoveredTabId = undefined; }
-    private previewProps(anchor: HTMLElement, tab: BrowserTabData) { return { name: "tab-preview", open: true, elementRef: anchor, placement: "right-start" as const, offset: [0, -1] as [number, number], scroll: false, contentView: (host: HTMLElement) => { const view = new TabExtensionView(this.extensionProps(tab, this.props.activeTabId), host); this.extension = view; return view; } }; }
     private extensionProps(tab: BrowserTabData, activeTabId: string): TabExtensionProps { return { tab, active: tab.id === activeTabId, model: this.props.model, onClose: () => { this.props.model.tabs.closeTab(tab.id); this.disposePreview(); }, onMouseEnter: this.cancelClose, onMouseLeave: this.scheduleClose }; }
     private readonly onContextMenu = (event: MouseEvent, tabId: string): void => { const context = ContextMenuEvent.fromNativeEvent(event, "browser-tab"); const index = this.props.tabs.findIndex((tab) => tab.id === tabId); context.items.push({ id: "close-tab", label: t("shell.closeTab"), onClick: () => this.props.model.tabs.closeTab(tabId), disabled: this.props.tabs.length <= 1 }, { id: "close-other-tabs", label: t("shell.closeOtherTabs"), onClick: () => this.props.model.tabs.closeOtherTabs(tabId), disabled: this.props.tabs.length <= 1 }, { id: "close-tabs-below", label: t("browser.browserTabCloseBelow"), onClick: () => this.props.model.tabs.closeTabsBelow(tabId), disabled: index >= this.props.tabs.length - 1 }); };
 }

@@ -1,5 +1,5 @@
 import { BrowserGuestMessageChannel, type GuestMessage } from "../../../ipc/browser-guest-messages";
-import { dismissOverlays } from "../../uikit/shared/overlayLayer";
+import { reportFramePress } from "../../uikit/shared/frame-press";
 import type { BrowserEditor } from "./BrowserEditor";
 import { BrowserNotificationFocus } from "./browser-notification-focus";
 
@@ -24,7 +24,7 @@ export class BrowserGuestMessageRouter {
             }
             case BrowserGuestMessageChannel.pointerDown: {
                 const webview = model.webview.get(tabId);
-                if (webview) dismissOverlays(webview);
+                if (webview) reportFramePress(webview);
                 return;
             }
             case BrowserGuestMessageChannel.showFindBar:

@@ -1,5 +1,5 @@
 import { alertsBarModel } from "../../uikit/Notification/AlertsBar";
-import type { AlertData } from "../../uikit/Notification/AlertItem";
+import type { AlertData } from "../../uikit/Notification/AlertsBar";
 import { logAlertRaised } from "./event-log";
 
 /**

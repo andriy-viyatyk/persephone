@@ -6,7 +6,7 @@ import { app } from "../../api/app";
 import { createLinkData } from "../../../shared/link-data";
 import { FileListView } from "../../components/file-list/FileListView";
 import type { FileListItem, FileListProps } from "../../components/file-list/FileList";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import { api } from "../../../ipc/renderer/api";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { createIconElement } from "../../uikit/shared/slots";

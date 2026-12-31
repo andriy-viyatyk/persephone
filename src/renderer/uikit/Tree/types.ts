@@ -7,7 +7,7 @@ import {
 } from "../../core/traits/traits";
 import type { TraitDragPayload } from "../../core/traits/dnd";
 import type { TraitTypeId } from "../../core/traits/TraitRegistry";
-import type { MenuItem } from "../Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import type { SlotContent } from "../shared/fill-slot";
 import type { IconRef, SlotText } from "../shared/slots";
 

@@ -1,6 +1,5 @@
 import { applyRestProps, clearRestListeners, createRestPropsState, splitProps, type CompleteKeys, NativeButtonHTMLAttributes, RestPropsState } from "../shared/dom-props";
 
-import { attachTooltip, type TooltipAttachment } from "../Tooltip/attach-tooltip";
 import { createIconElement, createIconPlaceholderElement, isIconName } from "../shared/slots";
 import { fillSlot } from "../shared/fill-slot";
 import { VanillaView } from "../shared/vanilla-view";
@@ -48,7 +47,8 @@ export class IconButtonView extends VanillaView<IconButtonViewProps> {
      */
     private appliedIconName: string | undefined;
     private appliedIconNode: Node | undefined;
-    private tooltip: TooltipAttachment | undefined;
+    /** While the mouse is on the button, the kit has the title. */
+    private title = "";
 
     public constructor(props: IconButtonViewProps) {
         super(props, document.createElement("button"));
@@ -62,8 +62,6 @@ export class IconButtonView extends VanillaView<IconButtonViewProps> {
         this.root.append(this.iconHost);
         this.updateIcon(this.props.icon);
         this.listen(this.root, "click", this.handleClick);
-        this.tooltip = attachTooltip(this.root, { content: this.props.title ?? null });
-        this.own(() => this.tooltip?.dispose());
         this.own(() => this.clearIcon());
         this.own(() => clearRestListeners(this.root, this.restPropsState));
     }
@@ -71,7 +69,6 @@ export class IconButtonView extends VanillaView<IconButtonViewProps> {
     protected onUpdate(props: IconButtonViewProps): void {
         this.applyProps(props);
         this.updateIcon(props.icon);
-        this.tooltip?.update({ content: props.title ?? null });
     }
 
     private applyProps(props: IconButtonViewProps): void {
@@ -87,6 +84,7 @@ export class IconButtonView extends VanillaView<IconButtonViewProps> {
         // `hidden` is applied here, not left to the construction-time rest props: a caller that
         // toggles visibility does so on `update()`, and the rest-prop path runs only once.
         button.hidden = Boolean(hidden);
+        if ((props.title ?? "") !== this.title) button.title = this.title = props.title ?? "";
         const { dataset } = button;
         dataset.type = "icon-button";
         setData(dataset, "name", name);

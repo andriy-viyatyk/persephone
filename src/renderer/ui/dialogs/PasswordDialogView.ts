@@ -49,7 +49,7 @@ export class PasswordDialogView extends VanillaView<DialogViewProps> {
             : undefined;
         if (errorElement) bodyChildren.push(errorElement);
         const bodyPanel = createPanelElement(
-            { direction: "column", paddingX: "xxl", paddingY: "xl", gap: "md" },
+            { direction: "column", gap: "md" },
             bodyChildren,
         );
         const frame = new DialogFrameView({
@@ -58,8 +58,7 @@ export class PasswordDialogView extends VanillaView<DialogViewProps> {
                 ? t("dialogs.passwordTitleDecrypt")
                 : state.mode === "change" ? t("dialogs.passwordTitleChange") : t("dialogs.passwordTitleEncrypt"),
             icon: "lock",
-            minWidth: 340,
-            maxWidth: 500,
+            width: 360,
             body: bodyPanel,
             views: [passwordInput, ...(confirmInput ? [confirmInput] : [])],
             buttons: [

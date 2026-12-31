@@ -1,4 +1,4 @@
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
 import { DividerView } from "../../uikit/Divider/DividerView";
 import { SegmentedControl } from "@persephone-ui/core";

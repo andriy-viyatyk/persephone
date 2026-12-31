@@ -12,7 +12,7 @@ import { fpBasename } from "../../core/utils/file-path";
 import { BoardRoot } from "../../../shared/board/board-root";
 import { toClipboard } from "../../api/clipboard";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import type { IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { SplitButtonView } from "../../uikit/SplitButton/SplitButtonView";

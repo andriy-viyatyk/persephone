@@ -4,7 +4,8 @@ import { BreadcrumbView } from "../../uikit/Breadcrumb/BreadcrumbView";
 import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
 import { InputView } from "../../uikit/Input/InputView";
 import type { InputProps } from "../../uikit/Input/InputView";
-import { MenuToggle, type MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
+import { MenuView } from "../../uikit/Menu/MenuView";
 import type { IconName } from "../../theme/icon-registry";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { LinkEditor, type LinkEditorState } from "./LinkEditor";
@@ -142,7 +143,7 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
     private viewModeButton: ButtonView | undefined;
     private searchInput: InputView | undefined;
     private stateSubscription: (() => void) | undefined;
-    private readonly menu = new MenuToggle();
+    private readonly menu = this.child(new MenuView({ name: "link-editor-view-mode-menu", items: () => this.viewModeMenuItems(this.model.getViewMode()) }));
 
     public constructor(props: { model: LinkEditor }) {
         super(props, createContentsElement());
@@ -163,9 +164,6 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
         this.own(() => {
             this.stateSubscription?.();
             this.stateSubscription = undefined;
-        });
-        this.own(() => {
-            this.menu.dispose();
         });
     }
 
@@ -192,11 +190,7 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
         this.addButton?.update(this.addButtonProps());
         this.viewModeButton?.update(this.viewModeButtonProps(projection.viewMode));
         this.searchInput?.update(this.searchInputProps(projection.searchText));
-        this.menu.update(() => ({
-            items: this.viewModeMenuItems(projection.viewMode),
-            placement: "bottom-start",
-            offset: [-4, 4],
-        }));
+        this.menu.refresh();
     }
 
     private addButtonProps(): ButtonViewProps {
@@ -246,11 +240,7 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
 
     private readonly openViewModeMenu = (event: MouseEvent): void => {
         if (!(event.currentTarget instanceof Element)) return;
-        this.menu.toggle(event.currentTarget, {
-            items: this.viewModeMenuItems(this.model.getViewMode()),
-            placement: "bottom-start",
-            offset: [-4, 4],
-        });
+        this.menu.toggle(event.currentTarget);
     };
 }
 

@@ -30,6 +30,26 @@ export const DialogButton = {
 export interface DialogButtonDefinition {
     id: string;
     label: string;
+    /** It deletes or replaces something. Needed only for a button of one's own; the built-in ones are known. */
+    danger?: boolean;
+}
+
+const HARMLESS_BUTTONS = new Set<string>([DialogButton.cancel, DialogButton.no]);
+
+const DANGER_BUTTONS = new Set<string>([
+    DialogButton.delete, DialogButton.deletePermanently, DialogButton.moveToRecycleBin, DialogButton.moveToTrash,
+    DialogButton.overwrite, DialogButton.clear, DialogButton.reset,
+]);
+
+/**
+ * The colour of a button in a dialog with free buttons. The main action is the first one that isn't "Cancel" or "No";
+ * callers put it first and "Cancel" last, as Windows does. What deletes is red wherever it stands.
+ */
+export function dialogButtonVariant(
+    button: DialogButtonDefinition, buttons: readonly DialogButtonDefinition[],
+): "primary" | "danger" | undefined {
+    if (button.danger || DANGER_BUTTONS.has(button.id)) return "danger";
+    return buttons.find(({ id }) => !HARMLESS_BUTTONS.has(id)) === button ? "primary" : undefined;
 }
 
 const BUILT_IN_LABEL_KEYS: Record<string, Parameters<typeof t>[0]> = {

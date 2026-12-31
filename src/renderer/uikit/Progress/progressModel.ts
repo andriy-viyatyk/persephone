@@ -1,44 +1,14 @@
-import { TGlobalState } from "../../core/state/state";
-
-interface ProgressItem {
-    id: number;
-    label: string;
-    cancelLabel?: string;
-    cancelling: boolean;
-    cancel?: () => void;
-}
-
-interface ScreenLock {
-    id: number;
-}
-
-interface ProgressState {
-    items: ProgressItem[];
-    notifications: ProgressItem[];
-    locks: ScreenLock[];
-}
-
-export const progressState = new TGlobalState<ProgressState>({
-    items: [],
-    notifications: [],
-    locks: [],
-});
-
-let nextId = 0;
-const PROGRESS_DELAY = 300;
+import { notify, showProgress as showKitProgress, type Progress } from "@persephone-ui/core";
 
 /**
  * Handle returned by createProgress(). Allows updating the label
  * and showing the overlay for a promise.
  */
 export interface ProgressHandle {
-    /** Update the progress label. Triggers UI re-render. */
     label: string;
     /**
-     * Show the overlay while promise is pending. Auto-closes on resolve/reject.
-     * Returns the same promise (pass-through) so the caller can await the result.
-     * The overlay appears after a 300ms delay — if the promise resolves faster,
-     * no overlay is shown (avoids blinking for quick operations).
+     * Covers the window while the promise is pending, and returns the same promise. Work that is done within 300 ms
+     * shows nothing.
      */
     show<T>(promise: Promise<T>): Promise<T>;
 }
@@ -48,121 +18,86 @@ export interface CancelableProgressHandle extends ProgressHandle {
     cancel(): void;
 }
 
-function updateItemLabel(id: number, label: string) {
-    progressState.update(s => {
-        const item = s.items.find(i => i.id === id);
-        if (item) item.label = label;
-    });
+/** What is covered, and what beside it can't be used meanwhile. The buttons of the window have to stay usable. */
+export interface ProgressPlace {
+    over: HTMLElement;
+    beside: readonly HTMLElement[];
+}
+
+/** When the kit covers the page, in ms. */
+const COVER_DELAY = 300;
+
+let findPlace: (() => ProgressPlace) | undefined;
+let running = 0;
+let blocked: HTMLElement[] = [];
+
+/** Without it the whole window is covered, with its buttons. */
+export function setProgressPlace(find: () => ProgressPlace): void {
+    findPlace = find;
+}
+
+/** Blocks what lies beside the cover, as long as anything runs. */
+function block(change: 1 | -1): void {
+    running += change;
+    if (change === 1 && running === 1) {
+        blocked = (findPlace?.().beside ?? []).filter((element) => !element.inert);
+        for (const element of blocked) element.inert = true;
+    } else if (running === 0) {
+        for (const element of blocked) element.inert = false;
+        blocked = [];
+    }
 }
 
 /**
- * Create a progress handle that can be used to update the label
- * and show the overlay for a promise.
- *
  * @example
- * const progress = createProgress("Starting...");
- * async function run() {
- *     progress.label = "Loading files...";
- *     // ... work ...
- *     progress.label = "Processing...";
- * }
- * await progress.show(run());
+ * const progress = createProgress("Loading files...");
+ * await progress.show(run()); // `run` sets progress.label meanwhile
  */
 export function createProgress(label: string): ProgressHandle;
-export function createProgress(label: string, options: { cancelLabel: string }): CancelableProgressHandle;
-export function createProgress(label: string, options?: { cancelLabel: string }): ProgressHandle | CancelableProgressHandle {
-    const id = ++nextId;
-    let currentLabel = label;
+export function createProgress(label: string, options: { canCancel: true }): CancelableProgressHandle;
+export function createProgress(label: string, options?: { canCancel: true }): ProgressHandle | CancelableProgressHandle {
+    let text = label;
+    let shown: Progress | undefined;
     const controller = new AbortController();
-
-    const handle: CancelableProgressHandle = {
+    return {
         signal: controller.signal,
-        cancel() {
-            if (controller.signal.aborted) return;
-            progressState.update((state) => {
-                const current = state.items.find((entry) => entry.id === id);
-                if (current) current.cancelling = true;
-            });
-            controller.abort();
-        },
-        get label() { return currentLabel; },
+        cancel: () => controller.abort(),
+        get label() { return text; },
         set label(value: string) {
-            currentLabel = value;
-            updateItemLabel(id, value);
+            text = value;
+            if (shown) shown.text = value;
         },
         show<T>(promise: Promise<T>): Promise<T> {
-            const item: ProgressItem = {
-                id, label: currentLabel, cancelLabel: options?.cancelLabel, cancelling: false,
-                cancel: options ? handle.cancel : undefined,
-            };
-            let settled = false;
-
-            const timer = setTimeout(() => {
-                if (!settled) {
-                    progressState.update(s => { s.items = [...s.items, item]; });
-                }
-            }, PROGRESS_DELAY);
-
-            const settle = () => {
-                settled = true;
+            let isBlocked = false;
+            const timer = setTimeout(() => { isBlocked = true; block(1); }, COVER_DELAY);
+            const end = () => {
                 clearTimeout(timer);
-                progressState.update(s => { s.items = s.items.filter(i => i.id !== id); });
+                if (isBlocked) block(-1);
             };
-            void promise.then(settle, settle);
-
-            return promise;
+            void promise.then(end, end);
+            return showKitProgress((progress) => {
+                shown = progress;
+                progress.signal.addEventListener("abort", () => controller.abort());
+                return promise;
+            }, { text, over: findPlace?.().over, canCancel: options?.canCancel });
         },
     };
-
-    return handle;
 }
 
-/**
- * Show blocking overlay with spinner while promise is pending.
- * Auto-closes when the promise resolves or rejects.
- * Returns the same promise (pass-through) so the caller can await the result.
- *
- * The overlay appears after a 300ms delay — if the promise resolves faster,
- * no overlay is shown (avoids blinking for quick operations).
- *
- * For updatable labels, use createProgress() instead.
- */
+/** Covers the window while the promise is pending, and returns the same promise. */
 export function showProgress<T>(promise: Promise<T>, label: string): Promise<T> {
     return createProgress(label).show(promise);
 }
 
-/**
- * Show a brief centered notification that auto-dismisses after timeout.
- * Does not block user interaction.
- */
+/** A short notification that goes by itself. */
 export function notifyProgress(label: string, timeout = 2000): void {
-    const id = ++nextId;
-    const item: ProgressItem = {
-        id,
-        label,
-        cancelling: false,
-    };
-
-    progressState.update(s => { s.notifications = [...s.notifications, item]; });
-
-    setTimeout(() => {
-        progressState.update(s => { s.notifications = s.notifications.filter(i => i.id !== id); });
-    }, timeout);
+    const notification = notify(label, { stays: true });
+    setTimeout(() => notification.close(), timeout);
 }
 
-/**
- * Lock the screen with a blocking overlay.
- * Returns a lock object — pass to removeScreenLock() to release.
- */
-export function addScreenLock(): ScreenLock {
-    const id = ++nextId;
-    const lock: ScreenLock = { id };
-    progressState.update(s => { s.locks = [...s.locks, lock]; });
-    return lock;
-}
-
-/** Release a screen lock. */
-export function removeScreenLock(lock: ScreenLock): void {
-    const id = lock.id;
-    progressState.update(s => { s.locks = s.locks.filter(l => l.id !== id); });
+/** Covers the window until `release` is called. */
+export function addScreenLock(): { release: () => void } {
+    let release = (): void => undefined;
+    void showProgress(new Promise<void>((resolve) => { release = resolve; }), "");
+    return { release: () => release() };
 }

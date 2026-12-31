@@ -12,6 +12,7 @@ Overview of all active and planned epics and tasks.
   - [ ] [US-2679: The submodule, with the button and the icon button](tasks/US-2679-ui-kit-ground/README.md)
   - [ ] [US-2680: The Storybook editor is dropped](epics/EPIC-293.md)
   - [ ] [US-2681: Small controls from persephone-ui-kit](tasks/US-2681-ui-kit-small-controls/README.md)
+  - [ ] [US-2682: What lies above the page, from persephone-ui-kit](tasks/US-2682-ui-kit-floating/README.md)
 
 ## Planned
 

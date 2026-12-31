@@ -3,7 +3,7 @@ import { registeredTools } from "../../api/tools/registered-tools";
 import { removeToolsetFromTools } from "../../api/catalog/toolset-removal";
 import { openToolset } from "../../content/persephone-toolset-link";
 import { ToolsTreeView } from "../tools/ToolsTreeView";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";

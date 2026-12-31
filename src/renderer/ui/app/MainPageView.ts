@@ -53,7 +53,6 @@ export class MainPageView extends VanillaView<object> {
         pagesContainer.dataset.name = "pages-container";
         pagesContainer.append(this.pages.root);
         content.append(pagesContainer, this.menuBar.root);
-        if (this.appHeader) this.root.append(this.appHeader.popover.root);
         this.root.append(this.header.root, content);
 
         this.pageTabs.mount();

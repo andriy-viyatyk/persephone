@@ -1,6 +1,5 @@
 import { TDialogModel } from "../../../../core/state/model";
-import { ButtonView } from "../../../../uikit/Button/ButtonView";
-import { DialogFrameView } from "../../../../uikit/Dialog/DialogFrameView";
+import { DialogFrameView, type DialogFrameButton } from "../../../../uikit/Dialog/DialogFrameView";
 import { ProgressBarView } from "../../../../uikit/ProgressBar/ProgressBarView";
 import { SelectView } from "../../../../uikit/Select/SelectView";
 import type { IListBoxItem } from "../../../../uikit/ListBox/types";
@@ -44,6 +43,14 @@ function selectedItem(choices: TranslationChoice[], value: string): IListBoxItem
     return choice ? { value: choice.code, label: choice.label } : null;
 }
 
+function translateButtons(model: TranslateTextDialogModel): DialogFrameButton[] {
+    const { busy, source, target } = model.state.get();
+    return [
+        { id: "start", name: "translation-start", label: t("translation.start"), variant: "primary", disabled: busy || !source || !target, onClick: model.startTranslation },
+        { id: "cancel", name: "translation-cancel", label: t("translation.cancel"), cancel: true, onClick: model.cancelTranslation },
+    ];
+}
+
 export class TranslateTextDialogView extends VanillaView<DialogViewProps> {
     private readonly model: TranslateTextDialogModel;
     private readonly frame: DialogFrameView;
@@ -52,8 +59,6 @@ export class TranslateTextDialogView extends VanillaView<DialogViewProps> {
     private readonly detected: HTMLSpanElement;
     private readonly status: HTMLDivElement;
     private readonly progress: ProgressBarView;
-    private readonly start: ButtonView;
-    private readonly cancel: ButtonView;
 
     public constructor(props: DialogViewProps) {
         const model = props.model as TranslateTextDialogModel;
@@ -64,28 +69,23 @@ export class TranslateTextDialogView extends VanillaView<DialogViewProps> {
         const progress = new ProgressBarView({ name: "translation-progress", value: state.progress, max: state.progressMax || 1, "aria-label": t("translation.translating", { done: state.progress, total: state.progressMax }) });
         const status = document.createElement("div");
         status.dataset.part = "status";
-        const start = new ButtonView({ name: "translation-start", children: t("translation.start"), onClick: model.startTranslation });
-        const cancel = new ButtonView({ name: "translation-cancel", children: t("translation.cancel"), onClick: model.cancelTranslation });
         const picks = createPanelElement({ direction: "column", gap: "md" }, [
             createPanelElement({ direction: "column", gap: "xs" }, [createTextElement(t("translation.sourceLanguage"), { size: "sm" }), source.root]),
             createPanelElement({ direction: "column", gap: "xs" }, [createTextElement(t("translation.targetLanguage"), { size: "sm" }), target.root]),
         ]);
         const progressBox = createPanelElement({ direction: "column", gap: "sm" }, [status, progress.root]);
         progressBox.dataset.part = "progress";
-        const buttons = createPanelElement({ direction: "row", justify: "end", gap: "sm", padding: "md" }, [start.root, cancel.root]);
-        buttons.dataset.part = "dialog-actions";
-        const body = createPanelElement({ direction: "column", gap: "md", paddingX: "xxl", paddingY: "xl" }, [detected, picks, progressBox, buttons]);
+        const body = createPanelElement({ direction: "column", gap: "md" }, [detected, picks, progressBox]);
         body.dataset.type = "translate-text-dialog-body";
         const frame = new DialogFrameView({
             name: "translate-text-dialog",
             title: t("translation.dialogTitle"),
             icon: "confirm",
-            minWidth: 420,
+            width: 420,
             body,
-            views: [source, target, progress, start, cancel],
+            views: [source, target, progress],
+            buttons: translateButtons(model),
             onCancel: model.cancelTranslation,
-            // Not the first field: a Select opens its list on focus.
-            initialFocus: () => cancel.root,
         });
         super(props, frame.root);
         this.model = model;
@@ -95,8 +95,6 @@ export class TranslateTextDialogView extends VanillaView<DialogViewProps> {
         this.detected = detected;
         this.status = status;
         this.progress = progress;
-        this.start = start;
-        this.cancel = cancel;
     }
 
     protected onMount(): void {
@@ -115,7 +113,6 @@ export class TranslateTextDialogView extends VanillaView<DialogViewProps> {
         this.progress.update({ name: "translation-progress", value: state.progress, max: state.progressMax || 1, "aria-label": t("translation.translating", { done: state.progress, total: state.progressMax }) });
         this.progress.root.hidden = !state.progressVisible;
         this.status.hidden = !state.progressVisible;
-        this.start.update({ name: "translation-start", children: t("translation.start"), disabled: state.busy || !state.source || !state.target, onClick: this.model.startTranslation });
-        this.cancel.update({ name: "translation-cancel", children: t("translation.cancel"), onClick: this.model.cancelTranslation });
+        this.frame.setButtons(translateButtons(this.model));
     }
 }

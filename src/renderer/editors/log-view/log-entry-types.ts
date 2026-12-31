@@ -71,7 +71,7 @@ export const LOG_ENTRY_TYPES: ReadonlyMap<string, LogEntryTypeDefinition> = new 
     ["log.success", { category: "log", agentDocumented: true }],
     ["input.confirm", {
         category: "dialog", agentDocumented: true,
-        dialogSpec: dialogSpec(["id", "message", "buttons"], '{ type: "input.confirm", message: "Continue?", buttons: ["No", "Yes"] }', "message"),
+        dialogSpec: dialogSpec(["id", "message", "buttons"], '{ type: "input.confirm", message: "Continue?", buttons: ["Yes", "No"] }', "message"),
     }],
     ["input.text", {
         category: "dialog", agentDocumented: true,

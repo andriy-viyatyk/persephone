@@ -11,10 +11,10 @@ import { t } from "../../../shared/i18n/t";
 function createStorageButtons(model: CreateBoardVarsStorageDialogModel): DialogFrameButton[] {
     const state = model.state.get();
     return [
-        { id: "cancel", name: "create-board-vars-storage-cancel", cancel: true, label: t("dialogs.buttonCancel"),
-          onClick: () => { void model.close(undefined); } },
         { id: "create", name: "create-board-vars-storage-submit", variant: "primary", label: t("dialogs.buttonCreate"),
           disabled: !state.path.trim() || state.creating, onClick: () => { void model.submit(); } },
+        { id: "cancel", name: "create-board-vars-storage-cancel", cancel: true, label: t("dialogs.buttonCancel"),
+          onClick: () => { void model.close(undefined); } },
     ];
 }
 
@@ -40,7 +40,7 @@ export class CreateBoardVarsStorageDialogView extends VanillaView<DialogViewProp
             children: t("dialogs.createBoardBrowse"),
         });
         const bodyPanel = createPanelElement(
-            { direction: "column", paddingX: "xxl", paddingTop: "xl", paddingBottom: "sm", gap: "md" },
+            { direction: "column", gap: "md" },
             [
                 createTextElement(
                     t("dialogs.createBoardVarsExplanation"),

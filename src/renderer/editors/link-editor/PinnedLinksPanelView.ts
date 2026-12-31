@@ -7,7 +7,7 @@ import { createIconElement } from "../../uikit/shared/slots";
 import { KeyedList } from "../../uikit/shared/keyed-list";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { createTextElement } from "../../uikit/Text/text-style";
-import { attachTooltip, type TooltipAttachment } from "../../uikit/Tooltip/attach-tooltip";
+import { setTooltip } from "@persephone-ui/core";
 import { spacing, height } from "../../theme/tokens";
 import { t } from "../../../shared/i18n/t";
 import type { LinkItem, LinkSource } from "./linkTypes";
@@ -34,7 +34,6 @@ export class PinnedLinkItemView extends VanillaView<PinnedLinkItemProps> {
     private row: ListItemView | undefined;
     private aboveIndicator: HTMLDivElement | undefined;
     private belowIndicator: HTMLDivElement | undefined;
-    private tooltip: TooltipAttachment | undefined;
     private dragEnterCount = 0;
     private isDragging = false;
     private isOver = false;
@@ -62,14 +61,10 @@ export class PinnedLinkItemView extends VanillaView<PinnedLinkItemProps> {
         this.belowIndicator.style.bottom = "0";
         this.root.append(this.aboveIndicator, this.belowIndicator);
 
-        this.tooltip = attachTooltip(row.root, {
-            content: createLinkTooltipContent({
-                link: this.props.link,
-                imageProxy: this.props.model.imageProxy,
-            }),
-            delayShow: 1200,
-        });
-        this.own(() => this.tooltip?.dispose());
+        setTooltip(row.root, () => createLinkTooltipContent({
+            link: this.props.link,
+            imageProxy: this.props.model.imageProxy,
+        }));
 
         this.listen(row.root, "click", () => this.props.model.selectLink(this.props.link.id));
         this.listen(row.root, "dblclick", () => {
@@ -83,19 +78,11 @@ export class PinnedLinkItemView extends VanillaView<PinnedLinkItemProps> {
 
     protected onUpdate(props: PinnedLinkItemProps): void {
         this.row?.update(this.rowProps(props));
-        this.tooltip?.update({
-            content: createLinkTooltipContent({
-                link: props.link,
-                imageProxy: props.model.imageProxy,
-            }),
-            delayShow: 1200,
-        });
         this.syncIndicator();
     }
 
     protected onDispose(): void {
         this.row = undefined;
-        this.tooltip = undefined;
         this.aboveIndicator = undefined;
         this.belowIndicator = undefined;
     }

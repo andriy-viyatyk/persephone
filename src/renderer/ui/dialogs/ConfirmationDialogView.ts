@@ -5,15 +5,16 @@ import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import { initialConfirmationButton, type ConfirmationDialogProps } from "../../api/dialogs/ConfirmationDialog";
-import { dialogButtonLabel, type DialogButtonDefinition } from "../../api/dialogs/dialog-buttons";
+import { dialogButtonLabel, dialogButtonVariant, type DialogButtonDefinition } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 
 type ConfirmationDialogModel = TDialogModel<ConfirmationDialogProps, string>;
 
 function frameButtons(model: ConfirmationDialogModel): DialogFrameButton[] {
-    return ((model.state.get().buttons ?? []) as DialogButtonDefinition[]).map((button) => ({
+    return ((model.state.get().buttons ?? []) as DialogButtonDefinition[]).map((button, _index, buttons) => ({
         id: button.id,
         label: dialogButtonLabel(button),
+        variant: dialogButtonVariant(button, buttons),
         onClick: () => { void model.close(button.id); },
     }));
 }
@@ -31,9 +32,7 @@ export class ConfirmationDialogView extends VanillaView<DialogViewProps> {
             name: "confirmation-dialog",
             title: state.title ?? t("dialogs.confirmationTitle"),
             icon: "confirm",
-            minWidth: 300,
-            maxWidth: 800,
-            body: createPanelElement({ direction: "column", paddingX: "xxl", paddingY: "xl" }, [messageElement]),
+            body: createPanelElement({ direction: "column" }, [messageElement]),
             buttons: frameButtons(model),
             onCancel: () => { void model.close(undefined); },
             initialFocus: () => {

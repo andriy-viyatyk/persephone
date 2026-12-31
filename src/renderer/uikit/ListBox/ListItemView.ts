@@ -2,13 +2,13 @@ import { applyRestProps, clearRestListeners, createRestPropsState, setOrRemoveAt
 import { fillSlot, type SlotContent } from "../shared/fill-slot";
 import { highlightInto } from "../shared/highlight";
 import { createIconElement, createIconPlaceholderElement, isIconName } from "../shared/slots";
-import type { IconRef, SlotText } from "../shared/slots";
-import { attachTooltip, type TooltipAttachment, type TooltipOptions } from "../Tooltip/attach-tooltip";
+import type { IconRef } from "../shared/slots";
+import { setTooltip } from "@persephone-ui/core";
+import { slotTooltip } from "../shared/slot-tooltip";
 import { VanillaView } from "../shared/vanilla-view";
 import type { ListItemProps, ListItemOwnProps } from "./ListItem";
 import "./ListItem.css";
-// Consumed by the tooltip attachment, never forwarded to the DOM.
-const LISTBOX_OWN_KEYS = ["name", "id", "icon", "iconElement", "rowClass", "label", "searchText", "selected", "active", "disabled", "tooltip", "tooltipDelayShow", "trailing", "trailingElement", "trailingVisibility", "drag", "variant", "selectionStyle", "showSelectionIcon", "checkbox", "dropActive"] as const satisfies readonly (keyof ListItemOwnProps)[];
+const LISTBOX_OWN_KEYS = ["name", "id", "icon", "iconElement", "rowClass", "label", "searchText", "selected", "active", "disabled", "tooltip", "trailing", "trailingElement", "trailingVisibility", "drag", "variant", "selectionStyle", "showSelectionIcon", "checkbox", "dropActive"] as const satisfies readonly (keyof ListItemOwnProps)[];
 const checkedOwnKeys: CompleteKeys<ListItemOwnProps, typeof LISTBOX_OWN_KEYS> = LISTBOX_OWN_KEYS;
 const LISTBOX_LEGACY_KEYS = [] as const satisfies readonly (keyof ListItemProps)[];
 
@@ -37,6 +37,7 @@ const LISTBOX_LEGACY_KEYS = [] as const satisfies readonly (keyof ListItemProps)
  */
 export class ListItemView extends VanillaView<ListItemProps> {
     private readonly restPropsState: RestPropsState = createRestPropsState();
+    private hasTooltip = false;
 
     private checkHost: HTMLSpanElement | undefined;
     private iconHost: HTMLSpanElement | undefined;
@@ -56,7 +57,6 @@ export class ListItemView extends VanillaView<ListItemProps> {
     /** Which mechanism currently owns the label host — they must never both write to it. */
     private labelOwner: "slot" | "text" = "text";
 
-    private tooltip: TooltipAttachment | undefined;
 
     public constructor(props: ListItemProps) {
         super(props, document.createElement("div"));
@@ -89,21 +89,18 @@ export class ListItemView extends VanillaView<ListItemProps> {
         this.listen(this.root, "dragleave", (event) => this.props.drag?.onDragLeave?.(event));
         this.listen(this.root, "drop", (event) => this.props.drag?.onDrop?.(event));
 
-        // Attached unconditionally, even when there is no tooltip yet: `update` handles the
-        // empty/disabled arms, so a row that gains a tooltip mid-life needs no attach/detach churn.
-        this.tooltip = attachTooltip(this.root, this.tooltipOptions(this.props));
+        this.showTooltip(this.props);
 
         this.applyProps(this.props);
         this.applyConstructionRestProps(this.props);
 
-        this.own(() => this.tooltip?.dispose());
         this.own(() => this.clearSlots());
         this.own(() => clearRestListeners(this.root, this.restPropsState));
     }
 
     protected onUpdate(props: ListItemProps): void {
         this.applyProps(props);
-        this.tooltip?.update(this.tooltipOptions(props));
+        this.showTooltip(props);
     }
 
     private applyProps(props: ListItemProps): void {
@@ -285,18 +282,11 @@ export class ListItemView extends VanillaView<ListItemProps> {
         this.appliedRowClass = rowClass ?? "";
     }
 
-    /**
-     * `null`, `false` and `""` all mean "no tooltip" in the public prop, but `attach-tooltip` only
-     * treats the first two as empty — so the empty string has to become `disabled`.
-     */
-    private tooltipOptions(props: ListItemProps): TooltipOptions {
-        const content: SlotText | undefined = props.tooltip;
-        const empty = content == null || content === false || content === "";
-        return {
-            content: empty ? null : content,
-            disabled: empty,
-            delayShow: props.tooltipDelayShow,
-        };
+    /** Without the prop the tooltip belongs to whoever made the row: `setTooltip` on its root. */
+    private showTooltip({ tooltip }: ListItemProps): void {
+        if (tooltip === undefined && !this.hasTooltip) return;
+        this.hasTooltip = true;
+        setTooltip(this.root, slotTooltip(tooltip));
     }
 
     private clearSlots(): void {

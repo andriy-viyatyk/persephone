@@ -9,7 +9,7 @@ import { DialogButton } from "../../../api/dialogs/dialog-buttons";
 import { DialogContainerView } from "./DialogContainer";
 
 export interface ConfirmDialogViewProps { entry: ConfirmEntry; model: LogViewEditor; }
-const DEFAULT_BUTTONS = [DialogButton.no, DialogButton.yes];
+const DEFAULT_BUTTONS = [DialogButton.yes, DialogButton.no];
 
 export class ConfirmDialogView extends VanillaView<ConfirmDialogViewProps> {
     private readonly messageText = createTextElement("", { size: "base" });

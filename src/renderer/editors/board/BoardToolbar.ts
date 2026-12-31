@@ -14,7 +14,7 @@ import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { DotView } from "../../uikit/Dot/DotView";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { MenuToggle } from "../../uikit/Menu/MenuToggle";
+import { MenuView } from "../../uikit/Menu/MenuView";
 import type { MenuItem } from "../../core/events/context-menu";
 import { SwitchWidgetView } from "../base/PageToolbarView";
 import { PageHistoryButtonsView } from "../base/PageHistoryButtonsView";
@@ -26,7 +26,6 @@ import { BoardToolbarControls } from "./BoardToolbarControls";
 import type { ToolbarAction } from "./chrome/board-chrome-protocol";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Menu/Menu.css";
 import "./BoardToolbar.css";
 
 export class BoardToolbarView extends VanillaView<{
@@ -43,7 +42,7 @@ export class BoardToolbarView extends VanillaView<{
     private readonly historyButtons: PageHistoryButtonsView;
     private readonly switchWidget: SwitchWidgetView;
     private readonly boardControls: BoardToolbarControls;
-    private readonly menu = new MenuToggle();
+    private readonly menu = this.child(new MenuView({ name: "board-menu", placement: "bottom-end", items: () => this.menuItems() }));
     private dot: DotView | undefined;
     private boardRoot: string | undefined;
 
@@ -142,7 +141,6 @@ export class BoardToolbarView extends VanillaView<{
     }
 
     protected onDispose(): void {
-        this.menu.dispose();
         if (this.dot) {
             this.releaseChild(this.dot);
             this.dot = undefined;
@@ -179,7 +177,7 @@ export class BoardToolbarView extends VanillaView<{
         });
         // The dot is the only cue that an update exists now that Properties is one level
         // down, so an update landing while the menu is open must reach the open menu too.
-        this.menu.update(() => ({ name: "board-menu", items: this.menuItems(), placement: "bottom-end" }));
+        this.menu.refresh();
         if (hasUpdate && !this.dot) {
             this.dot = this.child(new DotView({
                 name: "board-toolbar-update-dot", tone: "info",
@@ -220,11 +218,7 @@ export class BoardToolbarView extends VanillaView<{
     }
 
     private openBoardMenu(): void {
-        this.menu.toggle(this.moreButton.root, {
-            name: "board-menu",
-            items: this.menuItems(),
-            placement: "bottom-end",
-        });
+        this.menu.toggle(this.moreButton.root);
     }
 
     private async openProperties(): Promise<void> {

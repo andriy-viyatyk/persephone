@@ -16,8 +16,8 @@ import { SelectView, type SelectViewProps } from "../../uikit/Select/SelectView"
 import { SwitchView, type SwitchProps } from "../../uikit/Switch/SwitchView";
 import { CLEAR_EVENT, SegmentedControl, type Segment, type SegmentedControlProps } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
-import { MenuToggle } from "../../uikit/Menu/MenuToggle";
-import type { MenuItem } from "../../uikit/Menu/types";
+import { MenuView } from "../../uikit/Menu/MenuView";
+import type { MenuItem } from "../../core/events/context-menu";
 import type { IListBoxItem } from "../../uikit/ListBox/types";
 import { fillSlot } from "../../uikit/shared/fill-slot";
 import { createIconElement, isIconName, type IconRef } from "../../uikit/shared/slots";
@@ -99,7 +99,9 @@ class ToolbarControlRecord {
     private iconResolved = false;
     /** Resolved segment icons by option value; a segment renders without its icon until resolved. */
     private segmentIcons = new Map<string, IconRef>();
-    private readonly menu = new MenuToggle();
+    private readonly menu = new MenuView({
+        items: () => this.descriptor.type === "menu" ? menuItems(this.descriptor, (id) => this.menuChanged(id)) : [],
+    });
     private inputDebounce: ReturnType<typeof setTimeout> | undefined;
     private iconRequest = 0;
     private disposed = false;
@@ -207,13 +209,7 @@ class ToolbarControlRecord {
             this.view.update(this.inputProps(descriptor));
         }
         if (this.labelElement) this.labelElement.textContent = descriptor.label ?? "";
-        if (descriptor.type === "menu") {
-            this.menu.update(() => ({
-                items: menuItems(descriptor, (id) => this.menuChanged(id)),
-                placement: "bottom-start",
-                offset: [0, 2],
-            }));
-        }
+        this.menu.refresh();
         if (("icon" in previous ? previous.icon : undefined) !== ("icon" in descriptor ? descriptor.icon : undefined)
             || ("options" in previous ? previous.options : undefined)
                 !== ("options" in descriptor ? descriptor.options : undefined)) {
@@ -428,10 +424,7 @@ class ToolbarControlRecord {
     private readonly openMenu = (event: MouseEvent): void => {
         if (this.descriptor.type !== "menu" || this.descriptor.disabled
             || !(event.currentTarget instanceof Element)) return;
-        this.menu.toggle(event.currentTarget, {
-            items: menuItems(this.descriptor, (id) => this.menuChanged(id)),
-            placement: "bottom-start", offset: [0, 2],
-        });
+        this.menu.toggle(event.currentTarget);
     };
 
     private readonly menuChanged = (value: string): void => {

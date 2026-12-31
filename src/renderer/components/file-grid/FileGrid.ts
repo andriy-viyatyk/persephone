@@ -1,5 +1,5 @@
 import type { CellRenderer } from "../../uikit/DataGrid";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 
 export interface FileGridItem {
     filePath: string;

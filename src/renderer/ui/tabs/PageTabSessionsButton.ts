@@ -91,21 +91,17 @@ export class PageTabSessionsButton extends VanillaView<PageTabSessionsButtonProp
     }
 
     private openPopover(): void {
-        const popover = new PopoverView({
+        const popover = this.child(new PopoverView({
             name: "tab-sessions-popover",
-            open: true,
-            elementRef: this.button.root,
-            placement: "bottom-start",
-            maxHeight: "calc(100vh - 16px)",
             onClose: () => { if (this.popover === popover) this.closePopover(); },
-            contentView: (host) => new BrowserSessionsPopoverContent({
+            view: (host) => new BrowserSessionsPopoverContent({
                 host,
                 sessionsOf: (all) => tabBrowserSessions(all, this.props.page).sessions,
                 onClose: () => { if (this.popover === popover) this.closePopover(); },
             }),
-        });
-        this.popover = this.child(popover);
-        popover.mount();
+        }));
+        this.popover = popover;
+        popover.open(this.button.root);
     }
 
     private closePopover(): void {
@@ -113,6 +109,5 @@ export class PageTabSessionsButton extends VanillaView<PageTabSessionsButtonProp
         if (!popover) return;
         this.popover = undefined;
         this.releaseChild(popover);
-        popover.root.remove();
     }
 }

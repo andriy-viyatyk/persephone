@@ -129,7 +129,7 @@ export class PathInputModel extends TComponentModel<PathInputState, PathInputPro
         this.props.onBlur?.(this.props.value);
     };
 
-    onListMouseDown = (e: MouseEvent) => {
+    onListMouseDown = (e: MouseEvent): void => {
         // A press on the list keeps the focus in the input.
         e.preventDefault();
     };

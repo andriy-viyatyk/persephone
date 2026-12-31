@@ -1,9 +1,8 @@
-import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { englishMessage, t } from "../../../shared/i18n/t";
 import { getPlatformFeature, isFeatureRequirementMet, type PlatformFeatureId } from "../../../shared/platform-features";
 import { settings } from "../../api/settings/settings";
 import { keepScreenAwakeModel } from "../../api/window/keep-screen-awake";
-import { PopoverView, type PopoverViewProps } from "../../uikit/Popover/PopoverView";
+import { PopoverView } from "../../uikit/Popover/PopoverView";
 import { SwitchView } from "../../uikit/Switch/SwitchView";
 import { createIconElement } from "../../uikit/shared/slots";
 import color from "../../theme/color";
@@ -260,49 +259,19 @@ class HeaderQuickSettingsContentView extends VanillaView<HeaderQuickSettingsCont
 }
 
 export interface HeaderQuickSettingsPopoverProps {
-    anchor: HTMLElement;
-    open: boolean;
-    placement: "bottom-end";
-    onClose: () => void;
+    button: HTMLElement;
     onSnip: (hideWindows: boolean) => void;
     onRecord: (region: RecordingRegion) => void;
 }
 
-export class HeaderQuickSettingsPopoverView extends VanillaView<HeaderQuickSettingsPopoverProps> {
-    private readonly popover: PopoverView;
-    public constructor(props: HeaderQuickSettingsPopoverProps) {
-        super(props, createContentsElement());
-        this.popover = this.child(new PopoverView(this.popoverProps(props)));
-        this.root.append(this.popover.root);
-    }
-
-    protected onMount(): void {
-        this.popover.mount();
-    }
-
-    protected onUpdate(props: HeaderQuickSettingsPopoverProps): void {
-        this.popover.update(this.popoverProps(props));
-    }
-
-    private popoverProps(props: HeaderQuickSettingsPopoverProps): PopoverViewProps {
-        return {
-            name: "header-quick-settings",
-            "data-type": "header-quick-settings",
-            open: props.open,
-            elementRef: props.anchor,
-            placement: props.placement,
-            scroll: false,
-            onClose: props.onClose,
-            contentView: (host) => {
-                const content = new HeaderQuickSettingsContentView({
-                    onClose: props.onClose,
-                    onSnip: props.onSnip,
-                    onRecord: props.onRecord,
-                });
-                host.append(content.root);
-                return content;
-            },
-        };
-    }
+export function createHeaderQuickSettingsPopover({ button, onSnip, onRecord }: HeaderQuickSettingsPopoverProps): PopoverView {
+    const popover = new PopoverView({
+        name: "header-quick-settings",
+        type: "header-quick-settings",
+        button,
+        placement: "bottom-end",
+        scroll: false,
+        view: () => new HeaderQuickSettingsContentView({ onClose: () => popover.close(), onSnip, onRecord }),
+    });
+    return popover;
 }
-

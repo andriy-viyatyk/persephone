@@ -2,8 +2,9 @@ import { applyRestProps, clearRestListeners, createRestPropsState, setOrRemoveAt
 import { fillSlot, type SlotContent } from "../shared/fill-slot";
 import { highlightInto } from "../shared/highlight";
 import { createIconElement, createIconPlaceholderElement, isIconName } from "../shared/slots";
-import type { IconRef, SlotText } from "../shared/slots";
-import { attachTooltip, type TooltipAttachment, type TooltipOptions } from "../Tooltip/attach-tooltip";
+import type { IconRef } from "../shared/slots";
+import { setTooltip } from "@persephone-ui/core";
+import { slotTooltip } from "../shared/slot-tooltip";
 import { VanillaView } from "../shared/vanilla-view";
 import { uikitText } from "../shared/uikit-text";
 import { TreeIndents } from "./tree-indents";
@@ -37,7 +38,6 @@ const defaultIndentSize = 16;
  * they are attached and detached rather than left empty in the flex flow.
  */
 export type TreeItemViewProps = TreeItemProps;
-// Consumed by the tooltip attachment, never forwarded to the DOM.
 // The row callback is owned by this view and must not enter the residual-prop listener path.
 const TREE_OWN_KEYS = ["name", "id", "level", "expanded", "hasChildren", "icon", "iconElement", "label", "secondaryLabel", "searchText", "selected", "active", "dragging", "dropActive", "disabled", "tooltip", "loadTooltip", "indentSize", "hideChevron", "onChevronClick", "onContextMenu", "trailing", "trailingElement", "trailingVisibility"] as const satisfies readonly (keyof TreeItemOwnProps)[];
 const checkedOwnKeys: CompleteKeys<TreeItemOwnProps, typeof TREE_OWN_KEYS> = TREE_OWN_KEYS;
@@ -47,6 +47,7 @@ const TREE_LEGACY_KEYS = [] as const satisfies readonly (keyof TreeItemProps)[];
 
 export class TreeItemView extends VanillaView<TreeItemViewProps> {
     private readonly restPropsState: RestPropsState = createRestPropsState();
+    private hasTooltip = false;
     private readonly labelHostId = nextElementId("tree-item-label");
 
     private chevronHost: HTMLSpanElement | undefined;
@@ -76,7 +77,6 @@ export class TreeItemView extends VanillaView<TreeItemViewProps> {
     private appliedTrailingElement: Node | undefined;
     private appliedSecondaryElement: Node | undefined;
 
-    private tooltip: TooltipAttachment | undefined;
 
     public constructor(props: TreeItemProps) {
         super(props, document.createElement("div"));
@@ -105,15 +105,12 @@ export class TreeItemView extends VanillaView<TreeItemViewProps> {
         this.root.append(this.chevronHost, this.labelHost);
         this.indents = new TreeIndents(this.root, this.chevronHost, "tree-indent");
 
-        // Attached unconditionally, even with no tooltip yet: `update` handles the empty/disabled
-        // arms, so a row that gains a tooltip mid-life needs no attach/detach churn.
-        this.tooltip = attachTooltip(this.root, this.tooltipOptions(this.props));
+        this.showTooltip(this.props);
 
         this.applyProps(this.props);
         this.listen(this.root, "contextmenu", (event) => this.props.onContextMenu?.(event));
 
         this.applyConstructionRestProps(this.props);
-        this.own(() => this.tooltip?.dispose());
         this.own(() => this.clearChevron());
         this.own(() => this.clearSlots());
         this.own(() => clearRestListeners(this.root, this.restPropsState));
@@ -121,7 +118,7 @@ export class TreeItemView extends VanillaView<TreeItemViewProps> {
 
     protected onUpdate(props: TreeItemProps): void {
         this.applyProps(props);
-        this.tooltip?.update(this.tooltipOptions(props));
+        this.showTooltip(props);
     }
 
     private applyProps(props: TreeItemViewProps): void {
@@ -384,18 +381,19 @@ export class TreeItemView extends VanillaView<TreeItemViewProps> {
         this.trailingCleanup = fillSlot(this.trailingHost, trailing);
     }
 
-    /**
-     * `null`, `false` and `""` all mean "no tooltip" in the public prop, but `attach-tooltip` only
-     * treats the first two as empty — so the empty string has to become `disabled`.
-     */
-    private tooltipOptions(props: TreeItemProps): TooltipOptions {
-        const content: SlotText | undefined = props.tooltip;
-        const empty = content == null || content === false || content === "";
-        return {
-            content: empty ? null : content,
-            disabled: empty,
-            loadContent: props.loadTooltip,
-        };
+    /** Without the prop the tooltip belongs to whoever made the row: `setTooltip` on its root. */
+    private showTooltip({ tooltip, loadTooltip }: TreeItemProps): void {
+        if (tooltip === undefined && !this.hasTooltip) return;
+        this.hasTooltip = true;
+        const content = slotTooltip(tooltip);
+        if (!content || !loadTooltip) {
+            this.root.removeAttribute("title");
+            setTooltip(this.root, content);
+            return;
+        }
+        // The path at once; what is loaded replaces it, unless it fails or is empty.
+        this.root.title = typeof content === "string" ? content : "";
+        setTooltip(this.root, () => loadTooltip().then((loaded) => slotTooltip(loaded)));
     }
 
     private clearSlots(): void {

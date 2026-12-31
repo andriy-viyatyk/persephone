@@ -114,7 +114,7 @@ export interface ICheckboxItem {
 export interface IUiDialog {
     /**
      * Show a confirmation dialog with a message and optional custom buttons.
-     * Default buttons: ["No", "Yes"].
+     * Default buttons: ["Yes", "No"].
      *
      * @example
      * // Simple form

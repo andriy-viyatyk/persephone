@@ -26,7 +26,7 @@ nothing of the old components is left. Boards get the kit after this epic, not i
 | [US-2679](../tasks/US-2679-ui-kit-ground/README.md) | The submodule, with the button and the icon button | Implemented |
 | [US-2680](#us-2680-the-storybook-editor-is-dropped) | The Storybook editor is dropped, as the kit has a storybook | Implemented |
 | [US-2681](../tasks/US-2681-ui-kit-small-controls/README.md) | Small controls: checkbox, radio, switch, slider, segmented control, tag, dot, spinner, progress bar, input, textarea, label | Implemented |
-| — | All that lies above the page: popover, menu, tooltip, dialog, notification, progress, split button | |
+| [US-2682](../tasks/US-2682-ui-kit-floating/README.md) | All that lies above the page: popover, menu, tooltip, dialog, notification, progress, split button | Implemented |
 | — | Lists: list, select, multi-select, category list, breadcrumb, path, tags and date input | |
 | — | The frame: panels, toolbars, splitters, collapsible panels, tabs of the browser page | |
 | — | Tree and Explorer | |
@@ -92,6 +92,11 @@ nearly all of the renderer is touched, and much of it several times.
 - UI tests and guides: `grid-search-clear`, `link-editor-search-clear`, `edit-link-img-clear` and `board-toolbar-control-<id>-clear` are gone (the kit's x is
   `.pk-clear`). `data-checked`, `data-invalid` and `data-has-start`/`-end` are gone: the native `checked` and `aria-invalid`. `data-type="checkbox"` and `"radio"`
   are on the `<label>` around the native input. A segment is a `<label>` with a radio button.
+- UI tests, after US-2682: `data-type="menu-row"` and `menu-list` are `.pk-menu-item` and `.pk-menu-list` (`data-name` stays), `[data-type="tooltip"]` is `.pk-tooltip`,
+  `dialog-content` and `alert-item` are gone, buttons in the footer of a dialog are `.pk-dialog-buttons > button` without `data-type`. A row of a menu has
+  `aria-disabled` and `data-active` instead of `data-disabled` and `data-hovered`.
+- Documents that describe the old overlays: `src/renderer/uikit/CLAUDE.md`, `doc/architecture/context-menu.md`, `ui.d.ts` (`notifyProgress` says "centered").
+- The dependency `@floating-ui/dom` has no use any more.
 - Texts that nobody uses any more: `menus.clearSearch`, `links.clearSearch`, `links.clearImageUrl` where they have no other use.
 - A page of the Storybook editor that is still open in a saved session: what the user sees on start.
 

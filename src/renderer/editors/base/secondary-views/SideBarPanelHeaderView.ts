@@ -1,6 +1,6 @@
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
 import { createTextElement } from "../../../uikit/Text/text-style";
-import { attachTooltip, type TooltipAttachment } from "../../../uikit/Tooltip/attach-tooltip";
+import { setTooltip } from "@persephone-ui/core";
 import { createIconElement } from "../../../uikit/shared/slots";
 import "./SideBarPanelHeader.css";
 import { t } from "../../../../shared/i18n/t";
@@ -33,7 +33,6 @@ class SideBarPanelHeaderDom implements SideBarPanelHeaderHandle {
     private currentTitleNode: Node | undefined;
     private currentActions: Node | undefined;
     private readonly showMainButton: HTMLButtonElement;
-    private readonly showMainTooltip: TooltipAttachment;
     private showMainAction: (() => void) | undefined;
     private disposed = false;
 
@@ -71,7 +70,6 @@ class SideBarPanelHeaderDom implements SideBarPanelHeaderHandle {
         this.showMainButton.dataset.type = "sidebar-show-main";
         this.showMainButton.append(createIconElement("chevron-right"));
         this.showMainButton.addEventListener("click", this.onShowMainClick);
-        this.showMainTooltip = attachTooltip(this.showMainButton, { content: null });
         this.update(props);
     }
 
@@ -122,9 +120,8 @@ class SideBarPanelHeaderDom implements SideBarPanelHeaderHandle {
         if (props.showMainActive) this.showMainButton.dataset.active = "";
         else delete this.showMainButton.dataset.active;
         if (!props.onShowMain) this.showMainButton.remove();
-        this.showMainTooltip.update({
-            content: props.onShowMain ? props.showMainTitle ?? t("shell.secondaryViewHeaderTooltip") : null,
-        });
+        setTooltip(this.showMainButton, props.onShowMain
+            ? props.showMainTitle ?? t("shell.secondaryViewHeaderTooltip") : undefined);
 
         if (this.currentHeader !== props.headerHost) {
             this.detachNodes();
@@ -140,7 +137,6 @@ class SideBarPanelHeaderDom implements SideBarPanelHeaderHandle {
         this.actionsGroup.replaceChildren();
         this.currentActions = undefined;
         this.showMainAction = undefined;
-        this.showMainTooltip.dispose();
         this.showMainButton.removeEventListener("click", this.onShowMainClick);
         this.iconNode = undefined;
         this.currentIcon = undefined;

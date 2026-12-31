@@ -11,10 +11,10 @@ function openUrlButtons(model: OpenUrlDialogModel, value: string): DialogFrameBu
     return [
         { id: "file", name: "open-url-file", side: "start", icon: "open-file",
           label: t("dialogs.openUrlFile"), onClick: model.openFile },
+        { id: "open", name: "open-url-submit", variant: "primary", label: t("dialogs.buttonOpen"),
+          disabled: !value.trim(), onClick: model.submit },
         { id: "cancel", name: "open-url-cancel", cancel: true, label: t("dialogs.buttonCancel"),
           onClick: () => { void model.close(undefined); } },
-        { id: "open", name: "open-url-submit", label: t("dialogs.buttonOpen"),
-          disabled: !value.trim(), onClick: model.submit },
     ];
 }
 
@@ -35,15 +35,14 @@ export class OpenUrlDialogView extends VanillaView<DialogViewProps> {
             size: "small",
         }), "textarea", "open-url-input");
         const inputPanel = createPanelElement(
-            { direction: "column", paddingX: "xxl", paddingTop: "xl", paddingBottom: "sm" },
+            { direction: "column" },
             [textareaView.root],
         );
         const frame = new DialogFrameView({
             name: "open-url-dialog",
             title: t("dialogs.openUrlTitle"),
             icon: "open-file",
-            minWidth: 500,
-            maxWidth: 800,
+            width: 600,
             body: inputPanel,
             views: [textareaView],
             buttons: openUrlButtons(model, state.value),

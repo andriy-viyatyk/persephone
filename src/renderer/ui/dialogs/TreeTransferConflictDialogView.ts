@@ -22,20 +22,19 @@ export class TreeTransferConflictDialogView extends VanillaView<DialogViewProps>
         const details = createTextElement(t("dialogs.treeTransferConflictDetails", {
             source: conflict.source.title, destination: conflict.destinationPath,
         }), { size: "sm" });
-        const body = createPanelElement({ direction: "column", gap: "lg", padding: "xl" }, [details, checkbox.root]);
+        const body = createPanelElement({ direction: "column", gap: "lg" }, [details, checkbox.root]);
         const frame = new DialogFrameView({
             name: "tree-transfer-conflict-dialog",
             title: t("dialogs.treeTransferConflictTitle"),
             body,
             views: [checkbox],
             buttons: [
-                { id: "overwrite", name: "tree-transfer-overwrite", label: t("dialogs.buttonOverwrite"), onClick: () => { void model.choose("overwrite"); } },
+                { id: "overwrite", name: "tree-transfer-overwrite", variant: "danger", label: t("dialogs.buttonOverwrite"), onClick: () => { void model.choose("overwrite"); } },
                 { id: "keep-both", name: "tree-transfer-keep-both", label: t("dialogs.treeTransferKeepBoth"), onClick: () => { void model.choose("keep-both"); } },
                 { id: "skip", name: "tree-transfer-skip", label: t("dialogs.treeTransferSkip"), onClick: () => { void model.choose("skip"); } },
                 { id: "cancel", name: "tree-transfer-cancel", label: t("dialogs.buttonCancel"), cancel: true, onClick: model.cancel },
             ],
             onCancel: model.cancel,
-            cancelOnBackdrop: true,
         });
         super(props, frame.root);
         this.model = model;

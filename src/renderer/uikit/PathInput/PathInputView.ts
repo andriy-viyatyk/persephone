@@ -1,7 +1,7 @@
 import { createComponentModelDriver } from "../../core/state/model";
 import { InputView } from "../Input/InputView";
 import type { InputProps } from "../Input/InputView";
-import { PopoverView, type PopoverViewProps } from "../Popover/PopoverView";
+import { PopoverView } from "../Popover/PopoverView";
 import { KeyedList } from "../shared/keyed-list";
 import {
     applyRestProps,
@@ -59,9 +59,6 @@ class PathSuggestionContentView extends VanillaView<PathSuggestionContentProps> 
         this.suggestionList.update(this.props.suggestions);
         this.updateActiveRows(this.props.activeIndex);
         this.own(() => this.disposeSuggestionList());
-        // The popover shell: its padding and scrollbar are not covered by any row.
-        const shell = this.root.parentElement;
-        if (shell) this.listen(shell, "mousedown", this.onListMouseDown);
     }
 
     protected onUpdate(props: PathSuggestionContentProps): void {
@@ -107,10 +104,6 @@ class PathSuggestionContentView extends VanillaView<PathSuggestionContentProps> 
         this.rowMeta.delete(row);
         this.rowElements.delete(row);
     }
-
-    private readonly onListMouseDown = (event: MouseEvent): void => {
-        this.props.model.onListMouseDown(event);
-    };
 
     private readonly onRowClick = (event: MouseEvent): void => {
         const row = event.currentTarget as HTMLDivElement;
@@ -167,7 +160,18 @@ export class PathInputView extends VanillaView<PathInputViewProps> {
         );
         this.own(() => this.driver.dispose());
         this.inputView = this.child(new InputView(this.inputProps(props)));
-        this.popoverView = this.child(new PopoverView(this.popoverProps(props)));
+        this.popoverView = this.child(new PopoverView({
+            name: props.name ?? "path-input",
+            matchWidth: true,
+            maxHeight: 240,
+            takesFocus: false,
+            onClose: this.driver.model.onPopoverClose,
+            view: () => {
+                const content = new PathSuggestionContentView(this.suggestionProps(this.props));
+                content.root.setAttribute("role", "listbox");
+                return this.suggestionContentView = content;
+            },
+        }));
     }
 
     protected onMount(): void {
@@ -178,8 +182,7 @@ export class PathInputView extends VanillaView<PathInputViewProps> {
         this.root.append(this.inputView.root);
         this.inputView.mount();
         this.driver.model.setInputRef(this.inputView.inputElement);
-        this.root.append(this.popoverView.root);
-        this.popoverView.mount();
+        this.listen(this.popoverView.root, "mousedown", this.driver.model.onListMouseDown);
 
         this.bind(
             this.driver.model.state,
@@ -234,10 +237,9 @@ export class PathInputView extends VanillaView<PathInputViewProps> {
         const shouldOpen = open && this.driver.model.suggestions.length > 0;
         this.root.dataset.state = open ? "open" : "closed";
         this.inputView.update(this.inputProps(this.props));
-        this.popoverView.update(this.popoverProps(this.props));
-
         if (shouldOpen) this.suggestionContentView?.update(this.suggestionProps(this.props));
         else this.suggestionContentView = undefined;
+        this.popoverView.setOpen(shouldOpen, this.inputView.root);
     }
 
     private suggestionProps(props: PathInputViewProps): PathSuggestionContentProps {
@@ -246,28 +248,6 @@ export class PathInputView extends VanillaView<PathInputViewProps> {
             suggestions: this.driver.model.suggestions,
             separator: props.separator,
             activeIndex: this.driver.model.state.get().activeIndex,
-        };
-    }
-
-    private popoverProps(props: PathInputViewProps): PopoverViewProps {
-        const { name } = props;
-        const state = this.driver.model.state.get();
-        return {
-            name,
-            open: state.open && this.driver.model.suggestions.length > 0,
-            onClose: this.driver.model.onPopoverClose,
-            elementRef: this.driver.model.inputRef,
-            placement: "bottom-start",
-            offset: [0, 2],
-            matchAnchorWidth: true,
-            maxHeight: 240,
-            role: "listbox",
-            contentView: (host) => {
-                const content = new PathSuggestionContentView(this.suggestionProps(props));
-                host.append(content.root);
-                this.suggestionContentView = content;
-                return content;
-            },
         };
     }
 

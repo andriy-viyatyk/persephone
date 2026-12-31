@@ -1,13 +1,11 @@
 @layer app {
-    /* Adopts the popover shell as its root, so it declares its whole layout (see uikit/CLAUDE.md). */
-    [data-name="tab-sessions-popover"] {
+    [data-name="tab-sessions-popover"] > .popover-content {
         display: flex;
         flex-direction: column;
         box-sizing: border-box;
         gap: 4px;
         width: min(420px, calc(100vw - 16px));
         padding: 4px;
-        background: var(--color-bg-default, currentColor);
     }
 
     [data-name="tab-session-row"] {

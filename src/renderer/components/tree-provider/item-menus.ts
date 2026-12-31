@@ -1,5 +1,5 @@
 import type { ITreeProvider, ITreeProviderItem } from "../../api/types/io.tree";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import { isUrlOrCurl } from "../../content/link-utils";
 import { toClipboard } from "../../api/clipboard";
 import {

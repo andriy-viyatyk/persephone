@@ -46,7 +46,6 @@ class CsvOptionsModel extends TPopperModel<null, void> {
     };
 }
 
-const defaultOffset = [0, 2] as [number, number];
 const showCsvOptionsId = Symbol("ShowCsvOptions");
 
 const delimiterItems: RadioItem[] = [
@@ -176,17 +175,12 @@ class CsvOptionsView extends VanillaView<DialogViewProps> {
     }
 
     protected onMount(): void {
-        const pageId = this.model.gridModel?.page?.id;
-        const popoverView = this.child(new PopoverView({
-            elementRef: this.model.el,
-            offset: defaultOffset,
-            open: true,
+        this.child(new PopoverView({
+            name: "csv-options-popover",
+            pageId: this.model.gridModel?.page?.id,
             onClose: () => { void this.model.close(); },
-            placement: "bottom-start",
-            ...(pageId != null ? { "data-page-id": pageId } : {}),
-            contentView: (host) => new CsvOptionsContentView(host, this.model),
-        }));
-        popoverView.mount();
+            view: (host) => new CsvOptionsContentView(host, this.model),
+        })).open(this.model.el);
     }
 }
 

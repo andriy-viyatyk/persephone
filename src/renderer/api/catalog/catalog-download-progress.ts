@@ -13,7 +13,7 @@ import { errMessage } from "../../../shared/utils";
 export async function runCancellableDownload<T>(label: string, run: (operationId: string) => Promise<T>): Promise<T> {
     const { createProgress } = await import("../../uikit/Progress/progressModel");
     const operationId = crypto.randomUUID();
-    const progress = createProgress(label, { cancelLabel: t("dialogs.buttonCancel") });
+    const progress = createProgress(label, { canCancel: true });
     progress.signal.addEventListener("abort", () => void api.cancelCatalogOperation(operationId));
     return progress.show(run(operationId));
 }

@@ -35,7 +35,7 @@
 import { AVGrid, CALLBACK_OPTION_KEYS } from "av-grid";
 
 import { VanillaView } from "../shared/vanilla-view";
-import { CellTooltip } from "./cell-tooltip";
+import { startCellTooltips } from "./cell-tooltip";
 import type { DataGridInstance, DataGridProps } from "./types";
 import "./DataGrid.css";
 
@@ -86,8 +86,6 @@ export class DataGridView<R = any> extends VanillaView<DataGridProps<R>> {
     /** Callback props that currently have a trampoline installed — tracked by presence only. */
     private readonly bound = new Set<string>();
 
-    /** Hover-to-read for clipped cells. Owned here so every consumer gets it — see `cell-tooltip`. */
-    private cellTooltip: CellTooltip | undefined;
 
     // Rule 9: a concrete view declares a public constructor even when it only forwards.
     constructor(props: DataGridProps<R>) {
@@ -111,17 +109,7 @@ export class DataGridView<R = any> extends VanillaView<DataGridProps<R>> {
         // Registered before the grid-destroy disposer below, because disposal runs in
         // registration order and the tooltip's listeners must be gone before the grid they read
         // from is torn down.
-        const tooltipDisposables = this.disposables.child();
-        this.cellTooltip = new CellTooltip(
-            this.root,
-            () => this.grid,
-            tooltipDisposables,
-            this.props.name,
-        );
-        this.own(() => {
-            this.cellTooltip?.dispose();
-            this.cellTooltip = undefined;
-        });
+        this.own(startCellTooltips(this.root, () => this.grid));
 
         const grid = this.grid;
         this.own(() => {

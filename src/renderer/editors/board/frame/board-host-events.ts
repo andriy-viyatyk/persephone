@@ -3,7 +3,7 @@ import { errMessage } from "../../../../shared/utils";
 import { app } from "../../../api/app";
 import { themeService } from "../../../api/theme/theme-service";
 import { getPreviewGeneration } from "../../../theme/themes";
-import { dismissOverlays } from "../../../uikit/shared/overlayLayer";
+import { reportFramePress } from "../../../uikit/shared/frame-press";
 import type { BoardEditorModel } from "../BoardEditorModel";
 import { BoardFrameSession } from "./BoardFrameSession";
 
@@ -15,7 +15,7 @@ export class BoardHostEvents {
         });
     }
     interact(frame: HTMLIFrameElement): void {
-        dismissOverlays(frame);
+        reportFramePress(frame);
 
     }
     error({ message }: BoardToHostEvents["error"]): void {

@@ -8,7 +8,10 @@
     /* The icons of Persephone don't have the class that the kit gives to its own. */
     [data-type="button"] svg,
     [data-type="icon-button"] svg,
-    [data-type="segmented-control"] svg {
+    [data-type="segmented-control"] svg,
+    .pk-menu-icon svg,
+    .pk-dialog-buttons > .pk-button > svg,
+    .pk-dialog > .pk-panel-header > svg {
         flex: none;
         width: var(--pk-icon);
         height: var(--pk-icon);
@@ -17,5 +20,60 @@
     [data-type="button"][data-block] {
         display: flex;
         width: 100%;
+    }
+
+    /* The arrow of the split button, whose icon stands in a span. */
+    .pk-split-button > button[aria-haspopup]:last-child svg {
+        width: 12px;
+        height: 12px;
+    }
+
+    /* Below the header: its buttons stay usable. */
+    .pk-notifications {
+        top: 42px;
+    }
+
+    .pk-notification[data-type="notification"][data-id] {
+        cursor: pointer;
+    }
+
+    /* The menu bar lies above the pages. */
+    .app-content > .pk-progress-cover {
+        z-index: 7;
+    }
+
+    /* What a view puts into a popover. The popover is as large as it wants, and the content fills it. */
+    .popover-content {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .popover-content[data-scroll] {
+        overflow: auto;
+        scrollbar-color: var(--pk-scrollbar) transparent;
+        scrollbar-width: thin;
+    }
+
+    .dialog-body {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    /* An editor reaches the edges of the dialog. */
+    .pk-dialog > .pk-panel-body:has(> .dialog-body[data-flush]) {
+        display: flex;
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .dialog-body[data-flush] {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 0;
+        margin-bottom: 12px;
     }
 }

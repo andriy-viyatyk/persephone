@@ -1,59 +1,28 @@
-import type { VirtualElement } from "@floating-ui/dom";
 import { MenuView } from "../../../uikit/Menu/MenuView";
-import type { MenuProps } from "../../../uikit/Menu/MenuModel";
+import { createContentsElement } from "../../../uikit/shared/create-contents-element";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import type { DialogViewProps } from "../../../api/dialogs/dialog-view-registry";
-import type { AppPopupMenuModel, AppPopupMenuState } from "../../../api/dialogs/showPopupMenu";
+import type { AppPopupMenuModel } from "../../../api/dialogs/showPopupMenu";
 
-type AppPopupMenuPositionState = Pick<AppPopupMenuState, "items" | "x" | "y">;
-const defaultOffset = [8, 0] as [number, number];
-
+/** The context menu, or the menu of a button. It is open as long as its popper exists. */
 export class AppPopupMenuView extends VanillaView<DialogViewProps> {
     private readonly model: AppPopupMenuModel;
-    private readonly menuView: MenuView;
-    private readonly elementRef: VirtualElement;
+    private readonly menu: MenuView;
 
     public constructor(props: DialogViewProps) {
         const model = props.model as AppPopupMenuModel;
-        super(props, document.createElement("div"));
-        this.root.style.display = "contents";
+        super(props, createContentsElement());
         this.model = model;
-        this.elementRef = {
-            getBoundingClientRect: () => {
-                const { x, y } = model.state.get();
-                return {
-                    x,
-                    y,
-                    top: y,
-                    left: x,
-                    bottom: y,
-                    right: x,
-                    width: 0,
-                    height: 0,
-                };
-            },
-        };
-        this.menuView = this.child(new MenuView(this.menuProps(model.state.get())));
+        this.menu = this.child(new MenuView({
+            name: "app-popup-menu",
+            items: () => model.state.get().items,
+            onClose: () => { void model.close(); },
+        }));
     }
 
     protected onMount(): void {
-        this.menuView.mount();
-        this.bind(
-            this.model.state,
-            (state) => ({ items: state.items, x: state.x, y: state.y }),
-            (state) => this.menuView.update(this.menuProps(state)),
-        );
-    }
-
-    private menuProps(state: AppPopupMenuPositionState): MenuProps {
-        return {
-            name: "app-popup-menu",
-            open: true,
-            items: state.items,
-            elementRef: this.elementRef,
-            anchor: this.model.anchor,
-            offset: defaultOffset,
-            onClose: () => { void this.model.close(); },
-        };
+        const { x, y } = this.model.state.get();
+        this.menu.open(this.model.anchor ?? { x, y });
+        this.bind(this.model.state, (state) => state.items, () => this.menu.refresh());
     }
 }

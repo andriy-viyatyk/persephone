@@ -137,7 +137,7 @@ class BoardLifecycle {
         const params = { name: displayName, path: installed.root };
         // Own words: "Remove" and "Delete" read alike, above all translated, and one of them deletes.
         const keepFolderButton = { id: "Keep folder", label: t("api.uninstallBoardKeepFolderButton") };
-        const deleteFolderButton = { id: "Delete folder", label: t("api.uninstallBoardDeleteFolderButton") };
+        const deleteFolderButton = { id: "Delete folder", label: t("api.uninstallBoardDeleteFolderButton"), danger: true };
         const question = removal === "delete"
             ? { message: t("api.deleteBoardConfirmation", params), title: t("api.deleteBoardTitle"),
                 buttons: [DialogButton.delete] }

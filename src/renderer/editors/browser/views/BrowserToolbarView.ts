@@ -11,7 +11,7 @@ import { ButtonView } from "../../../uikit/Button/ButtonView";
 import { PopoverView } from "../../../uikit/Popover/PopoverView";
 import { SpinnerView } from "../../../uikit/Spinner/SpinnerView";
 import { DotView } from "../../../uikit/Dot/DotView";
-import { MenuToggle } from "../../../uikit/Menu/MenuToggle";
+import { MenuView } from "../../../uikit/Menu/MenuView";
 import { IncognitoIcon, TorIcon } from "../../../theme/language-icons";
 import color from "../../../theme/color";
 import { DownloadButtonView } from "./DownloadButton";
@@ -30,7 +30,6 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
     private readonly model: BrowserEditor;
     private readonly zoomButton: ButtonView; private readonly zoomPopover: PopoverView;
     private zoomContent: BrowserZoomContentView | undefined;
-    private zoomOpen = false;
     private readonly homeButton: IconButtonView; private readonly backButton: IconButtonView;
     private readonly forwardButton: IconButtonView; private readonly reloadButton: IconButtonView;
     private readonly bookmarksButton: IconButtonView; private readonly torInfoButton: IconButtonView;
@@ -49,7 +48,6 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
     private readonly translateButton: IconButtonView;
     private readonly translatePopover: PopoverView;
     private translateContent: BrowserTranslationPopoverContentView | undefined;
-    private translatePopoverOpen = false;
     private translationStateTabId = "";
     private translationStateUnsubscribe: (() => void) | undefined;
     /** Proxied-profile marker; opens the network info dialog. */
@@ -57,8 +55,8 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
     /** Unfocused URL-bar rendering (host emphasised) and the plain-`http:` marker. */
     private readonly urlDisplay: BrowserUrlDisplayView;
     private readonly notSecureChip = createNotSecureChip();
-    private readonly pageMenu = new MenuToggle();
-    private readonly searchMenu = new MenuToggle();
+    private readonly pageMenu: MenuView;
+    private readonly searchMenu: MenuView;
     private permissionsContent: SitePermissionsContentView | undefined;
     private spinner: SpinnerView | undefined;
     private dot: DotView | undefined;
@@ -67,7 +65,13 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         super(props, createPanelElement({ name: "browser-toolbar-content", direction: "row", align: "center", flex: true, gap: "xs" }));
         this.model = props.model;
         this.zoomButton = this.child(new ButtonView(this.zoomButtonProps(props.state)));
-        this.zoomPopover = this.child(new PopoverView(this.zoomPopoverProps()));
+        this.zoomPopover = this.child(new PopoverView({
+            name: "page-zoom-popover",
+            button: this.zoomButton.root,
+            placement: "bottom-end",
+            onClose: () => { this.zoomContent = undefined; },
+            view: (host) => this.zoomContent = new BrowserZoomContentView(this.zoomContentProps(), host),
+        }));
         this.startSlot = document.createElement("span"); this.startSlot.style.display = "contents";
         this.endSlot = document.createElement("span"); this.endSlot.style.display = "contents";
         this.torIndicator.dataset.torIndicator = "";
@@ -81,10 +85,27 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         this.reloadButton = this.child(new IconButtonView(this.reloadProps(props.state)));
         this.translateButton = make("toolbar-translate", "translate", t("translation.button"), this.handleTranslateClick);
         this.translateButton.update({ name: "toolbar-translate", size: "small", icon: "translate", title: t("translation.button"), "aria-label": t("translation.button"), onClick: this.handleTranslateClick });
-        this.translatePopover = this.child(new PopoverView(this.translatePopoverProps()));
+        this.translatePopover = this.child(new PopoverView({
+            name: "translation-source-popover",
+            onClose: () => { this.translateContent = undefined; },
+            view: (host) => {
+                const activeTabId = this.model.state.get().activeTabId;
+                const view = this.model.translation.tabView(activeTabId);
+                return this.translateContent = new BrowserTranslationPopoverContentView({
+                    tabId: activeTabId,
+                    state: view.state,
+                    pageError: view.page.lastError,
+                    onChange: this.model.translation.correctSource,
+                }, host);
+            },
+        }));
         this.navigate = this.child(new IconButtonView({ name: "url-navigate", size: "small", icon: "arrow-right", title: t("browser.navigate"), onClick: this.model.urlBar.handleNavigate }));
         this.sitePermissionsButton = this.child(new IconButtonView({ name: "url-site-permissions", size: "small", icon: "info", title: t("browser.sitePermissions"), onClick: this.toggleSitePermissions }));
-        this.sitePermissionsPopover = this.child(new PopoverView(this.sitePermissionsPopoverProps()));
+        this.sitePermissionsPopover = this.child(new PopoverView({
+            name: "site-permissions-popover",
+            onClose: () => this.model.sitePermissions.close(),
+            view: (host) => this.permissionsContent = new SitePermissionsContentView(this.sitePermissionsContentProps(), host),
+        }));
         this.star = this.child(new IconButtonView({ name: "url-bookmark-toggle", size: "small", icon: "star", title: t("browser.bookmarkAdd"), onClick: this.model.bookmarks.handleStarClick }));
         const urlBarState = this.model.urlBar.state.get();
         this.urlDisplay = this.child(new BrowserUrlDisplayView({ url: urlBarState.urlInput }));
@@ -95,6 +116,8 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         this.siteActions = this.child(new BrowserSiteActionsView({ model: this.model, state: props.state }));
         const downloads = this.child(new DownloadButtonView({ privateOwnerId: isPrivateBrowserSession(props.state) ? this.model.id : undefined }));
         this.moreButton = this.child(new IconButtonView(this.moreProps(props.state)));
+        this.pageMenu = this.child(new MenuView({ name: "page-menu", button: this.moreButton.root, placement: "bottom-end", items: () => getPageMenuItems(this.model) }));
+        this.searchMenu = this.child(new MenuView({ name: "search-engine-menu", button: this.searchEngineButton, items: () => this.model.urlBar.searchEngineMenuItems }));
         this.devtoolsButton = this.child(new IconButtonView(this.devtoolsProps(props.state)));
         this.closeButton = this.child(new IconButtonView(this.closeProps(props.state)));
         this.endSlot.append(this.navigate.root, this.siteActions.root, this.translateButton.root, this.star.root);
@@ -104,8 +127,6 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
             this.inputPanel,
             this.zoomButton.root, this.bookmarksButton.root, this.torInfoButton.root, downloads.root,
             this.moreButton.root, this.devtoolsButton.root, this.closeButton.root,
-            this.sitePermissionsPopover.root,
-            this.translatePopover.root, this.zoomPopover.root,
         );
         this.downloads = downloads;
     }
@@ -114,9 +135,9 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
     get urlAnchor(): Element { return this.inputPanel; }
     get urlInputElement(): HTMLInputElement { return this.input.inputElement; }
 
-    protected onMount(): void { this.listen(this.searchEngineButton, "click", (event) => { event.stopPropagation(); this.openSearchMenu(); }); this.listen(this.torIndicator, "click", (event) => { event.stopPropagation(); this.model.tor.toggleOverlay(); }); this.listen(this.proxyChip, "click", (event) => { event.stopPropagation(); void this.model.showNetworkInfoDialog(); }); this.homeButton.mount(); this.backButton.mount(); this.forwardButton.mount(); this.reloadButton.mount(); this.bookmarksButton.mount(); this.torInfoButton.mount(); this.moreButton.mount(); this.devtoolsButton.mount(); this.closeButton.mount(); this.zoomButton.mount(); this.zoomPopover.mount(); this.translateButton.mount(); this.input.mount(); this.model.urlBar.setUrlInputRef(this.input.inputElement); this.urlDisplay.mount(); this.navigate.mount(); this.star.mount(); this.siteActions.mount(); this.downloads.mount(); this.sitePermissionsButton.mount(); this.sitePermissionsPopover.mount(); this.translatePopover.mount(); this.own(this.model.pageRemote.changed.subscribe(() => this.sync(this.model.state.get()))); this.own(this.model.sitePermissions.state.subscribe(() => this.sync(this.model.state.get()))); this.bind(this.model.urlBar.state, (state) => ({ urlInput: state.urlInput, userHasTyped: state.userHasTyped }), ({ urlInput, userHasTyped }) => { this.urlDisplay.update({ url: urlInput }); this.input.update(this.urlInputProps(urlInput, userHasTyped)); this.syncUrlEntrySlot(this.props.state, userHasTyped, false); }); this.sync(this.props.state); }
+    protected onMount(): void { this.listen(this.searchEngineButton, "click", (event) => event.stopPropagation()); this.listen(this.torIndicator, "click", (event) => { event.stopPropagation(); this.model.tor.toggleOverlay(); }); this.listen(this.proxyChip, "click", (event) => { event.stopPropagation(); void this.model.showNetworkInfoDialog(); }); this.homeButton.mount(); this.backButton.mount(); this.forwardButton.mount(); this.reloadButton.mount(); this.bookmarksButton.mount(); this.torInfoButton.mount(); this.moreButton.mount(); this.devtoolsButton.mount(); this.closeButton.mount(); this.zoomButton.mount(); this.translateButton.mount(); this.input.mount(); this.model.urlBar.setUrlInputRef(this.input.inputElement); this.urlDisplay.mount(); this.navigate.mount(); this.star.mount(); this.siteActions.mount(); this.downloads.mount(); this.sitePermissionsButton.mount(); this.own(this.model.pageRemote.changed.subscribe(() => this.sync(this.model.state.get()))); this.own(this.model.sitePermissions.state.subscribe(() => this.sync(this.model.state.get()))); this.bind(this.model.urlBar.state, (state) => ({ urlInput: state.urlInput, userHasTyped: state.userHasTyped }), ({ urlInput, userHasTyped }) => { this.urlDisplay.update({ url: urlInput }); this.input.update(this.urlInputProps(urlInput, userHasTyped)); this.syncUrlEntrySlot(this.props.state, userHasTyped, false); }); this.sync(this.props.state); }
     protected onUpdate(props: BrowserToolbarProps): void { this.sync(props.state); }
-    protected onDispose(): void { this.pageMenu.dispose(); this.searchMenu.dispose(); this.translationStateUnsubscribe?.(); }
+    protected onDispose(): void { this.translationStateUnsubscribe?.(); }
 
     private sync(state: BrowserEditorState): void {
         this.siteActions.update({ model: this.model, state });
@@ -136,7 +157,6 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         if (aiVisionIndicator.source === "none") delete this.sitePermissionsButton.root.dataset.aiVisionSource;
         else this.sitePermissionsButton.root.dataset.aiVisionSource = aiVisionIndicator.source;
         this.zoomButton.update(this.zoomButtonProps(state));
-        this.zoomPopover.update(this.zoomPopoverProps());
         this.zoomContent?.update(this.zoomContentProps());
         this.homeButton.update(this.homeProps(state));
         this.backButton.update(this.backProps(state));
@@ -150,14 +170,13 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         this.devtoolsButton.update(this.devtoolsProps(state));
         this.closeButton.update(this.closeProps(state));
         this.renderStart(state, this.model.urlBar.state.get().userHasTyped);
-        this.sitePermissionsPopover.update(this.sitePermissionsPopoverProps());
+        this.syncSitePermissionsPopover();
         this.permissionsContent?.update(this.sitePermissionsContentProps());
         const translation = translationView.state;
         this.translateButton.update({ name: "toolbar-translate", size: "small", icon: "translate", title: t("translation.button"), "aria-label": t("translation.button"), tone: translation.active ? "accent" : undefined, hidden: !translation.available, onClick: this.handleTranslateClick });
-        this.translatePopover.update(this.translatePopoverProps());
         this.translateContent?.update({ tabId: state.activeTabId, state: translation, pageError: translationView.page.lastError, onChange: this.model.translation.correctSource });
-        this.pageMenu.update(() => ({ name: "page-menu", items: getPageMenuItems(this.model), placement: "bottom-end" }));
-        this.searchMenu.update(() => ({ name: "search-engine-menu", items: this.model.urlBar.searchEngineMenuItems, placement: "bottom-start" }));
+        this.pageMenu.refresh();
+        this.searchMenu.refresh();
     }
 
     private renderStart(state: BrowserEditorState, userHasTyped: boolean): void {
@@ -202,7 +221,7 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
             const tab = this.model.activeTab;
             this.model.sitePermissions.open(tab?.id || "", tab?.url || "");
         }
-        this.sitePermissionsPopover.update(this.sitePermissionsPopoverProps());
+        this.syncSitePermissionsPopover();
     };
 
     private sitePermissionsContentProps(): SitePermissionsContentProps {
@@ -228,36 +247,24 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
 
     private readonly reloadAfterPermissionChange = (): void => {
         this.model.sitePermissions.state.update((state) => { state.changed = false; state.open = false; });
-        this.sitePermissionsPopover.update(this.sitePermissionsPopoverProps());
+        this.syncSitePermissionsPopover();
         this.model.webview.reload();
     };
 
-    private sitePermissionsPopoverProps() {
-        return {
-            name: "site-permissions-popover",
-            open: this.model.sitePermissions.state.get().open,
-            elementRef: this.sitePermissionsButton?.root,
-            placement: "bottom-start" as const,
-            offset: [0, 4] as [number, number],
-            onClose: () => { this.model.sitePermissions.close(); this.sitePermissionsPopover.update(this.sitePermissionsPopoverProps()); },
-            contentView: (host: HTMLElement) => {
-                const content = new SitePermissionsContentView(this.sitePermissionsContentProps(), host);
-                this.permissionsContent = content;
-                return content;
-            },
-        };
+    private syncSitePermissionsPopover(): void {
+        const { open } = this.model.sitePermissions.state.get();
+        if (!open) this.permissionsContent = undefined;
+        this.sitePermissionsPopover.setOpen(open, this.sitePermissionsButton.root);
     }
 
     private readonly handleTranslateClick = (): void => {
         const tabId = this.model.state.get().activeTabId;
         if (this.model.translation.tabView(tabId).state.active) {
-            this.translatePopoverOpen = false;
-            this.translatePopover.update(this.translatePopoverProps());
+            this.translatePopover.close();
             void this.model.translation.toggle(tabId);
             return;
         }
-        this.translatePopoverOpen = true;
-        this.translatePopover.update(this.translatePopoverProps());
+        if (!this.translatePopover.isOpen) this.translatePopover.open(this.translateButton.root);
         void this.model.translation.toggle(tabId);
     };
 
@@ -292,7 +299,7 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
     }
     private moreProps(_state: BrowserEditorState) {
         return { name: "toolbar-more", size: "small" as const, icon: "more-vert" as const,
-            title: t("browser.toolbarPageMenu"), onClick: this.openPageMenuCommand };
+            title: t("browser.toolbarPageMenu") };
     }
     private devtoolsProps(_state: BrowserEditorState) {
         return { name: "toolbar-devtools", size: "small" as const, icon: "settings" as const,
@@ -303,7 +310,6 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
             title: t("shell.closeTab"), onClick: this.closeActiveTab };
     }
 
-    private readonly openPageMenuCommand = (): void => this.openPageMenu();
     private readonly closeActiveTab = (): void => this.model.tabs.closeTab(this.model.state.get().activeTabId);
 
     private zoomContentProps(): BrowserZoomContentProps {
@@ -315,46 +321,6 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
 
     private zoomButtonProps(_state: BrowserEditorState) {
         const value = this.model.activeTab?.zoomPercent ?? PAGE_ZOOM_DEFAULT;
-        return { name: "toolbar-page-zoom", size: "small" as const, children: `${value}%`, title: t("browser.pageZoom"), "aria-label": t("browser.pageZoom"), "aria-expanded": this.zoomOpen, onClick: () => { this.zoomOpen = !this.zoomOpen; if (!this.zoomOpen) this.zoomContent = undefined; this.zoomPopover.update(this.zoomPopoverProps()); this.zoomButton.update(this.zoomButtonProps(this.model.state.get())); } };
+        return { name: "toolbar-page-zoom", size: "small" as const, children: `${value}%`, title: t("browser.pageZoom"), "aria-label": t("browser.pageZoom") };
     }
-
-    private zoomPopoverProps() {
-        return {
-            name: "page-zoom-popover", open: this.zoomOpen, elementRef: this.zoomButton?.root,
-            placement: "bottom-end" as const, offset: [0, 4] as [number, number],
-            onClose: () => { this.zoomOpen = false; this.zoomContent = undefined; this.zoomPopover.update(this.zoomPopoverProps()); this.zoomButton.update(this.zoomButtonProps(this.model.state.get())); },
-            contentView: (host: HTMLElement) => {
-                const content = new BrowserZoomContentView(this.zoomContentProps(), host);
-                this.zoomContent = content;
-                return content;
-            },
-        };
-    }
-
-    private translatePopoverProps() {
-        return {
-            name: "translation-source-popover",
-            open: this.translatePopoverOpen,
-            elementRef: this.translateButton?.root,
-            placement: "bottom-start" as const,
-            offset: [0, 4] as [number, number],
-            onClose: () => { this.translatePopoverOpen = false; this.translatePopover.update(this.translatePopoverProps()); },
-            contentView: (host: HTMLElement) => {
-                const activeTabId = this.model.state.get().activeTabId;
-                const view = this.model.translation.tabView(activeTabId);
-                const content = new BrowserTranslationPopoverContentView({
-                    tabId: activeTabId,
-                    state: view.state,
-                    pageError: view.page.lastError,
-                    onChange: this.model.translation.correctSource,
-                }, host);
-                this.translateContent = content;
-                return content;
-            },
-        };
-    }
-
-    private openSearchMenu(): void { this.searchMenu.toggle(this.searchEngineButton, { name: "search-engine-menu", items: this.model.urlBar.searchEngineMenuItems, placement: "bottom-start" }); }
-    private openPageMenu(): void { this.pageMenu.toggle(this.moreButton.root, { name: "page-menu", items: getPageMenuItems(this.model), placement: "bottom-end" }); }
 }
-

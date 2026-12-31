@@ -21,7 +21,7 @@ export class NamespaceCollisionDialogView extends VanillaView<DialogViewProps> {
         const collisionElement = createTextElement("");
         const rootElement = createTextElement(state.collidingRoot, { color: "light" });
         const bodyPanel = createPanelElement(
-            { direction: "column", gap: "md", paddingX: "xxl", paddingY: "xl" },
+            { direction: "column", gap: "md" },
             [
                 collisionElement,
                 rootElement,
@@ -34,12 +34,10 @@ export class NamespaceCollisionDialogView extends VanillaView<DialogViewProps> {
             name: "namespace-collision-dialog",
             title: t("dialogs.namespaceCollisionTitle"),
             icon: "warning",
-            minWidth: 420,
-            maxWidth: 640,
             body: bodyPanel,
             buttons: [
-                { id: "cancel", label: t("dialogs.buttonCancel"), cancel: true, onClick: () => { void model.close(false); } },
                 { id: "register", label: t("dialogs.namespaceRegisterAnyway"), variant: "primary", onClick: () => { void model.close(true); } },
+                { id: "cancel", label: t("dialogs.buttonCancel"), cancel: true, onClick: () => { void model.close(false); } },
             ],
             onCancel: () => { void model.close(false); },
         });

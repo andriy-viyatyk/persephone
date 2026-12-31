@@ -44,13 +44,6 @@ export class TextDialogModel extends TDialogModel<TextDialogProps, TextDialogRes
         this.editorText = state.get().text || "";
     }
 
-    handleKeyDown = (event: KeyboardEvent) => {
-        if (event.key === "Escape") {
-            event.preventDefault();
-            void this.close(undefined);
-        }
-    };
-
     handleEditorChange = (value: string | undefined) => {
         this.editorText = value || "";
     };

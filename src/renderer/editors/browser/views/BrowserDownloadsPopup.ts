@@ -9,7 +9,7 @@ import { PopoverView } from "../../../uikit/Popover/PopoverView";
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
 import { SpacerView } from "../../../uikit/Spacer/SpacerView";
 import { createTextElement } from "../../../uikit/Text/text-style";
-import { attachTooltip, type TooltipAttachment } from "../../../uikit/Tooltip/attach-tooltip";
+import { setTooltip } from "@persephone-ui/core";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import color from "../../../theme/color";
 import { WindowsIcon } from "../../../theme/language-icons";
@@ -54,11 +54,9 @@ class DownloadsPopupModel extends TPopperModel<DownloadsPopupState, void> {
 // =============================================================================
 
 const downloadsPopupId = Symbol("DownloadsPopup");
-const popupOffset: [number, number] = [0, 4];
 
 interface DownloadItemResources {
     readonly buttons: Array<ButtonView | IconButtonView>;
-    readonly tooltip: TooltipAttachment;
     /** Everything except progress; a row is rebuilt only when this changes. */
     readonly shapeKey: string;
     readonly statusText: HTMLElement;
@@ -215,9 +213,7 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
 
         const filenamePanel = createPanelElement({ flex: true, overflow: "hidden" });
         filenamePanel.append(createTextElement(filename, { truncate: true, size: "md" }));
-        const tooltip = attachTooltip(filenamePanel, {
-            content: entry.savePath || filename,
-        });
+        setTooltip(filenamePanel, entry.savePath || filename);
 
         const statusText = createTextElement(downloadStatusText(entry), { size: "sm", color: "light", nowrap: true });
         const statusPanel = createPanelElement({ direction: "row", align: "center", gap: "md" }, [
@@ -315,7 +311,7 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
 
         return {
             element: itemPanel,
-            resources: { buttons, tooltip, shapeKey: rowShapeKey(entry), statusText, progressFill },
+            resources: { buttons, shapeKey: rowShapeKey(entry), statusText, progressFill },
         };
     }
 
@@ -340,8 +336,7 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
         const resources = this.itemResources;
         this.itemResources = [];
         this.listPanel?.replaceChildren();
-        resources.forEach(({ buttons, tooltip }) => {
-            tooltip.dispose();
+        resources.forEach(({ buttons }) => {
             buttons.forEach((button) => this.releaseChild(button));
         });
     }
@@ -357,14 +352,12 @@ class DownloadsPopupView extends VanillaView<DialogViewProps> {
     }
 
     protected onMount(): void {
-        const popoverView = this.child(new PopoverView({
+        this.child(new PopoverView({
             name: "downloads-popup",
-            open: true,
-            ...this.model.position,
+            placement: "bottom-end",
             onClose: () => { void this.model.close(); },
-            contentView: (host) => new DownloadsPopupContentView(host, this.model.privateOwnerId),
-        }));
-        popoverView.mount();
+            view: (host) => new DownloadsPopupContentView(host, this.model.privateOwnerId),
+        })).open(this.model.anchor);
     }
 }
 
@@ -385,11 +378,7 @@ export const showDownloadsPopup = async (anchor: Element, privateOwnerId?: strin
     const state = new TComponentState(defaultDownloadsPopupState);
     const model = new DownloadsPopupModel(state);
     model.privateOwnerId = privateOwnerId;
-    model.position = {
-        elementRef: anchor,
-        placement: "bottom-end",
-        offset: popupOffset,
-    };
+    model.anchor = anchor;
     await showPopper<void>({ viewId: downloadsPopupId, model });
 };
 

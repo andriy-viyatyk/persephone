@@ -1,6 +1,5 @@
 import { applyRestProps, clearRestListeners, createRestPropsState, setRestProp, splitProps, type CompleteKeys, NativeButtonHTMLAttributes, RestPropsState } from "../shared/dom-props";
 
-import { attachTooltip, type TooltipAttachment } from "../Tooltip/attach-tooltip";
 import { createIconElement, createIconPlaceholderElement, isIconName } from "../shared/slots";
 import { fillSlot } from "../shared/fill-slot";
 import { VanillaView } from "../shared/vanilla-view";
@@ -40,7 +39,8 @@ export class ButtonView extends VanillaView<ButtonViewProps> {
     private labelCleanup: (() => void) | undefined;
     private icon: IconRef | undefined;
     private iconNode: Node | undefined;
-    private tooltip: TooltipAttachment | undefined;
+    /** While the mouse is on the button, the kit has the title. */
+    private title = "";
 
     public constructor(props: ButtonViewProps) {
         super(props, document.createElement("button"));
@@ -53,10 +53,6 @@ export class ButtonView extends VanillaView<ButtonViewProps> {
         this.root.append(this.label);
         this.applyProps(this.props);
         this.listen(this.root, "keydown", this.handleKeyDown);
-        this.tooltip = attachTooltip(this.root, {
-            content: this.props.title ?? null,
-        });
-        this.own(() => this.tooltip?.dispose());
         this.own(() => this.labelCleanup?.());
         this.own(() => clearRestListeners(this.root, this.restPropsState));
     }
@@ -64,13 +60,13 @@ export class ButtonView extends VanillaView<ButtonViewProps> {
     protected onUpdate(props: ButtonViewProps): void {
         this.applyProps(props);
         this.updateTargetedRestProps(props);
-        this.tooltip?.update({ content: props.title ?? null });
     }
 
     private applyProps(props: ButtonViewProps): void {
         const button = this.root as HTMLButtonElement;
         button.type = props.type ?? "button";
         button.disabled = Boolean(props.disabled);
+        if ((props.title ?? "") !== this.title) button.title = this.title = props.title ?? "";
         const { dataset } = button;
         dataset.type = "button";
         setData(dataset, "name", props.name);
@@ -100,7 +96,8 @@ export class ButtonView extends VanillaView<ButtonViewProps> {
         setRestProp(this.root, "onClick", rest.onClick, this.restPropsState);
         setRestProp(this.root, "role", rest.role, this.restPropsState);
         setRestProp(this.root, "aria-checked", rest["aria-checked"], this.restPropsState);
-        setRestProp(this.root, "aria-expanded", rest["aria-expanded"], this.restPropsState);
+        // Without it the popover or menu that has this button as its `button` says it.
+        if ("aria-expanded" in rest) setRestProp(this.root, "aria-expanded", rest["aria-expanded"], this.restPropsState);
         setRestProp(this.root, "tabIndex", rest.tabIndex, this.restPropsState);
     }
 

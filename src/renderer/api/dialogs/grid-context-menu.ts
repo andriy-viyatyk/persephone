@@ -23,7 +23,7 @@
  */
 
 import { CopyIcon, DeleteIcon, PasteIcon, PlusIcon } from "../../theme/icons";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import type { GridContextMenuEvent } from "../../uikit/DataGrid";
 import { showAppPopupMenu } from "./showPopupMenu";
 

@@ -21,7 +21,7 @@ import { TraitTypeId, getTraitDragData, hasTraitDragData } from "../../core/trai
 import { TreeView } from "../../uikit/Tree/TreeView";
 import type { TreeProps } from "../../uikit/Tree/types";
 import { createIconElement } from "../../uikit/shared/slots";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { editorCategories, type CategoryRef } from "../../api/editor-categories";
 import { getCreatableItemLabel, getCreatableItems, getDisabledBundledBoardItems, type CreatableItem } from "../../api/creatable-items";

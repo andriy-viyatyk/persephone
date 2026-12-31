@@ -1,8 +1,7 @@
 import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
-import type { MenuAttachOptions } from "../../uikit/Menu/attach-menu";
-import { MenuToggle } from "../../uikit/Menu/MenuToggle";
-import type { MenuItem } from "../../uikit/Menu/types";
+import { MenuView } from "../../uikit/Menu/MenuView";
+import type { MenuItem } from "../../core/events/context-menu";
 import { DrawIcon } from "../../theme/language-icons";
 import { createIconComponentElement } from "../../theme/icons";
 import { t } from "../../../shared/i18n/t";
@@ -59,10 +58,18 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
             this.controls.push({ key, button: this.child(button) });
             this.root.append(button.root);
             button.mount();
-            if (item.kind === "menu") this.menus.set(item.buttonName, { item, toggle: new MenuToggle() });
+            if (item.kind === "menu") {
+                const menu: MenuState = {
+                    item,
+                    view: this.child(new MenuView({
+                        name: item.menuName,
+                        items: () => menu.item.entries.map((entry) => entry.kind === "entry" ? entry.item : this.menuActionItem(entry.action, menu.item.menuName)),
+                    })),
+                };
+                this.menus.set(item.buttonName, menu);
+            }
         }
         this.own(() => {
-            for (const menu of this.menus.values()) menu.toggle.dispose();
             this.menus.clear();
             this.pendingTimers.forEach(clearTimeout);
             this.pendingTimers.clear();
@@ -78,9 +85,9 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
                 if (menu) {
                     menu.item = item;
                     if (item.buttonName === "image-save" && !this.modelStateUrl) {
-                        void guard("Failed to close image save menu", () => menu.toggle.close());
+                        void guard("Failed to close image save menu", () => menu.view.close());
                     } else {
-                        menu.toggle.update(() => this.menuOptions(menu));
+                        menu.view.refresh();
                     }
                 }
             }
@@ -168,16 +175,7 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
             if (!(event.currentTarget instanceof Element)) return;
             const menu = this.menus.get(buttonName);
             if (!menu) return;
-            menu.toggle.toggle(event.currentTarget, this.menuOptions(menu));
-        };
-    }
-
-    private menuOptions(menu: MenuState): MenuAttachOptions {
-        return {
-            name: menu.item.menuName,
-            items: menu.item.entries.map((entry) => entry.kind === "entry" ? entry.item : this.menuActionItem(entry.action, menu.item.menuName)),
-            placement: "bottom-start",
-            offset: [-4, 4],
+            menu.view.toggle(event.currentTarget);
         };
     }
 
@@ -216,5 +214,5 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
 
 interface MenuState {
     item: Extract<ImageToolbarItem, { kind: "menu" }>;
-    toggle: MenuToggle;
+    view: MenuView;
 }

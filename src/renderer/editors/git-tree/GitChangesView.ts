@@ -11,7 +11,7 @@ import { SplitterView } from "../../uikit/Splitter/SplitterView";
 import type { SplitterProps } from "../../uikit/Splitter/SplitterView";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";

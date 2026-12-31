@@ -86,8 +86,6 @@ setUikitText({
     collapse: t("uikit.collapse"),
     expand: t("uikit.expand"),
     resetZoom: t("uikit.resetZoom"),
-    // The view fills the placeholder.
-    waitingNotifications: t("uikit.waitingNotifications", { count: "{count}" }),
     noRows: t("uikit.noRows"),
     noResults: t("uikit.noResults"),
     noItems: t("uikit.noItems"),
@@ -99,6 +97,9 @@ setUikitText({
     selectAll: t("uikit.selectAll"),
 });
 texts.clear = t("menus.clear");
+texts.close = t("common.close");
+texts.cancel = t("common.cancel");
+texts.moreNotifications = t("uikit.waitingNotifications", { count: "{count}" });
 
 export interface RefreshedLanguagePacks {
     readonly builtInPacks: LanguagePack[];

@@ -5,7 +5,7 @@ import {
     Traited,
     TraitType,
 } from "../../core/traits/traits";
-import type { MenuItem } from "../Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import type { IconRef, SlotText } from "../shared/slots";
 import type { SlotContent } from "../shared/fill-slot";
 

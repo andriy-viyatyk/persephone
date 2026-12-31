@@ -6,7 +6,6 @@ import type { CellEditEvent, Column, DataGridInstance, DataType } from "../../..
 import { resolveFilterMode, rewriteRowKeys, withFilterMode, type GridFilterMode, type RowKeyChange } from "../utils/grid-utils";
 import { DataGridView } from "../../../uikit/DataGrid/DataGridView";
 import { PopoverView } from "../../../uikit/Popover/PopoverView";
-import type { PopoverViewProps } from "../../../uikit/Popover/PopoverView";
 import { ButtonView } from "../../../uikit/Button/ButtonView";
 import { SpacerView } from "../../../uikit/Spacer/SpacerView";
 import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../../uikit/Panel/panel-style";
@@ -432,7 +431,6 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     };
 }
 
-const defaultOffset = [0, 2] as [number, number];
 const showColumnsOptionsId = Symbol("ShowColumnsOptions");
 
 interface ColumnsOptionsFooterProps {
@@ -458,25 +456,25 @@ class ColumnsOptionsFooterView extends VanillaView<ColumnsOptionsFooterProps> {
             }),
         );
 
-        const cancelButton = this.child(new ButtonView({
-            name: "columns-options-cancel",
-            onClick: () => this.props.model.close(undefined),
-                    children: t("common.cancel"),
-        }));
         const applyButton = this.child(new ButtonView({
             name: "columns-options-apply",
             variant: "primary",
             onClick: () => { void this.props.model.applyChanges(); },
-                    children: t("common.apply"),
+            children: t("common.apply"),
+        }));
+        const cancelButton = this.child(new ButtonView({
+            name: "columns-options-cancel",
+            onClick: () => this.props.model.close(undefined),
+            children: t("common.cancel"),
         }));
         const spacer = this.child(new SpacerView({}));
         const children: Node[] = [];
         if (this.props.error) children.push(createTextElement(this.props.error, { color: "error" }));
-        children.push(spacer.root, cancelButton.root, applyButton.root);
+        children.push(spacer.root, applyButton.root, cancelButton.root);
         this.root.append(...children);
         spacer.mount();
-        cancelButton.mount();
         applyButton.mount();
+        cancelButton.mount();
     }
 }
 
@@ -584,20 +582,16 @@ class ColumnsOptionsView extends VanillaView<DialogViewProps> {
     }
 
     protected onMount(): void {
-        const popoverView = this.child(new PopoverView({
-            elementRef: this.model.el,
-            offset: defaultOffset,
-            open: true,
-            placement: "bottom-start",
+        this.child(new PopoverView({
+            name: "columns-options-popover",
+            pageId: this.model.pageId,
             resizable: true,
-            // The editing grid's own popovers (a select cell's option list) are portaled outside
-            // this popover; a click on an option is not a click outside Edit Columns.
-            outsideClickIgnoreSelector: ".avg-popover",
-            ...(this.model.pageId != null ? { "data-page-id": this.model.pageId } : {}),
-            onClose: this.model.closeIfUnchanged,
-            contentView: (host) => new ColumnsOptionsContentView(host, this.model),
-        } satisfies PopoverViewProps));
-        popoverView.mount();
+            onCancel: () => {
+                this.model.closeIfUnchanged(); // closes the popover too
+                return false;
+            },
+            view: (host) => new ColumnsOptionsContentView(host, this.model),
+        })).open(this.model.el);
     }
 }
 

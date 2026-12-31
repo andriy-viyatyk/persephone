@@ -1,6 +1,6 @@
 import { IconButtonView, type IconButtonProps } from "../IconButton/IconButtonView";
 import { InputView, type InputProps } from "../Input/InputView";
-import { PopoverView, type PopoverViewProps } from "../Popover/PopoverView";
+import { PopoverView } from "../Popover/PopoverView";
 import { cssLength, setOrRemoveAttr, toggleAttr } from "./dom-props";
 import { VanillaView, type IMountableView } from "./vanilla-view";
 
@@ -36,14 +36,20 @@ export class DropdownFieldView extends VanillaView<DropdownFieldProps> {
     private readonly chevron: IconButtonView;
     private readonly input: InputView;
     private readonly popover: PopoverView;
-    /** The open list's root in the overlay layer, or null while closed. */
-    private listRoot: HTMLDivElement | null = null;
 
     public constructor(props: DropdownFieldProps, host: HTMLElement) {
         super(props, host);
         this.chevron = this.child(new IconButtonView(this.chevronProps()));
         this.input = this.child(new InputView(this.inputProps()));
-        this.popover = this.child(new PopoverView(this.popoverProps()));
+        this.popover = this.child(new PopoverView({
+            name: props.popup.name ?? "dropdown",
+            matchWidth: props.popup.matchAnchorWidth,
+            scroll: props.popup.scroll,
+            gap: 2,
+            takesFocus: false,
+            onClose: () => this.props.onClose(),
+            view: (listHost) => this.props.content(listHost),
+        }));
     }
 
     public get inputElement(): HTMLInputElement {
@@ -61,8 +67,8 @@ export class DropdownFieldView extends VanillaView<DropdownFieldProps> {
         this.listen(field, "keydown", this.handleKeyDown);
         this.listen(field, "paste", this.selectLabel);
         this.listen(field, "contextmenu", this.selectLabel);
-        this.root.append(this.popover.root);
-        this.popover.mount();
+        // A press on a row or the scrollbar of a typed field leaves the focus in the input.
+        this.listen(this.popover.root, "mousedown", (event) => { if (this.props.typeable) event.preventDefault(); });
         this.sync();
     }
 
@@ -74,7 +80,7 @@ export class DropdownFieldView extends VanillaView<DropdownFieldProps> {
         this.root.dataset.state = this.props.open ? "open" : "closed";
         this.input.update(this.inputProps());
         this.chevron.update(this.chevronProps());
-        this.popover.update(this.popoverProps());
+        this.popover.setOpen(this.props.open, this.root);
     }
 
     private inputProps(): InputProps {
@@ -96,33 +102,8 @@ export class DropdownFieldView extends VanillaView<DropdownFieldProps> {
         };
     }
 
-    /** Exactly the props `PopoverView` names, never the composing view's rest props. */
-    private popoverProps(): PopoverViewProps {
-        const { open, popup, typeable, content } = this.props;
-        return {
-            ...popup,
-            open,
-            onClose: this.handleClose,
-            elementRef: this.root,
-            placement: "bottom-start",
-            offset: [0, 2],
-            // A press on a row or the scrollbar of a typed field leaves the focus in the input.
-            onMouseDown: typeable ? this.keepFocus : undefined,
-            onFloatingRoot: this.setListRoot,
-            contentView: content,
-        };
-    }
-
-    private readonly setListRoot = (root: HTMLDivElement | null): void => {
-        this.listRoot = root;
-    };
-
     private readonly keepFocus = (event: MouseEvent): void => {
         event.preventDefault();
-    };
-
-    private readonly handleClose = (): void => {
-        this.props.onClose();
     };
 
     private readonly handleClick = (): void => {
@@ -141,7 +122,7 @@ export class DropdownFieldView extends VanillaView<DropdownFieldProps> {
     private readonly handleDocumentFocusIn = (event: FocusEvent): void => {
         if (!this.props.open) return;
         const target = event.target;
-        if (target instanceof Node && !this.root.contains(target) && !this.listRoot?.contains(target)) {
+        if (target instanceof Node && !this.root.contains(target) && !this.popover.root.contains(target)) {
             this.props.onClose();
         }
     };

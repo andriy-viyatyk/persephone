@@ -18,7 +18,7 @@
 }
 
 @layer app {
-    [data-name="add-repository-dialog"] [data-type="repositories-add-form"] { display: grid; gap: var(--gap-md, 6px); padding: var(--space-lg, 12px); }
+    [data-name="add-repository-dialog"] [data-type="repositories-add-form"] { display: grid; gap: var(--gap-md, 6px); }
     [data-name="add-repository-dialog"] [data-type="repositories-add-form"] label { display: grid; gap: var(--gap-xs, 2px); }
     [data-name="add-repository-dialog"] [data-name="board-catalog-error"] { color: var(--color-error-text); white-space: pre-line; }
 }

@@ -263,7 +263,7 @@ async function runTreeTransfer(
         }
     }
     const move = mode === "move";
-    const progress = createProgress(t("dialogs.treeTransferProgressTitle"), { cancelLabel: t("dialogs.buttonCancel") });
+    const progress = createProgress(t("dialogs.treeTransferProgressTitle"), { canCancel: true });
     const cancelExternal = () => externalController?.abort();
     progress.signal.addEventListener("abort", cancelExternal, { once: true });
     try {

@@ -8,7 +8,7 @@ let next = 1;
  * keyboard-accessible. The requirement on this function is: unique per instance, and stable for that
  * instance's whole lifetime.
  *
- * Follows `tooltipRegistry.nextId()`'s shape. Do not reset the counter — an id reused after a
+ * Do not reset the counter — an id reused after a
  * remount could collide with an `aria-activedescendant` still pointing at the previous instance.
  */
 export function nextElementId(prefix: string): string {

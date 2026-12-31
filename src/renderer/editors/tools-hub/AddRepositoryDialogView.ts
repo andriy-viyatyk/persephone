@@ -1,19 +1,23 @@
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
-import { ButtonView } from "../../uikit/Button/ButtonView";
 import { InputView } from "../../uikit/Input/InputView";
-import { DialogFrameView } from "../../uikit/Dialog/DialogFrameView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { t } from "../../../shared/i18n/t";
 import type { AddRepositoryDialogModel } from "./AddRepositoryDialog";
+
+function addRepositoryButtons(model: AddRepositoryDialogModel, submit: () => void): DialogFrameButton[] {
+    const { busy } = model.state.get().repositories.state.get();
+    return [
+        { id: "add", name: "board-catalog-add", variant: "primary", label: t("settings.boardCatalogAdd"), disabled: busy, onClick: submit },
+        { id: "cancel", name: "repositories-add-cancel", label: t("common.cancel"), cancel: true, disabled: busy, onClick: model.closeDialog },
+    ];
+}
 
 export class AddRepositoryDialogView extends VanillaView<DialogViewProps> {
     private readonly model: AddRepositoryDialogModel;
     private readonly frame: DialogFrameView;
     private readonly form: HTMLFormElement;
     private readonly inputs: InputView[];
-    private readonly submit: ButtonView;
-    private readonly cancel: ButtonView;
     private readonly status: HTMLDivElement;
     constructor(props: DialogViewProps) {
         const model = props.model as AddRepositoryDialogModel;
@@ -35,17 +39,6 @@ export class AddRepositoryDialogView extends VanillaView<DialogViewProps> {
                 onChange: repository.setName,
             }),
         ];
-        const submit = new ButtonView({
-            name: "board-catalog-add",
-            type: "submit",
-            variant: "primary",
-            children: t("settings.boardCatalogAdd"),
-        });
-        const cancel = new ButtonView({
-            name: "repositories-add-cancel",
-            children: t("common.cancel"),
-            onClick: model.closeDialog,
-        });
         const form = document.createElement("form");
         form.dataset.type = "repositories-add-form";
         const labels = [t("settings.boardCatalogUrlLabel"), t("settings.boardCatalogBranchLabel"), t("settings.boardCatalogNameLabel")];
@@ -57,22 +50,16 @@ export class AddRepositoryDialogView extends VanillaView<DialogViewProps> {
         });
         const status = document.createElement("div");
         status.dataset.name = "board-catalog-error";
-        const buttons = createPanelElement({
-            direction: "row",
-            gap: "sm",
-        });
-        buttons.dataset.part = "dialog-actions";
-        buttons.append(submit.root, cancel.root);
-        form.append(status, buttons);
+        form.append(status);
         const frame = new DialogFrameView({
             name: "add-repository-dialog",
             title: t("tools.addRepositoryTitle"),
             width: 550,
             body: form,
-            views: [...inputs, submit, cancel],
+            views: inputs,
+            buttons: addRepositoryButtons(model, () => form.requestSubmit()),
             onCancel: model.closeDialog,
-            cancelOnBackdrop: true,
-            // Without this the frame focuses the dialog: the buttons are in the body, so there is no `cancel` button.
+            onSubmit: () => form.requestSubmit(),
             initialFocus: () => inputs[0].root.querySelector<HTMLInputElement>("input"),
         });
         super(props, frame.root);
@@ -81,8 +68,6 @@ export class AddRepositoryDialogView extends VanillaView<DialogViewProps> {
         this.form = form;
         this.status = status;
         this.inputs = inputs; // the views are owned by the frame
-        this.submit = submit;
-        this.cancel = cancel;
     }
     protected onMount(): void {
         const repository = this.model.state.get().repositories;
@@ -110,19 +95,7 @@ export class AddRepositoryDialogView extends VanillaView<DialogViewProps> {
             disabled: state.busy,
             onChange: setters[index],
         }));
-        this.submit.update({
-            name: "board-catalog-add",
-            type: "submit",
-            variant: "primary",
-            children: t("settings.boardCatalogAdd"),
-            disabled: state.busy,
-        });
-        this.cancel.update({
-            name: "repositories-add-cancel",
-            children: t("common.cancel"),
-            disabled: state.busy,
-            onClick: this.model.closeDialog,
-        });
+        this.frame.setButtons(addRepositoryButtons(this.model, () => this.form.requestSubmit()));
         this.status.textContent = state.statusTone === "error" ? state.status : "";
     }
 }

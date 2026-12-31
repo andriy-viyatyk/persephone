@@ -1,4 +1,4 @@
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import type { SlotContent } from "../../uikit/shared/fill-slot";
 import type { SlotText } from "../../uikit/shared/slots";
 import { TreeView } from "../../uikit/Tree/TreeView";

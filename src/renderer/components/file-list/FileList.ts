@@ -1,5 +1,5 @@
 import type { SlotContent } from "../../uikit/shared/fill-slot";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import type { IconRef } from "../../uikit/shared/slots";
 import { TComponentModel } from "../../core/state/model";
 

@@ -8,7 +8,7 @@ import { t } from "../../../../shared/i18n/t";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { SubtreeSwap } from "../../../uikit/shared/subtree-swap";
 import color from "../../../theme/color";
-import { dismissOverlays } from "../../../uikit/shared/overlayLayer";
+import { reportFramePress } from "../../../uikit/shared/frame-press";
 import { BrowserSecondaryViewsView } from "./BrowserSecondaryViews";
 import { BrowserBookmarks } from "../BrowserBookmarks";
 import { LinkActionView, LinkBreadcrumbView } from "../../link-editor/LinkToolbarViews";
@@ -90,7 +90,7 @@ class BrowserWebviewItemView extends VanillaView<BrowserWebviewItemProps> {
         // programmatic focus), so this is a second dismissal trigger alongside the
         // `guest-pointerdown` ping below — and it carried the same dead `mousedown`.
         const onFocus = (): void => {
-            dismissOverlays(this.webview);
+            reportFramePress(this.webview);
         };
         this.listenNative("focus", onFocus);
 

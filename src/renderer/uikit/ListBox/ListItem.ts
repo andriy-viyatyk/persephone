@@ -30,11 +30,6 @@ export interface ListItemOwnProps {
      * or empty string, no tooltip is rendered.
      */
     tooltip?: SlotText;
-    /**
-     * Override the Tooltip's `delayShow` (ms) for this row. Only meaningful when `tooltip`
-     * is set. Leave undefined to use the global Tooltip default.
-     */
-    tooltipDelayShow?: number;
     /** Trailing slot — defaults to a check icon when `selected`. */
     trailing?: SlotContent;
     /** Direct DOM trailing content supplied by a vanilla parent. */

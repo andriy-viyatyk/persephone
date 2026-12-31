@@ -6,7 +6,7 @@ import { browserSessionsStore } from "../../api/browser-sessions/session-store";
 import { guard } from "../../core/utils/guard";
 import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
 import { TruncatedTextView } from "../../uikit/TruncatedText/TruncatedTextView";
-import { attachTooltip, type TooltipAttachment } from "../../uikit/Tooltip/attach-tooltip";
+import { setTooltip } from "@persephone-ui/core";
 import { KeyedList } from "../../uikit/shared/keyed-list";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "./BrowserSessionsPopover.css";
@@ -42,7 +42,6 @@ class BrowserSessionRowView extends VanillaView<SessionRowProps> {
     private readonly urlText: TruncatedTextView;
     private readonly toggleButton: ButtonView;
     private readonly closeButton: ButtonView;
-    private toggleTooltip: TooltipAttachment | undefined;
 
     public constructor(props: SessionRowProps) {
         super(props, document.createElement("div"));
@@ -74,9 +73,6 @@ class BrowserSessionRowView extends VanillaView<SessionRowProps> {
         this.toggleHost.append(this.toggleButton.root);
         actions.append(this.toggleHost, this.closeButton.root);
         this.root.append(heading, this.urlText.root, this.attention, actions);
-        // The tooltip sits on the wrapper: a disabled button receives no pointer events.
-        this.toggleTooltip = attachTooltip(this.toggleHost, { content: null, placement: "bottom" });
-        this.own(() => this.toggleTooltip?.dispose());
         this.render(this.props.session);
     }
 
@@ -97,10 +93,8 @@ class BrowserSessionRowView extends VanillaView<SessionRowProps> {
         this.attention.textContent = attention;
         this.attention.hidden = attention === "";
         this.toggleButton.update(this.toggleProps(session));
-        this.toggleTooltip?.update({
-            content: hideBlocked(session) ? t("shell.sessionHideBlocked") : null,
-            placement: "bottom",
-        });
+        // The tooltip sits on the wrapper: a disabled button receives no pointer events.
+        setTooltip(this.toggleHost, hideBlocked(session) ? t("shell.sessionHideBlocked") : undefined);
     }
 
     private toggleProps(session: BrowserSessionState): ButtonViewProps {

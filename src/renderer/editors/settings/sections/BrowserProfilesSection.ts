@@ -10,8 +10,8 @@ import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import { InputView } from "../../../uikit/Input/InputView";
 import { KeyedList } from "../../../uikit/shared/keyed-list";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
-import { MenuToggle } from "../../../uikit/Menu/MenuToggle";
-import type { MenuItem } from "../../../uikit/Menu/types";
+import { MenuView } from "../../../uikit/Menu/MenuView";
+import type { MenuItem } from "../../../core/events/context-menu";
 import { ProfileNetworkLineView } from "./ProfileNetworkLineView";
 import { BrowserProfilesSectionModel, defaultBrowserProfilesSectionState, type BrowserProfilesSectionProps, type BrowserProfilesSectionState } from "./BrowserProfilesSectionModel";
 import { browserProfiles } from "../../../api/browser-profiles";
@@ -112,7 +112,9 @@ interface ProfileHeaderProps {
 
 class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
     private readonly header: HTMLDivElement;
-    private readonly menu = new MenuToggle();
+    private menuItems: MenuItem[] = [];
+    /** For the colour and for the permissions: only one of them is open. */
+    private readonly menu = this.child(new MenuView({ name: "profile-menu", items: () => this.menuItems }));
     private colorDot: DotView | undefined;
     private colorButton: IconButtonView | undefined;
     private defaultButton: ButtonView | undefined;
@@ -135,7 +137,6 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
     }
 
     protected onDispose(): void {
-        this.menu.dispose();
         this.colorDot = undefined;
         this.colorButton = undefined;
         this.defaultButton = undefined;
@@ -215,24 +216,24 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
 
     private openColorMenu(anchor: Element): void {
         const profileName = this.props.name;
-        const items: MenuItem[] = TAG_COLORS.map((tagColor) => ({
+        this.menuItems = TAG_COLORS.map((tagColor) => ({
             id: profileColorMenuId(tagColor.name),
             label: profileColorLabel(tagColor.name),
             icon: this.createTagColorIcon(tagColor.hex),
             selected: this.props.color === tagColor.hex,
             onClick: () => this.props.model.handleColorChange(profileName, tagColor.hex),
         }));
-        this.menu.toggle(anchor, { items });
+        this.menu.toggle(anchor);
     }
 
     private async openPermissionsMenu(anchor: Element): Promise<void> {
-        if (this.menu.isOpenAt(anchor)) {
+        if (this.menu.isOpen) {
             this.menu.close();
             return;
         }
         const decisions = await this.props.model.getPermissionDecisions(this.props.name);
         if (this.isDisposed || !decisions) return;
-        const items: MenuItem[] = decisions.length
+        this.menuItems = decisions.length
             ? [
                 { label: t("settings.revokeSitePermissions"), startGroup: true, onClick: () => void this.props.model.clearPermissionDecisions(this.props.name) },
                 ...groupPermissionDecisions(decisions).map(([origin, entries]) => ({
@@ -244,8 +245,7 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
                 })),
             ]
             : [{ label: t("settings.noSavedSitePermissions"), disabled: true }];
-        this.menu.close();
-        this.menu.toggle(anchor, { items });
+        this.menu.open(anchor);
     }
 
     private createTagColorIcon(tagColor: string): HTMLSpanElement {

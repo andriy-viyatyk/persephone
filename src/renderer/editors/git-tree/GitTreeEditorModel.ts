@@ -7,7 +7,7 @@ import { TOneState } from "../../core/state/state";
 import { GitIcon } from "../../theme/icons";
 import { GitTreeModel, GitChangesModel, GitBranchesModel, type GitColumnLayout, type GitRefNodeKind } from "../../components/git-tree";
 import type { IPageHost } from "../../api/pages/IPageHost";
-import type { MenuItem } from "../../uikit/Menu/index";
+import type { MenuItem } from "../../core/events/context-menu";
 import { app } from "../../api/app";
 import { api } from "../../../ipc/renderer/api";
 import { git } from "../../api/git";

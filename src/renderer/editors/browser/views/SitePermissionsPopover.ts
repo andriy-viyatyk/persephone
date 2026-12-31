@@ -5,7 +5,7 @@ import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { ButtonView } from "../../../uikit/Button/ButtonView";
 import { SwitchView } from "../../../uikit/Switch/SwitchView";
 import { TagView } from "../../../uikit/Tag/TagView";
-import { attachTooltip, type TooltipAttachment } from "../../../uikit/Tooltip/attach-tooltip";
+import { setTooltip } from "@persephone-ui/core";
 import { BROWSER_PERMISSION_LABELS } from "../browser-permission-labels";
 
 export type AiVisionIndicator =
@@ -28,8 +28,6 @@ export class SitePermissionsContentView extends VanillaView<SitePermissionsConte
     // The popover shell owns its own `data-type`; this editor-owned content root is the styling hook.
     private readonly contentRoot = document.createElement("div");
     private readonly aiVisionBadge: TagView;
-    private aiVisionBadgeTooltip: TooltipAttachment | undefined;
-    private certificateButtonTooltip: TooltipAttachment | undefined;
     private readonly headerRow = document.createElement("div");
     private readonly certificateButton: ButtonView;
     private readonly heading = createTextElement("", { size: "md", bold: true });
@@ -52,8 +50,6 @@ export class SitePermissionsContentView extends VanillaView<SitePermissionsConte
         this.contentRoot.dataset.type = "browser-site-permissions";
         this.headerRow.dataset.part = "header";
         this.headerRow.append(this.aiVisionBadge.root, this.certificateButton.root);
-        this.certificateButtonTooltip = attachTooltip(this.certificateButton.root, { content: "" });
-        this.own(() => this.certificateButtonTooltip?.dispose());
         this.contentRoot.append(this.headerRow, this.heading, this.rows, this.reset.root);
         const reloadRow = document.createElement("div");
         reloadRow.dataset.part = "reload-hint";
@@ -64,8 +60,6 @@ export class SitePermissionsContentView extends VanillaView<SitePermissionsConte
         this.reload.mount();
         this.aiVisionBadge.mount();
         this.certificateButton.mount();
-        this.aiVisionBadgeTooltip = attachTooltip(this.aiVisionBadge.root, { content: null });
-        this.own(() => this.aiVisionBadgeTooltip?.dispose());
         this.sync(this.props);
     }
 
@@ -88,11 +82,9 @@ export class SitePermissionsContentView extends VanillaView<SitePermissionsConte
                 name: "site-permissions-ai-vision-badge",
                 label: isPage ? t("browser.aiVisionBuiltinBadge") : t("browser.aiVisionExtensionBadge", { name: extensionName }),
             });
-            this.aiVisionBadgeTooltip?.update({
-                content: isPage
-                    ? t("browser.aiVisionBuiltinTooltip")
-                    : t("browser.aiVisionExtensionTooltip", { name: extensionName }),
-            });
+            setTooltip(this.aiVisionBadge.root, isPage
+                ? t("browser.aiVisionBuiltinTooltip")
+                : t("browser.aiVisionExtensionTooltip", { name: extensionName }));
             this.aiVisionBadge.root.hidden = false;
         }
         this.headerRow.hidden = indicator.source === "none" && !props.certificateVisible;
@@ -103,9 +95,9 @@ export class SitePermissionsContentView extends VanillaView<SitePermissionsConte
             children: t("browser.certificateView"),
             onClick: () => this.props.onViewCertificate(),
         });
-        this.certificateButtonTooltip?.update({ content: props.certificateHandlerAvailable
+        setTooltip(this.certificateButton.root, props.certificateHandlerAvailable
             ? t("browser.certificateTooltipAvailable")
-            : t("browser.certificateTooltipUnavailable") });
+            : t("browser.certificateTooltipUnavailable"));
         const entries = props.permissions.entries;
         const entryKeys = new Set(entries.map((entry) => entry.key));
         for (const [key, row] of this.rowViews) {

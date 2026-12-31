@@ -5,7 +5,7 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { TreeView } from "../../uikit/Tree/TreeView";
 import type { TreeProps } from "../../uikit/Tree/types";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { GitTreeEditorModel } from "./GitTreeEditorModel";

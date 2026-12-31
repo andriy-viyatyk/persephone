@@ -80,17 +80,17 @@ export class TrustBoardDialogView extends VanillaView<DialogViewProps> {
                     ...(serviceUsesPermissionList ? [serviceUsesPermissionList] : []),
                 ]),
             ];
-        const bodyPanel = createPanelElement({ direction: "column", gap: "md", paddingX: "xxl", paddingY: "xl" }, body);
+        const bodyPanel = createPanelElement({ direction: "column", gap: "md" }, body);
 
         const answer = (value: TrustBoardDialogResult | undefined) => () => { void model.close(value); };
         const buttons: DialogFrameButton[] = change
             ? [
-                { id: "unregister", variant: "danger", label: t("dialogs.trustUnregister"), onClick: answer("unregister") },
                 { id: "accept", variant: "primary", label: t("dialogs.trustAccept"), onClick: answer("accept") },
+                { id: "unregister", variant: "danger", label: t("dialogs.trustUnregister"), onClick: answer("unregister") },
             ]
             : [
-                { id: "cancel", cancel: true, label: t("dialogs.trustCancel"), onClick: answer(false) },
                 { id: "trust", variant: "primary", label: t("dialogs.trustBoard"), onClick: answer(true) },
+                { id: "cancel", cancel: true, label: t("dialogs.trustCancel"), onClick: answer(false) },
             ];
         // No `initialFocus`: a new board's Cancel has the focus. Changed permissions have no harmless answer
         // (both buttons change the trust), so no button is marked `cancel` and the dialog itself is focused.
@@ -98,8 +98,6 @@ export class TrustBoardDialogView extends VanillaView<DialogViewProps> {
             name: change ? "board-permission-change-dialog" : "trust-board-dialog",
             title: change ? t("board.permissionChangeTitle") : t("dialogs.trustTitle"),
             icon: "warning",
-            minWidth: 420,
-            maxWidth: 640,
             body: bodyPanel,
             buttons,
             // Closing the change dialog takes the board off its page (see requestBoardTrust).

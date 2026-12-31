@@ -11,7 +11,7 @@ import type { IPageHost } from "../../api/pages/IPageHost";
 import type { IEditorState } from "../../../shared/types";
 import type { ILinkData, StoredLinkData } from "../../../shared/link-data";
 import type { ILinkDiffRevision } from "../../api/types/io.link-data";
-import type { MenuItem } from "../../uikit/Menu/index";
+import type { MenuItem } from "../../core/events/context-menu";
 
 export interface EditorStateBase extends Omit<Partial<IEditorState>, "id" | "title" | "modified"> {
     /** Editor instance UUID — cache-file prefix. On switchFrom, the new

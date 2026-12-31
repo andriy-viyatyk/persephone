@@ -1,7 +1,7 @@
 import { t } from "../../../../shared/i18n/t";
 import type { SiteActionItem } from "../../../../shared/site-extension-actions";
 import { ui } from "../../../api/ui";
-import type { MenuItem } from "../../../uikit/Menu";
+import type { MenuItem } from "../../../core/events/context-menu";
 import { getIcon } from "../../../theme/icon-registry";
 import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import { closeAppPopupMenu, showAppPopupMenu } from "../../../api/dialogs/showPopupMenu";

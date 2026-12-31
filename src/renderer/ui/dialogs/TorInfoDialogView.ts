@@ -17,11 +17,11 @@ function formatLocation(info: { city?: string; region?: string; country?: string
 function torButtons(model: TorInfoDialogModel): DialogFrameButton[] {
     const state = model.state.get();
     return [
-        { id: "close", cancel: true, label: t("dialogs.torClose"),
-          onClick: () => { void model.close(undefined); } },
         { id: "reconnect", variant: "primary", label: t("dialogs.torReconnect"),
           disabled: state.loading || state.reconnecting, hidden: state.mode !== "tor",
           onClick: () => { void model.reconnect(); } },
+        { id: "close", cancel: true, label: t("dialogs.torClose"),
+          onClick: () => { void model.close(undefined); } },
     ];
 }
 
@@ -128,15 +128,14 @@ export class TorInfoDialogView extends VanillaView<DialogViewProps> {
         );
         explanationElement.hidden = !isTor;
         const bodyPanel = createPanelElement(
-            { direction: "column", gap: "md", paddingX: "xxl", paddingY: "xl" },
+            { direction: "column", gap: "md" },
             [busyPanel, infoPanel, errorElement, warningElement, noteElement, geoElement, explanationElement],
         );
         const frame = new DialogFrameView({
             name: "tor-info-dialog",
             title: isTor ? t("dialogs.torTitle") : t("dialogs.proxyTitle"),
             icon: isTor ? TorIcon.createElement() : GlobeIcon.createElement(),
-            minWidth: 460,
-            maxWidth: 620,
+            width: 480,
             body: bodyPanel,
             views: [spinnerView],
             buttons: torButtons(model),

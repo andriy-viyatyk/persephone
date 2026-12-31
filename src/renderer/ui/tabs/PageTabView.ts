@@ -20,9 +20,9 @@ import { createIconElement } from "../../uikit/shared/slots";
 import { fillSlot } from "../../uikit/shared/fill-slot";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { attachTooltip, type TooltipAttachment } from "../../uikit/Tooltip/attach-tooltip";
-import { MenuToggle } from "../../uikit/Menu/MenuToggle";
-import type { MenuItem } from "../../uikit/Menu/types";
+import { setTooltip } from "@persephone-ui/core";
+import { MenuView } from "../../uikit/Menu/MenuView";
+import type { MenuItem } from "../../core/events/context-menu";
 import { PageTabSessionsButton } from "./PageTabSessionsButton";
 import type { PageTabProps } from "./PageTab";
 import "./PageTab.css";
@@ -120,9 +120,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
     private closeIconHost: HTMLElement | undefined;
     private soundButton: IconButtonView | undefined;
     private readonly sessionsButton: PageTabSessionsButton;
-    private readonly languageMenu = new MenuToggle();
-    private titleTooltip: TooltipAttachment | undefined;
-    private pinnedTooltip: TooltipAttachment | undefined;
+    private readonly languageMenu = this.child(new MenuView({ name: "tab-language-menu", items: () => this.getLanguageMenuItems() }));
     private editorUnsubscribe: () => void = () => undefined;
     private workingUnsubscribe: () => void = () => undefined;
     private workingEditor: EditorModel | null = null;
@@ -198,11 +196,6 @@ export class PageTabView extends VanillaView<PageTabProps> {
         this.listen(this.root, "dragleave", () => this.handleDragLeave());
         this.listen(this.encryptionIcon, "click", () => this.encryptionClick());
 
-        this.titleTooltip = attachTooltip(this.titleLabel, {
-            content: null,
-            placement: "bottom",
-            delayShow: 1500,
-        });
         this.iconUnsubscribe = subscribeFileIconElements(() => this.updateIcons());
         this.own(() => this.iconUnsubscribe?.());
         this.own(onBoardDisplayTextChanged(() => {
@@ -242,9 +235,6 @@ export class PageTabView extends VanillaView<PageTabProps> {
     }
 
     protected onDispose(): void {
-        this.languageMenu.dispose();
-        this.pinnedTooltip?.dispose();
-        this.titleTooltip?.dispose();
         this.editorUnsubscribe();
         this.workingUnsubscribe();
         this.soundButton?.dispose();
@@ -359,13 +349,9 @@ export class PageTabView extends VanillaView<PageTabProps> {
         this.encryptionIcon.title = encrypted ? t("shell.decryptFile") : t("shell.encryptFile");
         this.encryptionIcon.hidden = !hasEncryption;
         this.syncSessionOnlyIcon(Boolean(page.sourceSession?.privacy));
-        this.titleTooltip?.update({
-            content: this.props.mode === "right"
-                ? this.projection.filePath || title
-                : !pinned && this.projection.filePath ? this.projection.filePath : null,
-            placement: "bottom",
-            delayShow: 1500,
-        });
+        setTooltip(this.titleLabel, (this.props.mode === "right"
+            ? this.projection.filePath || title
+            : pinned ? undefined : this.projection.filePath) || undefined);
         this.syncPinnedTooltip(pinned || this.props.mode === "right", this.projection.filePath || title);
         this.syncSoundButton();
         this.syncSessionsButton();
@@ -426,18 +412,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
         } else if (!shouldShow && this.pinnedTooltipTrigger.parentNode) {
             this.pinnedTooltipTrigger.remove();
         }
-        if (shouldShow && !this.pinnedTooltip) {
-            this.pinnedTooltip = attachTooltip(this.pinnedTooltipTrigger, {
-                content: filePath,
-                placement: "bottom",
-                delayShow: 1500,
-            });
-        } else if (!shouldShow) {
-            this.pinnedTooltip?.dispose();
-            this.pinnedTooltip = undefined;
-        } else {
-            this.pinnedTooltip?.update({ content: filePath, placement: "bottom", delayShow: 1500 });
-        }
+        setTooltip(this.pinnedTooltipTrigger, shouldShow ? filePath : undefined);
     }
 
     private syncSoundButton(): void {
@@ -543,20 +518,12 @@ export class PageTabView extends VanillaView<PageTabProps> {
         pages.navigation.showPage(pageId);
         if (!wasActive) return;
         const anchor = event.currentTarget as Element;
-        this.languageMenu.toggle(anchor, {
-            items: this.getLanguageMenuItems(),
-            placement: "bottom-start",
-            offset: [-4, 4],
-        });
+        this.languageMenu.toggle(anchor);
     }
 
     private updateLanguageMenu(): void {
         if (!this.languageIconHost) return;
-        this.languageMenu.update(() => ({
-            items: this.getLanguageMenuItems(),
-            placement: "bottom-start",
-            offset: [-4, 4],
-        }));
+        this.languageMenu.refresh();
     }
 
     private setActiveLanguage(language: string): void {

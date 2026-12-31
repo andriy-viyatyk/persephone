@@ -9,7 +9,7 @@ import { app } from "../../api/app";
 import { debounce, errMessage } from "../../../shared/utils";
 import type { GridModelCapability } from "../../uikit/DataGrid";
 import type { ILink } from "../../api/types/io.tree";
-import type { MenuItem } from "../../uikit/Menu/types";
+import type { MenuItem } from "../../core/events/context-menu";
 import type { ILinkData } from "../../../shared/link-data";
 import { createLinkData } from "../../../shared/link-data";
 import { LinkTreeProvider } from "./LinkTreeProvider";

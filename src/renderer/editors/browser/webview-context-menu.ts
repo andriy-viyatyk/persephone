@@ -1,6 +1,6 @@
 import type { BrowserEventData } from "../../../ipc/browser-ipc";
 import { showAppPopupMenu } from "../../api/dialogs/showPopupMenu";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import { toClipboard } from "../../api/clipboard";
 import { withTimeout } from "../../core/utils/utils";
 import { guard } from "../../core/utils/guard";

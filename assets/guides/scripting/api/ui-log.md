@@ -197,7 +197,7 @@ All dialog methods support two calling styles: a **simple form** with positional
 ### dialog.confirm(message, buttons?)
 ### dialog.confirm(options)
 
-Show a confirmation dialog. Default buttons: `["No", "Yes"]`.
+Show a confirmation dialog. Default buttons: `["Yes", "No"]`.
 
 ```javascript
 // Simple form — positional arguments

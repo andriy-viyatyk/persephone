@@ -12,11 +12,11 @@ import { t } from "../../../shared/i18n/t";
 function createBoardButtons(model: CreateBoardDialogModel): DialogFrameButton[] {
     const state = model.state.get();
     return [
-        { id: "cancel", name: "create-board-cancel", cancel: true, label: t("dialogs.buttonCancel"),
-          onClick: () => { void model.close(undefined); } },
         { id: "create", name: "create-board-submit", variant: "primary", label: t("dialogs.buttonCreate"),
           disabled: !state.folder.trim() || !state.name.trim() || state.creating,
           onClick: () => { void model.submit(); } },
+        { id: "cancel", name: "create-board-cancel", cancel: true, label: t("dialogs.buttonCancel"),
+          onClick: () => { void model.close(undefined); } },
     ];
 }
 
@@ -68,7 +68,7 @@ export class CreateBoardDialogView extends VanillaView<DialogViewProps> {
         );
         const statusElement = createTextElement("", { color: "light" });
         const statusPanel = createPanelElement(
-            { direction: "column", paddingX: "xxl", paddingTop: "xl", paddingBottom: "sm", gap: "md" },
+            { direction: "column", gap: "md" },
             [folderRow, nameRow],
         );
         if (state.folder.trim() && state.name.trim()) {

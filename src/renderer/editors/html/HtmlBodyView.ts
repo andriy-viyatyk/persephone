@@ -1,6 +1,6 @@
 import { t } from "../../../shared/i18n/t";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { dismissOverlays } from "../../uikit/shared/overlayLayer";
+import { reportFramePress } from "../../uikit/shared/frame-press";
 import type { HtmlEditor } from "./HtmlEditor";
 import { api } from "../../../ipc/renderer/api";
 import { errMessage } from "../../../shared/utils";
@@ -182,7 +182,7 @@ export class HtmlBodyView extends VanillaView<HtmlBodyViewProps> {
         const onMessage = (event: MessageEvent): void => {
             if (event.source !== this.iframe.contentWindow) return;
             const data = event.data as { __persephone?: string } | undefined;
-            if (data?.__persephone === "html:interact") dismissOverlays(this.iframe);
+            if (data?.__persephone === "html:interact") reportFramePress(this.iframe);
         };
 
         window.addEventListener("message", onMessage);

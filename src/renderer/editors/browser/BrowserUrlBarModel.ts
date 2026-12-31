@@ -3,14 +3,14 @@ import {
     SEARCH_ENGINES,
 } from "./search-engines";
 import { searchHistoryManager } from "./browser-search-history";
-import type { MenuItem } from "../../uikit/Menu/index";
+import type { MenuItem } from "../../core/events/context-menu";
 import { ContextMenuEvent } from "../../api/events/events";
 import { t } from "../../../shared/i18n/t";
 import type { BrowserEditor } from "./BrowserEditor";
 import { TComponentState } from "../../core/state/state";
 import { getDefaultBrowserUrlBarState, type BrowserUrlBarState } from "./browser-state";
 import { stripUrlUserinfo } from "./url-display";
-import { isRestoringFocus } from "../../uikit/shared/focus-restore";
+import { isRestoringFocus } from "@persephone-ui/core";
 
 /**
  * Manages URL bar input, suggestions dropdown, and search engine selection

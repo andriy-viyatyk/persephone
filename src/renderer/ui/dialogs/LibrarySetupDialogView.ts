@@ -13,7 +13,7 @@ import { t } from "../../../shared/i18n/t";
 function librarySetupButtons(model: LibrarySetupDialogModel): DialogFrameButton[] {
     const state = model.state.get();
     return [
-        { id: "link", name: "library-setup-link",
+        { id: "link", name: "library-setup-link", variant: "primary",
           label: state.linking ? t("dialogs.libraryLinking") : t("dialogs.libraryLink"),
           disabled: !state.folderPath.trim() || state.linking, onClick: () => { void model.link(); } },
         { id: "cancel", name: "library-setup-cancel", cancel: true, label: t("dialogs.buttonCancel"),
@@ -48,7 +48,7 @@ export class LibrarySetupDialogView extends VanillaView<DialogViewProps> {
             children: t("dialogs.libraryCopyExamples"),
         });
         const bodyPanel = createPanelElement(
-            { direction: "column", paddingX: "xxl", paddingY: "xl", gap: "lg" },
+            { direction: "column", gap: "lg" },
             [
                 createInputField(t("dialogs.libraryFolderLabel"), folderInput, createPanelElement(
                     { direction: "row", gap: "sm", align: "center" },
@@ -70,8 +70,7 @@ export class LibrarySetupDialogView extends VanillaView<DialogViewProps> {
             name: "library-setup-dialog",
             title: state.title ?? t("dialogs.libraryTitle"),
             icon: "folder-open",
-            minWidth: 400,
-            maxWidth: 600,
+            width: 500,
             body: bodyPanel,
             views: [folderInput, browseButton, copyExamplesCheckbox],
             buttons: librarySetupButtons(model),

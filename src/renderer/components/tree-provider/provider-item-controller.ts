@@ -5,7 +5,7 @@ import { api } from "../../../ipc/renderer/api";
 import { getPlatformFeature } from "../../../shared/platform-features";
 import { treeActionPolicy, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { schemeOf } from "../../content/scheme-registry";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import { copyPathsToOsClipboard } from "./os-clipboard";
 import {
     createNewFile,

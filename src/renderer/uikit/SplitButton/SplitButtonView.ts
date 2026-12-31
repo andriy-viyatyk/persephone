@@ -1,157 +1,65 @@
-import { ButtonView } from "../Button/ButtonView";
-import type { ButtonProps } from "../Button/ButtonView";
-import { IconButtonView } from "../IconButton/IconButtonView";
-import type { IconButtonProps } from "../IconButton/IconButtonView";
-import { MenuToggle } from "../Menu/MenuToggle";
-import type { MenuItem } from "../Menu/types";
+import type { MenuItem } from "../../core/events/context-menu";
+import { IconButtonView, type IconButtonProps } from "../IconButton/IconButtonView";
+import { MenuView } from "../Menu/MenuView";
+import { setData } from "../shared/set-data";
 import type { IconRef } from "../shared/slots";
-import type { SlotContent } from "../shared/fill-slot";
-import {
-    applyRestProps,
-    clearRestListeners,
-    createRestPropsState,
-    type NativeHTMLAttributes,
-    type RestPropsState,
-    splitProps,
-    type CompleteKeys,
-} from "../shared/dom-props";
-import { VanillaView } from "../shared/vanilla-view";
 import { uikitText } from "../shared/uikit-text";
-import "./SplitButton.css";
+import { VanillaView } from "../shared/vanilla-view";
 
-export interface SplitButtonOwnProps {
-    /** Optional debug label emitted as `data-name` on the root element. Use to disambiguate
-     *  multiple instances in DOM inspector output. Never used for styling. */
+export interface SplitButtonProps {
     name?: string;
-    /** Primary-region icon. */
     icon: IconRef;
-    /** Primary-region tooltip (the default action). */
     title?: string;
-    /** Primary-region click — the default action, mirrored by the matching dropdown item. */
+    /** The main action. It is in the menu too. */
     onClick: () => void;
-    /** Dropdown items revealed by the caret region. */
     items: MenuItem[];
-    /** Optional caller-owned menu lifecycle for the caret. */
+    /** Opens something else than the menu. */
     onOpenMenu?: (anchor: HTMLElement) => void;
-    /** Disables the primary region (the caret stays usable unless `menuDisabled`). */
     disabled?: boolean;
-    /** Disables the caret / dropdown. */
+    /** The arrow can't be used. `disabled` alone leaves it usable. */
     menuDisabled?: boolean;
-    /** As that of the icon button. */
     size?: "small";
-    /** Caret tooltip. Default "More actions". */
     menuTitle?: string;
-    /** Optional primary-region label. When provided, the primary renders as a text
-     *  `Button` (icon + label); when omitted, it's an icon-only `IconButton`. */
-    children?: SlotContent;
 }
 
-
-
-// --- Types ---
-
-export interface SplitButtonProps
-    extends Omit<NativeHTMLAttributes<HTMLDivElement>, "style" | "className" | "onClick" | "title" | "children"> , SplitButtonOwnProps{
-}
-
-type PrimaryView = ButtonView | IconButtonView;
-type PrimaryProps = Omit<ButtonProps & IconButtonProps, "children"> & { children?: SlotContent };
-
-const SPLITBUTTON_OWN_KEYS = ["name", "icon", "title", "onClick", "items", "onOpenMenu", "disabled", "menuDisabled", "size", "menuTitle", "children"] as const satisfies readonly (keyof SplitButtonOwnProps)[];
-const checkedOwnKeys: CompleteKeys<SplitButtonOwnProps, typeof SPLITBUTTON_OWN_KEYS> = SPLITBUTTON_OWN_KEYS;
-const SPLITBUTTON_LEGACY_KEYS = [] as const satisfies readonly (keyof SplitButtonProps)[];
-
-
-
+/** The split button of the kit: an icon button for the main action, and an arrow for the others. */
 export class SplitButtonView extends VanillaView<SplitButtonProps> {
-    private separator: HTMLSpanElement | undefined;
-    private caretSlot: HTMLDivElement | undefined;
-    private readonly restPropsState: RestPropsState = createRestPropsState();
-    private primaryView: PrimaryView | undefined;
-    private primaryIsButton = false;
-    private caretView: IconButtonView | undefined;
-    private readonly menu = new MenuToggle();
+    private readonly primary: IconButtonView;
+    private readonly caret: IconButtonView;
+    private readonly menu: MenuView;
 
     public constructor(props: SplitButtonProps) {
         super(props, document.createElement("div"));
-        this.root.classList.add("split-button-root");
+        this.root.className = "pk-split-button";
+        this.root.dataset.type = "split-button";
+        this.primary = this.child(new IconButtonView(this.primaryProps(props)));
+        this.caret = this.child(new IconButtonView(this.caretProps(props)));
+        this.menu = this.child(new MenuView({
+            name: props.name ? `${props.name}-menu` : undefined,
+            placement: "bottom-end",
+            items: () => this.props.items,
+            onClose: () => this.caret.root.setAttribute("aria-expanded", "false"),
+        }));
     }
 
     protected onMount(): void {
-        this.separator = document.createElement("span");
-        this.separator.dataset.part = "separator";
-        this.caretSlot = document.createElement("div");
-        this.caretSlot.classList.add("split-caret-slot");
-        this.applyRootProps(this.props);
-        this.applyConstructionRestProps(this.props);
-        this.createPrimary(this.props);
-        this.caretView = this.child(new IconButtonView(this.caretProps(this.props)));
-
-        const primaryView = this.primaryView;
-        const caretView = this.caretView;
-        if (!primaryView || !caretView) throw new Error("SplitButton failed to create its child views.");
-        this.root.append(primaryView.root, this.separator, this.caretSlot);
-        this.caretSlot.append(caretView.root);
-
-        primaryView.mount();
-        caretView.mount();
+        this.root.append(this.primary.root, this.caret.root);
+        this.primary.mount();
+        this.caret.mount();
+        this.caret.root.setAttribute("aria-haspopup", "menu");
+        setData(this.root.dataset, "name", this.props.name);
     }
 
     protected onUpdate(props: SplitButtonProps): void {
-        this.applyRootProps(props);
-
-        const nextIsButton = props.children != null;
-        if (nextIsButton !== this.primaryIsButton) {
-            this.replacePrimary(props);
-        } else {
-            if (this.primaryView instanceof ButtonView) {
-                this.primaryView.update(this.primaryProps(props));
-            } else {
-                this.primaryView?.update({ ...this.primaryProps(props), children: undefined });
-            }
-        }
-
-        this.caretView?.update(this.caretProps(props));
-        this.menu.update(() => this.menuOptions(props));
+        setData(this.root.dataset, "name", props.name);
+        this.primary.update(this.primaryProps(props));
+        this.caret.update(this.caretProps(props));
+        this.menu.refresh();
     }
 
-    protected onDispose(): void {
-        this.menu.dispose();
-        clearRestListeners(this.root, this.restPropsState);
-    }
-
-    private createPrimary(props: SplitButtonProps): void {
-        this.primaryIsButton = props.children != null;
-        this.primaryView = this.child(
-            this.primaryIsButton
-                ? new ButtonView(this.primaryProps(props))
-                : new IconButtonView({ ...this.primaryProps(props), children: undefined }),
-        );
-    }
-
-    private replacePrimary(props: SplitButtonProps): void {
-        const previous = this.primaryView;
-        if (previous) {
-            previous.dispose();
-            previous.root.remove();
-        }
-        this.createPrimary(props);
-        const primary = this.primaryView;
-        if (!primary || !this.separator) return;
-        this.root.insertBefore(primary.root, this.separator);
-        primary.mount();
-    }
-
-    private primaryProps(props: SplitButtonProps): PrimaryProps {
-        return {
-            name: "split-primary",
-            size: props.size,
-            title: props.title,
-            icon: props.icon,
-            disabled: props.disabled,
-            onClick: () => props.onClick(),
-            children: props.children,
-        };
+    private primaryProps(props: SplitButtonProps): IconButtonProps {
+        const { size, title, icon, disabled } = props;
+        return { name: "split-primary", size, title, icon, disabled, onClick: () => this.props.onClick() };
     }
 
     private caretProps(props: SplitButtonProps): IconButtonProps {
@@ -161,56 +69,17 @@ export class SplitButtonView extends VanillaView<SplitButtonProps> {
             title: props.menuTitle ?? uikitText("moreActions"),
             icon: "chevron-down",
             disabled: props.menuDisabled,
-            onClick: this.onCaretClick,
+            onClick: this.openMenu,
         };
     }
 
-    private menuOptions(props: SplitButtonProps): {
-        items: MenuItem[];
-        placement: "bottom-end";
-        offset: [number, number];
-        name?: string;
-    } {
-        return {
-            items: props.items,
-            placement: "bottom-end",
-            offset: [-4, 4],
-            name: props.name ? `${props.name}-menu` : undefined,
-        };
-    }
-
-    private readonly onCaretClick = (): void => {
-        if (this.props.onOpenMenu && this.caretView) {
-            this.props.onOpenMenu(this.caretView.root);
+    private readonly openMenu = (): void => {
+        const { onOpenMenu } = this.props;
+        if (onOpenMenu) {
+            onOpenMenu(this.caret.root);
             return;
         }
-        if (!this.caretView) return;
-        this.menu.toggle(this.caretView.root, this.menuOptions(this.props));
+        this.menu.toggle(this.root);
+        this.caret.root.setAttribute("aria-expanded", String(this.menu.isOpen));
     };
-
-    private applyRootProps(props: SplitButtonProps): void {
-        const {
-            name,
-            icon: _icon,
-            title: _title,
-            onClick: _onClick,
-            items: _items,
-            disabled: _disabled,
-            menuDisabled: _menuDisabled,
-            size: _size,
-            menuTitle: _menuTitle,
-            children: _children,
-            ..._rest
-        } = props;
-
-        this.root.dataset.type = "split-button";
-        if (name === undefined) delete this.root.dataset.name;
-        else this.root.dataset.name = name;
-        this.root.classList.add("split-button-root");
-    }
-
-    private applyConstructionRestProps(props: SplitButtonProps): void {
-        const rest = splitProps(props, [...checkedOwnKeys, ...SPLITBUTTON_LEGACY_KEYS] as const);
-        applyRestProps(this.root, rest as Record<string, unknown>, this.restPropsState);
-    }
 }

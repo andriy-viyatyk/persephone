@@ -1,5 +1,5 @@
 import { createIconElement } from "../../uikit/shared/slots";
-import type { MenuItem } from "../../uikit/Menu/types";
+import type { MenuItem } from "../../core/events/context-menu";
 import { IncognitoIcon } from "../../theme/language-icons";
 import { DEFAULT_BROWSER_COLOR } from "../../theme/palette-colors";
 import { createLinkData } from "../../../shared/link-data";

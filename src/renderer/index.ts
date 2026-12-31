@@ -1,7 +1,6 @@
-import { startClearButtons } from "@persephone-ui/core";
-import { AlertsBarView } from "./uikit/Notification/AlertsBar";
-import { ProgressOverlayView } from "./uikit/Progress/ProgressOverlayView";
-import { dialogsState, isModalOpen } from "./api/dialogs/dialogs-state";
+import { startClearButtons, startTooltips } from "@persephone-ui/core";
+import { setProgressPlace } from "./uikit/Progress/progressModel";
+import { ignoreFocusBehind } from "./uikit/shared/frame-press";
 import { DialogsView } from "./ui/dialogs/DialogsView";
 import { installBoardDialogController } from "./ui/dialogs/board-dialog-controller";
 import { PoppersView } from "./ui/dialogs/poppers/PoppersView";
@@ -26,6 +25,8 @@ export function mount(container: HTMLElement): () => void {
     const disposeGlobalStyles = installGlobalStyles();
     const disposePageActivationEvents = installPageActivationEvents();
     const stopClearButtons = startClearButtons();
+    const stopTooltips = startTooltips();
+    const stopIgnoring = ignoreFocusBehind();
 
     const disposeBoardWindowIdentity = installBoardWindowIdentity();
     // A browser-session window shows only its one browser page; dialogs, progress, alerts and poppers stay for it.
@@ -38,14 +39,10 @@ export function mount(container: HTMLElement): () => void {
     dialogs.mount();
     const disposeBoardDialogs = installBoardDialogController();
 
-    const progress = new ProgressOverlayView({ dialogOpen: isModalOpen() });
-    container.append(progress.root);
-    progress.mount();
-    const releaseDialogWatch = dialogsState.subscribe(() => progress.update({ dialogOpen: isModalOpen() }));
-
-    const alerts = new AlertsBarView({});
-    container.append(alerts.root);
-    alerts.mount();
+    setProgressPlace(() => ({
+        over: mainPage.root.querySelector<HTMLElement>(":scope > .app-content") ?? mainPage.root,
+        beside: [...mainPage.root.querySelectorAll<HTMLElement>(".app-header > :not(.system-button)")],
+    }));
 
     const poppers = new PoppersView(undefined);
     container.append(poppers.root);
@@ -55,13 +52,10 @@ export function mount(container: HTMLElement): () => void {
         disposeBoardDialogs();
         disposePageActivationEvents();
         stopClearButtons();
+        stopTooltips();
+        stopIgnoring();
         poppers.dispose();
         poppers.root.remove();
-        alerts.dispose();
-        alerts.root.remove();
-        releaseDialogWatch();
-        progress.dispose();
-        progress.root.remove();
         dialogs.dispose();
         dialogs.root.remove();
         mainPage.dispose();

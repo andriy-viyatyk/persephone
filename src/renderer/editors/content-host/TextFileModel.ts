@@ -6,7 +6,7 @@ import { ui } from "../../api/ui";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { editorCache } from "../../api/editor-cache";
 import { EditorDraftStore, TEXT_DRAFT_NAME } from "../../api/editor-draft-store";
-import type { MenuItem } from "../../uikit/Menu/index";
+import type { MenuItem } from "../../core/events/context-menu";
 import { textFileMenuItems } from "../shared/editor-menu-items";
 import { IEditorState, EditorView } from "../../../shared/types";
 import { ScriptPanelModel } from "../base/script-panel/ScriptPanel";

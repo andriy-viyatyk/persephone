@@ -51,7 +51,7 @@ export const HIT_TEST_SOURCE = `(el, x, y) => {
     /* A Persephone tooltip left open by the previous action is not an obstruction. Make it
        click-through and leave it so, or the trusted click itself would land on it; it
        closes on its own once the pointer leaves its trigger. */
-    const tooltip = hit?.closest('[data-type="tooltip"]');
+    const tooltip = hit?.closest('.pk-tooltip');
     if (tooltip) {
         tooltip.style.pointerEvents = 'none';
         hit = document.elementFromPoint(x, y);

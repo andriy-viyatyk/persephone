@@ -279,7 +279,7 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
         this.imageView = imageView;
 
         const bodyPanel = createPanelElement(
-            { direction: "column", gap: "sm", paddingX: "xl", paddingY: "md" },
+            { direction: "column", gap: "sm" },
             [
                 createFormRow(t("links.titleLabel"), titleView.root),
                 createFormRow(t("links.urlLabel"), hrefView.root),
@@ -299,14 +299,13 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
             name: "edit-link-dialog",
             title: state.dialogTitle,
             icon: "rename",
-            minWidth: 500,
-            maxWidth: 700,
+            width: 600,
             body: bodyPanel,
             buttons: [
-                { id: "cancel", name: "edit-link-cancel", cancel: true, label: t("common.cancel"),
-                  onClick: () => { void this.model.close(undefined); } },
                 { id: "save", name: "edit-link-save", variant: "primary", label: t("dialogs.buttonSave"),
                   onClick: this.model.save },
+                { id: "cancel", name: "edit-link-cancel", cancel: true, label: t("common.cancel"),
+                  onClick: () => { void this.model.close(undefined); } },
             ],
             onCancel: () => { void this.model.close(undefined); },
             onKeyDown: this.model.handleKeyDown,

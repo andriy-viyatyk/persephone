@@ -20,7 +20,7 @@ export class RegisterToolsetDialogView extends VanillaView<DialogViewProps> {
         const state = model.state.get();
         const detailsElement = createTextElement(t("dialogs.toolsetDetails", { name: state.toolsetName, root: state.toolsetRoot }), { color: "light" });
         const bodyPanel = createPanelElement(
-            { direction: "column", gap: "md", paddingX: "xxl", paddingY: "xl" },
+            { direction: "column", gap: "md" },
             [
                 createTextElement(
                     t("dialogs.toolsetIntroduction"),
@@ -37,12 +37,10 @@ export class RegisterToolsetDialogView extends VanillaView<DialogViewProps> {
             name: "register-toolset-dialog",
             title: t("dialogs.toolsetTitle"),
             icon: "warning",
-            minWidth: 440,
-            maxWidth: 680,
             body: bodyPanel,
             buttons: [
-                { id: "cancel", label: t("dialogs.toolsetCancel"), cancel: true, onClick: () => { void model.close(false); } },
                 { id: "register", label: t("dialogs.toolsetRegister"), variant: "primary", onClick: () => { void model.close(true); } },
+                { id: "cancel", label: t("dialogs.toolsetCancel"), cancel: true, onClick: () => { void model.close(false); } },
             ],
             onCancel: () => { void model.close(false); },
         });

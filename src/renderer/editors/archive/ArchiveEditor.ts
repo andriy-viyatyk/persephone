@@ -16,7 +16,7 @@ import type { ITreeProviderItem } from "../../api/types/io.tree";
 import { ArchiveIcon } from "../../theme/icons";
 import { TREE_PROVIDER_HOST_TRAIT, TreeProviderHost } from "../base/tree-provider-host";
 import type { IPageHost } from "../../api/pages/IPageHost";
-import type { MenuItem } from "../../uikit/Menu/index";
+import type { MenuItem } from "../../core/events/context-menu";
 import { filePathMenuItems } from "../shared/editor-menu-items";
 
 export interface ArchiveEditorState extends EditorStateBase {

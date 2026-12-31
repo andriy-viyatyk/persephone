@@ -21,10 +21,9 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { TagView } from "../../uikit/Tag/TagView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { createIconElement } from "../../uikit/shared/slots";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import type { ClipboardPanelEditor } from "./ClipboardPanelEditorModel";
 import { clipboardTimeLabel } from "./clipboard-date";
-import "../../uikit/Notification/Notification.css";
 import "./ClipboardSecondaryView.css";
 
 interface ClipboardListItem extends IListBoxItem {

@@ -22,7 +22,7 @@ import type {
 } from "../../components/tree-provider/TreeProviderViewModel";
 import { createFolderIconElement } from "../../components/icons/icon-elements";
 import { createIconElement, type IconRef } from "../../uikit/shared/slots";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { OpenTabsListView } from "./OpenTabsListView";
 import { RecentFileListView } from "./RecentFileListView";

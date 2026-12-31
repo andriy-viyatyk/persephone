@@ -12,7 +12,7 @@ import { themeState } from "../../theme/theme-state";
 import type { RecordingRegion } from "../../../ipc/api-param-types";
 import { createSystemButton, createWindowToggleButton, updateWindowToggle } from "./header-buttons";
 import { GlobalMuteButtonView } from "./GlobalMuteButtonView";
-import { HeaderQuickSettingsPopoverView } from "./HeaderQuickSettingsPopover";
+import { createHeaderQuickSettingsPopover } from "./HeaderQuickSettingsPopover";
 import { HeaderStatusIndicatorsView } from "./HeaderStatusIndicatorsView";
 import { RecordingControlsView } from "./RecordingControlsView";
 import { snipToNewPage } from "../../api/shell/snip-to-new-page";
@@ -23,7 +23,6 @@ export interface AppHeaderViewProps {
 }
 
 export class AppHeaderView extends VanillaView<AppHeaderViewProps> {
-    readonly popover: HeaderQuickSettingsPopoverView;
     private readonly status = this.child(new HeaderStatusIndicatorsView({}));
     private readonly recording = this.child(new RecordingControlsView({}));
     private readonly globalMute = this.child(new GlobalMuteButtonView({}));
@@ -39,32 +38,15 @@ export class AppHeaderView extends VanillaView<AppHeaderViewProps> {
     private readonly toggleWindowButton = createWindowToggleButton((button, listener) => this.listen(button, "click", listener), () => app.window.toggleWindow());
     /** Retained so the theme binding can rebuild its glyph. */
     readonly menuButton = document.createElement("button");
-    private quickSettingsOpen = false;
-    private readonly toggleSnipMenu = (): void => {
-        this.quickSettingsOpen = !this.quickSettingsOpen;
-        this.updateQuickSettingsPopover();
-    };
-    /** Bound once: the props pump must not hand the popover a fresh callback identity on every
-     *  update (see the props-pump convention in `uikit/CLAUDE.md`). */
-    private readonly runQuickSettingsSnip = (hideWindows: boolean): void => { void snipToNewPage(hideWindows); };
-    private readonly runQuickSettingsRecord = (region: RecordingRegion): void => { void this.prepareRecording(region); };
-    private readonly closeQuickSettingsPopover = (): void => {
-        if (!this.quickSettingsOpen) return;
-        this.quickSettingsOpen = false;
-        this.updateQuickSettingsPopover();
-    };
 
     public constructor(props: AppHeaderViewProps) {
         super(props, document.createElement("div"));
         this.root.className = "app-header";
         this.root.dataset.name = "app-header";
-        this.popover = this.child(new HeaderQuickSettingsPopoverView({
-            anchor: this.status.snipButton,
-            open: false,
-            placement: "bottom-end",
-            onClose: this.closeQuickSettingsPopover,
-            onSnip: this.runQuickSettingsSnip,
-            onRecord: this.runQuickSettingsRecord,
+        this.child(createHeaderQuickSettingsPopover({
+            button: this.status.snipButton,
+            onSnip: (hideWindows) => { void snipToNewPage(hideWindows); },
+            onRecord: (region) => { void this.prepareRecording(region); },
         }));
     }
 
@@ -94,7 +76,6 @@ export class AppHeaderView extends VanillaView<AppHeaderViewProps> {
         if (profileLabel) this.root.append(profileLabel);
         this.root.append(this.autoloadWrap, this.zoomButton, this.recording.root, minimizeButton, this.toggleWindowButton, closeButton, this.status.root);
 
-        this.listen(this.status.snipButton, "click", this.toggleSnipMenu);
         this.status.mount();
         this.globalMute.mount();
         this.recording.mount();
@@ -119,18 +100,6 @@ export class AppHeaderView extends VanillaView<AppHeaderViewProps> {
             const button = this.menuButton;
             if (!button) return;
             button.replaceChildren(createIconElement("persephone"));
-        });
-        this.popover.mount();
-    }
-
-    private updateQuickSettingsPopover(): void {
-        this.popover.update({
-            anchor: this.status.snipButton,
-            open: this.quickSettingsOpen,
-            placement: "bottom-end",
-            onClose: this.closeQuickSettingsPopover,
-            onSnip: this.runQuickSettingsSnip,
-            onRecord: this.runQuickSettingsRecord,
         });
     }
 

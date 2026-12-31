@@ -1,12 +1,11 @@
 import { createComponentModelDriver, type ComponentModelDriver } from "../../core/state/model";
 import color from "../../theme/color";
-import { PopoverView, type PopoverViewProps } from "../../uikit/Popover/PopoverView";
+import { PopoverView } from "../../uikit/Popover/PopoverView";
 import { ProgressBarView } from "../../uikit/ProgressBar/ProgressBarView";
 import { SpinnerView } from "../../uikit/Spinner/SpinnerView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { initialPagePipeStatusState, PagePipeStatusModel, type PagePipeStatusProps, type PagePipeStatusState } from "./PagePipeStatusModel";
 import { PipeStageListView } from "./PipeStageListView";
-import "../../uikit/Popover/Popover.css";
 import "./PagePipeStatusView.css";
 import { t } from "../../../shared/i18n/t";
 import { nextElementId } from "../../uikit/shared/element-id";
@@ -21,7 +20,6 @@ export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
     private readonly progress = this.child(new ProgressBarView({ "aria-label": t("menus.contentLoadingProgress") }));
     private readonly popover: PopoverView;
     private stageList: PipeStageListView | undefined;
-    private popoverOpen = false;
 
     public constructor(props: PagePipeStatusProps) {
         super(props, document.createElement("div"));
@@ -38,7 +36,24 @@ export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
         this.dismiss.dataset.part = "dismiss";
         this.dismiss.setAttribute("aria-label", t("menus.dismissPipeError"));
         this.dismiss.textContent = "×";
-        this.popover = this.child(new PopoverView(this.popoverProps(false)));
+        this.popover = this.child(new PopoverView({
+            name: "page-pipe-status-popover",
+            type: "page-pipe-status-popover",
+            pageId: props.page.id,
+            placement: "top-end",
+            view: () => {
+                this.stageList = new PipeStageListView({
+                    stages: this.driver.model.state.get().stages,
+                    density: "compact",
+                });
+                return this.stageList;
+            },
+            onOpen: () => { this.root.dataset.state = "open"; },
+            onClose: () => {
+                this.stageList = undefined;
+                this.root.dataset.state = "closed";
+            },
+        }));
         this.driver = createComponentModelDriver(props, PagePipeStatusModel, initialPagePipeStatusState);
         this.own(() => this.driver.dispose());
     }
@@ -46,10 +61,9 @@ export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
     protected onMount(): void {
         this.trigger.append(this.spinner.root, this.label);
         this.content.append(this.trigger, this.progress.root, this.dismiss);
-        this.root.append(this.content, this.popover.root);
+        this.root.append(this.content);
         this.spinner.mount();
         this.progress.mount();
-        this.popover.mount();
         this.driver.mount();
         this.ownSubscription(this.driver.model.state.subscribe(
             this.renderState,
@@ -71,7 +85,7 @@ export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
         if (this.isDisposed) return;
         this.root.hidden = !state.visible;
         this.root.dataset.status = state.summary?.state ?? "idle";
-        this.root.dataset.state = this.popoverOpen ? "open" : "closed";
+        this.root.dataset.state = this.popover.isOpen ? "open" : "closed";
         this.label.textContent = state.label;
         this.spinner.root.hidden = state.kind !== "busy";
         this.progress.root.hidden = state.kind !== "busy";
@@ -84,40 +98,9 @@ export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
             "aria-label": t("menus.contentLoadingProgress"),
         });
         this.stageList?.update({ stages: state.stages, density: "compact" });
-        this.popover.update(this.popoverProps(this.popoverOpen));
     };
 
     private readonly togglePopover = (): void => {
-        if (!this.driver.model.state.get().stages.length) return;
-        this.popoverOpen = !this.popoverOpen;
-        this.popover.setOpen(this.popoverOpen);
-        this.root.dataset.state = this.popoverOpen ? "open" : "closed";
+        if (this.popover.isOpen || this.driver.model.state.get().stages.length) this.popover.toggle(this.trigger);
     };
-
-    private popoverProps(open: boolean): PopoverViewProps {
-        return {
-            open,
-            name: "page-pipe-status-popover",
-            "data-type": "page-pipe-status-popover",
-            "data-page-id": this.props.page.id,
-            elementRef: this.trigger,
-            placement: "top-end",
-            offset: [0, 4],
-            onClose: () => {
-                this.stageList = undefined;
-                this.popoverOpen = false;
-                this.popover.setOpen(false);
-                this.root.dataset.state = "closed";
-            },
-            contentView: (host) => {
-                const view = new PipeStageListView({
-                    stages: this.driver.model.state.get().stages,
-                    density: "compact",
-                });
-                this.stageList = view;
-                host.append(view.root);
-                return view;
-            },
-        };
-    }
 }

@@ -6,7 +6,7 @@
 // Sibling to `os-clipboard.ts` (which owns the OS clipboard I/O these menu items call).
 
 import type { ILink, ITreeProvider } from "../../api/types/io.tree";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import { isUrlOrCurl } from "../../content/link-utils";
 import { toClipboard } from "../../api/clipboard";
 import { CopyIcon, CutIcon, DeleteIcon, DownloadIcon } from "../../theme/icons";

@@ -17,7 +17,6 @@ export class TranscriptToolbarContributionView extends VanillaView<TranscriptToo
     private readonly meter = document.createElement("span");
     private readonly items: MenuItem[];
     private available = false;
-    private menuOpen = false;
     private state: TranscriptState = { status: "idle", level: 0 };
     private loadingProviders = false;
 
@@ -44,19 +43,15 @@ export class TranscriptToolbarContributionView extends VanillaView<TranscriptToo
         this.button = this.child(new IconButtonView(this.buttonProps()));
         this.menu = this.child(new MenuView({
             name: "transcript-source-menu",
-            elementRef: this.button.root,
             placement: "bottom-end",
-            open: false,
-            items: this.items,
-            onClose: this.onMenuClose,
+            items: () => this.items,
         }));
     }
 
     protected onMount(): void {
-        this.root.append(this.button.root, this.meter, this.menu.root);
+        this.root.append(this.button.root, this.meter);
         this.meter.hidden = true;
         this.button.mount();
-        this.menu.mount();
         void this.refreshProviders();
         this.own(boardRegistry.subscribe(() => { void this.refreshProviders(); }));
     }
@@ -78,20 +73,12 @@ export class TranscriptToolbarContributionView extends VanillaView<TranscriptToo
         this.sync();
     }
 
-    private readonly onMenuClose = (itemClicked: boolean): void => {
-        this.menuOpen = false;
-        if (!itemClicked) this.menu.update(this.menuProps());
-    };
-
     private readonly toggle = (): void => {
         if (this.state.status !== "idle") { void this.props.controller.stop(); return; }
-        this.menuOpen = !this.menuOpen;
-        this.menu.update(this.menuProps());
+        this.menu.toggle(this.button.root);
     };
 
     private readonly start = (source: TranscriptSource): void => {
-        this.menuOpen = false;
-        this.menu.update(this.menuProps());
         void this.props.controller.start(source).then(() => this.sync());
     };
 
@@ -106,7 +93,7 @@ export class TranscriptToolbarContributionView extends VanillaView<TranscriptToo
 
     private sync(): void {
         this.button.update(this.buttonProps());
-        this.menu.update(this.menuProps());
+        if (this.state.status !== "idle") this.menu.close();
         this.root.hidden = !this.available && this.state.status === "idle";
     }
 
@@ -121,17 +108,6 @@ export class TranscriptToolbarContributionView extends VanillaView<TranscriptToo
             disabled: !active && !this.available,
             onClick: this.toggle,
             "aria-label": active ? t("transcript.stop") : t("transcript.button"),
-        };
-    }
-
-    private menuProps() {
-        return {
-            name: "transcript-source-menu",
-            elementRef: this.button.root,
-            placement: "bottom-end" as const,
-            open: this.menuOpen && this.state.status === "idle",
-            items: this.items,
-            onClose: this.onMenuClose,
         };
     }
 }

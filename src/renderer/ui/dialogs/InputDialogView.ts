@@ -6,14 +6,15 @@ import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import type { InputDialogModel } from "../../api/dialogs/InputDialog";
-import { dialogButtonLabel, type DialogButtonDefinition } from "../../api/dialogs/dialog-buttons";
+import { dialogButtonLabel, dialogButtonVariant, type DialogButtonDefinition } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 
 function frameButtons(model: InputDialogModel): DialogFrameButton[] {
     const state = model.state.get();
-    return ((state.buttons ?? []) as DialogButtonDefinition[]).map((button) => ({
+    return ((state.buttons ?? []) as DialogButtonDefinition[]).map((button, _index, buttons) => ({
         id: button.id,
         label: dialogButtonLabel(button),
+        variant: dialogButtonVariant(button, buttons),
         disabled: Boolean(state.busy) && state.submit?.button === button.id,
         onClick: () => { void model.press(button.id); },
     }));
@@ -38,7 +39,7 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
         });
         const messageElement = createTextElement(state.message);
         const inputPanel = createPanelElement(
-            { direction: "column", paddingX: "xxl", paddingTop: "xl", paddingBottom: "sm", gap: "md" },
+            { direction: "column", gap: "md" },
             [messageElement, inputView.root],
         );
 
@@ -53,7 +54,7 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
                 onChange: model.setSelectedOption,
             });
             radioPanel = createPanelElement(
-                { paddingX: "xxl", paddingY: "sm" },
+                {},
                 [radioGroupView.root],
             );
         }
@@ -62,8 +63,7 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
             name: "input-dialog",
             title: state.title ?? t("dialogs.inputTitle"),
             icon: "confirm",
-            minWidth: 340,
-            maxWidth: 800,
+            width: 400,
             body: radioPanel ? [inputPanel, radioPanel] : inputPanel,
             views: radioGroupView ? [inputView, radioGroupView] : [inputView],
             buttons: frameButtons(model),

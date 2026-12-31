@@ -9,7 +9,7 @@ import {
     type DataGridProps,
     type GridContextMenuEvent,
 } from "../../uikit/DataGrid";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import { showGridContextMenu } from "../../api/dialogs/grid-context-menu";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { TAG_COLORS } from "../../theme/palette-colors";

@@ -1,4 +1,4 @@
-import { attachTooltip, type TooltipAttachment } from "../Tooltip/attach-tooltip";
+import { setTooltip } from "@persephone-ui/core";
 import { fillSlot, type SlotContent } from "../shared/fill-slot";
 import {
     applyRestProps,
@@ -10,7 +10,6 @@ import {
     type CompleteKeys,
 } from "../shared/dom-props";
 import { VanillaView } from "../shared/vanilla-view";
-import type { Cleanup } from "../../../shared/disposable-store";
 import "./TruncatedText.css";
 
 export interface TruncatedTextOwnProps {
@@ -44,10 +43,7 @@ const TRUNCATEDTEXT_LEGACY_KEYS = [] as const satisfies readonly (keyof Truncate
 export class TruncatedTextView extends VanillaView<TruncatedTextViewProps> {
     private readonly restPropsState: RestPropsState = createRestPropsState();
     private contentCleanup: (() => void) | undefined;
-    private tooltip: TooltipAttachment | undefined;
     private text = "";
-    private overflow = false;
-    private measureFrame: Cleanup | undefined;
 
     public constructor(props: TruncatedTextViewProps) {
         super(props, document.createElement("span"));
@@ -57,28 +53,14 @@ export class TruncatedTextView extends VanillaView<TruncatedTextViewProps> {
         this.applyConstructionRestProps(this.props);
         this.applyProps(this.props);
         this.updateContent(this.props.children);
-        this.listen(this.root, "mouseenter", () => {
-            this.measure();
-            this.updateTooltip();
-        });
-        this.tooltip = attachTooltip(this.root, {
-            content: null,
-            name: this.props.name,
-        });
-        this.own(() => this.tooltip?.dispose());
+        setTooltip(this.root, () => this.root.scrollWidth > this.root.offsetWidth && this.text ? this.text : undefined);
         this.own(() => this.clearContent());
-        this.own(() => this.cancelMeasure());
         this.own(() => clearRestListeners(this.root, this.restPropsState));
-        this.measure();
-        this.scheduleMeasure();
     }
 
     protected onUpdate(props: TruncatedTextViewProps): void {
         this.applyProps(props);
         this.updateContent(props.children);
-        this.measure();
-        this.updateTooltip();
-        this.scheduleMeasure();
     }
 
     private applyProps(props: TruncatedTextViewProps): void {
@@ -101,31 +83,6 @@ export class TruncatedTextView extends VanillaView<TruncatedTextViewProps> {
     private updateContent(children: SlotContent): void {
         this.contentCleanup = fillSlot(this.root, children);
         this.text = getTextFromSlotContent(children);
-    }
-
-    private measure(): void {
-        this.overflow = this.root.scrollWidth > this.root.offsetWidth;
-    }
-
-    private updateTooltip(): void {
-        this.tooltip?.update({
-            content: this.overflow && this.text ? this.text : null,
-            name: this.props.name,
-        });
-    }
-
-    private scheduleMeasure(): void {
-        this.cancelMeasure();
-        this.measureFrame = this.schedule.raf(() => {
-            this.measureFrame = undefined;
-            this.measure();
-            this.updateTooltip();
-        });
-    }
-
-    private cancelMeasure(): void {
-        this.measureFrame?.();
-        this.measureFrame = undefined;
     }
 
     private clearContent(): void {

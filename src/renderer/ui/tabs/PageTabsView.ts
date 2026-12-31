@@ -14,7 +14,7 @@ import { PopoverView } from "../../uikit/Popover/PopoverView";
 import { KeyedList } from "../../uikit/shared/keyed-list";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { IState } from "../../core/state/state";
-import type { MenuItem } from "../../uikit/Menu/types";
+import type { MenuItem } from "../../core/events/context-menu";
 import { getCreatableItemLabel, getCreatableItems } from "../../api/creatable-items";
 import { editorCategories } from "../../api/editor-categories";
 import { createCreatableItemIcon } from "../../editors/tools-hub/creatable-item-icon";
@@ -367,7 +367,6 @@ export class PageTabsView extends VanillaView<object> {
         if (!popover) return;
         this.categoryPopover = undefined;
         this.releaseChild(popover);
-        popover.root.remove();
     }
 
     private openCategoryPopover(anchor: HTMLElement): void {
@@ -378,18 +377,19 @@ export class PageTabsView extends VanillaView<object> {
         const close = (): void => {
             if (this.categoryPopover === popover) this.closeCategoryPopover();
         };
-        const popover = new PopoverView({
+        const popover = this.child(new PopoverView({
             name: "editor-categories-popover",
-            open: true,
-            elementRef: anchor,
-            placement: "bottom-start",
-            maxHeight: "calc(100vh - 16px)",
+            label: t("shell.editorCategoryPopoverLabel"),
             scroll: false,
-            onClose: close,
-            contentView: (host) => new EditorCategoriesPopoverView({ host, onClose: close }),
-        });
-        this.categoryPopover = this.child(popover);
-        popover.mount();
+            onOpen: () => anchor.setAttribute("aria-expanded", "true"),
+            onClose: () => {
+                anchor.setAttribute("aria-expanded", "false");
+                close();
+            },
+            view: (host) => new EditorCategoriesPopoverView({ host, onClose: close }),
+        }));
+        this.categoryPopover = popover;
+        popover.open(anchor);
     }
 
 }

@@ -15,7 +15,7 @@ import { editorCache } from "../../api/editor-cache";
 import { ui } from "../../api/ui";
 import { pipeForStoredSource } from "../../content/rebuild-pipe";
 import type { IImageExport } from "../base/IImageExport";
-import type { MenuItem } from "../../uikit/Menu/index";
+import type { MenuItem } from "../../core/events/context-menu";
 import { blobToDataUrl, getImageDimensions, rasterToPngBlob } from "../../core/utils/image-raster";
 import { ImageActions } from "../shared/image-actions";
 import type { IImageEditSource, ImageEditPayload } from "../base/IImageEditSource";

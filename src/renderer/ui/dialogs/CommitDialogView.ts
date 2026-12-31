@@ -11,20 +11,23 @@ import {
     actionButtonLabelKey,
     type CommitDialogModel,
 } from "../../api/dialogs/CommitDialog";
-import { DialogButton, builtInDialogButtonLabel } from "../../api/dialogs/dialog-buttons";
+import { DialogButton, dialogButton, dialogButtonVariant, builtInDialogButtonLabel } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 
 function commitButtons(model: CommitDialogModel): DialogFrameButton[] {
     const state = model.state.get();
     const canCommit = !!state.message?.trim() && !branchMissing(state);
     const branchChanged = !!state.branch?.trim() && state.branch.trim() !== (state.originalBranch ?? "");
-    return (state.buttons ?? ["Commit", "Cancel"]).map((button) => {
+    const buttons = (state.buttons ?? [DialogButton.commit, DialogButton.cancel]).map(dialogButton);
+    return buttons.map((definition) => {
+        const button = definition.id;
         const cancel = button === DialogButton.cancel;
         const key = cancel ? undefined : actionButtonLabelKey(button, branchChanged);
         const label = key ? t(key) : builtInDialogButtonLabel(button) ?? button;
         return {
             id: button,
             label,
+            variant: dialogButtonVariant(definition, buttons),
             cancel,
             disabled: !cancel && (!canCommit || !!state.committing),
             onClick: cancel
@@ -72,7 +75,7 @@ export class CommitDialogView extends VanillaView<DialogViewProps> {
             maxRows: 14,
         }), "textarea", "commit-message");
         const bodyPanel = createPanelElement(
-            { direction: "column", paddingX: "xxl", paddingTop: "xl", paddingBottom: "sm", gap: "md" },
+            { direction: "column", gap: "md" },
             [
                 createPanelElement(
                     { direction: "row", gap: "sm", align: "center" },

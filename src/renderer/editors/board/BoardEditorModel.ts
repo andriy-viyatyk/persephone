@@ -40,7 +40,7 @@ import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { pages } from "../../api/pages";
 import { errMessage } from "../../../shared/utils";
 import { englishMessage, t } from "../../../shared/i18n/t";
-import type { MenuItem } from "../../uikit/Menu/index";
+import type { MenuItem } from "../../core/events/context-menu";
 import { invalidateBoardIcon } from "../../components/icons/board-icon-cache";
 import { isPlainBoardPage } from "./board-page-source";
 import { createBoardShortcut } from "./board-shortcut";

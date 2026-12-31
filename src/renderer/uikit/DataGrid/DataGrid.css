@@ -42,11 +42,15 @@
 
 @layer uikit {
     /* A cell's value in a tooltip, from `cell-tooltip.ts`.
-       Unqualified because the tooltip is portalled into the overlay layer and is not a descendant
-       of the grid — the documented shape for an element in a portalled branch, and the reason it
-       carries a `data-type` of its own rather than being a bare string.
+       Unqualified because the tooltip is not a descendant of the grid.
        The bounds are the point: a grid cell can hold a whole file, and although the text is capped
        before it gets here, 2,000 characters on one line would still be a viewport-wide ribbon. */
+    .avg-popover[popover] {
+        right: auto;
+        bottom: auto;
+        margin: 0;
+    }
+
     [data-type="grid-cell-tooltip"] {
         max-width: 480px;
         max-height: 40vh;

@@ -1,7 +1,6 @@
 import { TDialogModel } from "../../core/state/model";
 import type { TModel } from "../../core/state/model";
 import type { DialogRaiser } from "./agent-visibility";
-import type { PopoverPosition } from "../../uikit/Popover/PopoverModel";
 
 export interface IViewData<M extends TModel<T>, T = unknown> {
     // eslint-disable-next-line @typescript-eslint/no-wrapper-object-types
@@ -27,7 +26,8 @@ export interface IDialogViewData<
 > extends IViewData<M, T> {}
 
 export class TPopperModel<T = unknown, R = unknown> extends TDialogModel<T, R> {
-    position: PopoverPosition = {};
+    /** What it is open at. */
+    anchor: Element | undefined;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-interface

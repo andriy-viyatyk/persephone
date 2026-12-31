@@ -8,7 +8,6 @@ import { NotificationView } from "../../../uikit/Notification/NotificationView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { t } from "../../../../shared/i18n/t";
 import { createSectionRoot, panel, text } from "./settings-native";
-import "../../../uikit/Notification/Notification.css";
 
 export class ClipboardSectionView extends VanillaView<Record<string, never>> {
     private warning: NotificationView | undefined;

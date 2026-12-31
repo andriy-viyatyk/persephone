@@ -1,7 +1,7 @@
 import { closePopper, showPopper, visiblePoppers } from "./dialogs-state";
 import { TPopperModel, type IPopperViewData } from "./dialog-types";
-import type { MenuItem } from "../../uikit/Menu";
-import { CopyIcon, CursorIcon, EmptyIcon } from "../../theme/icons";
+import type { MenuItem } from "../../core/events/context-menu";
+import { CopyIcon, CursorIcon } from "../../theme/icons";
 import { TComponentState } from "../../core/state/state";
 import { toClipboard } from "../clipboard";
 import type { DialogRaiser } from "./agent-visibility";
@@ -20,9 +20,6 @@ const defaultAppPopupMenuState = {
 export type AppPopupMenuState = typeof defaultAppPopupMenuState;
 
 export class AppPopupMenuModel extends TPopperModel<AppPopupMenuState, void> {
-    /** The button that opened the menu; a context menu has none. */
-    anchor: Element | undefined;
-
     addDefaultMenus = async () => {
         if (this.state.get().skipDefaults) return;
         const savedSelection = window.getSelection();
@@ -116,15 +113,6 @@ export class AppPopupMenuModel extends TPopperModel<AppPopupMenuState, void> {
                         api.inspectElement(x, y);
                     },
                     icon: CursorIcon.createElement({}),
-                });
-            }
-
-            const anyIcon = s.items.some((item) => Boolean(item.icon));
-            if (anyIcon) {
-                s.items.forEach((item) => {
-                    if (!item.icon) {
-                        item.icon = EmptyIcon.createElement({});
-                    }
                 });
             }
         });

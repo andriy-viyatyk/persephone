@@ -7,14 +7,15 @@ import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import type {
     TextDialogModel,
 } from "../../api/dialogs/TextDialog";
-import { dialogButtonLabel, type DialogButtonDefinition } from "../../api/dialogs/dialog-buttons";
+import { dialogButtonLabel, dialogButtonVariant, type DialogButtonDefinition } from "../../api/dialogs/dialog-buttons";
 
 type TextModel = TextDialogModel;
 
 function frameButtons(model: TextModel): DialogFrameButton[] {
-    return ((model.state.get().buttons ?? []) as DialogButtonDefinition[]).map((button) => ({
+    return ((model.state.get().buttons ?? []) as DialogButtonDefinition[]).map((button, _index, buttons) => ({
         id: button.id,
         label: dialogButtonLabel(button),
+        variant: dialogButtonVariant(button, buttons),
         onClick: () => {
             void model.close({ text: model.editorText, button: button.id, buttonLabel: dialogButtonLabel(button) });
         },
@@ -40,10 +41,10 @@ export class TextDialogView extends VanillaView<DialogViewProps> {
             title: state.title || "",
             width: state.width || 600,
             height: state.height || 400,
+            flush: true,
             body: createPanelElement({ flex: true, overflow: "hidden" }, [editorHost]),
             buttons: frameButtons(model),
             onCancel: () => { void model.close(undefined); },
-            onKeyDown: (event) => model.handleKeyDown(event),
             // Monaco loads late: the shell holds the keyboard until the editor takes it.
             initialFocus: () => undefined,
         });

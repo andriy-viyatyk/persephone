@@ -16,7 +16,7 @@ import type {
 import type { IAiHighlightApi } from "ai-vision/dom";
 import { installHighlightOverlay } from "ai-vision/dom";
 import { alertsBarModel, visibleAlerts } from "../uikit/Notification/AlertsBar";
-import type { AlertData } from "../uikit/Notification/AlertItem";
+import type { AlertData } from "../uikit/Notification/AlertsBar";
 import { showConfirmationDialog } from "./dialogs/ConfirmationDialog";
 import { showInputDialog } from "./dialogs/InputDialog";
 import { showPasswordDialog } from "./dialogs/PasswordDialog";
@@ -184,9 +184,8 @@ class UserInterface implements IUserInterface {
     }
 
     async addScreenLock(): Promise<{ release: () => void }> {
-        const { addScreenLock, removeScreenLock } = await import("../uikit/Progress/progressModel");
-        const lock = addScreenLock();
-        return { release: () => removeScreenLock(lock) };
+        const { addScreenLock } = await import("../uikit/Progress/progressModel");
+        return addScreenLock();
     }
 
     async highlightElement(

@@ -98,7 +98,7 @@ export class BoardInfoInstallModel {
         const choice = await showConfirmationDialog({
             title: t("board.folderAlreadyExistsTitle"),
             message: t("board.folderWillBeDeleted", { path }),
-            buttons: [dialogButton(DELETE_AND_CONTINUE), dialogButton(DialogButton.cancel)],
+            buttons: [{ ...dialogButton(DELETE_AND_CONTINUE), danger: true }, dialogButton(DialogButton.cancel)],
         });
         return choice === DELETE_AND_CONTINUE;
     }

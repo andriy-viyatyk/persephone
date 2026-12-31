@@ -24,7 +24,7 @@ objects** with `type` and type-specific fields directly on the object (no `data`
 
 ```json
 { "type": "log.info", "text": "Hello world" }
-{ "type": "input.confirm", "message": "Apply changes?", "buttons": ["No", "Yes"] }
+{ "type": "input.confirm", "message": "Apply changes?", "buttons": ["Yes", "No"] }
 ```
 
 ## Entry Types
@@ -43,7 +43,7 @@ objects** with `type` and type-specific fields directly on the object (no `data`
 
 | Type | Fields | Description |
 |------|--------|-------------|
-| `input.confirm` | `message, buttons?` | Confirmation — default buttons: ["No", "Yes"] |
+| `input.confirm` | `message, buttons?` | Confirmation — default buttons: ["Yes", "No"] |
 | `input.text` | `title?, placeholder?, defaultValue?, buttons?` | Text input |
 | `input.buttons` | `buttons, title?` | Button selection |
 | `input.checkboxes` | `items: [{label, checked?}], title?, layout?, buttons?` | Checkboxes selection — result includes `items` with updated `checked` state |
@@ -105,7 +105,7 @@ pages.logView.push([
 // Confirm dialog (the call remains non-blocking)
 pages.logView.push([
     { type: "log.info", text: "Ready to apply changes." },
-    { type: "input.confirm", message: "Apply changes?", buttons: ["No", "Yes"] }
+    { type: "input.confirm", message: "Apply changes?", buttons: ["Yes", "No"] }
 ])
 → returns immediately with a dialog id; read pages.logView.dialogResult(id) later
 

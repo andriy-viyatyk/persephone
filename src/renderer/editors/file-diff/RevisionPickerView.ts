@@ -1,6 +1,6 @@
 import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
-import { PopoverView, type PopoverViewProps } from "../../uikit/Popover/PopoverView";
+import { PopoverView } from "../../uikit/Popover/PopoverView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { GitTreeView, type GitTreeProps } from "../../components/git-tree/GitTreeView";
@@ -67,48 +67,30 @@ class RevisionPickerContentView extends VanillaView<GitTreeProps> {
 export class RevisionPickerView extends VanillaView<RevisionPickerViewProps> {
     private readonly button: ButtonView;
     private readonly popover: PopoverView;
-    private open = false;
-    /** Borrowed content owned by the Popover floating branch, not this picker. */
-    private contentView: RevisionPickerContentView | undefined;
+    /** Lives while the popover is open, and belongs to it. */
+    private content: RevisionPickerContentView | undefined;
 
     public constructor(props: RevisionPickerViewProps) {
         super(props, createContentsElement());
-        const button = this.child(new ButtonView(this.buttonProps(props)));
-        button.root.dataset.id = nextElementId("file-diff-picker");
-        const popover = this.child(new PopoverView(this.popoverProps(props, button.root)));
-        this.button = button;
-        this.popover = popover;
-        this.root.append(button.root, popover.root);
+        this.button = this.child(new ButtonView(this.buttonProps(props)));
+        this.button.root.dataset.id = nextElementId("file-diff-picker");
+        this.popover = this.child(new PopoverView({
+            name: `file-diff-picker-${props.side}-popover`,
+            button: this.button.root,
+            onOpen: () => { void this.props.picker.ensureLoaded(); },
+            onClose: () => { this.content = undefined; },
+            view: () => this.content = new RevisionPickerContentView(this.contentProps(this.props)),
+        }));
+        this.root.append(this.button.root);
     }
 
     protected onMount(): void {
         this.button.mount();
-        this.popover.mount();
     }
 
     protected onUpdate(props: RevisionPickerViewProps): void {
         this.button.update(this.buttonProps(props));
-        this.popover.update(this.popoverProps(props, this.button.root));
-        if (this.open) this.contentView?.update(this.contentProps(props));
-        else this.contentView = undefined;
-    }
-
-    private readonly toggle = (): void => {
-        this.open = !this.open;
-        void this.props.picker.ensureLoaded();
-        this.updatePopover();
-    };
-
-    private readonly close = (): void => {
-        if (!this.open) return;
-        this.open = false;
-        this.updatePopover();
-    };
-
-    private updatePopover(): void {
-        this.popover.update(this.popoverProps(this.props, this.button.root));
-        if (this.open) this.contentView?.update(this.contentProps(this.props));
-        else this.contentView = undefined;
+        this.content?.update(this.contentProps(props));
     }
 
     private readonly pick = (hash: string): void => {
@@ -116,7 +98,7 @@ export class RevisionPickerView extends VanillaView<RevisionPickerViewProps> {
         const leading = leadingRows.find((row) => row.hash === hash);
         if (leading) this.props.onPick({ kind: leading.recordType } as RevSel);
         else this.props.onPick({ kind: "commit", hash, shortHash: hash.slice(0, 7) });
-        this.close();
+        this.popover.close();
     };
 
     private buttonProps(props: RevisionPickerViewProps): ButtonViewProps {
@@ -124,24 +106,7 @@ export class RevisionPickerView extends VanillaView<RevisionPickerViewProps> {
             name: `file-diff-picker-${props.side}`,
             size: "small",
             variant: "quiet",
-            onClick: this.toggle,
             children: labelFor(props.value),
-        };
-    }
-
-    private popoverProps(props: RevisionPickerViewProps, anchor: HTMLElement): PopoverViewProps {
-        return {
-            name: `file-diff-picker-${props.side}-popover`,
-            open: this.open,
-            elementRef: anchor,
-            onClose: this.close,
-            placement: "bottom-start",
-            contentView: (host) => {
-                const content = new RevisionPickerContentView(this.contentProps(props));
-                host.append(content.root);
-                this.contentView = content;
-                return content;
-            },
         };
     }
 

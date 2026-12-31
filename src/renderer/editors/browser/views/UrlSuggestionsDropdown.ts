@@ -10,7 +10,7 @@ import "../../../uikit/Panel/Panel.css";
 import "../../../uikit/Text/Text.css";
 
 export type SuggestionsMode = "search" | "navigation";
-export interface UrlSuggestionsDropdownProps { anchorEl: Element | null; open: boolean; items: string[]; mode: SuggestionsMode; searchText?: string; hoveredIndex: number; onHoveredIndexChange: (index: number) => void; onSelect: (value: string) => void; onClearVisible?: () => void; }
+export interface UrlSuggestionsDropdownProps { anchorEl: Element | null; open: boolean; items: string[]; mode: SuggestionsMode; searchText?: string; hoveredIndex: number; onHoveredIndexChange: (index: number) => void; onSelect: (value: string) => void; onClearVisible?: () => void; /** The user has closed it. */ onClose: () => void; }
 
 class SuggestionsContentView extends VanillaView<UrlSuggestionsDropdownProps> {
     private readonly header: HTMLDivElement;
@@ -39,9 +39,28 @@ class SuggestionsContentView extends VanillaView<UrlSuggestionsDropdownProps> {
 export class UrlSuggestionsDropdownView extends VanillaView<UrlSuggestionsDropdownProps> {
     private readonly popover: PopoverView;
     private content: SuggestionsContentView | undefined;
-    public constructor(props: UrlSuggestionsDropdownProps) { super(props, document.createElement("span")); this.root.dataset.type = "url-suggestions"; this.root.style.display = "contents"; this.popover = this.child(new PopoverView(this.popoverProps(props))); }
-    protected onMount(): void { this.root.append(this.popover.root); this.popover.mount(); }
-    protected onUpdate(props: UrlSuggestionsDropdownProps): void { this.popover.update(this.popoverProps(props)); this.content?.update(props); }
+    public constructor(props: UrlSuggestionsDropdownProps) {
+        super(props, document.createElement("span"));
+        this.root.dataset.type = "url-suggestions";
+        this.root.style.display = "contents";
+        this.popover = this.child(new PopoverView({
+            name: "url-suggestions",
+            matchWidth: true,
+            takesFocus: false,
+            onClose: () => this.props.onClose(),
+            view: (host) => this.content = new SuggestionsContentView(this.props, host),
+        }));
+    }
+    protected onMount(): void {
+        // A press on it leaves the focus in the URL field.
+        this.listen(this.popover.root, "mousedown", (event) => event.preventDefault());
+        this.sync(this.props);
+    }
+    protected onUpdate(props: UrlSuggestionsDropdownProps): void { this.sync(props); }
     protected onDispose(): void { this.content = undefined; }
-    private popoverProps(props: UrlSuggestionsDropdownProps) { return { name: "url-suggestions", open: props.open && props.anchorEl !== null && props.items.length > 0, elementRef: props.anchorEl, placement: "bottom-start" as const, offset: [0, 2] as [number, number], matchAnchorWidth: true, onMouseDown: (event: MouseEvent) => event.preventDefault(), contentView: (host: HTMLElement) => { const content = new SuggestionsContentView(props, host); this.content = content; return content; } }; }
+    private sync(props: UrlSuggestionsDropdownProps): void {
+        const { anchorEl } = props;
+        if (this.popover.isOpen) this.content?.update(props);
+        this.popover.setOpen(props.open && anchorEl !== null && props.items.length > 0, anchorEl ?? undefined);
+    }
 }

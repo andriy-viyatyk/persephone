@@ -1,4 +1,3 @@
-import { isDialogSubmitKey } from "../../uikit/Dialog/dialog-keys";
 import { t } from "../../../shared/i18n/t";
 import { app } from "../../api/app";
 import { boardRegistry } from "../../api/boards/board-registry";
@@ -41,13 +40,10 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
 
     public constructor(props: EditorCategoriesPopoverProps) {
         super(props, props.host as HTMLDivElement);
-        this.root.dataset.name = "editor-categories-popover";
         this.root.dataset.keepsKeyboard = ""; // see `isFocusInKeyboardPopover`
-        this.root.setAttribute("aria-label", t("shell.editorCategoryPopoverLabel"));
     }
 
     protected onMount(): void {
-        this.root.dataset.name = "editor-categories-popover";
         this.applyStoredSize();
         this.header.dataset.part = "header";
         const filterView = new InputView(this.filterProps());
@@ -103,8 +99,7 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
 
     /**
      * Opens at the saved size; unset means the CSS default size. The size goes through custom
-     * properties because PopoverView owns the root's inline width/height and clears them on
-     * every update; the stylesheet also caps both at the window size.
+     * properties, because the stylesheet also caps both at the window size.
      */
     private applyStoredSize(): void {
         const width = uiPreferences.readNumber("editor-categories-popover-width");
@@ -240,7 +235,7 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
                 : (this.activeIndex + (event.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
             rows[next].focus();
             this.setActiveRow(next);
-        } else if (isDialogSubmitKey(event)) {
+        } else if (event.key === "Enter" && !event.repeat && !event.isComposing && event.target instanceof HTMLInputElement) {
             const active = this.root.querySelector<HTMLButtonElement>("[data-part=row][data-active]")
                 ?? this.root.querySelector<HTMLButtonElement>("[data-part=row]");
             if (active) { event.preventDefault(); active.click(); }

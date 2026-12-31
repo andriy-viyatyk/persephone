@@ -306,7 +306,7 @@ const { dialogIds } = await app.call("pages.logView.push", {
         { type: "log.success", text: "Analysis complete" },
         { type: "output.grid", content: "name,score\nAlice,95", contentType: "csv" },
         { type: "output.progress", id: "work", value: 100, completed: true },
-        { type: "input.confirm", message: "Clear the temporary report?", buttons: ["No", "Yes"] },
+        { type: "input.confirm", message: "Clear the temporary report?", buttons: ["Yes", "No"] },
     ]],
 });
 const answer = await app.call("pages.logView.dialogResult", { args: [dialogIds[0]] });

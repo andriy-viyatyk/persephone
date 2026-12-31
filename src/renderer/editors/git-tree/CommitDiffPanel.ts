@@ -10,7 +10,7 @@ import {
     type CommitDiffPanelState,
 } from "./CommitDiffPanelModel";
 import type { ILinkDiffRevision } from "../../api/types/io.link-data";
-import type { MenuItem } from "../../uikit/Menu";
+import type { MenuItem } from "../../core/events/context-menu";
 import { createComponentModelDriver, type ComponentModelDriver } from "../../core/state/model";
 import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";

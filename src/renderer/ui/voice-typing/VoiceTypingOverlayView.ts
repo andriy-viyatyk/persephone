@@ -1,7 +1,7 @@
 import { t } from "../../../shared/i18n/t";
 import { voiceTypingService, type VoiceTypingOverlayState } from "../../api/speech/voice-typing/VoiceTypingService";
+import { keepOnTop } from "@persephone-ui/core";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { getOverlayLayer } from "../../uikit/shared/overlayLayer";
 import "./VoiceTypingOverlayView.css";
 
 /** Speech RMS rarely exceeds 0.4; this matches the Speech to Text board's recorder meter. */
@@ -21,7 +21,14 @@ export class VoiceTypingOverlayView extends VanillaView<Record<string, never>> {
     }
 
     protected onMount(): void {
-        getOverlayLayer().append(this.root);
+        // Also above a dialog: one can speak into its fields.
+        let end: (() => void) | undefined;
+        this.bind(voiceTypingService.state, (state) => state.status === "idle", (idle) => {
+            if (idle) {
+                end?.();
+                end = undefined;
+            } else end ??= keepOnTop(this.root);
+        });
         this.bind(voiceTypingService.state, (state) => state, (state) => this.updateState(state));
     }
 

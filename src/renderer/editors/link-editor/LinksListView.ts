@@ -10,7 +10,7 @@ import { ListItemView } from "../../uikit/ListBox/ListItemView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import type { ElementLength, Percent, RenderGridOptions } from "../../uikit/DataGrid";
 import { PooledRowHost, type PooledRowView, type RowAdapter } from "../../uikit/shared/pooled-row-host";
-import { attachTooltip, type TooltipAttachment } from "../../uikit/Tooltip/attach-tooltip";
+import { setTooltip } from "@persephone-ui/core";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { IconName } from "../../theme/icon-registry";
@@ -41,7 +41,6 @@ interface CellParts extends PooledRowView {
     editButtonRelease?: () => void;
     deleteButton?: IconButtonView;
     deleteButtonRelease?: () => void;
-    tooltip: TooltipAttachment;
     link: ILink;
     selected: boolean;
     dropTarget: boolean;
@@ -191,17 +190,12 @@ export class LinksListView extends VanillaView<LinksListProps> {
             position: "relative",
         }, [rowView.root]);
         rowWrapper.append(rowPanel);
-        const tooltip = attachTooltip(rowView.root, {
-            content: this.tooltipContent(link),
-            delayShow: 1200,
-        });
 
         const record: CellParts = {
             root: rowWrapper,
             mount: () => rowWrapper,
             dispose: () => {
                 record.removeListeners.forEach((remove) => remove());
-                record.tooltip.dispose();
                 record.editButton?.dispose();
                 record.deleteButton?.dispose();
                 record.rowView.dispose();
@@ -211,7 +205,6 @@ export class LinksListView extends VanillaView<LinksListProps> {
             rowView,
             actionsHost,
             additionalIconHost,
-            tooltip,
             link,
             selected: false,
             dropTarget: false,
@@ -219,6 +212,7 @@ export class LinksListView extends VanillaView<LinksListProps> {
             searchText: "",
             removeListeners: [],
         };
+        setTooltip(rowView.root, () => this.tooltipContent(record));
         this.installCellListeners(record);
         this.admitCell(record, index, link);
         return record;
@@ -282,10 +276,6 @@ export class LinksListView extends VanillaView<LinksListProps> {
         }
         this.syncActionButton(record, "edit", !!record.onEdit && !isParent);
         this.syncActionButton(record, "delete", !!record.onDelete && !isParent);
-        record.tooltip.update({
-            content: this.tooltipContent(link, record),
-            delayShow: 1200,
-        });
     }
 
     private updateCellWrapper(wrapper: HTMLElement): void {
@@ -307,12 +297,12 @@ export class LinksListView extends VanillaView<LinksListProps> {
         return remove;
     }
 
-    private tooltipContent(link: ILink, record?: CellParts): Node {
+    private tooltipContent({ link, allTags, onToggleTag, imageProxy }: CellParts): Node {
         return createLinkTooltipContent({
             link,
-            allTags: record?.allTags ?? this.props.allTags,
-            onToggleTag: record?.onToggleTag ?? this.props.onToggleTag,
-            imageProxy: record?.imageProxy ?? this.props.imageProxy,
+            allTags: allTags ?? this.props.allTags,
+            onToggleTag: onToggleTag ?? this.props.onToggleTag,
+            imageProxy: imageProxy ?? this.props.imageProxy,
         });
     }
 
