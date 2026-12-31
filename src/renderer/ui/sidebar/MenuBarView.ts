@@ -225,6 +225,7 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         const { icon, label, tooltip } = getFolderUiEntry(folder).row(folder);
         return {
             value: folder.id ?? "",
+            name: folder.id,
             label,
             icon: iconElementOf(icon),
             tooltip,

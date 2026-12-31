@@ -2,6 +2,7 @@
 // into a text field can be undone. Keys are pressed with no `target`, the way a user presses them.
 import { test } from "../../../lib/context.mjs";
 import { closePendingDialog, closeShellPage, waitForDialog } from "../../helpers/shell-helpers.mjs";
+import { DIALOG_CLOSE } from "../../helpers/ui-parts.mjs";
 
 const SETTINGS_PAGE = "settings-page";
 const CHECKBOX = '[data-name="library-setup-copy-examples"]';
@@ -22,7 +23,7 @@ const activeState = (ctx) => dom(ctx, `() => {
         name: named?.getAttribute('data-name') ?? '',
         type: active.type ?? '',
         checked: active.checked,
-        isDialogClose: active.matches('[data-type="dialog"] > .pk-panel-header > button'),
+        isDialogClose: active.matches('${DIALOG_CLOSE}'),
         outline: getComputedStyle(active).outlineStyle,
     };
 }`);

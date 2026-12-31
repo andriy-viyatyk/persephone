@@ -20,7 +20,7 @@ const MENU_BAR_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "menubar-new-window", purpose: "Opens a new Persephone window from the Menu Bar.", where: "top action row of the left category column, after Open File" },
     { name: "menubar-about", purpose: "Opens the About page.", where: "top action row of the left category column, right group, first" },
     { name: "menubar-settings", purpose: "Opens the Settings page.", where: "top action row of the left category column, right end, immediately right of About" },
-    { name: "menubar-folders", purpose: "The folder list; selects the right-hand content.", where: "left category column, below the action row and above Add Folder" },
+    { name: "menubar-folders", purpose: "The folder list; selects the right-hand content. A row's data-name is the folder id.", where: "left category column, below the action row and above Add Folder" },
     { name: "menubar-content", purpose: "The right-hand pane for the selected Menu Bar category.", where: "right content pane of the Menu Bar, beside the category column" },
     { name: "menubar-add-folder", purpose: "The region holding Add Folder.", where: "bottom of the left category column, below the folder list" },
     { name: "menubar-add-folder-button", purpose: "Adds a configured folder category to the Menu Bar.", where: "bottom of the left category column, centered in the Add Folder region" },

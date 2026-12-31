@@ -65,7 +65,7 @@ export default [
             await ctx.app.settings.set("terminal.open-in", "persephone");
             const pagesBefore = new Set((await ctx.app.pages.all).map((entry) => entry.id));
             folderId = await ctx.app.menuFolders.add({ name: label, path: folder });
-            await openFolderRowMenu(ctx, folderId, label);
+            await openFolderRowMenu(ctx, folderId);
             await ctx.call("menus[0].click", ["open-terminal-here"], { dialog: true });
             pageId = await ctx.waitFor((active) => active.app.pages.activePage.id,
                 (id) => typeof id === "string" && !pagesBefore.has(id));

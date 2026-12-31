@@ -15,7 +15,7 @@ const imageView = (ctx, page) => ctx.app.window.screen.evaluate(`() => {
     const viewer = root.getBoundingClientRect();
     const image = root.querySelector("img").getBoundingClientRect();
     return {
-        zoom: parseInt(root.querySelector('.pk-image-viewport-bar > .pk-button').textContent, 10),
+        zoom: parseInt(root.querySelector('[data-name="zoom-level"]').textContent, 10),
         width: viewer.width,
         inside: image.width > 0 && image.left >= viewer.left - 1 && image.right <= viewer.right + 1
             && image.top >= viewer.top - 1 && image.bottom <= viewer.bottom + 1,

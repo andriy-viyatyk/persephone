@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { MENU } from '../../helpers/ui-parts.mjs';
 
 export const cell = (row, key) => `[data-type="data-cell"][data-row="${row}"][data-column-key="${key}"]`;
 export const header = key => `[data-type="header-cell"][data-column-key="${key}"]`;
@@ -7,13 +6,8 @@ export const headerTitle = key => `${header(key)} .pk-grid-header-title`;
 export const CELL_EDITOR = '[data-type="cell-editor"]';
 export const ADD_ROW = '[data-name="grid-editor-grid-csv"] [data-pk-grid-action="add-row"]';
 
-export const COLUMNS_LIST = '.pk-grid-columns-popover';
-const FILTER = '.pk-grid-filter-popover';
-/** The conditions of a filter by the words of its menu. */
-const CONDITIONS = {
-    in: 'is any of', contains: 'contains', equals: 'equals', startsWith: 'starts with', blank: 'is empty', notBlank: 'is not empty',
-};
-
+export const COLUMNS_LIST = '[data-name="grid-columns-list"]';
+const FILTER = '[data-name="grid-filter"]';
 /** Hide or show a column in the list of the Columns button, which takes effect at once. A column without a name is there as "(key)". */
 export async function toggleColumn(ctx, label) {
     const screen = ctx.app.window.screen;
@@ -23,22 +17,22 @@ export async function toggleColumn(ctx, label) {
     await screen.waitFor({ selector: COLUMNS_LIST, state: 'detached' });
 }
 
-/** Filter a column by a condition; `enter` gives what belongs to it, a text or a click on a value. */
+/** Filter a column by a condition, such as `contains` or `blank`; `enter` gives what belongs to it, a text or a click on a value. */
 async function setFilter(ctx, key, op, enter) {
     const screen = ctx.app.window.screen;
     // The filter button is hover-gated (grid guide); hover its header first.
     await screen.hover(header(key));
     await screen.click(`${header(key)} [data-type="filter-button"]`);
     await screen.waitFor({ selector: FILTER, state: 'visible' });
-    await screen.click(`${FILTER} [data-action="condition"]`);
-    await screen.click(`${MENU} >> text=${JSON.stringify(CONDITIONS[op])}`);
+    await screen.click(`${FILTER} [data-name="filter-condition"]`);
+    await screen.click(`[data-name="filter-condition-menu"] [data-name="${op}"]`);
     await enter(screen);
-    await screen.click(`${FILTER} [data-action="apply"]`);
+    await screen.click(`${FILTER} [data-name="filter-apply"]`);
     await screen.waitFor({ selector: FILTER, state: 'detached' });
 }
 
 export const setTextFilter = (ctx, key, op, text) => setFilter(ctx, key, op, async screen => {
-    if (text !== undefined) await screen.type(`${FILTER} input[type="text"]`, text);
+    if (text !== undefined) await screen.type(`${FILTER} [data-name="filter-text"]`, text);
 });
 
 export const setValueFilter = (ctx, key, value) => setFilter(ctx, key, 'in',

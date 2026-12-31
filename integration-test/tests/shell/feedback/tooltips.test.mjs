@@ -4,7 +4,7 @@ import { TOOLTIP } from "../../helpers/ui-parts.mjs";
 export default [
     test("a control removed while hovered shows no tooltip", async (ctx) => {
         const screen = ctx.app.window.screen;
-        const button = '[data-name="page-tabs-add"] > button';
+        const button = '[data-name="page-tabs-add"] [data-name="split-primary"]';
         try {
             await screen.hover(button);
             // The whole split button: removing the primary alone slides the caret under the

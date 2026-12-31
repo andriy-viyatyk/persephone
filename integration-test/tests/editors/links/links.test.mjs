@@ -122,8 +122,8 @@ export default [
             ctx.expect(snapshot.includes("News")).toBe(false);
 
             await ctx.app.pages[page.id].panels.expand("link-hostnames");
-            const hostnameSnapshot = await ctx.waitFor(screenSnapshot, (value) => value.includes('option "example.com 1"'));
-            const hostnameRow = hostnameSnapshot.match(/option "example\.com 1" .*?\[ref=(e\d+)\]/);
+            const hostnameSnapshot = await ctx.waitFor(screenSnapshot, (value) => value.includes('option "example.com"'));
+            const hostnameRow = hostnameSnapshot.match(/option "example\.com" .*?\[ref=(e\d+)\]/);
             ctx.expect(hostnameRow).toBeTruthy();
             await ctx.app.window.screen.click({ ref: hostnameRow[1] });
             snapshot = await ctx.waitFor(screenSnapshot, (value) => value.includes("Documentation") && !value.includes("Developer Tools"));

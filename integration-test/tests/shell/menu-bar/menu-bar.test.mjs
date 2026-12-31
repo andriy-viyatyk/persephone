@@ -1,15 +1,8 @@
 import { test } from "../../../lib/context.mjs";
+import { menuBarFolderRow } from "../../helpers/shell-helpers.mjs";
 
 const userFolderLabel = "US-2035 work folder";
 const userFolderContents = "menu-bar-bookmark.txt";
-
-async function menuBarFolderRow(ctx, label) {
-    return ctx.app.window.screen.evaluate(`() => {
-            const row = Array.from(document.querySelectorAll('[data-name="menubar-folders"] [role="option"]'))
-                .find((item) => item.textContent.trim().endsWith(${JSON.stringify(label)}));
-            return row?.id ?? null;
-        }`);
-}
 
 async function closeQuickSettings(ctx) {
     const isOpen = await ctx.app.window.screen.evaluate('() => Boolean(document.querySelector(\'[data-name="header-quick-settings"]\'))');
@@ -66,11 +59,7 @@ export default [
             ctx.expect(folderRecord.label).toBe(userFolderLabel);
             ctx.expect(folderRecord.kind).toBe("user");
 
-            const rowId = await ctx.waitFor(
-                (activeContext) => menuBarFolderRow(activeContext, userFolderLabel),
-                (value) => typeof value === "string" && value.length > 0,
-            );
-            const rowSelector = `[data-name="menubar-folders"] [id=${JSON.stringify(rowId)}]`;
+            const rowSelector = menuBarFolderRow(folderId);
             await ctx.app.window.screen.click(rowSelector);
             ctx.expect((await ctx.waitFor((activeContext) => activeContext.app.window.menuBar.selected.id, (selectedId) => selectedId === folderId))).toBe(folderId);
 

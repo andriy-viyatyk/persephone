@@ -8,7 +8,7 @@ async function listedRoots(ctx, pageId) {
 }
 
 async function openBoardContextMenu(ctx, label) {
-    const snapshot = await ctx.callText("window.screen.snapshot", [{ interactive: true, root: '[data-name="explorer-boards"]' }], { dialog: true });
+    const snapshot = await ctx.callText("window.screen.snapshot", [{ interactive: true, root: '[data-type="boards-tree"][data-name="explorer-boards"]' }], { dialog: true });
     const row = snapshot.split("\n").find((line) => line.includes("treeitem") && line.includes(label));
     const ref = row?.match(/\bref=(e\d+)\b/)?.[1] ?? row?.match(/\b(e\d+)\s+treeitem\b/)?.[1];
     if (!ref) throw new Error(`Could not find board row: ${label}`);

@@ -1,9 +1,9 @@
 /**
- * How the tests find what persephone-ui-kit draws without a `data-name`. A class of the kit that more than one test
- * file needs is named here, so a change of the kit is a change of this file. Prefer a `data-name` where there is one.
+ * How the tests find what persephone-ui-kit draws by itself. Its fixed names are in ui-kit/packages/core/docs/testing.md.
+ * A name or class of the kit that more than one test file needs is here, so a change of the kit is a change of this file.
  */
 
-/** A menu, also a submenu, which has no name of its own. It is in the page only while it is open. */
+/** A menu, also a submenu, which is named after its row: `open-with-menu`. It is in the page only while it is open. */
 export const MENU = ".pk-menu";
 export const MENU_ROW = ".pk-menu-item";
 export const menuRow = (id) => `${MENU_ROW}[data-name="${id}"]`;
@@ -13,16 +13,18 @@ export const MENU_ROW_LABEL = ".pk-menu-label";
 export const TOOLTIP = '[role="tooltip"]';
 
 export const DIALOG = '[data-type="dialog"]';
-export const DIALOG_TITLE = `${DIALOG} .pk-panel-title`;
+export const DIALOG_TITLE = `${DIALOG} [data-name="dialog-title"]`;
+/** The x. */
+export const DIALOG_CLOSE = `${DIALOG} [data-name="dialog-close"]`;
 /** The buttons of a dialog: the main action first, Cancel last. Not the x in its header. */
 export const DIALOG_BUTTON = ".pk-dialog-buttons > button";
 
 export const TOAST = '[data-type="notification"]';
-const TOAST_CLOSE = `.pk-notifications ${TOAST} > .pk-icon-button`;
+const TOAST_CLOSE = '[data-name="notification-close"]';
 
-/** What lies over the window while something runs. Its Cancel button is the only button in it. */
-export const PROGRESS = ".pk-progress-cover";
-export const PROGRESS_CANCEL = `${PROGRESS} .pk-progress-box > button`;
+/** What lies over the window while something runs. */
+export const PROGRESS = '[data-name="progress-cover"]';
+export const PROGRESS_CANCEL = '[data-name="progress-cancel"]';
 
 /** The text of a row of a list or tree. The row itself is an `option` or a `treeitem`. */
 export const ROW_LABEL = ".pk-list-label";

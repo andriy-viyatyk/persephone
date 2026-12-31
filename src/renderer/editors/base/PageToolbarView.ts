@@ -262,6 +262,7 @@ export class SwitchWidgetView extends VanillaView<SwitchWidgetViewProps> {
 
         const items: Segment[] = options.map((option) => ({
             value: option.id,
+            name: option.id,
             label: option.displayLabel ?? (option.labelKey ? t(option.labelKey, option.labelParams as never) : option.label),
             tooltip: option.titleKey ? t(option.titleKey, option.labelParams as never) : option.title,
         }));

@@ -137,7 +137,7 @@ export default [
             await waitForFixtureText(ctx, page, "US-2079 tabs fixture");
             const firstId = (await ctx.app.pages[page.id].editor.activeTab).id;
             await activatePage(ctx, page.id);
-            await ctx.app.window.screen.click('[data-name="browser-tabs-root"] .pk-tab-add .pk-tab-name');
+            await ctx.app.window.screen.click('[data-name="browser-tabs-root"] [data-name="add-tab"]', { position: { x: 12, y: 12 } }); // a narrow list cuts off its end
 
             const tabs = await ctx.waitFor(
                 async (activeContext) => await activeContext.app.pages[page.id].editor.tabs,

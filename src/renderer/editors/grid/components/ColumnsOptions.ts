@@ -59,6 +59,10 @@ const defaultColumnsOptionsState = {
 
 type ColumnsOptionsState = typeof defaultColumnsOptionsState;
 
+/** A key is required, but a column of `{"": 1}` keeps the empty one that it has. */
+const hasKey = (row: EditColumnRow): row is EditColumnRow & { newKey: string } =>
+    Boolean(row.newKey) || (row.newKey === "" && row.oldKey === "");
+
 class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     el = undefined as Element | undefined;
     pageId = undefined as string | undefined;
@@ -163,16 +167,16 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
         const dropped = new Set(
             deleted
                 .map((r) => r.oldKey)
-                .filter((key): key is string => !!key && !columns.some((c) => c.newKey === key)),
+                .filter((key): key is string => key !== undefined && !columns.some((c) => c.newKey === key)),
         );
-        const changed = columns.filter((c) => c.newKey && c.oldKey !== c.newKey);
+        const changed = columns.filter((c) => hasKey(c) && c.oldKey !== c.newKey);
         const change: RowKeyChange = {
-            renames: new Map(changed.filter((c) => c.oldKey).map((c) => [c.oldKey!, c.newKey!])),
+            renames: new Map(changed.filter((c) => c.oldKey !== undefined).map((c) => [c.oldKey!, c.newKey!])),
             dropped,
             required: changed.map((c) => c.newKey!),
         };
         const changedTypes = columns.filter(
-            (c) => c.oldKey && c.oldDataType !== c.newDataType
+            (c) => c.oldKey !== undefined && c.oldDataType !== c.newDataType
         );
 
         if (!dropped.size && !changed.length && !changedTypes.length) {
@@ -208,7 +212,7 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
         const rows = this.liveRows();
 
         const list = rows
-            .filter((r) => r.newKey)
+            .filter(hasKey)
             .map((row) => {
                 const existing = columns.find((c) => c.key === row.oldKey);
                 const next = {
@@ -234,7 +238,7 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     private dropStaleViewState = (grid: AVGrid<any>): void => {
         const moved = new Set(
             [
-                ...this.liveRows().filter((r) => r.oldKey && r.oldKey !== r.newKey),
+                ...this.liveRows().filter((r) => r.oldKey !== undefined && r.oldKey !== r.newKey),
                 ...this.state.get().deleted,
             ].map((r) => r.oldKey as string),
         );
@@ -254,7 +258,7 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
      */
     private wouldOverwriteUnlisted = (row: EditColumnRow): boolean => {
         const key = row.newKey!;
-        if (!row.oldKey || row.oldKey === key) return false;
+        if (row.oldKey === undefined || row.oldKey === key) return false;
         const listed = [...this.liveRows(), ...this.state.get().deleted].some((r) => r.oldKey === key);
         if (listed) return false;
         return (this.gridModel?.getRows() ?? []).some(
@@ -266,7 +270,7 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
         const keys = new Set<string>();
         const rows = this.liveRows();
         for (const row of rows) {
-            if (row.newKey) {
+            if (hasKey(row)) {
                 if (keys.has(row.newKey)) {
                     this.state.update((s) => {
                         s.error = "Duplicate key";

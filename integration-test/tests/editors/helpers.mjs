@@ -130,7 +130,7 @@ export { closePage };
 
 /** The zoom of an image, SVG or Mermaid page, such as "100%". */
 export const imageZoom = (ctx, pageId) => ctx.app.window.screen.evaluate(`() =>
-    document.querySelector('[data-page-id="${pageId}"] [data-type="image-view"] .pk-image-viewport-bar > .pk-button')?.textContent ?? ""`);
+    document.querySelector('[data-page-id="${pageId}"] [data-type="image-view"] [data-name="zoom-level"]')?.textContent ?? ""`);
 
 export async function openMermaidPage(ctx, folder, filename, content) {
     const page = await open(ctx, `${folder}/${filename}`, content, "mermaid-view");

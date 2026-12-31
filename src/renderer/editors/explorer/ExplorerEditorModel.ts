@@ -62,6 +62,8 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
     /** Tree expansion state — persisted via `ExplorerEditorState.treeState`. */
     treeState: TreeProviderViewSavedState | undefined = undefined;
     treeProviderViewModel: TreeProviderViewModel | undefined;
+    /** What the page shows of this tree. The selected item may be another one: a script reveals it, the folder page selects it. */
+    private openedHref: string | null = null;
     private providerIdentityForCurrent = "";
     private providerRecovery: ExplorerProviderRecovery | undefined;
 
@@ -156,11 +158,17 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
         this.treeProviderHost.setSelected(href);
     }
 
+    private showOpened(href: string | null): void {
+        this.openedHref = href;
+        this.setSelectedHref(href);
+    }
+
     async openItem(item: ITreeProviderItem): Promise<void> {
         if (!this.page || !this.treeProvider) throw new Error("Explorer action unavailable: no provider is attached.");
-        const current = this.selectionState.get().selectedHref;
-        if (current && hrefKey(current) === hrefKey(item.href)) return;
-        this.setSelectedHref(item.href);
+        const { selectedHref } = this.selectionState.get();
+        const isAt = (href: string | null): boolean => href !== null && hrefKey(href) === hrefKey(item.href);
+        if (isAt(selectedHref) && isAt(this.openedHref)) return;
+        this.showOpened(item.href);
         const url = this.treeProvider.getNavigationUrl(item);
         await app.events.openRawLink.sendAsync(createLinkData(url, {
             pageId: this.page.id,
@@ -266,7 +274,7 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
             throw new Error("Search is unavailable for this Explorer provider.");
         }
         if (!this.page) throw new Error("Search action unavailable: no page host attached.");
-        this.setSelectedHref(path);
+        this.showOpened(path);
         await app.events.openRawLink.sendAsync(createLinkData(path, {
             pageId: this.page.id,
             ...(lineNumber ? {
@@ -310,7 +318,7 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
 
     /** Update selection and request reveal if the "explorer" panel is active. */
     private _selectAndReveal(href: string | null): void {
-        this.treeProviderHost.setSelected(href);
+        this.showOpened(href);
         if (href && this.page?.activePanelId === "explorer") {
             this.treeProviderHost.requestReveal(href);
         }
@@ -335,7 +343,7 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
         if (this.treeProvider && treeActionPolicy(this.treeProvider).reveal === "loaded-only") {
             // A file opened from a board tree keeps its item href as the source link. Select it
             // without a reveal: a non-local tree can reveal only items it has already loaded.
-            this.treeProviderHost.setSelected(newMainEditor.sourceLink?.href ?? null);
+            this.showOpened(newMainEditor.sourceLink?.href ?? null);
             return;
         }
         const filePath = newMainEditor.filePath;
@@ -397,6 +405,7 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
             this.selectionState.set({ selectedHref: extra._selectedHref });
         }
         if (extra._searchState && !data.searchState) this.searchState = extra._searchState;
+        this.openedHref = this.selectionState.get().selectedHref;
     }
 
     async restore(): Promise<void> {

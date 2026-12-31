@@ -687,7 +687,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
             resizable: true,
         }));
         let index = current.length;
-        if (insertBeforeKey) {
+        if (insertBeforeKey !== undefined) {
             const found = current.findIndex((c) => c.key === insertBeforeKey);
             if (found >= 0) index = found;
         }

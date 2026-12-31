@@ -1425,4 +1425,23 @@ export default [
         }
     }, { requires: ["windows"] }),
 
+    test("a click opens a file that a script has only revealed", async (ctx) => {
+        const folder = "us-2697/revealed";
+        const fixture = await openExplorerFixture(ctx, folder, { "one.txt": "one\n", "two.txt": "two\n" });
+        const content = (text) => ctx.waitFor((active) => active.callText(`pages[${JSON.stringify(fixture.pageId)}].content`), (value) => value === text,
+            { message: `the page shows ${JSON.stringify(text)}` });
+        const clickRow = async (name) => ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, name) });
+        try {
+            // Nothing is open yet, and then another file is.
+            for (const name of ["one", "two"]) {
+                await fixture.pageRoot.panels.explorer.revealItem(ctx.fixture(`${folder}/${name}.txt`));
+                await ctx.waitFor(() => selectedExplorerRows(ctx), (rows) => rows.join() === `${name}.txt`);
+                await clickRow(`${name}.txt`);
+                await content(`${name}\n`);
+            }
+        } finally {
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(fixture.folderPath, { recursive: true, force: true });
+        }
+    }),
 ];

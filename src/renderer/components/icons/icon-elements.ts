@@ -79,6 +79,7 @@ export function createFolderIconElement(): HTMLSpanElement {
     element.className = "folder-icon";
     element.style.fontSize = "13px";
     element.textContent = "\u{1F4C1}";
+    element.setAttribute("aria-hidden", "true"); // an emoji is read out as a word
     return element;
 }
 

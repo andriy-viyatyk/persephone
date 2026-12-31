@@ -1,6 +1,7 @@
 import { test } from "../../../lib/context.mjs";
 import { closeEditorPage, closePage, openHtmlPage, dismissAlerts, readPngSummary } from "../helpers.mjs";
 import { withUserClipboard } from "../../helpers/clipboard.mjs";
+import { treeRowPattern } from "../../helpers/sidebar-helpers.mjs";
 import { ROW_LABEL } from "../../helpers/ui-parts.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
@@ -172,17 +173,15 @@ export default [
             ctx.expect(collection.title).toContain("Resources");
             ctx.expect(collection.editor).toBe("link-view");
             const categories = ["Stylesheets", "Scripts", "Images", "Links"];
-            // The folder sign, the name and the number of links in it.
-            const categoryRow = (category) => new RegExp(`treeitem "(?:\\u{1F4C1} ?)?${category} 1"`, "u");
             const collectionRoot = `[data-page-id="${collection.id}"][data-name="page-slot"]`;
             // The Resources collection renders after its page opens; wait for it instead of reading once.
             const snapshot = await ctx.waitFor(
                 (activeContext) => activeContext.callText("window.screen.snapshot", [{ root: collectionRoot, maxChars: 12000 }]),
-                (text) => categories.every((category) => categoryRow(category).test(text)),
+                (text) => categories.every((category) => treeRowPattern(category).test(text)),
                 { timeout: 10000 },
             );
             for (const category of categories) {
-                ctx.expect(snapshot).toMatch(categoryRow(category));
+                ctx.expect(snapshot).toMatch(treeRowPattern(category));
             }
             const categoryCounts = await ctx.app.window.screen.evaluate(`() => {
                 const pageSlot = document.querySelector('[data-page-id="${collection.id}"][data-name="page-slot"]');

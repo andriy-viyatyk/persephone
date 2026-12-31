@@ -68,7 +68,7 @@ export default [
             await ctx.app.settings.set("terminal.command", commandPath);
             await ctx.app.settings.set("terminal.open-in", "external");
 
-            await openFolderRowMenu(ctx, folderId, FOLDER_NAME);
+            await openFolderRowMenu(ctx, folderId);
             await ctx.call("menus[0].click", ["open-terminal-here"], { dialog: true });
             const marker = `${workDir}/${MARKER_NAME}`;
             const recordedDirectory = await ctx.waitFor(
@@ -98,7 +98,7 @@ export default [
             folderId = await ctx.app.menuFolders.add({ name: FOLDER_NAME, path: workDir });
             await ctx.app.settings.set("terminal.command", "fixture-terminal-command-never-launched");
             await ctx.app.settings.set("terminal.open-in", "external");
-            await openFolderRowMenu(ctx, folderId, FOLDER_NAME);
+            await openFolderRowMenu(ctx, folderId);
             // A call while the popup menu is open returns attention, so remove the folder from the test host.
             await rm(workDir, { recursive: true, force: true });
             await ctx.call("menus[0].click", ["open-terminal-here"], { dialog: true });

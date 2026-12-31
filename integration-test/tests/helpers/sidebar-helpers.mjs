@@ -8,15 +8,10 @@ import { ROW_LABEL, TREE_ARROW } from "./ui-parts.mjs";
 /** The button that confirms a delete of local files: it moves them to the Recycle Bin (Windows) or the Trash. */
 export const moveToTrashLabel = isWindows ? "Move to Recycle Bin" : "Move to Trash";
 
-/**
- * The accessible name of a row in a snapshot, as a pattern. It is the whole text of the row: the folder sign, the name, the
- * buttons that show under the mouse, and beside the root folder its path between left-to-right marks.
- */
-const rowNamePattern = (name) =>
-    `(?:\u{1F4C1} ?)?${name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}(?: Edit| Delete)*(?: ?\u200E[^"]*)?`;
+const escaped = (name) => name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 /** The snapshot line of a tree row. */
-export const treeRowPattern = (name) => new RegExp(`treeitem "${rowNamePattern(name)}"`, "u");
+export const treeRowPattern = (name) => new RegExp(`treeitem "${escaped(name)}"`, "u");
 
 /** The text of the open dialog, or "" when none is open. */
 export const dialogText = (ctx) => ctx.call("window.screen.evaluate",
@@ -211,7 +206,7 @@ export async function closePages(ctx, pageIds) {
 }
 
 export function rowLine(snapshot, name) {
-    const row = rowNamePattern(name);
+    const row = escaped(name);
     // Tile mode names a row by its full path, so a name right after a path separator also matches.
     const pattern = new RegExp(`(?:(?:treeitem|option|generic) "${row}"|"[^"]*[\\\\/]${row}")`, "u");
     return snapshot.split("\n").find((entry) => pattern.test(entry) && /\bref=e\d+\b/u.test(entry));

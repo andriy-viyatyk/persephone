@@ -2,7 +2,7 @@
 // a view that fails does not block the others, and Cancel works while the work of a button runs.
 import { test } from "../../../lib/context.mjs";
 import { closePendingDialog, closeShellPage, openTextPage, startDialogScript, waitForDialog, waitForPageEditorFocus } from "../../helpers/shell-helpers.mjs";
-import { DIALOG_BUTTON, DIALOG_TITLE } from "../../helpers/ui-parts.mjs";
+import { DIALOG_BUTTON, DIALOG_CLOSE, DIALOG_TITLE } from "../../helpers/ui-parts.mjs";
 
 const FAILED_TOAST = "A dialog could not be shown";
 
@@ -40,7 +40,7 @@ const geometry = (ctx) => dom(ctx, `() => new Promise((resolve) => setTimeout(()
     const buttons = Array.from(dialog.querySelectorAll('${DIALOG_BUTTON}'));
     resolve({
         header: reach(document.querySelector('${DIALOG_TITLE}')),
-        close: reach(dialog.querySelector('.pk-panel-header > button')),
+        close: reach(document.querySelector('${DIALOG_CLOSE}')),
         buttons: Object.fromEntries(buttons.map((button) => [button.textContent.trim(), reach(button)])),
         scroll: scroll && { width: scroll.scrollWidth - scroll.clientWidth, height: scroll.scrollHeight - scroll.clientHeight },
     });

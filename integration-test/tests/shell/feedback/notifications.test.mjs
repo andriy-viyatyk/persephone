@@ -6,7 +6,7 @@ const drawn = (ctx) => ctx.app.window.screen.evaluate(`() => [...document.queryS
     .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((toast) => toast.textContent)`);
 
 const waitingLine = (ctx) => ctx.app.window.screen.evaluate(`() => {
-    const line = document.querySelector('.pk-notifications-more');
+    const line = document.querySelector('[data-name="notifications-more"]');
     return line && !line.hidden ? line.textContent : "";
 }`);
 

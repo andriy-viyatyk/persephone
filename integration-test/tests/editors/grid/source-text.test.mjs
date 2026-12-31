@@ -209,4 +209,17 @@ export default [
         await focusCell(ctx, cell(0, 'name'));
         await saved(ctx, page, OBJ);
     }),
+
+    scenario(10, 'a column with an empty key is shown, and stays when another one is renamed', async (ctx, openText) => {
+        const EMPTY = '[{"": 1, "a": 1.50},\n {"": 2, "a": 3}]\n';
+        const page = await openText('empty-key.json', EMPTY, 'grid-json');
+        await editCell(ctx, cell(1, ''), '7');
+        const edited = EMPTY.replace('"": 2', '"": 7');
+        await saved(ctx, page, edited);
+        await ctx.app.window.screen.click('[data-name="grid-edit-columns"]');
+        await editCell(ctx, cell(1, 'newKey'), 'b');
+        await applyColumns(ctx, 'grid-json');
+        await focusCell(ctx, cell(0, 'b'));
+        await saved(ctx, page, edited.replaceAll('"a"', '"b"'));
+    }),
 ];
