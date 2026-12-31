@@ -4,12 +4,9 @@ import { t } from "../../../shared/i18n/t";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { ui } from "../../api/ui";
-import { MarkdownBlockView } from "../markdown/MarkdownBlockView";
+import { MarkdownView } from "../markdown/MarkdownView";
 import { MonacoEditorHostView } from "../shared/MonacoEditorHostView";
 import type { McpResourceContent } from "./McpResourcesModel";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
-import "../markdown/MarkdownBlock.css";
 import "./mcp-inspector.css";
 
 const EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
@@ -42,12 +39,19 @@ function mimeToLanguage(mimeType: string): string | null {
 
 const ABSOLUTE_HREF_RE = /^([a-z][a-z0-9+.-]*:|#|\/\/)/i;
 
+/** A resource has no folder in which a relative link could be found. */
+function explainRelativeLink(href: string): boolean {
+    if (ABSOLUTE_HREF_RE.test(href)) return false;
+    ui.notify(t("tools.mcpRelativeLinkUnresolved", { href }), "info");
+    return true;
+}
+
 export interface ResourceContentViewProps {
     content: McpResourceContent;
 }
 
 export class ResourceContentView extends VanillaView<ResourceContentViewProps> {
-    private markdown: MarkdownBlockView | undefined;
+    private markdown: MarkdownView | undefined;
     private editor: MonacoEditorHostView | undefined;
 
     public constructor(props: ResourceContentViewProps) {
@@ -56,7 +60,6 @@ export class ResourceContentView extends VanillaView<ResourceContentViewProps> {
     }
 
     protected onMount(): void {
-        this.listen(this.root, "click", this.onMarkdownClickCapture, { capture: true });
         this.renderContent(this.props.content);
     }
 
@@ -84,7 +87,7 @@ export class ResourceContentView extends VanillaView<ResourceContentViewProps> {
                     paddingY: "md",
                     height: 0,
                 });
-                this.markdown = this.child(new MarkdownBlockView({ content: content.text, compact: true, origin: "untrusted" }));
+                this.markdown = this.child(new MarkdownView({ text: content.text, compact: true, origin: "untrusted", onLink: explainRelativeLink }));
                 panel.append(this.markdown.root);
                 this.markdown.mount();
                 this.root.append(panel);
@@ -133,21 +136,6 @@ export class ResourceContentView extends VanillaView<ResourceContentViewProps> {
             createTextElement(t("tools.mcpNoResourceContent"), { size: "sm", color: "light" }),
         ]));
     }
-
-    private readonly onMarkdownClickCapture = (event: MouseEvent): void => {
-        const target = event.target;
-        if (!(target instanceof HTMLElement)) return;
-        const anchor = target.closest("a");
-        if (!anchor) return;
-        const href = anchor.getAttribute("href") || "";
-        if (!href || ABSOLUTE_HREF_RE.test(href)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        ui.notify(
-            t("tools.mcpRelativeLinkUnresolved", { href }),
-            "info",
-        );
-    };
 
     private disposeContent(): void {
         if (this.markdown) {

@@ -1,0 +1,6 @@
+@layer editor {
+    ::highlight(mneme-word) {
+        background-color: color-mix(in srgb, var(--pk-warning) 32%, transparent);
+        color: var(--pk-text-strong);
+    }
+}

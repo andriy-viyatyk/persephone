@@ -1,10 +1,9 @@
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { InputView } from "../../uikit/Input/InputView";
-import type { InputProps } from "../../uikit/Input/InputView";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
+import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
+import { InputView, type InputProps } from "../../uikit/Input/InputView";
+import { nameElement } from "../../uikit/shared/name-element";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { t } from "../../../shared/i18n/t";
+import "../../uikit/kit-advanced";
 
 export interface FindBarProps {
     text: string;
@@ -17,148 +16,68 @@ export interface FindBarProps {
     placeholder?: string;
 }
 
-function matchLabel(props: FindBarProps): string {
-    if (!props.text) return "";
-    return props.totalMatches > 0
-        ? `${props.currentMatch + 1} of ${props.totalMatches}`
-        : t("menus.noResults");
-}
-
+/** Looks like the kit's `FindBar`, for a content that searches by itself, such as a web page. */
 export class FindBarView extends VanillaView<FindBarProps> {
-    private readonly inputView: InputView;
-    private readonly previousButton: IconButtonView;
-    private readonly nextButton: IconButtonView;
-    private readonly closeButton: IconButtonView;
-    private readonly matchCounter: HTMLSpanElement;
+    private readonly input: InputView;
+    private readonly count = document.createElement("span");
+    private readonly buttons: IconButtonView[];
 
     public constructor(props: FindBarProps) {
-        const root = createPanelElement({
-            name: "find-bar",
-            position: "absolute",
-            top: 4,
-            right: 20,
-            zIndex: 10,
-            align: "center",
-            gap: "xs",
-            paddingY: "xs",
-            paddingX: "sm",
-            background: "light",
-            border: true,
-            borderColor: "default",
-            rounded: "md",
-            shadow: true,
-        });
-        super(props, root);
-
-        this.inputView = this.child(new InputView(this.inputProps(props)));
-        this.previousButton = this.child(new IconButtonView({
-            name: "find-prev",
-            size: "small",
-            title: t("menus.previousMatch", { shortcut: "Shift+F3" }),
-            onClick: props.onPrev,
-            icon: "chevron-up",
-        }));
-        this.nextButton = this.child(new IconButtonView({
-            name: "find-next",
-            size: "small",
-            title: t("menus.nextMatch", { shortcut: "F3" }),
-            onClick: props.onNext,
-            icon: "chevron-down",
-        }));
-        this.closeButton = this.child(new IconButtonView({
-            name: "find-close",
-            size: "small",
-            title: t("menus.closeWithShortcut", { shortcut: "Esc" }),
-            onClick: props.onClose,
-            icon: "close",
-        }));
-
-        this.matchCounter = createTextElement(matchLabel(props), { size: "sm", color: "light", nowrap: true });
-        const inputPanel = createPanelElement({ width: 180 }, [this.inputView.root]);
-        const matchPanel = createPanelElement(
-            { name: "find-match-counter", minWidth: 50, align: "center", justify: "center" },
-            [this.matchCounter],
-        );
-        this.root.append(
-            inputPanel,
-            matchPanel,
-            this.previousButton.root,
-            this.nextButton.root,
-            this.closeButton.root,
-        );
+        super(props);
+        nameElement(this, "find-bar", "find-bar");
+        this.root.className = "pk-find-bar";
+        this.root.setAttribute("role", "search");
+        this.count.className = "pk-find-bar-count";
+        this.count.dataset.name = "find-match-counter";
+        this.input = this.child(new InputView(this.inputProps()));
+        this.buttons = this.buttonProps().map((button) => this.child(new IconButtonView(button)));
+        this.root.append(this.input.root, this.count, ...this.buttons.map((button) => button.root));
     }
 
     protected onMount(): void {
-        this.inputView.mount();
-        this.previousButton.mount();
-        this.nextButton.mount();
-        this.closeButton.mount();
-
-        const input = this.inputView.root.querySelector("input");
-        input?.focus();
-        input?.select();
+        this.input.mount();
+        for (const button of this.buttons) button.mount();
+        this.showCount();
+        this.listen(this.root, "keydown", this.onKeyDown);
+        this.input.inputElement.focus();
+        this.input.inputElement.select();
     }
 
-    protected onUpdate(props: FindBarProps): void {
-        this.inputView.update(this.inputProps(props));
-        this.previousButton.update({
-            name: "find-prev",
-            size: "small",
-            title: t("menus.previousMatch", { shortcut: "Shift+F3" }),
-            onClick: props.onPrev,
-            icon: "chevron-up",
-        });
-        this.nextButton.update({
-            name: "find-next",
-            size: "small",
-            title: t("menus.nextMatch", { shortcut: "F3" }),
-            onClick: props.onNext,
-            icon: "chevron-down",
-        });
-        this.closeButton.update({
-            name: "find-close",
-            size: "small",
-            title: t("menus.closeWithShortcut", { shortcut: "Esc" }),
-            onClick: props.onClose,
-            icon: "close",
-        });
-        this.matchCounter.textContent = matchLabel(props);
+    protected onUpdate(): void {
+        this.input.update(this.inputProps());
+        this.buttonProps().forEach((props, index) => this.buttons[index].update(props));
+        this.showCount();
     }
 
-    private inputProps(props: FindBarProps): InputProps {
-        return {
-            name: "find-input",
-            size: "small",
-            value: props.text,
-            onChange: props.onTextChange,
-            onKeyDown: this.handleInputKeyDown,
-            placeholder: props.placeholder ?? t("menus.findPlaceholder"),
-        };
+    private showCount(): void {
+        const { text, currentMatch, totalMatches } = this.props;
+        this.count.textContent = !text ? ""
+            : totalMatches > 0 ? t("uikit.foundOf", { number: String(currentMatch + 1), all: String(totalMatches) })
+                : t("uikit.nothingFound");
     }
 
-    private readonly handleInputKeyDown: NonNullable<InputProps["onKeyDown"]> = (event): void => {
-        this.handleKeyDown(event);
-    };
+    private inputProps(): InputProps {
+        const { text, onTextChange, placeholder } = this.props;
+        return { name: "find-input", size: "small", value: text, onChange: onTextChange, clearable: false, placeholder: placeholder ?? t("menus.findPlaceholder") };
+    }
 
-    private readonly handleKeyDown = (event: KeyboardEvent): void => {
-        if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            this.props.onClose();
-        } else if (event.key === "Enter" && event.shiftKey) {
-            event.preventDefault();
-            this.props.onPrev();
-        } else if (event.key === "Enter") {
-            event.preventDefault();
-            this.props.onNext();
-        } else if (event.key === "F3" && event.shiftKey) {
-            event.preventDefault();
-            event.stopPropagation();
-            this.props.onPrev();
-        } else if (event.key === "F3") {
-            event.preventDefault();
-            event.stopPropagation();
-            this.props.onNext();
-        }
+    private buttonProps(): IconButtonViewProps[] {
+        const { onPrev, onNext, onClose, totalMatches } = this.props;
+        const disabled = totalMatches === 0;
+        return [
+            { name: "find-prev", size: "small", icon: "chevron-up", title: t("menus.previousMatch", { shortcut: "Shift+F3" }), onClick: onPrev, disabled },
+            { name: "find-next", size: "small", icon: "chevron-down", title: t("menus.nextMatch", { shortcut: "F3" }), onClick: onNext, disabled },
+            { name: "find-close", size: "small", icon: "close", title: t("menus.closeWithShortcut", { shortcut: "Esc" }), onClick: onClose },
+        ];
+    }
+
+    private readonly onKeyDown = (event: KeyboardEvent): void => {
+        const { onPrev, onNext, onClose } = this.props;
+        const isStep = event.key === "F3" || (event.key === "Enter" && event.target === this.input.inputElement);
+        if (event.key === "Escape") onClose();
+        else if (isStep) (event.shiftKey ? onPrev : onNext)();
+        else return;
+        event.preventDefault();
+        event.stopPropagation();
     };
 }

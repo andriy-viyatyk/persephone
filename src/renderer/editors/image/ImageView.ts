@@ -1,12 +1,14 @@
 import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { PageToolbarView } from "../base/PageToolbarView";
 import { EditorStatusBarView } from "../base/EditorStatusBarView";
-import { ImageViewportView } from "../../uikit/ImageViewport/ImageViewportView";
+import { ImageViewport, type ImageViewportProps } from "../../uikit/kit-advanced";
+import { nameElement } from "../../uikit/shared/name-element";
+import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { t } from "../../../shared/i18n/t";
-import { isPrimaryModifier, primaryModifier } from "../../../shared/keymap";
+import { primaryModifier } from "../../../shared/keymap";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { spacing } from "../../theme/tokens";
-import type { ImageViewportProps } from "../../uikit/ImageViewport/ImageViewportView";
+import { guard } from "../../core/utils/guard";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { fpBasename } from "../../core/utils/file-path";
 import { ImageEditor, type ImageEditorState } from "./ImageEditor";
@@ -25,12 +27,12 @@ export class ImageEditorView extends VanillaView<{ model: ImageEditor }> {
     private model: ImageEditor;
     private toolbar!: ImageToolbarView;
     private pageToolbar!: PageToolbarView;
-    private viewport!: ImageViewportView;
+    private viewport!: ImageViewport;
     private annotationView: ImageAnnotationView | undefined;
     private annotationPanel: ImageAnnotationPanelView | undefined;
     private annotationInteraction: ImageAnnotationInteraction | undefined;
     private readonly copyImage = (): void => {
-        void this.viewport.copyToClipboard();
+        void guard("Failed to copy image", () => this.model.imageActions.copy());
     };
 
     public constructor(props: { model: ImageEditor }) {
@@ -45,7 +47,9 @@ export class ImageEditorView extends VanillaView<{ model: ImageEditor }> {
             returnFocus: () => this.viewport.root.focus(),
         }));
         this.annotationPanel.mount();
-        this.viewport = this.child(new ImageViewportView(this.viewportProps()));
+        this.viewport = nameElement(this.child(new ImageViewport(this.viewportProps())), "image-view");
+        // The tools lie above the picture, beside it for the mouse: a press on them doesn't move the picture.
+        const viewer = createPanelElement({ name: "image-viewer", direction: "column", flex: 1, height: 0, position: "relative" }, [this.viewport.root, this.annotationPanel.root]);
         // Mounted after the viewport exists: the overlay takes its pointer input from the whole viewer.
         this.annotationView.mount();
         this.toolbar = this.child(new ImageToolbarView({
@@ -63,7 +67,7 @@ export class ImageEditorView extends VanillaView<{ model: ImageEditor }> {
         hint.dataset.name = "image-annotation-hint";
         hint.style.padding = `0 ${spacing.sm}px`;
         const statusBar = this.child(new EditorStatusBarView({ name: "image-status-bar", model: this.model, startContributions: hint }));
-        this.root.append(this.pageToolbar.root, this.viewport.root, statusBar.root);
+        this.root.append(this.pageToolbar.root, viewer, statusBar.root);
         this.pageToolbar.mount();
         statusBar.mount();
         this.toolbar.mount();
@@ -115,13 +119,10 @@ export class ImageEditorView extends VanillaView<{ model: ImageEditor }> {
         return {
             src: url || "",
             alt: filePath ? fpBasename(filePath) : t("editors.imageFallback"),
-            onCopyRequested: () => this.model.imageActions.copy(),
+            onCopy: this.copyImage,
             overlay: this.annotationView?.root,
-            floating: this.annotationPanel?.root,
-            // Any button pans; while drawing, the left button draws and the others still pan.
-            panWithAnyButton: true,
-            shouldStartPan: (event) => event.button !== 0 || !this.model.annotations.drawingMode,
-            matchesPrimaryModifier: isPrimaryModifier,
+            // While drawing, the left button draws and the others still pan.
+            canPan: (event) => event.button !== 0 || !this.model.annotations.drawingMode,
         };
     }
 }

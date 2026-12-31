@@ -5,7 +5,7 @@
         max-width: 100%;
     }
 
-    [data-type="mcp-server-info"] a {
+    [data-type="mcp-server-info"] a:not(.pk-markdown a) {
         color: inherit;
     }
 

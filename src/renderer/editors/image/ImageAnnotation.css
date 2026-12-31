@@ -61,19 +61,17 @@
         overflow: visible;
         touch-action: none;
     }
-    /* Marks may reach past the image edges, so the image box does not clip them. */
-    [data-type="image-view"] [data-part="image-container"]:has(> [data-type="image-annotation-overlay"]) {
-        overflow: visible;
+        .pk-image-viewport-content:has(> [data-type="image-annotation-overlay"]) {
         /* Own stacking context, so the paper's negative z-index stays behind the image and inside this box. */
         isolation: isolate;
     }
     /* Crosshair over the whole viewer while drawing, since a mark can start outside the image. */
-    [data-type="image-view"]:has([data-type="image-annotation-overlay"][data-drawing]) {
+    .pk-image-viewport:has([data-type="image-annotation-overlay"][data-drawing]) {
         cursor: crosshair;
         touch-action: none;
     }
     /* A right- or middle-button pan while drawing shows the grabbing hand, not the crosshair. */
-    [data-type="image-view"][data-dragging]:has([data-type="image-annotation-overlay"]) {
+    .pk-image-viewport[data-dragging]:has([data-type="image-annotation-overlay"]) {
         cursor: grabbing;
     }
     /* Paper behind the image (negative layer of the image box) where marks extend the picture. */

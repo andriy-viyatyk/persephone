@@ -17,6 +17,7 @@ Overview of all active and planned epics and tasks.
   - [ ] [US-2684: The frame, from persephone-ui-kit](tasks/US-2684-ui-kit-frame/README.md)
   - [ ] [US-2685: Tree and Explorer, from persephone-ui-kit](tasks/US-2685-ui-kit-tree/README.md)
   - [ ] [US-2686: Data grid, from persephone-ui-kit](tasks/US-2686-ui-kit-grid/README.md)
+  - [ ] [US-2687: Markdown, search, minimap and image viewport, from persephone-ui-kit](tasks/US-2687-ui-kit-markdown/README.md)
 
 ## Planned
 

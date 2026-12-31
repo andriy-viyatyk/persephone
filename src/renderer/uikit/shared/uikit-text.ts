@@ -8,7 +8,6 @@ export const defaultUikitText = {
     loading: "Loading",
     collapse: "Collapse",
     expand: "Expand",
-    resetZoom: "Reset Zoom",
     searchPlaceholder: "Search...",
     noRows: "no rows",
     progress: "Progress",
@@ -39,6 +38,20 @@ export const defaultUikitText = {
     workOut: "Work it out",
     noNumber: "This isn't a number",
     numberOrder: "The first number is greater than the second one",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    fit: "Fit",
+    actualSize: "Actual size",
+    noPicture: "The picture can't be shown",
+    foundOf: "{number} of {all}",
+    copied: "Copied",
+    notCopied: "Couldn't be copied",
+    failed: "That didn't work",
+    backToText: "Back to the text",
+    copy: "Copy",
+    find: "Find...",
+    previousMatch: "Previous Match (Shift+Enter)",
+    nextMatch: "Next Match (Enter)",
 } as const;
 
 export type UikitText = { [K in keyof typeof defaultUikitText]: string };

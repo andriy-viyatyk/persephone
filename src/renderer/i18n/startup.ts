@@ -87,7 +87,6 @@ setUikitText({
     searchPlaceholder: t("menus.searchPlaceholder"),
     collapse: t("uikit.collapse"),
     expand: t("uikit.expand"),
-    resetZoom: t("uikit.resetZoom"),
     noRows: t("uikit.noRows"),
     progress: t("uikit.progress"),
     removeTag: t("uikit.removeTag"),
@@ -117,6 +116,20 @@ setUikitText({
     workOut: t("uikit.workOut"),
     noNumber: t("uikit.noNumber"),
     numberOrder: t("uikit.numberOrder"),
+    zoomIn: t("uikit.zoomIn"),
+    zoomOut: t("uikit.zoomOut"),
+    fit: t("uikit.fit"),
+    actualSize: t("uikit.actualSize"),
+    noPicture: t("uikit.noPicture"),
+    foundOf: t("uikit.foundOf", { number: "{number}", all: "{all}" }),
+    copied: t("uikit.copied"),
+    notCopied: t("uikit.notCopied"),
+    failed: t("uikit.failed"),
+    backToText: t("uikit.backToText"),
+    copy: t("menus.copy"),
+    find: t("menus.findPlaceholder"),
+    previousMatch: t("menus.previousMatch", { shortcut: "Shift+Enter" }),
+    nextMatch: t("menus.nextMatch", { shortcut: "Enter" }),
 });
 setGridTexts(translatedGridTexts());
 texts.loading = t("common.loading");

@@ -12,5 +12,14 @@ advancedTexts.deleteLast = uikitText("deleteLast");
 advancedTexts.workOut = uikitText("workOut");
 advancedTexts.noNumber = uikitText("noNumber");
 advancedTexts.numberOrder = uikitText("numberOrder");
+advancedTexts.zoomIn = uikitText("zoomIn");
+advancedTexts.zoomOut = uikitText("zoomOut");
+advancedTexts.fit = uikitText("fit");
+advancedTexts.actualSize = uikitText("actualSize");
+advancedTexts.noPicture = uikitText("noPicture");
+advancedTexts.find = uikitText("find");
+advancedTexts.previousMatch = uikitText("previousMatch");
+advancedTexts.nextMatch = uikitText("nextMatch");
+advancedTexts.foundOf = uikitText("foundOf");
 
-export { CategoryList, MultiTree, PathInput, TabList, TagsInput, type CategoryListProps, type MultiTreeProps, type PathInputProps, type TabItem, type TagsInputProps } from "@persephone-ui/advanced";
+export { CategoryList, FindBar, ImageViewport, Minimap, MultiTree, PathInput, TabList, TagsInput, type CategoryListProps, type ImageViewportProps, type MultiTreeProps, type PathInputProps, type TabItem, type TagsInputProps } from "@persephone-ui/advanced";

@@ -1,96 +1,41 @@
-import { ImageViewportView } from "../../uikit/ImageViewport/ImageViewportView";
-import { isPrimaryModifier } from "../../../shared/keymap";
-import type { ImageViewportProps } from "../../uikit/ImageViewport/ImageViewportView";
-import {
-    createPanelElement,
-    type PanelStyleProps,
-} from "../../uikit/Panel/panel-style";
+import { guard } from "../../core/utils/guard";
+import { ImageViewport } from "../../uikit/kit-advanced";
+import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { nameElement } from "../../uikit/shared/name-element";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { SvgEditor } from "./SvgEditor";
 
 export interface SvgBodyViewProps {
     model: SvgEditor;
-
 }
 
-function rootPanelProps(): PanelStyleProps {
-    return {
-        name: "svg-root",
-        direction: "column",
-        flex: true,
-        height: 0,
-    };
-}
-
-function viewportProps(model: SvgEditor, content: string): ImageViewportProps {
-    return {
-        src: `data:image/svg+xml,${encodeURIComponent(content)}`,
-        alt: "SVG Preview",
-        onCopyToClipboard: (blob) => model.imageActions.copy(blob),
-        matchesPrimaryModifier: isPrimaryModifier,
-    };
+function addressOf(content: string): string {
+    return `data:image/svg+xml,${encodeURIComponent(content)}`;
 }
 
 export class SvgBodyView extends VanillaView<SvgBodyViewProps> {
-    private model: SvgEditor;
-    private viewport!: ImageViewportView;
-    private hostSubscription: (() => void) | undefined;
-    private boundModel: SvgEditor | undefined;
-    private boundHost: SvgEditor["host"] = null;
-    private queueSubscription: (() => void) | undefined;
-
     public constructor(props: SvgBodyViewProps) {
-        super(props, createPanelElement(rootPanelProps()));
-        this.model = props.model;
+        super(props, createPanelElement({ name: "svg-root", direction: "column", flex: true, height: 0 }));
     }
 
     protected onMount(): void {
-        this.model = this.props.model;
-        const content = this.model.host?.state.get().content ?? "";
-        this.viewport = this.child(new ImageViewportView(
-            viewportProps(this.model, content),
-        ));
-        this.root.append(this.viewport.root);
-        this.viewport.mount();
-        this.bindToHostIfNeeded();
-        this.queueSubscription = this.ownSubscription(this.model.queue.subscribe(() => {
-            // Deliberate no-op: drain the focus queue to keep its lifecycle clean.
-        }));
-    }
-
-    protected onUpdate(props: SvgBodyViewProps): void {
-
-        const modelChanged = this.model !== props.model;
-        if (modelChanged) {
-            this.queueSubscription?.();
-            this.queueSubscription = undefined;
-            this.model = props.model;
-            this.queueSubscription = this.ownSubscription(this.model.queue.subscribe(() => {
-                // Deliberate no-op: drain the focus queue to keep its lifecycle clean.
-            }));
+        const { model } = this.props;
+        const viewport = nameElement(this.child(new ImageViewport({
+            src: addressOf(model.host?.state.get().content ?? ""),
+            alt: "SVG Preview",
+            enlarge: true,
+            keepView: true,
+            onCopy: () => { void guard("Failed to copy image", () => model.imageActions.copy()); },
+        })), "image-view");
+        this.root.append(viewport.mount());
+        if (model.host) {
+            this.ownSubscription(model.host.state.subscribe((content: string) => viewport.update({ src: addressOf(content) }), ({ content }) => content));
         }
-
-        this.bindToHostIfNeeded();
-        this.viewport.update(
-            viewportProps(this.model, this.model.host?.state.get().content ?? ""),
-        );
+        // Nothing to focus: this drains the queue.
+        this.ownSubscription(model.queue.subscribe(() => undefined));
     }
 
-    private bindToHostIfNeeded(): void {
-        const host = this.model.host;
-        if (this.model === this.boundModel && host === this.boundHost && this.hostSubscription) return;
-
-        this.hostSubscription?.();
-        this.hostSubscription = undefined;
-        this.boundModel = this.model;
-        this.boundHost = host;
-        if (!host) return;
-
-        this.hostSubscription = this.ownSubscription(host.state.subscribe(
-            (content: string) => {
-                this.viewport.update(viewportProps(this.model, content));
-            },
-            (state) => state.content,
-        ));
+    protected onUpdate({ model }: SvgBodyViewProps): void {
+        if (model !== this.props.model) throw new Error("SVG view received a different model instance.");
     }
 }

@@ -1,11 +1,10 @@
 import { t } from "../../../shared/i18n/t";
-import { isPrimaryModifier } from "../../../shared/keymap";
 import type { MermaidEditor, MermaidEditorState } from "./MermaidEditor";
 import { createPanelElement, type PanelStyleProps } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { SpinnerView } from "../../uikit/Spinner/SpinnerView";
-import { ImageViewportView } from "../../uikit/ImageViewport/ImageViewportView";
-import type { ImageViewportProps } from "../../uikit/ImageViewport/ImageViewportView";
+import { ImageViewport } from "../../uikit/kit-advanced";
+import { nameElement } from "../../uikit/shared/name-element";
 import { guard } from "../../core/utils/guard";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -72,7 +71,7 @@ export class MermaidBodyView extends VanillaView<MermaidBodyViewProps> {
     private readonly overlaySpinner: SpinnerView;
     private readonly contentSwap: SubtreeSwap<ContentKey>;
     private activeContentKey: ContentKey | null = null;
-    private activeViewport: ImageViewportView | undefined;
+    private activeViewport: ImageViewport | undefined;
 
     public constructor(props: MermaidBodyViewProps) {
         super(props, createPanelElement(rootPanelProps()));
@@ -154,7 +153,7 @@ export class MermaidBodyView extends VanillaView<MermaidBodyViewProps> {
             && this.activeContentKey === "viewport"
             && this.activeViewport
         ) {
-            this.activeViewport.update(this.viewportProps(projection.svgUrl));
+            this.activeViewport.update({ src: projection.svgUrl });
         } else {
             if (contentKey !== "viewport") this.activeViewport = undefined;
             void guard("Failed to update Mermaid content", () => {
@@ -166,25 +165,21 @@ export class MermaidBodyView extends VanillaView<MermaidBodyViewProps> {
         this.activeContentKey = contentKey;
     }
 
-    private createContentBranch(key: ContentKey, svgUrl: string): MermaidLoadingView | ImageViewportView {
+    private createContentBranch(key: ContentKey, svgUrl: string): MermaidLoadingView | ImageViewport {
         if (key === "loading") {
             const loadingView = new MermaidLoadingView();
             loadingView.mount();
             return loadingView;
         }
 
-        const viewport = new ImageViewportView(this.viewportProps(svgUrl));
+        const viewport = nameElement(new ImageViewport({
+            src: svgUrl,
+            alt: t("editors.mermaidDiagram"),
+            keepView: true,
+            onCopy: () => { void guard("Failed to copy image", () => this.model.imageActions.copy()); },
+        }), "image-view");
         this.activeViewport = viewport;
         viewport.mount();
         return viewport;
-    }
-
-    private viewportProps(svgUrl: string): ImageViewportProps {
-        return {
-            src: svgUrl,
-            alt: t("editors.mermaidDiagram"),
-            onCopyToClipboard: (blob) => this.model.imageActions.copy(blob),
-            matchesPrimaryModifier: isPrimaryModifier,
-        };
     }
 }

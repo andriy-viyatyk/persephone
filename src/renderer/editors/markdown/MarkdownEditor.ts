@@ -8,15 +8,14 @@ import { TextHostEditorModel } from "../base/TextHostEditorModel";
 import { TextFileModel } from "../content-host/TextFileModel";
 import { FRAGMENT_NAV_TRAIT } from "../base/editor-traits";
 import { ViewPort } from "../base/view-port";
-import { MarkdownSearchState } from "./MarkdownSearchState";
 import type {
     MarkdownBodyState,
     MarkdownBodyViewPort,
     MarkdownQueueEvent,
-    MarkdownQueueRequest,
+    MarkdownSearch,
 } from "./MarkdownBodyModel";
 
-export type { MarkdownQueueEvent, MarkdownQueueRequest } from "./MarkdownBodyModel";
+export type { MarkdownQueueEvent } from "./MarkdownBodyModel";
 
 /**
  * HS1 host-slot shape — `compactMode` rides `host.editorSettings["md-view"]`
@@ -30,13 +29,6 @@ interface MarkdownViewSettings {
 export interface MarkdownEditorState extends EditorStateBase, MarkdownBodyState {
     // HS1 — rides host.editorSettings["md-view"]. Bounded boolean.
     compactMode: boolean;
-    // View-derived — present on state for in-session reactivity, stripped
-    // from getRestoreData per PV2 / MO5 / GR8 pattern. Search is a transient
-    // gesture; persisting it surprises the user on next open.
-    searchVisible: boolean;
-    searchText: string;
-    currentMatchIndex: number;
-    totalMatches: number;
     // View-derived — collapsible <details> sections in the rendered document;
     // the toolbar shows Expand/Collapse All only when there are any.
     detailsCount: number;
@@ -48,27 +40,20 @@ export const defaultMarkdownEditorState: MarkdownEditorState = {
     modified: false,
     secondaryView: undefined,
     compactMode: false,
-    searchVisible: false,
-    searchText: "",
-    currentMatchIndex: 0,
-    totalMatches: 0,
     detailsCount: 0,
 };
 
 export class MarkdownEditor extends TextHostEditorModel<
     MarkdownEditorState,
-    MarkdownQueueEvent,
-    MarkdownQueueRequest
+    MarkdownQueueEvent
 > {
     readonly editorId = EditorId.mdView;
     protected readonly displayName = "Markdown";
 
     private readonly viewPort = new ViewPort<MarkdownBodyViewPort>();
-    private readonly searchState: MarkdownSearchState<MarkdownEditorState>;
 
     constructor(state: TComponentState<MarkdownEditorState>) {
         super(state);
-        this.searchState = new MarkdownSearchState(state);
         this.traits.add(FRAGMENT_NAV_TRAIT, {
             revealFragment: (fragment) => this.revealFragment(fragment),
         });
@@ -101,12 +86,9 @@ export class MarkdownEditor extends TextHostEditorModel<
     adoptHost(host: TextFileModel): void {
         super.adoptHost(host);
 
-        // The vanilla body subscribes to host.state and updates its owned
-        // MarkdownBlockView directly; no editor-side content event is needed.
+        // The body subscribes to host.state itself; no editor-side content event is needed.
 
-        // HS1 — seed `compactMode` from host slot (sync, no flicker) and mirror
-        // changes back. Slice-bound so search-state mutations (the dominant
-        // write source) never trigger a host-slot write.
+        // HS1 — seed `compactMode` from host slot (sync, no flicker) and mirror changes back.
         this.mirrorHostSettings<MarkdownViewSettings>(
             (saved) => {
                 if (saved.compactMode !== undefined) {
@@ -132,15 +114,16 @@ export class MarkdownEditor extends TextHostEditorModel<
         });
     };
 
-    openSearch = (): void => this.searchState.open();
+    openSearch = (): void => this.queue.send({ type: "openSearch" });
 
-    closeSearch = (): void => this.searchState.close();
+    closeSearch = (): void => this.queue.send({ type: "closeSearch" });
 
-    setSearchText = (text: string): void => this.searchState.setText(text);
+    /** The text is found when the find bar is open. */
+    setSearchText = (text: string): void => this.queue.send({ type: "find", text });
 
-    /** Called from the view's `onMatchCountChange` bridge — clamps the index
-     *  when the count changes (e.g., user types extra chars and total drops). */
-    setMatchCount = (count: number): void => this.searchState.setMatchCount(count);
+    nextMatch = (): void => this.queue.send({ type: "nextMatch" });
+
+    prevMatch = (): void => this.queue.send({ type: "prevMatch" });
 
     setDetailsCount = (count: number): void => {
         this.state.update((s) => {
@@ -149,21 +132,22 @@ export class MarkdownEditor extends TextHostEditorModel<
     };
 
     expandAllDetails = (): void => {
-        void this.queue.execute({ type: "setDetailsOpen", open: true });
+        this.queue.send({ type: "setDetailsOpen", open: true });
     };
 
     collapseAllDetails = (): void => {
-        void this.queue.execute({ type: "setDetailsOpen", open: false });
+        this.queue.send({ type: "setDetailsOpen", open: false });
     };
-
-    nextMatch = (): void => this.searchState.next();
-
-    prevMatch = (): void => this.searchState.prev();
 
     // ── Facade-only accessors ─────────────────────────────────────
 
     get containerInnerHtml(): string | undefined {
         return this.viewPort.get()?.renderedHtml();
+    }
+
+    /** What the find bar says, while the view is mounted. */
+    get search(): MarkdownSearch | undefined {
+        return this.viewPort.get()?.search;
     }
 
     get viewMounted(): boolean {

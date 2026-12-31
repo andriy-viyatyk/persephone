@@ -24,7 +24,7 @@ const MARKDOWN_EDITOR_MEMBERS: readonly IAiMember[] = [
     { name: "navigateBack", kind: "method", signature: "navigateBack()", summary: "Old alias of page.history.back(); prefer that." },
     { name: "toggleCompact", kind: "method", signature: "toggleCompact()", summary: "Toggle compact spacing and typography." },
     { name: "openSearch", kind: "method", signature: "openSearch()", summary: "Open the find bar." },
-    { name: "closeSearch", kind: "method", signature: "closeSearch()", summary: "Close the find bar and clear it." },
+    { name: "closeSearch", kind: "method", signature: "closeSearch()", summary: "Close the find bar. It keeps its text." },
     { name: "setSearchText", kind: "method", signature: "setSearchText(text)", summary: "Set the find text." },
     { name: "nextMatch", kind: "method", signature: "nextMatch()", summary: "Go to the next match." },
     { name: "prevMatch", kind: "method", signature: "prevMatch()", summary: "Go to the previous match." },
@@ -37,7 +37,7 @@ Right-clicking a rendered link opens its menu as menus[0].`;
  * Safe facade around MarkdownEditor for script access.
  * Implements the IMarkdownEditor interface from api/types/markdown-editor.d.ts.
  *
- * - `html` reads from the DOM container (rendered by the `hast → DOM` walker)
+ * - `html` reads from the DOM container (drawn by the kit's Markdown viewer)
  * - `viewMounted` indicates whether the container is available
  */
 export class MarkdownEditorFacade extends ElementEditorFacade<MarkdownEditor> implements IAiVisible, IMarkdownEditor {
@@ -78,19 +78,19 @@ export class MarkdownEditorFacade extends ElementEditorFacade<MarkdownEditor> im
     }
 
     get searchVisible(): boolean {
-        return this.editor.state.get().searchVisible;
+        return this.editor.search?.isOpen ?? false;
     }
 
     get searchText(): string {
-        return this.editor.state.get().searchText;
+        return this.editor.search?.text ?? "";
     }
 
     get currentMatchIndex(): number {
-        return this.editor.state.get().currentMatchIndex;
+        return Math.max(0, this.editor.search?.place ?? 0);
     }
 
     get totalMatches(): number {
-        return this.editor.state.get().totalMatches;
+        return this.editor.search?.count ?? 0;
     }
 
     revealFragment(fragment: string): void {

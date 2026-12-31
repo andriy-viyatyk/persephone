@@ -1,0 +1,13 @@
+@layer editor {
+    /* A narrow diagram stands in the middle, with its buttons at its own corner. */
+    .pk-markdown > .pk-markdown-block[data-block="mermaid"] {
+        width: fit-content;
+        max-width: 100%;
+        margin-inline: auto;
+    }
+
+    /* It has the focus for the keys that scroll it, not to be shown. */
+    [data-name="markdown-scroll"] {
+        outline: none;
+    }
+}

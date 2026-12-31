@@ -3,11 +3,11 @@ import { t } from "../../../shared/i18n/t";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { MarkdownBlockView } from "../markdown/MarkdownBlockView";
+import { MarkdownView } from "../markdown/MarkdownView";
 import type { McpInspectorEditorState } from "./McpInspectorEditorModel";
 
 export class ServerInfoPanelView extends VanillaView<{ state: McpInspectorEditorState }> {
-    private markdown: MarkdownBlockView | undefined;
+    private markdown: MarkdownView | undefined;
 
     constructor(props: { state: McpInspectorEditorState }) {
         super(props, createPanelElement({ direction: "column", flex: true, overflow: "auto", paddingX: "xl", paddingY: "lg", gap: "lg" }));
@@ -55,7 +55,15 @@ export class ServerInfoPanelView extends VanillaView<{ state: McpInspectorEditor
             const panel = createPanelElement({ direction: "column", gap: "xs", flex: true });
             panel.append(createTextElement(t("tools.mcpInstructions"), { size: "xs", variant: "uppercased", color: "light", bold: true }));
             const markdownPanel = createPanelElement({ flex: true, border: true, rounded: "md", overflow: "auto", paddingX: "lg", paddingY: "md" });
-            this.markdown = new MarkdownBlockView({ content: state.instructions, compact: true, origin: "untrusted" });
+            this.markdown = new MarkdownView({
+                text: state.instructions,
+                compact: true,
+                origin: "untrusted",
+                onLink: (href) => {
+                    void pages.openUrlInBrowserTab(href);
+                    return true;
+                },
+            });
             markdownPanel.append(this.markdown.root);
             this.root.append(panel);
             panel.append(markdownPanel);
@@ -65,7 +73,8 @@ export class ServerInfoPanelView extends VanillaView<{ state: McpInspectorEditor
 
     private readonly onClick = (event: MouseEvent): void => {
         const target = event.target;
-        if (!(target instanceof HTMLAnchorElement)) return;
+        // The text of the server opens its links itself.
+        if (event.defaultPrevented || !(target instanceof HTMLAnchorElement)) return;
         event.preventDefault();
         void pages.openUrlInBrowserTab(target.href);
     };

@@ -71,7 +71,7 @@ export class AboutGuidePageView extends VanillaView<AboutGuidePageViewProps> {
         this.standaloneBody = createStandaloneMarkdownBodyModel(this.followLink);
         this.bodyModel = this.standaloneBody.model;
         this.bodyHostState = this.standaloneBody.hostState;
-        this.own(this.standaloneBody.dispose);
+        this.own(() => this.standaloneBody.queue.dispose());
 
         const header = createPanelElement({
             direction: "row",
@@ -144,7 +144,6 @@ export class AboutGuidePageView extends VanillaView<AboutGuidePageViewProps> {
     private renderLocation(location: AboutGuideLocation): void {
         const generation = ++this.locationGeneration;
         this.releaseBody();
-        this.resetBodyProjection();
         this.renderBreadcrumbs([]);
         this.updateControls(location);
         if (location.kind === "guide") void this.loadGuide(location, generation);
@@ -288,12 +287,8 @@ export class AboutGuidePageView extends VanillaView<AboutGuidePageViewProps> {
     };
 
     private readonly revealFragment = (fragment: string): void => {
-        if (fragment) this.standaloneBody.model.typedQueue.send({ type: "anchor", fragment });
+        if (fragment) this.standaloneBody.queue.send({ type: "anchor", fragment });
     };
-
-    private resetBodyProjection(): void {
-        this.standaloneBody.reset();
-    }
 
     private showLoadError(message: string): void {
         this.bodyHost.replaceChildren(createTextElement(message, { size: "sm", color: "light" }));

@@ -7,7 +7,7 @@ import type { ButtonViewProps } from "../../uikit/Button/ButtonView";
 import { SpinnerView } from "../../uikit/Spinner/SpinnerView";
 import { TagsInput, type TagsInputProps } from "../../uikit/kit-advanced";
 import { DateInput, isDate, type DateInputProps } from "../../uikit/kit-dates";
-import { MarkdownBlockView } from "../markdown/MarkdownBlockView";
+import { MarkdownView } from "../markdown/MarkdownView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { PageToolbarView, type PageToolbarViewProps } from "../base/PageToolbarView";
 import {
@@ -16,11 +16,11 @@ import {
     type MnemeSearchMode,
 } from "./MnemeRootEditorModel";
 import { resultsToMarkdown } from "./results-to-markdown";
+import { WordMarks } from "./word-marks";
 import { mnemeRootStateText } from "../../api/mneme/mneme-types";
 import { t, untranslated } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../markdown/MarkdownBlock.css";
 
 function modeItems(): ListItem[] {
     return [
@@ -207,7 +207,8 @@ interface RootResultProps { kind: ResultKind; message: string; markdown: string;
 
 class RootResultView extends VanillaView<RootResultProps> {
     private messageElement: HTMLSpanElement | undefined;
-    private markdownView: MarkdownBlockView | undefined;
+    private markdownView: MarkdownView | undefined;
+    private readonly marks = new WordMarks();
 
     public constructor(props: RootResultProps) {
         super(props, createPanelElement({ flex: true, align: "center", justify: "center", padding: "md" }));
@@ -215,23 +216,24 @@ class RootResultView extends VanillaView<RootResultProps> {
 
     protected onMount(): void { this.sync(this.props); }
     protected onUpdate(props: RootResultProps): void { this.sync(props); }
-    protected onDispose(): void { this.messageElement = undefined; this.markdownView = undefined; }
+    protected onDispose(): void { this.marks.clear(); this.messageElement = undefined; this.markdownView = undefined; }
 
     private sync(props: RootResultProps): void {
         if (props.kind === "results") {
+            const source = { text: props.markdown, compact: true, origin: "local" } as const;
             if (!this.markdownView) {
                 applyPanelAttributes(this.root, resolvePanelAttributes({
                     name: "mneme-search-results", direction: "column", paddingX: "md", paddingY: "sm", shrink: false,
                 }));
-                this.markdownView = this.child(new MarkdownBlockView({
-                    content: props.markdown, compact: true, highlightText: props.highlightText, origin: "local",
-                }));
-                this.root.append(this.markdownView.root); this.markdownView.mount();
+                this.markdownView = this.child(new MarkdownView(source));
+                this.root.append(this.markdownView.mount());
             } else {
-                this.markdownView.update({ content: props.markdown, compact: true, highlightText: props.highlightText, origin: "local" });
+                this.markdownView.show(source);
             }
+            this.marks.show(this.markdownView.root, props.highlightText);
             this.messageElement?.remove(); this.messageElement = undefined; return;
         }
+        this.marks.clear();
         if (this.markdownView) {
             this.releaseChild(this.markdownView); this.markdownView = undefined;
         }
