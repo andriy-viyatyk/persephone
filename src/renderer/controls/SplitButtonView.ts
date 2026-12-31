@@ -13,7 +13,7 @@ export interface SplitButtonProps {
     /** The main action. It is in the menu too. */
     onClick: () => void;
     items: MenuItem[];
-    /** Opens something else than the menu. */
+    /** Opens something else than the menu. It is there from the beginning, or never. */
     onOpenMenu?: (anchor: HTMLElement) => void;
     disabled?: boolean;
     /** The arrow can't be used. `disabled` alone leaves it usable. */
@@ -26,7 +26,7 @@ export interface SplitButtonProps {
 export class SplitButtonView extends VanillaView<SplitButtonProps> {
     private readonly primary: IconButtonView;
     private readonly caret: IconButtonView;
-    private readonly menu: MenuView;
+    private readonly menu: MenuView | undefined;
 
     public constructor(props: SplitButtonProps) {
         super(props, document.createElement("div"));
@@ -34,11 +34,13 @@ export class SplitButtonView extends VanillaView<SplitButtonProps> {
         this.root.dataset.type = "split-button";
         this.primary = this.child(new IconButtonView(this.primaryProps(props)));
         this.caret = this.child(new IconButtonView(this.caretProps(props)));
+        if (props.onOpenMenu) return;
+        // The kit stands it at the whole split button; a press on the main button closes it.
         this.menu = this.child(new MenuView({
             name: props.name ? `${props.name}-menu` : undefined,
+            button: this.caret.root,
             placement: "bottom-end",
             items: () => this.props.items,
-            onClose: () => this.caret.root.setAttribute("aria-expanded", "false"),
         }));
     }
 
@@ -54,7 +56,7 @@ export class SplitButtonView extends VanillaView<SplitButtonProps> {
         setData(this.root.dataset, "name", props.name);
         this.primary.update(this.primaryProps(props));
         this.caret.update(this.caretProps(props));
-        this.menu.refresh();
+        this.menu?.refresh();
     }
 
     private primaryProps(props: SplitButtonProps): IconButtonProps {
@@ -69,17 +71,7 @@ export class SplitButtonView extends VanillaView<SplitButtonProps> {
             title: props.menuTitle ?? controlText("moreActions"),
             icon: "chevron-down",
             disabled: props.menuDisabled,
-            onClick: this.openMenu,
+            onClick: () => this.props.onOpenMenu?.(this.caret.root),
         };
     }
-
-    private readonly openMenu = (): void => {
-        const { onOpenMenu } = this.props;
-        if (onOpenMenu) {
-            onOpenMenu(this.caret.root);
-            return;
-        }
-        this.menu.toggle(this.root);
-        this.caret.root.setAttribute("aria-expanded", String(this.menu.isOpen));
-    };
 }

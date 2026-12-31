@@ -70,9 +70,9 @@
         cursor: pointer;
     }
 
-    /* The menu bar lies above the pages. */
+    /* The menu bar and a page in its popover lie above the pages. */
     .app-content > .pk-progress-cover {
-        z-index: 7;
+        z-index: 12;
     }
 
     /* What a view puts into a popover. The popover is as large as it wants, and the content fills it. */

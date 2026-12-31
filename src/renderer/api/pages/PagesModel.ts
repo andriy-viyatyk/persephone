@@ -240,10 +240,14 @@ export class PagesModel extends TModel<OpenFilesState> {
     /** Called after the view updates its manager and listeners to preserve focus ordering. */
     popoverTransitioned = (previousId: string | undefined, nextId: string | undefined): void => {
         if (previousId === nextId) return;
-        const focusedPage = nextId !== undefined
-            ? this.query.findPage(nextId)
-            : this.query.activePage;
-        if (focusedPage) this.onFocus.send(focusedPage);
+        this.focusPageInFront();
+    };
+
+    /** The page in the popover, or the active one. */
+    focusPageInFront = (): void => {
+        const { popoverPageId } = this;
+        const page = popoverPageId !== undefined ? this.query.findPage(popoverPageId) : this.query.activePage;
+        if (page) this.onFocus.send(page);
     };
 
     openPopover = (pageId: string) => {

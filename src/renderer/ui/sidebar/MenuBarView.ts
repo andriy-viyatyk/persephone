@@ -109,7 +109,6 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
     private previousOpen: boolean | undefined;
     /** For Escape, tooltips and what is opened from it, the open bar is one of the things that lie above the page. */
     private layer: Layer | undefined;
-    private focusBefore: Element | null = null;
 
     public constructor(props: MenuBarProps) {
         super(props);
@@ -193,9 +192,9 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         // Flush the display change before adding `open`, or the opening transform can be skipped.
         this.root.getBoundingClientRect();
         this.root.classList.add("open");
-        this.focusBefore = focusToGiveBack(this.props.anchor?.());
         this.layer = {
             root: this.content,
+            focusBefore: focusToGiveBack(this.props.anchor?.()),
             holds: (target) => this.content.contains(target) || Boolean(this.props.anchor?.()?.contains(target)),
             closeByPress: () => undefined, // a click on the backdrop does it
             close: () => this.props.onClose?.(),
@@ -205,12 +204,12 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
     }
 
     private leave(): void {
-        if (!this.layer) return;
-        removeLayer(this.layer);
+        const { layer } = this;
+        if (!layer) return;
+        removeLayer(layer);
         this.layer = undefined;
         const active = document.activeElement;
-        if (active === document.body || this.content.contains(active)) restoreFocus(this.focusBefore);
-        this.focusBefore = null;
+        if (active === document.body || this.content.contains(active)) restoreFocus(layer.focusBefore ?? null);
     }
 
     private refreshFolders(): void {

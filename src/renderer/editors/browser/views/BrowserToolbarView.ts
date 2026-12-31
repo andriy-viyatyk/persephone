@@ -103,7 +103,7 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         this.sitePermissionsButton = this.child(new IconButtonView({ name: "url-site-permissions", size: "small", icon: "info", title: t("browser.sitePermissions"), onClick: this.toggleSitePermissions }));
         this.sitePermissionsPopover = this.child(new PopoverView({
             name: "site-permissions-popover",
-            onClose: () => this.model.sitePermissions.close(),
+            onDismiss: () => this.model.sitePermissions.close(),
             view: (host) => this.permissionsContent = new SitePermissionsContentView(this.sitePermissionsContentProps(), host),
         }));
         this.star = this.child(new IconButtonView({ name: "url-bookmark-toggle", size: "small", icon: "star", title: t("browser.bookmarkAdd"), onClick: this.model.bookmarks.handleStarClick }));

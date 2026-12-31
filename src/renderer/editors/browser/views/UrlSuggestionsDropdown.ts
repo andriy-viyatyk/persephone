@@ -65,7 +65,7 @@ export class UrlSuggestionsDropdownView extends VanillaView<UrlSuggestionsDropdo
             name: "url-suggestions",
             matchWidth: true,
             takesFocus: false,
-            onClose: () => this.props.onClose(),
+            onDismiss: () => this.props.onClose(),
             view: (host) => this.content = new SuggestionsContentView(this.props, host),
         }));
     }

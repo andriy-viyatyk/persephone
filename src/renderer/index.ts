@@ -6,6 +6,7 @@ import { installBoardDialogController } from "./ui/dialogs/board-dialog-controll
 import { PoppersView } from "./ui/dialogs/poppers/PoppersView";
 import { MainPageView } from "./ui/app/MainPageView";
 import { SessionWindowView } from "./ui/app/SessionWindowView";
+import { pages } from "./api/pages";
 import { appWindow } from "./api/window/window";
 import { installGlobalStyles } from "./theme/global-styles";
 import { installPageActivationEvents } from "./scripting/ai-vision/page-activation";
@@ -42,6 +43,7 @@ export function mount(container: HTMLElement): () => void {
     setProgressPlace(() => ({
         over: mainPage.root.querySelector<HTMLElement>(":scope > .app-content") ?? mainPage.root,
         beside: [...mainPage.root.querySelectorAll<HTMLElement>(".app-header > :not(.system-button)")],
+        onFocusLost: pages.focusPageInFront, // the work has opened a page, for example
     }));
 
     const poppers = new PoppersView(undefined);

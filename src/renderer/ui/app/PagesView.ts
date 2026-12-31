@@ -9,6 +9,9 @@ import { isBehindLayers } from "@persephone-ui/core";
 
 type PagesProjection = Pick<OpenFilesState, "pages" | "ordered" | "leftRight" | "rightLeft" | "compareGroups" | "popoverPageId">;
 
+/** What lies above the pages, in their element, and is none of them: the cover while work runs, and the kit's x above an input. */
+const ABOVE_PAGES = ".pk-progress-cover, [data-no-layer]";
+
 export class PagesView extends VanillaView<object> {
     private readonly manager: AppPageManagerView;
     private popoverId: string | undefined;
@@ -116,7 +119,7 @@ export class PagesView extends VanillaView<object> {
             : undefined;
         const rightPageTabs = appRoot.querySelector('[data-name="right-page-tabs"]');
         if (popoverSlot?.contains(target) || rightPageTabs?.contains(target)) return;
-        if (target instanceof Element && target.closest("[data-no-layer]")) return; // the kit's x lies above its input
+        if (target instanceof Element && target.closest(ABOVE_PAGES)) return;
         // Automation's input in a page drawn behind moves the focus there for a moment; the user did not.
         if (target instanceof Element && isDrawnBehind(target)) return;
         pages.closePopover();

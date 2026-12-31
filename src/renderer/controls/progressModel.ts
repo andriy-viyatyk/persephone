@@ -1,4 +1,4 @@
-import { notify, showProgress as showKitProgress, type Progress } from "@persephone-ui/core";
+import { notify, showProgress as showKitProgress, type Progress, type ProgressOptions } from "@persephone-ui/core";
 
 /**
  * Handle returned by createProgress(). Allows updating the label
@@ -19,33 +19,13 @@ export interface CancelableProgressHandle extends ProgressHandle {
 }
 
 /** What is covered, and what beside it can't be used meanwhile. The buttons of the window have to stay usable. */
-export interface ProgressPlace {
-    over: HTMLElement;
-    beside: readonly HTMLElement[];
-}
-
-/** When the kit covers the page, in ms. */
-const COVER_DELAY = 300;
+export type ProgressPlace = Pick<ProgressOptions, "over" | "beside" | "onFocusLost">;
 
 let findPlace: (() => ProgressPlace) | undefined;
-let running = 0;
-let blocked: HTMLElement[] = [];
 
 /** Without it the whole window is covered, with its buttons. */
 export function setProgressPlace(find: () => ProgressPlace): void {
     findPlace = find;
-}
-
-/** Blocks what lies beside the cover, as long as anything runs. */
-function block(change: 1 | -1): void {
-    running += change;
-    if (change === 1 && running === 1) {
-        blocked = (findPlace?.().beside ?? []).filter((element) => !element.inert);
-        for (const element of blocked) element.inert = true;
-    } else if (running === 0) {
-        for (const element of blocked) element.inert = false;
-        blocked = [];
-    }
 }
 
 /**
@@ -68,18 +48,11 @@ export function createProgress(label: string, options?: { canCancel: true }): Pr
             if (shown) shown.text = value;
         },
         show<T>(promise: Promise<T>): Promise<T> {
-            let isBlocked = false;
-            const timer = setTimeout(() => { isBlocked = true; block(1); }, COVER_DELAY);
-            const end = () => {
-                clearTimeout(timer);
-                if (isBlocked) block(-1);
-            };
-            void promise.then(end, end);
             return showKitProgress((progress) => {
                 shown = progress;
                 progress.signal.addEventListener("abort", () => controller.abort());
                 return promise;
-            }, { text, over: findPlace?.().over, canCancel: options?.canCancel });
+            }, { ...findPlace?.(), text, canCancel: options?.canCancel });
         },
     };
 }
@@ -95,9 +68,9 @@ export function notifyProgress(label: string, timeout = 2000): void {
     setTimeout(() => notification.close(), timeout);
 }
 
-/** Covers the window until `release` is called. */
+/** Covers the window at once, until `release` is called. */
 export function addScreenLock(): { release: () => void } {
     let release = (): void => undefined;
-    void showProgress(new Promise<void>((resolve) => { release = resolve; }), "");
+    void showKitProgress(new Promise<void>((resolve) => { release = resolve; }), { ...findPlace?.(), text: "", delay: 0 });
     return { release: () => release() };
 }
