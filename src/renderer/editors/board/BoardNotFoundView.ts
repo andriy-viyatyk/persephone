@@ -3,8 +3,6 @@ import { createTextElement } from "../../uikit/Text/text-style";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { t, untranslated } from "../../../shared/i18n/t";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 interface BoardNotFoundViewProps {
     path: string;

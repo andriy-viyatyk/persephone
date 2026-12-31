@@ -69,7 +69,6 @@ export const menusCatalog = {
     copy: { message: "Copy", note: "File operation menu command copying selected files or folders." },
     paste: { message: "Paste" },
     downloadTo: { message: "Download to…", note: "Board-tree context-menu command to copy selected items into a local folder." },
-    openTerminalHere: { message: "Open Terminal here" },
     copyHrefsCount: { message: "Copy Hrefs ({count})" },
     copyPathsCount: { message: "Copy Paths ({count})" },
     cutCount: { message: "Cut ({count})" },
@@ -141,7 +140,6 @@ export const menusCatalog = {
     unableToLoadContent: { message: "Unable to load content" },
     contentLoaded: { message: "Content loaded" },
     loadedBytes: { message: "Loaded {loaded} of {total}" },
-    loadedInElapsed: { message: "{size} in {elapsed}" },
     branches: { message: "Branches" },
     remotes: { message: "Remotes" },
     tags: { message: "Tags" },
@@ -190,5 +188,4 @@ export const menusCatalog = {
     failReset: { message: "Failed to reset: {error}" },
     failCreateBranch: { message: "Failed to create branch: {error}" },
     failCommit: { message: "Failed to commit: {error}" },
-    saveImageAs: { message: "Save Image As…" },
 } satisfies Record<string, EnglishCatalogEntry>;

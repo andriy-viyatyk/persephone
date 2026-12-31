@@ -22,7 +22,7 @@ export class DragEnterCounter<TKey> {
         return true;
     }
 
-    clear() {
+    clear(): void {
         this.counts.clear();
     }
 }

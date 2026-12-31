@@ -6,8 +6,6 @@ import { ButtonView } from "../../../uikit/Button/ButtonView";
 import { List, searchWords } from "@persephone-ui/core";
 import { nameElement } from "../../../uikit/shared/name-element";
 import { t } from "../../../../shared/i18n/t";
-import "../../../uikit/Panel/Panel.css";
-import "../../../uikit/Text/Text.css";
 
 export type SuggestionsMode = "search" | "navigation";
 export interface UrlSuggestionsDropdownProps { anchorEl: Element | null; open: boolean; items: string[]; mode: SuggestionsMode; searchText?: string; hoveredIndex: number; onSelect: (value: string) => void; onClearVisible?: () => void; /** The user has closed it. */ onClose: () => void; }

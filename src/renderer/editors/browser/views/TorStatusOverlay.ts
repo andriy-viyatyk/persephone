@@ -9,8 +9,6 @@ import { TorIcon } from "../../../theme/language-icons";
 import { TOR_BROWSER_COLOR } from "../../../theme/palette-colors";
 import { t } from "../../../../shared/i18n/t";
 import type { BrowserEditor } from "../BrowserEditor";
-import "../../../uikit/Panel/Panel.css";
-import "../../../uikit/Text/Text.css";
 
 export interface TorStatusOverlayProps { model: BrowserEditor; torStatus: "disconnected" | "connecting" | "connected" | "error"; torLog: string; }
 const STATUS_MESSAGE: Record<TorStatusOverlayProps["torStatus"], "browser.torStatusConnecting" | "browser.torStatusConnected" | "browser.torStatusFailed" | "browser.torStatusDisconnected"> = { connecting: "browser.torStatusConnecting", connected: "browser.torStatusConnected", error: "browser.torStatusFailed", disconnected: "browser.torStatusDisconnected" };

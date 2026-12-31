@@ -16,11 +16,6 @@ const GRID_ELEMENTS = [
         where: "search box at the right of the grid toolbar, left of the editor switcher",
     },
     {
-        name: "grid-search-clear",
-        purpose: "Clear the search.",
-        where: "clear button at the right edge of the grid search box",
-    },
-    {
         name: "grid-column-filter",
         purpose: "Open a column's filter.",
         where: "filter button at the right edge of each column header; shown on hover, when the column is filtered, or while its popup is open",

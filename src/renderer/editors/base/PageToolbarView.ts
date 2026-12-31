@@ -7,10 +7,10 @@ import { EditorToolbarView } from "./EditorToolbarView";
 import { PageHistoryButtonsView } from "./PageHistoryButtonsView";
 import { TextHostEditorModel } from "./TextHostEditorModel";
 import type { TextFileEditorModelState, TextFileModel } from "../content-host/TextFileModel";
-import type { IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
+import type { IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { SegmentedControl, type Segment } from "@persephone-ui/core";
+import { createSpacerElement } from "../../uikit/Panel/panel-style";
 import { nameElement } from "../../uikit/shared/name-element";
-import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { fillSlot, type SlotContent } from "../../uikit/shared/fill-slot";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { ToggledIconButton } from "../../uikit/shared/toggled-icon-button";
@@ -186,7 +186,7 @@ class NavPanelButtonView extends VanillaView<{ model: EditorModel }> {
             && (target.pipe === undefined && target.filePath === undefined
                 || Boolean(page?.canOpenNavigator(target.pipe, target.filePath)));
 
-        const buttonProps: IconButtonViewProps = {
+        const buttonProps: IconButtonProps = {
             name: "page-nav-panel",
             size: "small",
             title: t("editors.fileExplorer"),
@@ -307,7 +307,7 @@ export class PageToolbarView extends VanillaView<PageToolbarViewProps> {
     private childrenCleanup: (() => void) | undefined;
     private rightCleanup: (() => void) | undefined;
     private navPanel: NavPanelButtonView | undefined;
-    private spacer: SpacerView | undefined;
+    private readonly spacer = createSpacerElement();
     private switchWidget: SwitchWidgetView | undefined;
 
     public constructor(props: PageToolbarViewProps) {
@@ -347,16 +347,12 @@ export class PageToolbarView extends VanillaView<PageToolbarViewProps> {
         this.switchWidget = switchWidget;
 
         content.append(navPanel.root, history.root, childrenHost);
-        if (!this.props.noSpacer) {
-            this.spacer = this.child(new SpacerView({}));
-            content.append(this.spacer.root);
-        }
-        content.append(rightHost);
+        this.spacer.hidden = Boolean(this.props.noSpacer);
+        content.append(this.spacer, rightHost);
         content.append(switchWidget.root);
 
         navPanel.mount();
         history.mount();
-        this.spacer?.mount();
         switchWidget.mount();
 
         this.own(() => {
@@ -371,7 +367,7 @@ export class PageToolbarView extends VanillaView<PageToolbarViewProps> {
         this.toolbar.setConfiguration(toolbarProps(props));
         this.toolbar.setContent(this.content);
         this.setSlots(props.children, props.rightContributions);
-        this.updateSpacer(props.noSpacer);
+        this.spacer.hidden = Boolean(props.noSpacer);
     }
 
     protected onDispose(): void {
@@ -379,23 +375,7 @@ export class PageToolbarView extends VanillaView<PageToolbarViewProps> {
         this.childrenHost = undefined;
         this.rightHost = undefined;
         this.navPanel = undefined;
-        this.spacer = undefined;
         this.switchWidget = undefined;
-    }
-
-    private updateSpacer(noSpacer: boolean | undefined): void {
-        if (noSpacer) {
-            if (this.spacer) {
-                this.releaseChild(this.spacer);
-                this.spacer = undefined;
-            }
-            return;
-        }
-        if (this.spacer || !this.content || !this.rightHost) return;
-        const spacer = this.child(new SpacerView({}));
-        this.spacer = spacer;
-        this.content.insertBefore(spacer.root, this.rightHost);
-        spacer.mount();
     }
 }
 

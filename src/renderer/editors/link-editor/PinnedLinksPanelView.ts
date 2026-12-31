@@ -12,8 +12,6 @@ import type { LinkItem, LinkSource } from "./linkTypes";
 import { FaviconRowTracker } from "./FaviconRowTracker";
 import { buildLinkContextMenu, openLinkItem } from "./link-item-actions";
 import { createLinkTooltipContent } from "./LinkTooltipView";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 interface PinnedRow extends ListItem {
     link: LinkItem;

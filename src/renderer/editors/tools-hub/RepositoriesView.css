@@ -13,10 +13,6 @@
     gap: var(--gap-xs, 2px);
 }
 
-[data-part="source-details"] {
-    white-space: pre-line;
-}
-
 @layer app {
     [data-name="add-repository-dialog"] [data-type="repositories-add-form"] { display: grid; gap: var(--gap-md, 6px); }
     [data-name="add-repository-dialog"] [data-type="repositories-add-form"] label { display: grid; gap: var(--gap-xs, 2px); }
@@ -24,13 +20,5 @@
 }
 
 @layer app {
-    [data-part="repositories-list"] { padding: var(--space-xs, 2px) 0; }
-    [data-part="repositories-list"] > [data-type="selectable-row"] {
-        align-items: center;
-        min-height: var(--size-control-sm, 24px);
-        padding: 0 var(--space-md, 8px);
-        white-space: nowrap;
-        overflow: hidden;
-    }
-    [data-part="repositories-list"] > [data-type="selectable-row"] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .repository-error { color: var(--color-warning-text); }
 }

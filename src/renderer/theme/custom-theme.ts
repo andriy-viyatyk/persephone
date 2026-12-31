@@ -4,7 +4,6 @@ import {
     compositeColor,
     contrastRatio,
     ensureContrast,
-    formatColor,
     parseColor,
     relativeLuminance,
     shiftOklch,
@@ -112,12 +111,6 @@ function shiftedBy(base: string, delta: readonly [number, number]): string {
     return shifted(base, delta[0], delta[1]);
 }
 
-function alphaOver(value: string, alpha: number): string {
-    const color = parseColor(value);
-    if (!color) return value;
-    return formatColor({ ...color, a: color.a * alpha });
-}
-
 function statusSurface(isDark: boolean, bgDark: string, background: string, webview: string): string {
     if (isDark) return bgDark;
     const parsedWebview = parseColor(webview);
@@ -172,10 +165,7 @@ export function deriveTheme(base: CustomThemeBase, isDark?: boolean | null): The
     const successText = base.success ?? ensureContrast(dark ? fallback.successDark : fallback.successLight, statusBg);
     const warningText = base.warning ?? ensureContrast(dark ? fallback.warningDark : fallback.warningLight, statusBg);
     const primaryText = ensureContrast(accent, statusBg);
-    const errorHover = ensureContrast(shifted(errorText, dark ? 0.045 : -0.045, 0), statusBg);
-    const successHover = ensureContrast(shifted(successText, dark ? 0.045 : -0.045, 0), statusBg);
     const warningHover = ensureContrast(shifted(warningText, dark ? 0.045 : -0.045, 0), statusBg);
-    const primaryHover = ensureContrast(shifted(primaryText, dark ? 0.045 : -0.045, 0), statusBg);
     const green = semanticColor(dark ? fallback.greenDark : fallback.greenLight, background);
     const red = semanticColor(dark ? fallback.redDark : fallback.redLight, background);
     const yellow = semanticColor(dark ? fallback.yellowDark : fallback.yellowLight, background);
@@ -185,11 +175,6 @@ export function deriveTheme(base: CustomThemeBase, isDark?: boolean | null): The
     const violet = semanticColor(fallback.graphViolet, background);
     const graphLink = ensureContrast(shifted(text, dark ? -0.23 : 0.18, 0), background, 2.2);
     const overlayBase = dark ? fallback.neutralOverlayDark : fallback.neutralOverlayLight;
-    const gridHeaderBg = dark ? bgDark : bgDark;
-    const gridText = ensureContrast(text, background);
-    const gridHeaderText = ensureContrast(text, gridHeaderBg);
-    const gridSelected = alphaOver(accent, mode.gridSelectedAlpha);
-    const gridHovered = alphaOver(accent, mode.gridHoveredAlpha);
 
     const colors: Record<ThemeColorVar, string> = {
         "--color-bg-default": background,
@@ -214,50 +199,22 @@ export function deriveTheme(base: CustomThemeBase, isDark?: boolean | null): The
         "--color-icon-default": text,
         "--color-icon-dark": text,
         "--color-icon-light": muted,
-        "--color-icon-disabled": shifted(background, dark ? 0.2 : -0.2, 0),
-        "--color-icon-selection": selectionText,
-        "--color-icon-active": ensureContrast(accent, background, 3),
         "--color-icon-window-close": fallback.windowCloseIcon,
         "--color-border-active": ensureContrast(accent, background, 3),
         "--color-border-default": borderDefault,
         "--color-border-light": borderLight,
         "--color-shadow-default": withAlpha(fallback.backdrop, mode.shadowAlpha),
-        "--color-grid-header-bg": gridHeaderBg,
-        "--color-grid-header-color": gridHeaderText,
-        "--color-grid-data-bg": background,
-        "--color-grid-border": borderLight,
-        "--color-grid-data-color": gridText,
-        "--color-grid-sel-selected": gridSelected,
-        "--color-grid-sel-hovered": gridHovered,
-        "--color-grid-sel-border": ensureContrast(accent, background, 3),
-        "--color-grid-sel-border-light": borderDefault,
         "--color-misc-blue": accent,
         "--color-misc-link": base.link ?? fixedLink,
         "--color-misc-green": green,
         "--color-misc-red": red,
         "--color-misc-yellow": yellow,
         "--color-misc-orange": orange,
-        "--color-misc-vlc": semanticColor(fallback.vlc, background),
-        "--color-error-bg": statusBg,
         "--color-error-text": errorText,
-        "--color-error-border": statusBg,
-        "--color-error-text-hover": errorHover,
-        "--color-success-bg": statusBg,
         "--color-success-text": successText,
-        "--color-success-border": statusBg,
-        "--color-success-text-hover": successHover,
-        "--color-primary-bg": statusBg,
         "--color-primary-text": primaryText,
-        "--color-primary-border": statusBg,
-        "--color-primary-text-hover": primaryHover,
-        "--color-warning-bg": statusBg,
         "--color-warning-text": warningText,
-        "--color-warning-border": statusBg,
         "--color-warning-text-hover": warningHover,
-        "--color-highlight-active-match": withAlpha(yellow, mode.highlightAlpha),
-        "--color-minimap-bg": withAlpha(muted, mode.minimapAlpha),
-        "--color-minimap-hover-bg": withAlpha(muted, mode.minimapHoverAlpha),
-        "--color-minimap-active-bg": withAlpha(accent, mode.minimapActiveAlpha),
         "--color-graph-bg": background,
         "--color-graph-node-default": blue,
         "--color-graph-node-highlight": ensureContrast(accent, background, 3),
@@ -344,29 +301,19 @@ export function overridesFor(theme: ThemeDefinition, base: CustomThemeBase): Rec
 
 /** Measure declared text/surface pairs at AA's 4.5:1 threshold without changing any theme value. */
 export function contrastReport(theme: ThemeDefinition): ContrastReport {
-    const pairs: Array<[string, ThemeColorVar, ThemeColorVar]> = [
+    const pairs: ReadonlyArray<[string, ThemeColorVar, ThemeColorVar]> = [
         ["text-default/bg-default", "--color-text-default", "--color-bg-default"],
         ["text-light/bg-default", "--color-text-light", "--color-bg-default"],
         ["text-strong/bg-default", "--color-text-strong", "--color-bg-default"],
         ["text-selection/bg-selection", "--color-text-selection", "--color-bg-selection"],
         ["text-selection/bg-tree-selection", "--color-text-selection", "--color-bg-tree-selection"],
-        ["grid-header-color/grid-header-bg", "--color-grid-header-color", "--color-grid-header-bg"],
-        ["grid-data-color/grid-data-bg", "--color-grid-data-color", "--color-grid-data-bg"],
         ["graph-label-text/graph-label-bg", "--color-graph-label-text", "--color-graph-label-bg"],
         ["misc-link/bg-default", "--color-misc-link", "--color-bg-default"],
-        ["error-text/error-bg", "--color-error-text", "--color-error-bg"],
-        ["success-text/success-bg", "--color-success-text", "--color-success-bg"],
-        ["warning-text/warning-bg", "--color-warning-text", "--color-warning-bg"],
-        ["primary-text/primary-bg", "--color-primary-text", "--color-primary-bg"],
-        ["primary-text-hover/primary-bg", "--color-primary-text-hover", "--color-primary-bg"],
+        ["error-text/bg-default", "--color-error-text", "--color-bg-default"],
+        ["success-text/bg-default", "--color-success-text", "--color-bg-default"],
+        ["warning-text/bg-default", "--color-warning-text", "--color-bg-default"],
+        ["primary-text/bg-default", "--color-primary-text", "--color-bg-default"],
     ];
-    for (const [status, text, background] of [
-        ["error", "--color-error-text-hover", "--color-error-bg"],
-        ["success", "--color-success-text-hover", "--color-success-bg"],
-        ["warning", "--color-warning-text-hover", "--color-warning-bg"],
-    ] as const) {
-        pairs.push([`${status}-text-hover/${status}-bg`, text, background]);
-    }
     const report: ContrastReport = {};
     for (const [name, foregroundKey, backgroundKey] of pairs) {
         const foreground = parseColor(theme.colors[foregroundKey]);

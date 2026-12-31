@@ -40,7 +40,7 @@ export class ProgressBarView extends VanillaView<ProgressBarProps> {
         bar.max = max !== undefined && max > 0 ? max : 100;
         if (value === undefined) bar.removeAttribute("value");
         else bar.value = Number.isFinite(value) ? value : 0;
-        bar.style.width = cssLength(width) ?? "";
+        bar.style.width = cssLength(width);
         bar.setAttribute("aria-label", this.props["aria-label"] ?? uikitText("progress"));
     }
 }

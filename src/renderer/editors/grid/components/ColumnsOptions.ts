@@ -7,8 +7,7 @@ import { rewriteRowKeys, type RowKeyChange } from "../utils/grid-utils";
 import { AVGrid } from "../../../uikit/kit-grid";
 import { PopoverView } from "../../../uikit/Popover/PopoverView";
 import { ButtonView } from "../../../uikit/Button/ButtonView";
-import { SpacerView } from "../../../uikit/Spacer/SpacerView";
-import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../../uikit/Panel/panel-style";
+import { applyPanelAttributes, createPanelElement, createSpacerElement, resolvePanelAttributes } from "../../../uikit/Panel/panel-style";
 import { createTextElement } from "../../../uikit/Text/text-style";
 import { SubtreeSwap } from "../../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
@@ -389,12 +388,10 @@ class ColumnsOptionsFooterView extends VanillaView<ColumnsOptionsFooterProps> {
             onClick: () => this.props.model.close(undefined),
             children: t("common.cancel"),
         }));
-        const spacer = this.child(new SpacerView({}));
         const children: Node[] = [];
         if (this.props.error) children.push(createTextElement(this.props.error, { color: "error" }));
-        children.push(spacer.root, applyButton.root, cancelButton.root);
+        children.push(createSpacerElement(), applyButton.root, cancelButton.root);
         this.root.append(...children);
-        spacer.mount();
         applyButton.mount();
         cancelButton.mount();
     }

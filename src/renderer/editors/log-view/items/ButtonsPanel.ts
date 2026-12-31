@@ -1,5 +1,5 @@
 import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../../uikit/Panel/panel-style";
-import { ButtonView, type ButtonViewProps } from "../../../uikit/Button/ButtonView";
+import { ButtonView, type ButtonProps } from "../../../uikit/Button/ButtonView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { normalizeLogDialogButtons, type LogDialogButton } from "../logTypes";
 
@@ -70,7 +70,7 @@ export class ButtonsPanelView extends VanillaView<ButtonsPanelViewProps> {
         if (this.props.button === undefined) this.props.onClickButton(id, label);
     };
 
-    private buttonProps(button: ParsedButton): ButtonViewProps {
+    private buttonProps(button: ParsedButton): ButtonProps {
         const resolved = this.props.button !== undefined;
         const isResult = resolved && this.props.button === button.id;
         return {

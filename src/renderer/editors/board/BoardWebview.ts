@@ -5,7 +5,6 @@ import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
 import { isDrawnBehind } from "../../core/utils/offstage";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import "../../uikit/Panel/Panel.css";
 import type { BoardEditorModel } from "./BoardEditorModel";
 import type { ToolbarAction } from "./chrome/board-chrome-protocol";
 import { ensureBoardThemeSubscription } from "./board-theme";

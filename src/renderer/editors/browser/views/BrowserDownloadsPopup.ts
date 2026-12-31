@@ -6,8 +6,7 @@ import { formatBytes } from "../../../core/utils/format";
 import { ButtonView } from "../../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import { PopoverView } from "../../../uikit/Popover/PopoverView";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { SpacerView } from "../../../uikit/Spacer/SpacerView";
+import { createPanelElement, createSpacerElement } from "../../../uikit/Panel/panel-style";
 import { createTextElement } from "../../../uikit/Text/text-style";
 import { setTooltip } from "@persephone-ui/core";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
@@ -108,10 +107,9 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
             paddingY: "md",
             borderBottom: true,
         });
-        const spacerView = this.child(new SpacerView({}));
         headerPanel.append(
             createTextElement(t("browser.downloadsTitle"), { size: "md", bold: true }),
-            spacerView.root,
+            createSpacerElement(),
         );
 
         const listPanel = createPanelElement({
@@ -125,7 +123,6 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
             [headerPanel, listPanel],
         );
         this.root.append(bodyPanel);
-        spacerView.mount();
 
         this.headerPanel = headerPanel;
         this.listPanel = listPanel;

@@ -1,12 +1,10 @@
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createDividerElement, createPanelElement, createSpacerElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
-import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { InputView } from "../../uikit/Input/InputView";
 import { TagView } from "../../uikit/Tag/TagView";
 import { DotView } from "../../uikit/Dot/DotView";
 import { ProgressBarView } from "../../uikit/ProgressBar/ProgressBarView";
-import { DividerView } from "../../uikit/Divider/DividerView";
 import { claimViewOwnership, VanillaView } from "../../uikit/shared/vanilla-view";
 import { KeyedList } from "../../uikit/shared/keyed-list";
 import type { MnemeConfigEditorState } from "./MnemeConfigEditorModel";
@@ -15,9 +13,6 @@ import type { StaleIndexEntry, WikiRootConfig, WikiRootStatus, WikiReindexProgre
 import { formatBytes } from "../../core/utils/format";
 import { isReindexActive, mnemeRootState, mnemeRootStateText } from "../../api/mneme/mneme-types";
 import { t, untranslated } from "../../../shared/i18n/t";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
-import "../../uikit/Divider/Divider.css";
 
 export interface RootsPanelProps {
     model: MnemeConfigEditorModel;
@@ -151,8 +146,7 @@ class RootRowView extends VanillaView<RootRowProps> {
         this.docs = text(t("mneme.docsCount", { count: this.props.root.docCount }), "light"); this.bytes = text(formatBytes(this.props.root.indexBytes), "light");
         this.listen(this.title, "click", () => this.props.model.openRoot(this.props.root.folder));
         this.listen(this.folder, "click", () => this.props.model.showRootInExplorer(this.props.root.folder));
-        const spacer = this.child(new SpacerView({}));
-        top.append(this.title, this.folder, spacer.root, this.docs, this.bytes);
+        top.append(this.title, this.folder, createSpacerElement(), this.docs, this.bytes);
 
         const actions = createPanelElement({ direction: "row", align: "center", gap: "sm" });
         this.indexInfo = text("");
@@ -163,7 +157,7 @@ class RootRowView extends VanillaView<RootRowProps> {
         this.reindexButton = this.child(new ButtonView(this.reindexProps()));
         this.removeButton = this.child(new ButtonView(this.removeProps()));
         actions.append(this.indexInfo, activeDot.root, activeText, fill, this.filtersButton.root, this.reindexButton.root, this.removeButton.root);
-        activeDot.mount(); spacer.mount(); this.filtersButton.mount(); this.reindexButton.mount(); this.removeButton.mount();
+        activeDot.mount(); this.filtersButton.mount(); this.reindexButton.mount(); this.removeButton.mount();
 
         this.progressHost = createPanelElement({}); this.progressText = text("", "light", "xs");
         this.errorText = text(t("mneme.backgroundIndexingFailed", { product: untranslated("Mneme") }), "error", "xs"); this.errorText.hidden = true;
@@ -302,7 +296,6 @@ export class FiltersEditorView extends VanillaView<FiltersEditorProps> {
     private includeInput: InputView | undefined; private ignoreInput: InputView | undefined;
     private addIncludeButton: ButtonView | undefined; private addIgnoreButton: ButtonView | undefined;
     private applyButton: ButtonView | undefined; private resetButton: ButtonView | undefined;
-    private divider: DividerView | undefined;
 
     public constructor(props: FiltersEditorProps) { super(props, createPanelElement({ direction: "column", gap: "sm", paddingY: "sm" })); }
     protected onMount(): void {
@@ -333,7 +326,7 @@ export class FiltersEditorView extends VanillaView<FiltersEditorProps> {
 
     private hasControls(): boolean { return !!this.includeInput; }
     private createControls(): void {
-        this.content.replaceChildren(); this.divider = this.child(new DividerView({})); this.content.append(this.divider.root); this.divider.mount();
+        this.content.replaceChildren(createDividerElement());
         this.content.append(text(t("mneme.includeDefaults", { pattern: "*.md" }), "light", "xs"));
         this.includeTags = createPanelElement({ direction: "row", wrap: true, gap: "xs", align: "center" }); this.content.append(this.includeTags);
         this.includeInput = this.child(new InputView(this.includeInputProps("include"))); this.addIncludeButton = this.child(new ButtonView({ name: `mneme-include-addbtn-${this.props.root}`, size: "small", children: t("dialogs.buttonAdd"), onClick: () => this.addGlob("include") }));
@@ -347,8 +340,8 @@ export class FiltersEditorView extends VanillaView<FiltersEditorProps> {
     }
     private disposeControls(): void {
         this.includeList?.dispose(); this.ignoreList?.dispose(); this.includeList = undefined; this.ignoreList = undefined; this.tagViews.clear();
-        [this.includeInput, this.addIncludeButton, this.ignoreInput, this.addIgnoreButton, this.resetButton, this.applyButton, this.divider].forEach((view) => { if (view) this.releaseChild(view); });
-        this.includeInput = undefined; this.ignoreInput = undefined; this.resetButton = undefined; this.applyButton = undefined; this.divider = undefined;
+        [this.includeInput, this.addIncludeButton, this.ignoreInput, this.addIgnoreButton, this.resetButton, this.applyButton].forEach((view) => { if (view) this.releaseChild(view); });
+        this.includeInput = undefined; this.ignoreInput = undefined; this.resetButton = undefined; this.applyButton = undefined;
         this.addIncludeButton = undefined; this.addIgnoreButton = undefined;
     }
     private makeTagList(host: HTMLDivElement, kind: "include" | "ignore"): KeyedList<string, string, HTMLSpanElement> {

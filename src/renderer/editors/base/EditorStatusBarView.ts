@@ -6,19 +6,16 @@ import { subscribePagePipe } from "../../components/pipe-status/page-pipe";
 import color from "../../theme/color";
 import { DEFAULT_BROWSER_COLOR, MEMORY_ICON_COLOR } from "../../theme/palette-colors";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import { DividerView } from "../../uikit/Divider/DividerView";
+import { createDividerElement, createSpacerElement } from "../../uikit/Panel/panel-style";
 import { fillSlot, type SlotContent } from "../../uikit/shared/fill-slot";
 import { createIconElement } from "../../uikit/shared/slots";
 import { createBoardGlyphElement } from "../../components/icons/board-glyph-element";
 import { providerDeclarationFor } from "../../content/registry";
 import { isVirtualSourcePipe } from "../../content/link-utils";
-import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { EditorModelInstance as EditorModel } from "./EditorModel";
 import { EditorToolbarView } from "./EditorToolbarView";
 import type { TextFileModel } from "../content-host/TextFileModel";
-import "../../uikit/Divider/Divider.css";
-import "../../uikit/Spacer/Spacer.css";
 import "./EditorStatusBar.css";
 
 export interface EditorStatusBarViewProps {
@@ -67,7 +64,7 @@ export class EditorStatusBarView extends VanillaView<EditorStatusBarViewProps> {
     private readonly toolbar: EditorToolbarView;
     private contributionsHost: HTMLSpanElement | undefined;
     private contentHost: HTMLSpanElement | undefined;
-    private spacer: SpacerView | undefined;
+    private spacer: HTMLElement | undefined;
     private startContributionsHost: HTMLSpanElement | undefined;
     private endContributionsHost: HTMLSpanElement | undefined;
     private startContributionsCleanup: (() => void) | undefined;
@@ -112,10 +109,8 @@ export class EditorStatusBarView extends VanillaView<EditorStatusBarViewProps> {
             });
         }
 
-        const spacer = this.child(new SpacerView({}));
-        this.spacer = spacer;
-        content.append(spacer.root);
-        spacer.mount();
+        this.spacer = createSpacerElement();
+        content.append(this.spacer);
 
         const contributionsHost = document.createElement("span");
         contributionsHost.dataset.part = "footer-contributions";
@@ -137,9 +132,7 @@ export class EditorStatusBarView extends VanillaView<EditorStatusBarViewProps> {
         if (page) this.own(subscribePagePipe(page, this.renderProvider));
 
         if (host) {
-            const divider = this.child(new DividerView({ orientation: "vertical" }));
-            content.append(divider.root);
-            divider.mount();
+            content.append(createDividerElement("vertical"));
 
             const encodingLabel = document.createElement("span");
             encodingLabel.dataset.part = "encoding-label";
@@ -182,12 +175,12 @@ export class EditorStatusBarView extends VanillaView<EditorStatusBarViewProps> {
         const contributions = this.contributionsHost;
         if (!content || !spacer || !contributions) return;
         const hasStart = start !== undefined && start !== null;
-        spacer.update({ size: hasStart ? 0 : undefined });
+        spacer.hidden = hasStart; // the contributions take the room
         if (hasStart) {
             if (!this.startContributionsHost) {
                 this.startContributionsHost = document.createElement("span");
                 this.startContributionsHost.dataset.part = "board-status-start-slot";
-                content.insertBefore(this.startContributionsHost, spacer.root);
+                content.insertBefore(this.startContributionsHost, spacer);
             }
             this.startContributionsCleanup = fillSlot(this.startContributionsHost, start);
         } else {

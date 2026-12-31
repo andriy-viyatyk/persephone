@@ -1,11 +1,11 @@
-import { applyRestProps, clearRestListeners, createRestPropsState, setRestProp, cssLength, setOrRemoveAttr, toggleAttr, splitProps, type CompleteKeys, NativeInputHTMLAttributes, RestPropsState } from "../shared/dom-props";
-
+import { cssLength, NativeProps, type NativeInputAttributes } from "../shared/dom-props";
 import { fillSlot, type SlotContent } from "../shared/fill-slot";
 import { nameElement } from "../shared/name-element";
+import { setData } from "../shared/set-data";
 import { VanillaView } from "../shared/vanilla-view";
 import "./Input.css";
 
-export interface InputOwnProps {
+interface InputOwnProps {
     name?: string;
     onChange?: (value: string) => void;
     onKeyDown?: (event: KeyboardEvent) => void;
@@ -28,32 +28,9 @@ export interface InputOwnProps {
     clearable?: boolean;
     /** Default: as wide as its container. */
     width?: number | string;
-    minWidth?: number | string;
-    maxWidth?: number | string;
 }
 
-export interface InputProps
-    extends Pick<NativeInputHTMLAttributes<HTMLInputElement>,
-        | "autoFocus"
-        | "checked"
-        | "defaultValue"
-        | "disabled"
-        | "readOnly"
-        | "type"
-        | "value"
-        | "min"
-        | "max"
-        | "step"
-        | "placeholder"
-        | "autoComplete"
-        | "onClick"
-        | "onFocus"
-        | "onBlur"
-        | "onContextMenu"
-        | `aria-${string}`
-        | `data-${string}`
-    > , InputOwnProps{
-}
+export interface InputProps extends NativeInputAttributes, InputOwnProps {}
 
 type SlotKind = "start" | "end" | "display";
 const SLOT_PARTS: Record<SlotKind, string> = { start: "start-slot", end: "end-slot", display: "display" };
@@ -62,16 +39,15 @@ function hasSlot(value: SlotContent): boolean {
     return value !== undefined && value !== null && value !== false;
 }
 
-const INPUT_OWN_KEYS = ["name", "onChange", "onKeyDown", "size", "tone", "startSlot", "endSlot", "display", "invalid", "clearable", "width", "minWidth", "maxWidth"] as const satisfies readonly (keyof InputOwnProps)[];
-const checkedOwnKeys: CompleteKeys<InputOwnProps, typeof INPUT_OWN_KEYS> = INPUT_OWN_KEYS;
-const INPUT_LEGACY_KEYS = ["disabled", "readOnly", "value", "defaultValue", "checked", "autoFocus"] as const satisfies readonly (keyof InputProps)[];
-
-
+const OWN: Record<keyof InputOwnProps | "disabled" | "readOnly" | "value" | "defaultValue" | "checked" | "autoFocus", true> = {
+    name: true, onChange: true, onKeyDown: true, size: true, tone: true, startSlot: true, endSlot: true, display: true, invalid: true, clearable: true,
+    width: true, disabled: true, readOnly: true, value: true, defaultValue: true, checked: true, autoFocus: true,
+};
 
 /** The kit's input, which is a class on a box around a native one, with a name, slots and a formatted rendering. */
 export class InputView extends VanillaView<InputProps> {
     private readonly field: HTMLInputElement;
-    private readonly restPropsState: RestPropsState = createRestPropsState();
+    private readonly native: NativeProps;
     private readonly slotHosts = new Map<SlotKind, HTMLDivElement>();
     private readonly slotCleanups = new Map<SlotKind, () => void>();
     /**
@@ -89,6 +65,7 @@ export class InputView extends VanillaView<InputProps> {
         super(props, document.createElement("div"));
         this.root.className = "pk-input";
         this.field = document.createElement("input");
+        this.native = new NativeProps(this.field, OWN);
     }
 
     public get inputElement(): HTMLInputElement {
@@ -97,25 +74,22 @@ export class InputView extends VanillaView<InputProps> {
 
     protected onMount(): void {
         this.root.append(this.field);
-        this.applyConstructionRestProps(this.props);
         this.applyProps(this.props);
         this.updateSlots(this.props);
         this.listen(this.field, "input", this.handleInput);
         this.listen(this.field, "keydown", this.handleKeyDown);
 
         this.own(() => this.clearSlots());
-        this.own(() => clearRestListeners(this.field, this.restPropsState));
+        this.own(() => this.native.clear());
     }
 
     protected onUpdate(props: InputProps): void {
         this.applyProps(props);
-        this.updateTargetedRestProps(props);
         this.updateSlots(props);
     }
 
     protected onDispose(): void {
         this.clearSlots();
-        clearRestListeners(this.field, this.restPropsState);
     }
 
     private applyProps(props: InputProps): void {
@@ -128,23 +102,21 @@ export class InputView extends VanillaView<InputProps> {
             invalid,
             clearable,
             width,
-            minWidth,
-            maxWidth,
             value,
             defaultValue,
             checked,
             autoFocus,
         } = props;
 
+        this.native.apply({ ...props, "aria-invalid": invalid || undefined });
         nameElement(this, "input", name);
-        setOrRemoveAttr(this.root, "data-size", size);
-        setOrRemoveAttr(this.root, "data-tone", tone);
-        toggleAttr(this.root, "data-disabled", Boolean(disabled));
-        toggleAttr(this.root, "data-readonly", Boolean(readOnly));
-        toggleAttr(this.root, "data-has-display", hasSlot(props.display));
+        setData(this.root.dataset, "size", size);
+        setData(this.root.dataset, "tone", tone);
+        this.root.toggleAttribute("data-disabled", Boolean(disabled));
+        this.root.toggleAttribute("data-readonly", Boolean(readOnly));
+        this.root.toggleAttribute("data-has-display", hasSlot(props.display));
 
-        setOrRemoveAttr(this.field, "aria-invalid", invalid ? "true" : undefined);
-        setOrRemoveAttr(this.field, "data-clearable", clearable === false ? "false" : undefined);
+        setData(this.field.dataset, "clearable", clearable === false ? "false" : undefined);
         this.field.disabled = Boolean(disabled);
         this.field.readOnly = Boolean(readOnly);
 
@@ -158,37 +130,12 @@ export class InputView extends VanillaView<InputProps> {
             this.field.checked = Boolean(checked);
         }
 
-        const { style } = this.root;
-        style.width = cssLength(width) ?? "";
-        style.minWidth = cssLength(minWidth) ?? "";
-        style.maxWidth = cssLength(maxWidth) ?? "";
+        this.root.style.width = cssLength(width);
 
         if (autoFocus && !this.previousAutoFocus) {
             this.field.focus();
         }
         this.previousAutoFocus = Boolean(autoFocus);
-    }
-
-    private applyConstructionRestProps(props: InputProps): void {
-        const rest = splitProps(props, [...checkedOwnKeys, ...INPUT_LEGACY_KEYS] as const);
-        applyRestProps(this.field, rest as Record<string, unknown>, this.restPropsState);
-    }
-
-    private updateTargetedRestProps(props: InputProps): void {
-        const rest = props as Record<string, unknown>;
-        setRestProp(this.field, "placeholder", rest.placeholder, this.restPropsState);
-        setRestProp(this.field, "autoComplete", rest.autoComplete, this.restPropsState);
-        setRestProp(this.field, "aria-label", rest["aria-label"], this.restPropsState);
-        setRestProp(this.field, "aria-labelledby", rest["aria-labelledby"], this.restPropsState);
-        setRestProp(this.field, "aria-haspopup", rest["aria-haspopup"], this.restPropsState);
-        setRestProp(this.field, "aria-expanded", rest["aria-expanded"], this.restPropsState);
-        setRestProp(this.field, "aria-autocomplete", rest["aria-autocomplete"], this.restPropsState);
-        setRestProp(this.field, "aria-controls", rest["aria-controls"], this.restPropsState);
-        setRestProp(this.field, "aria-activedescendant", rest["aria-activedescendant"], this.restPropsState);
-        setRestProp(this.field, "onClick", rest.onClick, this.restPropsState);
-        setRestProp(this.field, "onFocus", rest.onFocus, this.restPropsState);
-        setRestProp(this.field, "onBlur", rest.onBlur, this.restPropsState);
-        setRestProp(this.field, "onContextMenu", rest.onContextMenu, this.restPropsState);
     }
 
     private updateSlots(props: InputProps): void {

@@ -1,11 +1,10 @@
 import { guard } from "../../core/utils/guard";
 import { toolsTrust } from "../../api/tools/tools-trust";
 import { type ToolDef, type ToolsManifest } from "../../api/tools/tools-manifest";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createPanelElement, createSpacerElement } from "../../uikit/Panel/panel-style";
 import { createTextElement, applyTextAttributes, resolveTextAttributes } from "../../uikit/Text/text-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { createIconElement } from "../../uikit/shared/slots";
 import { KeyedList } from "../../uikit/shared/keyed-list";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
@@ -49,7 +48,6 @@ export class ToolsetEditorView extends VanillaView<{ model: ToolsetEditorModel }
     private readonly rootElement: HTMLSpanElement;
     private readonly descriptionElement: HTMLSpanElement;
     private readonly authorElement: HTMLSpanElement;
-    private readonly spacer: SpacerView;
     private readonly refreshButton: IconButtonView;
     private readonly openFolderButton: ButtonView;
     private readonly openLogButton: ButtonView;
@@ -71,7 +69,6 @@ export class ToolsetEditorView extends VanillaView<{ model: ToolsetEditorModel }
         this.descriptionElement = createTextElement("");
         this.authorElement = createTextElement("", { size: "sm", color: "light" });
 
-        this.spacer = this.child(new SpacerView({}));
         this.refreshButton = this.child(new IconButtonView({
             name: "toolset-refresh",
             size: "small",
@@ -85,7 +82,7 @@ export class ToolsetEditorView extends VanillaView<{ model: ToolsetEditorModel }
                 createIconElement("tools", { width: 20, height: 20 }),
                 this.titleElement,
                 this.statusElement,
-                this.spacer.root,
+                createSpacerElement(),
                 this.refreshButton.root,
             ],
         );
@@ -134,7 +131,6 @@ export class ToolsetEditorView extends VanillaView<{ model: ToolsetEditorModel }
     }
 
     protected onMount(): void {
-        this.spacer.mount();
         this.refreshButton.mount();
         this.openFolderButton.mount();
         this.openLogButton.mount();

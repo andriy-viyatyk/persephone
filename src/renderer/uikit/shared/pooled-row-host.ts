@@ -204,23 +204,6 @@ export class PooledRowHost<K extends string, V extends PooledRowView> {
         this.grid?.model.update(info);
     }
 
-    /**
-     * One unconditional call. The engine queues the request itself when it has no usable size yet
-     * and flushes it on its first real measurement.
-     *
-     * `afterPaint` is set when the item set changed in the same update. `scrollTop` clamps to the
-     * scrollable extent, and the extent is written inside the *next* paint — so a list that grew
-     * and moved `activeIndex` past the old extent in one update would otherwise scroll short, with
-     * nothing re-issuing it. Mount is already safe (the grid is unmeasured, so the engine's pending
-     * slot catches it); a live update was not. When the rows did not change, scroll immediately —
-     * one frame is visible in keyboard navigation.
-     */
-    public syncActiveScroll(index: number | null | undefined, afterPaint: boolean): void {
-        if (index == null || index < 0 || !this.grid) return;
-        if (afterPaint) this.grid.model.scrollToRowAfterPaint(index);
-        else void this.grid.model.scrollToRow(index);
-    }
-
     public dispose(): void {
         this.leave();
     }

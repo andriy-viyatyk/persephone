@@ -9,7 +9,7 @@ import type { CatalogItemSurface } from "../../api/catalog/catalog-item-lifecycl
 import { catalogLifecycles } from "../../api/catalog/catalog-lifecycles";
 import { ui } from "../../api/ui";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
+import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { app } from "../../api/app";
 import { createLinkData } from "../../../shared/link-data";
 import { guideUrl } from "../../../shared/guides/guide-links";
@@ -19,8 +19,6 @@ import { cardDetail, cardDetailRow } from "./card-detail";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { CatalogInstalledDetailsView } from "./CatalogInstalledDetailsView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import "./SiteExtensionsTab.css";
 import type { ToolsHubStatus, ToolsHubStatusScope } from "./tools-hub-status";
 import { CatalogPublishSurface } from "./CatalogPublishSurface";
@@ -115,7 +113,7 @@ export class SiteExtensionsTabView extends VanillaView<{ status: ToolsHubStatus 
         return [this.refreshAction?.root, this.openRootAction?.root, this.helpAction?.root].filter((root): root is HTMLElement => Boolean(root));
     }
 
-    private openRootProps(): IconButtonViewProps {
+    private openRootProps(): IconButtonProps {
         const label = t("tools.openSiteExtensionsFolder");
         return {
             name: "site-extensions-open-root",

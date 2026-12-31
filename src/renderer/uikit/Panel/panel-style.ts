@@ -44,7 +44,6 @@ export interface PanelStyleProps {
     whiteSpace?: WhiteSpace;
     wordBreak?: WordBreak;
     position?: Position;
-    inset?: number | string;
     zIndex?: number;
     top?: number | string;
     right?: number | string;
@@ -53,16 +52,10 @@ export interface PanelStyleProps {
     border?: boolean;
     borderTop?: boolean;
     borderBottom?: boolean;
-    borderLeft?: boolean;
-    borderRight?: boolean;
     borderColor?: "subtle" | "default" | "active";
     rounded?: Size;
-    shadow?: boolean;
     background?: "default" | "light" | "dark" | "overlay";
-    disabled?: boolean;
-    dimmed?: boolean;
     clickable?: boolean;
-    hideWhenEmpty?: boolean;
     revealChildrenOnHover?: boolean;
     accent?: "info" | "warn" | "error" | "success";
 }
@@ -74,14 +67,8 @@ export interface PanelElementAttributes {
     border?: true;
     borderTop?: true;
     borderBottom?: true;
-    borderLeft?: true;
-    borderRight?: true;
     borderColor?: PanelStyleProps["borderColor"];
-    shadow?: true;
-    disabled?: true;
-    dimmed?: true;
     clickable?: true;
-    hideWhenEmpty?: true;
     revealOnHover?: true;
     accent?: PanelStyleProps["accent"];
     scrollbar?: "hidden";
@@ -175,7 +162,6 @@ export function resolvePanelAttributes({
     whiteSpace,
     wordBreak,
     position,
-    inset,
     zIndex,
     top,
     right,
@@ -184,16 +170,10 @@ export function resolvePanelAttributes({
     border,
     borderTop,
     borderBottom,
-    borderLeft,
-    borderRight,
     borderColor,
     rounded,
-    shadow,
     background,
-    disabled,
-    dimmed,
     clickable,
-    hideWhenEmpty,
     revealChildrenOnHover,
     accent,
 }: PanelStyleProps): PanelElementAttributes {
@@ -228,7 +208,6 @@ export function resolvePanelAttributes({
         whiteSpace,
         wordBreak,
         position,
-        inset,
         zIndex,
         top,
         right,
@@ -247,14 +226,8 @@ export function resolvePanelAttributes({
         border: border || undefined,
         borderTop: borderTop || undefined,
         borderBottom: borderBottom || undefined,
-        borderLeft: borderLeft || undefined,
-        borderRight: borderRight || undefined,
         borderColor,
-        shadow: shadow || undefined,
-        disabled: disabled || undefined,
-        dimmed: dimmed || undefined,
         clickable: clickable || undefined,
-        hideWhenEmpty: hideWhenEmpty || undefined,
         revealOnHover: revealChildrenOnHover || undefined,
         accent,
         scrollbar: hideScrollbar ? "hidden" : undefined,
@@ -287,7 +260,6 @@ const STYLE_PROPERTIES: ReadonlyArray<readonly [keyof NativeCSSProperties, strin
     ["whiteSpace", "white-space"],
     ["wordBreak", "word-break"],
     ["position", "position"],
-    ["inset", "inset"],
     ["zIndex", "z-index"],
     ["top", "top"],
     ["right", "right"],
@@ -316,14 +288,8 @@ export function applyPanelAttributes(
         border: attributes.border,
         borderTop: attributes.borderTop,
         borderBottom: attributes.borderBottom,
-        borderLeft: attributes.borderLeft,
-        borderRight: attributes.borderRight,
         borderColor: attributes.borderColor,
-        shadow: attributes.shadow,
-        disabled: attributes.disabled,
-        dimmed: attributes.dimmed,
         clickable: attributes.clickable,
-        hideWhenEmpty: attributes.hideWhenEmpty,
         revealOnHover: attributes.revealOnHover,
         accent: attributes.accent,
         scrollbar: attributes.scrollbar,
@@ -357,5 +323,22 @@ export function createPanelElement(
     const element = document.createElement("div");
     applyPanelAttributes(element, resolvePanelAttributes(props));
     element.append(...children);
+    return element;
+}
+
+/** Takes the room that is left in a row: what follows stands at its end. */
+export function createSpacerElement(): HTMLSpanElement {
+    const element = document.createElement("span");
+    element.dataset.type = "spacer";
+    return element;
+}
+
+/** A line between what stands above it and below, or left and right of it. */
+export function createDividerElement(orientation: "horizontal" | "vertical" = "horizontal"): HTMLDivElement {
+    const element = document.createElement("div");
+    element.dataset.type = "divider";
+    element.dataset.orientation = orientation;
+    element.setAttribute("role", "separator");
+    element.setAttribute("aria-orientation", orientation);
     return element;
 }

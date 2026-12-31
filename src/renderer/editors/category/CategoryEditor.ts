@@ -27,8 +27,6 @@ import { LinksTilesView } from "../link-editor/LinksTilesView";
 import type { LinksTilesProps } from "../link-editor/LinksTiles";
 import { CategoryEditorModel, type CategoryTreeProviderHostPair } from "./CategoryEditorModel";
 import { pageImageRoute } from "../link-editor/routed-src";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 
 export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel }> {

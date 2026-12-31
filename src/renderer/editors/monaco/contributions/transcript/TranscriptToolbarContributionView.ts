@@ -1,6 +1,6 @@
 import { MenuView } from "../../../../uikit/Menu/MenuView";
 import type { MenuItem } from "../../../../core/events/context-menu";
-import { IconButtonView, type IconButtonViewProps } from "../../../../uikit/IconButton/IconButtonView";
+import { IconButtonView, type IconButtonProps } from "../../../../uikit/IconButton/IconButtonView";
 import { VanillaView } from "../../../../uikit/shared/vanilla-view";
 import { api } from "../../../../../ipc/renderer/api";
 import { boardRegistry } from "../../../../api/boards/board-registry";
@@ -97,7 +97,7 @@ export class TranscriptToolbarContributionView extends VanillaView<TranscriptToo
         this.root.hidden = !this.available && this.state.status === "idle";
     }
 
-    private buttonProps(): IconButtonViewProps {
+    private buttonProps(): IconButtonProps {
         const active = this.state.status !== "idle";
         return {
             name: active ? "transcript-stop" : "transcript-button",

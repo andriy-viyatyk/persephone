@@ -11,7 +11,7 @@ import {
 } from "../../core/traits";
 import { ProviderItemController } from "./provider-item-controller";
 import { handleTreeClipboardKeyDown } from "./tree-keyboard-actions";
-import { DropTargetTracker } from "../../uikit/shared/drop-target-tracker";
+import { DragEnterCounter } from "./drag-enter-counter";
 import type { IMountableView } from "../../uikit/shared/vanilla-view";
 import { sameHref, sameHrefs } from "./href-utils";
 import type { GridModelCapability } from "../../uikit/shared/pooled-row-host";
@@ -497,7 +497,7 @@ export class CategoryViewModel extends TComponentModel<
     // key perfectly well, which is better than manufacturing an "impossible href" sentinel
     // string — there is no such thing, and the question of whether some path could collide
     // with it simply does not arise this way.
-    private readonly dropTargetTracker = new DropTargetTracker<string | null>();
+    private readonly dragEnterCounter = new DragEnterCounter<string | null>();
 
     /** Whether this view takes drops at all. Gated to the local file provider: the drop
      *  actions below are the file-move / file-import pair, and a catalog provider would need
@@ -538,7 +538,7 @@ export class CategoryViewModel extends TComponentModel<
         e.dataTransfer!.dropEffect = isFileDrag(e.dataTransfer) ? "copy" : "move";
 
         const key = this.dropKey(item);
-        if (!this.dropTargetTracker.enter(key)) return;
+        if (!this.dragEnterCounter.enter(key)) return;
         this.setDragState((s) => {
             if (key === null) s.dropOverView = true;
             else s.dropTargetHref = key;
@@ -557,7 +557,7 @@ export class CategoryViewModel extends TComponentModel<
 
     onDragLeave = (item: ITreeProviderItem | null, _e: DragEvent) => {
         const key = this.dropKey(item);
-        if (!this.dropTargetTracker.leave(key)) return;
+        if (!this.dragEnterCounter.leave(key)) return;
         this.setDragState((s) => {
             if (key === null) {
                 s.dropOverView = false;
@@ -570,7 +570,7 @@ export class CategoryViewModel extends TComponentModel<
     };
 
     private clearDragState = () => {
-        this.dropTargetTracker.clear();
+        this.dragEnterCounter.clear();
         this.setDragState((s) => {
             s.dropTargetHref = null;
             s.dropOverView = false;

@@ -1,8 +1,7 @@
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createPanelElement, createSpacerElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { DotView } from "../../uikit/Dot/DotView";
 import type { DotTone } from "../../uikit/Dot/DotView";
 import { EditorToolbarView } from "../base/EditorToolbarView";
@@ -13,9 +12,6 @@ import { isModelMissing } from "../../api/mneme/mneme-types";
 import { ModelPanelView } from "./ModelPanel";
 import { RootsPanelView } from "./RootsPanel";
 import { t, untranslated } from "../../../shared/i18n/t";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
-import "../../uikit/Spacer/Spacer.css";
 
 function connectionTone(status: string): DotTone | undefined {
     switch (status) {
@@ -58,10 +54,9 @@ class RunningConfigView extends VanillaView<RunningConfigProps> {
         const bar = createPanelElement({ name: "mneme-status-bar", direction: "row", align: "center", gap: "sm", paddingLeft: "lg", paddingRight: "lg", paddingY: "sm", flex: true });
         this.connectionDot = this.child(new DotView({})); this.connectionText = createTextElement(""); bar.append(this.connectionDot.root, this.connectionText);
         this.warningHost = createPanelElement({}); this.errorHost = createPanelElement({});
-        const spacer = this.child(new SpacerView({}));
         const mcp = this.child(new IconButtonView({ name: "mneme-open-mcp-inspector", size: "small", icon: "mcp", title: t("mneme.openInspector", { protocol: untranslated("MCP") }), onClick: () => { void this.props.model.openInMcpInspector(); } }));
         const log = this.child(new IconButtonView({ name: "mneme-open-log", size: "small", icon: "log", title: t("mneme.openLog", { product: untranslated("Mneme") }), onClick: () => { void this.props.model.openLog(); } }));
-        bar.append(this.warningHost, spacer.root, mcp.root, log.root); this.connectionDot.mount(); spacer.mount(); mcp.mount(); log.mount();
+        bar.append(this.warningHost, createSpacerElement(), mcp.root, log.root); this.connectionDot.mount(); mcp.mount(); log.mount();
         const toolbar = this.child(new EditorToolbarView({ children: bar }));
         this.body = createPanelElement({ name: "mneme-body", direction: "column", flex: true, overflow: "auto", height: 0 }); this.body.dataset.pageGround = "";
         this.modelPanel = this.child(new ModelPanelView({ model: this.props.model, state: this.props.state })); this.rootsPanel = this.child(new RootsPanelView({ model: this.props.model, state: this.props.state }));

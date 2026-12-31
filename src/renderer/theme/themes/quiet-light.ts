@@ -41,9 +41,6 @@ export const quietLight: ThemeDefinition = {
         "--color-icon-default": "#333333",
         "--color-icon-dark": "#333333",
         "--color-icon-light": "#777777",
-        "--color-icon-disabled": "#BBBBBB",
-        "--color-icon-selection": "#000000",
-        "--color-icon-active": "#705697",
         "--color-icon-window-close": "#ffffff",
 
         // border
@@ -54,17 +51,6 @@ export const quietLight: ThemeDefinition = {
         // shadow
         "--color-shadow-default": "rgba(0, 0, 0, 0.14)",
 
-        // grid
-        "--color-grid-header-bg": "#E8E8E8",
-        "--color-grid-header-color": "#333333",
-        "--color-grid-data-bg": "#F5F5F5",
-        "--color-grid-border": "#DDDDDD",
-        "--color-grid-data-color": "#333333",
-        "--color-grid-sel-selected": "rgba(196, 217, 177, 0.5)",
-        "--color-grid-sel-hovered": "rgba(196, 217, 177, 0.3)",
-        "--color-grid-sel-border": "#9769dc",
-        "--color-grid-sel-border-light": "#DDDDDD",
-
         // misc
         "--color-misc-blue": "#4B69C6",
         "--color-misc-link": "#3f4e7d",
@@ -72,39 +58,19 @@ export const quietLight: ThemeDefinition = {
         "--color-misc-red": "#E45649",
         "--color-misc-yellow": "#C18401",
         "--color-misc-orange": "#d2691e",
-        "--color-misc-vlc": "#ff8800",
 
         // error
-        "--color-error-bg": "#F5F5F5",
         "--color-error-text": "#E45649",
-        "--color-error-border": "#F5F5F5",
-        "--color-error-text-hover": "#D04437",
 
         // success
-        "--color-success-bg": "#F5F5F5",
         "--color-success-text": "#50A14F",
-        "--color-success-border": "#F5F5F5",
-        "--color-success-text-hover": "#408140",
 
         // primary
-        "--color-primary-bg": "#F5F5F5",
         "--color-primary-text": "#4B69C6",
-        "--color-primary-border": "#F5F5F5",
-        "--color-primary-text-hover": "#3B59B6",
 
         // warning
-        "--color-warning-bg": "#F5F5F5",
         "--color-warning-text": "#C18401",
-        "--color-warning-border": "#F5F5F5",
         "--color-warning-text-hover": "#A87300",
-
-        // highlight
-        "--color-highlight-active-match": "rgba(255, 200, 0, 0.4)",
-
-        // minimap slider
-        "--color-minimap-bg": "rgba(100, 100, 100, 0.2)",
-        "--color-minimap-hover-bg": "rgba(100, 100, 100, 0.3)",
-        "--color-minimap-active-bg": "rgba(151, 105, 220, 0.25)",
 
         // graph
         "--color-graph-bg": "#F5F5F5",

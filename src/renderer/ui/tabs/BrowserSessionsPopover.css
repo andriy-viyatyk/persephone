@@ -52,6 +52,9 @@
     [data-name="tab-session-row"] [data-name="tab-session-url"] {
         display: block;
         min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         font-size: 12px;
         color: var(--color-text-light);
     }

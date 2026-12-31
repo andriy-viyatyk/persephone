@@ -1,7 +1,5 @@
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import "./card-detail.css";
 
 /**

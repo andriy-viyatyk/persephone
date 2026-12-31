@@ -11,8 +11,6 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import { createGitReadErrorLine } from "../../components/git-tree/git-read-error-line";
 import { t } from "../../../shared/i18n/t";
 

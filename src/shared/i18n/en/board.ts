@@ -251,7 +251,6 @@ export const boardCatalog = {
     unreleasedGitVersion: { message: "unreleased code" },
     discardGitChangesProgress: { message: "Restoring tracked board files…" },
     discardGitChangesGuidance: { message: "Discard restores tracked files to this version. Untracked files are kept." },
-    gitVersionUnavailable: { message: "That version is not available in the Git catalog." },
     gitMetadataInvalid: { message: "Git board metadata is incomplete or invalid." },
     gitSelectedBoardChanged: { message: "The selected Git board changed; reload Board Info before continuing." },
     gitRemoteDoneRegistryChanged: { message: "The remote operation succeeded, but the board registry changed concurrently; reconcile its commit and tree manually." },

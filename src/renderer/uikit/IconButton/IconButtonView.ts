@@ -1,133 +1,73 @@
-import { applyRestProps, clearRestListeners, createRestPropsState, splitProps, type CompleteKeys, NativeButtonHTMLAttributes, RestPropsState } from "../shared/dom-props";
-
-import { createIconElement, createIconPlaceholderElement, isIconName } from "../shared/slots";
-import { fillSlot } from "../shared/fill-slot";
-import { VanillaView } from "../shared/vanilla-view";
-import type { IconRef } from "../shared/slots";
+import { NativeProps, type NativeButtonAttributes } from "../shared/dom-props";
+import { nameElement } from "../shared/name-element";
 import { setData } from "../shared/set-data";
+import { iconElementOf, type IconRef } from "../shared/slots";
+import { VanillaView } from "../shared/vanilla-view";
 
-export interface IconButtonOwnProps {
+interface IconButtonOwnProps {
     name?: string;
+    /** Also what the button is called, when there is no `aria-label`. */
     title?: string;
-    onClick?: (event: MouseEvent) => void;
     disabled?: boolean;
-    // DOM Node icons support registry-excluded language icons.
     icon: IconRef;
     size?: "small";
-    /** `danger` turns red under the mouse. */
-    variant?: "danger";
     /** For a button that switches something on and off: whether it is on. */
     pressed?: boolean;
     /** The icon shows a state, such as a bookmark that is set. */
     tone?: "accent" | "success" | "warning" | "danger" | "info";
+    /** Not seen until the mouse is over the panel with `revealChildrenOnHover`. */
     hideUntilParentHover?: boolean;
 }
 
+export interface IconButtonProps extends NativeButtonAttributes, IconButtonOwnProps {}
 
+const OWN: Record<keyof IconButtonOwnProps | "type", true> = {
+    name: true, title: true, disabled: true, icon: true, size: true, pressed: true, tone: true, hideUntilParentHover: true, type: true,
+};
 
-export interface IconButtonProps extends Pick<NativeButtonHTMLAttributes<HTMLButtonElement>, "autoFocus" | "type" | "hidden" | "role" | "tabIndex" | "children" | `aria-${string}` | `data-${string}`> , IconButtonOwnProps{
-}
-
-export type IconButtonViewProps = IconButtonProps;
-
-const ICONBUTTON_OWN_KEYS = ["name", "title", "onClick", "disabled", "icon", "size", "variant", "pressed", "tone", "hideUntilParentHover"] as const satisfies readonly (keyof IconButtonOwnProps)[];
-const checkedOwnKeys: CompleteKeys<IconButtonOwnProps, typeof ICONBUTTON_OWN_KEYS> = ICONBUTTON_OWN_KEYS;
-const ICONBUTTON_LEGACY_KEYS = ["hidden", "children"] as const satisfies readonly (keyof IconButtonProps)[];
-
-
-
-export class IconButtonView extends VanillaView<IconButtonViewProps> {
-    private readonly restPropsState: RestPropsState = createRestPropsState();
-    private readonly iconHost = document.createElement("span");
-    private iconCleanup: (() => void) | undefined;
-    /**
-     * The last icon *name* written to the host. A composed parent pushes props on every update —
-     * `Select`'s chevron once per keystroke — and `createIconElement` would rebuild the `svg`
-     * each time.
-     */
-    private appliedIconName: string | undefined;
-    private appliedIconNode: Node | undefined;
+/** The kit's icon button, which is a class on a native button, as a view with an icon, a tooltip and a name. */
+export class IconButtonView extends VanillaView<IconButtonProps> {
+    private readonly native = new NativeProps(this.root, OWN);
+    private icon: IconRef | undefined;
+    private iconElement: Element | undefined;
     /** While the mouse is on the button, the kit has the title. */
     private title = "";
 
-    public constructor(props: IconButtonViewProps) {
+    public constructor(props: IconButtonProps) {
         super(props, document.createElement("button"));
         this.root.classList.add("pk-icon-button");
-        this.iconHost.dataset.part = "icon";
-        this.iconHost.style.display = "contents";
     }
 
     protected onMount(): void {
         this.applyProps(this.props);
-        this.root.append(this.iconHost);
-        this.updateIcon(this.props.icon);
-        this.listen(this.root, "click", this.handleClick);
-        this.own(() => this.clearIcon());
-        this.own(() => clearRestListeners(this.root, this.restPropsState));
+        this.own(() => this.native.clear());
     }
 
-    protected onUpdate(props: IconButtonViewProps): void {
+    protected onUpdate(props: IconButtonProps): void {
         this.applyProps(props);
-        this.updateIcon(props.icon);
     }
 
-    private applyProps(props: IconButtonViewProps): void {
-        const { name, size, variant, pressed, tone, disabled, hidden, hideUntilParentHover } = props;
-        const rest = splitProps(props, [...checkedOwnKeys, ...ICONBUTTON_LEGACY_KEYS] as const);
-        if (rest["aria-label"] == null && props.title != null) rest["aria-label"] = props.title;
-        if (pressed !== undefined) rest["aria-pressed"] = String(pressed);
-        applyRestProps(this.root, rest as Record<string, unknown>, this.restPropsState);
-
+    private applyProps(props: IconButtonProps): void {
+        const { name, title, size, pressed, tone, disabled, hideUntilParentHover } = props;
         const button = this.root as HTMLButtonElement;
+        this.native.apply({ "aria-pressed": pressed, ...props, "aria-label": props["aria-label"] ?? title });
         button.type = props.type ?? "button";
         button.disabled = Boolean(disabled);
-        // `hidden` is applied here, not left to the construction-time rest props: a caller that
-        // toggles visibility does so on `update()`, and the rest-prop path runs only once.
-        button.hidden = Boolean(hidden);
-        if ((props.title ?? "") !== this.title) button.title = this.title = props.title ?? "";
-        const { dataset } = button;
-        dataset.type = "icon-button";
-        setData(dataset, "name", name);
-        setData(dataset, "size", size);
-        setData(dataset, "variant", variant);
-        setData(dataset, "tone", tone);
-        setData(dataset, "disabled", disabled ? "" : undefined);
-        setData(dataset, "visibility", hideUntilParentHover ? "parent-hover" : undefined);
+        if ((title ?? "") !== this.title) button.title = this.title = title ?? "";
+        nameElement(this, "icon-button", name);
+        setData(button.dataset, "size", size);
+        setData(button.dataset, "tone", tone);
+        setData(button.dataset, "disabled", disabled ? "" : undefined);
+        setData(button.dataset, "visibility", hideUntilParentHover ? "parent-hover" : undefined);
+        this.showIcon(props.icon);
     }
 
-    /**
-     * `fillSlot` owns the transition between icon arms — it must not be
-     * pre-cleared, or the cached slot state is discarded and the
-     * next call builds a second root on the same element.
-     */
-    private updateIcon(icon: IconRef): void {
-        if (typeof icon === "string") {
-            if (this.appliedIconName === icon) return;
-            this.appliedIconName = icon;
-            this.appliedIconNode = undefined;
-            this.iconCleanup = fillSlot(
-                this.iconHost,
-                isIconName(icon) ? createIconElement(icon) : createIconPlaceholderElement(),
-            );
-            return;
-        }
-        if (icon instanceof Node) {
-            if (this.appliedIconNode === icon) return;
-            this.appliedIconName = undefined;
-            this.appliedIconNode = icon;
-            this.iconCleanup = fillSlot(this.iconHost, icon);
-            return;
-        }
+    /** A parent hands its props down at every update, so an icon that is the same is not drawn again. */
+    private showIcon(icon: IconRef): void {
+        if (icon === this.icon && this.iconElement?.parentNode === this.root) return;
+        if (this.iconElement?.parentNode === this.root) this.iconElement.remove();
+        this.icon = icon;
+        this.iconElement = iconElementOf(icon);
+        if (this.iconElement) this.root.prepend(this.iconElement);
     }
-
-    private clearIcon(): void {
-        this.iconCleanup?.();
-        this.iconCleanup = undefined;
-        this.appliedIconName = undefined;
-        this.appliedIconNode = undefined;
-    }
-
-    private readonly handleClick = (event: MouseEvent): void => {
-        this.props.onClick?.(event);
-    };
 }

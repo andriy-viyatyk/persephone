@@ -5,8 +5,6 @@ import { KeyedList } from "../../uikit/shared/keyed-list";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { MonacoEditorHostView } from "../shared/MonacoEditorHostView";
 import type { McpToolResult, McpToolResultContent } from "./McpToolsModel";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import "./mcp-inspector.css";
 
 const EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {

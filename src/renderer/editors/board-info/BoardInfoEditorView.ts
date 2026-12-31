@@ -17,7 +17,7 @@ import {
     type BoardPropsInfo,
 } from "./BoardInfoEditorModel";
 import { BoardScreenshotView } from "./BoardScreenshotView";
-import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
+import { ButtonView, type ButtonProps } from "../../uikit/Button/ButtonView";
 import { createPanelElement, type PanelStyleProps } from "../../uikit/Panel/panel-style";
 import { createTextElement, type TextStyleProps } from "../../uikit/Text/text-style";
 import { VanillaView, type IOwnedView } from "../../uikit/shared/vanilla-view";
@@ -25,8 +25,6 @@ import { t, untranslated } from "../../../shared/i18n/t";
 import type { MessageKey } from "../../../shared/i18n/en";
 import { BoardInfoSourceAreaView } from "./components/BoardInfoSourceAreaView";
 import { BoardInfoInstallListView } from "./components/BoardInfoInstallListView";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 function isHttpUrl(value: string | undefined): boolean {
     return !!value && /^https?:\/\//i.test(value);
@@ -526,7 +524,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
         }, text(mask, { size: "sm" }));
     }
 
-    private addButton(parent: HTMLElement, props: ButtonViewProps): ButtonView {
+    private addButton(parent: HTMLElement, props: ButtonProps): ButtonView {
         return this.addChild(parent, new ButtonView(props));
     }
 

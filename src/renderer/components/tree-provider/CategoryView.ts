@@ -4,10 +4,9 @@ import { ButtonView } from "../../uikit/Button/ButtonView";
 import type { GridModelCapability } from "../../uikit/shared/pooled-row-host";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { InputView } from "../../uikit/Input/InputView";
-import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createPanelElement, createSpacerElement } from "../../uikit/Panel/panel-style";
 import { t } from "../../../shared/i18n/t";
 import type { ITreeProviderItem } from "../../api/types/io.tree";
 import type { IconName } from "../../theme/icon-registry";
@@ -22,7 +21,6 @@ import {
     defaultCategoryViewState,
 } from "./CategoryViewModel";
 import { createDepsGate, type DepsGate } from "../../uikit/shared/deps-gate";
-import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "./CategoryView.css";
 
@@ -78,7 +76,6 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
     private inputView: InputView | undefined;
     private clearButton: IconButtonView | undefined;
     private viewModeButton: IconButtonView | undefined;
-    private spacerView: SpacerView | undefined;
     private retryButton: ButtonView | undefined;
     private activeItems: CategoryItemsViewHandle | undefined;
     private activeItemsArm: "list" | "tiles" | undefined;
@@ -134,14 +131,12 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
             icon: VIEW_MODE_ICONS.list,
             onClick: this.onViewModeMenu,
         }));
-        this.spacerView = this.child(new SpacerView({}));
 
         this.inputView.mount();
         this.searchField = this.inputView.inputElement;
         this.clearButton.mount();
         this.viewModeButton.mount();
-        this.spacerView.mount();
-        this.footer.insertBefore(this.spacerView.root, this.footerCount);
+        this.footer.insertBefore(createSpacerElement(), this.footerCount);
 
         this.bind(
             this.model.state,
@@ -179,7 +174,6 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
 
         this.tileScope = createPanelElement({ name: "links-tiles-focus-scope", direction: "column" });
         this.tileScope.classList.add("cv-tile-focus-scope");
-        this.tileScope.dataset.focusSelection = "";
         this.tileScope.tabIndex = 0;
 
         this.content.className = "cv-content";

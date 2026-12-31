@@ -7,8 +7,6 @@ import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { t, untranslated } from "../../../../shared/i18n/t";
 import type { BoardSourceModel, BoardSourceState, BoardSourceTab } from "../BoardSourceModel";
 import "./BoardSourceSection.css";
-import "../../../uikit/Panel/Panel.css";
-import "../../../uikit/Text/Text.css";
 import { showBoardPublishDialog } from "../BoardPublishDialog";
 
 function panel(props: PanelStyleProps, ...children: Node[]): HTMLDivElement {

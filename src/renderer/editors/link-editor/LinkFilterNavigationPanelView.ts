@@ -7,7 +7,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { LinksListView } from "./LinksListView";
 import type { LinksListProps } from "./LinksList";
 import { LinkEditor, type LinkEditorState } from "./LinkEditor";
-import "../../uikit/Panel/Panel.css";
 
 interface NavigationTopViewHandle {
     root: HTMLElement;

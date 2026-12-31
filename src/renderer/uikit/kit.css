@@ -55,12 +55,7 @@
         width: 22px;
     }
 
-    [data-type="button"][data-block] {
-        display: flex;
-        width: 100%;
-    }
-
-    /* The arrow of the split button, whose icon stands in a span. */
+    /* The arrow of the split button. */
     .pk-split-button > button[aria-haspopup]:last-child svg {
         width: 12px;
         height: 12px;

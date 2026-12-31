@@ -30,9 +30,6 @@ const color = {
         default: "var(--color-icon-default)",
         dark: "var(--color-icon-dark)",
         light: "var(--color-icon-light)",
-        disabled: "var(--color-icon-disabled)",
-        selection: "var(--color-icon-selection)",
-        active: "var(--color-icon-active)",
         /** The close glyph on `background.windowClose`. */
         windowClose: "var(--color-icon-window-close)",
     },
@@ -44,19 +41,6 @@ const color = {
     shadow: {
         default: "var(--color-shadow-default)",
     },
-    grid: {
-        headerCellBackground: "var(--color-grid-header-bg)",
-        headerCellColor: "var(--color-grid-header-color)",
-        dataCellBackground: "var(--color-grid-data-bg)",
-        borderColor: "var(--color-grid-border)",
-        dataCellColor: "var(--color-grid-data-color)",
-        selectionColor: {
-            selected: "var(--color-grid-sel-selected)",
-            hovered: "var(--color-grid-sel-hovered)",
-            border: "var(--color-grid-sel-border)",
-            borderLight: "var(--color-grid-sel-border-light)",
-        },
-    },
     misc: {
         blue: "var(--color-misc-blue)",
         link: "var(--color-misc-link)",
@@ -64,39 +48,19 @@ const color = {
         red: "var(--color-misc-red)",
         yellow: "var(--color-misc-yellow)",
         orange: "var(--color-misc-orange)",
-        vlc: "var(--color-misc-vlc)",
     },
     error: {
-        background: "var(--color-error-bg)",
         text: "var(--color-error-text)",
-        border: "var(--color-error-border)",
-        textHover: "var(--color-error-text-hover)",
     },
     success: {
-        background: "var(--color-success-bg)",
         text: "var(--color-success-text)",
-        border: "var(--color-success-border)",
-        textHover: "var(--color-success-text-hover)",
     },
     primary: {
-        background: "var(--color-primary-bg)",
         text: "var(--color-primary-text)",
-        border: "var(--color-primary-border)",
-        textHover: "var(--color-primary-text-hover)",
     },
     warning: {
-        background: "var(--color-warning-bg)",
         text: "var(--color-warning-text)",
-        border: "var(--color-warning-border)",
         textHover: "var(--color-warning-text-hover)",
-    },
-    highlight: {
-        activeMatch: "var(--color-highlight-active-match)",
-    },
-    minimapSlider: {
-        background: "var(--color-minimap-bg)",
-        hoverBackground: "var(--color-minimap-hover-bg)",
-        activeBackground: "var(--color-minimap-active-bg)",
     },
     graph: {
         background: "var(--color-graph-bg)",

@@ -5,14 +5,12 @@ import type { IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import type { InputProps } from "../../uikit/Input/InputView";
 import { InputView } from "../../uikit/Input/InputView";
-import { SegmentedControl, type Segment } from "@persephone-ui/core";
+import { List, SegmentedControl, type ListItem, type Segment } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
-import type { SelectableRowProps } from "../../uikit/SelectableRow/SelectableRowView";
-import { SelectableRowView } from "../../uikit/SelectableRow/SelectableRowView";
 import type { AddRowsEvent, Column } from "@persephone-ui/av-grid";
 import { AVGrid } from "../../uikit/kit-grid";
 import { createDepsGate, type DepsGate } from "../../uikit/shared/deps-gate";
-import { KeyedList } from "../../uikit/shared/keyed-list";
+import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
@@ -110,77 +108,47 @@ class ErrorStateView extends VanillaView<{ message: string | undefined }> {
     }
 }
 
-type NamespaceRowProps = {
-    model: EnvVarsEditor;
-    namespace: string;
-    selected: boolean;
-};
-
-class NamespaceRowView extends VanillaView<NamespaceRowProps> {
-    private selectableRow: SelectableRowView | undefined;
-    private deleteButton: IconButtonView | undefined;
-    private rowContent: Node | undefined;
-    private appliedSelected = false;
-
-    public constructor(props: NamespaceRowProps) {
-        super(props, createContentsElement());
+/** The namespaces, each with a button that deletes it. */
+class NamespaceList extends List {
+    public constructor(private readonly model: EnvVarsEditor) {
+        super({
+            compact: true,
+            maxRows: Number.MAX_SAFE_INTEGER, // the input stands right below the last one
+            onChange: (namespace) => model.setSelectedNamespace(String(namespace)),
+        });
     }
 
-    protected onMount(): void {
-        const deleteButton = this.child(new IconButtonView(this.deleteButtonProps()));
-        const content = createPanelElement({ direction: "row", align: "center", gap: "xs", flex: 1, paddingX: "sm", paddingY: "xs" });
-        const namePanel = createPanelElement({ flex: 1, minWidth: 0 }, [
-            createTextElement(this.props.namespace, { truncate: true }),
-        ]);
-        content.append(namePanel, deleteButton.root);
-
-        const selectableRow = this.child(new SelectableRowView(this.selectableRowProps(content)));
-        this.selectableRow = selectableRow;
-        this.deleteButton = deleteButton;
-        this.rowContent = content;
-        this.appliedSelected = this.props.selected;
-        this.root.append(selectableRow.root);
-        deleteButton.mount();
-        selectableRow.mount();
-        this.listen(selectableRow.root, "click", this.handleRowClick);
+    public show(namespaces: string[], selected: string): void {
+        this.update({
+            value: selected,
+            items: namespaces.map((namespace) => ({
+                value: namespace,
+                label: namespace,
+                trailing: () => this.deleteButton(namespace),
+                trailingVisibility: "hover",
+            })),
+        });
     }
 
-    protected onUpdate(props: NamespaceRowProps): void {
-        if (props.selected === this.appliedSelected) return;
-        this.appliedSelected = props.selected;
-        if (this.rowContent) this.selectableRow?.update(this.selectableRowProps(this.rowContent));
+    protected override showItem(element: HTMLElement, row: ListItem): void {
+        super.showItem(element, row);
+        element.dataset.name = "env-vars-namespace-row";
     }
 
-    protected onDispose(): void {
-        this.selectableRow = undefined;
-        this.deleteButton = undefined;
-        this.rowContent = undefined;
+    private deleteButton(namespace: string): HTMLButtonElement {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "pk-icon-button";
+        button.dataset.name = "env-vars-delete-namespace";
+        button.title = t("board.deleteNamespace");
+        button.setAttribute("aria-label", button.title);
+        button.append(createIconElement("delete"));
+        button.addEventListener("click", (event) => {
+            event.stopPropagation();
+            void this.model.deleteNamespace(namespace);
+        });
+        return button;
     }
-
-    private selectableRowProps(content: Node): SelectableRowProps {
-        return {
-            name: "env-vars-namespace-row",
-            selected: this.props.selected,
-            children: content,
-        };
-    }
-
-    private deleteButtonProps(): IconButtonProps {
-        return {
-            name: "env-vars-delete-namespace",
-            size: "small",
-            icon: "delete",
-            title: t("board.deleteNamespace"),
-            onClick: (event) => {
-                event.stopPropagation();
-                void this.props.model.deleteNamespace(this.props.namespace);
-            },
-        };
-    }
-
-    private readonly handleRowClick = (): void => {
-        this.props.model.setSelectedNamespace(this.props.namespace);
-    };
 }
 
 class NamespaceListView extends VanillaView<{
@@ -188,54 +156,30 @@ class NamespaceListView extends VanillaView<{
     namespaces: string[];
     selected: string;
 }> {
-    private readonly rowsHost = createPanelElement({ direction: "column" });
-    private readonly rows = new KeyedList<string, string, HTMLElement>(this.rowsHost, {
-        keyOf: (namespace) => namespace,
-        create: (namespace) => {
-            const view = this.child(new NamespaceRowView(this.rowProps(namespace)));
-            view.mount();
-            this.rowViews.set(view.root, view);
-            return view.root;
-        },
-        update: (element, namespace) => {
-            this.rowViews.get(element)?.update(this.rowProps(namespace));
-        },
-        remove: (element) => {
-            this.rowViews.get(element)?.dispose();
-            this.rowViews.delete(element);
-        },
-    });
-    private readonly rowViews = new WeakMap<HTMLElement, NamespaceRowView>();
+    private readonly list: NamespaceList;
     private input: InputView | undefined;
     private newName = "";
 
     public constructor(props: { model: EnvVarsEditor; namespaces: string[]; selected: string }) {
         super(props, createPanelElement({ direction: "column", width: 220, gap: "xs", padding: "md" }));
+        this.list = nameElement(this.child(new NamespaceList(props.model)), "list", "env-vars-namespaces");
     }
 
     protected onMount(): void {
         this.input = this.child(new InputView(this.inputProps()));
-        this.root.append(this.rowsHost, this.input.root);
+        this.root.append(this.list.root, this.input.root);
+        this.list.mount();
         this.input.mount();
-        this.own(() => this.rows.dispose());
-        this.rows.update(this.props.namespaces);
+        this.list.show(this.props.namespaces, this.props.selected);
     }
 
     protected onUpdate(props: { model: EnvVarsEditor; namespaces: string[]; selected: string }): void {
-        this.rows.update(props.namespaces);
+        this.list.show(props.namespaces, props.selected);
         this.input?.update(this.inputProps());
     }
 
     protected onDispose(): void {
         this.input = undefined;
-    }
-
-    private rowProps(namespace: string): NamespaceRowProps {
-        return {
-            model: this.props.model,
-            namespace,
-            selected: namespace === this.props.selected,
-        };
     }
 
     private inputProps(): InputProps {
@@ -469,13 +413,15 @@ class ProfilePaneView extends VanillaView<ProfilePaneProps> {
 
         this.root.append(controls, this.contentRegion);
         segmentedControl.mount();
+        segmentedControl.root.hidden = this.props.profiles.length === 0;
         input.mount();
         this.syncDeleteButton();
         this.syncContent();
     }
 
-    protected onUpdate(_props: ProfilePaneProps): void {
-        this.segmentedControl?.update({ items: this.profileSegments(), value: this.props.profile });
+    protected onUpdate(props: ProfilePaneProps): void {
+        this.segmentedControl?.update({ items: this.profileSegments(), value: props.profile });
+        if (this.segmentedControl) this.segmentedControl.root.hidden = props.profiles.length === 0;
         this.input?.update(this.inputProps());
         this.syncDeleteButton();
         this.syncContent();
@@ -586,7 +532,7 @@ class NormalStateView extends VanillaView<NormalStateProps> {
     private profilePane: ProfilePaneView | undefined;
 
     public constructor(props: NormalStateProps) {
-        super(props, createPanelElement({ direction: "row", flex: 1, minWidth: 0 }));
+        super(props, createPanelElement({ direction: "row", flex: 1, minWidth: 0, minHeight: 0 }));
     }
 
     protected onMount(): void {

@@ -13,8 +13,6 @@ import {
     type SideBarPanelHeaderHandle,
 } from "../base/secondary-views/SideBarPanelHeaderView";
 import type { SecondaryViewProps } from "../base/secondary-views/secondary-view-registry";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import type { MnemeRootEditorModel, MnemeRootEditorState } from "./MnemeRootEditorModel";
 import { t, untranslated } from "../../../shared/i18n/t";
 import { mnemeRootServesFiles, mnemeRootStateText } from "../../api/mneme/mneme-types";

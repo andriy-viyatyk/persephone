@@ -1,5 +1,5 @@
 import { createContentsElement } from "../../uikit/shared/create-contents-element";
-import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
+import { ButtonView, type ButtonProps } from "../../uikit/Button/ButtonView";
 import { PopoverView } from "../../uikit/Popover/PopoverView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
@@ -101,7 +101,7 @@ export class RevisionPickerView extends VanillaView<RevisionPickerViewProps> {
         this.popover.close();
     };
 
-    private buttonProps(props: RevisionPickerViewProps): ButtonViewProps {
+    private buttonProps(props: RevisionPickerViewProps): ButtonProps {
         return {
             name: `file-diff-picker-${props.side}`,
             size: "small",

@@ -8,10 +8,9 @@ import type { IRuntimeVersions, IUpdateInfo } from "../../api/types/shell";
 import rendererEvents from "../../../ipc/renderer/renderer-events";
 import type { UpdateCheckResult } from "../../../ipc/api-param-types";
 import { AboutEditor } from "./AboutEditor";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createDividerElement, createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
-import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
-import { DividerView } from "../../uikit/Divider/DividerView";
+import { ButtonView, type ButtonProps } from "../../uikit/Button/ButtonView";
 import { Splitter } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
 import { createIconElement } from "../../uikit/shared/slots";
@@ -19,7 +18,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { t, untranslated } from "../../../shared/i18n/t";
 import { AboutGuideBrowserView } from "./AboutGuideBrowserView";
 import "./AboutView.css";
-import "../../uikit/Divider/Divider.css";
 
 export interface AboutEditorProps {
     model: AboutEditor;
@@ -132,9 +130,7 @@ export class AboutEditorView extends VanillaView<AboutEditorProps> {
             ],
         ));
 
-        const firstDivider = this.child(new DividerView({}));
-        content.append(firstDivider.root);
-        firstDivider.mount();
+        content.append(createDividerElement());
 
         const versions = createPanelElement({ direction: "column", gap: "lg", width: "100%" });
         this.electronVersion = this.versionRow(versions, untranslated("Electron"));
@@ -143,9 +139,7 @@ export class AboutEditorView extends VanillaView<AboutEditorProps> {
         this.availableBoardsText = this.versionRow(versions, t("about.availableBoards"));
         content.append(versions);
 
-        const secondDivider = this.child(new DividerView({}));
-        content.append(secondDivider.root);
-        secondDivider.mount();
+        content.append(createDividerElement());
 
         const updatePanel = createPanelElement({
             direction: "column",
@@ -159,9 +153,7 @@ export class AboutEditorView extends VanillaView<AboutEditorProps> {
         content.append(updatePanel);
         this.statusHost = updatePanel;
 
-        const thirdDivider = this.child(new DividerView({}));
-        content.append(thirdDivider.root);
-        thirdDivider.mount();
+        content.append(createDividerElement());
 
         const links = createPanelElement({ direction: "row", justify: "center", wrap: true, gap: "lg", width: "100%" });
         const github = this.child(new ButtonView({
@@ -220,7 +212,7 @@ export class AboutEditorView extends VanillaView<AboutEditorProps> {
         return value;
     }
 
-    private checkButtonProps(): ButtonViewProps {
+    private checkButtonProps(): ButtonProps {
         return {
             name: "about-check-updates",
             variant: "primary",

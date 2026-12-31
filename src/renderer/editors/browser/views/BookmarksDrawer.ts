@@ -7,7 +7,6 @@ import { LinkActionView, LinkBreadcrumbView, LinkFooterView } from "../../link-e
 import { LinkBodyView } from "../../link-editor/LinkBody";
 import { BrowserBookmarks } from "../BrowserBookmarks";
 import { BrowserSecondaryViewsView } from "./BrowserSecondaryViews";
-import "../../../uikit/Panel/Panel.css";
 
 export interface BookmarksDrawerProps {
     open: boolean;

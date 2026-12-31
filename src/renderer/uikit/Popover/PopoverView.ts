@@ -10,8 +10,6 @@ export interface PopoverViewProps extends Omit<PopoverProps, "content"> {
     pageId?: string;
     /** `false`: the content scrolls by itself, or not at all. */
     scroll?: boolean;
-    /** Distance to what it is open at. */
-    gap?: number;
     /** Called every time it opens. The view may take the host as its root; it is disposed when the popover closes. */
     view: (host: HTMLElement) => IMountableView;
 }
@@ -23,14 +21,13 @@ export class PopoverView extends Popover {
     private view: IMountableView | undefined;
     private isSetting = false;
 
-    public constructor({ name, type = "popover", pageId, scroll = true, gap, view, onClose, ...props }: PopoverViewProps) {
+    public constructor({ name, type = "popover", pageId, scroll = true, view, onClose, ...props }: PopoverViewProps) {
         const host = document.createElement("div");
         host.className = "popover-content";
         host.dataset.part = "content";
         host.toggleAttribute("data-scroll", scroll);
         super({ ...props, content: host, onClose: () => { if (!this.isSetting) onClose?.(); } });
         this.host = host;
-        if (gap !== undefined) this.gap = gap;
         this.createView = view;
         nameElement(this, type, name);
         setData(this.root.dataset, "pageId", pageId);

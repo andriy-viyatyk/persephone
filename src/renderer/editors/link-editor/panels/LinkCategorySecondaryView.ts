@@ -5,7 +5,6 @@ import {
 } from "../../base/secondary-views/SideBarPanelHeaderView";
 import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import "../../../uikit/Panel/Panel.css";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { LinkEditor } from "../LinkEditor";
 import { LinkCategoryPanelView } from "./LinkCategoryPanel";

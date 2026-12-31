@@ -8,7 +8,6 @@ export const aboutCatalog = {
     checkUpdates: { message: "Check for Updates" },
     checkingUpdates: { message: "Checking for updates…" },
     newVersionAvailable: { message: "New version {version} available!" },
-    download: { message: "Download" },
     openReleasePage: { message: "Open release page" },
     whatsNew: { message: "What's New" },
     upToDate: { message: "You're up to date!" },

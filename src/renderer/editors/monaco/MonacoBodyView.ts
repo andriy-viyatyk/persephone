@@ -21,7 +21,6 @@ import { bindProjectPage, projectModelUri, type ProjectPageBinding } from "../sh
 import { attachDiagnostics } from "../shared/monaco-project-diagnostics";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import "../../uikit/Panel/Panel.css";
 
 interface HostSlice {
     content: string;

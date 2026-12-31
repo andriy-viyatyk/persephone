@@ -8,8 +8,6 @@ import { createTextElement as text } from "../../../uikit/Text/text-style";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { t, untranslated } from "../../../../shared/i18n/t";
 import type { BoardInfoEditorModel, BoardPropsInfo } from "../BoardInfoEditorModel";
-import "../../../uikit/Panel/Panel.css";
-import "../../../uikit/Text/Text.css";
 
 function panel(props: PanelStyleProps, ...children: Node[]): HTMLDivElement {
     return createPanelElement(props, children);

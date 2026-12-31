@@ -1,5 +1,5 @@
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
+import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import type { IconName } from "../../theme/icon-registry";
 import { t } from "../../../shared/i18n/t";
 import type { MessageKey } from "../../../shared/i18n/en";
@@ -59,7 +59,7 @@ export class ImageAnnotationPanelView extends VanillaView<ImageAnnotationPanelVi
     private readonly widthButtons = new Map<AnnotationWidth, IconButtonView>();
     private readonly swatches = new Map<AnnotationColorName, HTMLButtonElement>();
     /** Each icon button's current props, so a state change can patch one field. */
-    private readonly buttonProps = new Map<IconButtonView, IconButtonViewProps>();
+    private readonly buttonProps = new Map<IconButtonView, IconButtonProps>();
     private undoButton: IconButtonView | undefined;
     private clearButton: IconButtonView | undefined;
     private pinButton: IconButtonView | undefined;
@@ -162,7 +162,7 @@ export class ImageAnnotationPanelView extends VanillaView<ImageAnnotationPanelVi
         this.patch(button, { pressed });
     }
 
-    private patch(button: IconButtonView, change: Partial<IconButtonViewProps>): void {
+    private patch(button: IconButtonView, change: Partial<IconButtonProps>): void {
         const current = this.buttonProps.get(button);
         if (!current) return;
         const props = { ...current, ...change };
@@ -171,7 +171,7 @@ export class ImageAnnotationPanelView extends VanillaView<ImageAnnotationPanelVi
     }
 
     private iconButton(name: string, icon: IconName, title: string, onClick: () => void): IconButtonView {
-        const props: IconButtonViewProps = { name, icon, title, onClick };
+        const props: IconButtonProps = { name, icon, title, onClick };
         const button = this.child(new IconButtonView(props));
         this.buttonProps.set(button, props);
         button.mount();

@@ -7,7 +7,6 @@ import { toClipboard } from "../../api/clipboard";
 import type { ILink } from "../../api/types/io.tree";
 import { resolveRoutedSrc, type ImageRoute } from "./routed-src";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Panel/Panel.css";
 
 export interface LinkTooltipContentProps {
     link: ILink;

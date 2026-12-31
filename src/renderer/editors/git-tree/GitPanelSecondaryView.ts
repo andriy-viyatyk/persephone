@@ -6,18 +6,15 @@ import {
 import { GitTreeEditorModel } from "./GitTreeEditorModel";
 import { GitChangesView } from "./GitChangesView";
 import { GitRefsView } from "./GitRefsView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createPanelElement, createSpacerElement } from "../../uikit/Panel/panel-style";
 import { TagView } from "../../uikit/Tag/TagView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { SegmentedControl } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
-import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { englishMessage, t, untranslated } from "../../../shared/i18n/t";
-import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Spacer/Spacer.css";
 
 type GitPanelTab = "changes" | "branches" | "tags";
 
@@ -82,7 +79,6 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
                 { value: "tags", label: t("menus.tags") },
             ],
         })), "segmented-control", "git-panel-tabs");
-        const toolbarSpacer = this.child(new SpacerView({}));
         this.sortButton = this.child(new IconButtonView({
             name: "git-branches-sort-alpha",
             size: "small",
@@ -94,7 +90,7 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
                 model.setBranchesAlphabetical(!this.alphabetical);
             },
         }));
-        toolbar.append(this.segments.root, toolbarSpacer.root, this.sortButton.root);
+        toolbar.append(this.segments.root, createSpacerElement(), this.sortButton.root);
 
         this.headerActions = createPanelElement({
             name: "git-panel-header-actions",
@@ -142,7 +138,6 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
         this.own(() => this.header?.dispose());
 
         this.segments.mount();
-        toolbarSpacer.mount();
         this.sortButton.mount();
         this.refreshButton.mount();
         this.closeButton.mount();

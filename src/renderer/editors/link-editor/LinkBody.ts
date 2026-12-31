@@ -15,8 +15,6 @@ import { LinksTilesView } from "./LinksTilesView";
 import type { LinksTilesProps } from "./LinksTiles";
 import { PinnedLinksPanelView } from "./PinnedLinksPanelView";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 import { buildLinkContextMenu, openLinkItem } from "./link-item-actions";
 

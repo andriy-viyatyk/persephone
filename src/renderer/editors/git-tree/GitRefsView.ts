@@ -12,8 +12,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { GitTreeEditorModel } from "./GitTreeEditorModel";
 import { createGitReadErrorLine } from "../../components/git-tree/git-read-error-line";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 const ICON_SIZE = 14;
 

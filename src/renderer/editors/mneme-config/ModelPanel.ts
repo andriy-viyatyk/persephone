@@ -11,8 +11,6 @@ import { formatBytes } from "../../core/utils/format";
 import { isDownloadActive, isModelReady } from "../../api/mneme/mneme-types";
 import type { MnemeConfigEditorState } from "./MnemeConfigEditorModel";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 export interface ModelPanelProps { model: MnemeConfigEditorModel; state: MnemeConfigEditorState; }
 

@@ -3,7 +3,7 @@ import { createTextElement } from "../../uikit/Text/text-style";
 import { Select, Textarea, type ListItem, type SelectProps, type TextareaProps } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import type { ButtonViewProps } from "../../uikit/Button/ButtonView";
+import type { ButtonProps } from "../../uikit/Button/ButtonView";
 import { SpinnerView } from "../../uikit/Spinner/SpinnerView";
 import { TagsInput, type TagsInputProps } from "../../uikit/kit-advanced";
 import { DateInput, isDate, type DateInputProps } from "../../uikit/kit-dates";
@@ -19,8 +19,6 @@ import { resultsToMarkdown } from "./results-to-markdown";
 import { WordMarks } from "./word-marks";
 import { mnemeRootStateText } from "../../api/mneme/mneme-types";
 import { t, untranslated } from "../../../shared/i18n/t";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 function modeItems(): ListItem[] {
     return [
@@ -46,7 +44,7 @@ function projectState(state: MnemeRootEditorState): RootProjection {
     };
 }
 
-function buttonProps(name: string, children: string, onClick: () => void): ButtonViewProps {
+function buttonProps(name: string, children: string, onClick: () => void): ButtonProps {
     return { name, size: "small", children, onClick };
 }
 
@@ -419,7 +417,7 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
         };
     }
 
-    private filterButtonProps(state = projectState(this.model.state.get())): ButtonViewProps {
+    private filterButtonProps(state = projectState(this.model.state.get())): ButtonProps {
         const count = (state.filterTags.length ? 1 : 0) + (state.filterExcludeTags.length ? 1 : 0)
             + (state.dateFrom || state.dateTo ? 1 : 0);
         return {
@@ -428,7 +426,7 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
         };
     }
 
-    private searchButtonProps(state = projectState(this.model.state.get()), disabled = state.resolving || state.searching): ButtonViewProps {
+    private searchButtonProps(state = projectState(this.model.state.get()), disabled = state.resolving || state.searching): ButtonProps {
         return {
             name: "mneme-search-run", size: "small", icon: "search", children: t("mneme.search"),
             onClick: () => { void this.model.runSearch(); }, disabled: disabled || !state.rootName || state.rootState !== "ready",

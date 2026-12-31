@@ -17,7 +17,6 @@ import { buildRootsTree, type RootsTreeNode } from "../../components/roots-tree-
 import { pages } from "../../api/pages";
 import { InputView } from "../../uikit/Input/InputView";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import { highlightAfterQuery } from "../../uikit/shared/list-navigation";
 import "./EditorCategoriesPopoverView.css";
 
 const MIN_WIDTH = 280;
@@ -75,7 +74,7 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
         this.query = value;
         this.filterView?.update(this.filterProps());
         this.renderList();
-        this.setActiveRow(highlightAfterQuery(this.rows().length, () => false));
+        this.setActiveRow(this.rows().length > 0 ? 0 : null);
     };
 
     private rows(): HTMLButtonElement[] {
@@ -157,7 +156,7 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
         if (!kept) return;
         const current = this.rows();
         const same = current.findIndex((row) => sameRow(row, kept));
-        if (highlighted) this.setActiveRow(same >= 0 ? same : highlightAfterQuery(current.length, () => false));
+        if (highlighted) this.setActiveRow(same >= 0 ? same : current.length > 0 ? 0 : null);
         if (focused) (current[same] ?? this.filterView?.inputElement)?.focus();
     }
 

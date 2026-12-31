@@ -6,7 +6,6 @@ export interface RadioItem {
     value: string;
     /** Default: the value. */
     label?: string;
-    disabled?: boolean;
 }
 
 export interface RadioGroupProps {
@@ -52,7 +51,7 @@ export class RadioGroupView extends VanillaView<RadioGroupProps> {
         setData(this.root.dataset, "disabled", disabled ? "" : undefined);
         if (this.props["aria-label"]) this.root.setAttribute("aria-label", this.props["aria-label"]);
         if (!sameTexts(items, this.shownItems)) this.draw(items);
-        this.radios.forEach((radio, index) => { radio.disabled = Boolean(disabled || items[index].disabled); });
+        for (const radio of this.radios) radio.disabled = Boolean(disabled);
         this.showValue();
     }
 

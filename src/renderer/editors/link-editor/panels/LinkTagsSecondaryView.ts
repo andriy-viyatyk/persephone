@@ -9,7 +9,6 @@ import { LinkFilterNavigationPanelView } from "../LinkFilterNavigationPanelView"
 import type { LinkFilterNavigationStrategy } from "../LinkFilterNavigationPanelView";
 import { LinkEditor } from "../LinkEditor";
 import { LinkTagsPanelView } from "./LinkTagsPanel";
-import "../../../uikit/Panel/Panel.css";
 import { t } from "../../../../shared/i18n/t";
 
 export const linkTagsNavigationStrategy: LinkFilterNavigationStrategy = {

@@ -13,8 +13,6 @@ import { ButtonView } from "../../uikit/Button/ButtonView";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 export interface ScriptLibraryPanelProps {
     onClose?: () => void;

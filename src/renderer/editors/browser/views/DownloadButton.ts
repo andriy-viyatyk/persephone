@@ -5,7 +5,6 @@ import { t } from "../../../../shared/i18n/t";
 import color from "../../../theme/color";
 import { downloads, downloadsInScope } from "../../../api/downloads";
 import { closeDownloadsPopup, isDownloadsPopupOpen, showDownloadsPopup } from "./BrowserDownloadsPopup";
-import "../../../uikit/Panel/Panel.css";
 
 const RING_SIZE = 22;
 const RING_CENTER = RING_SIZE / 2;

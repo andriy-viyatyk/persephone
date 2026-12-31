@@ -1,11 +1,10 @@
 import type { MenuItem } from "../../core/events/context-menu";
-import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
-import { DividerView } from "../../uikit/Divider/DividerView";
+import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { SegmentedControl, Splitter } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
 import { SplitButtonView } from "../../uikit/SplitButton/SplitButtonView";
 import { TagView } from "../../uikit/Tag/TagView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createDividerElement, createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { PageToolbarView, type PageToolbarViewProps } from "../base/PageToolbarView";
@@ -24,8 +23,6 @@ import {
 import { createGitReadErrorLine } from "../../components/git-tree/git-read-error-line";
 import color from "../../theme/color";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 const DEFAULT_PANEL_H = 240;
 const DEFAULT_DIFF_LIST_W = 240;
@@ -125,7 +122,6 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
     private repoTag!: TagView;
     private pullButton!: SplitButtonView;
     private pushButton!: IconButtonView;
-    private toolbarDivider!: DividerView;
     private toolbarGroup!: HTMLDivElement;
     private aheadBehindGroup!: HTMLDivElement;
     private aheadBehindSignature: AheadBehindSignature | undefined;
@@ -180,7 +176,6 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
         }));
         this.pullButton = this.child(new SplitButtonView(this.pullProps()));
         this.pushButton = this.child(new IconButtonView(this.pushProps()));
-        this.toolbarDivider = this.child(new DividerView({ name: "git-toolbar-divider", orientation: "vertical" }));
         this.refreshButton = this.child(new IconButtonView({
             name: "git-tree-refresh",
             size: "small",
@@ -196,7 +191,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
             this.aheadBehindGroup,
             this.pullButton.root,
             this.pushButton.root,
-            this.toolbarDivider.root,
+            createDividerElement("vertical"),
         );
         this.pageToolbar = this.child(new PageToolbarView(this.pageToolbarProps()));
         this.root.append(createPanelElement(
@@ -207,7 +202,6 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
         this.repoTag.mount();
         this.pullButton.mount();
         this.pushButton.mount();
-        this.toolbarDivider.mount();
         this.refreshButton.mount();
 
         this.bind(this.model.state, selectEditorSurface, this.syncEditorState);
@@ -529,7 +523,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
         };
     }
 
-    private pushProps(): IconButtonViewProps {
+    private pushProps(): IconButtonProps {
         const { aheadBehind, pushing } = this.toolbarState;
         return {
             name: "git-tree-push",

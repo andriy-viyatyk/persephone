@@ -1,7 +1,7 @@
 import type { IPageHost } from "../../api/pages/IPageHost";
 import { pageHistoryControls } from "../../api/internal/PageHistoryControls";
 import { t } from "../../../shared/i18n/t";
-import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
+import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { EditorModelInstance as EditorModel } from "./EditorModel";
 import "./PageHistoryButtons.css";
@@ -73,7 +73,7 @@ export class PageHistoryButtonsView extends VanillaView<PageHistoryButtonsViewPr
         this.forwardButton.update(this.buttonProps("forward", history.canGoForward, snapshot.forward.at(-1)?.title));
     }
 
-    private buttonProps(direction: HistoryDirection, enabled: boolean, title?: string): IconButtonViewProps {
+    private buttonProps(direction: HistoryDirection, enabled: boolean, title?: string): IconButtonProps {
         const back = direction === "back";
         const label = back
             ? title ? t("shell.pageHistoryBack", { title }) : t("shell.pageHistoryBackEmpty")

@@ -2,8 +2,6 @@ import "./ThemePreview.css";
 import { VanillaView } from "../shared/vanilla-view";
 
 export interface ThemePreviewProps {
-    /** Optional debug label emitted as `data-name` on the root element. */
-    name?: string;
     size?: "sm" | "md";
     bgDefault: string;
     bgDark: string;
@@ -58,8 +56,6 @@ export class ThemePreviewView extends VanillaView<ThemePreviewProps> {
     }
 
     private applyProps(props: ThemePreviewProps): void {
-        if (props.name === undefined) delete this.root.dataset.name;
-        else this.root.dataset.name = props.name;
         this.root.dataset.size = props.size ?? "md";
         if (this.header) this.header.style.backgroundColor = props.bgDark;
         if (this.body) this.body.style.backgroundColor = props.bgDefault;

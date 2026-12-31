@@ -7,14 +7,12 @@ import { getActiveLocale } from "../../../../shared/i18n/active-locale";
 import { t, untranslated } from "../../../../shared/i18n/t";
 import { formatBytes } from "../../../core/utils/format-bytes";
 import { BoardScreenshotView } from "../BoardScreenshotView";
-import { ButtonView, type ButtonViewProps } from "../../../uikit/Button/ButtonView";
+import { ButtonView, type ButtonProps } from "../../../uikit/Button/ButtonView";
 import { ProgressBarView } from "../../../uikit/ProgressBar/ProgressBarView";
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
 import { createTextElement } from "../../../uikit/Text/text-style";
 import { VanillaView, type IOwnedView } from "../../../uikit/shared/vanilla-view";
 import type { BoardInfoEditorModel } from "../BoardInfoEditorModel";
-import "../../../uikit/Panel/Panel.css";
-import "../../../uikit/Text/Text.css";
 
 interface Props { model: BoardInfoEditorModel; matches: PublishedCatalogEntry[]; }
 type TileStatus =
@@ -132,7 +130,7 @@ export class BoardInfoInstallListView extends VanillaView<Props> {
             border: true, borderColor: "default", rounded: "sm", paddingX: "sm", paddingY: "xs" },
         createTextElement(mask, { size: "sm" }));
     }
-    private addButton(parent: HTMLElement, props: ButtonViewProps): ButtonView { return this.add(parent, new ButtonView(props)); }
+    private addButton(parent: HTMLElement, props: ButtonProps): ButtonView { return this.add(parent, new ButtonView(props)); }
     private add<T extends IOwnedView & { mount(): HTMLElement }>(parent: HTMLElement, view: T): T {
         const child = this.child(view); this.dynamicChildren.push(child); parent.append(child.root); child.mount(); return child;
     }

@@ -1,5 +1,3 @@
-import { applyRestProps, clearRestListeners, createRestPropsState } from "../../uikit/shared/dom-props";
-import type { NativeHTMLAttributes, RestPropsState } from "../../uikit/shared/dom-props";
 import * as monaco from "monaco-editor";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 
@@ -26,7 +24,7 @@ monaco.languages.setMonarchTokensProvider("json", {
     },
 });
 
-export interface ColorizedCodeProps extends NativeHTMLAttributes<HTMLElement> {
+export interface ColorizedCodeProps {
     /** Source code text to colorize. */
     code: string;
     /** Monaco language ID (e.g. "json", "javascript", "typescript"). */
@@ -36,7 +34,6 @@ export interface ColorizedCodeProps extends NativeHTMLAttributes<HTMLElement> {
 }
 
 export class ColorizedCodeView extends VanillaView<ColorizedCodeProps> {
-    private readonly restPropsState: RestPropsState = createRestPropsState();
     private requestGeneration = 0;
     private currentCode = "";
     private currentLanguage = "";
@@ -47,7 +44,6 @@ export class ColorizedCodeView extends VanillaView<ColorizedCodeProps> {
     }
 
     protected onMount(): void {
-        this.applyResidualProps(this.props);
         this.startColorization(this.props);
     }
 
@@ -63,12 +59,6 @@ export class ColorizedCodeView extends VanillaView<ColorizedCodeProps> {
 
     protected onDispose(): void {
         this.requestGeneration += 1;
-        clearRestListeners(this.root, this.restPropsState);
-    }
-
-    private applyResidualProps(props: ColorizedCodeProps): void {
-        const { code: _code, language: _language, tabSize: _tabSize, ...rest } = props;
-        applyRestProps(this.root, rest as Record<string, unknown>, this.restPropsState);
     }
 
     private startColorization(props: ColorizedCodeProps): void {

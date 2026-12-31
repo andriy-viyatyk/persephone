@@ -6,8 +6,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { GitTreeModel } from "../../components/git-tree/GitTreeModel";
 import { REF_COLOR } from "../../components/git-tree/git-ref-color";
 import { dateText } from "../../components/git-tree/git-date";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import "../../components/git-tree/GitTree.css";
 import { t } from "../../../shared/i18n/t";
 

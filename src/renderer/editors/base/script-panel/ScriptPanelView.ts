@@ -1,11 +1,10 @@
 import { t } from "../../../../shared/i18n/t";
 import { libraryService } from "../../../api/library-service";
 import { createContentsElement } from "../../../uikit/shared/create-contents-element";
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
+import { createPanelElement, createSpacerElement } from "../../../uikit/Panel/panel-style";
 import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import type { IconButtonProps } from "../../../uikit/IconButton/IconButtonView";
 import { Select, type SelectProps } from "@persephone-ui/core";
-import { SpacerView } from "../../../uikit/Spacer/SpacerView";
 import { Splitter } from "@persephone-ui/core";
 import { nameElement } from "../../../uikit/shared/name-element";
 import { VanillaView, type IOwnedView } from "../../../uikit/shared/vanilla-view";
@@ -18,7 +17,6 @@ import { getAvailableScripts, getSelectedDropdownEntry } from "../../../scriptin
 import type { ScriptDropdownEntry } from "../../../scripting/script-library-actions";
 import { runPageScript } from "../../../scripting/run-page-script";
 import * as monaco from "monaco-editor";
-import "../../../uikit/Panel/Panel.css";
 
 export interface ScriptPanelViewProps {
     model: TextFileModel;
@@ -45,7 +43,6 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
     private select: Select<ScriptDropdownEntry> | undefined;
     private saveButton: IconButtonView | undefined;
     private openTabButton: IconButtonView | undefined;
-    private spacer: SpacerView | undefined;
     private closeButton: IconButtonView | undefined;
 
     private readonly branchViews: IOwnedView[] = [];
@@ -97,7 +94,6 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
         this.select = undefined;
         this.saveButton = undefined;
         this.openTabButton = undefined;
-        this.spacer = undefined;
         this.closeButton = undefined;
         this.branchViews.length = 0;
     }
@@ -222,7 +218,6 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
         this.select.root.style.width = "200px";
         this.saveButton = this.registerBranchView(new IconButtonView(this.saveButtonProps(state)));
         this.openTabButton = this.registerBranchView(new IconButtonView(this.openTabButtonProps()));
-        this.spacer = this.registerBranchView(new SpacerView({}));
         this.closeButton = this.registerBranchView(new IconButtonView(this.closeButtonProps()));
     }
 
@@ -232,7 +227,6 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
         this.select?.mount();
         this.saveButton?.mount();
         this.openTabButton?.mount();
-        this.spacer?.mount();
         this.closeButton?.mount();
     }
 
@@ -272,7 +266,7 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
             this.select!.root,
             this.saveButton!.root,
             this.openTabButton!.root,
-            this.spacer!.root,
+            createSpacerElement(),
             this.closeButton!.root,
         );
         return children;
@@ -411,7 +405,6 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
         this.select = undefined;
         this.saveButton = undefined;
         this.openTabButton = undefined;
-        this.spacer = undefined;
         this.closeButton = undefined;
     }
 }

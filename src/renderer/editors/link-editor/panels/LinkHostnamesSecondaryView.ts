@@ -4,7 +4,6 @@ import {
     type SideBarPanelHeaderHandle,
 } from "../../base/secondary-views/SideBarPanelHeaderView";
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import "../../../uikit/Panel/Panel.css";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { LinkEditor } from "../LinkEditor";
 import { LinkFilterNavigationPanelView } from "../LinkFilterNavigationPanelView";

@@ -1,7 +1,7 @@
 import { t } from "../../../../shared/i18n/t";
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
 import { createTextElement } from "../../../uikit/Text/text-style";
-import { IconButtonView, type IconButtonViewProps } from "../../../uikit/IconButton/IconButtonView";
+import { IconButtonView, type IconButtonProps } from "../../../uikit/IconButton/IconButtonView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { app } from "../../../api/app";
 import { guard } from "../../../core/utils/guard";
@@ -73,7 +73,7 @@ export class MermaidOutputView extends VanillaView<MermaidOutputViewProps> {
         this.copyButton.update(this.copyProps());
     };
 
-    private copyProps(): IconButtonViewProps {
+    private copyProps(): IconButtonProps {
         return { name: "log-mermaid-copy", hideUntilParentHover: true, size: "small", icon: "copy", title: t("editors.copyImageToClipboard"), disabled: !this.image, onClick: this.handleCopy };
     }
 

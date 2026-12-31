@@ -4,8 +4,6 @@ import { ButtonView } from "../../uikit/Button/ButtonView";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 interface UntrustedBoardViewProps {
     path: string;

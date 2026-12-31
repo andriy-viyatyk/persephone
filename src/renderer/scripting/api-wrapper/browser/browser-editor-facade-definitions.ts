@@ -137,7 +137,7 @@ export const BROWSER_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "toolbar-devtools", purpose: "Open browser developer tools", where: "right side of the browser toolbar, after More" },
     { name: "toolbar-close", purpose: "Close the browser editor", where: "right edge of the browser toolbar" },
     { name: "toolbar-tor-info", purpose: "Open Tor information (Tor mode only)", where: "right side of the browser toolbar, after Bookmarks, when Tor mode is active" },
-    { name: "tabs-panel-host", purpose: "Browser tab strip host", where: "left side of the browser content below the toolbar" },
+    { name: "browser-tabs-root", purpose: "The strip of browser tabs", where: "left side of the browser content below the toolbar" },
     { name: "popup-blocked-bar", purpose: "Blocked-popup notification bar", where: "top of the browser content below the toolbar, when popups are blocked" },
 ];
 

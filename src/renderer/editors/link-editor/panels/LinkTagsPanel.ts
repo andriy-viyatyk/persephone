@@ -1,7 +1,6 @@
 import { CategoryList, type CategoryListProps } from "../../../uikit/kit-advanced";
 import { nameElement } from "../../../uikit/shared/name-element";
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import "../../../uikit/Panel/Panel.css";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { LinkEditor } from "../LinkEditor";
 

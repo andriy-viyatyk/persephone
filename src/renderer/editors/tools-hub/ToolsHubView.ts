@@ -15,7 +15,6 @@ import { t } from "../../../shared/i18n/t";
 import { ToolsHubStatus } from "./tools-hub-status";
 import { ToolsHubStatusFooterView } from "./ToolsHubStatusFooterView";
 import type { ToolsHubToolbarBody } from "./tools-hub-toolbar";
-import "../../uikit/Panel/Panel.css";
 import "./ToolsHubView.css";
 
 

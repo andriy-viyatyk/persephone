@@ -13,8 +13,6 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { SpinnerView } from "../../uikit/Spinner/SpinnerView";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import "./CatalogSearchView.css";
 import type { ToolsHubStatus, ToolsHubStatusScope, ToolsHubStatusEntry } from "./tools-hub-status";
 import { CatalogSearchCardView } from "./CatalogSearchCardView";

@@ -26,8 +26,6 @@ import {
     type TreeProviderViewState,
     defaultTreeProviderViewState,
 } from "./TreeProviderViewModel";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import "./TreeProviderView.css";
 
 export class TreeProviderView extends VanillaView<TreeProviderViewProps> {

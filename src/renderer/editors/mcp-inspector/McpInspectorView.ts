@@ -1,8 +1,8 @@
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createDividerElement, createPanelElement } from "../../uikit/Panel/panel-style";
+import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { t, untranslated } from "../../../shared/i18n/t";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import { DividerView } from "../../uikit/Divider/DividerView";
 import { DotView, type DotTone } from "../../uikit/Dot/DotView";
 import { InputView } from "../../uikit/Input/InputView";
 import { SegmentedControl, Select, type ListItem, type Segment, type SelectProps } from "@persephone-ui/core";
@@ -18,8 +18,6 @@ import { ServerInfoPanelView } from "./ServerInfoPanel";
 import { PromptsPanelView } from "./PromptsPanel";
 import { ResourcesPanelView } from "./ResourcesPanel";
 import { ToolsPanelView } from "./ToolsPanel";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import "./mcp-inspector.css";
 
 function transportItems(): ListItem[] {
@@ -80,8 +78,7 @@ export class McpInspectorEditorView extends VanillaView<{ model: McpInspectorEdi
         const head = createPanelElement({ name: "mcp-head", surface: true, direction: "column", shrink: false }, [this.toolbar.root]);
         this.root.append(head);
         this.toolbar.mount();
-        const savedHost = document.createElement("span");
-        savedHost.dataset.part = "saved";
+        const savedHost = createContentsElement("saved");
         this.connectionBar.append(savedHost);
         this.savedSwap = new SubtreeSwap(savedHost);
         this.own(() => this.savedSwap?.dispose());
@@ -283,10 +280,8 @@ class SavedConnectionSelectorView extends VanillaView<{ connections: SavedMcpCon
         this.select = nameElement(this.child(new Select(this.selectProps(this.props))), "select", "mcp-saved-connections");
         this.select.root.style.width = "160px";
         this.select.root.style.flex = "0 1 auto";
-        const divider = this.child(new DividerView({ orientation: "vertical" }));
-        this.root.append(this.select.root, divider.root);
+        this.root.append(this.select.root, createDividerElement("vertical"));
         this.select.mount();
-        divider.mount();
     }
 
     protected onUpdate(props: { connections: SavedMcpConnection[]; onSelect: (id: string) => void }): void {

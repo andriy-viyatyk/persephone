@@ -25,8 +25,6 @@ import { appWindow } from "../../api/window/window";
 import { BoardRoot } from "../../../shared/board/board-root";
 import { TextPageKeymap } from "../base/TextPageKeymap";
 import { reportBoardStartFailure } from "./report-board-start-failure";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 interface BoardEditorViewProps {
     model: EditorModel;

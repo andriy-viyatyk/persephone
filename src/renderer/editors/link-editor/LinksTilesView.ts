@@ -19,7 +19,6 @@ import { getPipeImageSrcSync, resolvePipeImageSrc } from "./pipe-image-src";
 import { isRemoteFileUrl } from "../../content/link-utils";
 import { resolveRoutedSrc, type ImageRoute } from "./routed-src";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Panel/Panel.css";
 
 interface TileDimensions {
     cellWidth: number;

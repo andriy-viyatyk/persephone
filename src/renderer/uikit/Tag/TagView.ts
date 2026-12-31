@@ -12,7 +12,6 @@ export interface TagProps {
     tone?: "success" | "warning" | "danger" | "info";
     /** With it the tag has a cross that calls it. */
     onRemove?: () => void;
-    disabled?: boolean;
     /** The label is cut off when there is no room. */
     truncate?: boolean;
 }
@@ -37,10 +36,9 @@ export class TagView extends VanillaView<TagProps> {
     }
 
     private applyProps(): void {
-        const { name, label, title, tone, onRemove, disabled, truncate } = this.props;
+        const { name, label, title, tone, onRemove, truncate } = this.props;
         nameElement(this, "tag", name);
         setData(this.root.dataset, "tone", tone);
-        setData(this.root.dataset, "disabled", disabled ? "" : undefined);
         this.root.title = title ?? "";
         this.text.className = truncate ? "pk-tag-text" : "";
         this.text.textContent = label;
@@ -49,7 +47,6 @@ export class TagView extends VanillaView<TagProps> {
             return;
         }
         this.removeButton ??= this.createRemoveButton();
-        this.removeButton.disabled = Boolean(disabled);
         if (!this.removeButton.parentNode) this.root.append(this.removeButton);
     }
 

@@ -3,7 +3,7 @@ import { createContentsElement } from "../../uikit/shared/create-contents-elemen
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MarkdownBodyView } from "./MarkdownBodyView";
 import { TextEditorPageView } from "../base/TextEditorPageView";
-import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
+import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 
 
@@ -74,7 +74,7 @@ class MarkdownToolbarBitsView extends VanillaView<{ model: MarkdownEditor }> {
         this.compactButton?.update(this.compactProps(state));
     }
 
-    private expandProps(state: MarkdownToolbarState): IconButtonViewProps {
+    private expandProps(state: MarkdownToolbarState): IconButtonProps {
         return {
             name: "markdown-expand-all",
             size: "small",
@@ -85,7 +85,7 @@ class MarkdownToolbarBitsView extends VanillaView<{ model: MarkdownEditor }> {
         };
     }
 
-    private collapseProps(state: MarkdownToolbarState): IconButtonViewProps {
+    private collapseProps(state: MarkdownToolbarState): IconButtonProps {
         return {
             name: "markdown-collapse-all",
             size: "small",
@@ -96,7 +96,7 @@ class MarkdownToolbarBitsView extends VanillaView<{ model: MarkdownEditor }> {
         };
     }
 
-    private compactProps(state: MarkdownToolbarState): IconButtonViewProps {
+    private compactProps(state: MarkdownToolbarState): IconButtonProps {
         return {
             name: "markdown-compact-toggle",
             size: "small",

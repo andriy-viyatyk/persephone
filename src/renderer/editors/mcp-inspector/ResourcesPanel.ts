@@ -12,8 +12,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { McpInspectorEditorModel } from "./McpInspectorEditorModel";
 import { extractTemplateParams, type McpResourceInfo, type McpResourceTemplateInfo, type McpResourcesPanelState } from "./McpResourcesModel";
 import { ResourceContentView } from "./ResourceContentView";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import "./mcp-inspector.css";
 
 export interface ResourcesPanelProps { model: McpInspectorEditorModel; }
@@ -44,7 +42,6 @@ export class ResourcesPanelView extends VanillaView<ResourcesPanelProps> {
         listHost.style.flex = "1 1 auto";
         listHost.style.overflow = "auto";
         listHost.tabIndex = 0;
-        listHost.dataset.focusSelection = "";
         this.list = new KeyedList(listHost, {
             keyOf: (entry) => entry.kind === "resource" ? `resource:${entry.resource.uri}` : entry.kind === "template" ? `template:${entry.template.uriTemplate}` : "header",
             create: (entry) => {

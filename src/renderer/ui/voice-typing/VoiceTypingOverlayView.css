@@ -22,14 +22,6 @@
 
     .voice-typing-overlay > span:nth-child(2) { color: var(--color-text-light, currentColor); }
 
-    .voice-typing-overlay > .voice-typing-draft {
-        max-width: min(360px, 40vw);
-        overflow: hidden;
-        color: var(--color-text-light, currentColor);
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
     .voice-typing-overlay > span:last-child {
         width: 48px;
         height: 4px;

@@ -3,7 +3,7 @@ import { createIconElement } from "../shared/slots";
 import { VanillaView } from "../shared/vanilla-view";
 import "./HelpIcon.css";
 
-export interface HelpIconProps { text: string; label: string; name?: string; }
+export interface HelpIconProps { text: string; label: string; }
 
 let nextDescriptionId = 0;
 
@@ -28,7 +28,5 @@ export class HelpIconView extends VanillaView<HelpIconProps> {
         this.root.setAttribute("aria-description", props.text);
         this.description.textContent = props.text;
         setTooltip(this.root, props.text);
-        if (props.name === undefined) delete this.root.dataset.name;
-        else this.root.dataset.name = props.name;
     }
 }

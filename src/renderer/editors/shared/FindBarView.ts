@@ -1,4 +1,4 @@
-import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
+import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { InputView, type InputProps } from "../../uikit/Input/InputView";
 import { nameElement } from "../../uikit/shared/name-element";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -61,7 +61,7 @@ export class FindBarView extends VanillaView<FindBarProps> {
         return { name: "find-input", size: "small", value: text, onChange: onTextChange, clearable: false, placeholder: placeholder ?? t("menus.findPlaceholder") };
     }
 
-    private buttonProps(): IconButtonViewProps[] {
+    private buttonProps(): IconButtonProps[] {
         const { onPrev, onNext, onClose, totalMatches } = this.props;
         const disabled = totalMatches === 0;
         return [

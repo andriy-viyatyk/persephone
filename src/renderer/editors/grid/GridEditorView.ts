@@ -1,8 +1,8 @@
 import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { t, untranslated } from "../../../shared/i18n/t";
 import { TextEditorPageView } from "../base/TextEditorPageView";
-import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
-import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
+import { ButtonView, type ButtonProps } from "../../uikit/Button/ButtonView";
+import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { InputView } from "../../uikit/Input/InputView";
 import type { InputProps } from "../../uikit/Input/InputView";
 import { AVGrid, type ColumnsButton } from "../../uikit/kit-grid";
@@ -75,7 +75,7 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
         }
     }
 
-    private editButtonProps(): IconButtonViewProps {
+    private editButtonProps(): IconButtonProps {
         return {
             name: "grid-edit-columns",
             size: "small",
@@ -112,7 +112,7 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
         if (this.columnsButton) this.columnsButton.element.disabled = Boolean(this.model.state.get().error);
     }
 
-    private csvButtonProps(): ButtonViewProps {
+    private csvButtonProps(): ButtonProps {
         return {
             name: "grid-csv-options",
             size: "small",

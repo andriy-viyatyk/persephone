@@ -1,107 +1,76 @@
-import { applyRestProps, clearRestListeners, createRestPropsState, setRestProp, splitProps, type CompleteKeys, NativeButtonHTMLAttributes, RestPropsState } from "../shared/dom-props";
-
-import { createIconElement, createIconPlaceholderElement, isIconName } from "../shared/slots";
-import { fillSlot } from "../shared/fill-slot";
-import { VanillaView } from "../shared/vanilla-view";
+import { NativeProps, type NativeButtonAttributes } from "../shared/dom-props";
+import { fillSlot, type SlotContent } from "../shared/fill-slot";
+import { nameElement } from "../shared/name-element";
 import { setData } from "../shared/set-data";
-import type { IconRef } from "../shared/slots";
-import type { SlotContent } from "../shared/fill-slot";
+import { iconElementOf, type IconRef } from "../shared/slots";
+import { VanillaView } from "../shared/vanilla-view";
 
-export interface ButtonOwnProps {
-    /** Optional debug label emitted as `data-name` on the root element. Use to disambiguate
-     *  multiple instances of this primitive in DOM inspector output. Never used for styling. */
+interface ButtonOwnProps {
     name?: string;
     title?: string;
-    onKeyDown?: (event: KeyboardEvent) => void;
     disabled?: boolean;
     /** Without one it is a normal button. `quiet` has no ground until the mouse is over it. */
     variant?: "primary" | "quiet" | "danger";
     size?: "small" | "large";
     icon?: IconRef;
-    block?: boolean;
-    hideUntilParentHover?: boolean;
     children?: SlotContent;
 }
 
-export interface ButtonProps extends Pick<NativeButtonHTMLAttributes<HTMLButtonElement>, "autoFocus" | "type" | "onClick" | "role" | "tabIndex" | "hidden" | `aria-${string}` | `data-${string}`> , ButtonOwnProps{
-}
+export interface ButtonProps extends NativeButtonAttributes, ButtonOwnProps {}
 
-export type ButtonViewProps = ButtonProps;
-
-const BUTTON_OWN_KEYS = ["name", "title", "onKeyDown", "disabled", "variant", "size", "icon", "block", "hideUntilParentHover", "children"] as const satisfies readonly (keyof ButtonOwnProps)[];
-const checkedOwnKeys: CompleteKeys<ButtonOwnProps, typeof BUTTON_OWN_KEYS> = BUTTON_OWN_KEYS;
+const OWN: Record<keyof ButtonOwnProps | "type", true> = {
+    name: true, title: true, disabled: true, variant: true, size: true, icon: true, children: true, type: true,
+};
 
 /** The kit's button, which is a class on a native button, as a view with an icon, a tooltip and a name. */
-export class ButtonView extends VanillaView<ButtonViewProps> {
-    private readonly restPropsState: RestPropsState = createRestPropsState();
+export class ButtonView extends VanillaView<ButtonProps> {
+    private readonly native = new NativeProps(this.root, OWN);
     /** Not a box of its own, so the gap of the button is between icon and text. */
     private readonly label = document.createElement("span");
     private labelCleanup: (() => void) | undefined;
     private icon: IconRef | undefined;
-    private iconNode: Node | undefined;
+    private iconElement: Element | undefined;
     /** While the mouse is on the button, the kit has the title. */
     private title = "";
 
-    public constructor(props: ButtonViewProps) {
+    public constructor(props: ButtonProps) {
         super(props, document.createElement("button"));
         this.root.classList.add("pk-button");
         this.label.style.display = "contents";
     }
 
     protected onMount(): void {
-        applyRestProps(this.root, splitProps(this.props, checkedOwnKeys) as Record<string, unknown>, this.restPropsState);
         this.root.append(this.label);
         this.applyProps(this.props);
-        this.listen(this.root, "keydown", this.handleKeyDown);
         this.own(() => this.labelCleanup?.());
-        this.own(() => clearRestListeners(this.root, this.restPropsState));
+        this.own(() => this.native.clear());
     }
 
-    protected onUpdate(props: ButtonViewProps): void {
+    protected onUpdate(props: ButtonProps): void {
         this.applyProps(props);
-        this.updateTargetedRestProps(props);
     }
 
-    private applyProps(props: ButtonViewProps): void {
+    private applyProps(props: ButtonProps): void {
         const button = this.root as HTMLButtonElement;
+        this.native.apply(props);
         button.type = props.type ?? "button";
         button.disabled = Boolean(props.disabled);
         if ((props.title ?? "") !== this.title) button.title = this.title = props.title ?? "";
-        const { dataset } = button;
-        dataset.type = "button";
-        setData(dataset, "name", props.name);
-        setData(dataset, "variant", props.variant);
-        setData(dataset, "size", props.size);
-        setData(dataset, "block", props.block ? "" : undefined);
-        setData(dataset, "disabled", props.disabled ? "" : undefined);
-        setData(dataset, "visibility", props.hideUntilParentHover ? "parent-hover" : undefined);
-        this.updateIcon(props.icon);
+        nameElement(this, "button", props.name);
+        setData(button.dataset, "variant", props.variant);
+        setData(button.dataset, "size", props.size);
+        setData(button.dataset, "disabled", props.disabled ? "" : undefined);
+        this.showIcon(props.icon);
         // `fillSlot` owns the transition between contents: it must not be cleared before.
         this.labelCleanup = fillSlot(this.label, props.children);
     }
 
     /** The icon is a direct child of the button, because the kit draws it by that. */
-    private updateIcon(icon: IconRef | undefined): void {
-        if (icon === this.icon && this.iconNode?.parentNode === this.root) return;
-        if (this.iconNode?.parentNode === this.root) this.root.removeChild(this.iconNode);
+    private showIcon(icon: IconRef | undefined): void {
+        if (icon === this.icon && this.iconElement?.parentNode === this.root) return;
+        if (this.iconElement?.parentNode === this.root) this.iconElement.remove();
         this.icon = icon;
-        this.iconNode = typeof icon === "string"
-            ? (isIconName(icon) ? createIconElement(icon) : createIconPlaceholderElement())
-            : icon;
-        if (this.iconNode) this.root.insertBefore(this.iconNode, this.label);
+        this.iconElement = iconElementOf(icon);
+        if (this.iconElement) this.label.before(this.iconElement);
     }
-
-    private updateTargetedRestProps(props: ButtonViewProps): void {
-        const rest = props as Record<string, unknown>;
-        setRestProp(this.root, "onClick", rest.onClick, this.restPropsState);
-        setRestProp(this.root, "role", rest.role, this.restPropsState);
-        setRestProp(this.root, "aria-checked", rest["aria-checked"], this.restPropsState);
-        // Without it the popover or menu that has this button as its `button` says it.
-        if ("aria-expanded" in rest) setRestProp(this.root, "aria-expanded", rest["aria-expanded"], this.restPropsState);
-        setRestProp(this.root, "tabIndex", rest.tabIndex, this.restPropsState);
-    }
-
-    private readonly handleKeyDown = (event: KeyboardEvent): void => {
-        this.props.onKeyDown?.(event);
-    };
 }

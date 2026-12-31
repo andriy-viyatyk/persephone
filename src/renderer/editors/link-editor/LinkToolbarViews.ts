@@ -1,7 +1,7 @@
 import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { Breadcrumb, type BreadcrumbProps } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
-import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
+import { ButtonView, type ButtonProps } from "../../uikit/Button/ButtonView";
 import { InputView } from "../../uikit/Input/InputView";
 import type { InputProps } from "../../uikit/Input/InputView";
 import type { MenuItem } from "../../core/events/context-menu";
@@ -200,7 +200,7 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
         this.menu.refresh();
     }
 
-    private addButtonProps(): ButtonViewProps {
+    private addButtonProps(): ButtonProps {
         return {
             name: "link-editor-add",
             size: "small",
@@ -211,7 +211,7 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
         };
     }
 
-    private viewModeButtonProps(viewMode: LinkViewMode): ButtonViewProps {
+    private viewModeButtonProps(viewMode: LinkViewMode): ButtonProps {
         return {
             name: "link-editor-view-mode",
             size: "small",

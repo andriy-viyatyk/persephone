@@ -13,8 +13,6 @@ import { app } from "../../api/app";
 import { errMessage } from "../../../shared/utils";
 import type { PlayerState, VideoFormat } from "./video-types";
 import { VPlayerView, type VPlayerProps } from "./VPlayer";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import "./video-editor.css";
 
 interface VideoSurfaceState {

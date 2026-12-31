@@ -8,8 +8,8 @@ import {
 import type { BoardChromeOwner, BoardToolbarCatalog } from "./model/BoardFrameChrome";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
-import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
-import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
+import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
+import { ButtonView, type ButtonProps } from "../../uikit/Button/ButtonView";
 import { InputView } from "../../uikit/Input/InputView";
 import { SwitchView, type SwitchProps } from "../../uikit/Switch/SwitchView";
 import { Breadcrumb, CLEAR_EVENT, SegmentedControl, Select, type BreadcrumbProps, type ListItem, type Segment, type SegmentedControlProps, type SelectProps } from "@persephone-ui/core";
@@ -320,7 +320,7 @@ class ToolbarControlRecord {
         }
     }
 
-    private buttonProps(): IconButtonViewProps {
+    private buttonProps(): IconButtonProps {
         const descriptor = this.descriptor;
         return {
             name: this.dataName(), icon: this.iconRef, title: titleOf(descriptor), disabled: descriptor.disabled,
@@ -329,7 +329,7 @@ class ToolbarControlRecord {
         };
     }
 
-    private textButtonProps(): ButtonViewProps {
+    private textButtonProps(): ButtonProps {
         const descriptor = this.descriptor;
         const hasIcon = "icon" in descriptor && descriptor.icon !== undefined;
         return {

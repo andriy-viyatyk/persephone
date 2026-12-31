@@ -18,8 +18,6 @@
     .panel-root[data-border] { border: 1px solid var(--color-border-light); }
     .panel-root[data-border-top] { border-top: 1px solid var(--color-border-light); }
     .panel-root[data-border-bottom] { border-bottom: 1px solid var(--color-border-light); }
-    .panel-root[data-border-left] { border-left: 1px solid var(--color-border-light); }
-    .panel-root[data-border-right] { border-right: 1px solid var(--color-border-light); }
 
     .panel-root[data-border-color="default"] { border-color: var(--color-border-default); }
     .panel-root[data-border-color="default"][data-border-top] {
@@ -27,12 +25,6 @@
     }
     .panel-root[data-border-color="default"][data-border-bottom] {
         border-bottom-color: var(--color-border-default);
-    }
-    .panel-root[data-border-color="default"][data-border-left] {
-        border-left-color: var(--color-border-default);
-    }
-    .panel-root[data-border-color="default"][data-border-right] {
-        border-right-color: var(--color-border-default);
     }
 
     .panel-root[data-border-color="active"] { border-color: var(--color-border-active); }
@@ -42,14 +34,6 @@
     .panel-root[data-border-color="active"][data-border-bottom] {
         border-bottom-color: var(--color-border-active);
     }
-    .panel-root[data-border-color="active"][data-border-left] {
-        border-left-color: var(--color-border-active);
-    }
-    .panel-root[data-border-color="active"][data-border-right] {
-        border-right-color: var(--color-border-active);
-    }
-
-    .panel-root[data-shadow] { box-shadow: 0 2px 8px var(--color-shadow-default); }
 
     /* Accent stripe (3 px left border). Keep this order relative to border-color overrides. */
     .panel-root[data-accent="info"] { border-left: 3px solid var(--color-misc-blue); }
@@ -57,10 +41,6 @@
     .panel-root[data-accent="error"] { border-left: 3px solid var(--color-misc-red); }
     .panel-root[data-accent="success"] { border-left: 3px solid var(--color-misc-green); }
 
-    .panel-root[data-disabled] {
-        opacity: 0.6;
-        pointer-events: none;
-    }
     /* A Panel is a layout box, never a control, so it must not paint a focus ring.
      *
      * Several views make their root panel focusable to receive keyboard routing or scroll keys --
@@ -72,20 +52,16 @@
      * it looked intermittent.
      *
      * Scoped to the layout primitive rather than reset globally: real controls (Button, Input,
-     * Checkbox, ...) keep their own focus affordances, and the app's own keyboard-focus styling
-     * (`[data-focus-selection]:focus-within`, `selectionStyle: "focus"`) is untouched, so nothing
-     * that a keyboard user relies on is being removed here.
+     * Checkbox, ...) keep their own focus affordances, so nothing that a keyboard user relies on
+     * is being removed here.
      */
     .panel-root:focus,
     .panel-root:focus-visible {
         outline: none;
     }
 
-    .panel-root[data-dimmed] { opacity: 0.5; }
     .panel-root[data-clickable] { cursor: pointer; }
     .panel-root[data-clickable]:hover { background-color: var(--color-bg-light); }
-    .panel-root[data-hide-when-empty]:empty,
-    .panel-root[data-hide-when-empty]:has(> [data-part="children-slot"]:empty):not(:has(> :not([data-part="children-slot"]))) { display: none; }
 
     /* Descendants tagged with data-visibility="parent-hover" are hidden until the panel is
        hovered or contains keyboard focus. This also intentionally reaches into child widgets. */
@@ -105,4 +81,21 @@
    has lower precedence), so vanilla views toggling .hidden need this counter-rule. */
 @layer uikit {
     .panel-root[hidden] { display: none; }
+}
+
+@layer uikit {
+    [data-type="spacer"] { flex: 1 1 auto; }
+
+    [data-type="divider"] {
+        flex-shrink: 0;
+        width: 100%;
+        height: 1px;
+        background-color: var(--color-border-default);
+    }
+
+    [data-type="divider"][data-orientation="vertical"] {
+        align-self: stretch;
+        width: 1px;
+        height: auto;
+    }
 }

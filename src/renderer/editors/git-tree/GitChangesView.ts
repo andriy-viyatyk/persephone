@@ -4,9 +4,8 @@ import type { FileGridProps, FileGridItem } from "../../components/file-grid/Fil
 import { gitStatusMarkup } from "../../components/git-tree/git-status-meta";
 import { changePaths, resetDeletes } from "../../components/git-tree/git-change-paths";
 import type { GitChangesState } from "../../components/git-tree/GitChangesModel";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createPanelElement, createSpacerElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
-import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { Splitter } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
 import { ButtonView } from "../../uikit/Button/ButtonView";
@@ -21,9 +20,6 @@ import type { GitFileChange } from "../../../ipc/git-ipc";
 import { createGitReadErrorLine } from "../../components/git-tree/git-read-error-line";
 import { t } from "../../../shared/i18n/t";
 import { GitTreeEditorModel } from "./GitTreeEditorModel";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
-import "../../uikit/Spacer/Spacer.css";
 
 export interface GitChangesViewProps {
     model: GitTreeEditorModel;
@@ -99,12 +95,11 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
         });
 
         this.commitButton = this.child(new ButtonView(this.commitButtonProps(state.staged.length)));
-        const toolbarSpacer = this.child(new SpacerView({}));
         this.stageButton = this.child(new IconButtonView(this.stageButtonProps()));
         this.unstageButton = this.child(new IconButtonView(this.unstageButtonProps()));
         stagedToolbar.append(
             this.commitButton.root,
-            toolbarSpacer.root,
+            createSpacerElement(),
             this.stageButton.root,
             this.unstageButton.root,
         );
@@ -119,7 +114,6 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
         this.layoutHost.append(this.errorLine.element, unstagedPanel, splitter.root, this.stagedPanel);
 
         this.commitButton.mount();
-        toolbarSpacer.mount();
         this.stageButton.mount();
         this.unstageButton.mount();
         this.unstagedGrid.mount();

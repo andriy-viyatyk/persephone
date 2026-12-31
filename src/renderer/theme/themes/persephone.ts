@@ -43,9 +43,6 @@ export const persephone: ThemeDefinition = {
         "--color-icon-default": "#dfe6e9",
         "--color-icon-dark": "#dfe6e9",
         "--color-icon-light": "#9fb0bf",
-        "--color-icon-disabled": "#4a5f73",
-        "--color-icon-selection": "#ffffff",
-        "--color-icon-active": "#27ae60",
         "--color-icon-window-close": "#ffffff",
 
         // border
@@ -55,17 +52,6 @@ export const persephone: ThemeDefinition = {
 
         // shadow
         "--color-shadow-default": "rgba(0, 0, 0, 0.45)",
-
-        // grid
-        "--color-grid-header-bg": "#151f29",
-        "--color-grid-header-color": "#dfe6e9",
-        "--color-grid-data-bg": "#1b2935",
-        "--color-grid-border": "#22313f",
-        "--color-grid-data-color": "#dfe6e9",
-        "--color-grid-sel-selected": "rgba(46, 204, 113, 0.15)",
-        "--color-grid-sel-hovered": "rgba(46, 204, 113, 0.1)",
-        "--color-grid-sel-border": "#2ecc71",
-        "--color-grid-sel-border-light": "#2c3e50",
 
         // misc
         // misc.blue is the app-wide accent (link buttons, breadcrumbs, progress bars, the theme
@@ -79,39 +65,19 @@ export const persephone: ThemeDefinition = {
         "--color-misc-red": "#f1735f",
         "--color-misc-yellow": "#f1c40f",
         "--color-misc-orange": "#e67e22",
-        "--color-misc-vlc": "#ff8800",
 
         // error
-        "--color-error-bg": "#151f29",
         "--color-error-text": "#f1735f",
-        "--color-error-border": "#151f29",
-        "--color-error-text-hover": "#f1735f",
 
         // success
-        "--color-success-bg": "#151f29",
         "--color-success-text": "#82e0aa",
-        "--color-success-border": "#151f29",
-        "--color-success-text-hover": "#82e0aa",
 
         // primary
-        "--color-primary-bg": "#151f29",
         "--color-primary-text": "#2ecc71",
-        "--color-primary-border": "#151f29",
-        "--color-primary-text-hover": "#58d68d",
 
         // warning
-        "--color-warning-bg": "#151f29",
         "--color-warning-text": "#f1c40f",
-        "--color-warning-border": "#151f29",
         "--color-warning-text-hover": "#f1c40f",
-
-        // highlight
-        "--color-highlight-active-match": "rgba(241, 196, 15, 0.35)",
-
-        // minimap slider
-        "--color-minimap-bg": "rgba(159, 176, 191, 0.15)",
-        "--color-minimap-hover-bg": "rgba(159, 176, 191, 0.25)",
-        "--color-minimap-active-bg": "rgba(46, 204, 113, 0.25)",
 
         // graph
         "--color-graph-bg": "#1b2935",

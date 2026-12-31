@@ -13,8 +13,6 @@ import { VanillaView, type IMountableView } from "../../uikit/shared/vanilla-vie
 import { MonacoEditorHostView } from "../shared/MonacoEditorHostView";
 import type { McpToolInfo } from "./McpToolsModel";
 import { enumText, readArgumentType, type ArgumentKind, type ArgumentType } from "./argument-schema";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import "./mcp-inspector.css";
 
 const CODE_FIELD_PATTERNS = /^(script|code|content|body|query|json|yaml|xml|source|template|expression|command)$/i;

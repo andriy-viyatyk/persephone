@@ -15,7 +15,6 @@ import { isScriptLanguage } from "../../scripting/transpile";
 import type { PageModel } from "../../api/pages/PageModel";
 import type { TextFileModel } from "../content-host/TextFileModel";
 import { ScriptPanelView } from "./script-panel/ScriptPanelView";
-import "../../uikit/Panel/Panel.css";
 import { TEXT_SELECTION_TRAIT } from "./editor-traits";
 import { TextPageKeymap } from "./TextPageKeymap";
 import { runPageScript } from "../../scripting/run-page-script";

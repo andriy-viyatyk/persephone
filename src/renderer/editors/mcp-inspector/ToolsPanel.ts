@@ -14,8 +14,6 @@ import { ToolArgFormView } from "./ToolArgForm";
 import { ToolResultView } from "./ToolResultView";
 import type { McpInspectorEditorModel } from "./McpInspectorEditorModel";
 import type { McpToolInfo, McpToolsPanelState } from "./McpToolsModel";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import "./mcp-inspector.css";
 
 const LIST_WIDTH = 200;

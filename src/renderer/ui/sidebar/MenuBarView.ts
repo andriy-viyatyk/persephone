@@ -15,18 +15,15 @@ import { settings } from "../../api/settings/settings";
 import type { MenuItem } from "../../core/events/context-menu";
 import { FileTreeProvider } from "../../content/tree-providers/FileTreeProvider";
 import type { TreeProviderViewSavedState } from "../../components/tree-provider/TreeProviderViewModel";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createPanelElement, createSpacerElement } from "../../uikit/Panel/panel-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { addListMenu, indexAfterDrop } from "../../uikit/shared/list-rows";
 import { nameElement } from "../../uikit/shared/name-element";
 import { createIconElement, iconElementOf } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { addLayer, focusToGiveBack, List, removeLayer, restoreFocus, Splitter, type Drop, type Layer, type ListItem } from "@persephone-ui/core";
 import { createFolderRightView, getFolderUiEntry, type MenuBarFolderUiContext, type MenuBarRightViewHandle } from "./menu-bar-folder-ui";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Spacer/Spacer.css";
 import "./MenuBar.css";
 
 export interface MenuBarProps {
@@ -82,7 +79,6 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         title: t("shell.newWindowCtrlShiftN", { shortcut: formatShortcut(keymap.newWindow) }),
         onClick: () => { void this.newWindow(); },
     });
-    private readonly spacer = new SpacerView({});
     private readonly aboutButton = new IconButtonView({
         name: "menubar-about",
         icon: "info",
@@ -139,7 +135,7 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         this.toolbar.append(
             this.openFileButton.root,
             this.newWindowButton.root,
-            this.spacer.root,
+            createSpacerElement(),
             this.aboutButton.root,
             this.settingsButton.root,
         );
@@ -148,7 +144,6 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
 
         this.child(this.openFileButton).mount();
         this.child(this.newWindowButton).mount();
-        this.child(this.spacer).mount();
         this.child(this.aboutButton).mount();
         this.child(this.settingsButton).mount();
         this.child(this.addFolderButton).mount();

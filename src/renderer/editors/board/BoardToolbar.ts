@@ -24,8 +24,6 @@ import { getBoardWorkingFolder } from "./model/BoardWorkingFolder";
 import { resolveBoardExplorerRoot } from "../../../shared/board/board-explorer-root";
 import { BoardToolbarControls } from "./BoardToolbarControls";
 import type { ToolbarAction } from "./chrome/board-chrome-protocol";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import { nameElement } from "../../uikit/shared/name-element";
 import "../base/EditorToolbar.css";
 import "./BoardToolbar.css";

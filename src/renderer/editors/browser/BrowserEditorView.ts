@@ -24,8 +24,6 @@ import { BrowserToolbarView } from "./views/BrowserToolbarView";
 import { BrowserTabPageView } from "./views/BrowserWebviewItemView";
 import { PopupBlockedView, PermissionPromptBarView, SiteExtensionTrustPromptBarView } from "./views/BrowserPromptBars";
 import "./BrowserView.css";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 interface ProfileNetworkErrorProps { model: BrowserEditor; error: string; reason?: "missing-profile" | "unread-settings"; }
 

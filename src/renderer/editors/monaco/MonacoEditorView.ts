@@ -3,7 +3,7 @@ import { t } from "../../../shared/i18n/t";
 import { MonacoEditor } from "./MonacoEditor";
 import { MonacoBodyView } from "./MonacoBodyView";
 import { TextEditorPageView } from "../base/TextEditorPageView";
-import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
+import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { TranscriptController } from "./contributions/transcript/TranscriptController";
 import type { TranscriptState } from "./contributions/transcript/TranscriptController";
@@ -91,7 +91,7 @@ class MonacoToolbarBitsView extends VanillaView<MonacoToolbarBitsProps> {
         this.diagnosticsButton?.update(this.diagnosticsButtonProps(diagnostics));
     }
 
-    private diagnosticsButtonProps(diagnostics = this.model.diagnostics): IconButtonViewProps {
+    private diagnosticsButtonProps(diagnostics = this.model.diagnostics): IconButtonProps {
         return {
             name: "text-ts-diagnostics-toggle",
             size: "small",
@@ -104,7 +104,7 @@ class MonacoToolbarBitsView extends VanillaView<MonacoToolbarBitsProps> {
         };
     }
 
-    private buttonProps(wordWrap = this.model.wordWrap): IconButtonViewProps {
+    private buttonProps(wordWrap = this.model.wordWrap): IconButtonProps {
         return {
             name: "text-word-wrap-toggle",
             size: "small",

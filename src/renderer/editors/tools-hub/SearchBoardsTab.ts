@@ -15,8 +15,6 @@ import type { BoardUsageGroup } from "../../../shared/board/board-manifest-queri
 import { formatBytes } from "../../core/utils/format-bytes";
 import { cardDetail } from "./card-detail";
 import { publishedBoardIdentity } from "../../../shared/board/published-catalog-projection";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 
 interface BoardCardProps {
     entry: PublishedBoardEntry;

@@ -1,10 +1,7 @@
 import type { EnglishCatalogEntry } from "./common";
 
 export const uikitCatalog = {
-    collapse: { message: "Collapse", note: "Shared control that collapses the associated panel, group, or content region." },
-    expand: { message: "Expand", note: "Shared control that expands the associated panel, group, or content region." },
     waitingNotifications: { message: "Waiting notifications: {count}", note: "Small line under the toast stack: how many older notifications are not drawn." },
-    noRows: { message: "no rows" },
     progress: { message: "Progress" },
     removeTag: { message: "Remove tag" },
     moreActions: { message: "More actions" },

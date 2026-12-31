@@ -17,6 +17,7 @@ import { monacoLanguages } from "../../core/utils/monaco-languages";
 import { TraitTypeId, getTraitDragData, hasTraitDragData, setTraitDragData } from "../../core/traits";
 import { createEditorIconElement, createFileTypeIconElement, subscribeFileIconElements } from "../../components/icons/icon-elements";
 import { createIconElement } from "../../uikit/shared/slots";
+import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { fillSlot } from "../../uikit/shared/fill-slot";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
@@ -116,8 +117,9 @@ export class PageTabView extends VanillaView<PageTabProps> {
     private readonly pinnedTooltipTrigger = document.createElement("span");
     private readonly languageButton: IconButtonView;
     private readonly closeButton: IconButtonView;
-    private languageIconHost: HTMLElement | undefined;
-    private closeIconHost: HTMLElement | undefined;
+    /** The icons of both buttons change with the page, so the tab fills them itself. */
+    private readonly languageIconHost = createContentsElement("icon");
+    private readonly closeIconHost = createContentsElement("icon");
     private soundButton: IconButtonView | undefined;
     private readonly sessionsButton: PageTabSessionsButton;
     private readonly languageMenu = this.child(new MenuView({ name: "tab-language-menu", items: () => this.getLanguageMenuItems() }));
@@ -153,14 +155,14 @@ export class PageTabView extends VanillaView<PageTabProps> {
             name: "tab-language",
             size: "small",
             title: "",
-            icon: "close",
+            icon: this.languageIconHost,
             onClick: (event) => this.onLanguageClick(event),
         });
         this.closeButton = new IconButtonView({
             name: "tab-close",
             size: "small",
             title: t("shell.closePage"),
-            icon: "close",
+            icon: this.closeIconHost,
             ...{"data-part": "close-button"},
             onClick: () => this.closeClick(),
         });
@@ -183,8 +185,6 @@ export class PageTabView extends VanillaView<PageTabProps> {
         this.child(this.languageButton).mount();
         this.child(this.closeButton).mount();
         this.child(this.sessionsButton).mount();
-        this.languageIconHost = this.languageButton.root.querySelector<HTMLElement>('[data-part="icon"]') ?? undefined;
-        this.closeIconHost = this.closeButton.root.querySelector<HTMLElement>('[data-part="icon"]') ?? undefined;
 
         this.listen(this.root, "click", (event) => this.handleClick(event));
         this.listen(this.root, "contextmenu", (event) => this.handleContextMenu(event));
@@ -283,7 +283,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
         this.workingUnsubscribe();
         this.workingEditor = editor;
         setPresence(this.emptyLanguage, "data-working", false);
-        if (this.languageIconHost) setPresence(this.languageIconHost, "data-working", false);
+        setPresence(this.languageIconHost, "data-working", false);
         if (!editor) return;
         this.applyWorkingIndicator(editor.workingState.get());
         this.workingUnsubscribe = editor.workingState.subscribe(
@@ -293,7 +293,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
 
     private applyWorkingIndicator(working: boolean): void {
         setPresence(this.emptyLanguage, "data-working", false);
-        if (this.languageIconHost) setPresence(this.languageIconHost, "data-working", false);
+        setPresence(this.languageIconHost, "data-working", false);
         if (!working) return;
         const host = this.currentEditor?.noLanguage ? this.emptyLanguage : this.languageIconHost;
         if (host) setPresence(host, "data-working", true);
@@ -359,7 +359,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
             name: "tab-close",
             size: "small",
             title: this.isGrouped ? t("shell.ungroup") : t("shell.closePage"),
-            icon: "close",
+            icon: this.closeIconHost,
             ...{"data-part": "close-button"},
             onClick: () => this.closeClick(),
         });
@@ -397,7 +397,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
                 name: "tab-language",
                 size: "small",
                 title: this.projection.language,
-                icon: "close",
+                icon: this.languageIconHost,
                 onClick: (event) => this.onLanguageClick(event),
             });
         }
@@ -474,11 +474,11 @@ export class PageTabView extends VanillaView<PageTabProps> {
                     getIconElement: editor.getIconElement,
                 })?.element ?? null,
             );
-            this.languageIconCleanup = fillSlot(this.languageIconHost ?? this.emptyIconHost, null);
+            this.languageIconCleanup = fillSlot(this.languageIconHost, null);
         } else {
             this.emptyIconCleanup = fillSlot(this.emptyIconHost, null);
             this.languageIconCleanup = fillSlot(
-                this.languageIconHost ?? this.emptyIconHost,
+                this.languageIconHost,
                 createEditorIconElement({
                     language: this.projection.language,
                     title: this.projection.title,
@@ -489,7 +489,6 @@ export class PageTabView extends VanillaView<PageTabProps> {
     }
 
     private updateCloseIcon(): void {
-        if (!this.closeIconHost) return;
         // Keep both SVGs as fragment siblings: the tab CSS and data-name contract target these
         // exact data-part values, so the attributes must live on the DOM elements themselves.
         const icon = document.createDocumentFragment();
@@ -522,7 +521,6 @@ export class PageTabView extends VanillaView<PageTabProps> {
     }
 
     private updateLanguageMenu(): void {
-        if (!this.languageIconHost) return;
         this.languageMenu.refresh();
     }
 

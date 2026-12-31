@@ -3,7 +3,7 @@ import { t } from "../../../shared/i18n/t";
 import { LogViewEditor } from "./LogViewEditor";
 import { LogBodyView } from "./LogBodyView";
 import { TextEditorPageView } from "../base/TextEditorPageView";
-import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
+import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
@@ -105,7 +105,7 @@ class LogToolbarBitsView extends VanillaView<{ model: LogViewEditor }> {
         this.timestampButton?.update(this.timestampButtonProps(showTimestamps));
     }
 
-    private clearButtonProps(): IconButtonViewProps {
+    private clearButtonProps(): IconButtonProps {
         return {
             name: "log-clear",
             size: "small",
@@ -118,7 +118,7 @@ class LogToolbarBitsView extends VanillaView<{ model: LogViewEditor }> {
         };
     }
 
-    private timestampButtonProps(showTimestamps = this.model.state.get().showTimestamps): IconButtonViewProps {
+    private timestampButtonProps(showTimestamps = this.model.state.get().showTimestamps): IconButtonProps {
         return {
             name: "log-toggle-timestamps",
             size: "small",

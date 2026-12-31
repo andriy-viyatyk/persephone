@@ -105,10 +105,6 @@ export function getNextThemeId(direction: 1 | -1): string {
     return themes[nextIndex].id;
 }
 
-export function cycleTheme(direction: 1 | -1): void {
-    applyTheme(getNextThemeId(direction));
-}
-
 export function installThemeAtStartup(customThemes: ThemeDefinition[]): void {
     installAppTokenVars();
     installPVarBridge();

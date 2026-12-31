@@ -1,4 +1,4 @@
-@layer editors {
+@layer editor {
     [data-name="board-toolbar-breadcrumbs"] {
         flex: 1 1 0;
         min-width: 0;
@@ -8,7 +8,7 @@
     /* Content-sized, not stretched: a clip-start breadcrumb is row-reverse, so a stretched
        one would pin a short path to the right edge. A path that fits sits at the left; a
        longer one shrinks to the available width and clips its start. */
-    [data-name="board-toolbar-breadcrumbs"] > .breadcrumb-root {
+    [data-name="board-toolbar-breadcrumbs"] > [data-type="breadcrumb"] {
         flex: 0 1 auto;
         min-width: 0;
     }

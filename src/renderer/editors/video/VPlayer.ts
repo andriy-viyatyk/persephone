@@ -7,7 +7,6 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import type { PlayerState, VideoFormat } from "./video-types";
 import { createNodeFetchLoaderClass } from "./NodeFetchHlsLoader";
-import "../../uikit/Panel/Panel.css";
 import "./video-editor.css";
 
 export interface VPlayerProps {

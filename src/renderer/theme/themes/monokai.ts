@@ -42,9 +42,6 @@ export const monokai: ThemeDefinition = {
         "--color-icon-default": "#f8f8f2",
         "--color-icon-dark": "#f8f8f2",
         "--color-icon-light": "#75715e",
-        "--color-icon-disabled": "#525046",
-        "--color-icon-selection": "#f8f8f2",
-        "--color-icon-active": "#529ebc",
         "--color-icon-window-close": "#ffffff",
 
         // border
@@ -55,17 +52,6 @@ export const monokai: ThemeDefinition = {
         // shadow
         "--color-shadow-default": "rgba(0, 0, 0, 0.4)",
 
-        // grid
-        "--color-grid-header-bg": "#1e1f1c",
-        "--color-grid-header-color": "#f8f8f2",
-        "--color-grid-data-bg": "#272822",
-        "--color-grid-border": "#3e3d32",
-        "--color-grid-data-color": "#f8f8f2",
-        "--color-grid-sel-selected": "rgba(73, 72, 62, 0.5)",
-        "--color-grid-sel-hovered": "rgba(73, 72, 62, 0.5)",
-        "--color-grid-sel-border": "#66d9ef",
-        "--color-grid-sel-border-light": "#49483e",
-
         // misc
         "--color-misc-blue": "#66d9ef",
         "--color-misc-link": "#afe9f1",
@@ -73,39 +59,19 @@ export const monokai: ThemeDefinition = {
         "--color-misc-red": "#f92672",
         "--color-misc-yellow": "#e6db74",
         "--color-misc-orange": "#fd971f",
-        "--color-misc-vlc": "#ff8800",
 
         // error
-        "--color-error-bg": "#272822",
         "--color-error-text": "#f92672",
-        "--color-error-border": "#272822",
-        "--color-error-text-hover": "#f92672",
 
         // success
-        "--color-success-bg": "#272822",
         "--color-success-text": "#a6e22e",
-        "--color-success-border": "#272822",
-        "--color-success-text-hover": "#a6e22e",
 
         // primary
-        "--color-primary-bg": "#272822",
         "--color-primary-text": "#66d9ef",
-        "--color-primary-border": "#272822",
-        "--color-primary-text-hover": "#66d9ef",
 
         // warning
-        "--color-warning-bg": "#272822",
         "--color-warning-text": "#fd971f",
-        "--color-warning-border": "#272822",
         "--color-warning-text-hover": "#fd971f",
-
-        // highlight
-        "--color-highlight-active-match": "rgba(230, 219, 116, 0.35)",
-
-        // minimap slider
-        "--color-minimap-bg": "rgba(121, 121, 121, 0.2)",
-        "--color-minimap-hover-bg": "rgba(121, 121, 121, 0.35)",
-        "--color-minimap-active-bg": "rgba(150, 150, 150, 0.2)",
 
         // graph
         "--color-graph-bg": "#272822",

@@ -11,8 +11,6 @@ import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { McpInspectorEditorModel } from "./McpInspectorEditorModel";
 import type { McpPromptInfo, McpPromptMessage, McpPromptMessageContent, McpPromptsPanelState } from "./McpPromptsModel";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import "./mcp-inspector.css";
 
 export interface PromptsPanelProps {

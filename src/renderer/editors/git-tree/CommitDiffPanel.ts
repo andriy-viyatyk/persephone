@@ -22,8 +22,6 @@ import { gitStatusMeta } from "../../components/git-tree/git-status-meta";
 import { Splitter } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
 import { MonacoDiffEditorHostView } from "../shared/MonacoDiffEditorHostView";
-import "../../uikit/Panel/Panel.css";
-import "../../uikit/Text/Text.css";
 import "../../components/git-tree/GitTree.css";
 import { createGitReadErrorLine } from "../../components/git-tree/git-read-error-line";
 import { t } from "../../../shared/i18n/t";

@@ -4,8 +4,7 @@ import type { BrowserSessionProfile, BrowserSessionState } from "../../../shared
 import { browserSessions } from "../../api/browser-sessions";
 import { browserSessionsStore } from "../../api/browser-sessions/session-store";
 import { guard } from "../../core/utils/guard";
-import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
-import { TruncatedTextView } from "../../uikit/TruncatedText/TruncatedTextView";
+import { ButtonView, type ButtonProps } from "../../uikit/Button/ButtonView";
 import { setTooltip } from "@persephone-ui/core";
 import { KeyedList } from "../../uikit/shared/keyed-list";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -39,13 +38,12 @@ class BrowserSessionRowView extends VanillaView<SessionRowProps> {
     private readonly profile = document.createElement("span");
     private readonly attention = document.createElement("div");
     private readonly toggleHost = document.createElement("span");
-    private readonly urlText: TruncatedTextView;
+    private readonly urlText = document.createElement("span");
     private readonly toggleButton: ButtonView;
     private readonly closeButton: ButtonView;
 
     public constructor(props: SessionRowProps) {
         super(props, document.createElement("div"));
-        this.urlText = new TruncatedTextView({ name: "tab-session-url", children: "" });
         this.toggleButton = new ButtonView(this.toggleProps(props.session));
         this.closeButton = new ButtonView({
             name: "tab-session-close",
@@ -67,12 +65,13 @@ class BrowserSessionRowView extends VanillaView<SessionRowProps> {
         const actions = document.createElement("div");
         actions.dataset.part = "actions";
         this.toggleHost.dataset.part = "toggle-host";
-        this.child(this.urlText).mount();
+        this.urlText.dataset.name = "tab-session-url";
+        setTooltip(this.urlText, () => this.urlText.scrollWidth > this.urlText.offsetWidth ? this.props.session.url : undefined);
         this.child(this.toggleButton).mount();
         this.child(this.closeButton).mount();
         this.toggleHost.append(this.toggleButton.root);
         actions.append(this.toggleHost, this.closeButton.root);
-        this.root.append(heading, this.urlText.root, this.attention, actions);
+        this.root.append(heading, this.urlText, this.attention, actions);
         this.render(this.props.session);
     }
 
@@ -88,7 +87,7 @@ class BrowserSessionRowView extends VanillaView<SessionRowProps> {
         this.site.textContent = sessionSite(session);
         this.profile.textContent = profileText(session.profile);
         this.state.textContent = session.visible ? t("shell.sessionVisible") : t("shell.sessionHidden");
-        this.urlText.update({ name: "tab-session-url", children: session.url });
+        this.urlText.textContent = session.url;
         const attention = attentionText(session);
         this.attention.textContent = attention;
         this.attention.hidden = attention === "";
@@ -97,7 +96,7 @@ class BrowserSessionRowView extends VanillaView<SessionRowProps> {
         setTooltip(this.toggleHost, hideBlocked(session) ? t("shell.sessionHideBlocked") : undefined);
     }
 
-    private toggleProps(session: BrowserSessionState): ButtonViewProps {
+    private toggleProps(session: BrowserSessionState): ButtonProps {
         return {
             name: "tab-session-toggle",
             size: "small",

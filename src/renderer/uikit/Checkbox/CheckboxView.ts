@@ -28,11 +28,6 @@ export class CheckboxView extends VanillaView<CheckboxProps> {
         this.input.className = "pk-checkbox";
     }
 
-    /** The element that takes the focus. */
-    public get inputElement(): HTMLInputElement {
-        return this.input;
-    }
-
     protected onMount(): void {
         this.root.append(this.input, this.text);
         this.applyProps();
