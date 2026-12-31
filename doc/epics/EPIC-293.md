@@ -33,7 +33,7 @@ nothing of the old components is left. Boards get the kit after this epic, not i
 | [US-2686](../tasks/US-2686-ui-kit-grid/README.md) | Data grid | Implemented |
 | [US-2687](../tasks/US-2687-ui-kit-markdown/README.md) | Markdown viewer, search, minimap, image viewport | Implemented |
 | [US-2688](../tasks/US-2688-ui-kit-clean-up/README.md) | Clean-up: components, options, colours and texts without use; `uikit/` divided into `view/` and `controls/` | Implemented |
-| — | Completion of the whole epic: code review, developer documents, user guides, translations, UI tests | |
+| — | Completion of the whole epic: code review ([done 2026-12-31](../reviews/ui-kit-review-2026-12-31.md), its fixes are [EPIC-294](EPIC-294.md)), then developer documents, user guides, translations, UI tests, production build | |
 
 A task gets its number and its document when its turn comes, because each one changes what the next one finds.
 

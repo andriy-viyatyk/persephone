@@ -22,6 +22,15 @@ Overview of all active and planned epics and tasks.
 
 ## Planned
 
+- **EPIC-294** — [Fixes after the review of the move to persephone-ui-kit](epics/EPIC-294.md), from the [review of 2026-12-31](reviews/ui-kit-review-2026-12-31.md); before the rest of EPIC-293
+  - [ ] [US-2689: Nothing is written by mistake](epics/EPIC-294.md#us-2689-nothing-is-written-by-mistake)
+  - [ ] [US-2690: Kit: "given" is not "changed"](epics/EPIC-294.md#us-2690-kit-given-is-not-changed)
+  - [ ] [US-2691: Kit: lists and trees](epics/EPIC-294.md#us-2691-kit-lists-and-trees)
+  - [ ] [US-2692: Layers: popovers, dialogs, progress](epics/EPIC-294.md#us-2692-layers-popovers-dialogs-progress)
+  - [ ] [US-2693: Grid, filters and dates](epics/EPIC-294.md#us-2693-grid-filters-and-dates)
+  - [ ] [US-2694: Content pages](epics/EPIC-294.md#us-2694-content-pages)
+  - [ ] [US-2695: Trees, settings and texts of Persephone](epics/EPIC-294.md#us-2695-trees-settings-and-texts-of-persephone)
+  - [ ] [US-2696: The kit's API, before boards get it](epics/EPIC-294.md#us-2696-the-kits-api-before-boards-get-it)
 - *(no epic)*
   - [ ] [US-2269: Promotion follow-ups (tracking)](tasks/US-2269-promotion-follow-ups/README.md) — what US-2265 left open: 3 maintainer waits + Glama rating, Glama Auto-Release and ai-vision npm keywords (user), optional articles/pitches
   - [ ] [US-2139: Board hotkeys](tasks/US-2139-board-hotkeys/README.md) — recorded idea, not investigated: a board declares an action with a default hotkey, the user can rebind it, and it works with no board page open
