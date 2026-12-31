@@ -1,6 +1,5 @@
 import type { ITreeProvider, ITreeProviderItem } from "../../../api/types/io.tree";
 import type { ContextMenuEvent } from "../../../api/events/events";
-import type { SlotText } from "../../../uikit/shared/slots";
 import { TreeProviderView } from "../../../components/tree-provider/TreeProviderView";
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
 import "../../../uikit/Panel/Panel.css";
@@ -91,25 +90,16 @@ export class LinkCategoryPanelView extends VanillaView<LinkCategoryPanelProps> {
 
         return {
             provider,
-            showLinks: true,
             selectedHref: selectedHref(editor),
             onItemClick: this.onItemClick,
             onContextMenu: this.onContextMenu,
-            // `createLinkTooltipContent` returns a DOM node, but this whole chain is typed
-            // `SlotText` (native slot content) — TreeProviderViewModel.getTooltip, Tree's
-            // own getTooltip, and TreeItemView all declare it — while `fillSlot` underneath has
-            // accepted `Node` since Epic B. Widening it is a 15-declaration change across `uikit/`
-            // and two unconverted editors, deliberately out of 's scope and recorded in
-            // its §E13-11 for a later epic. The cast is the documented symptom of that gap, not a
-            // silenced disagreement: the sibling `renderTrailing` one line above this type already
-            // carries the `| Node` arm that this member is missing.
             getTooltip: (item: ITreeProviderItem) => (item.isDirectory
                 ? item.href
                 : createLinkTooltipContent({
                     link: item,
                     showCopyJson: true,
                     imageProxy: editor.imageProxy,
-                })) as unknown as SlotText,
+                })),
             renderTrailing: (item: ITreeProviderItem) => item.isDirectory && item.size !== undefined
                 ? createTextElement(String(item.size), { color: "light", size: "sm" })
                 : null,

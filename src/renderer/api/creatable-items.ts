@@ -32,7 +32,7 @@ export interface CreatableItem {
     labelKey?: MessageKey;
     labelParams?: Record<string, string | number>;
     /** A fresh icon node per call; DOM nodes are single-use. */
-    createIcon?: () => Node;
+    createIcon?: () => Element;
     /** The platform feature this item needs; the item is not offered when it is unavailable. */
     requiresFeature?: PlatformFeatureId;
     /** Create the page/tab. */

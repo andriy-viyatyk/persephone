@@ -4,13 +4,12 @@ import { getGuideIndex, getGuidePage } from "../../guides";
 import type { GuideTreeNode } from "../../../shared/guides";
 import { selectReleaseNotes } from "../../../shared/guides/release-notes";
 import { guard } from "../../core/utils/guard";
-import color from "../../theme/color";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { CheckboxView } from "../../uikit/Checkbox/CheckboxView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
-import { TreeView } from "../../uikit/Tree/TreeView";
-import type { ITreeItem, TreeProps } from "../../uikit/Tree/types";
+import { Tree, type TreeItem } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { AboutEditor, type AboutGuideLocation } from "./AboutEditor";
 import { AboutGuidePageView } from "./AboutGuidePageView";
@@ -21,9 +20,23 @@ interface AboutGuideBrowserProps {
     model: AboutEditor;
 }
 
-interface AboutGuideTreeItem extends Omit<ITreeItem, "items"> {
+interface GuideRow extends TreeItem {
     node: GuideTreeNode;
-    items?: AboutGuideTreeItem[];
+}
+
+/** A row of a guide is selected with a click; its title is a link that opens it, as Enter and a double click do. */
+class GuideTree extends Tree<GuideRow> {
+    protected override pick(index: number, event: MouseEvent | KeyboardEvent): void {
+        super.pick(index, event);
+        const isOnTitle = event instanceof MouseEvent && event.target instanceof Element && event.target.closest(".pk-list-label");
+        const row = this.shown[index];
+        if (isOnTitle && row.node.kind === "page") this.open(row);
+    }
+
+    protected override showItem(element: HTMLElement, row: GuideRow): void {
+        super.showItem(element, row);
+        element.toggleAttribute("data-page", row.node.kind === "page");
+    }
 }
 
 function stripInlineMarkdown(value: string): string {
@@ -87,29 +100,10 @@ function projectReleaseNotes(notes: string): Node[] {
     return projected;
 }
 
-function mapGuideNodes(nodes: readonly GuideTreeNode[]): AboutGuideTreeItem[] {
-    return nodes.map((node) => {
-        if (node.kind === "folder") {
-            return {
-                value: node.path,
-                label: node.name,
-                node,
-                items: mapGuideNodes(node.children),
-            };
-        }
-        // Page titles are styled and behave like markdown links: the same colour
-        // token, the same hover underline, and only the title itself opens the
-        // guide. The path travels on the element so one delegated listener on the
-        // tree can serve every row. Folder rows keep the plain label of a container.
-        const label = createTextElement(node.title, { color: color.misc.link, hoverUnderline: true });
-        label.classList.add("about-guide-link");
-        label.dataset.guidePath = node.path;
-        return {
-            value: node.path,
-            label,
-            node,
-        };
-    });
+function createGuideRows(nodes: readonly GuideTreeNode[]): GuideRow[] {
+    return nodes.map((node) => node.kind === "folder"
+        ? { value: node.path, label: node.name, node, items: createGuideRows(node.children) }
+        : { value: node.path, label: node.title, node, tooltip: node.summary, trailing: node.summary });
 }
 
 export class AboutGuideBrowserView extends VanillaView<AboutGuideBrowserProps> {
@@ -118,15 +112,13 @@ export class AboutGuideBrowserView extends VanillaView<AboutGuideBrowserProps> {
     private loading = false;
     private loadGeneration = 0;
     private loadedShowAgentGuides: boolean | undefined;
-    private guideItems: AboutGuideTreeItem[] = [];
-    private activeIndex: number | null = null;
-    private enterActivation = false;
+    private guideItems: GuideRow[] = [];
     private releaseNotes = "";
 
     private contentsHost: HTMLDivElement | undefined;
     private guidePageMount: HTMLDivElement | undefined;
     private releaseNotesText: HTMLDivElement | undefined;
-    private tree: TreeView<AboutGuideTreeItem> | undefined;
+    private tree: GuideTree | undefined;
     private showAgentGuidesToggle: CheckboxView | undefined;
     private guidePage: AboutGuidePageView | undefined;
 
@@ -286,27 +278,11 @@ export class AboutGuideBrowserView extends VanillaView<AboutGuideBrowserProps> {
         treeSection.append(this.showAgentGuidesToggle.root);
         this.showAgentGuidesToggle.mount();
 
-        this.tree = this.child(new TreeView<AboutGuideTreeItem>(this.treeProps()));
-        this.tree.root.classList.add("about-guide-tree");
-        treeSection.append(this.tree.root);
-        this.tree.mount();
-
-        // Clicking anywhere on a row selects it; only the link opens the guide.
-        this.listen(this.tree.root, "click", (event) => {
-            const target = event.target as HTMLElement | null;
-            const link = target?.closest?.("[data-guide-path]") as HTMLElement | null;
-            const path = link?.dataset.guidePath;
-            if (path) void this.openGuide(path);
-        });
-        // The tree reports keyboard activation through the same onChange as a row
-        // click, so Enter is recorded here to keep it opening what a click no
-        // longer does. Capture runs before the tree's own root handler; the flag
-        // is cleared once that synchronous dispatch is over.
-        this.listen(this.tree.root, "keydown", (event) => {
-            if (event.key !== "Enter") return;
-            this.enterActivation = true;
-            setTimeout(() => { this.enterActivation = false; }, 0);
-        }, { capture: true });
+        this.tree = nameElement(this.child(new GuideTree({
+            empty: t("about.noGuides"),
+            onOpen: ({ node }) => { void this.openGuide(node.path); },
+        })), "tree", "about-guide-tree");
+        treeSection.append(this.tree.mount());
 
         this.contentsHost.append(whatsNew, resources, treeSection);
         this.root.append(this.contentsHost);
@@ -366,7 +342,7 @@ export class AboutGuideBrowserView extends VanillaView<AboutGuideBrowserProps> {
             return { nodes, whatsNew };
         });
         if (this.alive && generation === this.loadGeneration && result) {
-            this.guideItems = mapGuideNodes(result.nodes);
+            this.guideItems = createGuideRows(result.nodes);
             this.releaseNotes = selectReleaseNotes(
                 result.whatsNew?.content ?? "",
                 app.version || "...",
@@ -380,48 +356,6 @@ export class AboutGuideBrowserView extends VanillaView<AboutGuideBrowserProps> {
 
     private updateContentsProjection(): void {
         this.releaseNotesText?.replaceChildren(...projectReleaseNotes(this.releaseNotes));
-        this.tree?.update(this.treeProps());
+        this.tree?.update({ items: this.guideItems, loading: this.loading });
     }
-
-    private treeProps(): TreeProps<AboutGuideTreeItem> {
-        return {
-            name: "about-guide-tree",
-            items: this.guideItems,
-            getChildren: this.getChildren,
-            onChange: this.handleGuideTreeChange,
-            getTooltip: this.getTooltip,
-            activeIndex: this.activeIndex,
-            onActiveChange: this.handleActiveChange,
-            renderTrailing: this.renderTreeSummary,
-            defaultExpandAll: false,
-            keyboardNav: true,
-            focusSelection: true,
-            rowHeight: 24,
-            loading: this.loading,
-            emptyMessage: t("about.noGuides"),
-        };
-    }
-
-    private readonly getChildren = (item: AboutGuideTreeItem): AboutGuideTreeItem[] | undefined => item.items;
-
-    private readonly getTooltip = (item: AboutGuideTreeItem): string | undefined =>
-        item.node.kind === "page" ? item.node.summary : undefined;
-
-    private readonly renderTreeSummary = (item: AboutGuideTreeItem): Node | undefined => {
-        if (item.node.kind !== "page") return undefined;
-        const summary = createTextElement(item.node.summary, { size: "sm", color: "light", truncate: true });
-        summary.classList.add("about-guide-summary");
-        return summary;
-    };
-
-    private readonly handleActiveChange = (index: number | null): void => {
-        this.activeIndex = index;
-        this.tree?.update(this.treeProps());
-    };
-
-    private readonly handleGuideTreeChange = (item: AboutGuideTreeItem): void => {
-        if (!this.enterActivation) return; // a row click selects; its link opens
-        if (item.node.kind !== "page") return;
-        void this.openGuide(item.node.path);
-    };
 }

@@ -30,14 +30,14 @@ import {
 } from "../base/secondary-views/SideBarPanelHeaderView";
 import type { SecondaryViewProps } from "../base/secondary-views/secondary-view-registry";
 import type { BoardsPanelEditor, BoardsPanelTab } from "./BoardsPanelEditorModel";
-import { BoardsTreeView } from "./BoardsTreeView";
+import { BoardsTree } from "./BoardsTree";
 import { createBoardShortcut } from "../board/board-shortcut";
-import { ToolsTreeView } from "../tools/ToolsTreeView";
+import { ToolsTree } from "../tools/ToolsTree";
 import { isBoardRootBusy, subscribeBusyBoardRoots } from "../../api/boards/busy-boards";
 import { t } from "../../../shared/i18n/t";
 import { getPlatformFeature } from "../../../shared/platform-features";
 
-type BodyView = BoardsTreeView | ToolsTreeView | BoardsEmptyBodyView;
+type BodyView = BoardsTree | ToolsTree | BoardsEmptyBodyView;
 
 class BoardsEmptyBodyView extends VanillaView<{
     onCreate: () => void;
@@ -281,31 +281,31 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
             name: "explorer-boards",
             boards,
             baseRoot: rootPath,
-            onOpenBoard: (root: string) => this.model.openBoard(root),
-            renderTrailing: (root: string): Node | undefined => this.renderTrailing(root),
-            getBoardContextMenu: (root: string) => this.getBoardContextMenu(root),
-            isBoardTrusted: (root: string) => entries.find(entry => BoardRoot.from(entry.root).equals(root))?.trusted ?? false,
+            onOpen: (root: string) => this.model.openBoard(root),
+            trailingOf: (root: string) => this.renderTrailing(root),
+            menuOf: (root: string) => this.getBoardContextMenu(root),
+            isTrusted: (root: string) => entries.find(entry => BoardRoot.from(entry.root).equals(root))?.trusted ?? false,
         };
-        if (this.bodyKind !== "boards" || !(this.body instanceof BoardsTreeView)) {
-            this.replaceBody(new BoardsTreeView(props), "boards");
+        if (this.bodyKind !== "boards" || !(this.body instanceof BoardsTree)) {
+            this.replaceBody(new BoardsTree(props), "boards");
         } else {
-            this.body.update(props);
+            this.body.showBoards(props);
         }
     }
 
     private ensureToolsBody(toolsets: Array<{ root: string; name: string }>, rootPath: string): void {
         const props = {
             name: "explorer-tools",
-            toolsets,
+            roots: toolsets.map(({ root, name }) => ({ root, label: name })),
             baseRoot: rootPath,
-            onOpenToolset: (root: string) => { void this.model.openToolset(root); },
-            getContextMenu: (root: string) => this.getToolsetContextMenu(root),
-                emptyMessage: t("explorer.noRegisteredToolsUnderFolder"),
+            onOpen: (root: string) => { void this.model.openToolset(root); },
+            menuOf: (root: string) => this.getToolsetContextMenu(root),
+            empty: t("explorer.noRegisteredToolsUnderFolder"),
         };
-        if (this.bodyKind !== "tools" || !(this.body instanceof ToolsTreeView)) {
-            this.replaceBody(new ToolsTreeView(props), "tools");
+        if (this.bodyKind !== "tools" || !(this.body instanceof ToolsTree)) {
+            this.replaceBody(new ToolsTree(props), "tools");
         } else {
-            this.body.update(props);
+            this.body.show(props);
         }
     }
 
@@ -337,7 +337,7 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
         next.mount();
     }
 
-    private renderTrailing(root: string): Node | undefined {
+    private renderTrailing(root: string): Element | undefined {
         if (!isBoardRootBusy(root)) return undefined;
         const key = BoardRoot.from(root).key;
         let indicator = this.busyIndicators.get(key);

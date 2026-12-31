@@ -1,108 +1,66 @@
-import { hrefKey, sameHref } from "./href-utils";
+import type { TooltipContent } from "@persephone-ui/core";
 import { createComponentModelDriver, type ComponentModelDriver } from "../../core/state/model";
-import { TraitSet, traited, type Traited } from "../../core/traits/traits";
-import { isTraitTypeId, TraitTypeId, type TraitDragPayload } from "../../core/traits";
+import { getTraitDragDataFromEvent, hasTraitDragData, isFileDrag, isTraitTypeId, setTraitDragData, TraitTypeId } from "../../core/traits";
 import { treeActionPolicy, treeDragSourceId, treeFileDetailsCapability } from "../../content/tree-providers/tree-provider-capabilities";
+import { isProviderResolutionError, ProviderUnavailableError } from "../../content/registry";
+import { ButtonView } from "../../uikit/Button/ButtonView";
+import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
+import { InputView } from "../../uikit/Input/InputView";
+import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { createTextElement } from "../../uikit/Text/text-style";
+import { nameElement } from "../../uikit/shared/name-element";
+import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { errMessage } from "../../../shared/utils";
+import { isPlainCtrlShortcut, letterShortcuts } from "../../../shared/shortcut-keys";
+import { t } from "../../../shared/i18n/t";
+import { itemLocationText, subscribeFileIconElements } from "../icons/icon-elements";
+import { loadFileDetailsTooltip } from "./file-details-tooltip";
+import { hrefKey, sameHref } from "./href-utils";
+import { ProviderTree, type ProviderTreeOwner } from "./ProviderTree";
+import { clearTreeDragSource, registerTreeDragSource } from "./tree-drag-source";
+import { treeDropMode } from "./tree-drop-mode";
+import type { TreeProviderNode } from "./tree-provider-node";
 import {
     TreeProviderViewModel,
     type TreeProviderViewProps,
     type TreeProviderViewState,
     defaultTreeProviderViewState,
 } from "./TreeProviderViewModel";
-import type { TreeProviderNode } from "./tree-provider-node";
-import { createTreeProviderItemIconElement, itemLocationText, subscribeFileIconElements } from "../icons/icon-elements";
-import { t } from "../../../shared/i18n/t";
-import { TREE_ITEM_KEY } from "../../uikit/Tree/types";
-import type { TreeProps } from "../../uikit/Tree/types";
-import type { SlotContent } from "../../uikit/shared/fill-slot";
-import type { SlotText } from "../../uikit/shared/slots";
-import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
-import { TreeView } from "../../uikit/Tree/TreeView";
-import { InputView } from "../../uikit/Input/InputView";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "./TreeProviderView.css";
-import { isProviderResolutionError, ProviderUnavailableError } from "../../content/registry";
-import { errMessage } from "../../../shared/utils";
-import { isPlainCtrlShortcut, letterShortcuts } from "../../../shared/shortcut-keys";
-import { clearTreeDragSource, registerTreeDragSource } from "./tree-drag-source";
-import { loadFileDetailsTooltip } from "./file-details-tooltip";
 
-type ViewProps = TreeProviderViewProps;
+export class TreeProviderView extends VanillaView<TreeProviderViewProps> {
+    private readonly driver: ComponentModelDriver<TreeProviderViewState, TreeProviderViewProps, TreeProviderViewModel>;
+    private readonly treeHost = document.createElement("div");
 
-type ProviderState = TreeProviderViewState;
-type Arm = "tree" | "error" | "empty";
+    private tree: ProviderTree | undefined;
+    /** What the tree shows now. */
+    private shown: TreeProviderViewState | undefined;
+    /** Folders that the tree waits for. */
+    private readonly waiting = new Map<string, (error: Error) => void>();
+    private readonly retryButtons = new Map<string, ButtonView>();
+    private rootNote: Node | undefined;
+    private dragToken: string | undefined;
 
-// The trait only supplies the fields TreeModel needs to flatten the provider tree. The icon
-// accessor deliberately does not exist: direct DOM icons are projected by TreeView below.
-const tpvNodeTraits = new TraitSet().add(TREE_ITEM_KEY, {
-    value: (node: unknown) => (node as TreeProviderNode).data.href,
-    label: (node: unknown) => (node as TreeProviderNode).data.title,
-});
-
-const getNodeChildren = (node: TreeProviderNode): TreeProviderNode[] | undefined => node.items;
-
-export class TreeProviderView extends VanillaView<ViewProps> {
-    private readonly driver: ComponentModelDriver<
-        ProviderState,
-        TreeProviderViewProps,
-        TreeProviderViewModel
-    >;
-    private readonly iconCache = new Map<string, Element>();
-    private readonly secondaryLabelCache = new Map<string, Node>();
-    private selectedSet = new Set<string>();
-    private readonly treeSwap: SubtreeSwap<number>;
-
-    private treeView: TreeView<TreeProviderNode> | undefined;
     private searchPanel: HTMLDivElement | undefined;
     private searchInput: InputView | undefined;
     private searchClose: IconButtonView | undefined;
-    private searchField: HTMLInputElement | undefined;
-    private messagePanel: HTMLDivElement | undefined;
-    private messageText: HTMLSpanElement | undefined;
-    private messageDetail: HTMLSpanElement | undefined;
-    private retryButton: ButtonView | undefined;
-    private readonly folderRetryButtons = new Map<string, ButtonView>();
-    private arm: Arm | undefined;
-    private previousDeepSearch: boolean | undefined;
-    private lastDisplayTree: TreeProviderNode | null | undefined;
-    private lastTNodes: Traited<TreeProviderNode[]> | null = null;
-    private activeIndex: number | null = null;
-    private iconSubscription: (() => void) | undefined;
-    private inert = false;
-    private dragToken: string | undefined;
-    private renderTrailingOwner: ViewProps["renderTrailing"] | undefined;
-    private cachedRenderTrailing: TreeProps<TreeProviderNode>["renderTrailing"] | undefined;
 
-    public constructor(props: ViewProps) {
+    private messagePanel: HTMLDivElement | undefined;
+    private retryButton: ButtonView | undefined;
+
+    public constructor(props: TreeProviderViewProps) {
         super(props, document.createElement("div"));
         this.root.dataset.type = "tree-provider-view";
-        const treeHost = document.createElement("div");
-        treeHost.dataset.part = "tree-host";
-        treeHost.style.display = "contents";
-        this.root.append(treeHost);
-        this.treeSwap = new SubtreeSwap<number>(treeHost);
-        this.driver = createComponentModelDriver(
-            props,
-            TreeProviderViewModel,
-            defaultTreeProviderViewState,
-        );
-
-        // The driver is constructed here, so its cleanup is registered here as well. Children are
-        // VanillaView disposes owned children before these FIFO disposers. Keep that ordering:
-        // Tree and search views must release their DOM and listeners before the driver disposes
-        // TreeProviderViewModel and clears its one-way reveal request.
-        this.own(() => { this.inert = true; });
+        this.treeHost.dataset.part = "tree-host";
+        this.treeHost.style.display = "contents";
+        this.root.append(this.treeHost);
+        this.driver = createComponentModelDriver(props, TreeProviderViewModel, defaultTreeProviderViewState);
+        // The children end first: they let go of the model before it ends.
         this.own(() => clearTreeDragSource(this.dragToken));
-        this.own(() => this.treeSwap.dispose());
+        this.own(() => this.model.setRows(undefined));
         this.own(() => this.driver.dispose());
-        // Children release their reveal request before the model driver is disposed.
-        this.own(() => this.model.setRevealRequest(undefined));
     }
 
     public get model(): TreeProviderViewModel {
@@ -110,487 +68,285 @@ export class TreeProviderView extends VanillaView<ViewProps> {
     }
 
     protected onMount(): void {
-        this.listen(this.root, "keydown", (event) => {
-            if (this.arm !== "tree") return;
-            this.onRootKeyDown(event);
+        this.listen(this.root, "keydown", this.onKeyDown);
+        this.listen(this.treeHost, "contextmenu", (event) => {
+            const node = this.tree?.itemOf(event)?.node;
+            if (node) this.model.onItemContextMenu(node, event);
+            else if (this.tree) this.model.onBackgroundContextMenu(event);
         });
-        this.listen(this.root, "contextmenu", (event) => {
-            if (this.arm !== "tree") return;
-            this.model.onBackgroundContextMenu(event);
-        });
-
         this.driver.mount();
-        this.iconSubscription = subscribeFileIconElements(() => {
-            if (this.inert) return;
-            this.iconCache.clear();
-            this.treeView?.refreshRows();
-        });
-        this.own(() => this.iconSubscription?.());
-
-        this.bind(
-            this.model.state,
-            (state) => ({
-                displayTree: state.displayTree,
-                error: state.error,
-                loading: state.loading,
-                loadingHrefs: state.loadingHrefs,
-                loadErrors: state.loadErrors,
-                searchText: state.searchText,
-                searchVisible: state.searchVisible,
-                expandedValues: state.expandedValues,
-                selectedValues: state.selectedValues,
-            }),
-            this.applyState,
-        );
+        this.own(subscribeFileIconElements(() => {
+            if (!this.isDisposed) this.tree?.refreshIcons();
+        }));
+        this.bind(this.model.state, (state) => state, this.applyState);
     }
 
-    protected onUpdate(props: ViewProps): void {
+    protected onUpdate(props: TreeProviderViewProps): void {
         this.driver.update(props);
         this.applyState(this.model.state.get());
     }
 
-    private readonly applyState = (state: ProviderState): void => {
-        this.syncSelection(state.selectedValues);
-
-        const tNodes = this.tNodesFor(state.displayTree);
+    private readonly applyState = (state: TreeProviderViewState): void => {
         if (state.error) {
-            this.leaveTreeArm();
-            this.removeSearch();
-            const missingProvider = isProviderResolutionError(state.error)
-                && !(state.error instanceof ProviderUnavailableError && state.error.cause !== undefined);
+            this.closeTree();
+            const { error } = state;
+            const isMissing = isProviderResolutionError(error) && !(error instanceof ProviderUnavailableError && error.cause !== undefined);
             this.showMessage(
                 "error",
-                missingProvider ? t("explorer.providerMissing") : errMessage(state.error, t("menus.failedToLoadItems")),
-                missingProvider ? errMessage(state.error) : undefined,
+                isMissing ? t("explorer.providerMissing") : errMessage(error, t("menus.failedToLoadItems")),
+                isMissing ? errMessage(error) : undefined,
                 this.model.buildTree,
             );
             return;
         }
-        if (!tNodes) {
-            this.leaveTreeArm();
-            this.removeSearch();
+        if (!state.tree) {
+            this.closeTree();
             this.showMessage("empty", state.loading ? t("menus.loading") : t("mneme.noContent"));
             return;
         }
-
         this.removeMessage();
-        const deepSearch = state.searchText.length >= 3;
-        const crossedSearchBoundary = this.previousDeepSearch !== undefined
-            && this.previousDeepSearch !== deepSearch;
-        if (!this.treeView) {
-            this.enterTreeArm(tNodes, state);
-        } else {
-            this.treeView.update(this.treeProps(tNodes, state));
-        }
-        if (crossedSearchBoundary && this.treeView) {
-            this.treeView.model.keyboard.setAnchor(null);
-            this.treeView.resetScrollTopAndSyncActive();
-        }
-        this.previousDeepSearch = deepSearch;
-        this.arm = "tree";
-        this.updateSearch(state);
+        const before = this.shown;
+        this.shown = state;
+        this.settleWaiting(state);
+        const tree = this.tree ?? this.openTree();
+        if (state.tree !== before?.tree || state.loadErrors !== before.loadErrors) tree.show(state.tree, state.expandedPaths, state.selectedValues);
+        else if (state.expandedPaths !== before.expandedPaths) tree.showExpanded(state.expandedPaths, state.selectedValues);
+        else if (state.selectedValues !== before.selectedValues) tree.showSelected(state.selectedValues);
+        this.showSearch(state.searchVisible);
     };
 
-    private tNodesFor(displayTree: TreeProviderNode | null): Traited<TreeProviderNode[]> | null {
-        if (displayTree === this.lastDisplayTree) return this.lastTNodes;
-        this.iconCache.clear();
-        this.lastDisplayTree = displayTree;
-        this.lastTNodes = displayTree
-            ? traited<TreeProviderNode[]>([displayTree], tpvNodeTraits)
-            : null;
-        return this.lastTNodes;
-    }
+    // The tree
 
-    private enterTreeArm(tNodes: Traited<TreeProviderNode[]>, state: ProviderState): void {
-        let created: TreeView<TreeProviderNode> | undefined;
-        this.treeSwap.set(0, () => {
-            created = new TreeView<TreeProviderNode>(this.treeProps(tNodes, state));
-            return created;
+    private openTree(): ProviderTree {
+        const tree = nameElement(this.child(new ProviderTree(this.createOwner())), "tree", "tree-provider");
+        this.tree = tree;
+        this.treeHost.append(tree.mount());
+        this.model.setRows({
+            reveal: (href) => tree.reveal(href),
+            shownItems: () => new Set(tree.shownNodes.map(({ data }) => data)),
         });
-        if (!created) return;
-        this.treeView = created;
-        created.mount();
-        this.model.setRevealRequest((href) => created?.model.revealItem(href) ?? Promise.resolve());
+        return tree;
     }
 
-    private leaveTreeArm(): void {
-        if (!this.treeView) return;
-        try {
-            this.treeSwap.clear();
-        } finally {
-            this.treeView = undefined;
-            this.model.setRevealRequest(undefined);
+    private closeTree(): void {
+        this.removeSearch();
+        this.shown = undefined;
+        this.waiting.clear();
+        if (!this.tree) return;
+        this.model.setRows(undefined);
+        this.releaseChild(this.tree);
+        this.tree = undefined;
+    }
+
+    private createOwner(): ProviderTreeOwner {
+        return {
+            rootPath: () => this.props.provider.rootPath,
+            isMulti: () => this.props.multiSelect ?? false,
+            isFolder,
+            click: (node) => this.model.onItemClick(node),
+            doubleClick: (node) => {
+                if (node.data.isDirectory && !this.props.onFolderDoubleClick) return false;
+                this.model.onItemDoubleClick(node);
+                return true;
+            },
+            changeSelected: this.model.setSelection,
+            changeExpanded: this.model.changeExpanded,
+            load: ({ data: { href } }) => new Promise((_, reject) => {
+                this.waiting.set(hrefKey(href), reject);
+                this.model.loadFolder(href);
+            }),
+            tooltip: (node) => this.tooltipOf(node),
+            trailing: (node) => this.trailingOf(node),
+            errorOf: (node) => this.errorOf(node),
+            rootNote: () => (this.rootNote ??= this.props.rootNote?.()),
+            canDrag: ({ data }) => {
+                const { provider } = this.props;
+                return !sameHref(data.href, provider.rootPath) && (provider.writable || treeActionPolicy(provider).osDrag);
+            },
+            startDrag: (node, event) => this.startDrag(node, event),
+            acceptsDrag: (event) => this.acceptsDrag(event),
+            drop: (node, event) => {
+                const payload = getTraitDragDataFromEvent(event);
+                if (payload && this.model.canDrop(node, payload)) void this.model.drop(node, payload, event);
+            },
+        };
+    }
+
+    /** The tree shows by itself that a folder is loaded. It has to be told only that it can't be. */
+    private settleWaiting({ loadErrors }: TreeProviderViewState): void {
+        for (const [key, reject] of this.waiting) {
+            if (!loadErrors[key]) continue;
+            this.waiting.delete(key);
+            reject(new Error(loadErrors[key]));
         }
     }
 
-    private showMessage(kind: "error" | "empty", value: string, detail?: string, retry?: () => void): void {
-        if (!this.messagePanel) {
-            this.messagePanel = createPanelElement({
-                name: kind === "error" ? "tree-provider-error" : "tree-provider-empty",
-                direction: "column",
-            });
-            this.root.append(this.messagePanel);
+    /** Only for a folder whose old items are still shown; for another one the tree says it. */
+    private errorOf({ data, items }: TreeProviderNode): string | undefined {
+        return items && data.isDirectory ? this.shown?.loadErrors[hrefKey(data.href)] : undefined;
+    }
+
+    private trailingOf(node: TreeProviderNode): Element | null | undefined {
+        const error = this.errorOf(node);
+        if (!error) return this.props.renderTrailing?.(node.data);
+        const { href } = node.data;
+        const props = {
+            name: "tree-provider-folder-retry",
+            size: "small" as const,
+            title: error,
+            children: t("menus.retry"),
+            onClick: () => this.model.loadFolder(href, true),
+        };
+        let button = this.retryButtons.get(hrefKey(href));
+        if (button) button.update(props);
+        else {
+            this.retryButtons.set(hrefKey(href), (button = this.child(new ButtonView(props))));
+            button.mount();
         }
-        const messageClass = kind === "error" ? "tree-provider-error" : "tree-provider-empty";
-        this.messagePanel.classList.remove("tree-provider-error", "tree-provider-empty");
-        this.messagePanel.classList.add(messageClass);
-        this.messagePanel.dataset.name = messageClass;
-        if (!this.messageText) {
-            this.messageText = createTextElement(value, {
-                variant: "default",
-                size: "sm",
-                color: kind === "error" ? "error" : "light",
-            });
-            this.messagePanel.append(this.messageText);
+        return button.root;
+    }
+
+    private tooltipOf({ data }: TreeProviderNode): TooltipContent | Promise<TooltipContent> {
+        const { getTooltip, provider } = this.props;
+        const own = getTooltip?.(data) ?? itemLocationText(data);
+        const details = getTooltip ? undefined : treeFileDetailsCapability(provider);
+        return (details && loadFileDetailsTooltip(data, details)?.then((text) => text ?? own, () => own)) ?? own;
+    }
+
+    // Dragging
+
+    private startDrag(node: TreeProviderNode, event: DragEvent): void {
+        const { provider } = this.props;
+        const { dataTransfer } = event;
+        event.stopPropagation();
+        if (event.defaultPrevented || (treeActionPolicy(provider).osDrag && this.model.handleOsDragStart(node, event))) return;
+        const items = provider.writable && dataTransfer ? this.model.dragItemsFor(node) : [];
+        if (!dataTransfer || items.length === 0) {
+            event.preventDefault();
+            return;
         }
-        this.messageText.dataset.color = kind === "error" ? "error" : "light";
-        this.messageText.textContent = value;
-        if (detail) {
-            if (!this.messageDetail) {
-                this.messageDetail = createTextElement(detail, { variant: "default", size: "sm", color: "light" });
-                this.messagePanel.append(this.messageDetail);
-            }
-            this.messageDetail.textContent = detail;
-        } else {
-            this.messageDetail?.remove();
-            this.messageDetail = undefined;
-        }
-        if (retry) {
-            const buttonProps = { name: "tree-provider-retry", size: "small" as const, children: t("menus.retry"), onClick: retry };
-            if (!this.retryButton) {
-                this.retryButton = this.child(new ButtonView(buttonProps));
-                this.retryButton.mount();
-                this.messagePanel.append(this.retryButton.root);
-            } else {
-                this.retryButton.update(buttonProps);
-            }
-        } else if (this.retryButton) {
-            this.releaseChild(this.retryButton);
-            this.retryButton = undefined;
-        }
-        this.arm = kind;
+        clearTreeDragSource(this.dragToken);
+        this.dragToken = registerTreeDragSource(provider);
+        dataTransfer.clearData("text/plain"); // a text would be put into an editor that it is dropped on
+        const type = provider.dragTraitTypeId;
+        setTraitDragData(
+            dataTransfer,
+            type && isTraitTypeId(type) ? type : TraitTypeId.ILink,
+            { items, sourceId: treeDragSourceId(provider), treeDragToken: this.dragToken },
+            "copyMove",
+        );
+    }
+
+    private acceptsDrag(event: DragEvent): boolean {
+        const { dataTransfer } = event;
+        const { provider } = this.props;
+        if (!dataTransfer || !provider.writable) return false;
+        const isFiles = isFileDrag(dataTransfer);
+        if (!hasTraitDragData(dataTransfer) && !(isFiles && treeActionPolicy(provider).acceptsFileDrop)) return false;
+        dataTransfer.dropEffect = isFiles ? "copy" : treeDropMode(false, event);
+        return true;
+    }
+
+    // Instead of the tree
+
+    private showMessage(kind: "error" | "empty", text: string, detail?: string, retry?: () => void): void {
+        this.removeMessage();
+        const name = `tree-provider-${kind}`;
+        this.messagePanel = createPanelElement({ name, direction: "column" }, [
+            createTextElement(text, { size: "sm", color: kind === "error" ? "error" : "light" }),
+            ...(detail ? [createTextElement(detail, { size: "sm", color: "light" })] : []),
+        ]);
+        this.messagePanel.classList.add(name);
+        this.root.append(this.messagePanel);
+        if (!retry) return;
+        this.retryButton = this.child(new ButtonView({ name: "tree-provider-retry", size: "small", children: t("menus.retry"), onClick: retry }));
+        this.retryButton.mount();
+        this.messagePanel.append(this.retryButton.root);
     }
 
     private removeMessage(): void {
         this.messagePanel?.remove();
         this.messagePanel = undefined;
-        this.messageText = undefined;
-        this.messageDetail = undefined;
         if (this.retryButton) this.releaseChild(this.retryButton);
         this.retryButton = undefined;
     }
 
-    private ensureSearch(): void {
-        if (this.searchInput) return;
+    // Search
 
-        this.searchPanel = createPanelElement({
-            name: "tree-provider-search",
-            direction: "row",
-            borderTop: true,
-        });
+    private showSearch(isVisible: boolean): void {
+        if (!isVisible) this.removeSearch();
+        else if (!this.searchInput) this.addSearch();
+    }
+
+    private addSearch(): void {
+        this.searchPanel = createPanelElement({ name: "tree-provider-search", direction: "row", borderTop: true });
         this.searchPanel.classList.add("tree-provider-search");
-
         this.searchClose = this.child(new IconButtonView({
             name: "tree-provider-search-close",
             size: "small",
             title: t("menus.closeSearch"),
             icon: "close",
-            onClick: this.onSearchClose,
+            onClick: this.endSearch,
         }));
         this.searchClose.mount();
-
-        this.searchInput = this.child(new InputView({
-            name: "tree-provider-search-input",
-            size: "small",
-            value: "",
-            placeholder: t("menus.searchPlaceholder"),
-            onChange: this.model.setSearchText,
-            onKeyDown: this.onSearchKeyDown,
-            onBlur: this.onSearchBlur,
-        }));
+        this.searchInput = this.child(new InputView(this.searchProps()));
         this.searchInput.mount();
-        this.searchField = this.searchInput.inputElement;
         this.searchPanel.append(this.searchInput.root);
         this.root.append(this.searchPanel);
+        this.tree?.update({ search: this.searchInput.inputElement });
+    }
+
+    private searchProps(value = ""): ConstructorParameters<typeof InputView>[0] {
+        return {
+            name: "tree-provider-search-input",
+            size: "small",
+            value,
+            placeholder: t("menus.searchPlaceholder"),
+            clearable: false,
+            onChange: (text) => {
+                this.searchInput?.update(this.searchProps(text));
+                this.model.setSearching(text.trim() !== "");
+            },
+            onBlur: () => {
+                if (!this.searchInput?.inputElement.value) this.model.hideSearch();
+            },
+            endSlot: value ? this.searchClose?.root : undefined,
+        };
     }
 
     private removeSearch(): void {
+        if (!this.searchInput) return;
+        this.tree?.update({ search: undefined });
         this.searchPanel?.remove();
-        this.searchInput?.dispose();
-        this.searchClose?.dispose();
+        this.releaseChild(this.searchInput);
+        if (this.searchClose) this.releaseChild(this.searchClose);
         this.searchPanel = undefined;
         this.searchInput = undefined;
         this.searchClose = undefined;
-        this.searchField = undefined;
     }
 
-    private updateSearch(state: ProviderState): void {
-        if (!state.searchVisible) {
-            this.removeSearch();
-            return;
-        }
-        this.ensureSearch();
-        this.searchInput?.update({
-            name: "tree-provider-search-input",
-            size: "small",
-            value: state.searchText,
-            placeholder: t("menus.searchPlaceholder"),
-            onChange: this.model.setSearchText,
-            onKeyDown: this.onSearchKeyDown,
-            onBlur: this.onSearchBlur,
-            endSlot: state.searchText ? this.searchClose?.root : undefined,
-        });
-    }
-
-    private treeProps(
-        tNodes: Traited<TreeProviderNode[]>,
-        state: ProviderState,
-    ): TreeProps<TreeProviderNode> {
-        const provider = this.props.provider;
-        const writable = provider.writable;
-        const policy = treeActionPolicy(provider);
-
-        return {
-            name: "tree-provider",
-            items: tNodes,
-            getChildren: getNodeChildren,
-            isSelected: this.isSelected,
-            multiSelect: this.props.multiSelect,
-            onSelectionChange: this.onSelectionChange,
-            keyboardNav: true,
-            canCollapse: this.canCollapse,
-            collapseDescendants: true,
-            activeIndex: this.activeIndex,
-            onActiveChange: this.onActiveChange,
-            onChange: this.model.onItemClick,
-            onItemDoubleClick: this.model.onItemDoubleClick,
-            searchText: state.searchText,
-            expanded: state.expandedValues,
-            onExpandedChange: this.model.onExpandedChange,
-            getHasChildren: this.getHasChildren,
-            getTooltip: this.getTooltip,
-            loadTooltip: !this.props.getTooltip && treeFileDetailsCapability(provider) ? this.loadTooltip : undefined,
-            getSecondaryLabel: this.getSecondaryLabel,
-            getIconElement: this.getIconElement,
-            getHideChevron: this.getHideChevron,
-            renderTrailing: this.getTreeRenderTrailing(),
-            onItemContextMenu: this.onItemContextMenu,
-            traitTypeId: writable
-                ? (provider.dragTraitTypeId && isTraitTypeId(provider.dragTraitTypeId)
-                    ? provider.dragTraitTypeId
-                    : TraitTypeId.ILink)
-                : undefined,
-            getDragData: writable ? this.getDragData : undefined,
-            dragEffectAllowed: "copyMove",
-            traitDropDefaultEffect: "copy",
-            acceptsDrop: writable,
-            acceptsFileDrop: policy.acceptsFileDrop,
-            canTraitDrop: writable ? this.canTraitDrop : undefined,
-            onTraitDrop: writable ? this.onTraitDrop : undefined,
-            onDragStartOverride: policy.osDrag ? this.onOsDragStart : undefined,
-        };
-    }
-
-    private readonly getHasChildren = (node: TreeProviderNode): boolean => {
-        if (!node.data.isDirectory) return false;
-        const { hasSubDirectories, hasItems } = node.data;
-        if (hasSubDirectories === undefined && hasItems === undefined) return true;
-        return this.props.showLinks !== false
-            ? !!(hasSubDirectories || hasItems)
-            : !!hasSubDirectories;
+    private readonly endSearch = (): void => {
+        this.model.hideSearch();
+        this.tree?.focus();
     };
 
-    private readonly getHideChevron = (_node: TreeProviderNode, level: number): boolean => level === 0;
-
-    private getTreeRenderTrailing(): TreeProps<TreeProviderNode>["renderTrailing"] {
-        const owner = this.props.renderTrailing;
-        if (!owner) {
-            this.renderTrailingOwner = undefined;
-        } else if (owner !== this.renderTrailingOwner) {
-            this.renderTrailingOwner = owner;
-        }
-        this.cachedRenderTrailing = (node) => {
-            const state = this.model.state.get();
-            const key = hrefKey(node.data.href);
-            if (state.loading && sameHref(node.data.href, this.props.provider.rootPath)) {
-                return createTextElement(t("menus.loading"), { variant: "default", size: "sm", color: "light" });
-            }
-            if (state.loadingHrefs.some(href => hrefKey(href) === key)) {
-                return createTextElement(t("menus.loading"), { variant: "default", size: "sm", color: "light" });
-            }
-            const error = node.data.isDirectory ? state.loadErrors[key] : undefined;
-            if (error) {
-                const props = {
-                    name: "tree-provider-folder-retry",
-                    size: "small" as const,
-                    title: error,
-                    children: t("menus.retry"),
-                    onClick: (event: MouseEvent) => {
-                        event.stopPropagation();
-                        this.model.retryLoad(node.data.href);
-                    },
-                };
-                let retry = this.folderRetryButtons.get(key);
-                if (!retry) {
-                    retry = this.child(new ButtonView(props));
-                    retry.mount();
-                    this.folderRetryButtons.set(key, retry);
-                } else {
-                    retry.update(props);
-                }
-                return retry.root;
-            }
-            return owner?.(node.data);
-        };
-        return this.cachedRenderTrailing;
-    }
-
-    private isSelected = (node: TreeProviderNode): boolean =>
-        this.selectedSet.has(hrefKey(node.data.href));
-
-    /**
-     * Give Tree a new `isSelected` whenever the selection actually changes. The provider expresses
-     * selection only through that predicate and passes no `value` prop, so `selectedKey` stays null.
-     * Rebuilding `selectedSet` in place would leave Tree with no prop signal that the newly selected
-     * row needs painting and the previous one clearing.
-     *
-     * Predicate identity is a global repaint key. Swapping it with the set is a truthful signal;
-     * the real comparison below avoids repainting the full viewport for unrelated state updates.
-     */
-    private syncSelection(selectedValues: readonly string[]): void {
-        const next = new Set<string>();
-        for (const href of selectedValues) next.add(hrefKey(href));
-        if (next.size === this.selectedSet.size) {
-            let same = true;
-            for (const href of next) {
-                if (!this.selectedSet.has(href)) { same = false; break; }
-            }
-            if (same) return;
-        }
-        this.selectedSet = next;
-        this.isSelected = (node: TreeProviderNode): boolean =>
-            this.selectedSet.has(hrefKey(node.data.href));
-    }
-
-    private readonly onSelectionChange = (nodes: TreeProviderNode[]): void => {
-        this.model.setSelection(nodes.map((node) => node.data.href));
-    };
-
-    /**
-     * Hover highlight. The Tree paints the hovered row through `[data-active]` and reports the row
-     * under the pointer here, so storing the index is only half the job: it has to reach the Tree as
-     * a prop. Selection follows `model.setSelection`, which changes model state and runs `applyState`.
-     *
-     * `tNodesFor` is identity-cached and `activeIndex` is a local repaint input, so this updates
-     * only the previous and current active rows. Stored callbacks keep unrelated prop pumps stable.
-     */
-    private readonly onActiveChange = (index: number | null): void => {
-        if (this.activeIndex === index) return;
-        this.activeIndex = index;
-        if (this.arm !== "tree" || !this.treeView) return;
-        const state = this.model.state.get();
-        const tNodes = this.tNodesFor(state.displayTree);
-        if (tNodes) this.treeView.update(this.treeProps(tNodes, state));
-    };
-
-    private readonly getTooltip = (node: TreeProviderNode): SlotText =>
-        this.props.getTooltip?.(node.data) ?? itemLocationText(node.data);
-
-    /** One stable function: Tree repaints every row when this prop changes. */
-    private readonly loadTooltip = (node: TreeProviderNode): Promise<SlotText> | undefined => {
-        const details = treeFileDetailsCapability(this.props.provider);
-        return details && loadFileDetailsTooltip(node.data, details);
-    };
-
-    private readonly getSecondaryLabel = (
-        node: TreeProviderNode,
-        level: number,
-    ): SlotContent => {
-        const getSecondaryLabel = this.props.getSecondaryLabel;
-        if (!getSecondaryLabel) return undefined;
-        const cached = this.secondaryLabelCache.get(node.data.href);
-        if (cached) return cached;
-        const content = getSecondaryLabel(node.data, level);
-        if (content instanceof Node && !(content instanceof DocumentFragment)) {
-            this.secondaryLabelCache.set(node.data.href, content);
-        }
-        return content;
-    };
-
-    private readonly canCollapse = (node: TreeProviderNode): boolean =>
-        !sameHref(node.data.href, this.props.provider.rootPath);
-
-    private readonly getIconElement = (node: TreeProviderNode): Node => {
-        const href = node.data.href;
-        const cached = this.iconCache.get(href);
-        if (cached) return cached;
-        const element = createTreeProviderItemIconElement(node.data);
-        this.iconCache.set(href, element);
-        return element;
-    };
-
-    private readonly getDragData = (node: TreeProviderNode): unknown | null => {
-        const provider = this.props.provider;
-        if (sameHref(node.data.href, provider.rootPath)) return null;
-        const items = this.model.dragItemsFor(node);
-        if (!items.length) return null;
-        clearTreeDragSource(this.dragToken);
-        this.dragToken = registerTreeDragSource(provider);
-        return { items, sourceId: treeDragSourceId(provider), treeDragToken: this.dragToken };
-    };
-
-    private readonly onOsDragStart = (
-        node: TreeProviderNode,
-        _level: number,
-        event: DragEvent,
-    ): boolean => this.model.handleOsDragStart(node, event);
-
-    private readonly canTraitDrop = (
-        node: TreeProviderNode,
-        payload: TraitDragPayload,
-        _level: number,
-    ): boolean => this.model.canDrop(node, payload);
-
-    private readonly onTraitDrop = (node: TreeProviderNode, payload: TraitDragPayload, _level: number, event: DragEvent): void => {
-        void this.model.drop(node, payload, event);
-    };
-
-    private readonly onItemContextMenu = (
-        node: TreeProviderNode,
-        _level: number,
-        event: MouseEvent,
-    ): void => this.model.onItemContextMenu(node, event);
-
-    private readonly onRootKeyDown = (event: KeyboardEvent): void => {
-        if (this.model.onTreeKeyDown(event)) return;
-        if (isPlainCtrlShortcut(event, letterShortcuts.find)) {
-            event.preventDefault();
-            event.stopPropagation();
-            this.model.showSearch();
-            this.searchField?.focus();
-        }
-        if (event.key === "Escape" && this.model.state.get().searchVisible) {
-            event.preventDefault();
-            event.stopPropagation();
-            this.model.hideSearch();
-            this.treeView?.model.focusRoot();
-        }
-    };
-
-    private readonly onSearchKeyDown = (event: KeyboardEvent): void => {
-        if (event.key !== "Escape") return;
+    private readonly onKeyDown = (event: KeyboardEvent): void => {
+        if (!this.tree || this.model.onTreeKeyDown(event)) return;
+        const isFind = isPlainCtrlShortcut(event, letterShortcuts.find);
+        if (!isFind && !(event.key === "Escape" && this.searchInput)) return;
         event.preventDefault();
         event.stopPropagation();
-        this.model.hideSearch();
-        this.treeView?.model.focusRoot();
+        if (!isFind) {
+            this.endSearch();
+            return;
+        }
+        this.model.showSearch();
+        this.searchInput?.inputElement.focus();
     };
+}
 
-    private readonly onSearchBlur = (): void => {
-        if (!this.model.state.get().searchText) this.model.hideSearch();
-    };
-
-    private readonly onSearchClose = (): void => {
-        this.model.hideSearch();
-        this.treeView?.model.focusRoot();
-    };
+/** Whether it can be opened, also when it isn't loaded yet. */
+function isFolder({ data: { isDirectory, hasSubDirectories, hasItems } }: TreeProviderNode): boolean {
+    if (!isDirectory) return false;
+    return (hasSubDirectories === undefined && hasItems === undefined) || Boolean(hasSubDirectories || hasItems);
 }

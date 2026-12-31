@@ -2,9 +2,8 @@ import { t } from "../../../shared/i18n/t";
 import { registeredTools } from "../../api/tools/registered-tools";
 import { removeToolsetFromTools } from "../../api/catalog/toolset-removal";
 import { openToolset } from "../../content/persephone-toolset-link";
-import { ToolsTreeView } from "../tools/ToolsTreeView";
+import { ToolsTree } from "../tools/ToolsTree";
 import type { MenuItem } from "../../core/events/context-menu";
-import { createTextElement } from "../../uikit/Text/text-style";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { ToolsetCatalogSurface } from "./ToolsetCatalogSurface";
@@ -15,7 +14,7 @@ export interface TrustedToolsListProps {
 }
 
 export class TrustedToolsListView extends VanillaView<TrustedToolsListProps> {
-    private tree: ToolsTreeView | undefined;
+    private tree: ToolsTree | undefined;
     private filter = "";
     private alive = false;
     private readonly catalogSurface = new ToolsetCatalogSurface(() => this.refresh());
@@ -24,13 +23,13 @@ export class TrustedToolsListView extends VanillaView<TrustedToolsListProps> {
         super(props);
         this.filter = props.filter ?? "";
         this.root.dataset.type = "trusted-tools-list";
-        this.root.style.display = "contents";
+        Object.assign(this.root.style, { display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: "0" });
     }
 
     protected onMount(): void {
         this.alive = true;
 
-        const tree = this.child(new ToolsTreeView(this.treeProps()));
+        const tree = this.child(new ToolsTree(this.treeProps()));
         this.tree = tree;
         this.root.append(tree.root);
         tree.mount();
@@ -63,7 +62,7 @@ export class TrustedToolsListView extends VanillaView<TrustedToolsListProps> {
 
     private readonly refresh = (): void => {
         if (!this.alive) return;
-        this.tree?.update(this.treeProps());
+        this.tree?.show(this.treeProps());
     };
 
     private readonly openToolset = (root: string): void => {
@@ -82,14 +81,14 @@ export class TrustedToolsListView extends VanillaView<TrustedToolsListProps> {
     private treeProps() {
         return {
             name: "sidebar-trusted-tools-list",
-            toolsets: registeredTools.toolsets.filter((toolset) => toolset.name.toLocaleLowerCase().includes(this.filter.trim().toLocaleLowerCase())).map((toolset) => ({
+            roots: registeredTools.toolsets.filter((toolset) => toolset.name.toLocaleLowerCase().includes(this.filter.trim().toLocaleLowerCase())).map((toolset) => ({
                 root: toolset.root,
-                name: toolset.name,
+                label: toolset.name,
             })),
-            onOpenToolset: this.openToolset,
-            getContextMenu: this.getContextMenu,
-            renderTrailing: this.catalogSurface.renderTrailing,
-            emptyMessage: createTextElement(t(this.filter.trim() ? "tools.noToolsMatch" : "shell.noRegisteredToolsYet"), { size: "sm", color: "light" }),
+            onOpen: this.openToolset,
+            menuOf: this.getContextMenu,
+            trailingOf: this.catalogSurface.renderTrailing,
+            empty: t(this.filter.trim() ? "tools.noToolsMatch" : "shell.noRegisteredToolsYet"),
         };
     }
 

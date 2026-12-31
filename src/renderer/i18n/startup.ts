@@ -109,6 +109,7 @@ texts.search = t("menus.searchPlaceholder");
 texts.nothingFound = t("uikit.nothingFound");
 texts.noItems = t("uikit.emptyList");
 texts.notLoaded = t("uikit.notLoaded");
+texts.tryAgain = t("menus.retry");
 texts.more = t("uikit.more");
 texts.selectAll = t("uikit.selectAll");
 texts.clear = t("menus.clear");

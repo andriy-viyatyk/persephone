@@ -42,17 +42,33 @@
         overflow-wrap: anywhere;
     }
 
-    .about-guide-contents [data-type="tree-item"] > .tree-trailing {
-        flex: 1 1 auto;
-        min-width: 0;
+    /* The title is a link, and what it is about takes the rest of the row. */
+    [data-name="about-guide-tree"] [data-page] {
+        cursor: default;
     }
 
-    .about-guide-contents [data-type="tree-item"] > .label {
+    [data-name="about-guide-tree"] [data-page] > .pk-list-label {
         flex: 0 1 auto;
+        color: var(--color-misc-link, currentColor);
+        cursor: pointer;
     }
 
-    /* The summary shares the title's row, so it needs its own gap: without one the
-       two strings collide into "Agent ToolsThe Agent Tools registry is …". */
+    [data-name="about-guide-tree"]:focus-within [data-page][aria-selected="true"] > .pk-list-label {
+        color: inherit;
+    }
+
+    [data-name="about-guide-tree"] [data-page] > .pk-list-label:hover {
+        text-decoration: underline;
+    }
+
+    [data-name="about-guide-tree"] [data-page] > .pk-list-trailing {
+        display: block;
+        flex: 1 1 0;
+        max-width: none;
+        margin-left: 6px;
+        text-overflow: ellipsis;
+    }
+
     /* Back is an action, not the head of the trail: keep it clearly apart. */
     .about-guide-breadcrumbs {
         margin-left: var(--gap-xxl, 16px);
@@ -68,26 +84,6 @@
         padding: 0 var(--space-sm, 4px);
         border: 1px solid var(--color-border-default, currentColor);
         border-radius: var(--radius-md, 4px);
-    }
-
-    /* Only the guide link is clickable, so the row must not claim to be. */
-    .about-guide-tree [data-type="tree-item"] {
-        cursor: default;
-    }
-
-    .about-guide-link {
-        cursor: pointer;
-    }
-
-    .about-guide-summary {
-        display: block;
-        flex: 1 1 auto;
-        margin-left: 12px;
-        max-width: none;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 
     .about-guide-page[hidden],

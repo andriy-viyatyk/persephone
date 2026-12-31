@@ -7,4 +7,4 @@ advancedTexts.all = uikitText("all");
 advancedTexts.back = uikitText("back");
 advancedTexts.remove = uikitText("removeTag");
 
-export { CategoryList, PathInput, TabList, TagsInput, type CategoryListProps, type PathInputProps, type TabItem, type TagsInputProps } from "@persephone-ui/advanced";
+export { CategoryList, MultiTree, PathInput, TabList, TagsInput, type CategoryListProps, type MultiTreeProps, type PathInputProps, type TabItem, type TagsInputProps } from "@persephone-ui/advanced";

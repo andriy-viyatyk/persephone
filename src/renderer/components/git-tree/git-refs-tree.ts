@@ -10,12 +10,8 @@
  *
  * All three roots are always present (even when empty) and are ordinary
  * expandable nodes (not section headers) so the user can collapse/expand them.
- * Side-effect-free: the builder emits plain-string labels and no icons — the view
- * (`decorateNodes`) attaches icons and may replace a label with a styled node. The
- * only slot-backed values are the explicit `SlotText`/`IconRef` arms on
- * `GitRefNode.label`/`icon`; the builder itself creates no elements.
+ * Side-effect-free: icons and colours are the view's.
  */
-import type { IconRef } from "../../uikit/shared/slots";
 import type { GitRefs } from "../../../ipc/git-ipc";
 import { t } from "../../../shared/i18n/t";
 
@@ -25,16 +21,12 @@ export type GitRefNodeKind = "branch" | "remote-branch" | "tag";
 export interface GitRefNode {
     /** Unique value across the whole tree (prefixed by node role). */
     value: string;
-    /** Display label — the path segment / leaf name / root title. The builder
-     *  always emits a plain string; the view may replace it with a styled node
-     *  (e.g. the head-green current-branch label). */
-    label: string | Node;
+    /** Display label — the path segment / leaf name / root title. */
+    label: string;
     /** Leaf kind (branch / remote-branch / tag). Absent on roots + folders. */
     kind?: GitRefNodeKind;
     /** Full ref name for leaves (e.g. "feature/x", "origin/feature/x", "v1.0.0"). */
     refName?: string;
-    /** Leading icon — attached by the view (kept undefined by the builder). */
-    icon?: IconRef;
     /** Child nodes. Absent/empty → leaf (no chevron). */
     items?: GitRefNode[];
 }

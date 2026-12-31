@@ -1,0 +1,5 @@
+@layer app {
+    [data-type="boards-tree"] [data-untrusted]:not([aria-selected="true"]) > .pk-list-label {
+        color: var(--pk-text-muted);
+    }
+}

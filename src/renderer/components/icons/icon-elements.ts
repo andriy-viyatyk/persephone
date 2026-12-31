@@ -76,8 +76,8 @@ export function createFileIconElement(options: {
 /** Create the folder emoji element without adding another wrapper around it. */
 export function createFolderIconElement(): HTMLSpanElement {
     const element = document.createElement("span");
+    element.className = "folder-icon";
     element.style.fontSize = "13px";
-    element.style.paddingBottom = "3px";
     element.textContent = "\u{1F4C1}";
     return element;
 }

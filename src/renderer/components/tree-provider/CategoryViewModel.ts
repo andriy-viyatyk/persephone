@@ -1,3 +1,4 @@
+import { hasWords, searchWords } from "@persephone-ui/core";
 import { TComponentModel } from "../../core/state/model";
 import type { ITreeProvider, ITreeProviderItem } from "../../api/types/io.tree";
 import { treeActionPolicy, watchTreeFolder } from "../../content/tree-providers/tree-provider-capabilities";
@@ -15,7 +16,6 @@ import type { IMountableView } from "../../uikit/shared/vanilla-view";
 import { sameHref, sameHrefs } from "./href-utils";
 import type { GridModelCapability } from "../../uikit/DataGrid";
 import { t } from "../../../shared/i18n/t";
-import { matchesSearchWords } from "./tree-search-filter";
 import { joinTreeChild } from "./tree-path";
 import { parentRowFor } from "../../content/tree-providers/parent-row";
 import { LatestRequest } from "../../core/utils/latest-request";
@@ -638,8 +638,6 @@ const visibleRows = (parentRow: ITreeProviderItem | null, filtered: ITreeProvide
     parentRow && filterItems([parentRow], searchText).length ? [parentRow, ...filtered] : filtered;
 
 function filterItems(items: ITreeProviderItem[], searchText: string): ITreeProviderItem[] {
-    if (!searchText) return items;
-    const words = searchText.toLowerCase().split(" ").filter(Boolean);
-    if (words.length === 0) return items;
-    return items.filter((item) => matchesSearchWords(item.title, words));
+    const words = searchWords(searchText);
+    return words.length === 0 ? items : items.filter((item) => hasWords(item.title, words));
 }

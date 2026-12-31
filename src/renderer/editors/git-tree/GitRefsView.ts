@@ -3,9 +3,10 @@ import type { GitRefNode } from "../../components/git-tree/git-refs-tree";
 import type { GitBranchesState } from "../../components/git-tree/GitBranchesModel";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
-import { TreeView } from "../../uikit/Tree/TreeView";
-import type { TreeProps } from "../../uikit/Tree/types";
+import { Tree, type TreeItem } from "@persephone-ui/core";
 import type { MenuItem } from "../../core/events/context-menu";
+import { addListMenu } from "../../uikit/shared/list-rows";
+import { nameElement } from "../../uikit/shared/name-element";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { GitTreeEditorModel } from "./GitTreeEditorModel";
@@ -13,12 +14,41 @@ import { createGitReadErrorLine } from "../../components/git-tree/git-read-error
 import { t } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Tree/Tree.css";
 
 const ICON_SIZE = 14;
 
 function refIdPart(refName: string): string {
     return refName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ref";
+}
+
+interface GitRefRow extends TreeItem {
+    ref: GitRefNode;
+    isCurrent: boolean;
+}
+
+/** One click shows the commit of a branch or tag, or opens a folder. */
+class GitRefRows extends Tree<GitRefRow> {
+    private readonly icons = new WeakMap<GitRefNode, Element>();
+
+    protected override iconOf({ ref, isCurrent }: GitRefRow): Element | undefined {
+        const icon = this.icons.get(ref) ?? createRefIcon(ref, isCurrent);
+        if (icon) this.icons.set(ref, icon);
+        return icon;
+    }
+
+    protected override showItem(element: HTMLElement, row: GitRefRow): void {
+        super.showItem(element, row);
+        element.querySelector<HTMLElement>(".pk-list-label")!.style.color = row.isCurrent ? REF_COLOR.head : "";
+    }
+}
+
+function createRefIcon({ value, kind }: GitRefNode, isCurrent: boolean): Element | undefined {
+    if (kind) {
+        const color = isCurrent ? REF_COLOR.head : kind === "tag" ? REF_COLOR.tag : kind === "branch" ? REF_COLOR.branch : REF_COLOR.remote;
+        return createIconElement(kind === "tag" ? "tag" : "git", { color });
+    }
+    if (value.startsWith("remote:")) return createIconElement("globe");
+    return value.startsWith("localdir:") || value.startsWith("remotedir:") ? createIconElement("folder-open") : undefined;
 }
 
 export interface GitRefsViewProps {
@@ -30,16 +60,15 @@ export interface GitRefsViewProps {
 export class GitRefsView extends VanillaView<GitRefsViewProps> {
     private model: GitTreeEditorModel;
     private show: GitRefsViewProps["show"];
-    private tree: TreeView<GitRefNode> | undefined;
+    private tree: GitRefRows | undefined;
     private unavailableHost: HTMLDivElement | undefined;
     private treeHost: HTMLDivElement | undefined;
     private refs: GitBranchesState["refs"];
     private gitOk: boolean;
     private expanded: Record<string, boolean> | undefined;
+    private shownExpanded: Record<string, boolean> | undefined;
     private alphabetical: boolean;
     private currentBranch: string | undefined;
-    private activeIndex: number | null = null;
-    private items: GitRefNode[] = [];
     private readonly errorLine = createGitReadErrorLine("git-refs-error");
     private lastProjection: {
         refs: GitBranchesState["refs"];
@@ -78,10 +107,17 @@ export class GitRefsView extends VanillaView<GitRefsViewProps> {
         });
         this.root.append(this.errorLine.element, this.unavailableHost, this.treeHost);
 
-        this.items = this.buildTreeItems();
-        this.tree = this.child(new TreeView<GitRefNode>(this.treeProps()));
-        this.treeHost.append(this.tree.root);
-        this.tree.mount();
+        this.tree = nameElement(this.child(new GitRefRows({
+            compact: true,
+            selectable: false,
+            empty: t(this.show === "branches" ? "git.noBranches" : "git.noTags"),
+            onOpen: ({ ref }) => {
+                if (ref.kind) this.model.revealRef(ref.refName, ref.kind);
+            },
+            onExpandedChange: (expanded) => this.model.setBranchesExpanded(Object.fromEntries(expanded.map((value) => [value, true]))),
+        })), "tree", this.show === "branches" ? "git-branches-tree" : "git-tags-tree");
+        this.treeHost.append(this.tree.mount());
+        this.own(addListMenu(this.tree, (row) => row && this.getContextMenu(row.ref)));
         this.bind(
             this.model.branches.state,
             (state) => ({ refs: state.refs, gitOk: state.gitOk, error: state.error }),
@@ -127,7 +163,7 @@ export class GitRefsView extends VanillaView<GitRefsViewProps> {
             || this.lastProjection.currentBranch !== this.currentBranch
             || this.lastProjection.show !== this.show;
         if (projectionChanged) {
-            this.items = this.buildTreeItems();
+            this.tree?.update({ items: this.buildRows() });
             this.lastProjection = {
                 refs: this.refs,
                 alphabetical: this.alphabetical,
@@ -135,7 +171,11 @@ export class GitRefsView extends VanillaView<GitRefsViewProps> {
                 show: this.show,
             };
         }
-        this.tree?.update(this.treeProps());
+        if (this.shownExpanded !== this.expanded || projectionChanged) {
+            this.shownExpanded = this.expanded;
+            const expanded = this.expanded ?? { [BRANCHES_ROOT_VALUE]: true };
+            this.tree?.update({ expanded: Object.keys(expanded).filter((value) => expanded[value]) });
+        }
         this.setUnavailable(!this.gitOk);
     }
 
@@ -147,98 +187,22 @@ export class GitRefsView extends VanillaView<GitRefsViewProps> {
         this.treeHost.style.display = unavailable ? "none" : "";
     }
 
-    private buildTreeItems(): GitRefNode[] {
+    private buildRows(): GitRefRow[] {
         const roots = buildRefsTree(this.refs, this.alphabetical);
-        const subset = this.show === "branches"
+        const shown = this.show === "branches"
             ? roots.filter((root) => root.value !== TAGS_ROOT_VALUE)
             : roots.find((root) => root.value === TAGS_ROOT_VALUE)?.items ?? [];
-        return this.decorateNodes(subset, this.currentValue());
+        const current = this.currentBranch ? `local:${this.currentBranch}` : undefined;
+        const createRow = (ref: GitRefNode): GitRefRow => ({
+            value: ref.value,
+            label: ref.label,
+            tooltip: ref.refName,
+            ref,
+            isCurrent: ref.value === current,
+            items: ref.items?.map(createRow),
+        });
+        return shown.map(createRow);
     }
-
-    private currentValue(): string | undefined {
-        return this.currentBranch ? `local:${this.currentBranch}` : undefined;
-    }
-
-    private decorateNodes(nodes: GitRefNode[], currentValue: string | undefined): GitRefNode[] {
-        for (const node of nodes) {
-            if (currentValue && node.value === currentValue) {
-                const label = typeof node.label === "string" ? node.label : "";
-                node.label = createTextElement(label, {
-                    color: REF_COLOR.head,
-                    size: "base",
-                });
-            }
-            if (node.items?.length) this.decorateNodes(node.items, currentValue);
-        }
-        return nodes;
-    }
-
-    private treeProps(): TreeProps<GitRefNode> {
-        return {
-            name: this.show === "branches" ? "git-branches-tree" : "git-tags-tree",
-            items: this.items,
-            getChildren: this.getChildren,
-            getIconElement: this.getIconElement,
-            onChange: this.onSelect,
-            getContextMenu: this.getContextMenu,
-            getTooltip: this.getTooltip,
-            repaintSignal: this.currentBranch,
-            defaultExpandedValues: this.expanded ?? { [BRANCHES_ROOT_VALUE]: true },
-            onExpandChange: this.onExpandChange,
-            activeIndex: this.activeIndex,
-            onActiveChange: this.handleActiveChange,
-            emptyMessage: t(this.show === "branches" ? "git.noBranches" : "git.noTags"),
-        };
-    }
-
-    private readonly getChildren = (node: GitRefNode): GitRefNode[] | undefined => node.items;
-
-    private readonly getTooltip = (node: GitRefNode): string | null => node.refName ?? null;
-
-    private readonly handleActiveChange = (index: number | null): void => {
-        this.activeIndex = index;
-        this.tree?.update(this.treeProps());
-    };
-
-    private readonly getIconElement = (node: GitRefNode): Node | undefined => {
-        if (node.value === this.currentValue()) {
-            return createIconElement("git", {
-                width: ICON_SIZE,
-                height: ICON_SIZE,
-                color: REF_COLOR.head,
-            });
-        }
-        if (node.kind === "tag") {
-            return createIconElement("tag", {
-                width: ICON_SIZE,
-                height: ICON_SIZE,
-                color: REF_COLOR.tag,
-            });
-        }
-        if (node.kind === "branch") {
-            return createIconElement("git", {
-                width: ICON_SIZE,
-                height: ICON_SIZE,
-                color: REF_COLOR.branch,
-            });
-        }
-        if (node.kind === "remote-branch") {
-            return createIconElement("git", {
-                width: ICON_SIZE,
-                height: ICON_SIZE,
-                color: REF_COLOR.remote,
-            });
-        }
-        if (node.value.startsWith("remote:")) return createIconElement("globe");
-        if (node.value.startsWith("localdir:") || node.value.startsWith("remotedir:")) {
-            return createIconElement("folder-open");
-        }
-        return undefined;
-    };
-
-    private readonly onSelect = (node: GitRefNode): void => {
-        if (node.kind) this.model.revealRef(node.refName, node.kind);
-    };
 
     private readonly getContextMenu = (node: GitRefNode): MenuItem[] | undefined => {
         const { kind, refName } = node;
@@ -269,13 +233,5 @@ export class GitRefsView extends VanillaView<GitRefsViewProps> {
             }];
         }
         return undefined;
-    };
-
-    private readonly onExpandChange = (value: string | number, isExpanded: boolean): void => {
-        const next = {
-            ...(this.model.state.get().branchesExpanded ?? { [BRANCHES_ROOT_VALUE]: true }),
-        };
-        next[String(value)] = isExpanded;
-        this.model.setBranchesExpanded(next);
     };
 }

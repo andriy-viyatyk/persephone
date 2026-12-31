@@ -29,7 +29,7 @@ nothing of the old components is left. Boards get the kit after this epic, not i
 | [US-2682](../tasks/US-2682-ui-kit-floating/README.md) | All that lies above the page: popover, menu, tooltip, dialog, notification, progress, split button | Implemented |
 | [US-2683](../tasks/US-2683-ui-kit-lists/README.md) | Lists: list, select, multi-select, category list, breadcrumb, path, tags and date input | Implemented |
 | [US-2684](../tasks/US-2684-ui-kit-frame/README.md) | The frame: panels, toolbars, splitters, collapsible panels, tabs of the browser page | Implemented |
-| — | Tree and Explorer | |
+| [US-2685](../tasks/US-2685-ui-kit-tree/README.md) | Tree and Explorer | Implemented |
 | — | Data grid | |
 | — | Markdown viewer, search, minimap, image viewport | |
 | — | Cleaning up: the rest of the old components, name and shape of the folder `uikit/` | |
@@ -100,6 +100,10 @@ nearly all of the renderer is touched, and much of it several times.
   `file-list-search-clear` is `.pk-clear`; pinned links are rows of the list `pinned-links-list`, without `pinned-item`.
 - UI tests, after US-2684: `data-type="panel"` of toolbars is `toolbar`; `collapsible-panel` has the attribute `open` instead of `data-state`, its header is a
   `summary.pk-panel-header`; `browser-tabs-root [data-tab-item]` is `browser-tabs-list .pk-tab` (`.pk-tab-close`, `.pk-tab-add`); `[data-type="splitter"]` stays.
+- UI tests, after US-2685: `data-type="tree-item"` is `.pk-list-item` (`data-name="tree-row"` in the Explorer and its relatives), `[data-selected]` is `aria-selected`, `[data-state="open"]` is
+  `aria-expanded`, `.tree-chevron` is `.pk-list-arrow`. `tree-provider-folder-retry` is only there when old items are still shown; else "Retry" is a button in `[data-note]`. The search finds from the
+  first letter on, and folders too. Boards and tools: `data-type` is `boards-tree` and `tools-tree` on the tree itself.
+- Documents that describe the old tree: `doc/architecture/` (trait-system, key-files, secondary-views), `doc/standards/`, `src/renderer/components/CLAUDE.md`; user guides about the Explorer's search and keys.
 - Documents that describe the old frame: `secondary-views` (header host), `browser-editor`, `component-guide`, `src/renderer/uikit/CLAUDE.md`; user guides with pictures or descriptions of
   the side panels and browser tabs.
 - Drawing options of the old panel (`background`, `border`, `rounded`, `shadow`) that have no use any more.

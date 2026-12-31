@@ -21,6 +21,16 @@
         height: var(--pk-icon);
     }
 
+    /* An emoji, which stands lower than the letters beside it. A list gives it a box of its own. */
+    .folder-icon {
+        padding-bottom: 3px;
+    }
+
+    .pk-list-icon > .folder-icon {
+        padding-bottom: 1px;
+        line-height: 1;
+    }
+
     /* A web page or a board under the mouse would take the drag away from the splitter. */
     :root:has(.pk-splitter[data-dragging]) :is(webview, iframe) {
         pointer-events: none;

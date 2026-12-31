@@ -273,13 +273,12 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
             onItemClick: this.handleItemClick,
             onItemDoubleClick: this.handleItemDoubleClick,
             onContextMenu: this.handleContextMenu,
-            getSecondaryLabel: this.getSecondaryLabel,
+            rootNote: this.createRootPath,
             renderTrailing: this.renderTrailingAction,
         };
     }
 
-    private readonly getSecondaryLabel = (_item: ITreeProviderItem, level: number): Node | undefined => {
-        if (level !== 0) return undefined;
+    private readonly createRootPath = (): Node => {
         const pathWithDisplayMarks = `\u200E${this.model.rootPath}\u200E`;
         // Keep the path smaller than the row name; createTextElement pins its size.
         const pathElement = createTextElement(pathWithDisplayMarks, {
@@ -305,7 +304,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
         if (this.provider && treeActionPolicy(this.provider).localFilesystem) void openWithDefaultApp(item.href);
     };
 
-    private readonly renderTrailingAction = (item: ITreeProviderItem): Node | undefined => {
+    private readonly renderTrailingAction = (item: ITreeProviderItem): Element | undefined => {
         let icon: "board" | "tools" | undefined;
         let name = "";
         let title = "";
@@ -342,7 +341,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
         title: string,
         icon: "board" | "tools",
         onClick: NonNullable<IconButtonProps["onClick"]>,
-    ): Node {
+    ): Element {
         let button = this.trailingButtons.get(href);
         const props = { name, size: "small" as const, title, icon, onClick };
         if (!button) {

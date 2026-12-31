@@ -8,7 +8,8 @@ import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { TreeView } from "../../uikit/Tree/TreeView";
+import { Tree, type TreeItem } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { VanillaView, type IOwnedView } from "../../uikit/shared/vanilla-view";
 import { createSettingsSectionDescriptors } from "./settings-catalog";
 import { SettingsLayoutModel, type SettingsContentItem, type SettingsLayoutSection } from "./SettingsLayoutModel";
@@ -96,20 +97,40 @@ const SECTION_VIEW_FACTORIES: Readonly<Record<string, () => SettingsBuiltInView>
 };
 
 
-function getSettingsContentChildren(item: SettingsContentItem): SettingsContentItem[] | undefined {
-    return item.items;
-}
-
 function getSettingsContentName(item: SettingsContentItem): string {
     return item.kind === "group"
         ? `settings-content-group-${item.value.slice("group:".length)}`
         : `settings-content-section-${item.value.slice("section:".length)}`;
 }
 
+interface ContentRow extends TreeItem {
+    item: SettingsContentItem;
+}
+
+/** The contents beside the settings. A click goes there, also from the row that is selected already. */
+class ContentTree extends Tree<ContentRow> {
+    public constructor(private readonly goTo: (item: SettingsContentItem) => void) {
+        super({ compact: true, expanded: "all", label: t("settings.pageTitle") });
+    }
+
+    protected override pick(index: number): void {
+        this.goTo(this.shown[index].item);
+    }
+
+    protected override enter(index: number): void {
+        this.pick(index);
+    }
+
+    protected override showItem(element: HTMLElement, row: ContentRow): void {
+        super.showItem(element, row);
+        element.dataset.name = getSettingsContentName(row.item);
+    }
+}
+
 export class SettingsView extends VanillaView<SettingsEditorProps> {
     private readonly sectionDescriptors = createSettingsSectionDescriptors(SECTION_VIEW_FACTORIES);
     private readonly layout = new SettingsLayoutModel(this.sectionDescriptors);
-    private contentTree: TreeView<SettingsContentItem> | undefined;
+    private contentTree: ContentTree | undefined;
     private readonly sectionMounts = new Map<string, SettingsSectionMount>();
     private readonly sectionPanels = new Map<string, HTMLDivElement>();
     private readonly sectionWrappers = new Map<string, HTMLDivElement>();
@@ -155,7 +176,6 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
             surface: true,
             direction: "column",
             width: 280,
-            padding: "sm",
             minHeight: 0,
             shrink: false,
             overflow: "hidden",
@@ -188,7 +208,7 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
         void this.rebuildDynamicSections(customEditorRegistry.settingsBoards);
         this.rebuildContentItems();
 
-        const tree = this.child(new TreeView<SettingsContentItem>(this.contentTreeProps()));
+        const tree = nameElement(this.child(new ContentTree(this.handleContentChange)), "tree", "settings-content-tree");
         this.contentTree = tree;
         // The tree takes the pane's remaining height so the footer below it stays pinned to the
         // bottom; `minHeight: 0` lets it shrink rather than pushing the footer out of view.
@@ -196,6 +216,7 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
         tree.root.style.minHeight = "0";
         treePane.append(tree.root);
         tree.mount();
+        this.showContentItems();
 
         this.scrollSpy = new ScrollSpy(
             () => this.panelsElement,
@@ -371,38 +392,21 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
     private readonly rebuildContentItems = (): void => {
         this.layout.rebuildContentItems(this.isNavigableSection);
         this.scrollSpy?.cancelIfSectionNotNavigable();
-        this.contentTree?.update(this.contentTreeProps());
+        this.showContentItems();
     };
 
-    private contentTreeProps() {
-        return {
-            name: "settings-content-tree",
-            items: this.layout.contentItems,
-            getChildren: getSettingsContentChildren,
-            isSelected: this.isContentSelected,
-            repaintSignal: this.layout.selectedContentValue,
-            onChange: this.handleContentChange,
-            defaultExpandAll: true,
-            keyboardNav: true,
-            getTooltip: this.getContentTooltip,
-            getName: getSettingsContentName,
-        };
+    private showContentItems(): void {
+        const createRow = (item: SettingsContentItem): ContentRow => ({ value: item.value, label: item.label, item, items: item.items?.map(createRow) });
+        this.contentTree?.update({ items: this.layout.contentItems.map(createRow), value: this.layout.selectedContentValue });
     }
-
-    private readonly isContentSelected = (item: SettingsContentItem): boolean =>
-        item.value === this.layout.selectedContentValue;
-
-    private readonly getContentTooltip = (item: SettingsContentItem): string => item.label;
 
     private readonly handleContentChange = (item: SettingsContentItem): void => {
         const target = this.resolveNavigationTarget(item);
         if (!target) return;
 
         this.layout.selectedContentValue = item.value;
-        const tree = this.contentTree;
-        if (!tree) return;
-        tree.update(this.contentTreeProps());
-        if (item.kind === "group") tree.model.expandItem(item.value);
+        this.contentTree?.update({ value: item.value });
+        if (item.kind === "group") this.contentTree?.expand(item.value);
         this.scrollSpy?.scrollTo(item.value, target);
     };
 
@@ -434,9 +438,7 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
     private readonly applyScrollSelection = (selectionValue: string, force = false): void => {
         if (!force && selectionValue === this.layout.selectedContentValue) return;
         this.layout.selectedContentValue = selectionValue;
-        // The spy intentionally updates only the controlled selection. In particular, it must not
-        // change activeIndex or call an active-row API, because TreeView would scroll the Content pane.
-        this.contentTree?.update(this.contentTreeProps());
+        this.contentTree?.update({ value: selectionValue });
     };
 
     private readonly handleOpenSettingsFile = (): void => {

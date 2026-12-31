@@ -54,7 +54,7 @@ export class ToolsetCatalogSurface {
         return { source, installedVersion: record.version, updateVersion: candidate?.release.version, id: record.id, update: async () => this.perform(() => this.lifecycle.update(record.id)),
             remove: async () => this.perform(() => this.lifecycle.uninstall(record.id)) };
     }
-    readonly renderTrailing = (root: string): Node | undefined => {
+    readonly renderTrailing = (root: string): Element | undefined => {
         const row = this.row(root);
         if (!row) {
             const toolset = registeredTools.toolsets.find((item) => fpNormalizeForCompare(item.root) === fpNormalizeForCompare(root));

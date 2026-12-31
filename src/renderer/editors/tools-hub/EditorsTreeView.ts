@@ -17,9 +17,10 @@ import { createFolderIconElement } from "../../components/icons/icon-elements";
 import { fpBasename, fpDirname } from "../../core/utils/file-path";
 import { BoardRoot } from "../../../shared/board/board-root";
 import { toClipboard } from "../../api/clipboard";
-import { TraitTypeId, getTraitDragData, hasTraitDragData } from "../../core/traits";
-import { TreeView } from "../../uikit/Tree/TreeView";
-import type { TreeProps } from "../../uikit/Tree/types";
+import { TraitTypeId, getTraitDragData, hasTraitDragData, setTraitDragData } from "../../core/traits";
+import { searchWords, Tree, type TreeItem } from "@persephone-ui/core";
+import { addListMenu } from "../../uikit/shared/list-rows";
+import { nameElement } from "../../uikit/shared/name-element";
 import { createIconElement } from "../../uikit/shared/slots";
 import type { MenuItem } from "../../core/events/context-menu";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -42,13 +43,45 @@ type EditorTreeNode =
     | BuiltinEditorNode
     | RootsTreeNode<"board">;
 
+interface EditorRow extends TreeItem {
+    node: EditorTreeNode;
+}
+
+/** One click opens an editor or a board, or a folder. */
+class EditorRows extends Tree<EditorRow> {
+    private readonly icons = new WeakMap<EditorTreeNode, Element>();
+    private filterText = "";
+
+    /** Only what has these words in its name, with the folders that hold it. */
+    public setFilter(text: string): void {
+        this.filterText = text;
+        this.update({ items: this.props.items });
+    }
+
+    protected override wordsOf(): string[] {
+        return searchWords(this.filterText);
+    }
+
+    protected override iconOf({ node }: EditorRow): Element | undefined {
+        const icon = this.icons.get(node) ?? createNodeIcon(node);
+        if (icon) this.icons.set(node, icon);
+        return icon;
+    }
+}
+
+function createNodeIcon(node: EditorTreeNode): Element | undefined {
+    switch (node.kind) {
+        case "builtin": return createCreatableItemIcon(node.item);
+        case "board": return boardIdentity.glyph(node.root, 16);
+        case "folder": return createFolderIconElement();
+    }
+    return undefined;
+}
+
 export interface EditorsTreeViewProps { onClose?: () => void; onNewCategory?: (categoryId: string) => void }
 
 export class EditorsTreeView extends VanillaView<EditorsTreeViewProps> {
-    private tree: TreeView<EditorTreeNode> | undefined;
-    private activeIndex: number | null = null;
-    private filterText = "";
-    private lastProps: ReturnType<EditorsTreeView["treeProps"]> | undefined;
+    private tree: EditorRows | undefined;
 
     public constructor(props: EditorsTreeViewProps = {}) {
         super(props);
@@ -60,10 +93,16 @@ export class EditorsTreeView extends VanillaView<EditorsTreeViewProps> {
         this.listen(this.root, "dragenter", this.handleUncategorizeDrag);
         this.listen(this.root, "dragover", this.handleUncategorizeDrag);
         this.listen(this.root, "drop", this.handleUncategorizeDrop);
-        this.pushProps();
-        this.tree = this.child(new TreeView<EditorTreeNode>(this.lastProps));
-        this.root.append(this.tree.root);
-        this.tree.mount();
+        this.tree = nameElement(this.child(new EditorRows({
+            compact: true,
+            selectable: false,
+            expanded: "all",
+            draggable: ({ node }) => this.refFor(node) !== undefined,
+            onDragStart: ({ node }, event) => this.startDrag(node, event),
+            onOpen: ({ node }) => this.open(node),
+        })), "tree", "editors-tree");
+        this.root.append(this.tree.mount());
+        this.own(addListMenu(this.tree, (row) => row && this.contextMenu(row.node)));
         this.own(boardRegistry.subscribeMembership(this.refresh));
         this.own(publishedBoards.subscribeCatalog(this.refresh));
         this.own(boardGitCatalog.subscribe(this.refresh));
@@ -79,46 +118,14 @@ export class EditorsTreeView extends VanillaView<EditorsTreeViewProps> {
     protected onUpdate(): void { this.refresh(); }
 
     private readonly refresh = (): void => {
-        if (!this.tree) return;
-        this.pushProps();
+        this.tree?.update({ items: this.createRows() });
     };
 
-    /** Rebuilds the rows; hover changes reuse the last props instead (see handleActiveChange). */
-    private pushProps(): void {
-        const props = this.treeProps();
-        this.lastProps = {
-            ...props,
-            repaintSignal: this.trailingProjectionKey(props.items),
-        };
-        this.tree?.update(this.lastProps);
-    }
-
-    /** Shows only editors and boards whose name contains `text`, with the folders that hold them. */
     public setFilter(text: string): void {
-        if (text === this.filterText) return;
-        this.filterText = text;
-        this.activeIndex = null;
-        this.pushProps();
+        this.tree?.setFilter(text);
     }
 
-    /** Hover highlight, as in the Explorer tree: the Tree reports the row under the mouse. */
-    private readonly handleActiveChange = (index: number | null): void => {
-        this.activeIndex = index;
-        if (this.lastProps) this.tree?.update({ ...this.lastProps, activeIndex: index });
-    };
-
-    private readonly getChildren = (node: EditorTreeNode): EditorTreeNode[] | undefined =>
-        "items" in node ? node.items as EditorTreeNode[] : undefined;
-
-    private readonly handleTreeChange = (node: EditorTreeNode): void => this.open(node);
-
-    private readonly getIconElement = (node: EditorTreeNode): Node | undefined => node.kind === "builtin"
-        ? createCreatableItemIcon(node.item)
-        : node.kind === "board" ? boardIdentity.glyph(node.root, 16) : node.kind === "folder" ? createFolderIconElement() : undefined;
-
-    private readonly getContextMenu = (node: EditorTreeNode): MenuItem[] | undefined => this.contextMenu(node);
-
-    private readonly renderTrailing = (node: EditorTreeNode): Node | undefined => {
+    private trailingOf(node: EditorTreeNode): Element | undefined {
         const ref = this.refFor(node);
         const category = ref && editorCategories.categoryOf(ref);
         const boardRoot = node.kind === "board" ? node.root : undefined;
@@ -147,12 +154,15 @@ export class EditorsTreeView extends VanillaView<EditorsTreeViewProps> {
             text.append(updateButton);
         }
         return text;
-    };
+    }
 
-    private readonly getDragData = (node: EditorTreeNode): unknown | null => {
+    private startDrag(node: EditorTreeNode, event: DragEvent): void {
         const ref = this.refFor(node);
-        return ref ? { kind: "source", ref } : null;
-    };
+        event.stopPropagation();
+        if (!ref || !event.dataTransfer) return;
+        event.dataTransfer.clearData("text/plain"); // a text would be put into an editor that it is dropped on
+        setTraitDragData(event.dataTransfer, TraitTypeId.PinnedEditor, { kind: "source", ref });
+    }
 
     private readonly handleUncategorizeDrag = (event: Event): void => {
         const dragEvent = event as DragEvent;
@@ -173,7 +183,7 @@ export class EditorsTreeView extends VanillaView<EditorsTreeViewProps> {
         editorCategories.unassign(payload.data.ref);
     };
 
-    private treeProps(): TreeProps<EditorTreeNode> & { items: EditorTreeNode[] } {
+    private createRows(): EditorRow[] {
         const builtins: BuiltinEditorNode[] = [
             ...getCreatableItems(settings.get("browser-profiles")).map((item) => ({
                 kind: "builtin" as const, value: item.id, label: getCreatableItemLabel(item), item,
@@ -190,54 +200,19 @@ export class EditorsTreeView extends VanillaView<EditorsTreeViewProps> {
             undefined,
             { leafKind: "board", leafIdPrefix: "board:" },
         );
-        const query = this.filterText.trim().toLocaleLowerCase();
-        const matchingBuiltins = query ? builtins.filter((node) => matches(node.label, query)) : builtins;
-        const matchingBoards = query ? filterBoardNodes(nodes, query) : nodes;
         const items: EditorTreeNode[] = [
-            ...(matchingBuiltins.length || !query
-                ? [{ kind: "builtin-root" as const, value: "builtin-root" as const, label: t("shell.editorCategoryBuiltinRoot"), items: matchingBuiltins }]
-                : []),
-            ...matchingBoards,
+            { kind: "builtin-root", value: "builtin-root", label: t("shell.editorCategoryBuiltinRoot"), items: builtins },
+            ...nodes,
         ];
-        return {
-            name: "editors-tree",
-            items,
-            searchText: query || undefined,
-            getChildren: this.getChildren,
-            defaultExpandAll: true,
-            keyboardNav: true,
-            activeIndex: this.activeIndex,
-            onActiveChange: this.handleActiveChange,
-            onChange: this.handleTreeChange,
-            getIconElement: this.getIconElement,
-            getContextMenu: this.getContextMenu,
-            renderTrailing: this.renderTrailing,
-            traitTypeId: TraitTypeId.PinnedEditor,
-            getDragData: this.getDragData,
-            acceptsDrop: false,
-        };
-    }
-
-    private trailingProjectionKey(items: EditorTreeNode[]): string {
-        const updates = listBoardUpdates();
-        const project = (nodes: EditorTreeNode[]): unknown[] => nodes.map((node) => {
-            const ref = this.refFor(node);
-            const category = ref && editorCategories.categoryOf(ref);
-            const boardRoot = node.kind === "board" ? node.root : undefined;
-            const update = boardRoot
-                ? updates.find((candidate) => BoardRoot.from(candidate.root).equals(boardRoot))
-                : undefined;
-            return {
-                category: category
-                    ? [category.id, category.id === "top" ? t("shell.editorCategoryTop") : category.name]
-                    : null,
-                update: update
-                    ? [update.latestVersion, t("shell.update"), t("shell.updateBoard", { version: update.latestVersion })]
-                    : null,
-                children: "items" in node ? project(node.items as EditorTreeNode[]) : undefined,
-            };
+        const createRow = (node: EditorTreeNode): EditorRow => ({
+            value: node.value,
+            label: node.label,
+            node,
+            disabled: node.kind === "builtin" && node.disabled,
+            trailing: () => this.trailingOf(node) ?? "",
+            items: "items" in node ? node.items?.map(createRow) : undefined,
         });
-        return JSON.stringify(project(items));
+        return items.map(createRow);
     }
 
     private refFor(node: EditorTreeNode): CategoryRef | undefined {
@@ -322,10 +297,6 @@ function isEditorCategoryDragData(value: unknown): value is { kind: "source" | "
     return (data.kind === "source" || data.kind === "category-item") && editorCategories.isRef(data.ref);
 }
 
-function matches(label: string, query: string): boolean {
-    return label.toLocaleLowerCase().includes(query);
-}
-
 function getBundledBoardContextMenu(item: CreatableItem): MenuItem[] | undefined {
     if (!item.bundledBoardId) return undefined;
     if (item.enable) {
@@ -341,20 +312,4 @@ function getBundledBoardContextMenu(item: CreatableItem): MenuItem[] | undefined
         icon: createIconElement("remove", { width: 14, height: 14 }),
         onClick: item.disable,
     }];
-}
-
-/** Keeps matching board leaves and every folder on the path to one; a matching folder keeps all of its boards. */
-function filterBoardNodes(nodes: RootsTreeNode<"board">[], query: string): RootsTreeNode<"board">[] {
-    const result: RootsTreeNode<"board">[] = [];
-    for (const node of nodes) {
-        if (node.kind === "board") {
-            if (matches(node.label, query)) result.push(node);
-        } else if (matches(node.label, query)) {
-            result.push(node);
-        } else {
-            const items = filterBoardNodes(node.items ?? [], query);
-            if (items.length) result.push({ ...node, items });
-        }
-    }
-    return result;
 }

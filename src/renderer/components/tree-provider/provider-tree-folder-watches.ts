@@ -1,6 +1,5 @@
 import type { ITreeProvider } from "../../api/types/io.tree";
 import { isFolderWatchable, type ClassifiedTreeWatchBatch } from "../../content/tree-providers/tree-provider-capabilities";
-import { ProviderTreeExpansion } from "./provider-tree-expansion";
 import type { TreeProviderNode } from "./tree-provider-node";
 import { treeItemListPath } from "./tree-provider-path";
 
@@ -13,7 +12,7 @@ interface FolderWatch {
     pendingBatch?: ClassifiedTreeWatchBatch;
 }
 
-/** Keeps tree-folder subscriptions aligned with the currently expanded tree projection. */
+/** Watches the folders whose content the tree shows. */
 export class ProviderTreeFolderWatches {
     private provider: ITreeProvider | undefined;
     private readonly active = new Map<string, FolderWatch>();
@@ -23,9 +22,7 @@ export class ProviderTreeFolderWatches {
     reconcile(
         provider: ITreeProvider,
         tree: TreeProviderNode | null,
-        displayTree: TreeProviderNode | null,
-        searchText: string,
-        expansion: ProviderTreeExpansion,
+        isOpen: (folder: TreeProviderNode) => boolean,
     ): void {
         if (this.provider !== provider) {
             this.clear();
@@ -41,16 +38,12 @@ export class ProviderTreeFolderWatches {
         if (!tree) {
             desired.set(rootPath, rootPath);
         } else {
-            const expanded = expansion.getDisplayExpansion(displayTree, searchText);
-            const projection = displayTree ?? tree;
-            const walk = (node: TreeProviderNode, isRoot: boolean): void => {
-                if (!node.data.isDirectory) return;
-                const href = node.data.href;
-                const effectivelyExpanded = isRoot || expanded[href] === true;
-                if (effectivelyExpanded) desired.set(href, treeItemListPath(provider, node.data));
-                if (effectivelyExpanded) for (const child of node.items ?? []) walk(child, false);
+            const walk = (node: TreeProviderNode): void => {
+                if (!node.data.isDirectory || !isOpen(node)) return;
+                desired.set(node.data.href, treeItemListPath(provider, node.data));
+                node.items?.forEach(walk);
             };
-            walk(projection, true);
+            walk(tree);
         }
 
         for (const [href, watch] of this.active) {
