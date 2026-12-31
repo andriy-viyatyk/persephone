@@ -48,8 +48,9 @@ A task gets its number and its document when its turn comes, because each one ch
    kit's words, as the kit draws by them; nothing outside of the UIKit reads them on a button.
 3. **The kit's stylesheets are in the layer `uikit`.** Without a layer they would win over every rule of Persephone.
 4. **Only package names are imported** (`@persephone-ui/core`), never a path into `ui-kit/`, so the kit can come from npm later. ESLint checks it.
-5. **What others could use goes into the kit, what only Persephone has stays here:** page tabs, tree providers, Mermaid.
-   The kit never learns anything of Persephone. The folder `uikit/` stays for Persephone's own parts; whether it gets another name and shape is
+5. **The kit is a general library, not Persephone's** (user, 2026-12-31). Something that is missing there goes through `ui-kit/docs/principles.md` before it is
+   added: common functionality goes into the component; for something specific the component gets a stable class, a state attribute or a hook, and Persephone does
+   the rest; rich functionality becomes a second component made from the basic one, in the kit's package `advanced`. What only Persephone has stays here: page tabs, tree providers, Mermaid. The folder `uikit/` stays for Persephone's own parts; whether it gets another name and shape is
    decided when cleaning up, when it is known what is left in it.
 6. **The old stylesheet goes in the task that replaces the component.** An option that means nothing any more is removed with its uses.
 7. **What lies above the page is exchanged in one task.** The kit puts it into the browser's top layer, and its dialogs are native modal ones. An old
