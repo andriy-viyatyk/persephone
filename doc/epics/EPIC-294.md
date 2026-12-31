@@ -25,7 +25,7 @@ In this order. The first one is small and stands alone. The second one changes t
 | Task | Title | Where | Size | Status |
 |------|-------|-------|------|--------|
 | [US-2689](#us-2689-nothing-is-written-by-mistake) | Nothing is written by mistake | Persephone | S | [Implemented](../tasks/US-2689-nothing-written-by-mistake/README.md) |
-| [US-2690](#us-2690-kit-given-is-not-changed) | Kit: "given" is not "changed" | Kit | M | Planned |
+| [US-2690](#us-2690-kit-given-is-not-changed) | Kit: "given" is not "changed" | Kit | M | [Implemented](../tasks/US-2690-kit-given-is-not-changed/README.md) |
 | [US-2691](#us-2691-kit-lists-and-trees) | Kit: lists and trees | Kit | M | Planned |
 | [US-2692](#us-2692-layers-popovers-dialogs-progress) | Layers: popovers, dialogs, progress | Both | M | Planned |
 | [US-2693](#us-2693-grid-filters-and-dates) | Grid, filters and dates | Both | M | Planned |
@@ -100,6 +100,8 @@ In this order. The first one is small and stands alone. The second one changes t
 - **KCOR-B8, APPS-B7:** a refused choice goes back (language, script panel, board toolbar). **APPS-B6:** focus of the notch checkbox.
 - **CROS-R6, BASE-R2, BASE-B8, CROS-B3:** the kit's texts as one typed object per package, with the three that are missing.
 - **BASE-R7, APPS-R4, CROS-R9** (without CSV): small traps and dead code. The layer `components` of two stylesheets (noted in EPIC-293).
+- Found in US-2690: the links list below Tags and Hostnames goes back to the selected link whenever the file changes (`LinkFilterNavigationPanelView.applyState` always calls `scrollSelected`).
+- Found in US-2689: a window that ends within about two seconds after a column was moved and a cell edited loses the new column settings of a grid, but not the text.
 
 ### US-2696: The kit's API, before boards get it
 

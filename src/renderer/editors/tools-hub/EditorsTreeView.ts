@@ -55,7 +55,7 @@ class EditorRows extends Tree<EditorRow> {
     /** Only what has these words in its name, with the folders that hold it. */
     public setFilter(text: string): void {
         this.filterText = text;
-        this.update({ items: this.props.items });
+        this.refresh();
     }
 
     protected override wordsOf(): string[] {

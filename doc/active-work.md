@@ -21,7 +21,7 @@ Overview of all active and planned epics and tasks.
   - [ ] [US-2688: Clean-up after persephone-ui-kit](tasks/US-2688-ui-kit-clean-up/README.md)
 - **EPIC-294** — [Fixes after the review of the move to persephone-ui-kit](epics/EPIC-294.md), from the [review of 2026-12-31](reviews/ui-kit-review-2026-12-31.md); before the rest of EPIC-293
   - [ ] [US-2689: Nothing is written by mistake](tasks/US-2689-nothing-written-by-mistake/README.md)
-  - [ ] [US-2690: Kit: "given" is not "changed"](epics/EPIC-294.md#us-2690-kit-given-is-not-changed)
+  - [ ] [US-2690: Kit: "given" is not "changed"](tasks/US-2690-kit-given-is-not-changed/README.md)
   - [ ] [US-2691: Kit: lists and trees](epics/EPIC-294.md#us-2691-kit-lists-and-trees)
   - [ ] [US-2692: Layers: popovers, dialogs, progress](epics/EPIC-294.md#us-2692-layers-popovers-dialogs-progress)
   - [ ] [US-2693: Grid, filters and dates](epics/EPIC-294.md#us-2693-grid-filters-and-dates)

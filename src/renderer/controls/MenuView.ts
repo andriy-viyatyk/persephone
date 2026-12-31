@@ -20,9 +20,4 @@ export class MenuView extends Menu {
         super({ ...props, search: controlText("searchPlaceholder"), items: () => items().map(kitItem) });
         nameElement(this, "menu", name);
     }
-
-    /** Shows the items as they are now, when it is open. */
-    public refresh(): void {
-        if (this.isOpen) this.update({ items: this.props.items });
-    }
 }

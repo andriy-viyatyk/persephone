@@ -52,7 +52,7 @@ class LinkRows extends List<LinkRow> {
     }
 
     /** Draws the rows again, those of `links` with a new icon. */
-    public refresh(links: ILink[]): void {
+    public redrawLinks(links: ILink[]): void {
         for (const link of links) this.icons.delete(link);
         this.redraw();
     }
@@ -154,7 +154,7 @@ export class LinksListView extends VanillaView<LinksListProps> {
         holder.view = this;
         this.rows = nameElement(this.child(rows), "list", "links-list");
         this.faviconTracker = new FaviconRowTracker((indexes) => {
-            if (!this.isDisposed) this.rows.refresh(indexes.map((index) => this.props.links[index]).filter(Boolean));
+            if (!this.isDisposed) this.rows.redrawLinks(indexes.map((index) => this.props.links[index]).filter(Boolean));
         });
         this.own(() => this.faviconTracker.dispose());
         this.own(() => this.props.onGridModel?.(null));
@@ -177,7 +177,7 @@ export class LinksListView extends VanillaView<LinksListProps> {
         this.listen(this.root, "drop", (event) => this.forwardDrag(this.props.onItemDrop, event));
         this.sync(this.props);
         this.props.onGridModel?.({
-            update: () => this.rows.refresh([]),
+            update: () => this.rows.redrawLinks([]),
             scrollToRow: async (index: number, align?: RowAlign) => this.scrollToIndex(index, align),
         });
     }
