@@ -1,4 +1,4 @@
-import { SplitterView, type SplitterProps } from "../../uikit/Splitter/SplitterView";
+import { GroupSplitter } from "./GroupSplitter";
 import { SplitLayout } from "./SplitLayout";
 
 /**
@@ -13,11 +13,11 @@ import { SplitLayout } from "./SplitLayout";
  *
  * Visual structure (all elements are siblings in the main container):
  *   placeholder-left  — positioned via CSS (left: 0, width: N px)
- *   placeholder-right — positioned via CSS (left: N+8 px, right: 0)
- *   splitter          — positioned via CSS (left: N px, width: 8px)
+ *   placeholder-right — positioned via CSS (left: N px + the gap, right: 0)
+ *   splitter          — positioned via CSS (left: N px, as wide as the gap)
  */
 export class GroupContainer {
-    readonly splitter: SplitterView;
+    readonly splitter: GroupSplitter;
     private readonly layout: SplitLayout;
     private disposed = false;
     private _compareMode = false;
@@ -31,32 +31,12 @@ export class GroupContainer {
         this.setGroupedStyle(leftPlaceholder, "left");
         this.setGroupedStyle(rightPlaceholder, "right");
 
-        let layout: SplitLayout | undefined;
-        const onChange = (value: number): void => layout?.handleChange(value);
-        const onDoubleClick = (): void => layout?.reset();
-        const splitterProps: SplitterProps & { onDoubleClick: () => void } = {
-            name: "page-group-splitter",
-            orientation: "vertical",
-            side: "before",
-            background: "dark",
-            hoverBackground: "light",
-            border: "none",
-            value: 0,
-            onChange,
-            onDoubleClick,
-        };
-
-        // Create splitter with callbacks that target the layout after initialization.
-        this.splitter = new SplitterView(splitterProps);
+        this.splitter = new GroupSplitter({
+            onMove: (left) => this.layout.moveTo(left),
+            onReset: () => this.layout.reset(),
+        });
         try {
-            this.layout = new SplitLayout(
-                container,
-                leftPlaceholder,
-                rightPlaceholder,
-                this.splitter,
-                splitterProps,
-            );
-            layout = this.layout;
+            this.layout = new SplitLayout(container, leftPlaceholder, rightPlaceholder, this.splitter);
             // Insert the handle as the same last sibling, after initial layout is applied.
             container.appendChild(this.splitter.root);
             this.splitter.mount();
@@ -119,6 +99,9 @@ export class GroupContainer {
             display: "flex",
             flexDirection: "row",
             overflow: "hidden",
+            // The gap between the two pages is the splitter's.
+            paddingLeft: side === "right" ? "0" : "",
+            paddingRight: side === "left" ? "0" : "",
         });
         if (side === "right") {
             el.style.right = "0";
@@ -134,6 +117,8 @@ export class GroupContainer {
             left: "",
             right: "",
             width: "",
+            paddingLeft: "",
+            paddingRight: "",
             flex: "",
             flexShrink: "",
             minWidth: "",

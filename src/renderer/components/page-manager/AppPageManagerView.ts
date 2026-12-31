@@ -427,6 +427,8 @@ function clamp(value: number, minimum: number, maximum: number): number {
 
 function applyStandaloneStyle(element: HTMLDivElement): void {
     Object.assign(element.style, {
+        paddingLeft: "",
+        paddingRight: "",
         top: "",
         bottom: "",
         left: "",

@@ -17,7 +17,7 @@ import "./BrowserPromptBars.css";
  * a warning tint, a bold left bar and a warning icon, so the bar does not read as page chrome.
  */
 function attentionBar(name: string): HTMLDivElement {
-    const root = createPanelElement({ name, direction: "row", align: "center", gap: "md", paddingX: "md", paddingY: "xs", shrink: false });
+    const root = createPanelElement({ name, surface: true, direction: "row", align: "center", gap: "md", paddingX: "md", paddingY: "xs", shrink: false });
     root.dataset.tone = "attention";
     const icon = WarningIcon.createElement({ width: 18, height: 18 });
     icon.dataset.part = "attention-icon";
@@ -37,7 +37,7 @@ export class PopupBlockedView extends VanillaView<{ model: BrowserEditor; count:
     private readonly allow: ButtonView;
     private readonly dismiss: IconButtonView;
     public constructor(props: { model: BrowserEditor; count: number }) {
-        const root = createPanelElement({ name: "popup-blocked-bar", direction: "row", align: "center", gap: "md", paddingX: "md", paddingY: "xs", background: "light", borderBottom: true, shrink: false });
+        const root = createPanelElement({ name: "popup-blocked-bar", surface: true, direction: "row", align: "center", gap: "md", paddingX: "md", paddingY: "xs", shrink: false });
         super(props, root); this.allow = this.child(new ButtonView({ name: "popup-allow", size: "small", variant: "quiet", children: t("browser.allow"), onClick: props.model.prompts.allowPopups })); this.dismiss = this.child(new IconButtonView({ name: "popup-dismiss", size: "small", icon: "close", title: t("browser.dismiss"), onClick: props.model.prompts.dismissBlockedPopups }));
         root.append(createPanelElement({ flex: true }, [this.text]), this.allow.root, this.dismiss.root);
     }

@@ -45,12 +45,12 @@ export class RootsPanelView extends VanillaView<RootsPanelProps> {
     private reindexAllButton: ButtonView | undefined;
 
     public constructor(props: RootsPanelProps) {
-        super(props, createPanelElement({ direction: "column" }));
+        super(props, createPanelElement({ name: "mneme-roots", surface: true, direction: "column", shrink: false }));
     }
 
     protected onMount(): void {
         const header = createPanelElement({
-            background: "dark", borderBottom: true, direction: "row", align: "center", gap: "sm",
+            borderBottom: true, direction: "row", align: "center", gap: "sm",
             paddingX: "lg", paddingY: "sm",
         });
         header.append(text(t("mneme.roots"), undefined, "base"), createPanelElement({ flex: true }));

@@ -2,7 +2,7 @@
     .panel-root {
         display: flex;
         box-sizing: border-box;
-        /* flex-direction: row is the CSS default. */
+        flex-direction: row;
     }
 
     .panel-root[data-direction="column"] { flex-direction: column; }

@@ -218,8 +218,7 @@ export class BrowserTabsModel {
     };
 
     setPanelWidth = (width: number) => {
-        const clamped = Math.max(34, Math.min(400, width));
-        this.model.state.update((s) => { s.tabsPanelWidth = clamped; });
+        this.model.state.update((s) => { s.tabsPanelWidth = width; });
     };
 
     dispose = async () => {

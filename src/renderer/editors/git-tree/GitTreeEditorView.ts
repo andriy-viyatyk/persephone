@@ -1,16 +1,11 @@
 import type { MenuItem } from "../../core/events/context-menu";
 import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
 import { DividerView } from "../../uikit/Divider/DividerView";
-import { SegmentedControl } from "@persephone-ui/core";
+import { SegmentedControl, Splitter } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
 import { SplitButtonView } from "../../uikit/SplitButton/SplitButtonView";
-import { SplitterView } from "../../uikit/Splitter/SplitterView";
 import { TagView } from "../../uikit/Tag/TagView";
-import {
-    applyPanelAttributes,
-    createPanelElement,
-    resolvePanelAttributes,
-} from "../../uikit/Panel/panel-style";
+import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { PageToolbarView, type PageToolbarViewProps } from "../base/PageToolbarView";
@@ -138,7 +133,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
     private bodyRoot: HTMLDivElement | undefined;
     private bodyMessageSignature: BodyMessageSignature | undefined;
     private gitTreeView: GitTreeView | undefined;
-    private bottomSplitter: SplitterView | undefined;
+    private bottomSplitter: Splitter | undefined;
     private bottomPanel: HTMLDivElement | undefined;
     private bottomTabsPanel: HTMLDivElement | undefined;
     private bottomScrollPanel: HTMLDivElement | undefined;
@@ -147,7 +142,6 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
     private activeBottomTab: "commit" | "diff" | undefined;
     private readonly errorLine = createGitReadErrorLine("git-history-error");
 
-    private containerHeight = 0;
     private loading = false;
     private gitOk = true;
     private hasCommits = false;
@@ -169,8 +163,8 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
             direction: "column",
             flex: 1,
             overflow: "hidden",
-            background: "default",
         }));
+        this.root.dataset.pageGround = "";
         this.model = props.model;
     }
 
@@ -205,20 +199,16 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
             this.toolbarDivider.root,
         );
         this.pageToolbar = this.child(new PageToolbarView(this.pageToolbarProps()));
-        this.root.append(this.pageToolbar.root, this.errorLine.element);
+        this.root.append(createPanelElement(
+            { name: "git-tree-toolbar-panel", surface: true, direction: "column", shrink: false },
+            [this.pageToolbar.root, this.errorLine.element],
+        ));
         this.pageToolbar.mount();
         this.repoTag.mount();
         this.pullButton.mount();
         this.pushButton.mount();
         this.toolbarDivider.mount();
         this.refreshButton.mount();
-
-        const resizeObserver = new ResizeObserver(([entry]) => {
-            this.containerHeight = entry.contentRect.height;
-            this.syncLayout();
-        });
-        resizeObserver.observe(this.root);
-        this.own(() => resizeObserver.disconnect());
 
         this.bind(this.model.state, selectEditorSurface, this.syncEditorState);
         this.bind(this.model.gitTree.state, selectGitTreeSurface, this.syncGitTreeSurface);
@@ -240,7 +230,6 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
         return {
             name: "git-tree-toolbar",
             model: this.model,
-            borderBottom: true,
             children: this.toolbarGroup,
             rightContributions: this.refreshButton.root,
         };
@@ -324,30 +313,8 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
     };
 
     private syncLayout(): void {
-        const maxHeight = this.containerHeight > 0 ? Math.round(this.containerHeight * 0.8) : Infinity;
-        const panelHeight = this.panelHeight();
-        this.bottomSplitter?.update({
-            name: "git-tree-bottom-splitter",
-            orientation: "horizontal",
-            value: panelHeight,
-            onChange: this.model.setBottomPanelHeight,
-            onEnd: this.rememberBottomPanelHeight,
-            side: "after",
-            border: "before",
-            min: 120,
-            max: maxHeight,
-        });
-        if (this.bottomPanel) {
-            applyPanelAttributes(this.bottomPanel, resolvePanelAttributes({
-                name: "git-tree-bottom-panel",
-                direction: "column",
-                shrink: false,
-                height: panelHeight,
-                minHeight: 120,
-                maxHeight,
-                overflow: "hidden",
-            }));
-        }
+        const size = this.panelHeight();
+        if (this.bottomSplitter && this.bottomSplitter.size !== size) this.bottomSplitter.update({ size });
     }
 
     private ensureHistoryBody(): void {
@@ -357,7 +324,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
             return;
         }
         this.bodyRoot?.remove();
-        this.bodyRoot = createPanelElement({ direction: "column", flex: 1, height: 0 });
+        this.bodyRoot = createPanelElement({ name: "git-tree-history", surface: true, direction: "column", flex: 1, height: 0 });
         this.gitTreeView = this.child(new GitTreeView(this.gitTreeProps()));
         this.bodyRoot.append(this.gitTreeView.root);
         this.root.append(this.bodyRoot);
@@ -381,7 +348,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
         if (sameBodyMessage(this.bodyMessageSignature, nextMessageSignature)) return;
         this.bodyMessageSignature = nextMessageSignature;
         this.releaseBody();
-        this.bodyRoot = createPanelElement({ padding: "xl" }, [
+        this.bodyRoot = createPanelElement({ surface: true, padding: "xl", flex: 1 }, [
             createTextElement(text, { color: "light" }),
         ]);
         this.root.append(this.bodyRoot);
@@ -398,24 +365,22 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
 
     private ensureBottomSurface(): void {
         if (!this.bottomPanel || !this.bottomTabsPanel || !this.bottomScrollPanel || !this.bottomTabControl || !this.bottomSplitter) {
-            this.bottomSplitter = this.child(new SplitterView({
-                name: "git-tree-bottom-splitter",
-                orientation: "horizontal",
-                value: this.panelHeight(),
-                onChange: this.model.setBottomPanelHeight,
-                onEnd: this.rememberBottomPanelHeight,
-                side: "after",
-                border: "before",
+            this.bottomSplitter = nameElement(this.child(new Splitter({
+                size: this.panelHeight(),
+                defaultSize: DEFAULT_PANEL_H,
+                resizes: "after",
                 min: 120,
-                max: this.maxPanelHeight(),
-            }));
+                minOther: 120,
+                onChange: (size) => {
+                    this.model.setBottomPanelHeight(Number(size));
+                    writeGitTreeBottomPanelHeight(Number(size));
+                },
+            })), "splitter", "git-tree-bottom-splitter");
             this.bottomPanel = createPanelElement({
                 name: "git-tree-bottom-panel",
+                surface: true,
                 direction: "column",
-                shrink: false,
-                height: this.panelHeight(),
-                minHeight: 120,
-                maxHeight: this.maxPanelHeight(),
+                flex: `0 0 ${this.panelHeight()}px`,
                 overflow: "hidden",
             });
             this.bottomTabsPanel = createPanelElement({
@@ -425,7 +390,6 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
                 paddingX: "sm",
                 paddingY: "xs",
                 shrink: false,
-                background: "dark",
                 borderBottom: true,
             });
             this.bottomScrollPanel = createPanelElement({
@@ -521,19 +485,7 @@ export class GitTreeEditorView extends VanillaView<{ model: GitTreeEditorModel }
     }
 
     private panelHeight(): number {
-        return Math.min(
-            this.bottomPanelHeight ?? readGitTreeBottomPanelHeight() ?? DEFAULT_PANEL_H,
-            this.maxPanelHeight(),
-        );
-    }
-
-    private readonly rememberBottomPanelHeight = (): void => {
-        const height = this.model.state.get().bottomPanelHeight ?? this.panelHeight();
-        writeGitTreeBottomPanelHeight(height);
-    };
-
-    private maxPanelHeight(): number {
-        return this.containerHeight > 0 ? Math.round(this.containerHeight * 0.8) : Infinity;
+        return this.bottomPanelHeight ?? readGitTreeBottomPanelHeight() ?? DEFAULT_PANEL_H;
     }
 
     private readonly syncSelectedCommit = (): void => {

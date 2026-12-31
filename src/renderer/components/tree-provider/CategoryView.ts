@@ -189,7 +189,6 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
             name: "category-footer",
             direction: "row",
             align: "center",
-            background: "dark",
             borderTop: true,
         });
         this.footer.classList.add("category-footer");

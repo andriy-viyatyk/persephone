@@ -1,4 +1,4 @@
-import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
+import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
@@ -29,7 +29,7 @@ function connectionTone(status: string): DotTone | undefined {
 interface StoppedConfigProps { model: MnemeConfigEditorModel; }
 class StoppedConfigView extends VanillaView<StoppedConfigProps> {
     private start: ButtonView | undefined; private settings: ButtonView | undefined;
-    public constructor(props: StoppedConfigProps) { super(props, createPanelElement({ direction: "column", flex: true, align: "center", justify: "center", gap: "md" })); }
+    public constructor(props: StoppedConfigProps) { super(props, createPanelElement({ surface: true, direction: "column", flex: true, align: "center", justify: "center", gap: "md" })); }
     protected onMount(): void {
         const dot = this.child(new DotView({ size: "large" }));
         this.start = this.child(new ButtonView({ name: "mneme-start", variant: "primary", children: t("mneme.start", { product: untranslated("Mneme") }), onClick: () => { void this.props.model.startMneme(); } }));
@@ -43,7 +43,7 @@ class StoppedConfigView extends VanillaView<StoppedConfigProps> {
 interface WarningProps { message: string; }
 class ConfigWarningView extends VanillaView<WarningProps> {
     private message: HTMLSpanElement | undefined;
-    public constructor(props: WarningProps) { super(props, createPanelElement({ direction: "row", align: "center", gap: "sm", paddingX: "lg", paddingY: "xs", background: "light", borderBottom: true })); }
+    public constructor(props: WarningProps) { super(props, createPanelElement({ direction: "row", align: "center", gap: "sm", paddingX: "lg", paddingY: "xs", borderTop: true })); }
     protected onMount(): void { const dot = this.child(new DotView({ tone: "warning" })); this.message = createTextElement(this.props.message, { size: "md", color: "warning" }); this.root.append(dot.root, this.message); dot.mount(); }
     protected onUpdate(props: WarningProps): void { this.message.textContent = props.message; }
 }
@@ -53,7 +53,7 @@ class RunningConfigView extends VanillaView<RunningConfigProps> {
     private connectionDot: DotView | undefined; private connectionText: HTMLSpanElement | undefined; private urlText: HTMLSpanElement | undefined;
     private restartButton: IconButtonView | undefined; private warningHost: HTMLDivElement | undefined; private errorHost: HTMLDivElement | undefined; private body: HTMLDivElement | undefined;
     private healthWarning: ConfigWarningView | undefined; private modelPanel: ModelPanelView | undefined; private rootsPanel: RootsPanelView | undefined;
-    public constructor(props: RunningConfigProps) { super(props, createPanelElement({ direction: "column", flex: true, overflow: "hidden" })); this.root.tabIndex = -1; }
+    public constructor(props: RunningConfigProps) { super(props, createPanelElement({ direction: "column", flex: true, overflow: "hidden" })); this.root.dataset.pageGround = ""; this.root.tabIndex = -1; }
     protected onMount(): void {
         const bar = createPanelElement({ name: "mneme-status-bar", direction: "row", align: "center", gap: "sm", paddingLeft: "lg", paddingRight: "lg", paddingY: "sm", flex: true });
         this.connectionDot = this.child(new DotView({})); this.connectionText = createTextElement(""); bar.append(this.connectionDot.root, this.connectionText);
@@ -62,10 +62,10 @@ class RunningConfigView extends VanillaView<RunningConfigProps> {
         const mcp = this.child(new IconButtonView({ name: "mneme-open-mcp-inspector", size: "small", icon: "mcp", title: t("mneme.openInspector", { protocol: untranslated("MCP") }), onClick: () => { void this.props.model.openInMcpInspector(); } }));
         const log = this.child(new IconButtonView({ name: "mneme-open-log", size: "small", icon: "log", title: t("mneme.openLog", { product: untranslated("Mneme") }), onClick: () => { void this.props.model.openLog(); } }));
         bar.append(this.warningHost, spacer.root, mcp.root, log.root); this.connectionDot.mount(); spacer.mount(); mcp.mount(); log.mount();
-        const toolbar = this.child(new EditorToolbarView({ borderBottom: true, children: bar }));
-        this.body = createPanelElement({ name: "mneme-body", direction: "column", flex: true, overflow: "auto", height: 0 });
+        const toolbar = this.child(new EditorToolbarView({ children: bar }));
+        this.body = createPanelElement({ name: "mneme-body", direction: "column", flex: true, overflow: "auto", height: 0 }); this.body.dataset.pageGround = "";
         this.modelPanel = this.child(new ModelPanelView({ model: this.props.model, state: this.props.state })); this.rootsPanel = this.child(new RootsPanelView({ model: this.props.model, state: this.props.state }));
-        this.body.append(this.modelPanel.root, this.rootsPanel.root); this.modelPanel.mount(); this.rootsPanel.mount(); this.root.append(toolbar.root, this.errorHost, this.body); toolbar.mount();
+        this.body.append(this.modelPanel.root, this.rootsPanel.root); this.modelPanel.mount(); this.rootsPanel.mount(); this.root.append(createPanelElement({ surface: true, direction: "column", shrink: false }, [toolbar.root, this.errorHost]), this.body); toolbar.mount();
         this.sync(this.props);
     }
     protected onUpdate(props: RunningConfigProps): void { this.sync(props); }
@@ -77,7 +77,7 @@ class RunningConfigView extends VanillaView<RunningConfigProps> {
         else if (connected && this.restartButton) { this.releaseChild(this.restartButton); this.restartButton = undefined; }
         if (state.url) { if (!this.urlText) { this.urlText = createTextElement(state.url, { size: "md", color: "light" }); this.warningHost.append(this.urlText); } else this.urlText.textContent = state.url; }
         else { this.urlText?.remove(); this.urlText = undefined; }
-        const hasError = state.connectionStatus === "error" && !!state.errorMessage; this.errorHost.replaceChildren(); if (hasError) this.errorHost.append(createPanelElement({ paddingX: "lg", paddingY: "xs", background: "light", borderBottom: true }, [createTextElement(state.errorMessage, { size: "md", color: "error" })]));
+        const hasError = state.connectionStatus === "error" && !!state.errorMessage; this.errorHost.replaceChildren(); if (hasError) this.errorHost.append(createPanelElement({ paddingX: "lg", paddingY: "xs", borderTop: true }, [createTextElement(state.errorMessage, { size: "md", color: "error" })]));
         const needsHealth = connected && isModelMissing(state.status);
         if (needsHealth && !this.healthWarning) { this.healthWarning = this.child(new ConfigWarningView({ message: t("mneme.noEmbeddingModel") })); this.root.insertBefore(this.healthWarning.root, this.body); this.healthWarning.mount(); }
         else if (!needsHealth && this.healthWarning) { this.releaseChild(this.healthWarning); this.healthWarning = undefined; }
@@ -89,7 +89,7 @@ export interface MnemeConfigEditorViewProps { model: MnemeConfigEditorModel; }
 
 export class MnemeConfigEditorView extends VanillaView<MnemeConfigEditorViewProps> {
     private model: MnemeConfigEditorModel; private stateSubscription: (() => void) | undefined; private connected = false; private live = false; private inventoryGeneration = 0; private pageModel: StoppedConfigView | RunningConfigView | undefined;
-    public constructor(props: MnemeConfigEditorViewProps) { super(props, createPanelElement({ name: "mneme-config-root", direction: "column", flex: true })); this.model = props.model; }
+    public constructor(props: MnemeConfigEditorViewProps) { super(props, createPanelElement({ name: "mneme-config-root", direction: "column", flex: true, overflow: "hidden" })); this.root.dataset.pageGround = ""; this.model = props.model; }
     protected onMount(): void { this.live = true; this.subscribeToModel(this.model); }
     protected onUpdate(props: MnemeConfigEditorViewProps): void { const model = props.model; if (model !== this.model) this.replaceModelSubscription(model); this.sync(this.model.state.get()); }
     protected onDispose(): void { this.live = false; this.stateSubscription?.(); this.stateSubscription = undefined; this.inventoryGeneration++; this.pageModel = undefined; }
@@ -102,7 +102,6 @@ export class MnemeConfigEditorView extends VanillaView<MnemeConfigEditorViewProp
     private applyModelState(model: MnemeConfigEditorModel): void { if (!this.live || this.model !== model) return; const state = model.state.get(); const nextConnected = state.connectionStatus === "connected"; if (nextConnected && !this.connected) this.loadInventory(model); this.connected = nextConnected; this.sync(state); }
     private loadInventory(model: MnemeConfigEditorModel): void { const generation = ++this.inventoryGeneration; void model.loadIndexInventory().then(() => { if (this.model !== model || generation !== this.inventoryGeneration) return; }).catch(() => { /* inventory is best-effort and the model owns its error surface */ }); }
     private sync(state: MnemeConfigEditorState): void {
-        applyPanelAttributes(this.root, resolvePanelAttributes(state.running ? { name: "mneme-config-root", direction: "column", flex: true, overflow: "hidden" } : { name: "mneme-config-root", direction: "column", flex: true, align: "center", justify: "center", gap: "md" }));
         this.root.tabIndex = -1;
         const running = state.running;
         if (!this.pageModel || (running && !(this.pageModel instanceof RunningConfigView)) || (!running && !(this.pageModel instanceof StoppedConfigView))) {

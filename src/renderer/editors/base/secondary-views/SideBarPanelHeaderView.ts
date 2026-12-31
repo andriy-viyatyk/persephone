@@ -1,174 +1,97 @@
-import { createPanelElement } from "../../../uikit/Panel/panel-style";
-import { createTextElement } from "../../../uikit/Text/text-style";
+import { createContentsElement } from "../../../uikit/shared/create-contents-element";
 import { setTooltip } from "@persephone-ui/core";
 import { createIconElement } from "../../../uikit/shared/slots";
-import "./SideBarPanelHeader.css";
 import { t } from "../../../../shared/i18n/t";
 
-export interface SideBarPanelHeaderDomProps {
-    headerHost: HTMLDivElement | null;
+/** What stands in the header of a side panel. */
+export interface SidePanelHeaderParts {
+    title: string;
+    tooltip?: string;
+    icon?: Element;
+    actions: Element[];
+}
+
+/** The header of one panel in the stack; the panel's own view says what stands in it. */
+export interface SidePanelHeaderHost {
+    show(parts: SidePanelHeaderParts | undefined): void;
+}
+
+export interface SideBarPanelHeaderProps {
+    headerHost: SidePanelHeaderHost | null;
     icon?: Node;
-    badge?: Node;
-    title: string | Node;
+    /** Stands between the icon and the title. */
+    badge?: Element;
+    title: string;
     titleAttribute?: string;
-    actions?: Node;
+    actions?: Element;
     onShowMain?: () => void;
     showMainTitle?: string;
     showMainActive?: boolean;
 }
 
 export interface SideBarPanelHeaderHandle {
-    update(props: SideBarPanelHeaderDomProps): void;
+    update(props: SideBarPanelHeaderProps): void;
     dispose(): void;
 }
 
-class SideBarPanelHeaderDom implements SideBarPanelHeaderHandle {
-    private readonly titleElement: HTMLSpanElement;
-    private readonly titleGroup: HTMLDivElement;
-    private readonly actionsGroup: HTMLDivElement;
-    private currentHeader: HTMLDivElement | null = null;
-    private currentIcon: Node | undefined;
-    private iconNode: Node | undefined;
-    private currentBadge: Node | undefined;
-    private currentTitleNode: Node | undefined;
-    private currentActions: Node | undefined;
-    private readonly showMainButton: HTMLButtonElement;
-    private showMainAction: (() => void) | undefined;
+class SideBarPanelHeader implements SideBarPanelHeaderHandle {
+    private readonly iconPlace = createContentsElement("side-panel-icon");
+    private readonly showMainButton = document.createElement("button");
+    private host: SidePanelHeaderHost | null = null;
+    private showMain: (() => void) | undefined;
     private disposed = false;
 
-    public constructor(props: SideBarPanelHeaderDomProps) {
-        this.titleElement = createTextElement("", {
-            color: "inherit",
-            size: "md",
-            truncate: true,
-        });
-        this.titleGroup = createPanelElement(
-            {
-                name: "sidebar-panel-title",
-                direction: "row",
-                align: "center",
-                gap: "sm",
-                flex: 1,
-                width: 0,
-                overflow: "hidden",
-            },
-            [this.titleElement],
-        );
-        this.actionsGroup = createPanelElement({
-            name: "sidebar-panel-actions",
-            direction: "row",
-            align: "center",
-            gap: "xs",
-            shrink: false,
-        });
-        // CollapsiblePanelStack toggles a panel on any header click except inside
-        // [data-part="header-buttons"], so a panel's own header actions carry that marker
-        // too: pressing one acts on the panel instead of collapsing it.
-        this.actionsGroup.dataset.part = "header-buttons";
-        this.showMainButton = document.createElement("button");
-        this.showMainButton.type = "button";
-        this.showMainButton.dataset.type = "sidebar-show-main";
-        this.showMainButton.append(createIconElement("chevron-right"));
-        this.showMainButton.addEventListener("click", this.onShowMainClick);
+    public constructor(props: SideBarPanelHeaderProps) {
+        const button = this.showMainButton;
+        button.type = "button";
+        button.className = "pk-icon-button";
+        button.dataset.type = "sidebar-show-main";
+        button.append(createIconElement("chevron-right"));
+        button.addEventListener("click", () => this.showMain?.());
         this.update(props);
     }
 
-    public update(props: SideBarPanelHeaderDomProps): void {
+    public update(props: SideBarPanelHeaderProps): void {
         if (this.disposed) return;
+        this.showMain = props.onShowMain;
+        // The colour says it, and not a filled button: the header has only small signs.
+        if (props.showMainActive) this.showMainButton.dataset.tone = "accent";
+        else delete this.showMainButton.dataset.tone;
+        const showMainTitle = props.showMainTitle ?? t("shell.secondaryViewHeaderTooltip");
+        this.showMainButton.setAttribute("aria-label", showMainTitle);
+        setTooltip(this.showMainButton, showMainTitle);
 
-        if (typeof props.title === "string") {
-            this.currentTitleNode?.parentNode?.removeChild(this.currentTitleNode);
-            this.currentTitleNode = undefined;
-            this.titleElement.textContent = props.title;
-        } else {
-            this.titleElement.textContent = "";
-            if (this.currentTitleNode !== props.title) {
-                this.currentTitleNode?.parentNode?.removeChild(this.currentTitleNode);
-                this.currentTitleNode = props.title;
-            }
-        }
-        const titleTarget = typeof props.title === "string"
-            ? this.titleElement
-            : props.title instanceof Element ? props.title : undefined;
-        if (titleTarget) {
-            if (props.titleAttribute === undefined) titleTarget.removeAttribute("title");
-            else titleTarget.setAttribute("title", props.titleAttribute);
-        }
-
-        if (this.currentBadge !== props.badge) {
-            this.currentBadge?.parentNode?.removeChild(this.currentBadge);
-            this.currentBadge = props.badge;
-        }
-        this.titleGroup.replaceChildren(
-            ...(this.currentBadge ? [this.currentBadge] : []),
-            this.currentTitleNode ?? this.titleElement,
-        );
-
-        if (this.currentIcon !== props.icon) {
-            if (this.iconNode) this.iconNode.parentNode?.removeChild(this.iconNode);
-            this.currentIcon = props.icon;
-            this.iconNode = props.icon;
-        }
-
-        if (this.currentActions !== props.actions) {
-            this.actionsGroup.replaceChildren();
-            this.currentActions = props.actions;
-            if (props.actions) this.actionsGroup.append(props.actions);
-        }
-
-        this.showMainAction = props.onShowMain;
-        if (props.showMainActive) this.showMainButton.dataset.active = "";
-        else delete this.showMainButton.dataset.active;
-        if (!props.onShowMain) this.showMainButton.remove();
-        setTooltip(this.showMainButton, props.onShowMain
-            ? props.showMainTitle ?? t("shell.secondaryViewHeaderTooltip") : undefined);
-
-        if (this.currentHeader !== props.headerHost) {
-            this.detachNodes();
-            this.currentHeader = props.headerHost;
-        }
-        this.attachNodes();
+        if (this.host !== props.headerHost) this.host?.show(undefined);
+        this.host = props.headerHost;
+        this.host?.show({
+            title: props.title,
+            tooltip: props.titleAttribute,
+            icon: this.iconOf(props),
+            actions: [
+                ...(props.actions ? [props.actions] : []),
+                ...(props.onShowMain ? [this.showMainButton] : []),
+            ],
+        });
     }
 
     public dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
-        this.detachNodes();
-        this.actionsGroup.replaceChildren();
-        this.currentActions = undefined;
-        this.showMainAction = undefined;
-        this.showMainButton.removeEventListener("click", this.onShowMainClick);
-        this.iconNode = undefined;
-        this.currentIcon = undefined;
-        this.currentBadge = undefined;
-        this.currentTitleNode = undefined;
+        this.showMain = undefined;
+        this.host?.show(undefined);
+        this.host = null;
     }
 
-    private attachNodes(): void {
-        if (!this.currentHeader) return;
-        if (this.iconNode) this.currentHeader.append(this.iconNode);
-        this.currentHeader.append(this.titleGroup);
-        if (this.currentActions) this.currentHeader.append(this.actionsGroup);
-        if (this.showMainAction) this.currentHeader.append(this.showMainButton);
+    private iconOf({ icon, badge }: SideBarPanelHeaderProps): Element | undefined {
+        const wanted = [icon, badge].filter((node) => node !== undefined);
+        if (wanted.length === 0) return undefined;
+        const { childNodes } = this.iconPlace;
+        const isSame = wanted.length === childNodes.length && wanted.every((node, index) => node === childNodes[index]);
+        if (!isSame) this.iconPlace.replaceChildren(...wanted);
+        return this.iconPlace;
     }
-
-    private detachNodes(): void {
-        if (this.iconNode) this.iconNode.parentNode?.removeChild(this.iconNode);
-        this.titleGroup.remove();
-        this.actionsGroup.remove();
-        this.showMainButton.remove();
-        this.currentHeader = null;
-    }
-
-    private readonly onShowMainClick = (event: MouseEvent): void => {
-        if (this.disposed || !this.showMainAction) return;
-        event.stopPropagation();
-        this.showMainAction();
-    };
 }
 
-export function createSideBarPanelHeader(
-    props: SideBarPanelHeaderDomProps,
-): SideBarPanelHeaderHandle {
-    return new SideBarPanelHeaderDom(props);
+export function createSideBarPanelHeader(props: SideBarPanelHeaderProps): SideBarPanelHeaderHandle {
+    return new SideBarPanelHeader(props);
 }

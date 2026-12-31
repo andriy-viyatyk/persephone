@@ -2,11 +2,9 @@
     [data-type="page-tab"] {
         display: flex;
         align-items: center;
-        border-top-left-radius: 6px;
-        border-top-right-radius: 6px;
-        border: 1px solid var(--color-bg-dark);
-        border-bottom: none;
-        padding: 4px 2px 3px 2px;
+        border: 1px solid transparent;
+        border-radius: var(--pk-radius-control);
+        padding: 3px 2px;
         min-height: 22px;
         /* Containing block for the absolutely positioned pinned tooltip trigger. A pinned tab
          * gets one from `position: sticky` below; without this an unpinned tab's trigger would

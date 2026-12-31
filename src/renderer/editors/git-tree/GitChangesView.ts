@@ -4,11 +4,11 @@ import type { FileGridProps, FileGridItem } from "../../components/file-grid/Fil
 import { gitStatusMarkup } from "../../components/git-tree/git-status-meta";
 import { changePaths, resetDeletes } from "../../components/git-tree/git-change-paths";
 import type { GitChangesState } from "../../components/git-tree/GitChangesModel";
-import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
+import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { SpacerView } from "../../uikit/Spacer/SpacerView";
-import { SplitterView } from "../../uikit/Splitter/SplitterView";
-import type { SplitterProps } from "../../uikit/Splitter/SplitterView";
+import { Splitter } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import type { MenuItem } from "../../core/events/context-menu";
@@ -24,7 +24,6 @@ import { GitTreeEditorModel } from "./GitTreeEditorModel";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "../../uikit/Spacer/Spacer.css";
-import "../../uikit/Splitter/Splitter.css";
 
 export interface GitChangesViewProps {
     model: GitTreeEditorModel;
@@ -38,11 +37,9 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
     private stagedPanel: HTMLDivElement | undefined;
     private unstagedGrid: FileGridView | undefined;
     private stagedGrid: FileGridView | undefined;
-    private splitter: SplitterView | undefined;
     private commitButton: ButtonView | undefined;
     private stageButton: IconButtonView | undefined;
     private unstageButton: IconButtonView | undefined;
-    private bottomHeight: number | undefined;
     private branch: string | undefined;
     private selUnstaged: GitFileChange[] = [];
     private selStaged: GitFileChange[] = [];
@@ -83,9 +80,7 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
             name: "git-changes-staged",
             direction: "column",
             overflow: "hidden",
-            shrink: false,
-            height: 150,
-            minHeight: 60,
+            flex: "0 0 50%",
         });
         const stagedToolbar = createPanelElement({
             name: "git-changes-toolbar",
@@ -119,9 +114,9 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
         unstagedPanel.append(this.unstagedGrid.root);
         stagedGridHost.append(this.stagedGrid.root);
 
-        this.splitter = this.child(new SplitterView(this.splitterProps(150)));
+        const splitter = nameElement(this.child(new Splitter({ size: "50%", resizes: "after" })), "splitter", "git-changes-splitter");
         this.stagedPanel.append(stagedToolbar, stagedGridHost);
-        this.layoutHost.append(this.errorLine.element, unstagedPanel, this.splitter.root, this.stagedPanel);
+        this.layoutHost.append(this.errorLine.element, unstagedPanel, splitter.root, this.stagedPanel);
 
         this.commitButton.mount();
         toolbarSpacer.mount();
@@ -129,7 +124,7 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
         this.unstageButton.mount();
         this.unstagedGrid.mount();
         this.stagedGrid.mount();
-        this.splitter.mount();
+        splitter.mount();
 
         this.bind(
             this.model.changes.state,
@@ -142,7 +137,6 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
             }),
             this.applyState,
         );
-        this.seedDefaultSplit();
     }
 
     protected onUpdate(props: GitChangesViewProps): void {
@@ -156,7 +150,6 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
         this.stagedPanel = undefined;
         this.unstagedGrid = undefined;
         this.stagedGrid = undefined;
-        this.splitter = undefined;
         this.commitButton = undefined;
         this.stageButton = undefined;
         this.unstageButton = undefined;
@@ -339,45 +332,4 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
         this.unstageButton?.update(this.unstageButtonProps());
     }
 
-    private splitterProps(value: number): SplitterProps {
-        return {
-            name: "git-changes-splitter",
-            orientation: "horizontal",
-            value,
-            onChange: this.handleChangeHeight,
-            side: "after",
-            border: "before",
-        };
-    }
-
-    private readonly handleChangeHeight = (height: number): void => {
-        const maxHeight = this.root.clientHeight * 0.85;
-        this.bottomHeight = Math.max(60, Math.min(height, maxHeight || height));
-        this.applyBottomHeight(this.bottomHeight);
-        this.splitter?.update(this.splitterProps(this.bottomHeight));
-    };
-
-    private applyBottomHeight(height: number): void {
-        if (this.stagedPanel) {
-            applyPanelAttributes(this.stagedPanel, resolvePanelAttributes({
-                name: "git-changes-staged",
-                direction: "column",
-                overflow: "hidden",
-                shrink: false,
-                height,
-                minHeight: 60,
-            }));
-        }
-    }
-
-    /** Seed the bottom-panel default from the settled panel height, once. */
-    private seedDefaultSplit(): void {
-        this.schedule.settledLayout(this.root, () => {
-            const height = this.root.clientHeight;
-            if (height <= 0 || this.bottomHeight !== undefined) return;
-            this.bottomHeight = Math.max(60, height * 0.5);
-            this.applyBottomHeight(this.bottomHeight);
-            this.splitter?.update(this.splitterProps(this.bottomHeight));
-        });
-    }
 }

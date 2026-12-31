@@ -4,10 +4,11 @@ import { EditorsTreeView } from "./EditorsTreeView";
 import { EditorCategoriesView } from "./EditorCategoriesView";
 import { TrustedToolsListView } from "./TrustedToolsListView";
 import { SearchRepositoriesLayoutView } from "./SearchRepositoriesLayoutView";
-import { SplitterView } from "../../uikit/Splitter/SplitterView";
+import { EditorToolbarView } from "../base/EditorToolbarView";
 import { InputView } from "../../uikit/Input/InputView";
+import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { SegmentedControl } from "@persephone-ui/core";
+import { SegmentedControl, Splitter } from "@persephone-ui/core";
 import { nameElement, nameSegments } from "../../uikit/shared/name-element";
 import { VanillaView, type IOwnedView } from "../../uikit/shared/vanilla-view";
 import { t } from "../../../shared/i18n/t";
@@ -34,21 +35,13 @@ export class ToolsHubEditorView extends VanillaView<{ model: ToolsHubEditor }> {
     public constructor(props: { model: ToolsHubEditor }) {
         const root = createPanelElement({ name: "tools-hub", direction: "column", width: "100%", height: "100%", minHeight: 0 });
         root.dataset.type = "tools-hub";
+        root.dataset.pageGround = "";
         super(props, root);
         this.model = props.model;
     }
 
     protected onMount(): void {
-        const tabsHost = createPanelElement({
-            // Same look as the page toolbars (EditorToolbarView): dark background, compact height.
-            direction: "row",
-            align: "center",
-            gap: "sm",
-            background: "dark",
-            paddingX: "sm",
-            paddingY: "xs",
-            shrink: false,
-        });
+        const tabsHost = createContentsElement();
         this.body = createPanelElement({ direction: "column", flex: 1, minHeight: 0 });
         this.body.dataset.part = "body";
         this.tabs = nameElement(this.child(new SegmentedControl<HubTab>({
@@ -71,7 +64,13 @@ export class ToolsHubEditorView extends VanillaView<{ model: ToolsHubEditor }> {
         this.actions.dataset.part = "toolbar-actions";
         tabsHost.append(this.tabs.root, spacer, this.actions, filterView.root);
         const footer = this.child(new ToolsHubStatusFooterView({ status: this.status }));
-        this.root.append(tabsHost, this.body, footer.root);
+        const toolbar = this.child(new EditorToolbarView({ name: "tools-hub-toolbar", children: tabsHost }));
+        this.root.append(
+            createPanelElement({ surface: true, direction: "column", shrink: false }, [toolbar.root]),
+            this.body,
+            createPanelElement({ name: "tools-hub-footer-panel", surface: true, direction: "column", shrink: false }, [footer.root]),
+        );
+        toolbar.mount();
         footer.mount();
         this.tabs.mount();
         nameSegments(this.tabs, "tools-hub-tab-");
@@ -135,35 +134,11 @@ export class ToolsHubEditorView extends VanillaView<{ model: ToolsHubEditor }> {
         if (tab === "editors") {
             this.body.dataset.layout = "editors";
             const categories = this.child(new EditorCategoriesView({}));
-            // The splitter works in pixels; the Categories width is kept within 30-70% of the body.
-            const body = this.body;
-            const clampWidth = (px: number): number => {
-                const total = body.clientWidth;
-                return total > 0 ? Math.min(Math.max(px, total * 0.3), total * 0.7) : px;
-            };
-            const splitterProps = {
-                name: "editor-categories-splitter",
-                orientation: "vertical" as const,
-                side: "after" as const,
-                value: 0,
-                onChange: (value: number) => {
-                    const width = clampWidth(value);
-                    body.style.setProperty("--categories-width", `${width}px`);
-                    splitterProps.value = width;
-                    splitter.update({ ...splitterProps });
-                },
-            };
-            const splitter = this.child(new SplitterView(splitterProps));
-            // Seed the drag origin from the rendered width (50% by default) on first press.
-            splitter.root.addEventListener("pointerdown", () => {
-                if (splitterProps.value === 0) {
-                    splitterProps.value = categories.root.offsetWidth;
-                    splitter.update({ ...splitterProps });
-                }
-            }, { capture: true });
+            const splitter = nameElement(this.child(new Splitter({ size: "50%", resizes: "after", min: 240, minOther: 240 })), "splitter", "editor-categories-splitter");
             const tree = this.child(new EditorsTreeView({ onNewCategory: (categoryId) => categories.startRename(categoryId) }));
             this.toolbarBody = tree;
-            // Tree left, Categories right; `side: "after"` makes the splitter size the pane after it.
+            tree.root.classList.add("pk-panel");
+            categories.root.classList.add("pk-panel");
             this.activeViews = [tree, splitter, categories];
             this.body.append(tree.root, splitter.root, categories.root);
             categories.mount();
@@ -182,6 +157,7 @@ export class ToolsHubEditorView extends VanillaView<{ model: ToolsHubEditor }> {
             const view = tab === "site-extensions" ? new SiteExtensionsTabView({ status: this.status }) : new TrustedToolsListView({});
             this.toolbarBody = view;
             this.activeViews = [this.child(view)];
+            view.root.classList.add("pk-panel");
             this.body.append(view.root);
             view.mount();
         }

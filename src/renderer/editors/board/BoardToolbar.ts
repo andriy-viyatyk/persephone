@@ -26,6 +26,8 @@ import { BoardToolbarControls } from "./BoardToolbarControls";
 import type { ToolbarAction } from "./chrome/board-chrome-protocol";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
+import { nameElement } from "../../uikit/shared/name-element";
+import "../base/EditorToolbar.css";
 import "./BoardToolbar.css";
 
 export class BoardToolbarView extends VanillaView<{
@@ -47,18 +49,12 @@ export class BoardToolbarView extends VanillaView<{
     private boardRoot: string | undefined;
 
     public constructor(props: { model: BoardEditorModel; onAction: (event: ToolbarAction) => void }) {
-        super(props, createPanelElement({
-            name: "board-toolbar",
-            direction: "row",
-            align: "center",
-            gap: "sm",
-            // Board draws its own toolbar instead of the shared EditorToolbarView, so the
-            // `background: "dark"` that view applies has to be repeated here or the board
-            // toolbar sits one shade lighter than every other editor's.
-            background: "dark",
-            padding: "xs",
-            shrink: false,
-        }));
+        super(props, document.createElement("div"));
+        this.root.className = "pk-toolbar editor-toolbar";
+        this.root.dataset.size = "small";
+        this.root.setAttribute("role", "toolbar");
+        this.root.toggleAttribute("data-border-bottom", true);
+        nameElement(this, "toolbar", "board-toolbar");
         this.model = props.model;
         this.explorerButton = new IconButtonView({
             name: "board-toolbar-explorer", size: "small", title: t("board.fileExplorer"),

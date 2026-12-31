@@ -19,7 +19,8 @@ import { FileListView } from "../../components/file-list/FileListView";
 import type { FileListItem, FileListProps } from "../../components/file-list/FileList";
 import type { GitTreeModel } from "../../components/git-tree/GitTreeModel";
 import { gitStatusMeta } from "../../components/git-tree/git-status-meta";
-import { SplitterView } from "../../uikit/Splitter/SplitterView";
+import { Splitter } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { MonacoDiffEditorHostView } from "../shared/MonacoDiffEditorHostView";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
@@ -40,7 +41,7 @@ export class CommitDiffPanelView extends VanillaView<CommitDiffPanelProps> {
      *  drop it — the surface panels are appended, not replaced in. */
     private placeholder: HTMLSpanElement | undefined;
     private fileList: FileListView | undefined;
-    private splitter: SplitterView | undefined;
+    private splitter: Splitter | undefined;
     private diffHost: MonacoDiffEditorHostView | undefined;
 
     private gitTreeStateUnsubscribe: (() => void) | undefined;
@@ -58,8 +59,7 @@ export class CommitDiffPanelView extends VanillaView<CommitDiffPanelProps> {
         this.filePanel = createPanelElement({
             name: "commit-diff-files",
             direction: "column",
-            width: props.listWidth,
-            shrink: false,
+            flex: `0 0 ${props.listWidth}px`,
             overflow: "hidden",
         });
         this.viewPanel = createPanelElement({
@@ -128,13 +128,6 @@ export class CommitDiffPanelView extends VanillaView<CommitDiffPanelProps> {
 
         applyPanelAttributes(this.root, resolvePanelAttributes({ name: "commit-diff", direction: "row", flex: 1, overflow: "hidden" }));
         this.ensureCommitSurface(state);
-        applyPanelAttributes(this.filePanel, resolvePanelAttributes({
-            name: "commit-diff-files",
-            direction: "column",
-            width: this.props.listWidth,
-            shrink: false,
-            overflow: "hidden",
-        }));
         this.fileList?.update(this.fileListProps(state));
         this.ensureDiffHost(state.selectedFile, state.diff);
         if (!this.diffHost || !state.selectedFile) return;
@@ -156,29 +149,17 @@ export class CommitDiffPanelView extends VanillaView<CommitDiffPanelProps> {
             this.fileList.mount();
         }
         if (!this.splitter) {
-            this.splitter = this.child(new SplitterView({
-                name: "commit-diff-splitter",
-                orientation: "vertical",
-                value: this.props.listWidth,
-                onChange: this.props.onListWidthChange,
-                side: "before",
-                border: "after",
+            this.splitter = nameElement(this.child(new Splitter({
+                size: this.props.listWidth,
                 min: 140,
-            }));
+                onChange: (size) => this.props.onListWidthChange(Number(size)),
+            })), "splitter", "commit-diff-splitter");
             this.root.append(this.filePanel, this.splitter.root, this.viewPanel);
             this.splitter.mount();
         } else if (!this.root.contains(this.filePanel)) {
             this.root.append(this.filePanel, this.splitter.root, this.viewPanel);
         }
-        this.splitter.update({
-            name: "commit-diff-splitter",
-            orientation: "vertical",
-            value: this.props.listWidth,
-            onChange: this.props.onListWidthChange,
-            side: "before",
-            border: "after",
-            min: 140,
-        });
+        if (this.splitter.size !== this.props.listWidth) this.splitter.update({ size: this.props.listWidth });
     }
 
     private ensureDiffHost(selectedFile: string | undefined, diff: { before: string; after: string }): void {

@@ -118,7 +118,6 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
             name: "explorer-header-actions",
             direction: "row",
             align: "center",
-            gap: "xs",
             shrink: false,
         });
         this.upButton = this.child(new IconButtonView({

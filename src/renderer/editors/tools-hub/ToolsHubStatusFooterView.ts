@@ -10,7 +10,7 @@ export class ToolsHubStatusFooterView extends VanillaView<{ status: ToolsHubStat
     private readonly buttons: ButtonView[] = [];
 
     constructor(props: { status: ToolsHubStatus }) {
-        const toolbar = new EditorToolbarView({ name: "tools-hub-footer", borderTop: true });
+        const toolbar = new EditorToolbarView({ name: "tools-hub-footer" });
         super(props, toolbar.root);
         this.toolbar = this.child(toolbar);
     }

@@ -7,7 +7,6 @@ import { GitTreeEditorModel } from "./GitTreeEditorModel";
 import { GitChangesView } from "./GitChangesView";
 import { GitRefsView } from "./GitRefsView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { createTextElement } from "../../uikit/Text/text-style";
 import { TagView } from "../../uikit/Tag/TagView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { SegmentedControl } from "@persephone-ui/core";
@@ -15,7 +14,6 @@ import { nameElement } from "../../uikit/shared/name-element";
 import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import color from "../../theme/color";
 import { englishMessage, t, untranslated } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
@@ -28,7 +26,6 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
     private model: GitTreeEditorModel | undefined;
     private header: SideBarPanelHeaderHandle | undefined;
     private repoBadge: TagView | undefined;
-    private titleNode: HTMLSpanElement | undefined;
     private headerActions: HTMLDivElement | undefined;
     private toolbarHost: HTMLDivElement | undefined;
     private refreshButton: IconButtonView | undefined;
@@ -39,7 +36,6 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
     private tab: GitPanelTab = "changes";
     private alphabetical = false;
     private fileCount = 0;
-    private titleCount = 0;
     private repoName = "";
     private repoRoot = "";
 
@@ -104,7 +100,6 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
             name: "git-panel-header-actions",
             direction: "row",
             align: "center",
-            gap: "xs",
             shrink: false,
         });
         this.refreshButton = this.child(new IconButtonView({
@@ -137,13 +132,12 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
             label: this.repoName,
             title: this.repoRoot,
         }));
-        this.titleNode = this.createTitleElement(0);
 
         this.header = createSideBarPanelHeader({
             headerHost: this.props.headerHost,
             icon: this.props.iconElement,
             badge: this.repoBadge.root,
-            title: this.titleNode,
+            title: this.title,
         });
         this.own(() => this.header?.dispose());
 
@@ -197,7 +191,6 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
     protected onDispose(): void {
         this.header = undefined;
         this.repoBadge = undefined;
-        this.titleNode = undefined;
         this.headerActions = undefined;
         this.refreshButton = undefined;
         this.closeButton = undefined;
@@ -267,28 +260,14 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
         }
     }
 
-    private createTitleElement(fileCount: number): HTMLSpanElement {
-        const title = createTextElement(untranslated(englishMessage("shell.git")), {
-            color: "inherit",
-            size: "md",
-            truncate: true,
-        });
-        if (fileCount > 0) {
-            title.append(createTextElement(`(${fileCount})`, {
-                color: color.misc.blue,
-                size: "md",
-            }));
-        }
-        return title;
+    private get title(): string {
+        const name = untranslated(englishMessage("shell.git"));
+        return this.fileCount > 0 ? `${name} (${this.fileCount})` : name;
     }
 
     private updateHeader(props: SecondaryViewProps<GitTreeEditorModel>): void {
         const model = this.model;
-        if (!model || !this.header || !this.repoBadge || !this.titleNode) return;
-        if (this.fileCount !== this.titleCount) {
-            this.titleCount = this.fileCount;
-            this.titleNode = this.createTitleElement(this.fileCount);
-        }
+        if (!model || !this.header || !this.repoBadge) return;
         // Close stays reachable on the collapsed header strip so the Git Tree can be
         // dismissed without expanding the panel first; Refresh only makes sense while
         // the list it refreshes is visible.
@@ -297,7 +276,7 @@ export default class GitPanelSecondaryView extends VanillaView<SecondaryViewProp
             headerHost: props.headerHost,
             icon: props.iconElement,
             badge: this.repoBadge.root,
-            title: this.titleNode,
+            title: this.title,
             actions: this.headerActions,
             showMainTitle: t("git.showGitTree"),
             showMainActive: model.isMain,

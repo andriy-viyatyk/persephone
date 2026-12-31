@@ -29,6 +29,7 @@ export class RepositoriesView extends VanillaView<RepositoriesViewProps> {
     constructor(props: RepositoriesViewProps) {
         const root = createPanelElement({
             name: "repositories-view",
+            surface: true,
             direction: "column",
             minHeight: 0,
         });
@@ -48,17 +49,12 @@ export class RepositoriesView extends VanillaView<RepositoriesViewProps> {
 
     }
     protected onMount(): void {
-        const header = createPanelElement({
-            direction: "row",
-            align: "center",
-            justify: "between",
-            background: "dark",
-            paddingX: "sm",
-            paddingY: "xs",
-            shrink: false,
-        });
+        const header = document.createElement("header");
+        header.className = "pk-panel-header";
         header.dataset.part = "repositories-header";
-        const title = document.createElement("strong");
+        const title = document.createElement("span");
+        title.className = "pk-panel-title";
+        this.add.root.classList.add("pk-push");
         title.textContent = t("tools.repositories");
         header.append(title, this.add.root);
         this.all.root.tabIndex = 0;

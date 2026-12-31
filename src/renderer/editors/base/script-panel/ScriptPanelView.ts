@@ -1,13 +1,13 @@
 import { t } from "../../../../shared/i18n/t";
 import { libraryService } from "../../../api/library-service";
-import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../../uikit/Panel/panel-style";
+import { createContentsElement } from "../../../uikit/shared/create-contents-element";
+import { createPanelElement } from "../../../uikit/Panel/panel-style";
 import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import type { IconButtonProps } from "../../../uikit/IconButton/IconButtonView";
 import { Select, type SelectProps } from "@persephone-ui/core";
-import { nameElement } from "../../../uikit/shared/name-element";
 import { SpacerView } from "../../../uikit/Spacer/SpacerView";
-import { SplitterView } from "../../../uikit/Splitter/SplitterView";
-import type { SplitterProps } from "../../../uikit/Splitter/SplitterView";
+import { Splitter } from "@persephone-ui/core";
+import { nameElement } from "../../../uikit/shared/name-element";
 import { VanillaView, type IOwnedView } from "../../../uikit/shared/vanilla-view";
 import { EditorToolbarView } from "../EditorToolbarView";
 import { MonacoEditorHostView } from "../../shared/MonacoEditorHostView";
@@ -19,7 +19,6 @@ import type { ScriptDropdownEntry } from "../../../scripting/script-library-acti
 import { runPageScript } from "../../../scripting/run-page-script";
 import * as monaco from "monaco-editor";
 import "../../../uikit/Panel/Panel.css";
-import "../../../uikit/Splitter/Splitter.css";
 
 export interface ScriptPanelViewProps {
     model: TextFileModel;
@@ -37,7 +36,7 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
 
     private branchRoot: HTMLDivElement | undefined;
     private hostPanel: HTMLDivElement | undefined;
-    private splitter: SplitterView | undefined;
+    private splitter: Splitter | undefined;
     private toolbar: EditorToolbarView | undefined;
     private hostView: MonacoEditorHostView | undefined;
 
@@ -56,7 +55,7 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
     private selectionListener: monaco.IDisposable | undefined;
 
     public constructor(props: ScriptPanelViewProps) {
-        const root = createPanelElement({ direction: "row" });
+        const root = createContentsElement("script-panel-host");
         root.style.display = "contents";
         super(props, root);
         this.model = props.model;
@@ -168,12 +167,15 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
         this.branchRoot = createPanelElement({
             name: "script-panel",
             direction: "column",
-            height: state.height,
+            flex: `0 0 ${state.height}px`,
             overflow: "hidden",
-            shrink: false,
         });
 
-        this.splitter = this.registerBranchView(new SplitterView(this.splitterProps(state.height)));
+        this.splitter = nameElement(this.registerBranchView(new Splitter({
+            size: state.height,
+            resizes: "after",
+            onChange: (size) => this.scriptModel.setHeight(Number(size)),
+        })), "splitter", "script-panel-splitter");
         this.createToolbarChildren(state);
         this.toolbar = this.registerBranchView(new EditorToolbarView({
             children: this.toolbarChildren(),
@@ -199,11 +201,10 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
         }));
 
         this.branchRoot.append(
-            this.splitter.root,
             this.toolbar.root,
             this.hostPanel,
         );
-        this.root.append(this.branchRoot);
+        this.root.append(this.splitter.root, this.branchRoot);
 
         this.splitter.mount();
         this.mountToolbarChildren();
@@ -278,26 +279,7 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
     }
 
     private updateHeight(height: number): void {
-        if (!this.branchRoot || !this.splitter) return;
-        applyPanelAttributes(this.branchRoot, resolvePanelAttributes({
-            name: "script-panel",
-            direction: "column",
-            height,
-            overflow: "hidden",
-            shrink: false,
-        }));
-        this.splitter.update(this.splitterProps(height));
-    }
-
-    private splitterProps(height: number): SplitterProps {
-        return {
-            name: "script-panel-splitter",
-            orientation: "horizontal",
-            value: height,
-            onChange: this.scriptModel.setHeight,
-            side: "after",
-            min: 60,
-        };
+        if (this.splitter && this.splitter.size !== height) this.splitter.update({ size: height });
     }
 
     private runButtonProps(state: ScriptPanelState): IconButtonProps {

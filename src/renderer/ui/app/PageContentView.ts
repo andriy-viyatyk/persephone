@@ -171,7 +171,6 @@ export class PageContentView extends VanillaView<PageContentProps> {
             nav,
             onActivatePanel: this.activatePanel,
             onResizeWidth: this.resizeWidth,
-            onResizeEnd: this.resizeWidthEnd,
         };
         if (!this.secondaryView) {
             this.secondaryView = this.child(new SecondaryViewsView(props));
@@ -208,9 +207,6 @@ export class PageContentView extends VanillaView<PageContentProps> {
 
     private readonly resizeWidth = (width: number): void => {
         this.page?.setSecondaryViewsState({ width });
-    };
-
-    private readonly resizeWidthEnd = (width: number): void => {
         this.page?.rememberSecondaryViewsWidth(width);
     };
 
@@ -224,7 +220,7 @@ export class PageContentView extends VanillaView<PageContentProps> {
         this.contentIdentity = identity;
         if (!editor) {
             const empty = document.createElement("div");
-            empty.className = "empty-page-root";
+            empty.className = "pk-panel empty-page-root";
             empty.dataset.name = "page-empty";
             empty.append(this.ornamentWrapper());
             this.contentRoot = empty;
@@ -238,11 +234,12 @@ export class PageContentView extends VanillaView<PageContentProps> {
         editorContainer.append(this.renderEditor.root);
         if (editor.showBackgroundOrnament) {
             const area = document.createElement("div");
-            area.className = "ornament-page-area";
+            area.className = "pk-panel ornament-page-area";
             area.append(this.ornamentWrapper(), editorContainer);
             this.contentRoot = area;
             this.root.append(area);
         } else {
+            editorContainer.classList.add("pk-panel");
             this.contentRoot = editorContainer;
             this.root.append(editorContainer);
         }
@@ -258,6 +255,7 @@ export class PageContentView extends VanillaView<PageContentProps> {
             onClose: () => { void page.close(); },
             onRetry: () => retryPageLoad(page),
         });
+        this.loadingShell.root.classList.add("pk-panel");
         this.loadingShellPage = page;
         this.contentRoot = this.loadingShell.root;
         this.root.append(this.loadingShell.root);

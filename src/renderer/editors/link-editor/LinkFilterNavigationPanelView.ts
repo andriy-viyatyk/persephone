@@ -1,14 +1,13 @@
 import type { ILink } from "../../api/types/io.tree";
 import type { GridModelCapability } from "../../uikit/DataGrid";
-import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
-import { SplitterView } from "../../uikit/Splitter/SplitterView";
-import type { SplitterProps } from "../../uikit/Splitter/SplitterView";
+import { createPanelElement } from "../../uikit/Panel/panel-style";
+import { Splitter, type SplitterSize } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { LinksListView } from "./LinksListView";
 import type { LinksListProps } from "./LinksList";
 import { LinkEditor, type LinkEditorState } from "./LinkEditor";
 import "../../uikit/Panel/Panel.css";
-import "../../uikit/Splitter/Splitter.css";
 
 interface NavigationTopViewHandle {
     root: HTMLElement;
@@ -45,11 +44,12 @@ export class LinkFilterNavigationPanelView extends VanillaView<LinkFilterNavigat
     private readonly topPanel: HTMLDivElement;
     private topView: NavigationTopViewHandle | undefined;
     private topViewAdapter: NavigationTopViewAdapter | undefined;
-    private splitter: SplitterView | undefined;
+    private splitter: Splitter | undefined;
     private bottomPanel: HTMLDivElement | undefined;
     private linksList: LinksListView | undefined;
     private gridModel: GridModelCapability | undefined;
-    private bottomHeight: number | undefined;
+    /** Where the user has put the splitter; the list below it comes and goes. */
+    private bottomSize: SplitterSize = "50%";
     private editorBinding: (() => void) | undefined;
     private boundEditor: LinkEditor | undefined;
 
@@ -78,7 +78,6 @@ export class LinkFilterNavigationPanelView extends VanillaView<LinkFilterNavigat
         this.root.append(this.topPanel);
         this.topView.mount();
         this.bindEditorState(this.props.editor);
-        this.seedDefaultSplit();
     }
 
     protected onUpdate(props: LinkFilterNavigationPanelProps): void {
@@ -148,15 +147,20 @@ export class LinkFilterNavigationPanelView extends VanillaView<LinkFilterNavigat
             return;
         }
 
-        const height = this.bottomHeight ?? 150;
         if (!this.linksList) {
-            this.splitter = this.child(new SplitterView(this.splitterProps(height)));
+            this.splitter = nameElement(this.child(new Splitter({
+                size: this.bottomSize,
+                defaultSize: "50%",
+                resizes: "after",
+                min: 40,
+                minOther: 40,
+                onChange: (size) => { this.bottomSize = size; },
+            })), "splitter", `link-${this.props.strategy.name}-bottom-splitter`);
             this.bottomPanel = createPanelElement({
                 name: `link-${this.props.strategy.name}-navigation-bottom`,
                 direction: "column",
                 overflow: "hidden",
-                shrink: false,
-                height,
+                flex: "0 0 50%",
             });
             this.linksList = this.child(new LinksListView(this.linksListProps(items, selectedLinkId, allTags)));
             this.root.append(this.splitter.root, this.bottomPanel);
@@ -166,8 +170,6 @@ export class LinkFilterNavigationPanelView extends VanillaView<LinkFilterNavigat
             return;
         }
 
-        this.applyBottomHeight(height);
-        this.splitter?.update(this.splitterProps(height));
         this.linksList.update(this.linksListProps(items, selectedLinkId, allTags));
     }
 
@@ -202,17 +204,6 @@ export class LinkFilterNavigationPanelView extends VanillaView<LinkFilterNavigat
         };
     }
 
-    private splitterProps(value: number): SplitterProps {
-        return {
-            name: `link-${this.props.strategy.name}-bottom-splitter`,
-            orientation: "horizontal",
-            value,
-            onChange: this.handleChangeHeight,
-            side: "after",
-            border: "before",
-        };
-    }
-
     private readonly handleSelect = (item: ILink): void => {
         this.props.editor.openLinkFromPanel(item, this.props.strategy.sourceId);
     };
@@ -221,34 +212,6 @@ export class LinkFilterNavigationPanelView extends VanillaView<LinkFilterNavigat
         if (!item.id) return;
         this.props.editor.toggleTag(item.id, tag);
     };
-
-    private readonly handleChangeHeight = (height: number): void => {
-        const maxHeight = this.root.clientHeight * 0.8;
-        this.bottomHeight = Math.max(40, Math.min(height, maxHeight));
-        this.applyBottomHeight(this.bottomHeight);
-        this.splitter?.update(this.splitterProps(this.bottomHeight));
-    };
-
-    private applyBottomHeight(height: number): void {
-        if (!this.bottomPanel) return;
-        applyPanelAttributes(this.bottomPanel, resolvePanelAttributes({
-            name: `link-${this.props.strategy.name}-navigation-bottom`,
-            direction: "column",
-            overflow: "hidden",
-            shrink: false,
-            height,
-        }));
-    }
-
-    private seedDefaultSplit(): void {
-        this.schedule.settledLayout(this.root, () => {
-            const height = this.root.clientHeight;
-            if (height <= 0 || this.bottomHeight !== undefined) return;
-            this.bottomHeight = Math.max(40, height * 0.5);
-            this.applyBottomHeight(this.bottomHeight);
-            this.splitter?.update(this.splitterProps(this.bottomHeight));
-        });
-    }
 
     private scrollSelected(items: ILink[], selectedLinkId: string): void {
         if (!selectedLinkId || !this.gridModel) return;

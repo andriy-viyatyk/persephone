@@ -12,7 +12,8 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
 import { DividerView } from "../../uikit/Divider/DividerView";
-import { SplitterView, type SplitterProps } from "../../uikit/Splitter/SplitterView";
+import { Splitter } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { t, untranslated } from "../../../shared/i18n/t";
@@ -43,9 +44,6 @@ export class AboutEditorView extends VanillaView<AboutEditorProps> {
     private checkButton: ButtonView | undefined;
     private readonly statusNodes: Node[] = [];
     private readonly statusButtons: ButtonView[] = [];
-    private leftPaneWidth = DEFAULT_LEFT_PANE_WIDTH;
-    private leftPane: HTMLDivElement | undefined;
-    private splitter: SplitterView | undefined;
     private guideBrowser: AboutGuideBrowserView | undefined;
 
     public constructor(props: AboutEditorProps) {
@@ -56,6 +54,7 @@ export class AboutEditorView extends VanillaView<AboutEditorProps> {
             overflow: "hidden",
         });
         root.classList.add("about-root");
+        root.dataset.pageGround = "";
         super(props, root);
         this.model = props.model;
     }
@@ -105,8 +104,6 @@ export class AboutEditorView extends VanillaView<AboutEditorProps> {
         this.availableBoardsText = undefined;
         this.checkButton = undefined;
         this.statusHost = undefined;
-        this.leftPane = undefined;
-        this.splitter = undefined;
         this.guideBrowser = undefined;
     }
 
@@ -184,53 +181,32 @@ export class AboutEditorView extends VanillaView<AboutEditorProps> {
         reportIssue.mount();
         content.append(links);
 
-        this.leftPane = createPanelElement({
+        const leftPane = createPanelElement({
             name: "about-card",
+            surface: true,
             direction: "column",
             align: "center",
             justify: "start",
             padding: "xxl",
-            minWidth: MIN_LEFT_PANE_WIDTH,
+            flex: `0 0 ${DEFAULT_LEFT_PANE_WIDTH}px`,
             overflow: "auto",
-            shrink: false,
         });
-        this.leftPane.classList.add("about-card-pane");
-        this.setLeftPaneWidth(this.leftPaneWidth);
-        this.leftPane.append(content);
+        leftPane.append(content);
+        this.root.append(leftPane);
 
-        this.root.append(this.leftPane);
-
-        this.splitter = this.child(new SplitterView(this.splitterProps()));
-        this.splitter.root.classList.add("about-splitter");
-        this.root.append(this.splitter.root);
-        this.splitter.mount();
-
-        this.guideBrowser = this.child(new AboutGuideBrowserView({ model: this.model }));
-        this.guideBrowser.root.classList.add("about-guide-pane");
-        this.root.append(this.guideBrowser.root);
-        this.guideBrowser.mount();
-    }
-
-    private splitterProps(): SplitterProps {
-        return {
-            name: "about-splitter",
-            orientation: "vertical",
-            side: "before",
-            value: this.leftPaneWidth,
+        const splitter = nameElement(this.child(new Splitter({
+            size: DEFAULT_LEFT_PANE_WIDTH,
             min: MIN_LEFT_PANE_WIDTH,
             max: MAX_LEFT_PANE_WIDTH,
-            onChange: this.handleLeftPaneWidthChange,
-        };
-    }
+            minOther: MIN_LEFT_PANE_WIDTH,
+        })), "splitter", "about-splitter");
+        this.root.append(splitter.root);
+        splitter.mount();
 
-    private readonly handleLeftPaneWidthChange = (width: number): void => {
-        this.leftPaneWidth = width;
-        this.setLeftPaneWidth(width);
-        this.splitter?.update(this.splitterProps());
-    };
-
-    private setLeftPaneWidth(width: number): void {
-        this.leftPane?.style.setProperty("--about-card-width", `${width}px`);
+        this.guideBrowser = this.child(new AboutGuideBrowserView({ model: this.model }));
+        this.guideBrowser.root.classList.add("about-guide-pane", "pk-panel");
+        this.root.append(this.guideBrowser.root);
+        this.guideBrowser.mount();
     }
 
     private statusHost: HTMLDivElement | undefined;

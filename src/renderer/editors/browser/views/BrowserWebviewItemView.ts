@@ -176,9 +176,9 @@ class BlankPageLinksView extends VanillaView<{ bookmarks: BrowserBookmarks }> {
     private readonly body: LinkBodyView;
 
     public constructor(props: { bookmarks: BrowserBookmarks }) {
-        const toolbar = createPanelElement({ name: "blank-page-toolbar", direction: "row", align: "center", gap: "xs", paddingX: "md", paddingY: "xs", background: "dark", borderBottom: true, shrink: false, minHeight: 32 });
+        const toolbar = createPanelElement({ name: "blank-page-toolbar", direction: "row", align: "center", gap: "xs", paddingX: "md", paddingY: "xs", borderBottom: true, shrink: false, minHeight: 32 });
         const body = createPanelElement({ name: "blank-page-body", direction: "row", flex: true, overflow: "hidden" });
-        const content = createPanelElement({ flex: true, overflow: "hidden" });
+        const content = createPanelElement({ surface: true, flex: true });
         super(props, createPanelElement({ name: "blank-page", position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 3, direction: "column", background: "default" }, [toolbar, body]));
         this.breadcrumb = this.child(new LinkBreadcrumbView({ model: props.bookmarks.linkEditor }));
         this.actions = this.child(new LinkActionView({ model: props.bookmarks.linkEditor }));

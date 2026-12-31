@@ -3,14 +3,19 @@
     50% { opacity: 1; }
 }
 
-.browser-root { display: flex; flex: 1 1 auto; flex-direction: column; overflow: hidden; background-color: var(--color-bg-default); }
+.browser-root { display: flex; flex: 1 1 auto; flex-direction: column; overflow: hidden; }
 /* Focusable container, not a control: the root carries tabindex -1 so the editor can take focus
    without being Tab-reachable. Chromium would paint its `outline: auto` focus ring around the whole
    browser area. `.browser-root` is a plain div rather than a Panel, so it is not covered by the
    equivalent `.panel-root` rule in `uikit/Panel/Panel.css` and needs its own. */
 .browser-root:focus,
 .browser-root:focus-visible { outline: none; }
-.browser-root [data-browser-loading-bar] { height: 2px; }
+/* Its panels lie beside each other, the splitter in the gap. */
+.browser-root [data-name="browser-body"] { gap: var(--pk-gap-panels); }
+/* The bookmarks, in the drawer and on an empty page: panels on the ground, as on a page of their own. */
+.browser-root [data-name="blank-page-body"],
+.browser-root [data-name="bookmarks-editor-host"] { padding: var(--pk-gap-panels); background: var(--pk-page); gap: var(--pk-gap-panels); }
+.browser-root [data-browser-loading-bar] { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; pointer-events: none; }
 .browser-root [data-browser-loading-bar][data-loading] { background-color: var(--color-border-active); animation: browser-loading-pulse 1.5s ease-in-out infinite; }
 .browser-root [data-search-engine-chip] { cursor: pointer; font-size: 11px; color: var(--color-text-light); padding: 0 4px; border-radius: 3px; white-space: nowrap; user-select: none; line-height: 20px; background: transparent; border: none; }
 .browser-root [data-proxy-chip] { cursor: pointer; font-size: 11px; color: var(--color-text-light); padding: 0 4px; border-radius: 3px; white-space: nowrap; user-select: none; line-height: 20px; background: transparent; border: 1px solid var(--color-border-default); }

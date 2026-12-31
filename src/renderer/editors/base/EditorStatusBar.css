@@ -1,4 +1,13 @@
 @layer editor {
+    [data-status-bar] {
+        --pk-height-bar: 27px;
+
+        flex-wrap: nowrap;
+        padding-block: 1px;
+        overflow: hidden;
+        color: var(--pk-text-muted);
+    }
+
     [data-status-bar] [data-part="footer-content"],
     [data-status-bar] [data-part="footer-contributions"],
     [data-status-bar] [data-part="provider-slot"] {

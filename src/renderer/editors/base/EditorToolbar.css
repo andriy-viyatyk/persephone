@@ -1,0 +1,18 @@
+@layer editor {
+    /* Above the ornament that some pages have in their corner. */
+    .editor-toolbar {
+        background: var(--pk-surface);
+    }
+
+    .editor-toolbar:empty {
+        display: none;
+    }
+
+    .editor-toolbar[data-border-top] {
+        border-top: 1px solid var(--pk-divider);
+    }
+
+    .editor-toolbar[data-border-bottom] {
+        border-bottom: 1px solid var(--pk-divider);
+    }
+}

@@ -14,6 +14,8 @@ export type WordBreak = "normal" | "break-all" | "keep-all" | "break-word";
 
 export interface PanelStyleProps {
     name?: string;
+    /** A panel of the kit: a rounded surface with an edge, on the dark ground of a page. */
+    surface?: boolean;
     direction?: Direction;
     wrap?: boolean;
     flex?: boolean | number | string;
@@ -144,6 +146,7 @@ function compactStyle(style: NativeCSSProperties): NativeCSSProperties {
 
 export function resolvePanelAttributes({
     name,
+    surface,
     direction = "row",
     wrap,
     flex,
@@ -255,7 +258,7 @@ export function resolvePanelAttributes({
         revealOnHover: revealChildrenOnHover || undefined,
         accent,
         scrollbar: hideScrollbar ? "hidden" : undefined,
-        className: `panel-root${scrollable && !hideScrollbar ? " scroll-container" : ""}`,
+        className: `panel-root${surface ? " pk-panel" : ""}${scrollable && !hideScrollbar ? " scroll-container" : ""}`,
         inlineStyle,
     };
 }

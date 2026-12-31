@@ -1,6 +1,7 @@
 import { createComponentModelDriver } from "../../core/state/model";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
-import { SplitterView } from "../../uikit/Splitter/SplitterView";
+import { Splitter } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { ToolsHubEditor, normalizeRepositoryWidth } from "./ToolsHubEditor";
 import { RepositoriesModel } from "./RepositoriesModel";
@@ -59,18 +60,17 @@ export class SearchRepositoriesLayoutView extends VanillaView<{ model: ToolsHubE
             select,
             open,
         }));
-        const splitter = this.child(new SplitterView({
-            name: "repositories-splitter",
-            orientation: "vertical",
-            side: "before",
+        const splitter = nameElement(this.child(new Splitter({
+            size: normalizeRepositoryWidth(editor.state.get().repositoryPanelWidth),
             min: 180,
             max: 480,
-            value: normalizeRepositoryWidth(editor.state.get().repositoryPanelWidth),
+            minOther: 240,
             onChange: (width) => editor.state.update((s) => {
                 s.repositoryPanelWidth = normalizeRepositoryWidth(width);
             }),
-        }));
+        })), "splitter", "repositories-splitter");
         const right = createPanelElement({
+            surface: true,
             direction: "column",
             flex: 1,
             minWidth: 0,
@@ -100,7 +100,6 @@ export class SearchRepositoriesLayoutView extends VanillaView<{ model: ToolsHubE
                 select(null);
                 return;
             }
-            panel.root.style.setProperty("--repository-panel-width", `${normalizeRepositoryWidth(state.repositoryPanelWidth)}px`);
             panel.update({
                 model: repositories,
                 status: this.props.status,
@@ -112,17 +111,8 @@ export class SearchRepositoriesLayoutView extends VanillaView<{ model: ToolsHubE
                 model: repositories,
                 selected: state.selectedSourceKey,
             });
-            splitter.update({
-                name: "repositories-splitter",
-                orientation: "vertical",
-                side: "before",
-                min: 180,
-                max: 480,
-                value: normalizeRepositoryWidth(state.repositoryPanelWidth),
-                onChange: (width) => editor.state.update((s) => {
-                    s.repositoryPanelWidth = normalizeRepositoryWidth(width);
-                }),
-            });
+            const width = normalizeRepositoryWidth(state.repositoryPanelWidth);
+            if (splitter.size !== width) splitter.update({ size: width });
             search.update({
                 model: editor,
                 status: this.props.status,

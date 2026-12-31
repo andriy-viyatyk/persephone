@@ -21,3 +21,12 @@
         overflow: hidden;
     }
 }
+
+@layer editor {
+    [data-name="mcp-tools-panel"],
+    [data-name="mcp-tools-detail"],
+    [data-name="mcp-resources-panel"],
+    [data-name="mcp-prompts-panel"] {
+        gap: var(--pk-gap-panels);
+    }
+}

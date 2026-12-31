@@ -2,7 +2,7 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { t } from "../../../shared/i18n/t";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import { SplitterView } from "../../uikit/Splitter/SplitterView";
+import { createDetailPanel, createListPanel, createListSplitter, createPanelHeader } from "./mcp-panels";
 import { TagView } from "../../uikit/Tag/TagView";
 import { Textarea } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
@@ -20,7 +20,6 @@ export interface PromptsPanelProps {
 }
 
 export class PromptsPanelView extends VanillaView<PromptsPanelProps> {
-    private sidebarWidth = 220;
     private countTag: TagView | undefined;
     private list: KeyedList<McpPromptInfo, string, HTMLElement> | undefined;
     private detailSwap: SubtreeSwap<string> | undefined;
@@ -31,20 +30,15 @@ export class PromptsPanelView extends VanillaView<PromptsPanelProps> {
     }
 
     protected onMount(): void {
-        const sidebar = createPanelElement({ name: "mcp-prompts-sidebar", direction: "column", overflow: "hidden", shrink: false, width: this.sidebarWidth });
-        const header = createPanelElement({ direction: "row", align: "center", justify: "between", paddingX: "lg", paddingY: "md", borderBottom: true, shrink: false });
-        header.append(createTextElement(t("tools.mcpPrompts"), { size: "xs", variant: "uppercased", color: "light", bold: true }));
         this.countTag = this.child(new TagView({ label: "0" }));
-        header.append(this.countTag.root);
+        const header = createPanelHeader(t("tools.mcpPrompts"), this.countTag.root);
         this.countTag.mount();
-        sidebar.append(header);
 
         const listHost = document.createElement("div");
         listHost.style.display = "flex";
         listHost.style.flexDirection = "column";
         listHost.style.flex = "1 1 auto";
         listHost.style.overflow = "auto";
-        sidebar.append(listHost);
         this.list = new KeyedList(listHost, {
             keyOf: (prompt) => prompt.name,
             create: (prompt) => {
@@ -66,21 +60,10 @@ export class PromptsPanelView extends VanillaView<PromptsPanelProps> {
             remove: (element) => (element as PromptRowRoot).view?.dispose(),
         });
         this.own(() => this.list.dispose());
-        this.root.append(sidebar);
-
-        const splitter = this.child(new SplitterView({
-            name: "mcp-prompts-splitter",
-            orientation: "vertical",
-            value: this.sidebarWidth,
-            onChange: this.setSidebarWidth,
-            side: "before",
-        }));
-        this.root.append(splitter.root);
+        const splitter = this.child(createListSplitter("prompts", 220));
+        const detailHost = createDetailPanel("prompts");
+        this.root.append(createListPanel("prompts", 220, header, listHost), splitter.root, detailHost);
         splitter.mount();
-
-        const detailHost = document.createElement("div");
-        detailHost.style.display = "contents";
-        this.root.append(detailHost);
         this.detailSwap = new SubtreeSwap(detailHost);
         this.own(() => this.detailSwap.dispose());
 
@@ -116,11 +99,6 @@ export class PromptsPanelView extends VanillaView<PromptsPanelProps> {
         this.props.model.prompts.selectPrompt(name);
     };
 
-    private readonly setSidebarWidth = (width: number): void => {
-        this.sidebarWidth = width;
-        const sidebar = this.root.querySelector<HTMLElement>('[data-name="mcp-prompts-sidebar"]');
-        if (sidebar) sidebar.style.width = `${width}px`;
-    };
 }
 
 class EmptyPromptView extends VanillaView<{ model: McpInspectorEditorModel }> {

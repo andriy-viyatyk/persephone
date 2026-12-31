@@ -2,7 +2,7 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { t } from "../../../shared/i18n/t";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import { SplitterView } from "../../uikit/Splitter/SplitterView";
+import { createDetailPanel, createListPanel, createListSplitter, createPanelHeader } from "./mcp-panels";
 import { TagView } from "../../uikit/Tag/TagView";
 import { Textarea } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
@@ -24,7 +24,6 @@ type ResourceEntry =
     | { kind: "header" };
 
 export class ResourcesPanelView extends VanillaView<ResourcesPanelProps> {
-    private sidebarWidth = 260;
     private countTag: TagView | undefined;
     private list: KeyedList<ResourceEntry, string, HTMLElement> | undefined;
     private detailSwap: SubtreeSwap<string> | undefined;
@@ -36,13 +35,9 @@ export class ResourcesPanelView extends VanillaView<ResourcesPanelProps> {
     }
 
     protected onMount(): void {
-        const sidebar = createPanelElement({ name: "mcp-resources-sidebar", direction: "column", overflow: "hidden", shrink: false, width: this.sidebarWidth });
-        const header = createPanelElement({ direction: "row", align: "center", justify: "between", paddingX: "lg", paddingY: "md", borderBottom: true, shrink: false });
-        header.append(createTextElement(t("tools.mcpResources"), { size: "xs", variant: "uppercased", color: "light", bold: true }));
         this.countTag = this.child(new TagView({ label: "0" }));
-        header.append(this.countTag.root);
+        const header = createPanelHeader(t("tools.mcpResources"), this.countTag.root);
         this.countTag.mount();
-        sidebar.append(header);
         const listHost = document.createElement("div");
         listHost.style.display = "flex";
         listHost.style.flexDirection = "column";
@@ -50,7 +45,6 @@ export class ResourcesPanelView extends VanillaView<ResourcesPanelProps> {
         listHost.style.overflow = "auto";
         listHost.tabIndex = 0;
         listHost.dataset.focusSelection = "";
-        sidebar.append(listHost);
         this.list = new KeyedList(listHost, {
             keyOf: (entry) => entry.kind === "resource" ? `resource:${entry.resource.uri}` : entry.kind === "template" ? `template:${entry.template.uriTemplate}` : "header",
             create: (entry) => {
@@ -81,12 +75,10 @@ export class ResourcesPanelView extends VanillaView<ResourcesPanelProps> {
             remove: (element) => (element as ResourceRowRoot).view?.dispose(),
         });
         this.own(() => this.list.dispose());
-        this.root.append(sidebar);
-
-        const splitter = this.child(new SplitterView({ name: "mcp-resources-splitter", orientation: "vertical", value: this.sidebarWidth, onChange: this.setSidebarWidth, side: "before" }));
-        this.root.append(splitter.root);
+        const splitter = this.child(createListSplitter("resources", 260));
+        const detailHost = createDetailPanel("resources");
+        this.root.append(createListPanel("resources", 260, header, listHost), splitter.root, detailHost);
         splitter.mount();
-        const detailHost = document.createElement("div"); detailHost.style.display = "contents"; this.root.append(detailHost);
         this.detailSwap = new SubtreeSwap(detailHost);
         this.own(() => this.detailSwap.dispose());
         this.bind(this.props.model.resources.state, (state) => state, this.sync);
@@ -121,11 +113,6 @@ export class ResourcesPanelView extends VanillaView<ResourcesPanelProps> {
 
     private readonly selectResource = (uri: string): void => this.props.model.resources.selectResource(uri);
     private readonly selectTemplate = (uriTemplate: string): void => this.props.model.resources.selectTemplate(uriTemplate);
-    private readonly setSidebarWidth = (width: number): void => {
-        this.sidebarWidth = width;
-        const sidebar = this.root.querySelector<HTMLElement>('[data-name="mcp-resources-sidebar"]');
-        if (sidebar) sidebar.style.width = `${width}px`;
-    };
 }
 
 class ResourceHeaderView extends VanillaView<Record<string, never>> {

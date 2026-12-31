@@ -23,7 +23,6 @@ export interface PinnedLinksPanelProps {
     pinnedLinks: LinkItem[];
     model: LinkSource;
     selectedLinkId?: string;
-    width?: number;
 }
 
 export class PinnedLinksPanelView extends VanillaView<PinnedLinksPanelProps> {
@@ -36,9 +35,6 @@ export class PinnedLinksPanelView extends VanillaView<PinnedLinksPanelProps> {
             name: "pinned-links-panel",
             direction: "column",
             overflow: "hidden",
-            minWidth: 100,
-            maxWidth: "40%",
-            width: props.width,
         });
         super(props, root);
         this.faviconTracker = new FaviconRowTracker(() => {
@@ -84,7 +80,6 @@ export class PinnedLinksPanelView extends VanillaView<PinnedLinksPanelProps> {
     }
 
     protected onUpdate(props: PinnedLinksPanelProps): void {
-        this.root.style.width = props.width === undefined ? "" : `${props.width}px`;
         this.sync(props);
     }
 

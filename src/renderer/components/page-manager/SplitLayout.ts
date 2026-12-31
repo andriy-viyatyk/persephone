@@ -1,4 +1,8 @@
-import { SplitterView, type SplitterProps } from "../../uikit/Splitter/SplitterView";
+import type { GroupSplitter } from "./GroupSplitter";
+
+/** The dark ground between the panels of the two pages; their slots bring no distance of their own there. */
+const GAP = 6;
+const MIN_WIDTH = 100;
 
 /**
  * Positions two sibling page placeholders around a vertical splitter. The
@@ -14,8 +18,7 @@ export class SplitLayout {
         private readonly container: HTMLDivElement,
         private readonly leftPane: HTMLDivElement,
         private readonly rightPane: HTMLDivElement,
-        private readonly splitterView: SplitterView,
-        private readonly splitterProps: SplitterProps,
+        private readonly splitterView: GroupSplitter,
     ) {
         this.observer = new ResizeObserver(this.handleResize);
         try {
@@ -38,10 +41,9 @@ export class SplitLayout {
         this.applyLayout();
     }
 
-    handleChange(next: number): void {
+    moveTo(left: number): void {
         const available = this.getAvailableWidth();
-        const newWidth = Math.max(100, Math.min(available - 100, next));
-        this.widthK = newWidth / available;
+        this.widthK = Math.max(MIN_WIDTH, Math.min(available - MIN_WIDTH, left)) / available;
         this.applyLayout();
     }
 
@@ -51,25 +53,19 @@ export class SplitLayout {
     }
 
     private getAvailableWidth(): number {
-        return this.container.clientWidth - 8; // 8px for splitter
+        return this.container.clientWidth - GAP;
     }
 
     private applyLayout(): void {
         const available = this.getAvailableWidth();
-        const leftWidth = Math.max(100, Math.min(available - 100, available * this.widthK));
+        const leftWidth = Math.max(MIN_WIDTH, Math.min(available - MIN_WIDTH, available * this.widthK));
 
-        // Position left pane
         this.leftPane.style.left = "0";
         this.leftPane.style.width = `${leftWidth}px`;
-
-        // Position splitter
         this.splitterView.root.style.left = `${leftWidth}px`;
-
-        // Position right pane
-        this.rightPane.style.left = `${leftWidth + 8}px`;
+        this.rightPane.style.left = `${leftWidth + GAP}px`;
         this.rightPane.style.right = "0";
         this.rightPane.style.width = "";
-        this.splitterView.update({ ...this.splitterProps, value: leftWidth });
     }
 
     private readonly handleResize = (): void => {

@@ -4,8 +4,9 @@
         min-height: 0;
     }
 
-    [data-type="settings-view"] > h1 {
-        flex: 0 0 auto;
+    [data-type="settings-view"] [data-part="content"],
+    [data-type="settings-view"] [data-part="panels"] {
+        gap: var(--pk-gap-panels);
     }
 
     [data-type="settings-view"] [data-part="content"] {
@@ -38,8 +39,9 @@
     }
 
     [data-type="settings-view"] h1 {
+        flex: 0 0 auto;
         margin: 0;
-        margin-bottom: var(--space-xl, 24px);
+        padding: 8px;
         color: var(--color-text-default);
         font-size: var(--font-xxl, 24px);
         font-weight: 600;

@@ -94,9 +94,9 @@ export class ModelPanelView extends VanillaView<ModelPanelProps> {
     private modelButton: ButtonView | undefined; private warningHost: HTMLDivElement | undefined; private body: HTMLDivElement | undefined;
     private warningView: ModelWarningView | undefined; private downloadView: DownloadProgressView | undefined; private modelArm: VanillaView<Record<string, never>> | ModelDetailsView | undefined;
 
-    public constructor(props: ModelPanelProps) { super(props, createPanelElement({ direction: "column" })); }
+    public constructor(props: ModelPanelProps) { super(props, createPanelElement({ name: "mneme-model", surface: true, direction: "column", shrink: false })); }
     protected onMount(): void {
-        const header = createPanelElement({ background: "dark", borderBottom: true, direction: "row", align: "center", gap: "sm", paddingX: "lg", paddingY: "sm" });
+        const header = createPanelElement({ borderBottom: true, direction: "row", align: "center", gap: "sm", paddingX: "lg", paddingY: "sm" });
         header.append(text(t("mneme.embeddingModel"), undefined, "base"), createPanelElement({ flex: true })); this.warningHost = createPanelElement({});
         this.modelButton = this.child(new ButtonView(this.buttonProps())); header.append(this.warningHost, this.modelButton.root); this.modelButton.mount();
         this.body = createPanelElement({ direction: "column", gap: "md", padding: "lg" }); this.root.append(header, this.body); this.sync(this.props);

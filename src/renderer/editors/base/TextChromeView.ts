@@ -198,7 +198,6 @@ export class TextChromeView extends VanillaView<TextChromeViewProps> {
             flex: 1,
             height: 0,
             position: "relative",
-            gap: "xs",
         }));
         this.model = props.model;
         this.root.tabIndex = 0;

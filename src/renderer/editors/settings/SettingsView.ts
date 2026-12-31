@@ -129,8 +129,8 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
             height: 0,
             minHeight: 0,
             width: "100%",
-            padding: "xxxl",
         });
+        root.dataset.pageGround = "";
         root.dataset.type = "settings-view";
         root.dataset.part = "root";
         super(props, root);
@@ -147,14 +147,15 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
             minWidth: 0,
             minHeight: 0,
             width: "100%",
-            gap: "xxl",
         });
         content.dataset.part = "content";
 
         const treePane = createPanelElement({
             name: "settings-content-pane",
+            surface: true,
             direction: "column",
             width: 280,
+            padding: "sm",
             minHeight: 0,
             shrink: false,
             overflow: "hidden",
@@ -169,7 +170,6 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
             minHeight: 0,
             width: "100%",
             overflowY: "auto",
-            gap: "xl",
         });
         panels.dataset.part = "panels";
 
@@ -295,12 +295,7 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
             padding: "xxl",
             paddingTop: "lg",
             paddingBottom: "lg",
-            // Outlined rather than filled: `border: true` alone resolves to the subtle token
-            // (#2b2b2b), which is nearly invisible against the page background (#1f1f1f), so the
-            // panel edge is stated explicitly.
-            border: true,
-            borderColor: "default",
-            rounded: "lg",
+            surface: true,
         });
         sectionPanel.dataset.part = "section-panel";
         sectionPanel.append(wrapper);

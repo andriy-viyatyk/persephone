@@ -1,10 +1,12 @@
 @layer app {
-    .pages-container > div > [data-type="splitter"] {
+    /* Between two grouped pages: in the gap between their panels. */
+    .pages-container > div > [data-name="page-group-splitter"] {
+        --gap: var(--pk-gap-panels);
+
         position: absolute;
         top: 0;
-        bottom: 0;
-        width: 8px;
-        z-index: 1;
+        bottom: var(--pk-gap-panels);
+        margin: 0;
     }
 
     /* Each page is its own stacking context, so a z-index inside a page (the minimap indicator, for one)
@@ -21,9 +23,10 @@
 
     .pages-container [data-name="page-slot"][data-popover] {
         box-sizing: border-box;
-        background: var(--color-bg-default, transparent);
-        border: 1px solid var(--color-border-default, currentColor);
-        border-radius: var(--radius-md, 4px);
+        padding: var(--pk-gap-panels);
+        background: var(--pk-page);
+        border: 1px solid var(--pk-border);
+        border-radius: calc(var(--pk-radius-panel) + var(--pk-gap-panels));
         /* A dark halo plus a deep drop shadow: the popover usually floats over a page with the
            same background, so the border alone does not separate them. */
         box-shadow:

@@ -2,7 +2,7 @@ import type { TextFileEditorModelState, TextFileModel } from "../content-host/Te
 import { pages } from "../../api/pages";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
-import { createToolbarElement } from "../../uikit/Toolbar/toolbar-style";
+import { EditorToolbarView } from "../base/EditorToolbarView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { MonacoDiffEditorHostView } from "../shared/MonacoDiffEditorHostView";
@@ -33,6 +33,7 @@ export class CompareEditor extends VanillaView<CompareEditorProps> {
 
     private readonly leftLabel: HTMLSpanElement;
     private readonly rightLabel: HTMLSpanElement;
+    private readonly toolbar: EditorToolbarView;
     private readonly exitButton: IconButtonView;
     private readonly diffHost: MonacoDiffEditorHostView;
 
@@ -41,6 +42,7 @@ export class CompareEditor extends VanillaView<CompareEditorProps> {
             props,
             createPanelElement({
                 name: "compare-root",
+                surface: true,
                 direction: "column",
                 flex: true,
                 overflow: "hidden",
@@ -74,21 +76,21 @@ export class CompareEditor extends VanillaView<CompareEditorProps> {
         }));
 
         const leftPanel = createPanelElement(
-            { flex: 1, overflow: "hidden", justify: "end" },
+            { flex: "1 1 0", minWidth: 0, overflow: "hidden", justify: "end" },
             [this.leftLabel],
         );
-        const rightPanel = createPanelElement({ flex: 1, overflow: "hidden" }, [this.rightLabel]);
+        const rightPanel = createPanelElement({ flex: "1 1 0", minWidth: 0, overflow: "hidden" }, [this.rightLabel]);
         const separator = createTextElement("→", { size: "xl", color: "light" });
-        const toolbar = createToolbarElement({
-            orientation: "horizontal",
-            background: "dark",
+        this.toolbar = this.child(new EditorToolbarView({
+            name: "compare-toolbar",
             borderBottom: true,
-        });
-        toolbar.append(leftPanel, separator, rightPanel, this.exitButton.root);
-        this.root.append(toolbar, this.diffHost.root);
+            children: [leftPanel, separator, rightPanel, this.exitButton.root],
+        }));
+        this.root.append(this.toolbar.root, this.diffHost.root);
     }
 
     protected onMount(): void {
+        this.toolbar.mount();
         this.exitButton.mount();
         this.diffHost.mount();
         this.bindModels(this.model, this.groupedModel);

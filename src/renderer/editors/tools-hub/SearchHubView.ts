@@ -41,11 +41,10 @@ export class SearchHubView extends VanillaView<SearchHubViewProps> {
                 { value: "site-extensions", label: t("tools.hubSiteExtensions") },
             ],
         })), "segmented-control", "tools-hub-search-tabs");
-        // Dark header row like the hub's own tab row (page-toolbar look).
         const header = createPanelElement({
             direction: "row",
             align: "center",
-            background: "dark",
+            borderBottom: true,
             paddingX: "sm",
             paddingY: "xs",
             shrink: false,

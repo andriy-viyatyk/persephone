@@ -27,6 +27,7 @@ export const browserCatalog = {
     pageCrashed: { message: "This page crashed.", note: "Shown over a web page whose process stopped; a Reload button follows." },
     downloadsLoseQuestion: { message: { one: "{count} download of this private page is not saved yet and will be lost. Continue?", other: "{count} downloads of this private page are not saved yet and will be lost. Continue?" }, note: "Asked before a private (Incognito or Tor) browser page is closed or moved to another window while downloads are running or unsaved. Buttons: Yes, Cancel." },
     profileNetworkApplyFailed: { message: "Could not apply the profile network: {error}" },
+    tabs: { message: "Tabs" },
     profileNetworkChanged: { message: "The profile network changed — reload open tabs to load them over the new route." },
     profileNetworkRetry: { message: "Retry" },
     profileNetworkUnavailable: { message: "The profile's proxy could not be applied, so no page is loaded." },

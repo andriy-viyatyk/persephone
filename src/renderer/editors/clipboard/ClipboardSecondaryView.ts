@@ -172,7 +172,6 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
             name: "clipboard-header-actions",
             direction: "row",
             align: "center",
-            gap: "xs",
             shrink: false,
         });
         this.header = createSideBarPanelHeader({

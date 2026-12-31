@@ -59,6 +59,7 @@ export class McpInspectorEditorView extends VanillaView<{ model: McpInspectorEdi
     private inputsView: TransportInputsView | undefined;
     private errorBar: ErrorBarView | undefined;
     private serverBar: ServerBarView | undefined;
+    private body: HTMLElement | undefined;
     private inputsSwap: SubtreeSwap<string> | undefined;
     private errorSwap: SubtreeSwap<string> | undefined;
     private serverSwap: SubtreeSwap<string> | undefined;
@@ -69,13 +70,15 @@ export class McpInspectorEditorView extends VanillaView<{ model: McpInspectorEdi
     constructor(props: { model: McpInspectorEditorModel }) {
         super(props, createPanelElement({ name: "mcp-inspector-root", direction: "column", flex: true, overflow: "hidden" }));
         this.root.dataset.type = "mcp-inspector-root";
+        this.root.dataset.pageGround = "";
         this.model = props.model;
     }
 
     protected onMount(): void {
-        this.connectionBar = createPanelElement({ name: "mcp-connection-bar", direction: "row", align: "center", gap: "sm", paddingX: "lg", paddingY: "sm", flex: true });
-        this.toolbar = this.child(new EditorToolbarView({ borderBottom: true, children: this.connectionBar }));
-        this.root.append(this.toolbar.root);
+        this.connectionBar = createPanelElement({ name: "mcp-connection-bar", direction: "row", align: "center", gap: "sm", flex: true });
+        this.toolbar = this.child(new EditorToolbarView({ children: this.connectionBar }));
+        const head = createPanelElement({ name: "mcp-head", surface: true, direction: "column", shrink: false }, [this.toolbar.root]);
+        this.root.append(head);
         this.toolbar.mount();
         const savedHost = document.createElement("span");
         savedHost.dataset.part = "saved";
@@ -101,19 +104,19 @@ export class McpInspectorEditorView extends VanillaView<{ model: McpInspectorEdi
 
         const errorHost = document.createElement("div");
         errorHost.dataset.part = "error";
-        this.root.append(errorHost);
+        head.append(errorHost);
         this.errorSwap = new SubtreeSwap(errorHost);
         this.own(() => this.errorSwap?.dispose());
         const serverHost = document.createElement("div");
         serverHost.dataset.part = "server";
-        this.root.append(serverHost);
+        head.append(serverHost);
         this.serverSwap = new SubtreeSwap(serverHost);
         this.own(() => this.serverSwap?.dispose());
-        const body = createPanelElement({ name: "mcp-body", direction: "row", flex: true, overflow: "hidden", height: 0 });
+        this.body = createPanelElement({ name: "mcp-body", direction: "row", flex: true, overflow: "hidden", height: 0 });
         const bodyHost = document.createElement("div");
         bodyHost.style.display = "contents";
-        body.append(bodyHost);
-        this.root.append(body);
+        this.body.append(bodyHost);
+        this.root.append(this.body);
         this.bodySwap = new SubtreeSwap(bodyHost);
         this.own(() => this.bodySwap?.dispose());
 
@@ -170,6 +173,9 @@ export class McpInspectorEditorView extends VanillaView<{ model: McpInspectorEdi
         }
         this.activeBody = undefined;
         this.bodyKey = bodyKey;
+        // Tools, resources and prompts bring two panels or more, the others are one.
+        const hasPanels = connected && (state.activePanel === "tools" || state.activePanel === "resources" || state.activePanel === "prompts");
+        this.body?.classList.toggle("pk-panel", !hasPanels);
         let created: ActiveBodyView | undefined;
         this.bodySwap?.set(bodyKey, () => {
             const view = connected ? this.connectedPanel(state.activePanel) : new DisconnectedBodyView(this.bodyProps(state));
@@ -391,7 +397,7 @@ class ErrorBarView extends VanillaView<{ message: string; tone: "error" | "warni
     private text: HTMLSpanElement | undefined;
 
     constructor(props: { message: string; tone: "error" | "warning" }) {
-        super(props, createPanelElement({ paddingX: "lg", paddingY: "xs", background: "light", borderBottom: true }));
+        super(props, createPanelElement({ paddingX: "lg", paddingY: "xs", borderTop: true }));
     }
 
     protected onMount(): void {
@@ -420,7 +426,7 @@ class ServerBarView extends VanillaView<{ model: McpInspectorEditorModel; state:
     private segments: SegmentedControl<McpPanelId> | undefined;
 
     constructor(props: { model: McpInspectorEditorModel; state: McpInspectorEditorState }) {
-        super(props, createPanelElement({ direction: "row", align: "center", gap: "md", paddingX: "lg", paddingY: "xs", borderBottom: true }));
+        super(props, createPanelElement({ direction: "row", align: "center", gap: "md", paddingX: "lg", paddingY: "xs", borderTop: true }));
     }
 
     protected onMount(): void {

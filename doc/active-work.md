@@ -14,6 +14,7 @@ Overview of all active and planned epics and tasks.
   - [ ] [US-2681: Small controls from persephone-ui-kit](tasks/US-2681-ui-kit-small-controls/README.md)
   - [ ] [US-2682: What lies above the page, from persephone-ui-kit](tasks/US-2682-ui-kit-floating/README.md)
   - [ ] [US-2683: Lists and the fields with a list, from persephone-ui-kit](tasks/US-2683-ui-kit-lists/README.md)
+  - [ ] [US-2684: The frame, from persephone-ui-kit](tasks/US-2684-ui-kit-frame/README.md)
 
 ## Planned
 

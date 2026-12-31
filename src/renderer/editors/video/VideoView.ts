@@ -183,7 +183,6 @@ export class VideoEditorView extends VanillaView<{ model: VideoEditor }> {
             model: this.model,
             noSpacer: true,
             borderBottom: true,
-            overflowVisible: true,
             children: this.toolbarChildren,
         };
     }

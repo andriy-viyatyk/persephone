@@ -1,39 +1,20 @@
-import { applyPanelAttributes, createPanelElement, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
 import { fillSlot, type SlotContent } from "../../uikit/shared/fill-slot";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
+import "./EditorToolbar.css";
 
 export interface EditorToolbarViewProps {
     name?: string;
     borderTop?: boolean;
     borderBottom?: boolean;
-    /** Let content escape the toolbar box, e.g. an input that expands over the editor on focus.
-     *  Default: false (overflow is clipped). */
-    overflowVisible?: boolean;
     children?: SlotContent;
 }
 
-function panelProps(props: EditorToolbarViewProps) {
-    return {
-        name: props.name ?? "editor-toolbar",
-        direction: "row" as const,
-        align: "center" as const,
-        gap: "sm" as const,
-        overflow: props.overflowVisible ? "visible" as const : "hidden" as const,
-        background: "dark" as const,
-        paddingX: "sm" as const,
-        paddingY: "xs" as const,
-        shrink: false,
-        borderTop: props.borderTop,
-        borderBottom: props.borderBottom,
-        hideWhenEmpty: true,
-    };
-}
-
+/** The row of controls of an editor, or its status bar. In a panel a line divides it from the rest. */
 export class EditorToolbarView extends VanillaView<EditorToolbarViewProps> {
     private contentCleanup: (() => void) | undefined;
 
     public constructor(props: EditorToolbarViewProps) {
-        super(props, createPanelElement(panelProps(props)));
+        super(props, document.createElement("div"));
     }
 
     public setConfiguration(props: Omit<EditorToolbarViewProps, "children">): void {
@@ -61,7 +42,14 @@ export class EditorToolbarView extends VanillaView<EditorToolbarViewProps> {
     }
 
     private syncPanel(props: EditorToolbarViewProps): void {
-        applyPanelAttributes(this.root, resolvePanelAttributes(panelProps(props)));
+        const { root } = this;
+        root.className = "pk-toolbar editor-toolbar";
+        root.setAttribute("role", "toolbar");
+        root.dataset.type = "toolbar";
+        root.dataset.name = props.name ?? "editor-toolbar";
+        root.dataset.size = "small";
+        root.toggleAttribute("data-border-top", Boolean(props.borderTop));
+        root.toggleAttribute("data-border-bottom", Boolean(props.borderBottom));
     }
 
     private updateContent(children: SlotContent | undefined): void {

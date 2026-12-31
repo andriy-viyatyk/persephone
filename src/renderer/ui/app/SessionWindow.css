@@ -1,6 +1,6 @@
 @layer app {
-    .session-window { background-color: var(--color-bg-default); flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; }
-    .session-window .session-window-tabs { display: flex; flex-direction: row; align-items: center; border-bottom: 1px solid var(--color-border-light); background-color: var(--color-bg-dark); }
+    .session-window { background-color: var(--pk-page); flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; }
+    .session-window .session-window-tabs { display: flex; flex-direction: row; align-items: center; padding-bottom: var(--pk-gap-panels); }
     /* One page: the native window title names the session, so the tab strip stays out of the way. */
     .session-window[data-session-single] .session-window-tabs { display: none; }
     .session-window .session-window-content { flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; position: relative; }

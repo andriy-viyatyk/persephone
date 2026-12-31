@@ -19,12 +19,11 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { SpacerView } from "../../uikit/Spacer/SpacerView";
-import { SplitterView } from "../../uikit/Splitter/SplitterView";
 import { addListMenu, indexAfterDrop } from "../../uikit/shared/list-rows";
 import { nameElement } from "../../uikit/shared/name-element";
 import { createIconElement, iconElementOf } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { addLayer, focusToGiveBack, List, removeLayer, restoreFocus, type Drop, type Layer, type ListItem } from "@persephone-ui/core";
+import { addLayer, focusToGiveBack, List, removeLayer, restoreFocus, Splitter, type Drop, type Layer, type ListItem } from "@persephone-ui/core";
 import { createFolderRightView, getFolderUiEntry, type MenuBarFolderUiContext, type MenuBarRightViewHandle } from "./menu-bar-folder-ui";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Spacer/Spacer.css";
@@ -48,11 +47,10 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
     private readonly content = document.createElement("div");
     private readonly categories = createPanelElement({
         name: "menubar-categories",
+        surface: true,
         direction: "column",
         flex: "1 1 40%",
-        minWidth: 0,
         padding: "xs",
-        borderRight: true,
     });
     private readonly toolbar = createPanelElement({
         name: "menubar-toolbar",
@@ -68,10 +66,9 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
     });
     private readonly contentPanel = createPanelElement({
         name: "menubar-content",
+        surface: true,
         direction: "column",
         flex: "1 1 60%",
-        minWidth: 0,
-        paddingRight: "xs",
     });
     private readonly openFileButton = new IconButtonView({
         name: "menubar-open-file",
@@ -107,22 +104,12 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         children: t("shell.addFolder"),
     });
     private readonly folderList: List<FolderRow>;
-    private readonly splitter = new SplitterView({
-        name: "menubar-splitter",
-        orientation: "vertical",
-        side: "before",
-        value: 600,
-        onChange: (width) => this.setContentWidth(width),
-        border: "none",
-        background: "dark",
-        hoverBackground: "default",
-    });
+    private readonly splitter = nameElement(new Splitter({ size: 600, min: 300 }), "splitter", "menubar-splitter");
     private rightView: VanillaView<unknown> | undefined;
     private rightViewKey = "";
     private rightViewHandle: MenuBarRightViewHandle = {};
     private readonly expandStateMap = new Map<string, TreeProviderViewSavedState>();
     private readonly providerMap = new Map<string, FileTreeProvider>();
-    private contentWidth = 600;
     private previousOpen: boolean | undefined;
     /** For Escape, tooltips and what is opened from it, the open bar is one of the things that lie above the page. */
     private layer: Layer | undefined;
@@ -147,9 +134,8 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         this.content.className = "menu-bar-content";
         this.content.dataset.name = "menu-bar-content";
         this.content.tabIndex = 0;
-        this.content.style.width = `${this.contentWidth}px`;
-        this.root.append(this.content);
-        this.content.append(this.categories, this.contentPanel, this.splitter.root);
+        this.root.append(this.content, this.splitter.root);
+        this.content.append(this.categories, this.contentPanel);
         this.toolbar.append(
             this.openFileButton.root,
             this.newWindowButton.root,
@@ -172,6 +158,7 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         this.own(addListMenu(this.folderList, (row) => (row ? this.folderMenu(row.folder) : this.backgroundMenu()), "sidebar-background"));
         this.listen(this.root, "click", () => app.window.menuBar.close());
         this.listen(this.content, "click", (event) => event.stopPropagation());
+        this.listen(this.splitter.root, "click", (event) => event.stopPropagation());
         this.listen(this.content, "keydown", (event) => this.onContentKeyDown(event));
         this.bind(menuFolders.state, (state) => state.folders, () => this.refreshFolders());
         this.bind(app.window.menuBar.state, (state) => state.selectedId, () => {
@@ -190,7 +177,6 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
 
     private applyRootState(): void {
         this.root.classList.toggle("doDisplay", Boolean(this.props.open));
-        this.content.style.width = `${this.contentWidth}px`;
     }
 
     private updateOpenState(): void {
@@ -329,21 +315,6 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
             icon: createIconElement("folder-plus"),
             onClick: () => { void menuFolders.addWithDialog(); },
         }];
-    }
-
-    private setContentWidth(width: number): void {
-        this.contentWidth = width;
-        this.content.style.width = `${width}px`;
-        this.splitter.update({
-            name: "menubar-splitter",
-            orientation: "vertical",
-            side: "before",
-            value: width,
-            onChange: (next) => this.setContentWidth(next),
-            border: "none",
-            background: "dark",
-            hoverBackground: "default",
-        });
     }
 
     private updateRightView(): void {

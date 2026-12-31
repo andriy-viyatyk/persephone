@@ -11,7 +11,8 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
 import type { VanillaViewCtor } from "../../uikit/shared/vanilla-view";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import { SplitterView } from "../../uikit/Splitter/SplitterView";
+import { Splitter } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { BrowserTabsPanelView } from "./views/BrowserTabsPanel";
 import { BookmarksDrawerView, type BookmarksDrawerProps } from "./views/BookmarksDrawer";
 import { TorStatusOverlayView } from "./views/TorStatusOverlay";
@@ -25,7 +26,6 @@ import { PopupBlockedView, PermissionPromptBarView, SiteExtensionTrustPromptBarV
 import "./BrowserView.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Splitter/Splitter.css";
 
 interface ProfileNetworkErrorProps { model: BrowserEditor; error: string; reason?: "missing-profile" | "unread-settings"; }
 
@@ -50,6 +50,10 @@ class ProfileNetworkErrorView extends VanillaView<ProfileNetworkErrorProps> {
     }
 }
 
+const DEFAULT_TABS_WIDTH = 34;
+const MIN_TABS_WIDTH = 34;
+const MAX_TABS_WIDTH = 400;
+
 class StaticNodeView extends VanillaView<Record<string, never>> { public constructor(root: HTMLElement) { super({}, root); } }
 
 export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
@@ -57,7 +61,7 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
     private readonly toolbar: BrowserToolbarView;
     private readonly editorToolbar: EditorToolbarView;
     private readonly tabs: BrowserTabsPanelView;
-    private readonly splitter: SplitterView;
+    private readonly splitter: Splitter;
     private readonly pageManager: PageManagerView;
     private readonly pageViewCtor: VanillaViewCtor<PageSlotViewProps>;
     private readonly popupSwap: SubtreeSwap<"blocked">;
@@ -73,7 +77,6 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
     private readonly popupHost = document.createElement("div");
     private readonly webviewArea: HTMLDivElement;
     private readonly browserBody: HTMLDivElement;
-    private tabsHost: HTMLDivElement;
     private loadingBar: HTMLDivElement;
     private popupView: PopupBlockedView | undefined;
     private permissionView: PermissionPromptBarView | undefined;
@@ -89,16 +92,16 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
     private urlBarFocusDisposer: (() => void) | undefined;
 
     public constructor(props: { model: BrowserEditor }) {
-        const root = document.createElement("div"); root.className = "browser-root"; root.dataset.type = "browser-editor"; root.tabIndex = -1;
+        const root = document.createElement("div"); root.className = "browser-root"; root.dataset.type = "browser-editor"; root.dataset.pageGround = ""; root.tabIndex = -1;
         super(props, root); this.model = props.model;
         this.pageViewCtor = class extends BrowserTabPageView { public constructor(slotProps: PageSlotViewProps) { super({ model: props.model, tabId: slotProps.pageId }); } } as unknown as VanillaViewCtor<PageSlotViewProps>;
         this.toolbar = this.child(new BrowserToolbarView({ model: this.model, state: this.model.state.get() }));
-        this.editorToolbar = this.child(new EditorToolbarView({ borderBottom: true, children: this.toolbar.root }));
+        this.editorToolbar = this.child(new EditorToolbarView({ children: this.toolbar.root }));
         this.tabs = this.child(new BrowserTabsPanelView(this.tabsProps(this.model.state.get())));
-        this.webviewArea = createPanelElement({ name: "webview-area", flex: true, position: "relative", overflow: "hidden" });
+        this.webviewArea = createPanelElement({ name: "webview-area", surface: true, flex: true, position: "relative", overflow: "hidden" });
         this.browserBody = createPanelElement({ name: "browser-body", direction: "row", flex: true, overflow: "hidden", position: "relative" });
         this.pageManager = this.child(new PageManagerView({ pageIds: [], activeId: "", renderPage: () => this.pageViewCtor }));
-        this.splitter = this.child(new SplitterView({ name: "tabs-webview-splitter", orientation: "vertical", value: this.model.state.get().tabsPanelWidth, onChange: this.model.tabs.setPanelWidth, side: "before", min: 32, background: "default", hoverBackground: "light", border: "none" }));
+        this.splitter = nameElement(this.child(new Splitter({ size: this.model.state.get().tabsPanelWidth, defaultSize: DEFAULT_TABS_WIDTH, min: MIN_TABS_WIDTH, max: MAX_TABS_WIDTH, onChange: (size) => this.model.tabs.setPanelWidth(Number(size)) })), "splitter", "tabs-webview-splitter");
         this.popupSwap = new SubtreeSwap(this.popupHost); this.permissionSwap = new SubtreeSwap(this.popupHost); this.siteExtensionTrustSwap = new SubtreeSwap(this.popupHost); this.torSwap = new SubtreeSwap(this.webviewArea); this.networkSwap = new SubtreeSwap(this.webviewArea); this.clickSwap = new SubtreeSwap(this.webviewArea); this.findSwap = new SubtreeSwap(this.webviewArea); this.drawerSwap = new SubtreeSwap(this.browserBody); this.suggestionsSwap = new SubtreeSwap(this.root);
         this.own(() => { this.popupSwap.dispose(); this.permissionSwap.dispose(); this.siteExtensionTrustSwap.dispose(); this.torSwap.dispose(); this.networkSwap.dispose(); this.clickSwap.dispose(); this.findSwap.dispose(); this.drawerSwap.dispose(); this.suggestionsSwap.dispose(); });
         this.buildTree();
@@ -133,15 +136,16 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
 
     private buildTree(): void {
         this.loadingBar = document.createElement("div"); this.loadingBar.dataset.browserLoadingBar = "";
-        this.tabsHost = createPanelElement({ name: "tabs-panel-host", shrink: false, overflow: "hidden", borderRight: true, width: this.model.state.get().tabsPanelWidth });
-        this.tabsHost.append(this.tabs.root); this.webviewArea.append(this.pageManager.root); this.browserBody.append(this.tabsHost, this.splitter.root, this.webviewArea);
-        this.popupHost.style.display = "contents"; this.root.append(this.editorToolbar.root, this.loadingBar, this.popupHost, this.browserBody);
+        const toolbarPanel = createPanelElement({ name: "browser-toolbar-panel", surface: true, direction: "column", shrink: false, position: "relative" }, [this.editorToolbar.root, this.loadingBar]);
+        this.tabs.root.style.flex = `0 0 ${this.model.state.get().tabsPanelWidth}px`; // until the splitter is seen
+        this.webviewArea.append(this.pageManager.root); this.browserBody.append(this.tabs.root, this.splitter.root, this.webviewArea);
+        this.popupHost.style.display = "contents"; this.root.append(toolbarPanel, this.popupHost, this.browserBody);
     }
-    private tabsProps(state: BrowserEditorState) { return { model: this.model, tabs: state.tabs, activeTabId: state.activeTabId, width: state.tabsPanelWidth }; }
+    private tabsProps(state: BrowserEditorState) { return { model: this.model, tabs: state.tabs, activeTabId: state.activeTabId }; }
 
     private readonly syncShell = (state: BrowserEditorState): void => {
         const active = this.model.activeTab;
-        this.toolbar.update({ model: this.model, state }); this.tabs.update(this.tabsProps(state)); this.tabsHost.style.width = `${state.tabsPanelWidth}px`; this.loadingBar.toggleAttribute("data-loading", !!active?.loading); this.splitter.update({ name: "tabs-webview-splitter", orientation: "vertical", value: state.tabsPanelWidth, onChange: this.model.tabs.setPanelWidth, side: "before", min: 32, background: "default", hoverBackground: "light", border: "none" });
+        this.toolbar.update({ model: this.model, state }); this.tabs.update(this.tabsProps(state)); this.loadingBar.toggleAttribute("data-loading", !!active?.loading); if (state.tabsPanelWidth !== this.splitter.size) this.splitter.update({ size: state.tabsPanelWidth });
         // A webview mounts only once the page's route is set: a mounted webview starts loading.
         this.pageManager.update({ pageIds: state.route.status !== "ready" ? [] : state.tabs.filter((tab) => this.model.tabs.isMaterialized(tab.id)).map((tab) => tab.id), activeId: state.activeTabId, renderPage: () => this.pageViewCtor });
         const activeUrl = active?.url || "";

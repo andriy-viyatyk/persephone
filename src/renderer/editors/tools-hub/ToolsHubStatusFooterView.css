@@ -1,4 +1,6 @@
 ﻿@layer app {
+    /* Only there while it has something to say. */
+    [data-name="tools-hub-footer-panel"]:not(:has([data-part="status-entry"])) { display: none; }
     [data-type="tools-hub"] [data-part="hub-status"] {
         display: flex;
         align-items: center;

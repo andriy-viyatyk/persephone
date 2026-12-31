@@ -1,9 +1,9 @@
 import type { ILink } from "../../api/types/io.tree";
 import { getTraitDragData, hasTraitDragData, LINK, resolveTraits } from "../../core/traits";
 import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
-import { SplitterView } from "../../uikit/Splitter/SplitterView";
+import { Splitter } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { createTextElement } from "../../uikit/Text/text-style";
-import type { SplitterProps } from "../../uikit/Splitter/SplitterView";
 import type { GridModelCapability } from "../../uikit/DataGrid";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { LinkItem, LinkViewMode } from "./linkTypes";
@@ -16,7 +16,6 @@ import type { LinksTilesProps } from "./LinksTiles";
 import { PinnedLinksPanelView } from "./PinnedLinksPanelView";
 import { t } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
-import "../../uikit/Splitter/Splitter.css";
 import "../../uikit/Text/Text.css";
 
 import { buildLinkContextMenu, openLinkItem } from "./link-item-actions";
@@ -58,7 +57,7 @@ export class LinkBodyView extends VanillaView<{ model: LinkEditor }> {
     private activeBody: ActiveBodyView | undefined;
     private activeMode: LinkViewMode | undefined;
     private emptyRoot: HTMLDivElement | undefined;
-    private splitter: SplitterView | undefined;
+    private splitter: Splitter | undefined;
     private pinnedPanel: PinnedLinksPanelView | undefined;
     private centerDragCount = 0;
     private centerDragOver = false;
@@ -256,37 +255,29 @@ export class LinkBodyView extends VanillaView<{ model: LinkEditor }> {
         if (!this.splitter || !this.pinnedPanel) {
             this.pinnedPanel && this.releaseChild(this.pinnedPanel);
             this.splitter && this.releaseChild(this.splitter);
-            this.splitter = this.child(new SplitterView(this.splitterProps(projection.pinnedPanelWidth)));
+            this.splitter = nameElement(this.child(new Splitter({
+                size: projection.pinnedPanelWidth,
+                resizes: "after",
+                onChange: (size) => this.model.setPinnedPanelWidth(Number(size)),
+            })), "splitter", "link-editor-pinned-splitter");
             this.pinnedPanel = this.child(new PinnedLinksPanelView({
                 pinnedLinks: projection.pinnedLinks,
                 model: this.model,
                 selectedLinkId: projection.selectedLinkId,
-                width: projection.pinnedPanelWidth,
             }));
+            this.pinnedPanel.root.style.flex = `0 0 ${projection.pinnedPanelWidth}px`; // until the splitter is seen
             this.root.append(this.splitter.root, this.pinnedPanel.root);
             this.splitter.mount();
             this.pinnedPanel.mount();
             return;
         }
 
-        this.splitter.update(this.splitterProps(projection.pinnedPanelWidth));
+        if (this.splitter.size !== projection.pinnedPanelWidth) this.splitter.update({ size: projection.pinnedPanelWidth });
         this.pinnedPanel.update({
             pinnedLinks: projection.pinnedLinks,
             model: this.model,
             selectedLinkId: projection.selectedLinkId,
-            width: projection.pinnedPanelWidth,
         });
-    }
-
-    private splitterProps(width: number): SplitterProps {
-        return {
-            name: "link-editor-pinned-splitter",
-            orientation: "vertical",
-            value: width,
-            onChange: this.model.setPinnedPanelWidth,
-            side: "after",
-            border: "before",
-        };
     }
 
     private listProps(projection: BodyProjection): LinksListProps {

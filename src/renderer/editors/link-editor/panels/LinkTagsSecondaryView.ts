@@ -10,7 +10,6 @@ import type { LinkFilterNavigationStrategy } from "../LinkFilterNavigationPanelV
 import { LinkEditor } from "../LinkEditor";
 import { LinkTagsPanelView } from "./LinkTagsPanel";
 import "../../../uikit/Panel/Panel.css";
-import "../../../uikit/Splitter/Splitter.css";
 import { t } from "../../../../shared/i18n/t";
 
 export const linkTagsNavigationStrategy: LinkFilterNavigationStrategy = {

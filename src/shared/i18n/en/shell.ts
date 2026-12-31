@@ -67,6 +67,7 @@ export const shellCatalog = {
     openUrl: { message: "Open URL" },
     restore: { message: "Restore" },
     resizePopover: { message: "Resize popover" },
+    resizeGroupedPages: { message: "Resize the two pages" },
     secondaryViewHeaderTooltip: { message: "Show in main view" },
     explorer: { message: "Explorer" },
     hostnames: { message: "Hostnames" },

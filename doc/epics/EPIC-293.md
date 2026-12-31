@@ -28,7 +28,7 @@ nothing of the old components is left. Boards get the kit after this epic, not i
 | [US-2681](../tasks/US-2681-ui-kit-small-controls/README.md) | Small controls: checkbox, radio, switch, slider, segmented control, tag, dot, spinner, progress bar, input, textarea, label | Implemented |
 | [US-2682](../tasks/US-2682-ui-kit-floating/README.md) | All that lies above the page: popover, menu, tooltip, dialog, notification, progress, split button | Implemented |
 | [US-2683](../tasks/US-2683-ui-kit-lists/README.md) | Lists: list, select, multi-select, category list, breadcrumb, path, tags and date input | Implemented |
-| — | The frame: panels, toolbars, splitters, collapsible panels, tabs of the browser page | |
+| [US-2684](../tasks/US-2684-ui-kit-frame/README.md) | The frame: panels, toolbars, splitters, collapsible panels, tabs of the browser page | Implemented |
 | — | Tree and Explorer | |
 | — | Data grid | |
 | — | Markdown viewer, search, minimap, image viewport | |
@@ -98,9 +98,14 @@ nearly all of the renderer is touched, and much of it several times.
 - UI tests, after US-2683: `data-type="list-item"` is `.pk-list-item`, `[data-selected]` is `aria-selected`, `[data-active]` stays; rows of links keep the name
   `link-row`; `list-box` is `list`, `file-list` or `open-tabs`; `category-list-root` rows are `.pk-list-item`; `edit-link-category` is the input itself;
   `file-list-search-clear` is `.pk-clear`; pinned links are rows of the list `pinned-links-list`, without `pinned-item`.
+- UI tests, after US-2684: `data-type="panel"` of toolbars is `toolbar`; `collapsible-panel` has the attribute `open` instead of `data-state`, its header is a
+  `summary.pk-panel-header`; `browser-tabs-root [data-tab-item]` is `browser-tabs-list .pk-tab` (`.pk-tab-close`, `.pk-tab-add`); `[data-type="splitter"]` stays.
+- Documents that describe the old frame: `secondary-views` (header host), `browser-editor`, `component-guide`, `src/renderer/uikit/CLAUDE.md`; user guides with pictures or descriptions of
+  the side panels and browser tabs.
+- Drawing options of the old panel (`background`, `border`, `rounded`, `shadow`) that have no use any more.
 - Documents that describe the old lists: `doc/architecture/` (context-menu, overview, trait-system, ui-element-contract, secondary-views/panels,
   key-files/ui-theme), `doc/standards/` (component-guide, uikit-vs-components-split, vanilla-views), `src/renderer/components/CLAUDE.md`.
-- Translations: the new texts in `uikit` and `mneme.searchMode`, in all languages; `uikit.noResults`, `noItems` and `tagsInputPlaceholder` are gone.
+- Translations: the new texts in `uikit`, `mneme.searchMode`, `shell.resizeGroupedPages` and `browser.tabs`, in all languages; `uikit.noResults`, `noItems` and `tagsInputPlaceholder` are gone.
 - Documents that describe the old overlays: `src/renderer/uikit/CLAUDE.md`, `doc/architecture/context-menu.md`, `ui.d.ts` (`notifyProgress` says "centered").
 - The dependency `@floating-ui/dom` has no use any more.
 - Texts that nobody uses any more: `menus.clearSearch`, `links.clearSearch`, `links.clearImageUrl` where they have no other use.

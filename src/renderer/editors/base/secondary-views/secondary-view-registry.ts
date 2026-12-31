@@ -1,6 +1,7 @@
 import type { EditorModelInstance as EditorModel } from "../EditorModel";
 import type { IconName } from "../../../theme/icon-registry";
 import type { VanillaViewCtor } from "../../../uikit/shared/vanilla-view";
+import type { SidePanelHeaderHost } from "./SideBarPanelHeaderView";
 import type { MessageKey } from "../../../../shared/i18n/en";
 
 type EditorModelConstructor<M extends EditorModel> = abstract new (...args: never[]) => M;
@@ -12,8 +13,8 @@ export interface SecondaryViewProps<M extends EditorModel = EditorModel> {
      *  serving a prefix family (see `registerPrefix`) reads this to know WHICH view it
      *  is; single-id panels can ignore it. */
     panelId: string;
-    /** Header host element owned by the panel stack. */
-    headerHost: HTMLDivElement | null;
+    /** The header of this panel; `createSideBarPanelHeader` fills it. */
+    headerHost: SidePanelHeaderHost | null;
     /** Resolved leading header icon supplied by the host. */
     iconElement?: Node;
     /** `true` when this panel is the currently-expanded one in the stack; `false`

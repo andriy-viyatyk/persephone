@@ -24,8 +24,7 @@ export class LazySecondaryViewView extends VanillaView<SecondaryViewProps> {
             createPanelElement({
                 name: "secondary-view-host",
                 direction: "column",
-                flex: true,
-                minHeight: 0,
+                height: "100%",
                 overflow: "hidden",
             }),
         );

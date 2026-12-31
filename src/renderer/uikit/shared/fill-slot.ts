@@ -68,8 +68,7 @@ function appendNativeSlot(parent: Node, slot: SlotContent): boolean {
  * Re-appending a node that is already in place is not a no-op. `replaceChildren()` detaches the
  * subtree, and Chromium resets the scroll position of every scroller inside it — silently, with no
  * scroll event, so nothing downstream can notice the loss and correct it. Panels are refilled from
- * `CollapsiblePanelStackView.updateContent` on *every* update, including ones provoked by an
- * unrelated page, and the panel content is a retained view root rather than a fresh node. That is
+ * their hosts on *every* update, including ones provoked by an unrelated page, and the panel content is a retained view root rather than a fresh node. That is
  * how closing a background tab sent the Explorer tree back to the top while its rows stayed
  * painted where the old offset put them, leaving the first screenful blank.
  *

@@ -299,7 +299,7 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
 
     private buildShell(): void {
         this.toolbar = createPanelElement({
-            name: "mneme-search-toolbar", direction: "column", gap: "sm", background: "dark",
+            name: "mneme-search-toolbar", direction: "column", gap: "sm",
             borderBottom: true, shrink: false, paddingX: "sm", paddingY: "xs",
         });
         const controls = createPanelElement({ direction: "row", gap: "sm", align: "start" });

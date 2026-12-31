@@ -12,7 +12,6 @@
         padding: var(--space-lg, 16px);
         overflow: auto;
         color: var(--color-text-default, currentColor);
-        background: var(--color-bg-default, transparent);
     }
 
     [data-type="page-loading-shell"] [data-part="tile"] {

@@ -503,7 +503,6 @@ class ColumnsOptionsContentView extends VanillaView<undefined> {
         });
         const headerPanel = createPanelElement({
             direction: "row",
-            background: "dark",
             paddingX: "sm",
             paddingY: "xs",
             borderBottom: true,

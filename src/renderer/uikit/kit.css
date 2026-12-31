@@ -9,6 +9,7 @@
     [data-type="button"] svg,
     [data-type="icon-button"] svg,
     [data-type="segmented-control"] svg,
+    .pk-panel-header .pk-icon-button > svg,
     .pk-menu-icon svg,
     .pk-list-icon > svg,
     .pk-list-trailing svg,
@@ -18,6 +19,30 @@
         flex: none;
         width: var(--pk-icon);
         height: var(--pk-icon);
+    }
+
+    /* A web page or a board under the mouse would take the drag away from the splitter. */
+    :root:has(.pk-splitter[data-dragging]) :is(webview, iframe) {
+        pointer-events: none;
+    }
+
+    /* The side panels are narrow, and some have five buttons beside their title. */
+    [data-name="secondary-views-stack"] .pk-panel-header {
+        --pk-gap: 4px;
+    }
+
+    /* A name before the title, such as that of a repository, gives way first. */
+    [data-part="side-panel-icon"] > .pk-tag {
+        flex: 0 1 auto;
+        min-width: 40px;
+    }
+
+    .pk-panel-header:has([data-part="side-panel-icon"] > .pk-tag) > .pk-panel-title {
+        flex: none;
+    }
+
+    [data-name="secondary-views-stack"] .pk-panel-header .pk-icon-button {
+        width: 22px;
     }
 
     [data-type="button"][data-block] {
