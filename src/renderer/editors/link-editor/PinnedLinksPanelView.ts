@@ -56,7 +56,7 @@ export class PinnedLinksPanelView extends VanillaView<PinnedLinksPanelProps> {
             compact: true,
             label: t("links.pinned"),
             onChange: (_id, { link }) => this.props.model.selectLink(link.id),
-            onOpen: ({ link }) => openLinkItem(this.props.model, link),
+            onOpenItem: ({ link }) => openLinkItem(this.props.model, link),
             draggable: true,
             onDrop: ({ item, target, place }) => {
                 const from = this.indexOf(item);

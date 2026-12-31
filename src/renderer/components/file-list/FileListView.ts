@@ -27,7 +27,7 @@ export class FileListView extends VanillaView<FileListProps> {
 
     protected onMount(): void {
         this.show(this.props);
-        this.list.update({ onOpen: ({ file }) => this.props.onClick(file) });
+        this.list.update({ onOpenItem: ({ file }) => this.props.onClick(file) });
         this.list.mount();
         this.own(addListMenu(this.list, (row) => row && this.props.getContextMenu?.(row.file)));
         this.own(subscribeFileIconElements(() => {

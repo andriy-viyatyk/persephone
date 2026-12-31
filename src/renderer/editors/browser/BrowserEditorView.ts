@@ -16,7 +16,7 @@ import { nameElement } from "../../view/name-element";
 import { BrowserTabsPanelView } from "./views/BrowserTabsPanel";
 import { BookmarksDrawerView, type BookmarksDrawerProps } from "./views/BookmarksDrawer";
 import { TorStatusOverlayView } from "./views/TorStatusOverlay";
-import { UrlSuggestionsDropdownView } from "./views/UrlSuggestionsDropdown";
+import { UrlSuggestions } from "./views/UrlSuggestions";
 import { FindBarView } from "../shared/FindBarView";
 import type { BrowserFindState } from "./BrowserFindModel";
 import { focusAfterPaint } from "../../core/utils/scheduling";
@@ -71,7 +71,6 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
     private readonly clickSwap: SubtreeSwap<"click">;
     private readonly findSwap: SubtreeSwap<"find">;
     private readonly drawerSwap: SubtreeSwap<"drawer">;
-    private readonly suggestionsSwap: SubtreeSwap<"suggestions">;
     private readonly popupHost = document.createElement("div");
     private readonly webviewArea: HTMLDivElement;
     private readonly browserBody: HTMLDivElement;
@@ -82,7 +81,7 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
     private torView: TorStatusOverlayView | undefined;
     private findView: FindBarView | undefined;
     private drawerView: BookmarksDrawerView | undefined;
-    private suggestionsView: UrlSuggestionsDropdownView | undefined;
+    private readonly suggestions: UrlSuggestions;
     private lastUrl = "";
     private lastActiveTabId = "";
     private initialLoad = true;
@@ -100,8 +99,9 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
         this.browserBody = createPanelElement({ name: "browser-body", direction: "row", flex: true, overflow: "hidden", position: "relative" });
         this.pageManager = this.child(new PageManagerView({ pageIds: [], activeId: "", renderPage: () => this.pageViewCtor }));
         this.splitter = nameElement(this.child(new Splitter({ size: this.model.state.get().tabsPanelWidth, defaultSize: DEFAULT_TABS_WIDTH, min: MIN_TABS_WIDTH, max: MAX_TABS_WIDTH, onChange: (size) => this.model.tabs.setPanelWidth(Number(size)) })), "splitter", "tabs-webview-splitter");
-        this.popupSwap = new SubtreeSwap(this.popupHost); this.permissionSwap = new SubtreeSwap(this.popupHost); this.siteExtensionTrustSwap = new SubtreeSwap(this.popupHost); this.torSwap = new SubtreeSwap(this.webviewArea); this.networkSwap = new SubtreeSwap(this.webviewArea); this.clickSwap = new SubtreeSwap(this.webviewArea); this.findSwap = new SubtreeSwap(this.webviewArea); this.drawerSwap = new SubtreeSwap(this.browserBody); this.suggestionsSwap = new SubtreeSwap(this.root);
-        this.own(() => { this.popupSwap.dispose(); this.permissionSwap.dispose(); this.siteExtensionTrustSwap.dispose(); this.torSwap.dispose(); this.networkSwap.dispose(); this.clickSwap.dispose(); this.findSwap.dispose(); this.drawerSwap.dispose(); this.suggestionsSwap.dispose(); });
+        this.popupSwap = new SubtreeSwap(this.popupHost); this.permissionSwap = new SubtreeSwap(this.popupHost); this.siteExtensionTrustSwap = new SubtreeSwap(this.popupHost); this.torSwap = new SubtreeSwap(this.webviewArea); this.networkSwap = new SubtreeSwap(this.webviewArea); this.clickSwap = new SubtreeSwap(this.webviewArea); this.findSwap = new SubtreeSwap(this.webviewArea); this.drawerSwap = new SubtreeSwap(this.browserBody);
+        this.own(() => { this.popupSwap.dispose(); this.permissionSwap.dispose(); this.siteExtensionTrustSwap.dispose(); this.torSwap.dispose(); this.networkSwap.dispose(); this.clickSwap.dispose(); this.findSwap.dispose(); this.drawerSwap.dispose(); });
+        this.suggestions = this.child(new UrlSuggestions(this.model.urlBar, this.toolbar.urlInputElement, this.toolbar.urlAnchor));
         this.buildTree();
     }
 
@@ -119,7 +119,9 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
         });
         this.own(this.model.tabs.materializationRevision.subscribe(() => this.syncShell(this.model.state.get())));
         this.bind(this.model.state, (state) => state, this.syncShell);
-        this.bind(this.model.urlBar.state, (state) => state, () => this.syncSuggestions());
+        this.model.urlBar.setSuggestions(this.suggestions);
+        this.own(() => this.model.urlBar.setSuggestions(undefined));
+        this.bind(this.model.urlBar.state, (state) => state, () => this.suggestions.show());
         this.bind(this.model.find.state, (state) => state, (state) => this.syncFind(state));
         this.bind(this.model.prompts.state, (state) => state, () => this.syncPrompts());
         this.bind(this.model.siteExtensions.state, (state) => state, () => this.syncSiteExtensionTrustPrompt());
@@ -166,7 +168,7 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
                 }, 100);
             }
         }
-        this.syncPrompts(); this.syncSiteExtensionTrustPrompt(); this.syncTor(state); this.syncNetworkError(state); this.syncClick(state); this.syncDrawer(state); this.syncSuggestions();
+        this.syncPrompts(); this.syncSiteExtensionTrustPrompt(); this.syncTor(state); this.syncNetworkError(state); this.syncClick(state); this.syncDrawer(state); this.suggestions.show();
     };
 
     private syncPrompts(): void {
@@ -223,12 +225,5 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
         // a 0px-wide, invisible drawer that only a close-and-reopen fixed.
         const drawerProps = (): BookmarksDrawerProps => ({ open: true, bookmarks, width: this.model.state.get().bookmarksWidth, onChangeWidth: (width: number) => this.model.state.update((s) => { s.bookmarksWidth = width; }), onClose: this.model.bookmarks.handleCloseBookmarks });
         let created: BookmarksDrawerView | undefined; this.drawerSwap.set("drawer", () => { created = new BookmarksDrawerView(drawerProps()); this.drawerView = created; return created; }); created?.mount(); this.drawerView?.update(drawerProps());
-    }
-    private syncSuggestions(): void {
-        const state = this.model.urlBar.state.get();
-        const items = this.model.urlBar.suggestionsItems; const open = state.suggestionsOpen && items.length > 0;
-        if (!open) { this.suggestionsView = undefined; this.suggestionsSwap.clear(); return; }
-        const props = { anchorEl: this.toolbar.urlAnchor, items, mode: this.model.urlBar.suggestionsMode, searchText: this.model.urlBar.suggestionsMode === "search" ? state.urlInput : undefined, hoveredIndex: state.hoveredIndex, onSelect: this.model.urlBar.handleSuggestionSelect, onClose: () => this.model.urlBar.state.update((s) => { s.suggestionsOpen = false; }), onClearVisible: this.model.urlBar.suggestionsMode === "search" ? this.model.urlBar.handleClearVisible : undefined };
-        let created: UrlSuggestionsDropdownView | undefined; this.suggestionsSwap.set("suggestions", () => { created = new UrlSuggestionsDropdownView(props); this.suggestionsView = created; return created; }); created?.mount(); this.suggestionsView?.update(props);
     }
 }

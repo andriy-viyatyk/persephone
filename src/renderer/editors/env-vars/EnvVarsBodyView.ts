@@ -5,7 +5,7 @@ import type { IconButtonProps } from "../../controls/IconButtonView";
 import { IconButtonView } from "../../controls/IconButtonView";
 import type { InputProps } from "../../controls/InputView";
 import { InputView } from "../../controls/InputView";
-import { List, SegmentedControl, type ListItem, type Segment } from "@persephone-ui/core";
+import { List, SegmentedControl, type Segment } from "@persephone-ui/core";
 import { nameElement } from "../../view/name-element";
 import type { AddRowsEvent, Column } from "@persephone-ui/av-grid";
 import { AVGrid } from "../../controls/kit-grid";
@@ -113,7 +113,7 @@ class NamespaceList extends List {
     public constructor(private readonly model: EnvVarsEditor) {
         super({
             compact: true,
-            maxRows: Number.MAX_SAFE_INTEGER, // the input stands right below the last one
+            maxRows: Infinity, // the input stands right below the last one
             onChange: (namespace) => model.setSelectedNamespace(String(namespace)),
         });
     }
@@ -123,16 +123,12 @@ class NamespaceList extends List {
             value: selected,
             items: namespaces.map((namespace) => ({
                 value: namespace,
+                name: "env-vars-namespace-row",
                 label: namespace,
                 trailing: () => this.deleteButton(namespace),
                 trailingVisibility: "hover",
             })),
         });
-    }
-
-    protected override showItem(element: HTMLElement, row: ListItem): void {
-        super.showItem(element, row);
-        element.dataset.name = "env-vars-namespace-row";
     }
 
     private deleteButton(namespace: string): HTMLButtonElement {

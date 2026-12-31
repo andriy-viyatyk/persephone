@@ -19,6 +19,8 @@ export interface RootsTreeOptions {
     menuOf?: (root: string) => MenuItem[] | undefined;
     trailingOf?: (root: string) => Element | undefined;
     tooltipOf?: (root: string) => string | undefined;
+    /** For agents and tests. */
+    nameOf?: (root: string) => string;
     empty?: string | Element;
 }
 
@@ -32,7 +34,7 @@ export abstract class RootsTree extends Tree<RootsTreeRow> {
             ...height,
             selectable: false,
             expanded: "all",
-            onOpen: ({ value, root }) => {
+            onOpenItem: ({ value, root }) => {
                 if (!root) return;
                 this.update({ value });
                 this.options.onOpen(root);
@@ -56,9 +58,10 @@ export abstract class RootsTree extends Tree<RootsTreeRow> {
     }
 
     private createRow({ value, label, root, items }: RootsTreeNode<"leaf">): RootsTreeRow {
-        const { trailingOf } = this.options;
+        const { trailingOf, nameOf } = this.options;
         return {
             value,
+            name: root && nameOf?.(root),
             label,
             root,
             tooltip: root ? this.options.tooltipOf?.(root) : undefined,

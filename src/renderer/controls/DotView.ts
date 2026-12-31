@@ -34,8 +34,8 @@ export class DotView extends VanillaView<DotProps> {
         nameElement(this, "dot", name);
         setData(this.root.dataset, "tone", tone);
         setData(this.root.dataset, "size", size);
-        if (color) this.root.style.setProperty("--tone", color);
-        else this.root.style.removeProperty("--tone");
+        if (color) this.root.style.setProperty("--pk-tone", color);
+        else this.root.style.removeProperty("--pk-tone");
         this.root.title = title ?? "";
     }
 }

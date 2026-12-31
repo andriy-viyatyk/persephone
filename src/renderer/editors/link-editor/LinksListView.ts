@@ -72,10 +72,10 @@ class LinkRows extends List<LinkRow> {
     }
 
     protected override enter(index: number): void {
-        this.open(this.shown[index]);
+        this.openItem(this.shown[index]);
     }
 
-    protected override open({ link }: LinkRow): void {
+    protected override openItem({ link }: LinkRow): void {
         const { onDoubleClick, onEdit } = this.owner();
         if (onDoubleClick) onDoubleClick(link);
         else onEdit?.(link);
@@ -118,7 +118,6 @@ class LinkRows extends List<LinkRow> {
         const { getId = defaultGetId, dropTargetId } = this.owner();
         const { link } = row;
         const id = getId(link);
-        element.dataset.name = "link-row";
         element.setAttribute("aria-selected", String(this.isSelected(row)));
         element.toggleAttribute("data-folder", pointsToFolder(link));
         if (dropTargetId && id === dropTargetId) element.dataset.drop = "inside";
@@ -208,6 +207,7 @@ export class LinksListView extends VanillaView<LinksListProps> {
         const row: LinkRow = {
             // The folder above may also be a row of its own.
             value: isParent ? `..${getId(link)}` : getId(link),
+            name: "link-row",
             label: link.title || t("links.untitled"),
             tooltip: () => createLinkTooltipContent({
                 link,

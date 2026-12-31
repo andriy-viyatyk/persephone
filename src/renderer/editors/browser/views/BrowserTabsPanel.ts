@@ -22,7 +22,7 @@ export class BrowserTabsPanelView extends VanillaView<BrowserTabsPanelProps> {
         nameElement(this, "panel", "browser-tabs-root");
         this.list = nameElement(this.child(new TabList({
             onChange: (id) => this.props.model.tabs.switchTab(String(id)),
-            onClose: ({ value }) => this.props.model.tabs.closeTab(String(value)),
+            onCloseItem: ({ value }) => this.props.model.tabs.closeTab(String(value)),
             onMove: (items, { value }) => this.move(String(value), items.findIndex((item) => item.value === value)),
             onAdd: () => { this.props.model.addTab(); },
             addLabel: t("browser.toolbarNewTab"),

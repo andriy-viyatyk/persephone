@@ -36,7 +36,7 @@ class ClipboardList extends List<ClipboardListItem> {
     protected override handleKey(event: KeyboardEvent): boolean {
         const before = this.active;
         const isHandled = super.handleKey(event);
-        if (this.active !== before) this.open(this.shown[this.active]);
+        if (this.active !== before) this.openItem(this.shown[this.active]);
         return isHandled;
     }
 }
@@ -151,7 +151,7 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
             compact: true,
             selectable: false, // a click opens; the item that the page shows is marked
             empty: t("explorer.noClipboardHistory"),
-            onOpen: this.handleSelection,
+            onOpenItem: this.handleSelection,
         })), "list", "clipboard-history");
         this.own(addListMenu(this.list, (row) => row && this.getContextMenu(row)));
         this.list.root.hidden = !this.historyAvailable;

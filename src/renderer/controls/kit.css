@@ -5,17 +5,10 @@
 @import url("@persephone-ui/core/core.css") layer(controls);
 
 @layer controls {
-    /* The icons of Persephone don't have the class that the kit gives to its own. */
-    [data-type="button"] svg,
-    [data-type="icon-button"] svg,
-    [data-type="segmented-control"] svg,
-    .pk-panel-header .pk-icon-button > svg,
-    .pk-menu-icon svg,
-    .pk-list-icon > svg,
-    .pk-list-trailing svg,
-    .pk-select-icon > svg,
-    .pk-dialog-buttons > .pk-button > svg,
-    .pk-dialog > .pk-panel-header > svg {
+    /* The kit sizes an icon that is directly in one of its places. These are in an element of their own there, or at the end of a row. */
+    :is(.pk-button, .pk-icon-button) > * svg,
+    .pk-menu-icon > * svg,
+    .pk-list-trailing svg {
         flex: none;
         width: var(--pk-icon);
         height: var(--pk-icon);
@@ -31,8 +24,8 @@
         line-height: 1;
     }
 
-    /* A web page or a board under the mouse would take the drag away from the splitter. */
-    :root:has(.pk-splitter[data-dragging]) :is(webview, iframe) {
+    /* A web page under the mouse would take over what the user drags. For an iframe the kit has the same rule. */
+    :root:has(:is([class^="pk-"], [class*=" pk-"])[data-dragging]) webview {
         pointer-events: none;
     }
 
@@ -53,12 +46,6 @@
 
     [data-name="secondary-views-stack"] .pk-panel-header .pk-icon-button {
         width: 22px;
-    }
-
-    /* The arrow of the split button. */
-    .pk-split-button > button[aria-haspopup]:last-child svg {
-        width: 12px;
-        height: 12px;
     }
 
     /* Below the header: its buttons stay usable. */

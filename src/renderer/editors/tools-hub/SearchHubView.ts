@@ -3,7 +3,7 @@ import { t } from "../../../shared/i18n/t";
 import type { ToolsHubStatus } from "./tools-hub-status";
 import type { SearchHubTab, ToolsHubEditor } from "./ToolsHubEditor";
 import { SegmentedControl } from "@persephone-ui/core";
-import { nameElement, nameSegments } from "../../view/name-element";
+import { nameElement } from "../../view/name-element";
 import { VanillaView } from "../../view/vanilla-view";
 import "./SearchHubView.css";
 import { SearchBoardsTabView } from "./SearchBoardsTab";
@@ -36,9 +36,9 @@ export class SearchHubView extends VanillaView<SearchHubViewProps> {
             value: this.props.model.state.get().searchTab,
             onChange: (tab) => this.props.model.setSearchTab(tab),
             items: [
-                { value: "boards", label: t("shell.boards") },
-                { value: "tools", label: t("tools.hubTools") },
-                { value: "site-extensions", label: t("tools.hubSiteExtensions") },
+                { value: "boards", name: "tools-hub-search-tab-boards", label: t("shell.boards") },
+                { value: "tools", name: "tools-hub-search-tab-tools", label: t("tools.hubTools") },
+                { value: "site-extensions", name: "tools-hub-search-tab-site-extensions", label: t("tools.hubSiteExtensions") },
             ],
         })), "segmented-control", "tools-hub-search-tabs");
         const header = createPanelElement({
@@ -53,7 +53,6 @@ export class SearchHubView extends VanillaView<SearchHubViewProps> {
         header.append(this.tabs.root);
         this.root.append(header, this.body);
         this.tabs.mount();
-        nameSegments(this.tabs, "tools-hub-search-tab-");
         this.mountTab(this.props.model.state.get().searchTab);
         this.own(this.props.model.state.subscribe<SearchHubTab>((tab) => this.applyTab(tab), (state) => state.searchTab));
     }

@@ -9,7 +9,7 @@ import { InputView } from "../../controls/InputView";
 import { createContentsElement } from "../../view/create-contents-element";
 import { createPanelElement } from "../../controls/panel-style";
 import { SegmentedControl, Splitter } from "@persephone-ui/core";
-import { nameElement, nameSegments } from "../../view/name-element";
+import { nameElement } from "../../view/name-element";
 import { VanillaView, type IOwnedView } from "../../view/vanilla-view";
 import { t } from "../../../shared/i18n/t";
 import { ToolsHubStatus } from "./tools-hub-status";
@@ -47,10 +47,10 @@ export class ToolsHubEditorView extends VanillaView<{ model: ToolsHubEditor }> {
             value: this.model.state.get().tab,
             onChange: (tab) => this.model.setTab(tab),
             items: [
-                { value: "editors", label: t("shell.editorCategoryEditorsTab") },
-                { value: "tools", label: t("tools.hubTools") },
-                { value: "site-extensions", label: t("tools.hubSiteExtensions") },
-                { value: "search", label: t("tools.hubSearch") },
+                { value: "editors", name: "tools-hub-tab-editors", label: t("shell.editorCategoryEditorsTab") },
+                { value: "tools", name: "tools-hub-tab-tools", label: t("tools.hubTools") },
+                { value: "site-extensions", name: "tools-hub-tab-site-extensions", label: t("tools.hubSiteExtensions") },
+                { value: "search", name: "tools-hub-tab-search", label: t("tools.hubSearch") },
             ],
         })), "segmented-control", "tools-hub-tabs");
         tabsHost.dataset.part = "tabs-row";
@@ -72,7 +72,6 @@ export class ToolsHubEditorView extends VanillaView<{ model: ToolsHubEditor }> {
         toolbar.mount();
         footer.mount();
         this.tabs.mount();
-        nameSegments(this.tabs, "tools-hub-tab-");
         this.mountBody(this.model.state.get().tab);
         this.modelSubscription = this.model.state.subscribe<HubTab>((tab) => this.applyTab(tab), (state) => state.tab);
         this.own(() => { this.modelSubscription?.(); this.modelSubscription = undefined; });

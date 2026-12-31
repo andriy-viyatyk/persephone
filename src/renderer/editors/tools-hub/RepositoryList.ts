@@ -23,14 +23,13 @@ export class RepositoryList extends List<RepositoryRow> {
     public show(repositories: RepositoryFacts[], selected: string | null): void {
         this.update({
             value: selected ?? ALL,
-            items: [{ value: ALL, label: t("tools.repositoryAll") }, ...repositories.map(rowOf)],
+            items: [{ value: ALL, name: "repositories-all", label: t("tools.repositoryAll") }, ...repositories.map(rowOf)],
         });
     }
 
     protected override showItem(element: HTMLElement, row: RepositoryRow): void {
         super.showItem(element, row);
         const source = row.facts?.source;
-        element.dataset.name = source ? `repositories-source-${source.key}` : "repositories-all";
         // The engine uses an element again for another row.
         if (source) {
             element.dataset.part = "repository-row";
@@ -50,6 +49,7 @@ function rowOf(facts: RepositoryFacts): RepositoryRow {
     const isOff = source.enabled ? "" : ` · ${t("tools.repositoryDisabled")}`;
     return {
         value: source.key,
+        name: `repositories-source-${source.key}`,
         label: `${source.displayName}${isDefault}${isOff}`,
         trailing: errors.length ? errorSign : undefined,
         tooltip: `${source.url} · ${source.branch}`,

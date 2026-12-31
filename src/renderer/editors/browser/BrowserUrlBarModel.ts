@@ -10,7 +10,7 @@ import type { BrowserEditor } from "./BrowserEditor";
 import { TComponentState } from "../../core/state/state";
 import { getDefaultBrowserUrlBarState, type BrowserUrlBarState } from "./browser-state";
 import { stripUrlUserinfo } from "./url-display";
-import { isRestoringFocus } from "@persephone-ui/core";
+import { hasWords, isRestoringFocus, searchWords } from "@persephone-ui/core";
 
 /**
  * Manages URL bar input, suggestions dropdown, and search engine selection
@@ -23,6 +23,7 @@ export class BrowserUrlBarModel {
     /** DOM reference for the URL input element. */
     urlInputRef: HTMLInputElement | null = null;
     private focusScheduler: ((select: boolean) => void) | undefined;
+    private suggestions: { readonly isOpen: boolean; readonly isAtItem: boolean } | undefined;
 
     constructor(model: BrowserEditor) {
         this.model = model;
@@ -36,6 +37,11 @@ export class BrowserUrlBarModel {
     /** Install the owning view's cancellable after-paint focus path. */
     setFocusScheduler = (scheduler: ((select: boolean) => void) | undefined): void => {
         this.focusScheduler = scheduler;
+    };
+
+    /** The list below the input, which has the arrow keys. Used in the view. */
+    setSuggestions = (suggestions: { readonly isOpen: boolean; readonly isAtItem: boolean } | undefined): void => {
+        this.suggestions = suggestions;
     };
 
     /** Focus and select all text in the URL input. */
@@ -118,14 +124,8 @@ export class BrowserUrlBarModel {
             const activeTab = this.model.activeTab;
             return activeTab?.navHistory ?? [];
         }
-        const text = s.urlInput.trim();
-        if (!text) return s.searchEntries;
-        const words = text.toLowerCase().split(/\s+/).filter((w) => w);
-        if (!words.length) return s.searchEntries;
-        return s.searchEntries.filter((entry) => {
-            const lower = entry.toLowerCase();
-            return words.every((w) => lower.includes(w));
-        });
+        const words = searchWords(s.urlInput);
+        return s.searchEntries.filter((entry) => hasWords(entry, words));
     }
 
     get searchEngineMenuItems(): MenuItem[] {
@@ -149,43 +149,13 @@ export class BrowserUrlBarModel {
 
     handleUrlKeyDown = (e: KeyboardEvent) => {
         const s = this.state.get();
-        const items = this.suggestionsItems;
-
-        if (s.suggestionsOpen && items.length > 0) {
-            switch (e.key) {
-                case "ArrowDown":
-                    e.preventDefault();
-                    this.state.update((st) => {
-                        st.hoveredIndex = Math.min(st.hoveredIndex + 1, items.length - 1);
-                    });
-                    return;
-                case "ArrowUp":
-                    e.preventDefault();
-                    this.state.update((st) => {
-                        st.hoveredIndex = Math.max(st.hoveredIndex - 1, -1);
-                    });
-                    return;
-                case "Enter":
-                    if (s.hoveredIndex >= 0 && s.hoveredIndex < items.length) {
-                        e.preventDefault();
-                        const value = items[s.hoveredIndex];
-                        this.state.update((st) => {
-                            st.urlInput = value;
-                            st.suggestionsOpen = false;
-                        });
-                        this.model.navigation.navigate(value);
-                        this.urlInputRef?.blur();
-                        return;
-                    }
-                    break;
-                case "Escape":
-                    e.preventDefault();
-                    this.state.update((st) => {
-                        st.suggestionsOpen = false;
-                    });
-                    return;
-            }
+        if (this.suggestions?.isOpen && e.key === "Escape") {
+            e.preventDefault();
+            this.closeSuggestions();
+            return;
         }
+        // The user has gone to one of the suggestions with the arrow keys: the list takes it.
+        if (this.suggestions?.isAtItem && e.key === "Enter") return;
         if (e.key === "Enter") {
             e.preventDefault();
             this.state.update((st) => {
@@ -201,6 +171,12 @@ export class BrowserUrlBarModel {
             });
             this.urlInputRef?.blur();
         }
+    };
+
+    closeSuggestions = () => {
+        this.state.update((s) => {
+            s.suggestionsOpen = false;
+        });
     };
 
     handleNavigate = () => {
@@ -237,7 +213,6 @@ export class BrowserUrlBarModel {
         this.state.update((s) => {
             if (!restored) s.suggestionsOpen = true;
             s.userHasTyped = false;
-            s.hoveredIndex = -1;
         });
         this.loadSearchEntries();
     };
@@ -255,7 +230,6 @@ export class BrowserUrlBarModel {
         this.state.update((s) => {
             s.urlInput = value;
             s.userHasTyped = true;
-            s.hoveredIndex = -1;
         });
     };
 

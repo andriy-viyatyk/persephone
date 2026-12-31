@@ -120,11 +120,6 @@ class ContentTree extends Tree<ContentRow> {
     protected override enter(index: number): void {
         this.pick(index);
     }
-
-    protected override showItem(element: HTMLElement, row: ContentRow): void {
-        super.showItem(element, row);
-        element.dataset.name = getSettingsContentName(row.item);
-    }
 }
 
 export class SettingsView extends VanillaView<SettingsEditorProps> {
@@ -396,7 +391,7 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
     };
 
     private showContentItems(): void {
-        const createRow = (item: SettingsContentItem): ContentRow => ({ value: item.value, label: item.label, item, items: item.items?.map(createRow) });
+        const createRow = (item: SettingsContentItem): ContentRow => ({ value: item.value, name: getSettingsContentName(item), label: item.label, item, items: item.items?.map(createRow) });
         this.contentTree?.update({ items: this.layout.contentItems.map(createRow), value: this.layout.selectedContentValue });
     }
 

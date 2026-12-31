@@ -42,7 +42,7 @@ export async function copyBlock(block: MarkdownBlock): Promise<void> {
 }
 
 function openButton(title: string, onClick: () => void | Promise<void>): BlockButton {
-    return { icon: "open-link", name: "md-block-open", title, onClick };
+    return { icon: "open-link", name: "md-block-open", label: title, onClick };
 }
 
 /** "Open in …" of a block. `openLink` opens the address of an image. */

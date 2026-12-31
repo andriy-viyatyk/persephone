@@ -65,7 +65,7 @@ export class PagePanelNode extends PageElementNode implements IPagePanelNode, IA
         const host = this.hostProvider();
         const record = this.record;
         const scopeSelector = host && record
-            ? `${pageScopeSelector(host.id)} [data-type="collapsible-panel"][data-name=${JSON.stringify(record.panelId)}]`
+            ? `${pageScopeSelector(host.id)} [data-name="secondary-views-stack"] > [data-name=${JSON.stringify(record.panelId)}]`
             : undefined;
         return createElementSet(declarations, {
             scopeSelector,

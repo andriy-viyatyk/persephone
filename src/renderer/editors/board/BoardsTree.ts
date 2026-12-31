@@ -15,6 +15,7 @@ export interface BoardsTreeOptions extends Omit<RootsTreeOptions, "roots"> {
 const withRoots = (options: BoardsTreeOptions): BoardsTreeOptions & RootsTreeOptions => ({
     ...options,
     tooltipOf: (root) => (options.isTrusted(root) ? undefined : t("explorer.boardNotTrusted")),
+    nameOf: (root) => (options.isTrusted(root) ? "boards-board" : "boards-board-untrusted"),
     roots: options.boards.map((root) => ({ root, label: options.isTrusted(root) ? boardIdentity.name(root) : fpBasename(root) })),
 });
 
@@ -47,7 +48,5 @@ export class BoardsTree extends RootsTree {
         super.showItem(element, row);
         const isUntrusted = row.root !== undefined && !this.boards.isTrusted(row.root);
         element.toggleAttribute("data-untrusted", isUntrusted);
-        if (row.root) element.dataset.name = isUntrusted ? "boards-board-untrusted" : "boards-board";
-        else delete element.dataset.name;
     }
 }

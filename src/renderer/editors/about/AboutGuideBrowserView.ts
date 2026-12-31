@@ -30,7 +30,7 @@ class GuideTree extends Tree<GuideRow> {
         super.pick(index, event);
         const isOnTitle = event instanceof MouseEvent && event.target instanceof Element && event.target.closest(".pk-list-label");
         const row = this.shown[index];
-        if (isOnTitle && row.node.kind === "page") this.open(row);
+        if (isOnTitle && row.node.kind === "page") this.openItem(row);
     }
 
     protected override showItem(element: HTMLElement, row: GuideRow): void {
@@ -280,7 +280,7 @@ export class AboutGuideBrowserView extends VanillaView<AboutGuideBrowserProps> {
 
         this.tree = nameElement(this.child(new GuideTree({
             empty: t("about.noGuides"),
-            onOpen: ({ node }) => { void this.openGuide(node.path); },
+            onOpenItem: ({ node }) => { void this.openGuide(node.path); },
         })), "tree", "about-guide-tree");
         treeSection.append(this.tree.mount());
 

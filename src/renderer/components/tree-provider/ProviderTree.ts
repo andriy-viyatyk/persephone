@@ -138,7 +138,7 @@ export class ProviderTree extends MultiTree<ProviderRow> {
         const items = isFolder ? node.items?.map((child) => this.createRow(child, used, value)) : undefined;
         let row = before?.row;
         if (!row || row.value !== value || row.loading !== loading || row.error !== error || !isSameList(row.items, items)) {
-            row = { ...this.partsOf(node), value, label: data.title, node, hasItems: isFolder, items, loading, error };
+            row = { ...this.partsOf(node), value, name: "tree-row", label: data.title, node, hasItems: isFolder, items, loading, error };
             this.rowOfNode.set(node, { row, key });
         }
         const rows = this.rowsOfHref.get(key);
@@ -177,7 +177,6 @@ export class ProviderTree extends MultiTree<ProviderRow> {
 
     protected override showItem(element: HTMLElement, row: ProviderRow): void {
         super.showItem(element, row);
-        element.dataset.name = "tree-row";
         const note = row.node && this.staysOpen(row) ? this.owner.rootNote() : undefined;
         const before = this.notePlaces.get(element);
         if (!note) {
@@ -218,7 +217,7 @@ export class ProviderTree extends MultiTree<ProviderRow> {
     protected override enter(index: number): void {
         const row = this.shown[index];
         this.choose(row);
-        if (this.isBranch(row)) super.open(row);
+        if (this.isBranch(row)) super.openItem(row);
     }
 
     private choose(row: ProviderRow): void {
@@ -226,8 +225,8 @@ export class ProviderTree extends MultiTree<ProviderRow> {
         this.owner.click(row.node!);
     }
 
-    protected override open(row: ProviderRow): void {
-        if (!this.owner.doubleClick(row.node!)) super.open(row);
+    protected override openItem(row: ProviderRow): void {
+        if (!this.owner.doubleClick(row.node!)) super.openItem(row);
     }
 
     protected override selectUpTo(index: number): void {

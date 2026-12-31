@@ -159,17 +159,13 @@ export class SecondaryViewsView extends VanillaView<SecondaryViewsProps> {
 
     private showPanels(rendered = this.getRenderedPanels(), activeKey = this.resolveActiveKey(rendered)): void {
         const records = rendered.map(({ key }) => this.records.get(key)).filter((record) => record !== undefined);
-        this.stack.update({ panels: records.map((record) => this.toPanel(record)), value: activeKey });
-        records.forEach((record, index) => {
-            const element = this.stack.root.children[index] as HTMLElement;
-            element.dataset.type = "collapsible-panel";
-            element.dataset.name = record.panelId;
-        });
+        this.stack.update({ items: records.map((record) => this.toPanel(record)), value: activeKey });
     }
 
-    private toPanel({ key, header, iconElement, lazyView }: PanelRecord): StackPanel {
+    private toPanel({ key, panelId, header, iconElement, lazyView }: PanelRecord): StackPanel {
         return {
             value: key,
+            name: panelId,
             label: header?.title ?? "",
             tooltip: header?.tooltip,
             icon: header?.icon ?? (iconElement instanceof Element ? iconElement : undefined),

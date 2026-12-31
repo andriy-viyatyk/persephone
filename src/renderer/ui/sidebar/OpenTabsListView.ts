@@ -55,7 +55,7 @@ export class OpenTabsListView extends VanillaView<OpenTabsListProps> {
     }
 
     protected onMount(): void {
-        this.list.update({ onOpen: (item) => this.onClick(item) });
+        this.list.update({ onOpenItem: (item) => this.onClick(item) });
         this.list.mount();
         this.bind(pages.state, (state) => state.ordered[state.ordered.length - 1]?.id, (id) => {
             this.list.update({ value: id ?? null });

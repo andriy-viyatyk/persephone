@@ -132,7 +132,7 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
     }
 
     private readonly downloads: DownloadButtonView;
-    get urlAnchor(): Element { return this.inputPanel; }
+    get urlAnchor(): HTMLElement { return this.inputPanel; }
     get urlInputElement(): HTMLInputElement { return this.input.inputElement; }
 
     protected onMount(): void { this.listen(this.searchEngineButton, "click", (event) => event.stopPropagation()); this.listen(this.torIndicator, "click", (event) => { event.stopPropagation(); this.model.tor.toggleOverlay(); }); this.listen(this.proxyChip, "click", (event) => { event.stopPropagation(); void this.model.showNetworkInfoDialog(); }); this.homeButton.mount(); this.backButton.mount(); this.forwardButton.mount(); this.reloadButton.mount(); this.bookmarksButton.mount(); this.torInfoButton.mount(); this.moreButton.mount(); this.devtoolsButton.mount(); this.closeButton.mount(); this.zoomButton.mount(); this.translateButton.mount(); this.input.mount(); this.model.urlBar.setUrlInputRef(this.input.inputElement); this.urlDisplay.mount(); this.navigate.mount(); this.star.mount(); this.siteActions.mount(); this.downloads.mount(); this.sitePermissionsButton.mount(); this.own(this.model.pageRemote.changed.subscribe(() => this.sync(this.model.state.get()))); this.own(this.model.sitePermissions.state.subscribe(() => this.sync(this.model.state.get()))); this.bind(this.model.urlBar.state, (state) => ({ urlInput: state.urlInput, userHasTyped: state.userHasTyped }), ({ urlInput, userHasTyped }) => { this.urlDisplay.update({ url: urlInput }); this.input.update(this.urlInputProps(urlInput, userHasTyped)); this.syncUrlEntrySlot(this.props.state, userHasTyped, false); }); this.sync(this.props.state); }

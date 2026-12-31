@@ -37,7 +37,7 @@ export class BrowserZoomContentView extends VanillaView<BrowserZoomContentProps>
         buttons.dataset.part = "presets";
         this.presets = PAGE_ZOOM_PRESETS.map((value) => {
             const button = this.child(new ButtonView({ name: `zoom-preset-${value}`, size: "small", variant: "quiet", children: `${value}%`, title: t("browser.pageZoomPreset", { percent: value }), "aria-label": t("browser.pageZoomPreset", { percent: value }), onClick: () => this.props.onChange(value) }));
-            button.root.style.setProperty("--at", String((value - PAGE_ZOOM_MIN) / (PAGE_ZOOM_MAX - PAGE_ZOOM_MIN)));
+            button.root.style.setProperty("--pk-at", String((value - PAGE_ZOOM_MIN) / (PAGE_ZOOM_MAX - PAGE_ZOOM_MIN)));
             buttons.append(button.root);
             return button;
         });

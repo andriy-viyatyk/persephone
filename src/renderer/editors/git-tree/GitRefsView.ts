@@ -109,7 +109,7 @@ export class GitRefsView extends VanillaView<GitRefsViewProps> {
             compact: true,
             selectable: false,
             empty: t(this.show === "branches" ? "git.noBranches" : "git.noTags"),
-            onOpen: ({ ref }) => {
+            onOpenItem: ({ ref }) => {
                 if (ref.kind) this.model.revealRef(ref.refName, ref.kind);
             },
             onExpandedChange: (expanded) => this.model.setBranchesExpanded(Object.fromEntries(expanded.map((value) => [value, true]))),

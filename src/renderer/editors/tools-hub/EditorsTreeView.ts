@@ -99,7 +99,7 @@ export class EditorsTreeView extends VanillaView<EditorsTreeViewProps> {
             expanded: "all",
             draggable: ({ node }) => this.refFor(node) !== undefined,
             onDragStart: ({ node }, event) => this.startDrag(node, event),
-            onOpen: ({ node }) => this.open(node),
+            onOpenItem: ({ node }) => this.open(node),
         })), "tree", "editors-tree");
         this.root.append(this.tree.mount());
         this.own(addListMenu(this.tree, (row) => row && this.contextMenu(row.node)));

@@ -115,7 +115,7 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         this.folderList = nameElement(new List<FolderRow>({
             compact: true,
             onChange: (_id, { folder }) => this.setLeftItem(folder),
-            onOpen: ({ folder }) => this.openFolderOnDoubleClick(folder),
+            onOpenItem: ({ folder }) => this.openFolderOnDoubleClick(folder),
             draggable: ({ folder }) => !isBuiltinFolder(folder),
             canDrop: ({ source, target, place }) =>
                 source === this.folderList && target !== undefined && !isBuiltinFolder(target.folder) && place !== "inside",

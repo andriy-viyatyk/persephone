@@ -251,7 +251,7 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
         const icon = document.createElement("span");
         icon.className = "pk-dot";
         icon.dataset.size = "large";
-        icon.style.setProperty("--tone", tagColor);
+        icon.style.setProperty("--pk-tone", tagColor);
         return icon;
     }
 }
@@ -569,7 +569,7 @@ export class BrowserProfilesSectionView extends VanillaView<Record<string, never
             dot.value = hex;
             dot.title = profileColorLabel(name);
             dot.setAttribute("aria-label", profileColorLabel(name));
-            dot.style.setProperty("--tone", hex);
+            dot.style.setProperty("--pk-tone", hex);
             this.listen(dot, "change", () => model.setNewColor(hex));
             return dot;
         });

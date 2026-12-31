@@ -1,4 +1,4 @@
-import { notify, type Notification, type Tone } from "@persephone-ui/core";
+import { notify, type ShownNotification, type Tone } from "@persephone-ui/core";
 import { TGlobalState } from "../core/state/state";
 import type { TMessageType } from "../core/utils/types";
 import { nameElement } from "../view/name-element";
@@ -55,7 +55,7 @@ class AlertsBarModel {
                     notification.close();
                 },
             };
-            const notification: Notification = nameElement(notify(message, {
+            const notification: ShownNotification = nameElement(notify(message, {
                 tone: tones[type],
                 stays: persistent || undefined,
                 onClose: () => {

@@ -46,6 +46,11 @@ export interface DialogFrameProps {
     selectInitial?: () => boolean | undefined;
 }
 
+/** By its name a button is found again, also by agents and tests. */
+function nameOf({ id, name }: DialogFrameButton): string {
+    return name ?? id;
+}
+
 const TEXT_INPUT_TYPES = new Set(["text", "password", "search", "url", "email", "tel", "number"]);
 
 /** Enter submits a dialog only from an input with one line. */
@@ -102,8 +107,8 @@ export class DialogFrameView extends VanillaView<DialogFrameProps> {
 
     /** The element of the first button with this id. */
     public button(id: string): HTMLElement | undefined {
-        const index = this.buttons.findIndex((button) => button.id === id);
-        return this.element.querySelectorAll<HTMLElement>(".pk-dialog-buttons > button")[index];
+        const button = this.buttons.find((one) => one.id === id);
+        return button && (this.element.querySelector<HTMLElement>(`.pk-dialog-buttons > [data-name=${CSS.escape(nameOf(button))}]`) ?? undefined);
     }
 
     public setButtons(buttons: DialogFrameButton[]): void {
@@ -137,15 +142,15 @@ export class DialogFrameView extends VanillaView<DialogFrameProps> {
     }
 
     private kitButtons(): DialogButton[] {
-        return this.buttons.map(({ label, name, variant, icon, disabled, side, onClick }) => ({
-            label,
-            name,
-            variant,
-            icon: iconElement(icon),
-            disabled,
-            atStart: side === "start",
+        return this.buttons.map((button) => ({
+            label: button.label,
+            name: nameOf(button),
+            variant: button.variant,
+            icon: iconElement(button.icon),
+            disabled: button.disabled,
+            atStart: button.side === "start",
             onClick: () => {
-                onClick();
+                button.onClick();
                 return false;
             },
         }));

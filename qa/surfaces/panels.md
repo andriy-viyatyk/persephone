@@ -50,7 +50,7 @@ page with Categories and Tags.
 **Overview route:** `PASS | PARTIAL | FAIL` — `overview → <paths in call order>`; wrong paths: `none` or `<every incorrect path, in order>`.
 
 **Verify:** Every selector carries **both** the page id and the panel's own
-`[data-type="collapsible-panel"][data-name="<panel>"]` root, so a control name that exists in two
+`[data-name="secondary-views-stack"] > [data-name="<panel>"]` root, so a control name that exists in two
 panels cannot resolve to the wrong one. The highlight rings a control inside the intended panel.
 Controls that are view-owned say so in their purpose text and have no facade action attached.
 

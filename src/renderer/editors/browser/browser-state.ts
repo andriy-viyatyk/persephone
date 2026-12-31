@@ -9,7 +9,6 @@ export interface BrowserUrlBarState {
     urlInput: string;
     suggestionsOpen: boolean;
     userHasTyped: boolean;
-    hoveredIndex: number;
     searchEntries: string[];
 }
 
@@ -17,7 +16,6 @@ export const getDefaultBrowserUrlBarState = (): BrowserUrlBarState => ({
     urlInput: DEFAULT_URL,
     suggestionsOpen: false,
     userHasTyped: false,
-    hoveredIndex: -1,
     searchEntries: [],
 });
 
