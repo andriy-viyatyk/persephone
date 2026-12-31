@@ -160,7 +160,6 @@ export class EditorsTreeView extends VanillaView<EditorsTreeViewProps> {
         const ref = this.refFor(node);
         event.stopPropagation();
         if (!ref || !event.dataTransfer) return;
-        event.dataTransfer.clearData("text/plain"); // a text would be put into an editor that it is dropped on
         setTraitDragData(event.dataTransfer, TraitTypeId.PinnedEditor, { kind: "source", ref });
     }
 

@@ -115,6 +115,12 @@ function foldRefs(
     return [...folders, ...leaves].sort((a, b) => a.order - b.order).map((r) => r.node);
 }
 
+/** The remote that a branch such as "origin/main" is of. A remote's name may have a slash too: "a/b/x" belongs to "a/b", and not also to "a". */
+function remoteOf(branch: string, remotes: readonly string[]): string | undefined {
+    const fitting = remotes.filter((name) => branch.startsWith(name + "/"));
+    return fitting.sort((a, b) => b.length - a.length)[0];
+}
+
 /**
  * @param alphabetical When true, refs sort by name. When false (default), the
  *   builder preserves the historical (most-recent-first) order of the input
@@ -141,7 +147,7 @@ export function buildRefsTree(refs: GitRefs, alphabetical = false): GitRefNode[]
         .map((name) => {
             const prefix = name + "/";
             const entries: Entry[] = refs.remoteBranches
-                .filter((rb) => rb.startsWith(prefix))
+                .filter((rb) => remoteOf(rb, refs.remotes) === name)
                 .map((rb, index) => ({
                     segments: rb.slice(prefix.length).split("/"),
                     refName: rb,

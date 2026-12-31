@@ -206,8 +206,9 @@ export class LinkEditor
         this.queue.send({ type: "focus" });
     }
 
+    /** After a dialog the keyboard is where it was, for example in the list; only when it is nowhere in the editor it is brought here. */
     refocus(): void {
-        this.containerElement?.focus();
+        if (!this.containerElement?.contains(document.activeElement)) this.containerElement?.focus();
     }
 
     // ── LK9 — Tree provider exposure ────────────────────────────────────
@@ -604,7 +605,7 @@ export class LinkEditor
                 { title: t("links.deleteLinkTitle"), buttons: [DialogButton.delete, DialogButton.cancel] },
                 this.page,
             );
-            this.containerElement?.focus();
+            this.refocus();
             if (bt !== DialogButton.delete) return;
         }
         this.collection.remove(id);
@@ -705,7 +706,7 @@ export class LinkEditor
             raiser: this.page,
         });
 
-        this.containerElement?.focus();
+        this.refocus();
 
         if (result) {
             if (linkId) {

@@ -226,7 +226,6 @@ export class TreeProviderView extends VanillaView<TreeProviderViewProps> {
         }
         clearTreeDragSource(this.dragToken);
         this.dragToken = registerTreeDragSource(provider);
-        dataTransfer.clearData("text/plain"); // a text would be put into an editor that it is dropped on
         const type = provider.dragTraitTypeId;
         setTraitDragData(
             dataTransfer,

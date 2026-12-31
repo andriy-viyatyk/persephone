@@ -196,7 +196,9 @@ const staticItems: CreatableItem[] = [
 export function getCreatableItems(
     browserProfiles: BrowserProfile[],
 ): CreatableItem[] {
-    const profileItems: CreatableItem[] = browserProfiles.map((profile) => ({
+    // Written by hand, two profiles in the settings may have one name. They open the same browser, so one row is enough.
+    const profiles = browserProfiles.filter(({ name }, index) => browserProfiles.findIndex((other) => other.name === name) === index);
+    const profileItems: CreatableItem[] = profiles.map((profile) => ({
         id: `browser-profile-${profile.name}`,
         labelKey: "shell.browserProfile",
         labelParams: { profile: profile.name },

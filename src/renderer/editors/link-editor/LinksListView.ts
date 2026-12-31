@@ -1,7 +1,6 @@
 import { List, searchWords, type ListItem, type RowAlign } from "@persephone-ui/core";
 import type { ILink } from "../../api/types/io.tree";
 import { createTreeProviderItemIconElement } from "../../components/icons/icon-elements";
-import { markedRow } from "../../components/tree-provider/key-targets";
 import { TraitTypeId, setTraitDragData } from "../../core/traits";
 import { pointsToFolder } from "../../core/traits/linkTraits";
 import { nameElement } from "../../view/name-element";
@@ -45,10 +44,6 @@ class LinkRows extends List<LinkRow> {
     public showLinks(links: ILink[], rowOf: (link: ILink) => LinkRow): void {
         this.update({ items: links.map(rowOf) });
         this.followSelection();
-    }
-
-    public get marked(): LinkRow | undefined {
-        return markedRow(this.root, this.shown, this.active);
     }
 
     /** Draws the rows again, those of `links` with a new icon. */
@@ -133,7 +128,6 @@ class LinkRows extends List<LinkRow> {
         const { onDragStartOverride, dragSourceId } = this.owner();
         event.stopPropagation();
         if (!event.dataTransfer || onDragStartOverride?.(link, event)) return;
-        event.dataTransfer.clearData("text/plain"); // a text would be put into an editor that it is dropped on
         setTraitDragData(event.dataTransfer, TraitTypeId.ILink, {
             items: [linkAsItem(link)],
             sourceId: typeof dragSourceId === "function" ? dragSourceId() : dragSourceId,
@@ -160,9 +154,9 @@ export class LinksListView extends VanillaView<LinksListProps> {
         this.own(() => this.props.onGridModel?.(null));
     }
 
-    /** The link where the keyboard is, while that is shown. */
+    /** The link where the keyboard is, while it is outlined. */
     public get markedLink(): ILink | undefined {
-        return this.rows.marked?.link;
+        return this.rows.keyItem?.link;
     }
 
     protected onMount(): void {
