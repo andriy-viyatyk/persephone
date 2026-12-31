@@ -20,6 +20,8 @@
         "paths": {
             "@persephone-ui/render-grid": ["./ui-kit/packages/render-grid/src/index.ts"],
             "@persephone-ui/core": ["./ui-kit/packages/core/src/index.ts"],
+            "@persephone-ui/dates": ["./ui-kit/packages/dates/src/index.ts"],
+            "@persephone-ui/advanced": ["./ui-kit/packages/advanced/src/index.ts"],
             "@persephone-ui/av-grid": ["./ui-kit/packages/av-grid/src/index.ts"],
             "@persephone-ui/markdown-viewer": ["./ui-kit/packages/markdown-viewer/src/index.ts"]
         }
