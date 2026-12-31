@@ -50,7 +50,7 @@
 
     /* Below the header: its buttons stay usable. */
     .pk-notifications {
-        top: 42px;
+        top: 54px;
     }
 
     .pk-notification[data-type="notification"][data-id] {

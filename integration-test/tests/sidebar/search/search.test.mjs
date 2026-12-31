@@ -25,8 +25,9 @@ const shownLineRows = (ctx) => ctx.app.window.screen.evaluate(`() => Array.from(
 const waitForLineRows = (ctx, count) => ctx.waitFor(() => shownLineRows(ctx), (value) => value === count,
     { message: `${count} line rows are shown` });
 
+// By its text: the row has no `title` while the mouse is on it, because the tooltip has it then.
 const clickChevron = (ctx, fileName) => ctx.app.window.screen.click(
-    `[data-type="file-search"] .fs-file-row[title$="${fileName}"] .fs-file-icon`);
+    `[data-type="file-search"] .fs-file-row:has-text("${fileName}") >> .fs-file-icon`);
 
 async function openSearchPanel(ctx, fixture) {
     await fixture.pageRoot.panels.explorer.openSearch();

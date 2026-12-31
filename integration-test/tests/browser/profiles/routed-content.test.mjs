@@ -7,7 +7,7 @@ import {
 import { openBrowserPage } from "../helpers.mjs";
 import { clickSwitch } from "../../editors/switching/helpers.mjs";
 import { fixtureBoard, trustFixtureBoard, untrustBoard, waitForBoardDialog } from "../../helpers/boards.mjs";
-import { choosePageMenu, closeToasts } from "../../helpers/ui-parts.mjs";
+import { choosePageMenu, closeToasts, TOOLTIP } from "../../helpers/ui-parts.mjs";
 import { inApp, settle, VISIBLE, withProfile, withServers } from "./helpers.mjs";
 
 const PROXIED = "http://route-test.invalid";
@@ -65,6 +65,14 @@ const visibleIn = (ctx, pageId, selector) => inApp(ctx, `(() => { ${VISIBLE}
 const QUESTION = "Open this content in a board?";
 
 const dialogTitle = (ctx) => ctx.call("dialogs[0].title", undefined, { dialog: true }).catch(() => null);
+
+/** Hover the first link of a list, whose tooltip shows the link's picture, and wait for the tooltip. */
+async function showLinkTooltip(ctx, pageId) {
+    const row = `${slot(pageId)} [data-name="link-editor-center"] [data-name="link-row"]`;
+    await ctx.app.window.screen.waitFor({ selector: row });
+    await ctx.app.window.screen.hover(row);
+    return ctx.waitFor(() => inApp(ctx, `document.querySelector('${TOOLTIP} [data-name="link-tooltip-body"]')?.innerText ?? ""`), Boolean);
+}
 
 /** The editor id of the switch option that `matches`, once the page offers it. */
 async function switchOption(ctx, pageId, matches) {
@@ -156,7 +164,15 @@ export default [
                 { categoryViewMode: { "": "tiles-landscape" } });
             await ctx.waitFor(() => visibleIn(ctx, source, '[data-name="link-tile"]'), (count) => count > 0);
             await settle(ctx);
-            ctx.expect([categoryHits, hitsOf(target, "/thumb.png")].join(" ").trim()).toBe("");
+            const tileHits = hitsOf(target, "/thumb.png");
+
+            // The tooltip in the list of the link editor.
+            target.hits.length = 0;
+            await asLinkList(ctx, source, [link("tooltip", `${PROXIED}/a`, { imgSrc: `${targetUrl}/tooltip.png` })],
+                { categoryViewMode: { "": "list" } });
+            ctx.expect(await showLinkTooltip(ctx, source)).toContain("tooltip");
+            await settle(ctx);
+            ctx.expect([categoryHits, tileHits, hitsOf(target, "/tooltip.png")].join(" ").trim()).toBe("");
         });
     }),
 
@@ -272,21 +288,25 @@ export default [
 
     test("routed content: ordinary files still draw their remote images", async (ctx) => {
         await withServers(ctx, async ({ target, targetUrl }) => {
+            const picture = (path) => [link("US-2586", `${targetUrl}/x`, { imgSrc: `${targetUrl}${path}` })];
             const files = [
-                { name: "us-2586-plain.link.json", path: "/plain-thumb.png",
-                    text: collection([link("US-2586", `${targetUrl}/x`, { imgSrc: `${targetUrl}/plain-thumb.png` })]) },
+                { name: "us-2586-plain-tiles.link.json", path: "/plain-thumb.png",
+                    text: collection(picture("/plain-thumb.png"), { categoryViewMode: { "": "tiles-landscape" } }) },
+                { name: "us-2586-plain.link.json", path: "/plain-tooltip.png", inTooltip: true,
+                    text: collection(picture("/plain-tooltip.png")) },
                 { name: "us-2586-plain.html", path: "/plain-html.png",
                     text: `<img src="${targetUrl}/plain-html.png">` },
                 { name: "us-2586-plain.md", path: "/plain-md.png", text: `![x](${targetUrl}/plain-md.png)\n` },
             ];
-            for (const { name, path, text } of files) {
+            for (const { name, path, text, inTooltip } of files) {
                 const file = ctx.fixture(name);
                 await ctx.app.fs.write(file, text);
                 await ctx.app.pages.openFile(file);
                 const id = await pageIds(ctx).then((ids) => ids.at(-1));
                 if (name.endsWith(".html")) await ctx.call(`pages[${JSON.stringify(id)}].editorSwitches.switchTo`, ["html-view"]);
                 if (name.endsWith(".md")) await ctx.call(`pages[${JSON.stringify(id)}].editorSwitches.switchTo`, ["md-view"]);
-                await ctx.waitFor(() => target.hits.includes(path), Boolean, { timeout: 10000 });
+                if (inTooltip) await showLinkTooltip(ctx, id);
+                await ctx.waitFor(() => target.hits.includes(path), Boolean, { timeout: 10000, message: `${name} draws its picture` });
             }
         });
     }),

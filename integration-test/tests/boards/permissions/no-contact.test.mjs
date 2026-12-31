@@ -121,7 +121,7 @@ const FILE_METHODS = [
     ["content.open", "window.persephone.content.open(value)"],
 ];
 
-/** Open a link collection and click its first link; the pages that the click adds are board pages of `root`. */
+/** Open a link collection and click its first link in the Tags panel, which passes the list on; the board of `root` opens. */
 async function openFromCollection(ctx, base, root, links, beforeClick) {
     const collection = path.join(base, "list.link.json");
     await writeFile(collection, `${JSON.stringify({
@@ -129,11 +129,11 @@ async function openFromCollection(ctx, base, root, links, beforeClick) {
     }, null, 2)}\n`);
     const opened = await ctx.app.pages.openFile(collection);
     await ctx.app.pages[opened.id].editorSwitches.switchTo("link-view");
-    const row = `[...document.querySelectorAll('[data-page-id="${opened.id}"] [data-name="link-row"]')]
-        .find((item) => item.textContent.includes("item-0"))`;
-    await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => !!${row}`), Boolean, WAIT);
+    await ctx.app.pages[opened.id].panels.expand("link-tags");
+    const row = `[data-page-id="${opened.id}"] [data-name="link-tags-navigation"] [data-name="link-row"]:has-text("item-0")`;
+    await ctx.app.window.screen.waitFor({ selector: row });
     await beforeClick?.();
-    await ctx.app.window.screen.evaluate(`() => { ${row}.click(); }`);
+    await ctx.app.window.screen.click(row);
     const id = await ctx.waitFor(async (active) => {
         for (const page of await active.app.pages.all) {
             if (!page.editor?.startsWith("board-editor:")) continue;

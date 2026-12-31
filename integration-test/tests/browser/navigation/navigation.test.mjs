@@ -265,9 +265,9 @@ key`,
     }),
 
     test("a refused local link leaves the tab where it is", async (ctx) => {
+        // The files of the app itself: a local page may open other local pages (`local-links`), but never these.
         const first = ctx.fixture("us-2482/blocked/a.html");
-        await ctx.call("fs.write", [first, '<!doctype html><title>US-2482 A</title><a id="next" href="b.html">next</a>']);
-        await ctx.call("fs.write", [ctx.fixture("us-2482/blocked/b.html"), "<!doctype html><title>US-2482 B</title>B"]);
+        await ctx.call("fs.write", [first, '<!doctype html><title>US-2482 A</title><a id="next" href="app-asset://editor-types/_imports.txt">next</a>']);
         let page;
         try {
             page = await openBrowserPage(ctx, START_URL(ctx));

@@ -16,7 +16,7 @@ export default [
             await openRelease(ctx, id);
             ctx.expect(await screen(ctx, "() => Boolean(document.querySelector('[data-name=\"catalog-publish-toolset-source\"]'))")).toBe(false);
             const field = '[data-name="catalog-toolset-release-notes"]';
-            ctx.expect(await screen(ctx, `() => document.querySelector('${field}')?.dataset.placeholder ?? ''`)).toBe("Release notes (optional)");
+            ctx.expect(await screen(ctx, `() => document.querySelector('${field}')?.getAttribute('aria-placeholder') ?? ''`)).toBe("Release notes (optional)");
             ctx.expect(await screen(ctx, `() => document.querySelector('${DIALOG}').textContent`)).toContain("Review untracked files (");
             // Key by key, as a person types: the text must not move the cursor between characters.
             await ctx.call("window.screen.type", [field, notes, { slowly: true }], { dialog: true });

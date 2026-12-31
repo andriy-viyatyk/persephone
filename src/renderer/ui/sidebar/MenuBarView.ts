@@ -22,7 +22,7 @@ import { addListMenu, indexAfterDrop } from "../../controls/list-rows";
 import { nameElement } from "../../view/name-element";
 import { createIconElement, iconElementOf } from "../../view/slots";
 import { VanillaView } from "../../view/vanilla-view";
-import { addLayer, focusToGiveBack, List, removeLayer, restoreFocus, Splitter, type Drop, type Layer, type ListItem } from "@persephone-ui/core";
+import { addLayer, focusToGiveBack, hasLostFocusToOpener, List, removeLayer, restoreFocus, Splitter, type Drop, type Layer, type ListItem } from "@persephone-ui/core";
 import { createFolderRightView, getFolderUiEntry, type MenuBarFolderUiContext, type MenuBarRightViewHandle } from "./menu-bar-folder-ui";
 import "./MenuBar.css";
 
@@ -209,7 +209,9 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         removeLayer(layer);
         this.layer = undefined;
         const active = document.activeElement;
-        if (active === document.body || this.content.contains(active)) restoreFocus(layer.focusBefore ?? null);
+        const hadFocus = active === document.body || this.content.contains(active)
+            || hasLostFocusToOpener(this.content, this.props.anchor?.());
+        if (hadFocus) restoreFocus(layer.focusBefore ?? null);
     }
 
     private refreshFolders(): void {

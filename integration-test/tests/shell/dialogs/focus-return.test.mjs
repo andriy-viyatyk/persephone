@@ -70,7 +70,7 @@ export default [
         }
     }),
 
-    test("A dialog that closes under a menu leaves the menu alone", async (ctx) => {
+    test("A dialog that closes under a menu takes the menu with it", async (ctx) => {
         let pageId;
         try {
             await closePendingDialog(ctx);
@@ -86,13 +86,10 @@ export default [
 
             // Stands for a board alert that main cancels: the dialog closes by itself, under the menu.
             await ctx.call("dialogs[0].cancel", [], { dialog: true });
-            await waitForFocus(ctx, (state) => state.dialogs === 0, "no dialog open");
+            // The menu is for the input of the dialog, so it has nothing to act on any more.
+            await waitForFocus(ctx, (state) => state.dialogs === 0 && state.menus === 0, "no dialog and no menu open");
+            await waitForPageEditorFocus(ctx, pageId);
             await pause(ctx, 300);
-            const state = await focusState(ctx);
-            ctx.expect(JSON.stringify([state.menus, state.inMenu])).toBe(JSON.stringify([1, true]));
-
-            await press(ctx, "Escape");
-            await waitForNoMenu(ctx);
             await waitForPageEditorFocus(ctx, pageId);
         } finally {
             await closeMenus(ctx);
@@ -127,10 +124,18 @@ export default [
         const fixture = await openExplorerFixture(ctx, `${FOLDER}/reopen`, { "keep.txt": "keep me\n" });
         try {
             await closePendingDialog(ctx);
+            const row = await explorerRowRef(ctx, "keep.txt");
             await openTreeContextMenu(ctx, "keep.txt");
             await waitForMenuFocus(ctx);
             await dom(ctx, `() => { document.querySelector('[data-name="app-popup-menu"]').dataset.testOld = "true"; return true; }`);
+            // On the menu itself it does nothing.
             await click(ctx, '[data-name="app-popup-menu"]', { button: "right" });
+            await pause(ctx, 300);
+            const state = await focusState(ctx);
+            ctx.expect(JSON.stringify([state.menus, state.inMenu])).toBe(JSON.stringify([1, true]));
+            ctx.expect(await dom(ctx, "() => Boolean(document.querySelector('[data-test-old]'))")).toBe(true);
+            // Beside it, it opens the menu of what is there instead.
+            await click(ctx, { ref: row }, { button: "right", position: { x: 5, y: 5 } });
             await ctx.waitFor(() => dom(ctx, `() => Boolean(document.querySelector('[data-name="app-popup-menu"]:not([data-test-old])'))
                 && !document.querySelector('[data-test-old]')`), Boolean, { timeout: 5000, message: "a new popup menu" });
             await waitForMenuFocus(ctx);

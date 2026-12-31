@@ -393,7 +393,8 @@ export default [
             await chooseTreeMenuItem(ctx, "paste");
             await confirmTransfer(ctx, "Move");
             await ctx.waitFor((active) => active.app.window.screen.count(PROGRESS_CANCEL), (count) => count > 0);
-            await ctx.app.window.screen.click(PROGRESS_CANCEL);
+            // The results can open before the click has answered.
+            await ctx.call("window.screen.click", [PROGRESS_CANCEL], { dialog: true });
             await closeResultDialog(ctx);
             const slowTarget = await openTree(ctx, board, "b", "/_test/slow");
             await waitForItem(ctx, slowTarget, "large.bin", false);

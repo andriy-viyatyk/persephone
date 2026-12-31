@@ -143,12 +143,21 @@ export class MarkdownView extends MarkdownViewer {
         if (isExternal) appendLinkOpenMenuItems(items, href);
     }
 
-    /** Finds a heading by a link that was written when names had only Latin letters: `#rsum` for "Résumé", `#2` for "Крок 2". */
+    /**
+     * Finds a heading by a link that was written when names had only Latin letters: `#rsum` for "Résumé", `#2` for "Крок 2".
+     * As now, the second heading with the same name was `#rsum-1`.
+     */
     private scrollToOldAnchor(name: string): boolean {
         const wanted = name.toLowerCase().replace(/^[#-]+|-+$/g, "");
-        const heading = wanted && Array.from(this.root.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6"))
-            .find(({ textContent }) => oldSlug(textContent ?? "") === wanted);
-        return heading ? super.scrollToAnchor(heading.dataset.anchor ?? "") : false;
+        if (!wanted) return false;
+        const used = new Map<string, number>();
+        for (const heading of this.root.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")) {
+            const slug = oldSlug(heading.textContent);
+            const count = used.get(slug) ?? 0;
+            used.set(slug, count + 1);
+            if ((count ? `${slug}-${count}` : slug) === wanted) return super.scrollToAnchor(heading.dataset.anchor ?? "");
+        }
+        return false;
     }
 }
 

@@ -124,7 +124,8 @@ export default [
             store = await createStore(ctx, "us-2052/locked", "encrypted.env.json", `${encrypted}\n`);
             page = await openEnvVarsFromSettings(ctx);
             const editor = page.node.editor;
-            ctx.expect(await editor.status).toBe("locked");
+            // The page is in the list before its file is read.
+            await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.status, (status) => status === "locked");
             ctx.expect(await editor.encrypted).toBe(true);
             ctx.expect(await screenSnapshot(ctx)).toContain("This environment variables file is encrypted.");
             const elements = await editor.elements;

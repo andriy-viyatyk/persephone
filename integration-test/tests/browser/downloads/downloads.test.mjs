@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { expectNoMarkersOnDisk, profileFolder, restartWithDiskCheck } from "../../helpers/profile-scan.mjs";
+import { closeToasts } from "../../helpers/ui-parts.mjs";
 import { activatePage, closeBrowserPage, closePage, fixturePage, openBrowserPage } from "../helpers.mjs";
 
 const DOWNLOAD_LINE = "Persephone download fixture.\n";
@@ -261,7 +262,9 @@ export default [
             );
             openedPageId = openedPages.find((item) => !existingPages.has(item.id) && item.title === filename)?.id;
             ctx.expect(openedPageId).toBeTruthy();
-            ctx.expect(await ctx.app.pages[openedPageId].content).toBe(expectedBody());
+            // The page is in the list before its text is read.
+            await ctx.waitFor(() => ctx.callText(`pages[${JSON.stringify(openedPageId)}].content`), (text) => text === expectedBody(),
+                { message: "the page shows the downloaded text" });
         } finally {
             await closeDownloadsPopup(ctx, page?.id);
             if (openedPageId) {
@@ -405,6 +408,7 @@ export default [
             await settle();
             ctx.expect(await count()).toBe(2);
         } finally {
+            await closeToasts(ctx); // the blocked downloads are told in one, which lies over the toolbar
             await closeBrowserPage(ctx, page);
         }
     }),

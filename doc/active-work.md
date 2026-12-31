@@ -28,7 +28,7 @@ Overview of all active and planned epics and tasks.
   - [ ] [US-2694: Content pages](tasks/US-2694-content-pages/README.md)
   - [ ] [US-2695: Trees, settings and texts of Persephone](tasks/US-2695-trees-settings-texts/README.md)
   - [ ] [US-2696: The kit's API, before boards get it](tasks/US-2696-kit-api/README.md)
-  - [ ] [US-2697: UI tests after the move](tasks/US-2697-ui-tests/README.md) — step 1 (known changes) done, step 2 is the full run on Windows
+  - [ ] [US-2697: UI tests after the move](tasks/US-2697-ui-tests/README.md) — first full run on Windows done (35 failures, repaired), second one to do
 
 ## Planned
 

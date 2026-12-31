@@ -1,6 +1,7 @@
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { bestEffort } from "../../helpers/cleanup.mjs";
+import { closeToasts } from "../../helpers/ui-parts.mjs";
 
 const INFO_MANIFEST = {
     schemaVersion: 1,
@@ -169,6 +170,10 @@ export default [
             await trustFixtureBoard(ctx, source);
             page = await openBoardPage(ctx, source);
             await activatePage(ctx, page.id);
+            // The refusal is also a toast. It stays until it is closed, and lies over the toolbar.
+            await ctx.waitFor((active) => active.app.ui.alerts.list(),
+                (alerts) => alerts.some((alert) => alert.message.includes("lhdb")));
+            await closeToasts(ctx);
             await ctx.app.window.screen.click('[data-name="board-toolbar-more"]');
             await ctx.app.window.screen.click('text="Board properties"');
             await ctx.waitFor(

@@ -19,12 +19,14 @@ const activeState = (ctx) => dom(ctx, `() => {
     const active = document.activeElement;
     // A checkbox has its name on the label around it.
     const named = active.closest('label[data-name], [data-name]');
+    const { outlineStyle, outlineWidth } = getComputedStyle(active);
     return {
         name: named?.getAttribute('data-name') ?? '',
         type: active.type ?? '',
         checked: active.checked,
         isDialogClose: active.matches('${DIALOG_CLOSE}'),
-        outline: getComputedStyle(active).outlineStyle,
+        // Without its ring a button has an outline of no width.
+        outline: outlineWidth === '0px' ? 'none' : outlineStyle,
     };
 }`);
 

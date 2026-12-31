@@ -8,7 +8,8 @@ export const monaco = id => `${slot(id)} .monaco-editor-host-root .view-lines`;
 
 /** Click the switch segment of `editorId`, by its value: an option can appear at any time (File Diff, when git answers). */
 export async function clickSwitch(ctx, id, editorId, { dialog = false } = {}) {
-    const segment = `${segments(id)}[value="${editorId}"]`;
+    // The id of a board editor is a path: its backslashes are escaped for CSS as they are for JSON.
+    const segment = `${segments(id)}[value=${JSON.stringify(editorId)}]`;
     await ctx.waitFor(c => c.script(`return Boolean(document.querySelector(${JSON.stringify(segment)}));`),
         found => String(found) === 'true', { message: `the switch offers ${editorId}` });
     await ctx.call("window.screen.click", [segment], { dialog });

@@ -25,7 +25,6 @@ const OWN: Record<keyof ButtonOwnProps | "type", true> = {
 /** The kit's button, which is a class on a native button, as a view with an icon, a tooltip and a name. */
 export class ButtonView extends VanillaView<ButtonProps> {
     private readonly native = new NativeProps(this.root, OWN);
-    /** Not a box of its own, so the gap of the button is between icon and text. */
     private readonly label = document.createElement("span");
     private labelCleanup: (() => void) | undefined;
     private icon: IconRef | undefined;
@@ -36,7 +35,6 @@ export class ButtonView extends VanillaView<ButtonProps> {
     public constructor(props: ButtonProps) {
         super(props, document.createElement("button"));
         this.root.classList.add("pk-button");
-        this.label.style.display = "contents";
     }
 
     protected onMount(): void {
@@ -61,6 +59,8 @@ export class ButtonView extends VanillaView<ButtonProps> {
         setData(button.dataset, "size", props.size);
         setData(button.dataset, "disabled", props.disabled ? "" : undefined);
         this.showIcon(props.icon);
+        // A text has a box, by which an agent can click it: `text="Save"` finds this element. Anything else lies in the button itself.
+        this.label.style.display = typeof props.children === "string" && props.children ? "" : "contents";
         // `fillSlot` owns the transition between contents: it must not be cleared before.
         this.labelCleanup = fillSlot(this.label, props.children);
     }

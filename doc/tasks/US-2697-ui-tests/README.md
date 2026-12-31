@@ -77,9 +77,38 @@ found two elements (`explorer-boards`, `page-tabs-add`) and the "+" of the brows
 - `node integration-test/run.mjs --list`: all files load, 1960 tests, 199 skipped by requirements.
 - ESLint ignores `integration-test/`. With a temporary config (`no-undef`, `no-unused-vars`) the changed files have no unknown names; nine unused variables were there before.
 
-## Step 2: the full run (open)
+## Step 2: the full run on Windows
 
-- [ ] Run the full suite on Windows and repair what fails: the test, or Persephone when it is a bug.
+- [x] First run, 2026-12-31, commit `5ab87d5a5`, 3 workers, 77 minutes: 1901 passed, 35 failed, 26 skipped.
+- [x] The 35 failures repaired; each of these tests passes when it runs alone.
+- [ ] The skipped `desktop` tests on the main desktop.
+- [ ] Second full run, because the kit's handling of the focus changed.
 
-Not tried yet, and resting on assumptions: drags in `boards/trees` made by script, SVG and picture export, the placeholder in `shell/keyboard-controls`, published boards,
-everything that needs Mneme, Tor or a microphone.
+### Faults in Persephone and the kit
+
+- **Focus after a menu or popover that the mouse opened** (four tests of US-2621). The caret didn't go back to the editor or the grid. The kit didn't know Monaco's `EditContext` as something one writes in,
+  a second press on the button had already taken the focus, and a press on a splitter left it nowhere. New in the kit: `hasLostFocusToOpener`, used by the Menu Bar too.
+- **Notifications** covered the buttons of the header (they begin at 54 px now), and a long warning stayed for up to half a minute (10 seconds at most now).
+- **Board toolbar**: in a narrow window the path was squeezed to 30 px. It keeps 160 px; the board's controls go to a second row.
+- **Old Markdown links** to the second of two equal headings (`#rsum-1`) found nothing.
+- **Buttons**: the text had no box of its own, so an agent couldn't click `text="…"`.
+
+### Tests that were out of date
+
+- A Windows path in a CSS selector without its backslashes escaped (`clickSwitch`, seven tests).
+- The tooltip of a link row, with its picture, is built when the mouse is on the row. The row has no `title` then.
+- A menu that was opened from a dialog closes with it. A right-click on an open menu does nothing.
+- A local page may open other local pages since US-2675.
+- `aria-placeholder`; a button without a ring has an outline of no width; a page can be a part of a pixel wider than `innerWidth`.
+- Text and state read before the file was loaded (`downloads`, `env-vars`); a warning left over the toolbar by the test before (`closeToasts`).
+
+### Not a fault of the code
+
+`node_modules/.vite` of the dev server was empty from 00:16, in the middle of the run, so a chunk that wasn't loaded yet couldn't be loaded (Mermaid with ELK). Nobody knows what emptied it. When the renderer reports
+"Failed to fetch dynamically imported module": look whether the folder is empty; `touch vite.renderer.config.ts` rebuilds it without a new `npm start`.
+
+### Seen, not changed
+
+- While the mouse is on an element, its `title` is in the tooltip, so an agent can't find it by `title`.
+- `editor.status` of the environment variables says "ok" and `page.content` is empty until the file is read (the same on `main`).
+- `withUserClipboard` can hide the real error of a test: its own error at the end replaces it.

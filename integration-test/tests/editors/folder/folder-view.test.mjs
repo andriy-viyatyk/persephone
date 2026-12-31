@@ -21,7 +21,7 @@ import {
 } from "../../helpers/sidebar-helpers.mjs";
 import { closePage } from "../helpers.mjs";
 import { withUserClipboard } from "../../helpers/clipboard.mjs";
-import { BREADCRUMB_PART, TRY_AGAIN } from "../../helpers/ui-parts.mjs";
+import { BREADCRUMB_PART, closeToasts, TRY_AGAIN } from "../../helpers/ui-parts.mjs";
 import { removeFixtureDirectory } from "../../helpers/cleanup.mjs";
 import { makeJunction, removeJunction } from "../../helpers/linked-items.mjs";
 
@@ -703,6 +703,7 @@ export default [
             );
             for (const file of files) ctx.expect(await nodeFs.readFile(file, "utf8")).toBe("outside\n");
         } finally {
+            await closeToasts(ctx); // it lies over the rows and the toolbar of the next page
             await closeOpenMenu(ctx);
             await closePage(ctx, pageId);
             await removeFixtureDirectory(ctx, folder);

@@ -309,9 +309,10 @@ export default [
                 return read(active, "window.fixture.button ?? null");
             }, Boolean);
             await page.editor.clickAt({ x: button.x, y: button.y });
+            // At 125 % the page can be 966.4 px wide: 100vw is that, innerWidth 966.
             const layout = `() => ({
                 active: document.documentElement.dataset.cinemaActive ?? "",
-                fills: document.querySelector("#child").getBoundingClientRect().width === innerWidth,
+                fills: Math.abs(document.querySelector("#child").getBoundingClientRect().width - innerWidth) < 1,
                 width: document.querySelector("#child").style.width,
             })`;
             await ctx.waitFor((active) => read(active, layout), (state) => state.active === "1" && state.fills);
