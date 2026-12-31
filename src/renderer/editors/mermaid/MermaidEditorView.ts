@@ -31,7 +31,7 @@ function mermaidItems(model: MermaidEditor, state: MermaidEditorState): Readonly
         name: "mermaid-convert-excalidraw",
         size: "small",
         title: t("editors.convertToExcalidraw"),
-        disabled: !state.svgUrl,
+        disabled: !model.svgUrl,
         onClick: () => {
             void model.convertToExcalidraw().catch((error: unknown) => {
                 notifyEditCapabilityFailure(error, "diagram.edit", "Failed to convert Mermaid diagram");
@@ -84,8 +84,7 @@ function mermaidItems(model: MermaidEditor, state: MermaidEditorState): Readonly
 
 class MermaidToolbarBitsView extends VanillaView<{ model: MermaidEditor; items: ReadonlyArray<ImageToolbarItem> }> {
     private readonly toolbar: ImageActionsToolbarView;
-    private model: MermaidEditor;
-    private stateSubscription: (() => void) | undefined;
+    private readonly model: MermaidEditor;
 
     public constructor(props: { model: MermaidEditor; items: ReadonlyArray<ImageToolbarItem> }) {
         const toolbar = new ImageActionsToolbarView({ model: props.model, items: props.items, namePrefix: "mermaid-" });
@@ -96,26 +95,13 @@ class MermaidToolbarBitsView extends VanillaView<{ model: MermaidEditor; items: 
 
     protected onMount(): void {
         this.toolbar.mount();
-        this.bindModel();
-    }
-
-    protected onUpdate(props: { model: MermaidEditor; items: ReadonlyArray<ImageToolbarItem> }): void {
-        if (props.model !== this.model) {
-            this.model = props.model;
-            this.bindModel();
-        }
-        this.toolbar.update({ model: this.model, items: props.items, namePrefix: "mermaid-" });
-    }
-
-    protected onDispose(): void {
-        this.stateSubscription?.();
-    }
-
-    private bindModel(): void {
-        this.stateSubscription?.();
-        this.stateSubscription = this.model.state.subscribe(() => {
+        this.ownSubscription(this.model.state.subscribe(() => {
             this.toolbar.update({ model: this.model, items: mermaidItems(this.model, this.model.state.get()), namePrefix: "mermaid-" });
-        });
+        }));
+    }
+
+    protected onUpdate({ items }: { model: MermaidEditor; items: ReadonlyArray<ImageToolbarItem> }): void {
+        this.toolbar.update({ model: this.model, items, namePrefix: "mermaid-" });
     }
 }
 

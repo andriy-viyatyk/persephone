@@ -21,7 +21,11 @@ const FIND_BAR_PARTS = {
     "find-prev": ".pk-find-bar-previous",
     "find-next": ".pk-find-bar-next",
     "find-close": ".pk-find-bar-close",
+    "find-match-counter": ".pk-find-bar-count",
 };
+
+/** Names are for agents and tests, who mean the document and not its small copy. */
+const NOT_IN_MINIMAP = ["data-name"];
 
 function scrollPanelProps(compact: boolean): PanelStyleProps {
     return {
@@ -62,7 +66,7 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
     }
 
     protected onMount(): void {
-        const minimap = nameElement(this.child(new Minimap({ target: this.scrollPanel })), "minimap", "markdown-minimap");
+        const minimap = nameElement(this.child(new Minimap({ target: this.scrollPanel, leaveOut: NOT_IN_MINIMAP })), "minimap", "markdown-minimap");
         this.root.append(this.scrollPanel, minimap.root, this.findBar.root);
         this.scrollPanel.append(this.markdown.mount());
         minimap.mount();

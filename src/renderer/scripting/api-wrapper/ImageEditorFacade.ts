@@ -14,7 +14,8 @@ const IMAGE_ELEMENTS = [
     { name: "image-open-draw", purpose: "Open in Drawing Editor.", where: "image toolbar, after Save" },
     { name: "image-copy", purpose: "Copy as PNG.", where: "image toolbar, after Open in Drawing" },
     { name: "image-annotation-panel", purpose: "Annotation tools, shown while the primary modifier is held or pinned.", where: "inside the left edge of the image" },
-    ...(["pencil", "line", "arrow", "rectangle", "highlighter", "undo", "clear", "pin"] as const).map((name) => ({ name: `annotation-${name}`, purpose: `Image annotation ${name} control.`, where: "annotation panel" })),
+    ...(["pencil", "line", "arrow", "rectangle", "highlighter"] as const).map((tool) => ({ name: `annotation-tool-${tool}`, purpose: `Image annotation tool: ${tool}.`, where: "annotation panel" })),
+    ...(["undo", "clear", "pin"] as const).map((name) => ({ name: `annotation-${name}`, purpose: `Image annotation ${name} control.`, where: "annotation panel" })),
     ...(["black", "white", "red", "orange", "yellow", "green", "blue", "purple"] as const).map((name) => ({ name: `annotation-color-${name}`, purpose: `${name} annotation ink.`, where: "annotation panel" })),
     ...([2, 4, 8] as const).map((width) => ({ name: `annotation-width-${width}`, purpose: `${width} pixel annotation stroke.`, where: "annotation panel" })),
 ] as const;

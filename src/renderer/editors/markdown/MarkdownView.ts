@@ -83,7 +83,7 @@ export class MarkdownView extends MarkdownViewer {
         };
     }
 
-    /** The viewer draws everything anew for another resolver, so it gets one only when it finds something else. */
+    /** The viewer reads the whole text again for another resolver, so it gets one only when it finds something else. */
     private resolverFor(place: MarkdownPlace): ResolveUrl {
         const { place: old } = this;
         if (!this.resolver || old?.filePath !== place.filePath || old?.wikiRoot !== place.wikiRoot || old?.origin !== place.origin) {
@@ -109,7 +109,8 @@ export class MarkdownView extends MarkdownViewer {
     private readonly buttonsOf = (block: MarkdownBlock) => blockButtonsOf(block, this.openLink);
 
     private readonly followLink = (href: string, event: MouseEvent): void => {
-        if (this.source.onLink?.(href, event) || href.startsWith("#")) return;
+        // The viewer has looked for this place already, and there is none.
+        if (href.startsWith("#") || this.source.onLink?.(href, event)) return;
         void guard(t("api.failedToOpenUrl"), () => this.openLink(href));
     };
 
@@ -144,12 +145,10 @@ export class MarkdownView extends MarkdownViewer {
 
     /** Finds a heading by a link that was written when names had only Latin letters: `#rsum` for "Résumé", `#2` for "Крок 2". */
     private scrollToOldAnchor(name: string): boolean {
-        const wanted = name.replace(/^#/, "").toLowerCase();
-        const heading = wanted && Array.from(this.root.querySelectorAll("h1, h2, h3, h4, h5, h6"))
+        const wanted = name.toLowerCase().replace(/^[#-]+|-+$/g, "");
+        const heading = wanted && Array.from(this.root.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6"))
             .find(({ textContent }) => oldSlug(textContent ?? "") === wanted);
-        if (!heading) return false;
-        heading.scrollIntoView({ block: "start" });
-        return true;
+        return heading ? super.scrollToAnchor(heading.dataset.anchor ?? "") : false;
     }
 }
 

@@ -3,7 +3,7 @@ import { createPanelElement } from "../../controls/panel-style";
 import { t } from "../../../shared/i18n/t";
 import { createTextElement } from "../../controls/text-style";
 import { ButtonView } from "../../controls/ButtonView";
-import { Splitter, List } from "@persephone-ui/core";
+import { Splitter, List, type SplitterSize } from "@persephone-ui/core";
 import { nameElement } from "../../view/name-element";
 import { createListPanel, createListSplitter, createPanelHeader } from "./mcp-panels";
 
@@ -17,6 +17,7 @@ import type { McpToolInfo, McpToolsPanelState } from "./McpToolsModel";
 import "./mcp-inspector.css";
 
 const LIST_WIDTH = 200;
+const RESULT_HEIGHT = "30%";
 
 export interface ToolsPanelProps { model: McpInspectorEditorModel; }
 
@@ -26,6 +27,8 @@ export class ToolsPanelView extends VanillaView<ToolsPanelProps> {
     private detailSwap: SubtreeSwap<string> | undefined;
     private detail: ToolsDetailView | undefined;
     private detailKey = "";
+    /** Each tool has a detail view of its own; the size that the user has given to the result stays for the next one. */
+    private resultSize: SplitterSize = RESULT_HEIGHT;
 
     public constructor(props: ToolsPanelProps) {
         super(props, createPanelElement({ name: "mcp-tools-panel", direction: "row", flex: true, overflow: "hidden" }));
@@ -65,12 +68,18 @@ export class ToolsPanelView extends VanillaView<ToolsPanelProps> {
     };
 
     private detailProps(tool: McpToolInfo | undefined): ToolsDetailProps {
-        return { model: this.props.model, tool };
+        return { model: this.props.model, tool, resultSize: this.resultSize, onResultSize: (size) => { this.resultSize = size; } };
     }
     private readonly onKeyDown = (event: KeyboardEvent): void => { if (event.key === "Enter" && event.ctrlKey) void this.props.model.tools.callTool(); };
 }
 
-interface ToolsDetailProps { model: McpInspectorEditorModel; tool: McpToolInfo | undefined; }
+interface ToolsDetailProps {
+    model: McpInspectorEditorModel;
+    tool: McpToolInfo | undefined;
+    /** Of the panel with the result, when the view is made. */
+    resultSize: SplitterSize;
+    onResultSize: (size: SplitterSize) => void;
+}
 class ToolsDetailView extends VanillaView<ToolsDetailProps> {
     private args: ToolArgFormView | undefined;
     private resultSwap: SubtreeSwap<string> | undefined;
@@ -94,8 +103,10 @@ class ToolsDetailView extends VanillaView<ToolsDetailProps> {
         this.args = this.child(new ToolArgFormView({ schema: this.props.tool?.inputSchema || { type: "object" }, args: {}, onArgChange: this.props.model.tools.setToolArg }));
         const argsPanel = createPanelElement({ direction: "column", flex: true, overflow: "auto", padding: "lg", gap: "lg" }); argsPanel.append(this.args.root); this.args.mount(); this.top.append(argsPanel);
         this.root.append(this.top);
-        this.splitter = nameElement(this.child(new Splitter({ size: "30%", resizes: "after" })), "splitter", "mcp-tools-result-splitter");
-        this.bottom = createPanelElement({ name: "mcp-tool-result", surface: true, direction: "column", flex: "0 0 30%" });
+        this.splitter = nameElement(this.child(new Splitter({
+            size: this.props.resultSize, defaultSize: RESULT_HEIGHT, resizes: "after", onChange: this.props.onResultSize,
+        })), "splitter", "mcp-tools-result-splitter");
+        this.bottom = createPanelElement({ name: "mcp-tool-result", surface: true, direction: "column", flex: `0 0 ${RESULT_HEIGHT}` });
         this.resultButton = this.child(new ButtonView({ name: "mcp-call-tool", variant: "primary", size: "small", onClick: () => void this.props.model.tools.callTool() }));
         this.resultButton.root.classList.add("pk-push");
         const bottomHeader = createPanelHeader(t("tools.mcpResult"), this.resultButton.root);
@@ -136,7 +147,9 @@ class ToolsDetailView extends VanillaView<ToolsDetailProps> {
     /** A double click on a header gives its panel more room; the next one takes it back. */
     private toggleResult(size: "30%" | "70%"): void {
         if (!this.splitter) return;
-        this.splitter.update({ size: this.splitter.size === size ? (size === "30%" ? "70%" : "30%") : size });
+        const next = this.splitter.size === size ? (size === "30%" ? "70%" : "30%") : size;
+        this.splitter.update({ size: next });
+        this.props.onResultSize(next);
     }
 }
 

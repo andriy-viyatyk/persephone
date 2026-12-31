@@ -92,6 +92,12 @@ export class MermaidEditor
         });
     }
 
+    /** The picture of the present text, or "" while it is made. `state.svgUrl` still has the last one then, which is shown meanwhile. */
+    get svgUrl(): string {
+        const { svgUrl, loading } = this.state.get();
+        return loading ? "" : svgUrl;
+    }
+
     focus(): void {
         this.queue.send({ type: "focus" });
     }
@@ -187,7 +193,6 @@ export class MermaidEditor
         const generation = ++this._renderGeneration;
         this.state.update((s) => {
             s.loading = true;
-            s.svgUrl = "";
             s.error = "";
         });
 
@@ -202,7 +207,6 @@ export class MermaidEditor
         const generation = ++this._renderGeneration;
         this.state.update((s) => {
             s.loading = true;
-            s.svgUrl = "";
             s.error = "";
         });
         this.renderRequest(generation);
@@ -269,7 +273,7 @@ export class MermaidEditor
     // ── Image export (IImageExport) ─────────────────────────────────────
 
     /** Rasterise the rendered diagram to a PNG blob. Renders on demand when
-     *  `svgUrl` is empty (page never shown / not the active tab). */
+     *  there is no picture of the present text (page never shown / not the active tab). */
     async exportPng(): Promise<Blob> {
         const url = await this.renderForAction("export PNG");
         try {
@@ -326,8 +330,7 @@ export class MermaidEditor
 
     private async renderForAction(action: string): Promise<string> {
         if (!mayLoadDirectly(this.page)) throw new Error(t("editors.notShownRouted"));
-        const currentUrl = this.state.get().svgUrl;
-        if (currentUrl) return currentUrl;
+        if (this.svgUrl) return this.svgUrl;
 
         const source = this.host?.state.get().content?.trim();
         if (!source) {

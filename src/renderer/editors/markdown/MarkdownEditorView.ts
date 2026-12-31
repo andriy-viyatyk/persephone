@@ -19,11 +19,10 @@ const selectToolbarState = (state: MarkdownToolbarState): MarkdownToolbarState =
 });
 
 class MarkdownToolbarBitsView extends VanillaView<{ model: MarkdownEditor }> {
-    private model: MarkdownEditor;
+    private readonly model: MarkdownEditor;
     private expandButton: IconButtonView | undefined;
     private collapseButton: IconButtonView | undefined;
     private compactButton: IconButtonView | undefined;
-    private stateSubscription: (() => void) | undefined;
 
     public constructor(props: { model: MarkdownEditor }) {
         super(props, createContentsElement());
@@ -39,33 +38,13 @@ class MarkdownToolbarBitsView extends VanillaView<{ model: MarkdownEditor }> {
             this.root.append(button.root);
             button.mount();
         }
-        this.bindState();
-        this.own(() => {
-            this.stateSubscription?.();
-            this.stateSubscription = undefined;
-        });
-    }
-
-    protected onUpdate(props: { model: MarkdownEditor }): void {
-        if (props.model !== this.model) {
-            this.model = props.model;
-            this.bindState();
-        }
-        this.sync(selectToolbarState(this.model.state.get()));
+        this.ownSubscription(this.model.state.subscribe<MarkdownToolbarState>((next) => this.sync(next), selectToolbarState));
     }
 
     protected onDispose(): void {
         this.expandButton = undefined;
         this.collapseButton = undefined;
         this.compactButton = undefined;
-    }
-
-    private bindState(): void {
-        this.stateSubscription?.();
-        this.stateSubscription = this.model.state.subscribe<MarkdownToolbarState>(
-            (state) => this.sync(state),
-            selectToolbarState,
-        );
     }
 
     private sync(state: MarkdownToolbarState): void {
@@ -112,18 +91,16 @@ export class MarkdownEditorView extends VanillaView<{ model: MarkdownEditor }> {
     private readonly body: MarkdownBodyView;
     private readonly toolbar: MarkdownToolbarBitsView;
     private readonly pageView: TextEditorPageView<MarkdownEditor>;
-    private model: MarkdownEditor;
 
     public constructor(props: { model: MarkdownEditor }) {
         const model = props.model;
         const body = new MarkdownBodyView({ model });
         const toolbar = new MarkdownToolbarBitsView({ model });
         const pageView = new TextEditorPageView({
-            model: props.model,
+            model,
             createParts: () => ({ body: body.root, rightToolbar: toolbar.root }),
         });
         super(props, pageView.root);
-        this.model = model;
         this.body = this.child(body);
         this.toolbar = this.child(toolbar);
         this.pageView = this.child(pageView);
@@ -135,8 +112,8 @@ export class MarkdownEditorView extends VanillaView<{ model: MarkdownEditor }> {
         this.pageView.mount();
     }
 
-    protected onUpdate(props: { model: MarkdownEditor }): void {
-        const model = props.model;
+    /** The page view refuses another model: all parts have the first one for good. */
+    protected onUpdate({ model }: { model: MarkdownEditor }): void {
         this.pageView.update({ model, createParts: () => ({ body: this.body.root, rightToolbar: this.toolbar.root }) });
     }
 }

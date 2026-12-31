@@ -64,7 +64,7 @@ export class MermaidEditorFacade extends ElementEditorFacade<MermaidEditor> impl
     }
 
     get svgUrl(): string {
-        return this.editor.state.get().svgUrl;
+        return this.editor.svgUrl;
     }
 
     get loading(): boolean {

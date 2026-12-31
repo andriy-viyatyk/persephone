@@ -4,8 +4,6 @@ import { showAppPopupMenu } from "./showPopupMenu";
 
 /** For `onGridContextMenu` of a grid: its items in the menu of the application, which adds "Inspect". */
 export function showGridContextMenu<R>(event: GridContextMenuEvent<R>, items: readonly GridMenuItem[]): void {
-    if (!items.length) return;
-    // Otherwise `GlobalEventService` replaces this menu with the one for the rest of the page.
-    event.event.stopPropagation();
+    // Also without items: the grid prevents the event in any case, so `GlobalEventService` shows no menu for it.
     void showAppPopupMenu(event.x, event.y, items as MenuItem[]);
 }

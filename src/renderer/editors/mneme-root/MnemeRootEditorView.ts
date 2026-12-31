@@ -351,7 +351,7 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
         if (!model || !queryInput || !modeSelect || !filtersButton || !searchButton || !statusHost || !resultsHost) return;
         this.pageToolbar?.update(this.pageToolbarProps());
         const busy = state.resolving || state.searching;
-        queryInput.update(this.queryProps(state, busy)); modeSelect.update(this.modeProps(state, busy));
+        queryInput.update(this.queryProps(state)); modeSelect.update(this.modeProps(state, busy));
         filtersButton.update(this.filterButtonProps(state)); searchButton.update(this.searchButtonProps(state, busy));
         if (this.filtersOpen) this.filtersView?.update({ model, state, onClear: model.clearFilters });
 
@@ -399,14 +399,18 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
     };
 
     private readonly queryKeyDown = (event: KeyboardEvent): void => {
-        if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void this.model.runSearch(); }
+        if (event.key !== "Enter" || event.shiftKey) return;
+        event.preventDefault();
+        if (!this.model.state.get().searching) void this.model.runSearch();
     };
 
-    private queryProps(state = projectState(this.model.state.get()), disabled = state.resolving || state.searching): TextareaProps {
+    /** While it searches, the field can only be read: disabled, it would lose the focus, and the user goes on typing after it. */
+    private queryProps(state = projectState(this.model.state.get())): TextareaProps {
         return {
             singleLine: true, size: "small", maxRows: 7,
             value: state.searchQuery, onChange: (value) => this.model.setQuery(value),
-            placeholder: state.rootName ? t("mneme.queryPlaceholder", { root: state.rootName }) : t("mneme.queryPlaceholderEmpty"), disabled,
+            placeholder: state.rootName ? t("mneme.queryPlaceholder", { root: state.rootName }) : t("mneme.queryPlaceholderEmpty"),
+            disabled: state.resolving, readOnly: state.searching,
         };
     }
 

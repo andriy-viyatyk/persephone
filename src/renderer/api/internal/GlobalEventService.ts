@@ -73,6 +73,9 @@ async function collectFolderFiles(
 /**
  * Global event service for document/window listeners.
  * Handles: contextmenu, drag-drop, unhandled promise rejections.
+ *
+ * What it does with a menu, a wheel or a paste is a last resort. A component that has handled the event itself says so with
+ * `preventDefault()`, as those of persephone-ui-kit do, and doesn't have to stop it.
  */
 export class GlobalEventService {
     async init(): Promise<void> {
@@ -96,6 +99,7 @@ export class GlobalEventService {
     }
 
     private handleContextMenu = async (e: PointerEvent) => {
+        if (e.defaultPrevented) return;
         e.preventDefault();
         if (e.contextMenuPromise) {
             await e.contextMenuPromise;
@@ -190,11 +194,10 @@ export class GlobalEventService {
     };
 
     private handleWheel = (e: WheelEvent) => {
-        if (e.ctrlKey) {
-            e.preventDefault();
-            const delta = e.deltaY < 0 ? 0.5 : -0.5;
-            api.zoom(delta);
-        }
+        if (!e.ctrlKey || e.defaultPrevented) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.5 : -0.5;
+        api.zoom(delta);
     };
 
     /**

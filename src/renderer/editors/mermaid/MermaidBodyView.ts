@@ -1,185 +1,65 @@
 import { t } from "../../../shared/i18n/t";
 import type { MermaidEditor, MermaidEditorState } from "./MermaidEditor";
-import { createPanelElement, type PanelStyleProps } from "../../controls/panel-style";
+import { createPanelElement } from "../../controls/panel-style";
 import { createTextElement } from "../../controls/text-style";
 import { SpinnerView } from "../../controls/SpinnerView";
 import { ImageViewport } from "../../controls/kit-advanced";
 import { nameElement } from "../../view/name-element";
 import { guard } from "../../core/utils/guard";
-import { SubtreeSwap } from "../../view/subtree-swap";
 import { VanillaView } from "../../view/vanilla-view";
 
 export interface MermaidBodyViewProps {
     model: MermaidEditor;
-
 }
 
-interface MermaidProjection {
-    svgUrl: string;
-    error: string;
-    loading: boolean;
-}
+type MermaidProjection = Pick<MermaidEditorState, "svgUrl" | "error" | "loading">;
 
-type ContentKey = "loading" | "viewport";
-
-function selectMermaidProjection(state: MermaidEditorState): MermaidProjection {
-    return {
-        svgUrl: state.svgUrl,
-        error: state.error,
-        loading: state.loading,
-    };
-}
-
-function rootPanelProps(): PanelStyleProps {
-    return {
-        name: "mermaid-root",
-        direction: "column",
-        flex: true,
-        overflow: "hidden",
-        position: "relative",
-        height: 0,
-    };
-}
-
-class MermaidLoadingView extends VanillaView<Record<string, never>> {
-    private readonly spinner: SpinnerView;
-
-    public constructor() {
-        const spinner = new SpinnerView({});
-        super(
-            {},
-            createPanelElement(
-                { flex: true, align: "center", justify: "center", background: "default" },
-                [spinner.root],
-            ),
-        );
-        this.spinner = this.child(spinner);
-    }
-
-    protected onMount(): void {
-        this.spinner.mount();
-    }
-}
+const selectMermaidProjection = ({ svgUrl, error, loading }: MermaidEditorState): MermaidProjection => ({ svgUrl, error, loading });
 
 export class MermaidBodyView extends VanillaView<MermaidBodyViewProps> {
-    private model: MermaidEditor;
-    private modelSubscription: (() => void) | undefined;
-    private queueSubscription: (() => void) | undefined;
-    private readonly errorPanel: HTMLDivElement;
-    private readonly errorText: HTMLSpanElement;
-    private readonly overlayPanel: HTMLDivElement;
-    private readonly overlaySpinner: SpinnerView;
-    private readonly contentSwap: SubtreeSwap<ContentKey>;
-    private activeContentKey: ContentKey | null = null;
-    private activeViewport: ImageViewport | undefined;
+    private readonly model: MermaidEditor;
+    /** One for the life of the page, also while there is an error, so that zoom and place stay while the text is written. */
+    private readonly viewport: ImageViewport;
+    private readonly errorText = createTextElement("", { color: "warning", preWrap: true });
+    private readonly errorPanel = createPanelElement({ flex: true, align: "center", justify: "center", padding: "xxxl" }, [this.errorText]);
+    private readonly spinner = this.child(new SpinnerView({}));
+    private readonly loadingPanel = createPanelElement(
+        { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 1, align: "center", justify: "center" },
+        [this.spinner.root],
+    );
 
     public constructor(props: MermaidBodyViewProps) {
-        super(props, createPanelElement(rootPanelProps()));
+        super(props, createPanelElement({ name: "mermaid-root", direction: "column", flex: true, overflow: "hidden", position: "relative", height: 0 }));
         this.model = props.model;
-
-        this.errorText = createTextElement("", { color: "warning", preWrap: true });
-        this.errorPanel = createPanelElement(
-            { flex: true, align: "center", justify: "center", padding: "xxxl" },
-            [this.errorText],
-        );
-
-        this.overlaySpinner = this.child(new SpinnerView({}));
-        this.overlayPanel = createPanelElement(
-            {
-                position: "absolute",
-                top: 0,
-                right: 0,
-                bottom: 0,
-                left: 0,
-                zIndex: 1,
-                align: "center",
-                justify: "center",
-            },
-            [this.overlaySpinner.root],
-        );
-
-        this.contentSwap = new SubtreeSwap<ContentKey>(this.root);
-        this.root.append(this.errorPanel, this.overlayPanel);
-    }
-
-    protected onMount(): void {
-        this.overlaySpinner.mount();
-        this.applyProjection(selectMermaidProjection(this.model.state.get()));
-        this.subscribeToModel();
-        this.own(() => this.contentSwap.dispose());
-    }
-
-    protected onUpdate(props: MermaidBodyViewProps): void {
-        const modelChanged = this.model !== props.model;
-
-        if (modelChanged) {
-            this.unsubscribeFromModel();
-            this.model = props.model;
-            this.subscribeToModel();
-        }
-        this.applyProjection(selectMermaidProjection(this.model.state.get()));
-    }
-
-    private subscribeToModel(): void {
-        this.modelSubscription = this.ownSubscription(this.model.state.subscribe(
-            (projection) => this.applyProjection(projection),
-            selectMermaidProjection,
-        ));
-        this.queueSubscription = this.ownSubscription(this.model.queue.subscribe(() => {
-            // PV8: deliberate no-op; drain the focus queue to keep its lifecycle clean.
-        }));
-    }
-
-    private unsubscribeFromModel(): void {
-        this.modelSubscription?.();
-        this.modelSubscription = undefined;
-        this.queueSubscription?.();
-        this.queueSubscription = undefined;
-    }
-
-    private applyProjection(projection: MermaidProjection): void {
-        this.errorText.textContent = projection.error;
-        this.errorPanel.hidden = !projection.error;
-        this.overlayPanel.hidden = !(projection.loading && !!projection.svgUrl);
-
-        const contentKey: ContentKey | null = projection.loading && !projection.svgUrl
-            ? "loading"
-            : projection.svgUrl
-                ? "viewport"
-                : null;
-
-        if (
-            contentKey === "viewport"
-            && this.activeContentKey === "viewport"
-            && this.activeViewport
-        ) {
-            this.activeViewport.update({ src: projection.svgUrl });
-        } else {
-            if (contentKey !== "viewport") this.activeViewport = undefined;
-            void guard("Failed to update Mermaid content", () => {
-                this.contentSwap.set(contentKey, (key) => this.createContentBranch(key, projection.svgUrl));
-                this.activeContentKey = contentKey;
-            });
-            return;
-        }
-        this.activeContentKey = contentKey;
-    }
-
-    private createContentBranch(key: ContentKey, svgUrl: string): MermaidLoadingView | ImageViewport {
-        if (key === "loading") {
-            const loadingView = new MermaidLoadingView();
-            loadingView.mount();
-            return loadingView;
-        }
-
-        const viewport = nameElement(new ImageViewport({
-            src: svgUrl,
+        this.viewport = nameElement(this.child(new ImageViewport({
             alt: t("editors.mermaidDiagram"),
             keepView: true,
             onCopy: () => { void guard("Failed to copy image", () => this.model.imageActions.copy()); },
-        }), "image-view");
-        this.activeViewport = viewport;
-        viewport.mount();
-        return viewport;
+        })), "image-view");
+        // The last diagram can be used while the next one is made.
+        this.loadingPanel.style.pointerEvents = "none";
+        this.root.append(this.viewport.root, this.errorPanel, this.loadingPanel);
     }
+
+    protected onMount(): void {
+        this.viewport.mount();
+        this.spinner.mount();
+        this.applyProjection(selectMermaidProjection(this.model.state.get()));
+        this.ownSubscription(this.model.state.subscribe(this.applyProjection, selectMermaidProjection));
+        // Nothing to focus: this drains the queue.
+        this.ownSubscription(this.model.queue.subscribe(() => undefined));
+    }
+
+    protected onUpdate({ model }: MermaidBodyViewProps): void {
+        if (model !== this.model) throw new Error("Mermaid view received a different model instance.");
+    }
+
+    private readonly applyProjection = ({ svgUrl, error, loading }: MermaidProjection): void => {
+        this.errorText.textContent = error;
+        this.errorPanel.hidden = !error;
+        this.loadingPanel.hidden = !loading;
+        this.viewport.root.hidden = !svgUrl;
+        // Without a picture the hidden viewport keeps the last one: with an empty address it would begin anew.
+        if (svgUrl) this.viewport.update({ src: svgUrl });
+    };
 }

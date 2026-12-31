@@ -130,12 +130,14 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
         };
     }
 
+    /** While a diagram is drawn anew, `svgUrl` still has the last one. */
     private get modelStateUrl(): string | undefined {
-        return this.modelState.url ?? this.modelState.svgUrl;
+        const { url, svgUrl, loading } = this.modelState;
+        return url ?? (loading ? undefined : svgUrl);
     }
 
-    private get modelState(): { url?: string; capturing?: boolean; svgUrl?: string } {
-        return this.model.state?.get() as { url?: string; capturing?: boolean; svgUrl?: string } ?? {};
+    private get modelState(): { url?: string; capturing?: boolean; svgUrl?: string; loading?: boolean } {
+        return this.model.state?.get() as { url?: string; capturing?: boolean; svgUrl?: string; loading?: boolean } ?? {};
     }
 
     private readonly openDrawingEditor = (): void => {
