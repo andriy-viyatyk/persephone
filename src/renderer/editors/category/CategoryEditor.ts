@@ -5,7 +5,8 @@ import type {
     ITreeProviderItem,
 } from "../../api/types/io.tree";
 import { PageToolbarView, type PageToolbarViewProps } from "../base/PageToolbarView";
-import { BreadcrumbView } from "../../uikit/Breadcrumb/BreadcrumbView";
+import { Breadcrumb } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -33,7 +34,7 @@ import "../../uikit/Text/Text.css";
 export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel }> {
     private model: CategoryEditorModel;
     private pageToolbar!: PageToolbarView;
-    private breadcrumb: BreadcrumbView | undefined;
+    private breadcrumb: Breadcrumb | undefined;
     private categoryView: CategoryView | undefined;
     private messagePanel: HTMLDivElement | undefined;
     private searchHost: HTMLDivElement | undefined;
@@ -143,16 +144,14 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
 
     private ensureBreadcrumb(provider: ITreeProvider): void {
         const props = {
-            name: "category-breadcrumb",
             rootLabel: provider.displayName,
             value: this.breadcrumbValue(provider),
             onChange: (value: string) => { void this.model.openCategory(value); },
-            separators: "/",
-            size: "sm" as const,
-            clipStart: true,
+            separator: "/",
+            size: "small" as const,
         };
         if (!this.breadcrumb) {
-            this.breadcrumb = this.child(new BreadcrumbView(props));
+            this.breadcrumb = nameElement(this.child(new Breadcrumb(props)), "breadcrumb", "category-breadcrumb");
             this.breadcrumb.mount();
         } else {
             this.breadcrumb.update(props);

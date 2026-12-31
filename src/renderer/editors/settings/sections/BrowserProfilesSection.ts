@@ -52,7 +52,6 @@ function profileColorMenuId(name: string): string {
     return `profile-color-${name.toLowerCase().replace(/\s+/g, "-")}`;
 }
 import { createSectionRoot, helpIcon, panel, settingsFieldLabel, settingsLabel, text } from "./settings-native";
-import "../../../uikit/Select/Select.css";
 
 function groupPermissionDecisions(entries: BrowserPermissionDecisionEntry[]): Array<[string, BrowserPermissionDecisionEntry[]]> {
     const grouped = new Map<string, BrowserPermissionDecisionEntry[]>();
@@ -416,7 +415,7 @@ export class BrowserProfilesSectionView extends VanillaView<Record<string, never
             store: appSettingsStore as SettingsStore<string>,
             id: "browser-translate-target",
             name: "browser-translate-target",
-            size: "sm",
+            size: "small",
             items: this.translationTargets,
             fallbackToFirst: true,
         }));
@@ -606,7 +605,7 @@ export class BrowserProfilesSectionView extends VanillaView<Record<string, never
             store: appSettingsStore as SettingsStore<string>,
             id: "browser-translate-target",
             name: "browser-translate-target",
-            size: "sm",
+            size: "small",
             items: this.translationTargets,
             fallbackToFirst: true,
         };

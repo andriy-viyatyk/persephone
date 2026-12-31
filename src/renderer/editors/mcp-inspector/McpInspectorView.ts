@@ -5,9 +5,7 @@ import { ButtonView } from "../../uikit/Button/ButtonView";
 import { DividerView } from "../../uikit/Divider/DividerView";
 import { DotView, type DotTone } from "../../uikit/Dot/DotView";
 import { InputView } from "../../uikit/Input/InputView";
-import { SelectView } from "../../uikit/Select/SelectView";
-import type { IListBoxItem } from "../../uikit/ListBox/types";
-import { SegmentedControl, type Segment } from "@persephone-ui/core";
+import { SegmentedControl, Select, type ListItem, type Segment, type SelectProps } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -24,7 +22,7 @@ import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "./mcp-inspector.css";
 
-function transportItems(): IListBoxItem[] {
+function transportItems(): ListItem[] {
     return [
         { value: "http", label: untranslated("HTTP") },
         { value: "stdio", label: t("tools.mcpStdio") },
@@ -54,7 +52,7 @@ export class McpInspectorEditorView extends VanillaView<{ model: McpInspectorEdi
     private storeConnections: SavedMcpConnection[] = [];
     private toolbar: EditorToolbarView | undefined;
     private connectionBar: HTMLDivElement | undefined;
-    private transport: SelectView<IListBoxItem> | undefined;
+    private transport: Select | undefined;
     private connectButton: ButtonView | undefined;
     private savedSwap: SubtreeSwap<string> | undefined;
     private savedSelector: SavedConnectionSelectorView | undefined;
@@ -84,11 +82,11 @@ export class McpInspectorEditorView extends VanillaView<{ model: McpInspectorEdi
         this.connectionBar.append(savedHost);
         this.savedSwap = new SubtreeSwap(savedHost);
         this.own(() => this.savedSwap?.dispose());
-        const transports = transportItems();
-        this.transport = this.child(new SelectView<IListBoxItem>({
-            name: "mcp-transport", items: transports, value: transports[0], onChange: this.selectTransport,
-            disabled: true, size: "sm", minWidth: 70, maxWidth: 120,
-        }));
+        this.transport = nameElement(this.child(new Select({
+            items: transportItems(), value: "http", onChange: this.selectTransport, disabled: true, size: "small",
+        })), "select", "mcp-transport");
+        this.transport.root.style.width = "90px";
+        this.transport.root.style.flex = "none";
         this.connectionBar.append(this.transport.root);
         this.transport.mount();
         const inputsHost = document.createElement("span");
@@ -142,13 +140,7 @@ export class McpInspectorEditorView extends VanillaView<{ model: McpInspectorEdi
         const connected = state.connectionStatus === "connected";
         const connecting = state.connectionStatus === "connecting";
         this.syncSavedConnections(state);
-        const transports = transportItems();
-        this.transport?.update({
-            name: "mcp-transport", items: transports,
-            value: transports.find((item) => item.value === state.transportType) || null,
-            onChange: this.selectTransport, disabled: connected || connecting,
-            size: "sm", minWidth: 70, maxWidth: 120,
-        });
+        this.transport?.update({ value: state.transportType, disabled: connected || connecting });
         const inputKey = state.transportType;
         let createdInput: TransportInputsView | undefined;
         this.inputsSwap?.set(inputKey, () => {
@@ -257,8 +249,8 @@ export class McpInspectorEditorView extends VanillaView<{ model: McpInspectorEdi
         if (status === "connected" || status === "connecting") void this.model.disconnect();
         else void this.model.connect();
     };
-    private readonly selectTransport = (item: IListBoxItem): void => {
-        this.model.setTransportType(item.value as string);
+    private readonly selectTransport = (value: ListItem["value"] | null): void => {
+        this.model.setTransportType(String(value));
     };
     private readonly selectSaved = (id: string): void => {
         const connection = this.storeConnections.find((item) => item.id === id);
@@ -273,7 +265,7 @@ class EmptySavedSelectorView extends VanillaView<Record<string, never>> {
 }
 
 class SavedConnectionSelectorView extends VanillaView<{ connections: SavedMcpConnection[]; onSelect: (id: string) => void }> {
-    private select: SelectView<IListBoxItem> | undefined;
+    private select: Select | undefined;
 
     constructor(props: { connections: SavedMcpConnection[]; onSelect: (id: string) => void }) {
         super(props, document.createElement("span"));
@@ -282,11 +274,9 @@ class SavedConnectionSelectorView extends VanillaView<{ connections: SavedMcpCon
     protected onMount(): void {
         this.root.dataset.type = "mcp-saved-connections";
         this.root.style.display = "contents";
-        this.select = this.child(new SelectView<IListBoxItem>({
-            name: "mcp-saved-connections", items: this.items(this.props.connections), value: null,
-            onChange: (item) => this.props.onSelect(String(item.value)),
-            placeholder: t("tools.mcpSavedPlaceholder"), size: "sm", maxWidth: 160,
-        }));
+        this.select = nameElement(this.child(new Select(this.selectProps(this.props))), "select", "mcp-saved-connections");
+        this.select.root.style.width = "160px";
+        this.select.root.style.flex = "0 1 auto";
         const divider = this.child(new DividerView({ orientation: "vertical" }));
         this.root.append(this.select.root, divider.root);
         this.select.mount();
@@ -294,14 +284,24 @@ class SavedConnectionSelectorView extends VanillaView<{ connections: SavedMcpCon
     }
 
     protected onUpdate(props: { connections: SavedMcpConnection[]; onSelect: (id: string) => void }): void {
-        this.select?.update({
-            name: "mcp-saved-connections", items: this.items(props.connections), value: null,
-            onChange: (item) => props.onSelect(String(item.value)),
-            placeholder: t("tools.mcpSavedPlaceholder"), size: "sm", maxWidth: 160,
-        });
+        this.select?.update(this.selectProps(props));
     }
 
-    private items(connections: SavedMcpConnection[]): IListBoxItem[] {
+    /** A choice fills the fields; the select itself goes back to its placeholder. */
+    private selectProps({ connections, onSelect }: { connections: SavedMcpConnection[]; onSelect: (id: string) => void }): SelectProps<ListItem> {
+        return {
+            items: this.items(connections),
+            value: null,
+            onChange: (value) => {
+                this.select?.update({ value: null });
+                onSelect(String(value));
+            },
+            placeholder: t("tools.mcpSavedPlaceholder"),
+            size: "small",
+        };
+    }
+
+    private items(connections: SavedMcpConnection[]): ListItem[] {
         return connections.map((connection) => ({
             value: connection.id,
             label: connection.transport === "http" ? connection.url : `${connection.command} ${connection.args}`,

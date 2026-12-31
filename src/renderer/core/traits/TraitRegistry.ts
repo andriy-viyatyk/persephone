@@ -8,11 +8,9 @@ import { TraitSet } from "./traits";
 export enum TraitTypeId {
     ILink = "ILink",
     BrowserTab = "BrowserTab",
-    PinnedLink = "PinnedLink",
     // Added in :
     PageTab = "PageTab",
     GridColumn = "GridColumn",
-    MenuFolder = "MenuFolder",
     PinnedEditor = "PinnedEditor",
     // OS files dropped from the desktop (synthesized in the capture-phase drop handler).
     OsFile = "OsFile",

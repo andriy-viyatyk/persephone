@@ -1,7 +1,6 @@
 import { t } from "../../../../shared/i18n/t";
-import { SelectView } from "../../../uikit/Select/SelectView";
-import type { SelectViewProps } from "../../../uikit/Select/SelectView";
-import type { IListBoxItem } from "../../../uikit/ListBox/types";
+import { Select, type ListItem, type SelectProps } from "@persephone-ui/core";
+import { nameElement } from "../../../uikit/shared/name-element";
 import { languageDisplayName } from "../../../api/translation/TranslationWorkflow";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import type { BrowserTranslationTabState } from "./BrowserTranslationController";
@@ -16,13 +15,13 @@ interface BrowserTranslationPopoverProps {
 export class BrowserTranslationPopoverContentView extends VanillaView<BrowserTranslationPopoverProps> {
     private readonly label = document.createElement("div");
     private readonly error = document.createElement("div");
-    private readonly select: SelectView<IListBoxItem>;
+    private readonly select: Select;
 
     public constructor(props: BrowserTranslationPopoverProps, host: HTMLElement) {
         super(props, host);
         this.label.dataset.translationLabel = "";
         this.error.dataset.translationError = "";
-        this.select = this.child(new SelectView(this.selectProps()));
+        this.select = nameElement(this.child(new Select(this.selectProps())), "select", "translation-source-language");
         this.root.append(this.label, this.select.root, this.error);
         this.root.dataset.translationPopoverContent = "";
     }
@@ -30,17 +29,15 @@ export class BrowserTranslationPopoverContentView extends VanillaView<BrowserTra
     protected onMount(): void { this.select.mount(); this.sync(); }
     protected onUpdate(props: BrowserTranslationPopoverProps): void { this.props = props; this.sync(); }
 
-    private selectProps(): SelectViewProps<IListBoxItem> {
+    private selectProps(): SelectProps<ListItem> {
         const options = this.props.state.candidates.map((code) => ({ value: code, label: `${languageDisplayName(code)} (${code})` }));
-        const selected = options.find((option) => option.value === this.props.state.from) ?? null;
         return {
-            name: "translation-source-language",
-            size: "sm",
+            size: "small",
             items: options,
-            value: selected,
+            value: this.props.state.from || null,
             placeholder: t("translation.chooseSource"),
-            emptyMessage: t("translation.chooseSource"),
-            onChange: (item) => { void this.props.onChange(this.props.tabId, String(item.value)); },
+            label: t("translation.chooseSource"),
+            onChange: (value) => { void this.props.onChange(this.props.tabId, String(value)); },
         };
     }
 

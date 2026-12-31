@@ -1,8 +1,8 @@
 import { libraryService, type ScriptPanelEntry } from "../api/library-service";
 import type { ScriptPanelState } from "../editors/base/script-panel/ScriptPanel";
-import type { IListBoxItem } from "../uikit/ListBox/types";
+import type { ListItem } from "@persephone-ui/core";
 
-export interface ScriptDropdownEntry extends IListBoxItem {
+export interface ScriptDropdownEntry extends ListItem {
     value: string;
     label: string;
     entry: ScriptPanelEntry | null;

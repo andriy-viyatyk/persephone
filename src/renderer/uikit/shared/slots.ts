@@ -53,6 +53,13 @@ export function isIconName(value: string): value is IconName {
     return getIcon(value) !== undefined;
 }
 
+/** For a component of the kit, whose icons are elements or names of its own: an icon of Persephone, by its name or as it is. */
+export function iconElementOf(icon: unknown): Element | undefined {
+    if (icon instanceof Element) return icon;
+    if (typeof icon !== "string") return undefined;
+    return isIconName(icon) ? createIconElement(icon) : createIconPlaceholderElement();
+}
+
 export function createIconElement(name: IconName, props?: SvgIconProps): SVGElement {
     const Icon = getIcon(name);
     if (!Icon) {

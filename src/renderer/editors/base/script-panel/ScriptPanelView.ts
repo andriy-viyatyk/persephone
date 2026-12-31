@@ -3,7 +3,8 @@ import { libraryService } from "../../../api/library-service";
 import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../../uikit/Panel/panel-style";
 import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import type { IconButtonProps } from "../../../uikit/IconButton/IconButtonView";
-import { SelectView, type SelectViewProps } from "../../../uikit/Select/SelectView";
+import { Select, type SelectProps } from "@persephone-ui/core";
+import { nameElement } from "../../../uikit/shared/name-element";
 import { SpacerView } from "../../../uikit/Spacer/SpacerView";
 import { SplitterView } from "../../../uikit/Splitter/SplitterView";
 import type { SplitterProps } from "../../../uikit/Splitter/SplitterView";
@@ -42,7 +43,7 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
 
     private runButton: IconButtonView | undefined;
     private runAllButton: IconButtonView | undefined;
-    private select: SelectView<ScriptDropdownEntry> | undefined;
+    private select: Select<ScriptDropdownEntry> | undefined;
     private saveButton: IconButtonView | undefined;
     private openTabButton: IconButtonView | undefined;
     private spacer: SpacerView | undefined;
@@ -216,7 +217,8 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
         if (state.hasSelection) {
             this.runAllButton = this.registerBranchView(new IconButtonView(this.runAllButtonProps()));
         }
-        this.select = this.registerBranchView(new SelectView<ScriptDropdownEntry>(this.selectProps()));
+        this.select = nameElement(this.registerBranchView(new Select<ScriptDropdownEntry>(this.selectProps())), "select", "script-select");
+        this.select.root.style.width = "200px";
         this.saveButton = this.registerBranchView(new IconButtonView(this.saveButtonProps(state)));
         this.openTabButton = this.registerBranchView(new IconButtonView(this.openTabButtonProps()));
         this.spacer = this.registerBranchView(new SpacerView({}));
@@ -320,16 +322,13 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
         };
     }
 
-    private selectProps(): SelectViewProps<ScriptDropdownEntry> {
+    private selectProps(): SelectProps<ScriptDropdownEntry> {
         const availableScripts = getAvailableScripts(this.model.state.get().language || "");
         return {
-            name: "script-select",
             items: [UNSAVED_ENTRY, ...availableScripts],
-            value: getSelectedDropdownEntry(this.scriptModel.state.get(), availableScripts) ?? UNSAVED_ENTRY,
-            onChange: (item) => { void this.scriptModel.selectScript(item.entry?.path ?? null); },
-            size: "sm",
-            minWidth: 120,
-            maxWidth: 200,
+            value: getSelectedDropdownEntry(this.scriptModel.state.get(), availableScripts)?.value ?? UNSAVED_ENTRY.value,
+            onChange: (_value, item) => { void this.scriptModel.selectScript(item?.entry?.path ?? null); },
+            size: "small",
         };
     }
 

@@ -12,7 +12,7 @@ import {
 import { recent } from "../../api/recent";
 import { app } from "../../api/app";
 import { settings } from "../../api/settings/settings";
-import { ContextMenuEvent } from "../../api/events/events";
+import type { MenuItem } from "../../core/events/context-menu";
 import { FileTreeProvider } from "../../content/tree-providers/FileTreeProvider";
 import type { TreeProviderViewSavedState } from "../../components/tree-provider/TreeProviderViewModel";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
@@ -20,26 +20,25 @@ import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { SplitterView } from "../../uikit/Splitter/SplitterView";
-import { ListBoxView } from "../../uikit/ListBox/ListBoxView";
-import type { ListBoxProps } from "../../uikit/ListBox/types";
-import { createIconElement } from "../../uikit/shared/slots";
+import { addListMenu, indexAfterDrop } from "../../uikit/shared/list-rows";
+import { nameElement } from "../../uikit/shared/name-element";
+import { createIconElement, iconElementOf } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { addLayer, focusToGiveBack, removeLayer, restoreFocus, type Layer } from "@persephone-ui/core";
-import {
-    createFolderItemRecord,
-    type FolderItemRecord,
-} from "./folder-item-record";
+import { addLayer, focusToGiveBack, List, removeLayer, restoreFocus, type Drop, type Layer, type ListItem } from "@persephone-ui/core";
 import { createFolderRightView, getFolderUiEntry, type MenuBarFolderUiContext, type MenuBarRightViewHandle } from "./menu-bar-folder-ui";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Spacer/Spacer.css";
 import "./MenuBar.css";
-import "./FolderItem.css";
 
 export interface MenuBarProps {
     open?: boolean;
     onClose?: () => void;
     /** The button that toggles the bar. */
     anchor?: () => Element | undefined;
+}
+
+interface FolderRow extends ListItem {
+    folder: MenuFolder;
 }
 
 const canOpenInTab = (folder: MenuFolder): boolean =>
@@ -107,7 +106,7 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         onClick: () => { void menuFolders.addWithDialog(); },
         children: t("shell.addFolder"),
     });
-    private readonly folderList: ListBoxView<FolderItemRecord>;
+    private readonly folderList: List<FolderRow>;
     private readonly splitter = new SplitterView({
         name: "menubar-splitter",
         orientation: "vertical",
@@ -118,7 +117,6 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         background: "dark",
         hoverBackground: "default",
     });
-    private readonly folderDragStates = new Map<string, { dragEnterCount: number }>();
     private rightView: VanillaView<unknown> | undefined;
     private rightViewKey = "";
     private rightViewHandle: MenuBarRightViewHandle = {};
@@ -132,7 +130,15 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
 
     public constructor(props: MenuBarProps) {
         super(props);
-        this.folderList = new ListBoxView<FolderItemRecord>(this.folderListProps([]));
+        this.folderList = nameElement(new List<FolderRow>({
+            compact: true,
+            onChange: (_id, { folder }) => this.setLeftItem(folder),
+            onOpen: ({ folder }) => this.openFolderOnDoubleClick(folder),
+            draggable: ({ folder }) => !isBuiltinFolder(folder),
+            canDrop: ({ source, target, place }) =>
+                source === this.folderList && target !== undefined && !isBuiltinFolder(target.folder) && place !== "inside",
+            onDrop: (drop) => this.moveFolder(drop),
+        }), "list", "menubar-folders");
     }
 
     protected onMount(): void {
@@ -163,6 +169,7 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         this.child(this.folderList).mount();
         this.child(this.splitter).mount();
 
+        this.own(addListMenu(this.folderList, (row) => (row ? this.folderMenu(row.folder) : this.backgroundMenu()), "sidebar-background"));
         this.listen(this.root, "click", () => app.window.menuBar.close());
         this.listen(this.content, "click", (event) => event.stopPropagation());
         this.listen(this.content, "keydown", (event) => this.onContentKeyDown(event));
@@ -226,58 +233,55 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
     }
 
     private refreshFolders(): void {
-        const folders = getMenuBarSourceFolders();
-        const presentIds = new Set(folders.map((folder) => folder.id));
-        for (const id of this.folderDragStates.keys()) {
-            if (!presentIds.has(id)) this.folderDragStates.delete(id);
-        }
-        const records = folders.map((folder) => this.folderRecord(folder));
-        this.folderList.update(this.folderListProps(records));
+        this.folderList.update({
+            items: getMenuBarSourceFolders().map((folder) => this.folderRow(folder)),
+            value: this.selectedFolderId,
+        });
     }
 
     private get selectedFolderId(): string { return app.window.menuBar.selected.id; }
 
-    private folderListProps(items: FolderItemRecord[]): ListBoxProps<FolderItemRecord> {
+    private folderRow(folder: MenuFolder): FolderRow {
+        const { icon, label, tooltip } = getFolderUiEntry(folder).row(folder);
         return {
-            name: "menubar-folders",
-            items,
-            selectionStyle: "focus",
-            variant: "browse",
-            rowHeight: 22,
-            isSelected: (folder) => folder.folder.id === this.selectedFolderId,
-            onChange: (record) => this.setLeftItem(record.folder),
-            onItemDoubleClick: (record) => this.openFolderOnDoubleClick(record.folder),
-            getTooltip: (record) => record.tooltip,
-            getContextMenu: (record) => {
-                const folder = record.folder;
-                this.setLeftItem(folder);
-                return this.getMenuFolderContextMenu(folder);
-            },
-            onContextMenu: (event) => this.onLeftPanelContextMenu(event),
+            value: folder.id ?? "",
+            label,
+            icon: iconElementOf(icon),
+            tooltip,
+            trailing: folder.id === this.selectedFolderId ? this.selectedArrow(folder) : undefined,
+            folder,
         };
     }
 
-    private folderRecord(folder: MenuFolder): FolderItemRecord {
-        const id = folder.id ?? "";
-        let dragState = this.folderDragStates.get(id);
-        if (!dragState) {
-            dragState = { dragEnterCount: 0 };
-            this.folderDragStates.set(id, dragState);
-        }
-        const row = getFolderUiEntry(folder).row(folder);
-        const props = {
-            folder,
-            selected: folder.id === this.selectedFolderId,
-            icon: row.icon,
-            label: row.label,
-            tooltip: row.tooltip,
-            onSelectedIconClick: canOpenInTab(folder)
-                ? (value: MenuFolder) => this.openFolderInTab(value)
-                : undefined,
-            canDrag: !isBuiltinFolder(folder),
-            canDrop: !isBuiltinFolder(folder),
-        };
-        return createFolderItemRecord(props, dragState);
+    /** Points to what the bar shows beside the list. For a folder it is a button that opens it in a tab. */
+    private selectedArrow(folder: MenuFolder): Element {
+        const arrow = createIconElement("arrow-right");
+        if (!canOpenInTab(folder)) return arrow;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "pk-icon-button";
+        button.dataset.name = "menubar-folder-open-in-tab";
+        button.title = t("shell.openFolderInNewTab");
+        button.setAttribute("aria-label", button.title);
+        button.append(arrow);
+        button.addEventListener("click", () => this.openFolderInTab(folder));
+        return button;
+    }
+
+    private folderMenu(folder: MenuFolder): MenuItem[] {
+        this.setLeftItem(folder);
+        return this.getMenuFolderContextMenu(folder);
+    }
+
+    private moveFolder({ item, target, place }: Drop<FolderRow>): void {
+        const { folders } = menuFolders.state.get();
+        const indexOf = (row: FolderRow | undefined): number => folders.findIndex((folder) => folder.id === row?.value);
+        const from = indexOf(item);
+        const at = indexOf(target);
+        if (from < 0 || at < 0) return;
+        const movedId = folders[from].id;
+        const replacedId = folders[indexAfterDrop(from, at, place)].id;
+        if (movedId && replacedId && movedId !== replacedId) menuFolders.move(movedId, replacedId);
     }
 
     private setLeftItem(folder: MenuFolder): void {
@@ -319,14 +323,12 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         this.props.onClose?.();
     }
 
-    private onLeftPanelContextMenu(event: MouseEvent): void {
-        if (event.contextMenuEvent) return;
-        const contextEvent = ContextMenuEvent.fromNativeEvent(event, "sidebar-background");
-        contextEvent.items.push({
+    private backgroundMenu(): MenuItem[] {
+        return [{
             label: t("shell.addFolder"),
             icon: createIconElement("folder-plus"),
             onClick: () => { void menuFolders.addWithDialog(); },
-        });
+        }];
     }
 
     private setContentWidth(width: number): void {

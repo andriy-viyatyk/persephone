@@ -1,14 +1,13 @@
 import { TDialogModel } from "../../../../core/state/model";
 import { DialogFrameView, type DialogFrameButton } from "../../../../uikit/Dialog/DialogFrameView";
 import { ProgressBarView } from "../../../../uikit/ProgressBar/ProgressBarView";
-import { SelectView } from "../../../../uikit/Select/SelectView";
-import type { IListBoxItem } from "../../../../uikit/ListBox/types";
+import { Select, type ListItem } from "@persephone-ui/core";
+import { nameElement } from "../../../../uikit/shared/name-element";
 import { VanillaView } from "../../../../uikit/shared/vanilla-view";
 import { createPanelElement } from "../../../../uikit/Panel/panel-style";
 import { createTextElement } from "../../../../uikit/Text/text-style";
 import { t } from "../../../../../shared/i18n/t";
 import type { DialogViewProps } from "../../../../api/dialogs/dialog-view-registry";
-import "../../../../uikit/Select/Select.css";
 import "./TranslateTextDialogView.css";
 
 export interface TranslationChoice { code: string; label: string; installed: boolean; sizeBytes: number }
@@ -34,13 +33,12 @@ export type TranslateTextDialogModel = TDialogModel<TranslateTextDialogState, "d
     cancelTranslation(): void;
 };
 
-function listItems(choices: TranslationChoice[]): IListBoxItem[] {
+function listItems(choices: TranslationChoice[]): ListItem[] {
     return choices.map((choice) => ({ value: choice.code, label: choice.label }));
 }
 
-function selectedItem(choices: TranslationChoice[], value: string): IListBoxItem | null {
-    const choice = choices.find((item) => item.code === value);
-    return choice ? { value: choice.code, label: choice.label } : null;
+function knownCode(choices: TranslationChoice[], code: string): string | null {
+    return choices.some((choice) => choice.code === code) ? code : null;
 }
 
 function translateButtons(model: TranslateTextDialogModel): DialogFrameButton[] {
@@ -54,8 +52,8 @@ function translateButtons(model: TranslateTextDialogModel): DialogFrameButton[] 
 export class TranslateTextDialogView extends VanillaView<DialogViewProps> {
     private readonly model: TranslateTextDialogModel;
     private readonly frame: DialogFrameView;
-    private readonly source: SelectView<IListBoxItem>;
-    private readonly target: SelectView<IListBoxItem>;
+    private readonly source: Select;
+    private readonly target: Select;
     private readonly detected: HTMLSpanElement;
     private readonly status: HTMLDivElement;
     private readonly progress: ProgressBarView;
@@ -64,8 +62,8 @@ export class TranslateTextDialogView extends VanillaView<DialogViewProps> {
         const model = props.model as TranslateTextDialogModel;
         const state = model.state.get();
         const detected = createTextElement(state.detectionText, { size: "sm", color: "light" });
-        const source = new SelectView<IListBoxItem>({ name: "translation-source", items: listItems(state.sourceChoices), value: selectedItem(state.sourceChoices, state.source), onChange: (item) => model.setSource(String(item.value)), "aria-label": t("translation.sourceLanguage") });
-        const target = new SelectView<IListBoxItem>({ name: "translation-target", items: listItems(state.targetChoices), value: selectedItem(state.targetChoices, state.target), onChange: (item) => model.setTarget(String(item.value)), "aria-label": t("translation.targetLanguage") });
+        const source = nameElement(new Select({ onChange: (value) => model.setSource(String(value)), label: t("translation.sourceLanguage") }), "select", "translation-source");
+        const target = nameElement(new Select({ onChange: (value) => model.setTarget(String(value)), label: t("translation.targetLanguage") }), "select", "translation-target");
         const progress = new ProgressBarView({ name: "translation-progress", value: state.progress, max: state.progressMax || 1, "aria-label": t("translation.translating", { done: state.progress, total: state.progressMax }) });
         const status = document.createElement("div");
         status.dataset.part = "status";
@@ -108,8 +106,8 @@ export class TranslateTextDialogView extends VanillaView<DialogViewProps> {
         this.frame.setTitle(state.title);
         this.detected.textContent = state.detectionText;
         this.status.textContent = state.progressText;
-        this.source.update({ name: "translation-source", items: listItems(state.sourceChoices), value: selectedItem(state.sourceChoices, state.source), disabled: !state.sourceEnabled, onChange: (item) => this.model.setSource(String(item.value)), "aria-label": t("translation.sourceLanguage") });
-        this.target.update({ name: "translation-target", items: listItems(state.targetChoices), value: selectedItem(state.targetChoices, state.target), disabled: !state.targetEnabled, onChange: (item) => this.model.setTarget(String(item.value)), "aria-label": t("translation.targetLanguage") });
+        this.source.update({ items: listItems(state.sourceChoices), value: knownCode(state.sourceChoices, state.source), disabled: !state.sourceEnabled });
+        this.target.update({ items: listItems(state.targetChoices), value: knownCode(state.targetChoices, state.target), disabled: !state.targetEnabled });
         this.progress.update({ name: "translation-progress", value: state.progress, max: state.progressMax || 1, "aria-label": t("translation.translating", { done: state.progress, total: state.progressMax }) });
         this.progress.root.hidden = !state.progressVisible;
         this.status.hidden = !state.progressVisible;

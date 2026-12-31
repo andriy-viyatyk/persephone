@@ -1,30 +1,18 @@
 @layer app {
-    /* The per-row Copy button and time badge share one trailing slot. The ListItem trailing host
-       is given `display: contents` as an INLINE style by `ListItemView`, so the wrapper below owns
-       the actual grid box and these selectors target its descendants rather than that host. */
-    .clipboard-row [data-clipboard-trailing] {
+    /* The time and the copy button share one place: the button comes under the mouse. */
+    [data-clipboard-trailing] {
         display: inline-grid;
         align-items: center;
+        justify-items: end;
     }
 
-    .clipboard-row [data-clipboard-time],
-    .clipboard-row [data-clipboard-copy] {
+    [data-clipboard-time],
+    [data-clipboard-copy] {
         grid-area: 1 / 1;
     }
 
-    .clipboard-row [data-clipboard-copy] {
-        opacity: 0;
-        pointer-events: none;
-    }
-
-    .clipboard-row:hover [data-clipboard-time],
-    .clipboard-row:focus-within [data-clipboard-time] {
+    .pk-list-item:not(:hover) [data-clipboard-copy],
+    .pk-list-item:hover [data-clipboard-time] {
         visibility: hidden;
-    }
-
-    .clipboard-row:hover [data-clipboard-copy],
-    .clipboard-row:focus-within [data-clipboard-copy] {
-        opacity: 1;
-        pointer-events: auto;
     }
 }

@@ -1,11 +1,9 @@
-import { SelectView } from "../../../uikit/Select/SelectView";
-import type { SelectViewProps } from "../../../uikit/Select/SelectView";
-import type { IListBoxItem } from "../../../uikit/ListBox/types";
+import { Select, type ListItem, type SelectProps } from "@persephone-ui/core";
+import { nameElement } from "../../../uikit/shared/name-element";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import type { SettingsStore } from "./settings-store";
-import "../../../uikit/Select/Select.css";
 
-export interface ChoiceFieldItem<V extends string = string> extends IListBoxItem {
+export interface ChoiceFieldItem<V extends string = string> extends ListItem {
     value: V;
 }
 
@@ -15,7 +13,7 @@ export interface ChoiceFieldProps<V extends string = string> {
     items: readonly ChoiceFieldItem<V>[];
     name?: string;
     ariaLabel?: string;
-    size?: SelectViewProps<IListBoxItem>["size"];
+    size?: SelectProps<ListItem>["size"];
     width?: number | string;
     initialValue?: V;
     keepUnknownValue?: boolean;
@@ -24,16 +22,13 @@ export interface ChoiceFieldProps<V extends string = string> {
 }
 
 export class ChoiceField<V extends string = string> extends VanillaView<ChoiceFieldProps<V>> {
-    private select: SelectView<IListBoxItem> | undefined;
+    private select: Select | undefined;
     private value: V | undefined;
     private readGeneration = 0;
 
     public constructor(props: ChoiceFieldProps<V>) {
-        const select = new SelectView<IListBoxItem>({
-            items: [...props.items],
-            value: null,
-            onChange: () => {},
-        });
+        const select = nameElement(new Select({ items: [...props.items] }), "select", props.name);
+        if (props.width !== undefined) select.root.style.width = typeof props.width === "number" ? `${props.width}px` : props.width;
         super(props, select.root);
         this.select = this.child(select);
         this.value = props.initialValue;
@@ -54,21 +49,19 @@ export class ChoiceField<V extends string = string> extends VanillaView<ChoiceFi
         this.select = undefined;
     }
 
-    private selectProps(): SelectViewProps<IListBoxItem> {
+    private selectProps(): SelectProps<ListItem> {
         const items = [...this.props.items];
-        let selected = items.find((item) => item.value === this.value) ?? (this.props.fallbackToFirst ? items[0] ?? null : null);
+        let selected: ListItem | null = items.find((item) => item.value === this.value) ?? (this.props.fallbackToFirst ? items[0] ?? null : null);
         if (this.props.keepUnknownValue && this.value !== undefined && selected === null) {
             selected = { value: this.value, label: this.value };
-            items.push(selected);
+            items.push({ value: this.value, label: this.value });
         }
         return {
-            name: this.props.name,
-            "aria-label": this.props.ariaLabel,
+            label: this.props.ariaLabel,
             size: this.props.size,
-            width: this.props.width,
             items,
-            value: selected,
-            onChange: (item) => { void this.writeValue(item.value as V); },
+            value: selected?.value ?? null,
+            onChange: (value) => { void this.writeValue(value as V); },
         };
     }
 

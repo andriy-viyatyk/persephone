@@ -1,0 +1,20 @@
+@layer app {
+    [data-name="link-row"][data-folder] > .pk-list-label {
+        font-weight: 500;
+    }
+
+    .link-row-actions {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+    }
+
+    .link-row-actions > .pk-icon-button {
+        width: 20px;
+        height: 20px;
+    }
+
+    .pk-list-item:not(:hover) > .pk-list-trailing > .link-row-actions > button {
+        visibility: hidden;
+    }
+}

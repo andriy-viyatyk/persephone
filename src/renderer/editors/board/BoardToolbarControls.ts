@@ -10,15 +10,12 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
 import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
-import { BreadcrumbView, type BreadcrumbProps } from "../../uikit/Breadcrumb/BreadcrumbView";
 import { InputView } from "../../uikit/Input/InputView";
-import { SelectView, type SelectViewProps } from "../../uikit/Select/SelectView";
 import { SwitchView, type SwitchProps } from "../../uikit/Switch/SwitchView";
-import { CLEAR_EVENT, SegmentedControl, type Segment, type SegmentedControlProps } from "@persephone-ui/core";
+import { Breadcrumb, CLEAR_EVENT, SegmentedControl, Select, type BreadcrumbProps, type ListItem, type Segment, type SegmentedControlProps, type SelectProps } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
 import { MenuView } from "../../uikit/Menu/MenuView";
 import type { MenuItem } from "../../core/events/context-menu";
-import type { IListBoxItem } from "../../uikit/ListBox/types";
 import { fillSlot } from "../../uikit/shared/fill-slot";
 import { createIconElement, isIconName, type IconRef } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -36,11 +33,11 @@ type BoardToolbarSegmentedDescriptor = Extract<BoardToolbarControlDescriptor, { 
 type BoardToolbarInputDescriptor = Extract<BoardToolbarControlDescriptor, { type: "input" }>;
 type BoardToolbarBreadcrumbDescriptor = Extract<BoardToolbarControlDescriptor, { type: "breadcrumb" }>;
 type ToolbarRecordView =
-    | BreadcrumbView
+    | Breadcrumb
     | IconButtonView
     | ButtonView
     | SwitchView
-    | SelectView<IListBoxItem>
+    | Select
     | SegmentedControl
     | InputView;
 
@@ -128,11 +125,13 @@ class ToolbarControlRecord {
         if (this.iconHost) this.iconHost.dataset.part = "icon";
 
         if (descriptor.type === "breadcrumb") {
-            this.view = new BreadcrumbView(this.breadcrumbProps(descriptor));
+            this.view = nameElement(new Breadcrumb(this.breadcrumbProps(descriptor)), "breadcrumb", this.dataName());
             this.root = this.view.root;
         } else if (descriptor.type === "select") {
-            this.view = new SelectView<IListBoxItem>(this.selectProps(descriptor));
+            this.view = nameElement(new Select(this.selectProps(descriptor)), "select", this.dataName());
             this.root = this.view.root;
+            this.root.style.width = "180px";
+            this.root.style.flex = "0 1 auto";
         } else if (descriptor.type === "segmented") {
             this.view = nameElement(new SegmentedControl(this.segmentedProps(descriptor)), "segmented-control", this.dataName());
             this.root = this.view.root;
@@ -193,7 +192,7 @@ class ToolbarControlRecord {
         }
         if (descriptor === previous) return;
         this.descriptor = descriptor;
-        if (this.view instanceof BreadcrumbView && descriptor.type === "breadcrumb") {
+        if (this.view instanceof Breadcrumb && descriptor.type === "breadcrumb") {
             this.view.update(this.breadcrumbProps(descriptor));
             this.syncBreadcrumbAttributes();
         } else if (this.view instanceof IconButtonView) this.view.update(this.buttonProps());
@@ -201,7 +200,7 @@ class ToolbarControlRecord {
         else if (this.view instanceof SwitchView && descriptor.type === "toggle") {
             this.view.update(this.switchProps(descriptor));
         }
-        else if (this.view instanceof SelectView && descriptor.type === "select") {
+        else if (this.view instanceof Select && descriptor.type === "select") {
             this.view.update(this.selectProps(descriptor));
         } else if (this.view instanceof SegmentedControl && descriptor.type === "segmented") {
             this.view.update(this.segmentedProps(descriptor));
@@ -223,8 +222,8 @@ class ToolbarControlRecord {
 
     focusTarget(): HTMLElement | undefined {
         if (this.view instanceof InputView) return this.view.inputElement;
-        if (this.view instanceof SelectView) {
-            return this.view.inputElement ?? this.view.root.querySelector<HTMLElement>("input");
+        if (this.view instanceof Select) {
+            return this.view.root.querySelector<HTMLElement>("input") ?? undefined;
         }
         if (this.view instanceof SegmentedControl) return this.view.root.querySelector<HTMLElement>("input:checked") ?? undefined;
         return this.view.root;
@@ -250,8 +249,8 @@ class ToolbarControlRecord {
 
     private breadcrumbProps(descriptor: BoardToolbarBreadcrumbDescriptor): BreadcrumbProps {
         return {
-            name: this.dataName(), rootLabel: descriptor.rootLabel, value: descriptor.value,
-            separators: descriptor.separators ?? "/", size: "sm", clipStart: true,
+            rootLabel: descriptor.rootLabel, value: descriptor.value, separator: [...(descriptor.separators ?? "/")],
+            size: "small", disabled: descriptor.disabled, label: labelOf(descriptor),
             onChange: this.breadcrumbChanged,
         };
     }
@@ -259,7 +258,6 @@ class ToolbarControlRecord {
     private syncBreadcrumbAttributes(): void {
         if (this.descriptor.type !== "breadcrumb") return;
         this.root.title = this.descriptor.title ?? "";
-        this.root.setAttribute("aria-disabled", String(!!this.descriptor.disabled));
     }
 
     private readonly breadcrumbChanged = (value: string): void => {
@@ -275,12 +273,12 @@ class ToolbarControlRecord {
         };
     }
 
-    private selectProps(descriptor: BoardToolbarSelectDescriptor): SelectViewProps<IListBoxItem> {
+    private selectProps(descriptor: BoardToolbarSelectDescriptor): SelectProps<ListItem> {
         const items = descriptor.options.map((option) => ({ value: option.value, label: option.label, disabled: option.disabled }));
         return {
-            name: this.dataName(), items, value: items.find((item) => item.value === descriptor.value) ?? null,
-            onChange: (item) => this.selectChanged(String(item.value)), disabled: descriptor.disabled,
-            placeholder: descriptor.title ?? descriptor.label, size: "sm", "aria-label": labelOf(descriptor),
+            items, value: items.some((item) => item.value === descriptor.value) ? descriptor.value : null,
+            onChange: (value) => this.selectChanged(String(value)), disabled: descriptor.disabled,
+            placeholder: descriptor.title ?? descriptor.label, size: "small", label: labelOf(descriptor),
         };
     }
 

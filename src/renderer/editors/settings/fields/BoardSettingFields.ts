@@ -1,18 +1,12 @@
 import { InputView } from "../../../uikit/Input/InputView";
 import type { InputProps } from "../../../uikit/Input/InputView";
-import { Textarea } from "@persephone-ui/core";
+import { MultiSelect, Select, Textarea, type ListItem, type MultiSelectProps, type SelectProps } from "@persephone-ui/core";
 import { nameElement } from "../../../uikit/shared/name-element";
-import { MultiSelectView } from "../../../uikit/MultiSelect/MultiSelectView";
-import type { MultiSelectViewProps } from "../../../uikit/MultiSelect/MultiSelectView";
 import { CheckboxView } from "../../../uikit/Checkbox/CheckboxView";
-import { SelectView } from "../../../uikit/Select/SelectView";
-import type { IListBoxItem } from "../../../uikit/ListBox/types";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import type { BoardSettingDeclaration, BoardSettingValue } from "../../../../shared/board/board-settings-declarations";
 import { decodeMultiSelect, encodeMultiSelect } from "../../../api/board-settings/types";
 import type { SettingsStore } from "./settings-store";
-import "../../../uikit/MultiSelect/MultiSelect.css";
-import "../../../uikit/Select/Select.css";
 
 export type BoardSettingErrorOperation = "read" | "write" | "reset";
 
@@ -141,12 +135,13 @@ interface BoardChoiceFieldProps extends BoardSettingFieldProps<string> {
 }
 
 export class BoardChoiceField extends VanillaView<BoardChoiceFieldProps> {
-    private select: SelectView<IListBoxItem>;
+    private select: Select;
     private value: string;
     private readonly controller: BoardSettingController<string>;
 
     public constructor(props: BoardChoiceFieldProps) {
-        const select = new SelectView<IListBoxItem>({ items: [], value: null, onChange: () => {} });
+        const select = nameElement(new Select(), "select", props.name);
+        select.root.style.width = `${props.width}px`;
         super(props, select.root);
         this.select = this.child(select);
         this.value = String(props.fallback);
@@ -166,17 +161,15 @@ export class BoardChoiceField extends VanillaView<BoardChoiceFieldProps> {
         this.select.update(this.selectProps());
     }
 
-    private selectProps() {
+    private selectProps(): SelectProps<ListItem> {
         const items = (this.props.declaration.options ?? [])
             .filter((option): option is string => typeof option === "string")
             .map((value) => ({ value, label: value }));
         const selectedValue = this.value ?? settingText(this.props.fallback);
         return {
-            name: this.props.name,
-            width: this.props.width,
             items,
-            value: items.find((item) => item.value === selectedValue) ?? null,
-            onChange: (item: IListBoxItem): void => { void this.controller.write(String(item.value)); },
+            value: items.some((item) => item.value === selectedValue) ? selectedValue : null,
+            onChange: (value) => { void this.controller.write(String(value)); },
         };
     }
 
@@ -233,12 +226,13 @@ interface BoardMultiselectFieldProps extends BoardSettingFieldProps<string> {
 }
 
 export class BoardMultiselectField extends VanillaView<BoardMultiselectFieldProps> {
-    private select: MultiSelectView<IListBoxItem>;
+    private select: MultiSelect;
     private valueText: string;
     private readonly controller: BoardSettingController<string>;
 
     public constructor(props: BoardMultiselectFieldProps) {
-        const select = new MultiSelectView<IListBoxItem>({ items: [], value: [], onChange: () => {} });
+        const select = nameElement(new MultiSelect(), "multiselect", props.name);
+        select.root.style.width = `${props.width}px`;
         super(props, select.root);
         this.select = this.child(select);
         this.valueText = props.fallback;
@@ -258,7 +252,7 @@ export class BoardMultiselectField extends VanillaView<BoardMultiselectFieldProp
         this.select.update(this.selectProps());
     }
 
-    private selectProps(): MultiSelectViewProps<IListBoxItem> {
+    private selectProps(): MultiSelectProps<ListItem> {
         const options = (this.props.declaration.options ?? []).map((option) => typeof option === "string"
             ? { value: option, label: option }
             : { value: option.value, label: option.label ?? option.value });
@@ -268,15 +262,13 @@ export class BoardMultiselectField extends VanillaView<BoardMultiselectFieldProp
             !knownValues.has(token) && storedTokens.indexOf(token) === index);
         const items = [...options, ...unknownTokens.map((value) => ({ value, label: value }))];
         const selected = new Set(storedTokens);
-        const value = items.filter((item) => selected.has(item.value));
+        const value = items.filter((item) => selected.has(item.value)).map((item) => item.value);
         return {
-            name: this.props.name,
-            width: this.props.width,
             items,
             value,
-            formatSelection: (selection) => selection.map((item) => item.value).join(", "),
-            onChange: (selection) => {
-                const selectedValues = new Set(selection.map((item) => item.value));
+            format: (selection) => selection.map((item) => item.value).join(", "),
+            onChange: (values) => {
+                const selectedValues = new Set(values);
                 const nextValues = [
                     ...options.filter((option) => selectedValues.has(option.value)).map((option) => option.value),
                     ...unknownTokens.filter((token) => selectedValues.has(token)),

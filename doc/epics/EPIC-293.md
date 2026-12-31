@@ -27,7 +27,7 @@ nothing of the old components is left. Boards get the kit after this epic, not i
 | [US-2680](#us-2680-the-storybook-editor-is-dropped) | The Storybook editor is dropped, as the kit has a storybook | Implemented |
 | [US-2681](../tasks/US-2681-ui-kit-small-controls/README.md) | Small controls: checkbox, radio, switch, slider, segmented control, tag, dot, spinner, progress bar, input, textarea, label | Implemented |
 | [US-2682](../tasks/US-2682-ui-kit-floating/README.md) | All that lies above the page: popover, menu, tooltip, dialog, notification, progress, split button | Implemented |
-| — | Lists: list, select, multi-select, category list, breadcrumb, path, tags and date input | |
+| [US-2683](../tasks/US-2683-ui-kit-lists/README.md) | Lists: list, select, multi-select, category list, breadcrumb, path, tags and date input | Implemented |
 | — | The frame: panels, toolbars, splitters, collapsible panels, tabs of the browser page | |
 | — | Tree and Explorer | |
 | — | Data grid | |
@@ -95,6 +95,12 @@ nearly all of the renderer is touched, and much of it several times.
 - UI tests, after US-2682: `data-type="menu-row"` and `menu-list` are `.pk-menu-item` and `.pk-menu-list` (`data-name` stays), `[data-type="tooltip"]` is `.pk-tooltip`,
   `dialog-content` and `alert-item` are gone, buttons in the footer of a dialog are `.pk-dialog-buttons > button` without `data-type`. A row of a menu has
   `aria-disabled` and `data-active` instead of `data-disabled` and `data-hovered`.
+- UI tests, after US-2683: `data-type="list-item"` is `.pk-list-item`, `[data-selected]` is `aria-selected`, `[data-active]` stays; rows of links keep the name
+  `link-row`; `list-box` is `list`, `file-list` or `open-tabs`; `category-list-root` rows are `.pk-list-item`; `edit-link-category` is the input itself;
+  `file-list-search-clear` is `.pk-clear`; pinned links are rows of the list `pinned-links-list`, without `pinned-item`.
+- Documents that describe the old lists: `doc/architecture/` (context-menu, overview, trait-system, ui-element-contract, secondary-views/panels,
+  key-files/ui-theme), `doc/standards/` (component-guide, uikit-vs-components-split, vanilla-views), `src/renderer/components/CLAUDE.md`.
+- Translations: the new texts in `uikit` and `mneme.searchMode`, in all languages; `uikit.noResults`, `noItems` and `tagsInputPlaceholder` are gone.
 - Documents that describe the old overlays: `src/renderer/uikit/CLAUDE.md`, `doc/architecture/context-menu.md`, `ui.d.ts` (`notifyProgress` says "centered").
 - The dependency `@floating-ui/dom` has no use any more.
 - Texts that nobody uses any more: `menus.clearSearch`, `links.clearSearch`, `links.clearImageUrl` where they have no other use.

@@ -2,13 +2,11 @@ import type { BrowserNetwork, BrowserProxyProtocol } from "../../../../ipc/brows
 import { validateProxyEndpoint } from "../../../../ipc/browser-network-ipc";
 import { InputView } from "../../../uikit/Input/InputView";
 import type { InputProps } from "../../../uikit/Input/InputView";
-import { SelectView } from "../../../uikit/Select/SelectView";
-import type { SelectViewProps } from "../../../uikit/Select/SelectView";
-import type { IListBoxItem } from "../../../uikit/ListBox/types";
+import { Select, type ListItem, type SelectProps } from "@persephone-ui/core";
+import { nameElement } from "../../../uikit/shared/name-element";
 import { t } from "../../../../shared/i18n/t";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { panel, settingsFieldLabel, text } from "./settings-native";
-import "../../../uikit/Select/Select.css";
 
 type NetworkMode = "direct" | BrowserProxyProtocol;
 
@@ -33,7 +31,7 @@ export interface ProfileNetworkLineProps {
  * valid; until then the saved route stays in force and the error is shown.
  */
 export class ProfileNetworkLineView extends VanillaView<ProfileNetworkLineProps> {
-    private readonly select: SelectView<IListBoxItem>;
+    private readonly select: Select;
     private readonly hostInput: InputView;
     private readonly portInput: InputView;
     private readonly endpoint: HTMLDivElement;
@@ -49,7 +47,7 @@ export class ProfileNetworkLineView extends VanillaView<ProfileNetworkLineProps>
         // Before `load`, which clears it.
         this.error = text("", { color: "error", size: "xs" });
         this.load(props.network);
-        this.select = this.child(new SelectView(this.selectProps()));
+        this.select = nameElement(this.child(new Select(this.selectProps())), "select", "profile-network-mode");
         this.hostInput = this.child(new InputView(this.hostProps()));
         this.portInput = this.child(new InputView(this.portProps()));
         this.endpoint = panel({ direction: "row", align: "center", gap: "xs" }, this.hostInput.root, text(":", { color: "light" }), this.portInput.root);
@@ -114,14 +112,14 @@ export class ProfileNetworkLineView extends VanillaView<ProfileNetworkLineProps>
         this.error.hidden = !message;
     }
 
-    private selectProps(): SelectViewProps<IListBoxItem> {
+    private selectProps(): SelectProps<ListItem> {
         return {
-            name: "profile-network-mode",
-            size: "sm",
+            size: "small",
+            label: t("settings.browserProfileNetworkLabel"),
             items: MODE_ITEMS.map((item) => ({ value: item.value, label: t(item.key) })),
-            value: MODE_ITEMS.map((item) => ({ value: item.value, label: t(item.key) })).find((item) => item.value === this.mode) ?? null,
-            onChange: (item) => {
-                this.mode = item.value as NetworkMode;
+            value: this.mode,
+            onChange: (value) => {
+                this.mode = value as NetworkMode;
                 this.sync();
                 this.commit();
             },

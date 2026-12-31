@@ -3,26 +3,27 @@
         display: flex;
         width: 100%;
         box-sizing: border-box;
+        border-radius: var(--pk-radius-small);
         cursor: pointer;
         color: var(--color-text-default, currentColor);
     }
     [data-type="selectable-row"][data-active]:not([data-selected]) {
-        background-color: var(--color-bg-message, transparent);
+        background-color: var(--pk-control);
     }
     [data-type="selectable-row"][data-selected] {
-        background-color: var(--color-bg-light, transparent);
+        background-color: var(--pk-selected-rest);
     }
     [data-type="selectable-row"]:hover:not([data-selected]):not([data-active]) {
-        background-color: var(--color-bg-message, transparent);
+        background-color: var(--pk-control);
     }
     [data-focus-selection]:focus-within [data-type="selectable-row"][data-selected] {
-        background-color: var(--color-bg-tree-selection, transparent);
-        color: var(--color-text-selection, currentColor);
-        outline: 1px solid var(--color-border-active, currentColor);
+        background-color: var(--pk-selected);
+        color: var(--pk-selected-text);
+        outline: 1px solid var(--pk-focus);
         outline-offset: -1px;
     }
     [data-focus-selection]:focus-within [data-type="selectable-row"][data-active] {
-        outline: 1px solid var(--color-border-active, currentColor);
+        outline: 1px solid var(--pk-focus);
         outline-offset: -1px;
     }
 }

@@ -1,5 +1,7 @@
 /** Shared UI defaults for UIKit. Standalone consumers use these English values. */
 export const defaultUikitText = {
+    /** The language of the names of months and weekdays. */
+    dateLocale: "en",
     close: "Close",
     loading: "Loading",
     collapse: "Collapse",
@@ -7,14 +9,21 @@ export const defaultUikitText = {
     resetZoom: "Reset Zoom",
     searchPlaceholder: "Search...",
     noRows: "no rows",
-    noResults: "no results",
-    noItems: "no items",
     progress: "Progress",
     removeTag: "Remove tag",
     moreActions: "More actions",
-    tagsInputPlaceholder: "Type + Enter to add",
     all: "All",
-    selectAll: "Select all",
+    back: "Back",
+    nothingFound: "Nothing found",
+    emptyList: "No items",
+    notLoaded: "Couldn't be loaded",
+    more: "More",
+    chooseDate: "Choose a date",
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
+    month: "Month",
+    year: "Year",
+    noDate: "This isn't a complete date",
 } as const;
 
 export type UikitText = { [K in keyof typeof defaultUikitText]: string };

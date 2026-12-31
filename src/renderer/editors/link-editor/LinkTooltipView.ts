@@ -98,6 +98,7 @@ export function createLinkTooltipContent({
         });
         const tags = createPanelElement({
             direction: "row",
+            align: "center",
             wrap: true,
             gap: "xs",
             maxHeight: 120,
@@ -105,29 +106,24 @@ export function createLinkTooltipContent({
         });
         const linkTags = link.tags ?? [];
         for (const tag of [...allTags].sort()) {
-            const tagElement = document.createElement("span");
-            tagElement.dataset.type = "tag";
-            tagElement.dataset.variant = "outlined";
-            tagElement.dataset.size = "sm";
-            if (linkTags.includes(tag)) tagElement.dataset.selected = "";
-            tagElement.dataset.clickable = "";
+            const tagElement = document.createElement("button");
+            tagElement.type = "button";
+            tagElement.className = "pk-tag";
+            tagElement.setAttribute("aria-pressed", String(linkTags.includes(tag)));
             tagElement.textContent = tag;
-            tagElement.addEventListener("click", () => onToggleTag(link, tag));
+            tagElement.addEventListener("click", () => {
+                tagElement.setAttribute("aria-pressed", String(tagElement.getAttribute("aria-pressed") !== "true"));
+                onToggleTag(link, tag);
+            });
             tags.append(tagElement);
         }
 
-        const inputRoot = document.createElement("div");
-        inputRoot.dataset.type = "input";
-        inputRoot.dataset.name = "link-tooltip-new-tag";
-        inputRoot.dataset.size = "sm";
-        inputRoot.dataset.variant = "ghost";
-        inputRoot.style.minWidth = "60px";
-        inputRoot.style.maxWidth = "120px";
         const input = document.createElement("input");
-        input.dataset.size = "sm";
-        input.dataset.tone = "default";
+        input.className = "pk-input";
+        input.dataset.name = "link-tooltip-new-tag";
+        input.dataset.size = "small";
+        input.style.width = "120px";
         input.placeholder = t("links.addTagShortcutPlaceholder");
-        inputRoot.append(input);
 
         const commitNewTag = (value: string): void => {
             const trimmed = value.trim().replace(/:$/, "");
@@ -139,7 +135,7 @@ export function createLinkTooltipContent({
             event.preventDefault();
             commitNewTag(input.value);
         });
-        tags.append(inputRoot);
+        tags.append(input);
         tagsPanel.append(tags);
         root.append(tagsPanel);
     }

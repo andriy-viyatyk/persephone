@@ -2,8 +2,8 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { t } from "../../../shared/i18n/t";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import { ListBoxView } from "../../uikit/ListBox/ListBoxView";
-import type { IListBoxItem, ListBoxProps } from "../../uikit/ListBox/types";
+import { List } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { SplitterView } from "../../uikit/Splitter/SplitterView";
 import { TagView } from "../../uikit/Tag/TagView";
@@ -23,7 +23,7 @@ export class ToolsPanelView extends VanillaView<ToolsPanelProps> {
     private sidebarWidth = 200;
     private resultHeight: number | null = null;
     private countTag: TagView | undefined;
-    private list: ListBoxView<IListBoxItem> | undefined;
+    private list: List | undefined;
     private detailSwap: SubtreeSwap<string> | undefined;
     private detail: ToolsDetailView | undefined;
     private detailKey = "";
@@ -40,7 +40,7 @@ export class ToolsPanelView extends VanillaView<ToolsPanelProps> {
         this.countTag = this.child(new TagView({ label: "0" }));
         header.append(this.countTag.root); this.countTag.mount(); sidebar.append(header);
         const listHost = createPanelElement({ direction: "column", flex: true, overflow: "hidden" });
-        this.list = this.child(new ListBoxView<IListBoxItem>({ items: [], value: null, onChange: this.selectTool, variant: "browse", selectionStyle: "focus", keyboardNav: true, getTooltip: (item) => String(item.value) }));
+        this.list = nameElement(this.child(new List({ compact: true, label: t("tools.mcpTools"), onChange: (name) => this.props.model.tools.selectTool(String(name)) })), "list", "mcp-tools-list");
         listHost.append(this.list.root); this.list.mount(); sidebar.append(listHost); this.root.append(sidebar);
         const splitter = this.child(new SplitterView({ name: "mcp-tools-splitter", orientation: "vertical", value: this.sidebarWidth, onChange: this.setSidebarWidth, side: "before" }));
         this.root.append(splitter.root); splitter.mount();
@@ -53,10 +53,10 @@ export class ToolsPanelView extends VanillaView<ToolsPanelProps> {
 
     private readonly sync = (state: McpToolsPanelState): void => {
         this.countTag.update({ label: String(state.tools.length) });
-        const items = state.tools.map((tool) => ({ value: tool.name, label: tool.name }));
-        const selected = items.find((item) => item.value === state.selectedToolName) || null;
-        const listProps: ListBoxProps<IListBoxItem> = { items, value: selected, onChange: this.selectTool, variant: "browse", selectionStyle: "focus", keyboardNav: true, getTooltip: (item) => String(item.value) };
-        this.list.update(listProps);
+        this.list.update({
+            items: state.tools.map((tool) => ({ value: tool.name, label: tool.name })),
+            value: state.selectedToolName ?? null,
+        });
         const tool = state.tools.find((item) => item.name === state.selectedToolName);
         const key = tool ? `tool:${tool.name}` : "empty";
         if (this.detail && this.detailKey === key) {
@@ -72,7 +72,6 @@ export class ToolsPanelView extends VanillaView<ToolsPanelProps> {
     private detailProps(tool: McpToolInfo | undefined): ToolsDetailProps {
         return { model: this.props.model, tool, resultHeight: this.resultHeight, onResultHeightChange: this.setResultHeight, onToggleHeight: this.toggleResultHeight };
     }
-    private readonly selectTool = (item: IListBoxItem): void => this.props.model.tools.selectTool(String(item.value));
     private readonly setSidebarWidth = (width: number): void => { this.sidebarWidth = width; const sidebar = this.root.querySelector<HTMLElement>('[data-name="mcp-tools-sidebar"]'); if (sidebar) sidebar.style.width = `${width}px`; };
     private readonly setResultHeight = (height: number): void => { this.resultHeight = this.detail?.clampResultHeight(height) ?? height; this.detail?.update(this.detailProps(this.props.model.tools.state.get().tools.find((tool) => tool.name === this.props.model.tools.state.get().selectedToolName))); };
     private readonly toggleResultHeight = (ratio: number): void => { this.detail?.togglePanelHeight(ratio); };

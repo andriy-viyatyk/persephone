@@ -1,8 +1,7 @@
-import { CategoryListView } from "../../../uikit/CategoryList/CategoryListView";
-import type { CategoryListProps } from "../../../uikit/CategoryList/CategoryListView";
+import { CategoryList, type CategoryListProps } from "../../../uikit/kit-advanced";
+import { nameElement } from "../../../uikit/shared/name-element";
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
 import "../../../uikit/Panel/Panel.css";
-import "../../../uikit/CategoryList/CategoryList.css";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { LinkEditor } from "../LinkEditor";
 
@@ -11,7 +10,7 @@ export interface LinkTagsPanelProps {
 }
 
 export class LinkTagsPanelView extends VanillaView<LinkTagsPanelProps> {
-    private categoryList: CategoryListView | undefined;
+    private categoryList: CategoryList | undefined;
     private editorBinding: (() => void) | undefined;
     private boundEditor: LinkEditor | undefined;
 
@@ -27,7 +26,7 @@ export class LinkTagsPanelView extends VanillaView<LinkTagsPanelProps> {
     }
 
     protected onMount(): void {
-        const categoryList = this.child(new CategoryListView(this.categoryProps()));
+        const categoryList = nameElement(this.child(new CategoryList(this.categoryProps())), "category-list", "link-tags");
         this.categoryList = categoryList;
         this.root.append(categoryList.root);
         categoryList.mount();
@@ -60,11 +59,12 @@ export class LinkTagsPanelView extends VanillaView<LinkTagsPanelProps> {
         const editor = this.props.vm;
         const state = editor.state.get();
         return {
-            name: "link-tags",
-            items: state.tags,
+            compact: true,
+            separator: ":",
+            names: state.tags,
             value: state.selectedTag,
             onChange: editor.setSelectedTag,
-            getCount: editor.getTagCount,
+            countOf: editor.getTagCount,
         };
     }
 

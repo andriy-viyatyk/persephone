@@ -221,7 +221,7 @@ export class TreeView<T = ITreeItem> extends VanillaView<TreeProps<T>> {
         const arm = arms.apply({
             loading: props.loading ?? false,
             empty: this.model.rows.length === 0,
-            emptyMessage: props.emptyMessage ?? uikitText("noItems"),
+            emptyMessage: props.emptyMessage ?? uikitText("emptyList"),
         });
         this.arm = arm;
 

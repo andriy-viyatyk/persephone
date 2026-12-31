@@ -45,6 +45,7 @@ export const mnemeCatalog = {
     filtersCount: { message: "Filters ({count})" },
     noResults: { message: "No results" },
     queryPrompt: { message: "Type a query and press Enter" },
+    searchMode: { message: "Kind of search", note: "Name of the drop-down list with the kinds of search, for a screen reader." },
     modeHybrid: { message: "Hybrid" },
     modeText: { message: "Text" },
     modeVector: { message: "Vector" },

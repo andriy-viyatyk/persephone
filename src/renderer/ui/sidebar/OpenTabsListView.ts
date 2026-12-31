@@ -6,8 +6,8 @@ import type { IEditorState, WindowPages } from "../../../shared/types";
 import type { PageModel } from "../../api/pages/PageModel";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import { createFileTypeIconElement } from "../../components/icons/icon-elements";
-import { ListBoxView } from "../../uikit/ListBox/ListBoxView";
-import type { IListBoxItem, ListBoxProps } from "../../uikit/ListBox/types";
+import { List, type ListItem } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { displayPageTitle } from "../../editors/tab-title-registry";
 import { boardIdentity } from "../../editors/board/board-identity";
@@ -17,7 +17,7 @@ export interface OpenTabsListProps {
     open?: boolean;
 }
 
-interface OpenTabsListItem extends IListBoxItem {
+interface OpenTabsListItem extends ListItem {
     windowIndex: number;
     page?: Partial<IEditorState> & { boardRoot?: string; folderPath?: string };
 }
@@ -36,31 +36,8 @@ function selectRowFields(state: Partial<IEditorState> & { boardRoot?: string; fo
 }
 
 export class OpenTabsListView extends VanillaView<OpenTabsListProps> {
-    private readonly list: ListBoxView<OpenTabsListItem>;
-    private readonly onListChange = (item: OpenTabsListItem): void => this.onClick(item);
-    private readonly onListActiveChange = (index: number): void => {
-        this.activeIndex = index;
-        this.applyListProps(); // same items array: ListBox repaints only the two rows
-    };
-    private readonly isListItemSelected = (item: OpenTabsListItem): boolean =>
-        item.page?.id !== undefined && item.page.id === this.activePageId;
-    private readonly getListItemTooltip = (item: OpenTabsListItem): string | undefined =>
-        item.page?.filePath;
-    private listProps: ListBoxProps<OpenTabsListItem> = {
-        name: "sidebar-open-tabs",
-        items: [],
-        rowHeight: 22,
-        activeIndex: null,
-        onChange: this.onListChange,
-        onActiveChange: this.onListActiveChange,
-        isSelected: this.isListItemSelected,
-        getTooltip: this.getListItemTooltip,
-        emptyMessage: t("shell.noTabs"),
-        variant: "browse",
-    };
+    private readonly list: List<OpenTabsListItem>;
     private allWindowsPages: WindowPages[] = [];
-    private activeIndex: number | null = null;
-    private activePageId: string | undefined;
     private loadId = 0;
     private duplicateTimer: number | undefined;
     private previousOpen: boolean | undefined;
@@ -72,23 +49,16 @@ export class OpenTabsListView extends VanillaView<OpenTabsListProps> {
     }>();
 
     public constructor(props: OpenTabsListProps) {
-        const list = new ListBoxView<OpenTabsListItem>({
-            name: "sidebar-open-tabs",
-            items: [],
-            rowHeight: 22,
-            emptyMessage: t("shell.noTabs"),
-            variant: "browse",
-        });
+        const list = new List<OpenTabsListItem>({ compact: true, selectable: false, empty: t("shell.noTabs") });
         super(props, list.root);
-        this.list = list;
-        this.list.update(this.listProps);
+        this.list = nameElement(this.child(list), "open-tabs", "sidebar-open-tabs");
     }
 
     protected onMount(): void {
-        this.child(this.list).mount();
+        this.list.update({ onOpen: (item) => this.onClick(item) });
+        this.list.mount();
         this.bind(pages.state, (state) => state.ordered[state.ordered.length - 1]?.id, (id) => {
-            this.activePageId = id;
-            this.applyListProps();
+            this.list.update({ value: id ?? null });
         });
         this.bind(pages.state, (state) => state.pages, () => {
             this.syncPageSubscriptions();
@@ -162,17 +132,7 @@ export class OpenTabsListView extends VanillaView<OpenTabsListProps> {
             }, 50);
         }
 
-        this.listProps = { ...this.listProps, items };
-        this.applyListProps();
-    }
-
-    /**
-     * A new props object each time: ListBox finds what changed by comparing the previous props
-     * object with the next one, so a mutated object looks unchanged and the rows go stale.
-     */
-    private applyListProps(): void {
-        this.listProps = { ...this.listProps, activeIndex: this.activeIndex, selectionSignal: this.activePageId };
-        this.list.update(this.listProps);
+        this.list.update({ items });
     }
 
     private syncPageSubscriptions(): void {
@@ -220,7 +180,8 @@ export class OpenTabsListView extends VanillaView<OpenTabsListProps> {
         return {
             value: page.id ?? `window-${windowIndex}`,
             label: displayPageTitle(page, { context: "sidebar" }),
-            iconElement: createFileTypeIconElement({ language: page.language, width: 16, height: 16 }),
+            icon: createFileTypeIconElement({ language: page.language, width: 16, height: 16 }),
+            tooltip: page.filePath,
             windowIndex,
             page,
         };

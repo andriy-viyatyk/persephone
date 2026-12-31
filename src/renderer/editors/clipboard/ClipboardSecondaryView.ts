@@ -14,8 +14,9 @@ import {
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { ListBoxView } from "../../uikit/ListBox/ListBoxView";
-import type { IListBoxItem } from "../../uikit/ListBox/types";
+import { List, type ListItem, type ListProps } from "@persephone-ui/core";
+import { addListMenu } from "../../uikit/shared/list-rows";
+import { nameElement } from "../../uikit/shared/name-element";
 import { NotificationView } from "../../uikit/Notification/NotificationView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { TagView } from "../../uikit/Tag/TagView";
@@ -26,8 +27,18 @@ import type { ClipboardPanelEditor } from "./ClipboardPanelEditorModel";
 import { clipboardTimeLabel } from "./clipboard-date";
 import "./ClipboardSecondaryView.css";
 
-interface ClipboardListItem extends IListBoxItem {
+interface ClipboardListItem extends ListItem {
     clipboardItem: ClipboardHistoryItem;
+}
+
+/** One reviews the captured items one key press at a time, so the arrows open an item too. */
+class ClipboardList extends List<ClipboardListItem> {
+    protected override handleKey(event: KeyboardEvent): boolean {
+        const before = this.active;
+        const isHandled = super.handleKey(event);
+        if (this.active !== before) this.open(this.shown[this.active]);
+        return isHandled;
+    }
 }
 
 interface ClipboardRowControls {
@@ -51,7 +62,7 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
     private unavailableNotification: NotificationView | undefined;
     private notificationHost: HTMLDivElement | undefined;
     private openSettingsButton: ButtonView | undefined;
-    private list: ListBoxView<ClipboardListItem> | undefined;
+    private list: ClipboardList | undefined;
     private readonly rowControls = new Map<string, ClipboardRowControls>();
     private rows: ClipboardListItem[] = [];
     private lastClipboardState = this.clipboardHistory.state.get();
@@ -85,11 +96,6 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
 
     private get selectedId(): string | undefined {
         return this.clipboardHistory.state.get().selectedId;
-    }
-
-    private get activeIndex(): number | null {
-        const selectedIndex = this.rows.findIndex((row) => row.value === this.selectedId);
-        return this.selectedId === undefined || selectedIndex < 0 ? null : selectedIndex;
     }
 
     protected onMount(): void {
@@ -141,9 +147,14 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
             onClick: () => { void pages.standalonePages.show("settings-page").then((): undefined => undefined); },
         }));
 
-        this.list = this.child(new ListBoxView<ClipboardListItem>(this.listProps()));
+        this.list = nameElement(this.child(new ClipboardList({
+            compact: true,
+            selectable: false, // a click opens; the item that the page shows is marked
+            empty: t("explorer.noClipboardHistory"),
+            onOpen: this.handleSelection,
+        })), "list", "clipboard-history");
+        this.own(addListMenu(this.list, (row) => row && this.getContextMenu(row)));
         this.list.root.hidden = !this.historyAvailable;
-        this.listen(this.list.root, "keydown", this.handleArrowKeys, { capture: true });
         this.own(subscribeFileIconElements(() => {
             if (this.isDisposed) return;
             this.rebuildRows();
@@ -253,17 +264,16 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
             return {
                 value: item.id,
                 label: previewLabel(item),
-                iconElement: createFileIconElement({
+                icon: createFileIconElement({
                     path: iconPathFor(item),
                     width: 16,
                     height: 16,
                 }),
-                rowClass: "clipboard-row",
-                trailingElement: controls.host,
+                trailing: controls.host,
                 clipboardItem: item,
             };
         });
-        this.reconcileSelectionAndActive();
+        this.reconcileSelection();
     }
 
     private createRowControls(
@@ -295,34 +305,18 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
         return { host, time: timeBadge, copy: copyButton };
     }
 
-    private reconcileSelectionAndActive(): void {
+    private reconcileSelection(): void {
         const selectedIndex = this.rows.findIndex((row) => row.value === this.selectedId);
         if (this.selectedId !== undefined && selectedIndex === -1) {
             this.clipboardHistory.select(undefined);
         }
     }
 
-    private listProps(): Parameters<ListBoxView<ClipboardListItem>["update"]>[0] {
+    private listProps(): ListProps<ClipboardListItem> {
         return {
-            name: "clipboard-history",
             items: this.historyAvailable ? this.rows : [],
-            variant: "browse",
-            // The selected row is the one the page is showing, which is persistent navigation
-            // state rather than a pick — the same treatment the Explorer tree gets.
-            selectionStyle: "focus",
-            value: this.rows.find((row) => row.value === this.selectedId) ?? null,
-            // `activeIndex` follows the SELECTED row and nothing else. Deliberately no
-            // `onActiveChange`: the ListBox reports hover through it, and letting hover move the
-            // active row left the last row the pointer touched painted as active after the mouse
-            // had left the list entirely — an active row is never cleared by leaving, only moved.
-            // Hover still gets its own cue from the `browse` variant's `:hover` rule, which ends
-            // the moment the pointer goes, and the keyboard cursor stays where the user left it.
-            activeIndex: this.activeIndex,
-            keyboardNav: true,
+            value: this.selectedId ?? null,
             loading: this.loading,
-            emptyMessage: t("explorer.noClipboardHistory"),
-            onChange: this.handleSelection,
-            getContextMenu: this.getContextMenu,
         };
     }
 
@@ -332,50 +326,12 @@ export default class ClipboardSecondaryView extends VanillaView<SecondaryViewPro
         void this.clipboardHistory.open(row.clipboardItem, this.model.page?.id, () => this.takeListFocus());
     };
 
-    /**
-     * Arrow keys belong to this panel, not to the ListBox.
-     *
-     * The ListBox's own `keyboardNav` moves an ACTIVE index and leaves selection to Enter, which
-     * is the wrong shape here: the point of this list is reviewing captured items one key press at
-     * a time, so an arrow has to select and open in a single stroke. Distinguishing an arrow-driven
-     * `onActiveChange` from the pointer-driven one the ListBox fires on hover proved unreliable, so
-     * this handler claims the two keys outright — it is registered in the CAPTURE phase before the
-     * ListBox mounts its own listener, and `stopImmediatePropagation` keeps the ListBox from also
-     * moving its active index. Everything else `keyboardNav` offers (Home, End, Page keys, Enter)
-     * is left to the ListBox untouched.
-     *
-     * Stepping is measured from the SELECTED row rather than the active one, so hovering the mouse
-     * over a distant row cannot teleport the next arrow press away from where the user is reading.
-     */
-    private readonly handleArrowKeys = (event: KeyboardEvent): void => {
-        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-        if (this.rows.length === 0) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        const current = this.rows.findIndex((row) => row.value === this.selectedId);
-        const next = event.key === "ArrowDown"
-            ? Math.min(this.rows.length - 1, current + 1)
-            : Math.max(0, current - 1);
-        if (next === current) return;
-        this.handleSelection(this.rows[next]);
-    };
-
     /** The list is the keyboard target for as long as the user is browsing it, so every open the
-     *  panel itself starts ends with focus back on the list.
-     *
-     *  Two things take it away. Clicking a row does not focus the list at all — a mousedown on a
-     *  row leaves `activeElement` wherever it was — and opening the FIRST item creates the host
-     *  page's editor, which grabs focus for itself. Together those made the panel navigable only
-     *  from the second click onward: the first arrow press moved the new editor's caret instead
-     *  of stepping through the history, which is the whole point of the feature. Later opens
-     *  reuse the editor and leave focus alone, so the defect looked intermittent.
-     *
-     *  Claiming focus unconditionally is safe here because only `handleSelection` reaches this —
-     *  a click or an arrow on this panel, never a background refresh. */
+     *  panel itself starts ends with focus back on the list: opening the first item creates the
+     *  page's editor, which takes the focus for itself. */
     private takeListFocus(): void {
-        const root = this.list?.root;
-        if (!root || this.isDisposed || root.contains(document.activeElement)) return;
-        root.focus({ preventScroll: true });
+        if (!this.list || this.isDisposed || this.list.root.contains(document.activeElement)) return;
+        this.list.focus();
     }
     private readonly getContextMenu = (row: ClipboardListItem): MenuItem[] => [{
         id: "remove-clipboard-item",

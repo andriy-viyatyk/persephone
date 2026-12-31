@@ -25,7 +25,6 @@ import { PopupBlockedView, PermissionPromptBarView, SiteExtensionTrustPromptBarV
 import "./BrowserView.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Select/Select.css";
 import "../../uikit/Splitter/Splitter.css";
 
 interface ProfileNetworkErrorProps { model: BrowserEditor; error: string; reason?: "missing-profile" | "unread-settings"; }
@@ -227,7 +226,7 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
         const state = this.model.urlBar.state.get();
         const items = this.model.urlBar.suggestionsItems; const open = state.suggestionsOpen && items.length > 0;
         if (!open) { this.suggestionsView = undefined; this.suggestionsSwap.clear(); return; }
-        const props = { anchorEl: this.toolbar.urlAnchor, open: true, items, mode: this.model.urlBar.suggestionsMode, searchText: this.model.urlBar.suggestionsMode === "search" ? state.urlInput : undefined, hoveredIndex: state.hoveredIndex, onHoveredIndexChange: (index: number) => this.model.urlBar.state.update((s) => { s.hoveredIndex = index; }), onSelect: this.model.urlBar.handleSuggestionSelect, onClose: () => this.model.urlBar.state.update((s) => { s.suggestionsOpen = false; }), onClearVisible: this.model.urlBar.suggestionsMode === "search" ? this.model.urlBar.handleClearVisible : undefined };
+        const props = { anchorEl: this.toolbar.urlAnchor, open: true, items, mode: this.model.urlBar.suggestionsMode, searchText: this.model.urlBar.suggestionsMode === "search" ? state.urlInput : undefined, hoveredIndex: state.hoveredIndex, onSelect: this.model.urlBar.handleSuggestionSelect, onClose: () => this.model.urlBar.state.update((s) => { s.suggestionsOpen = false; }), onClearVisible: this.model.urlBar.suggestionsMode === "search" ? this.model.urlBar.handleClearVisible : undefined };
         let created: UrlSuggestionsDropdownView | undefined; this.suggestionsSwap.set("suggestions", () => { created = new UrlSuggestionsDropdownView(props); this.suggestionsView = created; return created; }); created?.mount(); this.suggestionsView?.update(props);
     }
 }

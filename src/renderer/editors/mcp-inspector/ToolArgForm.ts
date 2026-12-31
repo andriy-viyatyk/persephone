@@ -5,20 +5,16 @@ import { CheckboxView } from "../../uikit/Checkbox/CheckboxView";
 import type { CheckboxProps } from "../../uikit/Checkbox/CheckboxView";
 import { InputView } from "../../uikit/Input/InputView";
 import type { InputProps } from "../../uikit/Input/InputView";
-import { SelectView } from "../../uikit/Select/SelectView";
-import type { SelectViewProps } from "../../uikit/Select/SelectView";
-import { Textarea, type TextareaProps } from "@persephone-ui/core";
+import { Select, Textarea, type ListItem, type SelectProps, type TextareaProps } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
 import { KeyedList } from "../../uikit/shared/keyed-list";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
 import { VanillaView, type IMountableView } from "../../uikit/shared/vanilla-view";
-import type { IListBoxItem } from "../../uikit/ListBox/types";
 import { MonacoEditorHostView } from "../shared/MonacoEditorHostView";
 import type { McpToolInfo } from "./McpToolsModel";
 import { enumText, readArgumentType, type ArgumentKind, type ArgumentType } from "./argument-schema";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Select/Select.css";
 import "./mcp-inspector.css";
 
 const CODE_FIELD_PATTERNS = /^(script|code|content|body|query|json|yaml|xml|source|template|expression|command)$/i;
@@ -203,7 +199,7 @@ class ArgFieldView extends VanillaView<ArgFieldProps> {
         if (key === "boolean") {
             view = new CheckboxView(this.controlProps(key, props) as CheckboxProps);
         } else if (key === "enum") {
-            view = new SelectView<IListBoxItem>(this.controlProps(key, props) as SelectViewProps<IListBoxItem>);
+            view = nameElement(new Select(this.controlProps(key, props) as SelectProps<ListItem>), "select");
         } else if (key === "number") {
             view = new InputView(this.controlProps(key, props) as InputProps);
         } else if (key === "code") {
@@ -233,12 +229,13 @@ class ArgFieldView extends VanillaView<ArgFieldProps> {
             }));
             return {
                 items,
-                value: items.find((item) => item.value === props.value) || null,
-                onChange: (item: IListBoxItem) => props.onChange(props.name, String(item.value)),
+                value: items.some((item) => item.value === props.value) ? props.value : null,
+                onChange: (value) => props.onChange(props.name, String(value)),
+                label: props.name,
                 placeholder: t("tools.mcpSelectPlaceholder"),
                 disabled: props.disabled,
-                size: "sm",
-            } satisfies SelectViewProps<IListBoxItem>;
+                size: "small",
+            } satisfies SelectProps<ListItem>;
         }
         if (key === "number") {
             return { value: props.value, onChange, placeholder, disabled: props.disabled, size: "small" } satisfies InputProps;

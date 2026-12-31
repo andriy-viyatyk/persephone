@@ -57,10 +57,6 @@ export class EditLinkDialogModel extends TDialogModel<EditLinkDialogState, EditL
         this.state.update((s) => { s.category = value; });
     };
 
-    setCategoryFromBlur = (finalValue: string) => {
-        this.state.update((s) => { s.category = finalValue; });
-    };
-
     setImgSrc = (value: string) => {
         this.state.update((s) => { s.imgSrc = value; });
     };

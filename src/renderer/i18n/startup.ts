@@ -80,6 +80,7 @@ const pseudoPack = activeLocale === "en-XA" ? createPseudoLocalePack() : undefin
 setActiveLocale(activeLocale);
 setLocalePacks(userPack ?? pseudoPack, builtInPack);
 setUikitText({
+    dateLocale: activeLocale === "en-XA" ? "en" : activeLocale,
     close: t("common.close"),
     loading: t("common.loading"),
     searchPlaceholder: t("menus.searchPlaceholder"),
@@ -87,15 +88,29 @@ setUikitText({
     expand: t("uikit.expand"),
     resetZoom: t("uikit.resetZoom"),
     noRows: t("uikit.noRows"),
-    noResults: t("uikit.noResults"),
-    noItems: t("uikit.noItems"),
     progress: t("uikit.progress"),
     removeTag: t("uikit.removeTag"),
     moreActions: t("uikit.moreActions"),
-    tagsInputPlaceholder: t("uikit.tagsInputPlaceholder"),
     all: t("uikit.all"),
-    selectAll: t("uikit.selectAll"),
+    back: t("uikit.back"),
+    nothingFound: t("uikit.nothingFound"),
+    emptyList: t("uikit.emptyList"),
+    notLoaded: t("uikit.notLoaded"),
+    more: t("uikit.more"),
+    chooseDate: t("uikit.chooseDate"),
+    previousMonth: t("uikit.previousMonth"),
+    nextMonth: t("uikit.nextMonth"),
+    month: t("uikit.month"),
+    year: t("uikit.year"),
+    noDate: t("uikit.noDate"),
 });
+texts.loading = t("common.loading");
+texts.search = t("menus.searchPlaceholder");
+texts.nothingFound = t("uikit.nothingFound");
+texts.noItems = t("uikit.emptyList");
+texts.notLoaded = t("uikit.notLoaded");
+texts.more = t("uikit.more");
+texts.selectAll = t("uikit.selectAll");
 texts.clear = t("menus.clear");
 texts.close = t("common.close");
 texts.cancel = t("common.cancel");

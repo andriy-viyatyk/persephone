@@ -1,14 +1,12 @@
 import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
-import { Textarea, type TextareaProps } from "@persephone-ui/core";
+import { Select, Textarea, type ListItem, type SelectProps, type TextareaProps } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
-import { SelectView } from "../../uikit/Select/SelectView";
-import type { SelectViewProps } from "../../uikit/Select/SelectView";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import type { ButtonViewProps } from "../../uikit/Button/ButtonView";
 import { SpinnerView } from "../../uikit/Spinner/SpinnerView";
-import { TagsInputView } from "../../uikit/TagsInput/TagsInputView";
-import { DateInputView } from "../../uikit/DateInput/DateInputView";
+import { TagsInput, type TagsInputProps } from "../../uikit/kit-advanced";
+import { DateInput, isDate, type DateInputProps } from "../../uikit/kit-dates";
 import { MarkdownBlockView } from "../markdown/MarkdownBlockView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { PageToolbarView, type PageToolbarViewProps } from "../base/PageToolbarView";
@@ -19,15 +17,12 @@ import {
 } from "./MnemeRootEditorModel";
 import { resultsToMarkdown } from "./results-to-markdown";
 import { mnemeRootStateText } from "../../api/mneme/mneme-types";
-import type { IListBoxItem } from "../../uikit/ListBox/types";
 import { t, untranslated } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../uikit/Select/Select.css";
-import "../../uikit/TagsInput/TagsInput.css";
 import "../markdown/MarkdownBlock.css";
 
-function modeItems(): IListBoxItem[] {
+function modeItems(): ListItem[] {
     return [
         { value: "hybrid", label: t("mneme.modeHybrid") },
         { value: "text", label: t("mneme.modeText") },
@@ -58,10 +53,10 @@ function buttonProps(name: string, children: string, onClick: () => void): Butto
 interface RootFiltersProps { model: MnemeRootEditorModel; state: RootProjection; onClear: () => void; }
 
 class RootFiltersView extends VanillaView<RootFiltersProps> {
-    private includeTags: TagsInputView | undefined;
-    private excludeTags: TagsInputView | undefined;
-    private dateFrom: DateInputView | undefined;
-    private dateTo: DateInputView | undefined;
+    private includeTags: TagsInput | undefined;
+    private excludeTags: TagsInput | undefined;
+    private dateFrom: DateInput | undefined;
+    private dateTo: DateInput | undefined;
     private clearHost: HTMLDivElement | undefined;
     private clearButton: ButtonView | undefined;
 
@@ -72,13 +67,13 @@ class RootFiltersView extends VanillaView<RootFiltersProps> {
     protected onMount(): void {
         const includePanel = createPanelElement({ direction: "column", gap: "xs" });
         includePanel.append(createTextElement(t("mneme.include"), { size: "xs", color: "light" }));
-        this.includeTags = this.child(new TagsInputView(this.includeProps()));
+        this.includeTags = nameElement(this.child(new TagsInput(this.includeProps())), "tags-input", "mneme-filter-tags");
         includePanel.append(this.includeTags.root);
         this.includeTags.mount();
 
         const excludePanel = createPanelElement({ direction: "column", gap: "xs" });
         excludePanel.append(createTextElement(t("mneme.exclude"), { size: "xs", color: "light" }));
-        this.excludeTags = this.child(new TagsInputView(this.excludeProps()));
+        this.excludeTags = nameElement(this.child(new TagsInput(this.excludeProps())), "tags-input", "mneme-filter-exclude-tags");
         excludePanel.append(this.excludeTags.root);
         this.excludeTags.mount();
 
@@ -86,12 +81,12 @@ class RootFiltersView extends VanillaView<RootFiltersProps> {
         const dateInputs = createPanelElement({ direction: "row", gap: "md", align: "center", wrap: true });
         const from = createPanelElement({ direction: "row", gap: "xs", align: "center" });
         from.append(createTextElement(t("mneme.createdFrom"), { size: "xs", color: "light" }));
-        this.dateFrom = this.child(new DateInputView(this.dateProps("from")));
+        this.dateFrom = this.newDateInput("from");
         from.append(this.dateFrom.root);
         this.dateFrom.mount();
         const to = createPanelElement({ direction: "row", gap: "xs", align: "center" });
         to.append(createTextElement(t("mneme.to"), { size: "xs", color: "light" }));
-        this.dateTo = this.child(new DateInputView(this.dateProps("to")));
+        this.dateTo = this.newDateInput("to");
         to.append(this.dateTo.root);
         this.dateTo.mount();
         dateInputs.append(from, to);
@@ -134,31 +129,38 @@ class RootFiltersView extends VanillaView<RootFiltersProps> {
         }
     }
 
-    private includeProps() {
+    private newDateInput(kind: "from" | "to"): DateInput {
+        const field = nameElement(this.child(new DateInput(this.dateProps(kind))), "date-input", `mneme-filter-date-${kind}`);
+        field.root.style.width = "138px";
+        return field;
+    }
+
+    private includeProps(): TagsInputProps {
         return {
-            name: "mneme-filter-tags", value: this.props.state.filterTags,
-            onChange: (value: string[]) => this.props.model.setFilterTags(value),
-            items: this.props.state.tagVocab, placeholder: t("mneme.addTag"), size: "sm" as const,
+            label: t("mneme.include"), value: this.props.state.filterTags,
+            onChange: (value) => this.props.model.setFilterTags(value),
+            suggestions: this.props.state.tagVocab, placeholder: t("mneme.addTag"), size: "small",
             disabled: !this.props.state.rootName,
         };
     }
 
-    private excludeProps() {
+    private excludeProps(): TagsInputProps {
         return {
-            name: "mneme-filter-exclude-tags", value: this.props.state.filterExcludeTags,
-            onChange: (value: string[]) => this.props.model.setExcludeTags(value),
-            items: this.props.state.tagVocab, placeholder: t("mneme.addTag"), size: "sm" as const,
+            label: t("mneme.exclude"), value: this.props.state.filterExcludeTags,
+            onChange: (value) => this.props.model.setExcludeTags(value),
+            suggestions: this.props.state.tagVocab, placeholder: t("mneme.addTag"), size: "small",
             disabled: !this.props.state.rootName,
         };
     }
 
-    private dateProps(kind: "from" | "to") {
+    private dateProps(kind: "from" | "to"): DateInputProps {
+        const { state, model } = this.props;
+        const date = kind === "from" ? state.dateFrom : state.dateTo;
         return {
-            name: kind === "from" ? "mneme-filter-date-from" : "mneme-filter-date-to",
-            value: kind === "from" ? this.props.state.dateFrom : this.props.state.dateTo,
-            onChange: (value: string) => kind === "from"
-                ? this.props.model.setDateFrom(value) : this.props.model.setDateTo(value),
-            size: "small" as const, width: 150, disabled: !this.props.state.rootName,
+            label: t(kind === "from" ? "mneme.createdFrom" : "mneme.to"),
+            value: isDate(date) ? date : null, // a script or a saved page may bring anything
+            onChange: (value) => (kind === "from" ? model.setDateFrom(value ?? "") : model.setDateTo(value ?? "")),
+            size: "small", disabled: !this.props.state.rootName,
         };
     }
 }
@@ -254,7 +256,7 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
     private statusHost: HTMLDivElement | undefined;
     private resultsHost: HTMLDivElement | undefined;
     private queryInput: Textarea | undefined;
-    private modeSelect: SelectView<IListBoxItem> | undefined;
+    private modeSelect: Select | undefined;
     private filtersButton: ButtonView | undefined;
     private searchButton: ButtonView | undefined;
     private filtersView: RootFiltersView | undefined;
@@ -304,7 +306,9 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
         this.queryInput = nameElement(this.child(new Textarea(this.queryProps())), "textarea", "mneme-search-input");
         this.queryInput.root.style.flex = "1 1 0";
         this.listen(this.queryInput.root, "keydown", this.queryKeyDown);
-        this.modeSelect = this.child(new SelectView<IListBoxItem>(this.modeProps()));
+        this.modeSelect = nameElement(this.child(new Select(this.modeProps())), "select", "mneme-search-mode");
+        this.modeSelect.root.style.width = "110px";
+        this.modeSelect.root.style.flex = "none";
         this.filtersButton = this.child(new ButtonView(this.filterButtonProps()));
         this.searchButton = this.child(new ButtonView(this.searchButtonProps()));
         controls.append(this.queryInput.root, this.modeSelect.root, this.filtersButton.root, this.searchButton.root);
@@ -406,12 +410,10 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
         };
     }
 
-    private modeProps(state = projectState(this.model.state.get()), disabled = state.resolving || state.searching): SelectViewProps<IListBoxItem> {
-        const items = modeItems();
+    private modeProps(state = projectState(this.model.state.get()), disabled = state.resolving || state.searching): SelectProps<ListItem> {
         return {
-            name: "mneme-search-mode", size: "sm", width: 110, items,
-            value: items.find((item) => item.value === state.searchMode) ?? items[0],
-            onChange: (item) => this.model.setMode(item.value as MnemeSearchMode), disabled, filterMode: "off",
+            size: "small", items: modeItems(), value: state.searchMode, disabled, label: t("mneme.searchMode"),
+            onChange: (value) => this.model.setMode(value as MnemeSearchMode),
         };
     }
 

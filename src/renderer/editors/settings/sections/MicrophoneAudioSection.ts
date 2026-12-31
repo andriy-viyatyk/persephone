@@ -5,8 +5,8 @@ import { CheckboxView } from "../../../uikit/Checkbox/CheckboxView";
 import type { CheckboxProps } from "../../../uikit/Checkbox/CheckboxView";
 import { InputView } from "../../../uikit/Input/InputView";
 import type { InputProps } from "../../../uikit/Input/InputView";
-import { SelectView, type SelectViewProps } from "../../../uikit/Select/SelectView";
-import type { IListBoxItem } from "../../../uikit/ListBox/types";
+import { Select, type ListItem, type SelectProps } from "@persephone-ui/core";
+import { nameElement } from "../../../uikit/shared/name-element";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { createSectionRoot, helpLabel, panel, settingsFieldLabel, text } from "./settings-native";
 import { t } from "../../../../shared/i18n/t";
@@ -17,15 +17,14 @@ import { translatedFeatureUnavailableReason } from "../../../../shared/platform-
 import { NumberField } from "../fields/NumberField";
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
-import "../../../uikit/Select/Select.css";
 
 type MicrophoneProfileView = CheckboxView | InputView;
 
 export class MicrophoneAudioSectionView extends VanillaView<Record<string, never>> {
     private device = "";
-    private devices: IListBoxItem[] = [];
+    private devices: ListItem[] = [];
     private defaultDeviceId = "";
-    private deviceSelect: SelectView<IListBoxItem> | undefined;
+    private deviceSelect: Select | undefined;
     private cleanCheckbox: CheckboxView | undefined;
     private profileHost: HTMLElement | undefined;
     private profileViews: MicrophoneProfileView[] = [];
@@ -62,7 +61,7 @@ export class MicrophoneAudioSectionView extends VanillaView<Record<string, never
 
         const deviceRow = panel({ direction: "row", align: "center", gap: "md", paddingBottom: "md" });
         const deviceHost = panel({ maxWidth: 640, flex: 1 });
-        this.deviceSelect = this.child(new SelectView(this.deviceProps()));
+        this.deviceSelect = nameElement(this.child(new Select(this.deviceProps())), "select", "microphone-device");
         deviceHost.append(this.deviceSelect.root);
         this.deviceSelect.mount();
         deviceRow.append(helpLabel(t("settings.microphoneDevice"), t("settings.microphoneDeviceHelp"), (cleanup) => this.own(cleanup)), deviceHost);
@@ -103,13 +102,13 @@ export class MicrophoneAudioSectionView extends VanillaView<Record<string, never
 
     private readonly onCleanChange = (checked: boolean): void => settings.set("microphone.clean", checked);
 
-    private deviceProps(): SelectViewProps<IListBoxItem> {
+    private deviceProps(): SelectProps<ListItem> {
         const items = this.devices.length ? this.devices : [{ value: "", label: t("settings.microphoneNoDevice") }];
-        return { items, value: items.find((item) => item.value === this.device) ?? items[0], onChange: this.onDeviceChange };
+        return { items, value: (items.find((item) => item.value === this.device) ?? items[0])?.value, onChange: this.onDeviceChange, label: t("settings.microphoneDevice") };
     }
 
-    private readonly onDeviceChange = (item: IListBoxItem | null): void => {
-        this.device = (item?.value as string) ?? "";
+    private readonly onDeviceChange = (value: ListItem["value"] | null): void => {
+        this.device = String(value ?? "");
         this.deviceSelect?.update(this.deviceProps());
         this.renderProfile();
     };

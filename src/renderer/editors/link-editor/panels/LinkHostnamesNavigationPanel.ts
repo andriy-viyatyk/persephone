@@ -1,17 +1,17 @@
-import { CategoryListView } from "../../../uikit/CategoryList/CategoryListView";
-import type { CategoryListProps } from "../../../uikit/CategoryList/CategoryListView";
+import { CategoryList, type CategoryListProps } from "../../../uikit/kit-advanced";
+import { nameElement } from "../../../uikit/shared/name-element";
 import type { LinkFilterNavigationStrategy } from "../LinkFilterNavigationPanelView";
 import { t } from "../../../../shared/i18n/t";
 
 function categoryProps(editor: Parameters<LinkFilterNavigationStrategy["topView"]>[0]): CategoryListProps {
     const state = editor.state.get();
     return {
-        name: "link-hostnames",
-        items: state.hostnames,
+        compact: true,
+        names: state.hostnames,
         value: state.selectedHostname,
         onChange: editor.setSelectedHostname,
-        getCount: editor.getHostnameCount,
-        separator: "\0",
+        countOf: editor.getHostnameCount,
+        separator: null,
         rootLabel: t("links.all"),
     };
 }
@@ -19,10 +19,10 @@ function categoryProps(editor: Parameters<LinkFilterNavigationStrategy["topView"
 export const linkHostnamesNavigationStrategy: LinkFilterNavigationStrategy = {
     name: "hostnames",
     topView(editor) {
-        let categoryList: CategoryListView | undefined;
+        let categoryList: CategoryList | undefined;
         return {
             create() {
-                categoryList = new CategoryListView(categoryProps(editor));
+                categoryList = nameElement(new CategoryList(categoryProps(editor)), "category-list", "link-hostnames");
                 return {
                     root: categoryList.root,
                     mount: () => categoryList?.mount(),

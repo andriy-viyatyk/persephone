@@ -5,16 +5,15 @@ import { errMessage } from "../../../../shared/utils";
 import { getActiveLocale } from "../../../../shared/i18n/active-locale";
 import { t } from "../../../../shared/i18n/t";
 import type { LanguageSummary } from "../../../api/types/languages";
-import { SelectView, type SelectViewProps } from "../../../uikit/Select/SelectView";
-import type { IListBoxItem } from "../../../uikit/ListBox/types";
+import { Select, type ListItem, type SelectProps } from "@persephone-ui/core";
+import { nameElement } from "../../../uikit/shared/name-element";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { createSectionRoot, panel, text } from "./settings-native";
-import "../../../uikit/Select/Select.css";
 
 export class LanguageSectionView extends VanillaView<Record<string, never>> {
-    private select: SelectView<IListBoxItem> | undefined;
+    private select: Select | undefined;
     private status: HTMLSpanElement | undefined;
-    private options: (Omit<IListBoxItem, "label"> & { readonly nativeName: string; readonly englishName: string; readonly completeness: number })[] = [];
+    private options: (Omit<ListItem, "label"> & { readonly nativeName: string; readonly englishName: string; readonly completeness: number })[] = [];
     private effectiveLanguage: ((requested: string) => { code: string; name: string }) | undefined;
     private busy = false;
 
@@ -23,7 +22,7 @@ export class LanguageSectionView extends VanillaView<Record<string, never>> {
     }
 
     protected onMount(): void {
-        this.select = this.child(new SelectView(this.selectProps()));
+        this.select = nameElement(this.child(new Select(this.selectProps())), "select", "settings-language");
         this.root.append(panel({ maxWidth: 420, paddingBottom: "sm" }, this.select.root));
         this.select.mount();
         this.status = text("", { color: "light", size: "xs" });
@@ -39,7 +38,7 @@ export class LanguageSectionView extends VanillaView<Record<string, never>> {
         this.status = undefined;
     }
 
-    private selectProps(): SelectViewProps<IListBoxItem> {
+    private selectProps(): SelectProps<ListItem> {
         const selectedValue = settings.get<string>("language");
         const items = this.options.map((option) => ({
             ...option,
@@ -52,10 +51,10 @@ export class LanguageSectionView extends VanillaView<Record<string, never>> {
                 }),
         }));
         return {
-            "aria-label": t("settings.groupTitleLanguage"),
+            label: t("settings.groupTitleLanguage"),
             items,
-            value: items.find((option) => option.value === selectedValue) ?? items[0] ?? null,
-            onChange: (item) => { void this.handleLanguageChange(item.value); },
+            value: (items.find((option) => option.value === selectedValue) ?? items[0])?.value ?? null,
+            onChange: (value) => { void this.handleLanguageChange(value); },
         };
     }
 
@@ -87,7 +86,7 @@ export class LanguageSectionView extends VanillaView<Record<string, never>> {
         this.status.textContent = !effective || effective.code === getActiveLocale() ? "" : t("settings.languageReloadStatus");
     }
 
-    private async handleLanguageChange(value: string | number): Promise<void> {
+    private async handleLanguageChange(value: ListItem["value"] | null): Promise<void> {
         if (this.busy || typeof value !== "string" || value === settings.get<string>("language")) return;
         this.busy = true;
         try {

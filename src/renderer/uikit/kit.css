@@ -10,6 +10,9 @@
     [data-type="icon-button"] svg,
     [data-type="segmented-control"] svg,
     .pk-menu-icon svg,
+    .pk-list-icon > svg,
+    .pk-list-trailing svg,
+    .pk-select-icon > svg,
     .pk-dialog-buttons > .pk-button > svg,
     .pk-dialog > .pk-panel-header > svg {
         flex: none;

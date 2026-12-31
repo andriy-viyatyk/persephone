@@ -1,14 +1,12 @@
 import { DialogFrameView } from "../../uikit/Dialog/DialogFrameView";
 import { InputView, type InputProps } from "../../uikit/Input/InputView";
-import { PathInputView } from "../../uikit/PathInput/PathInputView";
 import {
     applyPanelAttributes,
     createPanelElement,
     resolvePanelAttributes,
 } from "../../uikit/Panel/panel-style";
-import { SelectView } from "../../uikit/Select/SelectView";
-import { TagsInputView } from "../../uikit/TagsInput/TagsInputView";
-import { Textarea } from "@persephone-ui/core";
+import { PathInput, TagsInput } from "../../uikit/kit-advanced";
+import { Select, Textarea } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { KeyedList } from "../../uikit/shared/keyed-list";
@@ -19,9 +17,6 @@ import { resolveRoutedSrc } from "./routed-src";
 import { t } from "../../../shared/i18n/t";
 import type { EditLinkDialogModel } from "./EditLinkDialog";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
-import "../../uikit/PathInput/PathInput.css";
-import "../../uikit/Select/Select.css";
-import "../../uikit/TagsInput/TagsInput.css";
 
 const LABEL_WIDTH = 80;
 
@@ -217,9 +212,9 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
     private readonly model: EditLinkDialogModel;
     private titleView: Textarea | undefined;
     private hrefView: InputView | undefined;
-    private categoryView: PathInputView | undefined;
-    private targetView: SelectView<TargetOption> | undefined;
-    private tagsView: TagsInputView | undefined;
+    private categoryView: PathInput | undefined;
+    private targetView: Select<TargetOption> | undefined;
+    private tagsView: TagsInput | undefined;
     private imageView: InputView | undefined;
     private previewSwap: SubtreeSwap<string> | undefined;
     private discoveredImagesSwap: SubtreeSwap<"images"> | undefined;
@@ -245,30 +240,27 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
             onChange: this.model.setHref,
             placeholder: t("links.linkUrlPlaceholder"),
         }));
-        const categoryView = this.mountChild(new PathInputView({
-            name: "edit-link-category",
+        const categoryView = nameElement(this.mountChild(new PathInput({
+            label: t("links.categoryLabel"),
             value: state.category,
+            onInput: this.model.setCategory,
             onChange: this.model.setCategory,
-            onBlur: this.model.setCategoryFromBlur,
             paths: state.categories,
-            separator: "/",
             placeholder: t("links.categoryPathPlaceholder"),
-        }));
-        const targetView = this.mountChild(new SelectView<TargetOption>({
-            name: "edit-link-target",
+        })), "path-input", "edit-link-category");
+        const targetView = nameElement(this.mountChild(new Select<TargetOption>({
+            label: t("links.targetLabel"),
             items: getTargetEditorOptions(),
-            value: this.selectedTarget(state.target),
-            onChange: (option) => this.model.setTarget(option.value),
-        }));
-        const tagsView = this.mountChild(new TagsInputView({
-            name: "edit-link-tags",
+            value: this.selectedTarget(state.target).value,
+            onChange: (value) => this.model.setTarget(String(value)),
+        })), "select", "edit-link-target");
+        const tagsView = nameElement(this.mountChild(new TagsInput({
+            label: t("links.tagsLabel"),
             value: state.tags,
             onChange: this.model.setTags,
-            items: state.availableTags,
-            separator: ":",
-            maxDepth: 1,
+            suggestions: state.availableTags,
             placeholder: t("links.addTagPlaceholder"),
-        }));
+        })), "tags-input", "edit-link-tags");
         const imageView = this.mountChild(new InputView(this.imageProps(state)));
 
         this.titleView = titleView;
@@ -336,30 +328,9 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
             onChange: this.model.setHref,
             placeholder: t("links.linkUrlPlaceholder"),
         });
-        this.categoryView.update({
-            name: "edit-link-category",
-            value: state.category,
-            onChange: this.model.setCategory,
-            onBlur: this.model.setCategoryFromBlur,
-            paths: state.categories,
-            separator: "/",
-            placeholder: t("links.categoryPathPlaceholder"),
-        });
-        this.targetView.update({
-            name: "edit-link-target",
-            items: getTargetEditorOptions(),
-            value: this.selectedTarget(state.target),
-            onChange: (option) => this.model.setTarget(option.value),
-        });
-        this.tagsView.update({
-            name: "edit-link-tags",
-            value: state.tags,
-            onChange: this.model.setTags,
-            items: state.availableTags,
-            separator: ":",
-            maxDepth: 1,
-            placeholder: t("links.addTagPlaceholder"),
-        });
+        this.categoryView.update({ value: state.category, paths: state.categories });
+        this.targetView.update({ value: this.selectedTarget(state.target).value });
+        this.tagsView.update({ value: state.tags, suggestions: state.availableTags });
 
         this.imageView.update(this.imageProps(state));
 

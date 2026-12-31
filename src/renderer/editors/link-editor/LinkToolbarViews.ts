@@ -1,6 +1,6 @@
 import { createContentsElement } from "../../uikit/shared/create-contents-element";
-import type { BreadcrumbProps } from "../../uikit/Breadcrumb/BreadcrumbView";
-import { BreadcrumbView } from "../../uikit/Breadcrumb/BreadcrumbView";
+import { Breadcrumb, type BreadcrumbProps } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
 import { InputView } from "../../uikit/Input/InputView";
 import type { InputProps } from "../../uikit/Input/InputView";
@@ -54,9 +54,13 @@ function selectLinkBreadcrumb(state: LinkEditorState): LinkBreadcrumbProjection 
     };
 }
 
+function breadcrumbKind({ expandedPanel }: LinkBreadcrumbProjection): "tags" | "hostnames" | "categories" {
+    return expandedPanel === "tags" || expandedPanel === "hostnames" ? expandedPanel : "categories";
+}
+
 export class LinkBreadcrumbView extends VanillaView<{ model: LinkEditor }> {
     private readonly model: LinkEditor;
-    private breadcrumb: BreadcrumbView | undefined;
+    private breadcrumb: Breadcrumb | undefined;
     private stateSubscription: (() => void) | undefined;
 
     public constructor(props: { model: LinkEditor }) {
@@ -65,11 +69,10 @@ export class LinkBreadcrumbView extends VanillaView<{ model: LinkEditor }> {
     }
 
     protected onMount(): void {
-        this.breadcrumb = this.child(new BreadcrumbView(this.breadcrumbProps(
-            selectLinkBreadcrumb(this.model.state.get()),
-        )));
+        this.breadcrumb = this.child(new Breadcrumb());
         this.root.append(this.breadcrumb.root);
         this.breadcrumb.mount();
+        this.sync(selectLinkBreadcrumb(this.model.state.get()));
         this.bindState();
         this.own(() => {
             this.stateSubscription?.();
@@ -94,33 +97,37 @@ export class LinkBreadcrumbView extends VanillaView<{ model: LinkEditor }> {
     }
 
     private sync(projection: LinkBreadcrumbProjection): void {
-        this.breadcrumb?.update(this.breadcrumbProps(projection));
+        if (!this.breadcrumb) return;
+        this.breadcrumb.update(this.breadcrumbProps(projection));
+        nameElement(this.breadcrumb, "breadcrumb", `link-editor-breadcrumb-${breadcrumbKind(projection)}`);
     }
 
     private breadcrumbProps(projection: LinkBreadcrumbProjection): BreadcrumbProps {
-        if (projection.expandedPanel === "tags") {
+        const kind = breadcrumbKind(projection);
+        if (kind === "tags") {
             return {
-                name: "link-editor-breadcrumb-tags",
                 rootLabel: t("shell.tags"),
                 value: projection.selectedTag,
                 onChange: this.model.setSelectedTag,
-                separators: ":",
-                trailingParentSeparator: true,
+                separator: ":",
+                keepSeparator: true,
             };
         }
-        if (projection.expandedPanel === "hostnames") {
+        if (kind === "hostnames") {
             return {
-                name: "link-editor-breadcrumb-hostnames",
                 rootLabel: t("shell.hostnames"),
                 value: projection.selectedHostname,
                 onChange: this.model.setSelectedHostname,
+                separator: undefined,
+                keepSeparator: false,
             };
         }
         return {
-            name: "link-editor-breadcrumb-categories",
             rootLabel: t("links.collections"),
             value: projection.selectedCategory,
             onChange: this.model.setSelectedCategory,
+            separator: undefined,
+            keepSeparator: false,
         };
     }
 }

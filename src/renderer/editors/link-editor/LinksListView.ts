@@ -1,397 +1,221 @@
+import { List, searchWords, type ListItem, type RowAlign } from "@persephone-ui/core";
 import type { ILink } from "../../api/types/io.tree";
-import {
-    createTreeProviderItemIconElement,
-} from "../../components/icons/icon-elements";
+import { createTreeProviderItemIconElement } from "../../components/icons/icon-elements";
 import { TraitTypeId, setTraitDragData } from "../../core/traits";
 import { pointsToFolder } from "../../core/traits/linkTraits";
-import { linkAsItem } from "./link-collection";
-import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { ListItemView } from "../../uikit/ListBox/ListItemView";
-import { createPanelElement } from "../../uikit/Panel/panel-style";
-import type { ElementLength, Percent, RenderGridOptions } from "../../uikit/DataGrid";
-import { PooledRowHost, type PooledRowView, type RowAdapter } from "../../uikit/shared/pooled-row-host";
-import { setTooltip } from "@persephone-ui/core";
+import { nameElement } from "../../uikit/shared/name-element";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { IconName } from "../../theme/icon-registry";
+import { linkAsItem } from "./link-collection";
 import { createLinkTooltipContent } from "./LinkTooltipView";
 import type { LinksListProps } from "./LinksList";
-import type { ImageRoute } from "./routed-src";
 import { FaviconRowTracker } from "./FaviconRowTracker";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/ListBox/ListItem.css";
-import "../../uikit/Panel/Panel.css";
+import "./LinksList.css";
 
 const ROW_HEIGHT = 24;
 
 const defaultGetId = (link: ILink): string => link.id ?? link.href;
 
-/** The host retains each record through teardown so pooled child views remain disposable. */
-interface CellParts extends PooledRowView {
-    root: HTMLElement;
-    mount(): HTMLElement;
-    dispose(): void;
-    index: number;
-    rowWrapper: HTMLElement;
-    rowView: ListItemView;
-    actionsHost: HTMLElement;
-    additionalIconHost: HTMLElement;
-    additionalIcon?: IconName;
-    editButton?: IconButtonView;
-    editButtonRelease?: () => void;
-    deleteButton?: IconButtonView;
-    deleteButtonRelease?: () => void;
+interface LinkRow extends ListItem {
     link: ILink;
-    selected: boolean;
-    dropTarget: boolean;
-    isDragging: boolean;
-    searchText: string;
-    dragSourceId?: LinksListProps["dragSourceId"];
-    onDragStartOverride?: LinksListProps["onDragStartOverride"];
-    allTags?: string[];
-    imageProxy?: ImageRoute | null;
-    onSelect?: LinksListProps["onSelect"];
-    onEdit?: LinksListProps["onEdit"];
-    onDelete?: LinksListProps["onDelete"];
-    onDoubleClick?: LinksListProps["onDoubleClick"];
-    onContextMenu?: LinksListProps["onContextMenu"];
-    onToggleTag?: LinksListProps["onToggleTag"];
-    onDragEnter?: LinksListProps["onItemDragEnter"];
-    onDragOver?: LinksListProps["onItemDragOver"];
-    onDragLeave?: LinksListProps["onItemDragLeave"];
-    onDrop?: LinksListProps["onItemDrop"];
-    removeListeners: (() => void)[];
+    /** A row that goes up: no buttons, menu, drag or selection. */
+    isParent: boolean;
+    /** What its trailing part was made for. */
+    trailingKey: string;
 }
 
-const columnWidth: ElementLength = (() => "100%" as Percent) as ElementLength;
+/** The rows. What is selected, and what a click does with it, is up to who shows them. */
+class LinkRows extends List<LinkRow> {
+    private readonly owner: () => LinksListProps;
+    private readonly icons = new WeakMap<ILink, Element>();
 
-function createFocusScope(): HTMLDivElement {
-    const element = createPanelElement({
-        name: "links-list-focus-scope",
-        direction: "column",
-        flex: 1,
-        minWidth: 0,
-        minHeight: 0,
-        overflow: "hidden",
-    });
-    element.tabIndex = 0;
-    element.setAttribute("data-focus-selection", "");
-    return element;
+    public constructor(owner: () => LinksListProps) {
+        super({
+            rowHeight: ROW_HEIGHT,
+            draggable: (row) => !row.isParent && Boolean(owner().dragSourceId),
+            onDragStart: (row, event) => this.startDrag(row, event),
+        });
+        this.owner = owner;
+    }
+
+    public showLinks(links: ILink[], rowOf: (link: ILink) => LinkRow): void {
+        this.update({ items: links.map(rowOf) });
+    }
+
+    /** Draws the rows again, those of `links` with a new icon. */
+    public refresh(links: ILink[]): void {
+        for (const link of links) this.icons.delete(link);
+        this.redraw();
+    }
+
+    protected override iconOf({ link }: LinkRow): Element {
+        let icon = this.icons.get(link);
+        if (!icon) this.icons.set(link, (icon = createTreeProviderItemIconElement(link)));
+        return icon;
+    }
+
+    /** The links are filtered already, also by what isn't in the title; the words are only marked. */
+    protected override wordsOf(): string[] {
+        return searchWords(this.owner().searchText ?? "");
+    }
+
+    protected override find(): LinkRow[] {
+        return this.props.items ?? [];
+    }
+
+    protected override pick(index: number, event?: MouseEvent | KeyboardEvent): void {
+        this.owner().onSelect?.(this.shown[index].link, event instanceof MouseEvent ? event : undefined);
+    }
+
+    protected override enter(index: number): void {
+        this.open(this.shown[index]);
+    }
+
+    protected override open({ link }: LinkRow): void {
+        const { onDoubleClick, onEdit } = this.owner();
+        if (onDoubleClick) onDoubleClick(link);
+        else onEdit?.(link);
+    }
+
+    protected override showItem(element: HTMLElement, { link, isParent }: LinkRow): void {
+        const { getId = defaultGetId, selectedIds, selectedId, dropTargetId } = this.owner();
+        const id = getId(link);
+        const isSelected = !isParent && (selectedIds ? selectedIds.has(id) : id === selectedId);
+        element.dataset.name = "link-row";
+        element.setAttribute("aria-selected", String(isSelected));
+        element.toggleAttribute("data-folder", pointsToFolder(link));
+        if (dropTargetId && id === dropTargetId) element.dataset.drop = "inside";
+    }
+
+    private startDrag({ link }: LinkRow, event: DragEvent): void {
+        const { onDragStartOverride, dragSourceId } = this.owner();
+        event.stopPropagation();
+        if (!event.dataTransfer || onDragStartOverride?.(link, event)) return;
+        event.dataTransfer.clearData("text/plain"); // a text would be put into an editor that it is dropped on
+        setTraitDragData(event.dataTransfer, TraitTypeId.ILink, {
+            items: [linkAsItem(link)],
+            sourceId: typeof dragSourceId === "function" ? dragSourceId() : dragSourceId,
+        });
+    }
 }
 
 export class LinksListView extends VanillaView<LinksListProps> {
-    private readonly rowCount = (): number => this.props.links.length;
+    private readonly rows: LinkRows;
     private readonly faviconTracker: FaviconRowTracker;
-    private readonly pooledRows: PooledRowHost<"link", CellParts>;
-    private subscribedLinks: ILink[] | undefined;
-    private inert = false;
-
-    private readonly adapter: RowAdapter<"link", CellParts> = {
-        events: [],
-        rowCount: this.rowCount,
-        kindFor: (row) => this.props.links[row] ? "link" : undefined,
-        create: (_kind, row) => {
-            const link = this.props.links[row];
-            if (!link) throw new Error(`Missing link at row ${row}.`);
-            return this.createCell(link, row);
-        },
-        update: (record, row) => {
-            const link = this.props.links[row];
-            if (link) this.admitCell(record, row, link);
-        },
-        onRowEvent: () => undefined,
-        updateWrapper: (wrapper) => this.updateCellWrapper(wrapper),
-    };
+    private readonly rowOfLink = new WeakMap<ILink, LinkRow>();
+    private trackedLinks: ILink[] | undefined;
 
     public constructor(props: LinksListProps) {
-        super(props, createFocusScope());
-        this.faviconTracker = new FaviconRowTracker((rows) => {
-            if (!this.inert) this.pooledRows.repaint({ rows });
+        const holder: { view?: LinksListView } = {};
+        const rows = new LinkRows(() => holder.view?.props ?? props);
+        super(props, rows.root);
+        holder.view = this;
+        this.rows = nameElement(this.child(rows), "list", "links-list");
+        this.faviconTracker = new FaviconRowTracker((indexes) => {
+            if (!this.isDisposed) this.rows.refresh(indexes.map((index) => this.props.links[index]).filter(Boolean));
         });
-        this.pooledRows = new PooledRowHost(this, this.root, this.adapter, {
-            grid: this.gridOptions(),
-        });
-
-        // Match ListBoxView's teardown order: listeners become inert, then the grid releases its
-        // pool, then overlay attachments and retained row/button views are disposed.
-        this.own(() => { this.inert = true; });
         this.own(() => this.faviconTracker.dispose());
-        this.own(() => this.pooledRows.dispose());
         this.own(() => this.props.onGridModel?.(null));
     }
 
-    private gridOptions(): Omit<RenderGridOptions, "rowCount" | "renderCell" | "keepCellsAttached"> {
-        return {
-            columnCount: 1,
-            rowHeight: ROW_HEIGHT,
-            columnWidth,
-            fitToWidth: true,
-        };
-    }
-
     protected onMount(): void {
-        this.pooledRows.enter();
-        this.props.onGridModel?.(this.pooledRows.gridModel);
-        this.faviconTracker.track(this.props.links, (index) => index);
-        this.subscribedLinks = this.props.links;
+        this.rows.mount();
+        this.listen(this.root, "contextmenu", (event) => {
+            const row = this.rows.itemOf(event);
+            if (row && !row.isParent) this.props.onContextMenu?.(event, row.link);
+        });
+        this.listen(this.root, "dragenter", (event) => this.forwardDrag(this.props.onItemDragEnter, event));
+        this.listen(this.root, "dragover", (event) => this.forwardDrag(this.props.onItemDragOver, event));
+        this.listen(this.root, "dragleave", (event) => this.forwardDrag(this.props.onItemDragLeave, event));
+        this.listen(this.root, "drop", (event) => this.forwardDrag(this.props.onItemDrop, event));
+        this.sync(this.props);
+        this.props.onGridModel?.({
+            update: () => this.rows.refresh([]),
+            scrollToRow: async (index: number, align?: RowAlign) => this.scrollToIndex(index, align),
+        });
     }
 
     protected onUpdate(props: LinksListProps): void {
-        if (props.links !== this.subscribedLinks) {
+        this.sync(props);
+    }
+
+    private sync(props: LinksListProps): void {
+        if (props.links !== this.trackedLinks) {
             this.faviconTracker.track(props.links, (index) => index);
-            this.subscribedLinks = props.links;
+            this.trackedLinks = props.links;
         }
-
-        // Keep the host's geometry options current without changing its stable renderer.
-        this.pooledRows.setOptions(this.gridOptions());
-
-        // All prop-driven row state is read from this.props. Mark current coordinates dirty.
-        this.pooledRows.repaint({ rows: props.links.map((_link, index) => index) });
+        this.rows.showLinks(props.links, (link) => this.rowOf(link));
     }
 
-    private createCell(link: ILink, index: number): CellParts {
-        const actionsHost = document.createElement("span");
-        actionsHost.style.display = "flex";
-        actionsHost.style.gap = "2px";
-        actionsHost.style.alignItems = "center";
-        actionsHost.style.flexShrink = "0";
+    private scrollToIndex(index: number, align?: RowAlign): void {
+        const link = this.props.links[index];
+        if (link) this.rows.scrollTo(this.rowOf(link).value, align);
+    }
 
-        const additionalIconHost = document.createElement("span");
-        additionalIconHost.style.display = "flex";
-        additionalIconHost.style.alignItems = "center";
-        additionalIconHost.style.flexShrink = "0";
-        actionsHost.append(additionalIconHost);
-
-        const rowView = new ListItemView({
-            name: "link-row",
-            variant: "browse",
-            selectionStyle: "focus",
-            showSelectionIcon: false,
-            selected: false,
-            dropActive: false,
-            searchText: "",
-            iconElement: createTreeProviderItemIconElement(link),
+    /** The same one for the same link, so that a row keeps its buttons while something else changes. */
+    private rowOf(link: ILink): LinkRow {
+        const { parentRow, getId = defaultGetId, getAdditionalIcon, onEdit, onDelete } = this.props;
+        const isParent = link === parentRow;
+        const additionalIcon = getAdditionalIcon?.(link);
+        const trailingKey = [additionalIcon, !isParent && onEdit && "edit", !isParent && onDelete && "delete"].join();
+        const known = this.rowOfLink.get(link);
+        if (known?.trailingKey === trailingKey && known.isParent === isParent) return known;
+        const row: LinkRow = {
+            // The folder above may also be a row of its own.
+            value: isParent ? `..${getId(link)}` : getId(link),
             label: link.title || t("links.untitled"),
-            trailingElement: actionsHost,
-            drag: { draggable: false },
-        });
-        rowView.mount();
-        const rowWrapper = document.createElement("div");
-        rowWrapper.style.flex = "1 1 0%";
-        rowWrapper.style.minWidth = "0";
-        rowWrapper.style.display = "flex";
-
-        const rowPanel = createPanelElement({
-            name: "link-row-wrapper",
-            revealChildrenOnHover: true,
-            flex: 1,
-            minWidth: 0,
-            overflow: "hidden",
-            position: "relative",
-        }, [rowView.root]);
-        rowWrapper.append(rowPanel);
-
-        const record: CellParts = {
-            root: rowWrapper,
-            mount: () => rowWrapper,
-            dispose: () => {
-                record.removeListeners.forEach((remove) => remove());
-                record.editButton?.dispose();
-                record.deleteButton?.dispose();
-                record.rowView.dispose();
-            },
-            index,
-            rowWrapper,
-            rowView,
-            actionsHost,
-            additionalIconHost,
+            tooltip: () => createLinkTooltipContent({
+                link,
+                allTags: this.props.allTags,
+                onToggleTag: this.props.onToggleTag,
+                imageProxy: this.props.imageProxy,
+            }),
+            trailing: () => this.trailingOf(link, isParent, additionalIcon),
             link,
-            selected: false,
-            dropTarget: false,
-            isDragging: false,
-            searchText: "",
-            removeListeners: [],
+            isParent,
+            trailingKey,
         };
-        setTooltip(rowView.root, () => this.tooltipContent(record));
-        this.installCellListeners(record);
-        this.admitCell(record, index, link);
-        return record;
+        this.rowOfLink.set(link, row);
+        return row;
     }
 
-    private admitCell(record: CellParts, row: number, link: ILink): void {
-        const props = this.props;
-        const getId = props.getId ?? defaultGetId;
-        const isParent = link === props.parentRow;
-        const selected = !isParent && (props.selectedIds
-            ? props.selectedIds.has(getId(link))
-            : getId(link) === props.selectedId);
-        const dropTarget = !!props.dropTargetId && getId(link) === props.dropTargetId;
-
-        // This is intentionally a total write. `previous` identifies a coordinate, not an item;
-        // after a scroll every one of these values may belong to the previous occupant.
-        record.index = row;
-        record.link = link;
-        record.selected = selected;
-        record.dropTarget = dropTarget;
-        record.isDragging = false;
-        record.searchText = props.searchText ?? "";
-        record.dragSourceId = isParent ? undefined : props.dragSourceId;
-        record.onDragStartOverride = props.onDragStartOverride;
-        record.allTags = props.allTags;
-        record.imageProxy = props.imageProxy;
-        record.onSelect = props.onSelect;
-        record.onEdit = props.onEdit;
-        record.onDelete = props.onDelete;
-        record.onDoubleClick = props.onDoubleClick;
-        record.onContextMenu = isParent ? undefined : props.onContextMenu;
-        record.onToggleTag = props.onToggleTag;
-        record.onDragEnter = props.onItemDragEnter;
-        record.onDragOver = props.onItemDragOver;
-        record.onDragLeave = props.onItemDragLeave;
-        record.onDrop = props.onItemDrop;
-
-        record.rowWrapper.style.opacity = "";
-
-        record.rowView.root.style.fontWeight = pointsToFolder(link) ? "500" : "";
-        record.rowView.update({
-            name: "link-row",
-            variant: "browse",
-            selectionStyle: "focus",
-            showSelectionIcon: false,
-            selected,
-            dropActive: dropTarget,
-            searchText: record.searchText,
-            iconElement: createTreeProviderItemIconElement(link),
-            label: link.title || t("links.untitled"),
-            trailingElement: record.actionsHost,
-            drag: { draggable: !!record.dragSourceId },
-        });
-
-        record.additionalIcon = props.getAdditionalIcon?.(link);
-        record.additionalIconHost.replaceChildren();
-        if (record.additionalIcon) {
-            record.additionalIconHost.append(
-                createIconElement(record.additionalIcon, { width: 16, height: 16 }),
-            );
+    private trailingOf(link: ILink, isParent: boolean, additionalIcon: IconName | undefined): Element | string {
+        const { onEdit, onDelete } = this.props;
+        const parts: Element[] = [];
+        if (onEdit && !isParent) {
+            parts.push(this.button("link-row-edit", "rename", t("links.edit"), link, () => this.props.onEdit?.(link)));
         }
-        this.syncActionButton(record, "edit", !!record.onEdit && !isParent);
-        this.syncActionButton(record, "delete", !!record.onDelete && !isParent);
-    }
-
-    private updateCellWrapper(wrapper: HTMLElement): void {
-        wrapper.style.boxSizing = "border-box";
-        wrapper.style.padding = "0 4px";
-        wrapper.style.display = "flex";
-        wrapper.style.alignItems = "stretch";
-    }
-
-    private listenRecord<T extends keyof HTMLElementEventMap>(
-        record: CellParts,
-        target: EventTarget,
-        type: T,
-        listener: (event: HTMLElementEventMap[T]) => void,
-    ): () => void {
-        target.addEventListener(type, listener as EventListener);
-        const remove = () => target.removeEventListener(type, listener as EventListener);
-        record.removeListeners.push(remove);
-        return remove;
-    }
-
-    private tooltipContent({ link, allTags, onToggleTag, imageProxy }: CellParts): Node {
-        return createLinkTooltipContent({
-            link,
-            allTags: allTags ?? this.props.allTags,
-            onToggleTag: onToggleTag ?? this.props.onToggleTag,
-            imageProxy: imageProxy ?? this.props.imageProxy,
-        });
-    }
-
-    private syncActionButton(
-        record: CellParts,
-        kind: "edit" | "delete",
-        enabled: boolean,
-    ): void {
-        const key = kind === "edit" ? "editButton" : "deleteButton";
-        const releaseKey = kind === "edit" ? "editButtonRelease" : "deleteButtonRelease";
-        const existing = record[key];
-        if (!enabled) {
-            if (existing) {
-                record[releaseKey]?.();
-                record[releaseKey] = undefined;
-                existing.root.remove();
-                existing.dispose();
-                record[key] = undefined;
-            }
-            return;
+        if (onDelete && !isParent) {
+            parts.push(this.button("link-row-delete", "delete", t("menus.delete"), link, (event) => this.props.onDelete?.(link, event.ctrlKey)));
         }
-        if (existing) return;
-
-        const button = new IconButtonView({
-            name: kind === "edit" ? "link-row-edit" : "link-row-delete",
-            size: "small",
-            title: kind === "edit" ? t("links.edit") : t("menus.delete"),
-            icon: createIconElement(kind === "edit" ? "rename" : "delete"),
-            hideUntilParentHover: true,
-        });
-        button.mount();
-        record.actionsHost.append(button.root);
-        record[key] = button;
-        record[releaseKey] = this.listenRecord(record, button.root, "click", (event) => {
-            const click = event as MouseEvent;
-            click.stopPropagation();
-            record.onSelect?.(record.link);
-            if (kind === "edit") record.onEdit?.(record.link);
-            else record.onDelete?.(record.link, click.ctrlKey);
-        });
+        if (additionalIcon) parts.push(createIconElement(additionalIcon)); // last: it stands at the edge, also while the buttons are hidden
+        if (parts.length === 0) return "";
+        const actions = document.createElement("span");
+        actions.className = "link-row-actions";
+        actions.append(...parts);
+        return actions;
     }
 
-    private installCellListeners(record: CellParts): void {
-        const row = record.rowView.root;
-        this.listenRecord(record, row, "click", (event) => {
-            record.onSelect?.(record.link, event);
-        });
-        this.listenRecord(record, row, "dblclick", () => {
-            if (record.onDoubleClick) record.onDoubleClick(record.link);
-            else record.onEdit?.(record.link);
-        });
-        this.listenRecord(record, row, "contextmenu", (event) => {
-            record.onContextMenu?.(event, record.link);
-        });
-        this.listenRecord(record, row, "dragstart", (event) => {
-            const current = record;
-            if (!current.dragSourceId) {
-                event.preventDefault();
-                return;
-            }
+    private button(name: string, icon: IconName, title: string, link: ILink, onClick: (event: MouseEvent) => void): HTMLButtonElement {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "pk-icon-button";
+        button.dataset.name = name;
+        button.title = title;
+        button.setAttribute("aria-label", title);
+        button.append(createIconElement(icon));
+        button.addEventListener("click", (event) => {
             event.stopPropagation();
-            if (current.onDragStartOverride?.(
-                current.link,
-                event,
-            )) return;
-            if (!event.dataTransfer) return;
-            setTraitDragData(event.dataTransfer, TraitTypeId.ILink, {
-                items: [linkAsItem(current.link)],
-                sourceId: typeof current.dragSourceId === "function" ? current.dragSourceId() : current.dragSourceId,
-            });
-            current.isDragging = true;
-            current.rowWrapper.style.opacity = "0.4";
+            this.props.onSelect?.(link);
+            onClick(event);
         });
-        this.listenRecord(record, row, "dragend", () => {
-            const current = record;
-            current.isDragging = false;
-            current.rowWrapper.style.opacity = "";
-        });
-        this.listenRecord(record, row, "dragenter", (event) => this.forwardDrag(record, "onDragEnter", event as DragEvent));
-        this.listenRecord(record, row, "dragover", (event) => this.forwardDrag(record, "onDragOver", event as DragEvent));
-        this.listenRecord(record, row, "dragleave", (event) => this.forwardDrag(record, "onDragLeave", event as DragEvent));
-        this.listenRecord(record, row, "drop", (event) => this.forwardDrag(record, "onDrop", event as DragEvent));
+        return button;
     }
 
-    private forwardDrag(
-        record: CellParts,
-        callback: "onDragEnter" | "onDragOver" | "onDragLeave" | "onDrop",
-        event: DragEvent,
-    ): void {
-        record[callback]?.(record.link, event);
+    private forwardDrag(handler: LinksListProps["onItemDrop"], event: DragEvent): void {
+        const row = handler && this.rows.itemOf(event);
+        if (row) handler(row.link, event);
     }
 }

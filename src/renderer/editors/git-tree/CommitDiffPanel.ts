@@ -23,7 +23,6 @@ import { SplitterView } from "../../uikit/Splitter/SplitterView";
 import { MonacoDiffEditorHostView } from "../shared/MonacoDiffEditorHostView";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
-import "../../components/file-list/FileList.css";
 import "../../components/git-tree/GitTree.css";
 import { createGitReadErrorLine } from "../../components/git-tree/git-read-error-line";
 import { t } from "../../../shared/i18n/t";
@@ -252,7 +251,7 @@ export class CommitDiffPanelView extends VanillaView<CommitDiffPanelProps> {
             getTrailing: this.getTrailing,
             getContextMenu: this.getContextMenu,
             selectedPath: state.selectedFile,
-            compact: true,
+            small: true,
         };
     }
 
@@ -272,9 +271,9 @@ export class CommitDiffPanelView extends VanillaView<CommitDiffPanelProps> {
         return this.changeMap;
     }
 
-    private readonly getTrailing = (item: FileListItem): Node | null => {
+    private readonly getTrailing = (item: FileListItem): Element | undefined => {
         const change = this.changeMap.get(item.filePath);
-        if (!change) return null;
+        if (!change) return undefined;
         const meta = gitStatusMeta(change.status);
         const badge = document.createElement("span");
         badge.className = "git-status-badge";

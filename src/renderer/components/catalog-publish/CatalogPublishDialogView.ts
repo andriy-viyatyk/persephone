@@ -3,10 +3,8 @@ import { ButtonView } from "../../uikit/Button/ButtonView";
 import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
 import { CheckboxView } from "../../uikit/Checkbox/CheckboxView";
 import { InputView } from "../../uikit/Input/InputView";
-import { Textarea } from "@persephone-ui/core";
+import { Select, Textarea } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
-import { SelectView } from "../../uikit/Select/SelectView";
-import type { IListBoxItem } from "../../uikit/ListBox/types";
 import { VanillaView, type IMountableView } from "../../uikit/shared/vanilla-view";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
@@ -14,7 +12,6 @@ import type { CatalogPublishDialogModel } from "./CatalogPublishDialog";
 import { t } from "../../../shared/i18n/t";
 import { openExternal } from "../../api/shell/shell-calls";
 import { isHttpUrl } from "../../content/link-utils";
-import "../../uikit/Select/Select.css";
 import "./CatalogPublishDialog.css";
 
 const CHANGE_LABEL_KEYS = {
@@ -107,12 +104,11 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
         body.replaceChildren();
 
         if (action === "publish") {
-            const select = new SelectView<IListBoxItem>({ name: policy.sourceSelectName,
+            const select = nameElement(new Select({
                 items: state.sources.map((source) => ({ value: source.key, label: source.label })),
-                value: state.sources.find((source) => source.key === state.sourceKey)
-                    ? { value: state.sourceKey, label: state.sources.find((source) => source.key === state.sourceKey)?.label ?? "" } : null,
-                disabled: state.busy || state.loading, onChange: (item) => { void publisher.selectSource(String(item.value)); },
-            });
+                value: state.sources.some((source) => source.key === state.sourceKey) ? state.sourceKey : null,
+                disabled: state.busy || state.loading, onChange: (value) => { void publisher.selectSource(String(value)); },
+            }), "select", policy.sourceSelectName);
             body.append(this.control(select).root);
             if (!state.sources.length && policy.noSourcesText) body.append(createTextElement(policy.noSourcesText, { size: "sm", color: "warning" }));
             if (policy.defaultPath) body.append(createTextElement(t("board.publishFixedPath", { path: policy.defaultPath }), { size: "sm" }));
