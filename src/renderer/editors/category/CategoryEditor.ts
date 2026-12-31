@@ -10,6 +10,7 @@ import { nameElement } from "../../view/name-element";
 import { createPanelElement } from "../../controls/panel-style";
 import { createTextElement } from "../../controls/text-style";
 import { VanillaView } from "../../view/vanilla-view";
+import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
 import { hrefKey } from "../../components/tree-provider/href-utils";
 import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import { CategoryView } from "../../components/tree-provider/CategoryView";
@@ -76,6 +77,8 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
             () => this.syncSurface(),
         );
         this.ownSubscription(this.model.viewModeState.subscribe(this.handleViewModeStateChange));
+        // Every folder has a page editor of its own, so without this the keyboard is lost when one goes into a folder.
+        if (!isPageAutoFocusBlocked()) this.categoryView?.focus();
     }
 
     protected onUpdate(props: { model: CategoryEditorModel }): void {
@@ -317,6 +320,7 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
         return {
             root: concrete.root,
             get markedItem() { return concrete.markedLink; },
+            focus: () => concrete.focus(),
             mount: () => concrete.mount(),
             update: (nextProps) => concrete.update(this.listProps(nextProps)),
             dispose: () => concrete.dispose(),

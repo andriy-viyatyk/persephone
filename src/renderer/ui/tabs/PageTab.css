@@ -118,12 +118,12 @@
         position: relative;
     }
 
-    [data-type="page-tab"] [data-part="icon"] {
+    [data-type="page-tab"] [data-name="tab-language"] {
         position: relative;
     }
 
     [data-type="page-tab"] [data-part="empty-language"][data-working]::before,
-    [data-type="page-tab"] [data-part="icon"][data-working]::before {
+    [data-type="page-tab"] [data-name="tab-language"][data-working]::before {
         content: "";
         position: absolute;
         z-index: 0;
@@ -139,7 +139,7 @@
     }
 
     [data-type="page-tab"] [data-part="empty-language"][data-working]::after,
-    [data-type="page-tab"] [data-part="icon"][data-working]::after {
+    [data-type="page-tab"] [data-name="tab-language"][data-working]::after {
         content: "";
         position: absolute;
         z-index: 0;
@@ -165,7 +165,7 @@
     }
 
     [data-type="page-tab"] [data-part="empty-language"][data-working] > *,
-    [data-type="page-tab"] [data-part="icon"][data-working] > * {
+    [data-type="page-tab"] [data-name="tab-language"][data-working] svg {
         position: relative;
         z-index: 1;
     }
@@ -179,7 +179,7 @@
 
     @media (prefers-reduced-motion: reduce) {
         [data-type="page-tab"] [data-part="empty-language"][data-working]::after,
-        [data-type="page-tab"] [data-part="icon"][data-working]::after {
+        [data-type="page-tab"] [data-name="tab-language"][data-working]::after {
             animation: none;
         }
     }

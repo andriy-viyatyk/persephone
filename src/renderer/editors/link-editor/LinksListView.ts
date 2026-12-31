@@ -159,6 +159,10 @@ export class LinksListView extends VanillaView<LinksListProps> {
         return this.rows.keyItem?.link;
     }
 
+    public focus(): void {
+        this.rows.focus();
+    }
+
     protected onMount(): void {
         this.rows.mount();
         this.listen(this.root, "contextmenu", (event) => {

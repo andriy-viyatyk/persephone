@@ -97,6 +97,7 @@ export class LanguageSectionView extends VanillaView<Record<string, never>> {
             ui.notify(errMessage(error, t("settings.languageApplyFailed")), "error");
         } finally {
             this.busy = false;
+            if (!this.isDisposed) this.sync(); // the select shows the user's choice, also when it could not be applied
         }
     }
 }

@@ -123,6 +123,9 @@ export class TreeProviderView extends VanillaView<TreeProviderViewProps> {
             reveal: (href) => tree.reveal(href),
             shownItems: () => new Set(tree.shownNodes.map(({ data }) => data)),
             markedNode: () => tree.markedNode,
+            expand: (href) => tree.expandFolder(href),
+            collapse: (href) => tree.collapseFolder(href),
+            collapseAll: () => tree.collapseAll(),
         });
         return tree;
     }
@@ -163,7 +166,7 @@ export class TreeProviderView extends VanillaView<TreeProviderViewProps> {
                 return !sameHref(data.href, provider.rootPath) && (provider.writable || treeActionPolicy(provider).osDrag);
             },
             startDrag: (node, event) => this.startDrag(node, event),
-            acceptsDrag: (event) => this.acceptsDrag(event),
+            acceptsDrag: (event, isOwn) => this.acceptsDrag(event, isOwn),
             drop: (node, event) => {
                 const payload = getTraitDragDataFromEvent(event);
                 if (payload && this.model.canDrop(node, payload)) void this.model.drop(node, payload, event);
@@ -235,13 +238,13 @@ export class TreeProviderView extends VanillaView<TreeProviderViewProps> {
         );
     }
 
-    private acceptsDrag(event: DragEvent): boolean {
+    private acceptsDrag(event: DragEvent, isOwn: boolean): boolean {
         const { dataTransfer } = event;
         const { provider } = this.props;
         if (!dataTransfer || !provider.writable) return false;
         const isFiles = isFileDrag(dataTransfer);
         if (!hasTraitDragData(dataTransfer) && !(isFiles && treeActionPolicy(provider).acceptsFileDrop)) return false;
-        dataTransfer.dropEffect = isFiles ? "copy" : treeDropMode(false, event);
+        dataTransfer.dropEffect = isFiles ? "copy" : treeDropMode(isOwn, event);
         return true;
     }
 

@@ -15,7 +15,8 @@ export interface ProviderTreeLoadingCallbacks {
 /** Owns per-folder lazy-load requests and rejects results from collapsed or replaced folders. */
 export class ProviderTreeLoading {
     private readonly versions = new Map<string, number>();
-    private readonly pending = new Set<string>();
+    /** By key. Whoever wants a folder that is being loaded waits for that load. */
+    private readonly pending = new Map<string, Promise<void>>();
     private readonly loadingHrefs: string[] = [];
     private readonly loadErrors: Record<string, string> = {};
     /** Loaded folders that were not listed since the last full rebuild, by key. See `expireLoaded`. */
@@ -47,18 +48,28 @@ export class ProviderTreeLoading {
         return this.loadMany([...this.expired.values()]);
     }
 
-    async load(href: string, force = false): Promise<void> {
-        if (!this.callbacks.canLoad()) return;
-        force ||= this.expired.has(hrefKey(href));
+    /** Resolves when the folder is loaded, also when another caller has asked for it. */
+    load(href: string, force = false): Promise<void> {
+        if (!this.callbacks.canLoad()) return Promise.resolve();
+        const key = hrefKey(href);
+        force ||= this.expired.has(key);
         const tree = this.callbacks.getTree();
         const node = findNode(tree, href);
-        if (!tree || !node || !node.data.isDirectory || (node.items !== undefined && !force)) return;
+        if (!tree || !node || !node.data.isDirectory || (node.items !== undefined && !force)) return Promise.resolve();
+        const running = this.pending.get(key);
+        if (running) return running;
+        const load = this.loadFolder(tree, href, force).finally(() => {
+            if (this.pending.get(key) === load) this.pending.delete(key);
+        });
+        this.pending.set(key, load);
+        this.markLoading(href); // tells the view, which may ask for the folder again at once
+        return load;
+    }
+
+    private async loadFolder(tree: TreeProviderNode, href: string, force: boolean): Promise<void> {
         const key = hrefKey(href);
-        if (this.pending.has(key)) return;
-        this.pending.add(key);
         const version = (this.versions.get(key) ?? 0) + 1;
         this.versions.set(key, version);
-        this.markLoading(href);
         const operation = this.store.currentOperation();
         try {
             const loaded = await this.store.loadChildren(
@@ -88,8 +99,6 @@ export class ProviderTreeLoading {
             } else if (this.versions.get(key) === version) {
                 this.markStale(href);
             }
-        } finally {
-            if (this.versions.get(key) === version) this.pending.delete(key);
         }
     }
 

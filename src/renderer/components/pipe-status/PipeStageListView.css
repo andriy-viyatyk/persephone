@@ -1,4 +1,4 @@
-@layer components {
+@layer app {
     [data-type="pipe-stage-list"] {
         display: flex;
         flex-direction: column;

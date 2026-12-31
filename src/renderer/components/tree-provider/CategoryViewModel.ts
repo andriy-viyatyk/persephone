@@ -64,6 +64,8 @@ export interface CategoryItemsViewProps {
 export interface CategoryItemsViewHandle extends IMountableView {
     /** The row where the keyboard is, while that is shown. Tiles have none. */
     readonly markedItem?: ITreeProviderItem;
+    /** Tiles have none: their keys are for the whole surface. */
+    focus?(): void;
     update(props: CategoryItemsViewProps): void;
 }
 

@@ -264,6 +264,7 @@ class ToolbarControlRecord {
         if (this.descriptor.type !== "breadcrumb" || this.descriptor.disabled) return;
         const { id, type } = this.descriptor;
         if (this.write(id, value)) this.emit({ id, type, value });
+        else if (this.view instanceof Breadcrumb) this.view.update(this.breadcrumbProps(this.descriptor)); // refused
     };
 
     private switchProps(descriptor: BoardToolbarToggleDescriptor): SwitchProps {
@@ -372,8 +373,10 @@ class ToolbarControlRecord {
     };
 
     private readonly selectChanged = (value: string): void => {
+        if (this.descriptor.type !== "select") return;
         const { id, type } = this.descriptor;
-        if (type === "select" && this.write(id, value)) this.emit({ id, type, value });
+        if (this.write(id, value)) this.emit({ id, type, value });
+        else if (this.view instanceof Select) this.view.update(this.selectProps(this.descriptor)); // refused
     };
 
     private readonly segmentedChanged = (value: string): void => {

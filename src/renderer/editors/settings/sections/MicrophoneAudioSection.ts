@@ -27,6 +27,8 @@ export class MicrophoneAudioSectionView extends VanillaView<Record<string, never
     private deviceSelect: Select | undefined;
     private cleanCheckbox: CheckboxView | undefined;
     private profileHost: HTMLElement | undefined;
+    /** The device whose controls are shown. */
+    private profileDevice = "";
     private profileViews: MicrophoneProfileView[] = [];
     private status: HTMLElement | undefined;
     private readonly statuses = new Map<string, string>();
@@ -136,30 +138,35 @@ export class MicrophoneAudioSectionView extends VanillaView<Record<string, never
         this.status.textContent = [...this.statuses.values()].join(" · ");
     };
 
-    /** Rebuilds the per-device notch controls; the device list or a saved change re-runs it. */
+    /** Builds the notch controls of the device. A change in one of them only updates them, so the focus stays where it is. */
     private renderProfile(): void {
         const host = this.profileHost;
-        if (!host) return;
-        const focused = document.activeElement as HTMLElement | null;
-        const refocus = host.contains(focused) && focused?.dataset.type === "checkbox";
+        if (!host || this.device === this.profileDevice) return;
+        this.profileDevice = this.device;
         for (const view of this.profileViews) this.releaseChild(view);
         this.profileViews = [];
         host.replaceChildren();
         if (!this.device) return;
         const id = this.device;
         const notchStore = appSettingsStore as SettingsStore<Record<string, MicrophoneNotch>>;
-        const notches = notchStore.get("microphone.notches") as Record<string, MicrophoneNotch>;
-        const current = notches[id] ?? { enabled: false, frequency: MICROPHONE_TUNING.notchFrequency, q: MICROPHONE_TUNING.notchQ, gainDb: MICROPHONE_TUNING.notchGainDb };
-        const update = (change: Partial<typeof current>): void => {
-            void notchStore.set("microphone.notches", { ...notchStore.get("microphone.notches") as Record<string, MicrophoneNotch>, [id]: { ...current, ...change } });
+        const notches = () => notchStore.get("microphone.notches") as Record<string, MicrophoneNotch>;
+        const current = (): MicrophoneNotch => notches()[id]
+            ?? { enabled: false, frequency: MICROPHONE_TUNING.notchFrequency, q: MICROPHONE_TUNING.notchQ, gainDb: MICROPHONE_TUNING.notchGainDb };
+        const showCurrent: (() => void)[] = [];
+        const update = (change: Partial<MicrophoneNotch>): void => {
+            void notchStore.set("microphone.notches", { ...notches(), [id]: { ...current(), ...change } });
+            for (const show of showCurrent) show();
         };
 
         const enabledRow = panel({ direction: "row", align: "center", gap: "md", paddingBottom: "sm" });
-        const enabled = this.child(new CheckboxView({ checked: current.enabled, onChange: (checked) => { update({ enabled: checked }); this.renderProfile(); }, children: t("settings.microphoneNotch") }));
+        const enabledProps = (): CheckboxProps => ({
+            checked: current().enabled, onChange: (checked) => update({ enabled: checked }), children: t("settings.microphoneNotch"),
+        });
+        const enabled = this.child(new CheckboxView(enabledProps()));
+        showCurrent.push(() => enabled.update(enabledProps()));
         enabledRow.append(enabled.root);
         enabled.mount();
         host.append(enabledRow);
-        if (refocus) enabled.root.focus();
         this.profileViews.push(enabled);
 
         const fields = panel({ direction: "row", align: "center", gap: "lg", paddingLeft: "xxl" });
@@ -172,22 +179,21 @@ export class MicrophoneAudioSectionView extends VanillaView<Record<string, never
             ["q", t("settings.microphoneQ"), qRange.min, qRange.max],
             ["gainDb", t("settings.microphoneGain"), gainRange.min, gainRange.max],
         ] as const) {
-            let draft = String(current[key]);
+            let draft = String(current()[key]);
             const props = (): InputProps => ({
-                size: "small", width: 64, type: "text", value: draft, disabled: !current.enabled,
+                size: "small", width: 64, type: "text", value: draft, disabled: !current().enabled,
                 onChange: (value) => { draft = value; input.update(props()); },
                 onBlur: () => {
                     const value = Number(draft);
-                    if (draft.trim() && Number.isFinite(value) && value >= min && value <= max) {
-                        if (value !== current[key]) { update({ [key]: value }); this.renderProfile(); }
-                        return;
-                    }
-                    draft = String(current[key]);
+                    const isValid = draft.trim() !== "" && Number.isFinite(value) && value >= min && value <= max;
+                    if (isValid && value !== current()[key]) update({ [key]: value });
+                    draft = String(current()[key]);
                     input.update(props());
                 },
                 onKeyDown: blurOnEnter,
             });
             const input: InputView = this.child(new InputView(props()));
+            showCurrent.push(() => input.update(props()));
             const field = panel({ direction: "row", align: "center", gap: "sm" });
             field.append(settingsFieldLabel(title), input.root);
             input.mount();

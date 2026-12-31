@@ -1,6 +1,9 @@
 import type { GroupSplitter } from "./GroupSplitter";
 
-/** The dark ground between the panels of the two pages; their slots bring no distance of their own there. */
+/**
+ * The dark ground between the panels of the two pages; their slots bring no distance of their own there. The same as `--pk-gap-panels` of the kit:
+ * a number here, because it is needed at every resize.
+ */
 const GAP = 6;
 const MIN_WIDTH = 100;
 

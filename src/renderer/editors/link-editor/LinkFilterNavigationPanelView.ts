@@ -47,6 +47,8 @@ export class LinkFilterNavigationPanelView extends VanillaView<LinkFilterNavigat
     private bottomPanel: HTMLDivElement | undefined;
     private linksList: LinksListView | undefined;
     private gridModel: GridModelCapability | undefined;
+    /** The filter and the link that the list was scrolled to. After that the place is the user's, also when the links change. */
+    private scrolledTo: string | undefined;
     /** Where the user has put the splitter; the list below it comes and goes. */
     private bottomSize: SplitterSize = "50%";
     private editorBinding: (() => void) | undefined;
@@ -137,7 +139,7 @@ export class LinkFilterNavigationPanelView extends VanillaView<LinkFilterNavigat
             ? this.props.strategy.itemsFor(this.props.editor, state.selectedKey)
             : state.links;
         this.syncBottom(items, state.selectedLinkId, state.allTags);
-        this.scrollSelected(items, state.selectedLinkId);
+        this.scrollSelected(items, state);
     };
 
     private syncBottom(items: ILink[], selectedLinkId: string, allTags: string[]): void {
@@ -198,7 +200,7 @@ export class LinkFilterNavigationPanelView extends VanillaView<LinkFilterNavigat
             imageProxy: this.props.editor.imageProxy,
             onGridModel: (grid) => {
                 this.gridModel = grid ?? undefined;
-                this.scrollSelected(items, selectedLinkId);
+                this.scrolledTo = undefined; // a new list is at its top; `applyState` goes to the link
             },
         };
     }
@@ -212,9 +214,12 @@ export class LinkFilterNavigationPanelView extends VanillaView<LinkFilterNavigat
         this.props.editor.toggleTag(item.id, tag);
     };
 
-    private scrollSelected(items: ILink[], selectedLinkId: string): void {
-        if (!selectedLinkId || !this.gridModel) return;
-        const row = items.findIndex((item) => (item.id ?? item.href) === selectedLinkId);
+    private scrollSelected(items: ILink[], { selectedKey, selectedLinkId }: NavigationState): void {
+        const place = selectedLinkId && `${selectedKey}\n${selectedLinkId}`;
+        if (place === this.scrolledTo || !this.gridModel) return;
+        const row = place ? items.findIndex((item) => (item.id ?? item.href) === selectedLinkId) : -1;
+        // A link that isn't in the list yet is gone to when it comes.
+        this.scrolledTo = row >= 0 ? place : undefined;
         if (row >= 0) void this.gridModel.scrollToRow(row, "nearest");
     }
 }

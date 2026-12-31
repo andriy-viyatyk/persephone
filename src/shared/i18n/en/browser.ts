@@ -165,5 +165,7 @@ export const browserCatalog = {
     profileColorCornflowerBlue: { message: "Cornflower Blue" },
     profileColorSienna: { message: "Sienna" },
     linkRouteUnavailable: { message: "Not opened: the link cannot be opened on the route of the page it came from.", note: "Warning. Route means Tor or a proxy." },
+    searchHistory: { message: "Search history", note: "Heading of the list below the address bar: earlier entries of the address bar that fit the typed text." },
+    navigationHistory: { message: "Navigation history", note: "Heading of the list below the address bar: the pages this tab has shown." },
     pageSourceFailed: { message: "Could not read the page source: {error}", note: "{error} is the reason." },
 } as const satisfies Record<string, EnglishCatalogEntry>;

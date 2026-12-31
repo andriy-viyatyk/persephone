@@ -31,8 +31,8 @@ export interface ProviderTreeOwner {
     rootNote(): Node | undefined;
     canDrag(node: TreeProviderNode): boolean;
     startDrag(node: TreeProviderNode, event: DragEvent): void;
-    /** Whether a drag of this kind may be dropped on a row. What is in it can be read only in `drop`. */
-    acceptsDrag(event: DragEvent): boolean;
+    /** Whether a drag of this kind may be dropped on a row. What is in it can be read only in `drop`. `isOwn`: it comes from this tree. */
+    acceptsDrag(event: DragEvent, isOwn: boolean): boolean;
     drop(node: TreeProviderNode, event: DragEvent): void;
 }
 
@@ -53,7 +53,8 @@ export class ProviderTree extends MultiTree<ProviderRow> {
             draggable: ({ node }) => owner.canDrag(node!),
             onDragStart: ({ node }, event) => owner.startDrag(node!, event),
             // Onto a row only: the order is that of the provider.
-            canDrop: ({ target, place, event }) => target?.node !== undefined && place === "inside" && event instanceof DragEvent && owner.acceptsDrag(event),
+            canDrop: ({ source, target, place, event }) =>
+                target?.node !== undefined && place === "inside" && event instanceof DragEvent && owner.acceptsDrag(event, source === this),
             onDrop: ({ target, event }: Drop<ProviderRow>) => owner.drop(target!.node!, event as DragEvent),
             loadItems: ({ node }) => owner.load(node!),
             onSelectedChange: (_values, rows) => owner.changeSelected([...new Set(rows.map(({ node }) => node!.data.href))]),
@@ -84,6 +85,14 @@ export class ProviderTree extends MultiTree<ProviderRow> {
     public reveal(href: string): void {
         const [row] = this.rowsOfHref.get(hrefKey(href)) ?? [];
         if (row) this.scrollTo(row.value);
+    }
+
+    public expandFolder(href: string): void {
+        for (const { value } of this.rowsOfHref.get(hrefKey(href)) ?? []) this.expand(value);
+    }
+
+    public collapseFolder(href: string): void {
+        for (const { value } of this.rowsOfHref.get(hrefKey(href)) ?? []) this.collapse(value);
     }
 
     public get shownNodes(): TreeProviderNode[] {

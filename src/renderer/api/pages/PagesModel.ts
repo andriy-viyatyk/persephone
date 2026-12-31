@@ -6,6 +6,7 @@ import { createLinkData, type ILinkData } from "../../../shared/link-data";
 import { fpIsAbsolute, fpResolve, isPlainLocalPath } from "../../core/utils/file-path";
 import { PageModel } from "./PageModel";
 import type { PagePopoverSize } from "./PageModel";
+import type { EditorModelInstance } from "../../editors/base/EditorModel";
 
 import { PagesQueryModel } from "./PagesQueryModel";
 import { PagesNavigationModel } from "./PagesNavigationModel";
@@ -89,22 +90,23 @@ export class PagesModel extends TModel<OpenFilesState> {
         page.history.setNavigator((historyPageId, filePath, options) =>
             this.lifecycle.navigatePageTo(historyPageId, filePath, options),
         );
-        const editorSubs = new Map<string, () => void>();
+        // By the editor and not by its id: an editor that is switched to takes over the id of the one before it.
+        const editorSubs = new Map<EditorModelInstance, () => void>();
 
         const reconcileEditorSubs = () => {
-            const present = new Set(page.editors.map((e) => e.id));
-            for (const [id, unsub] of editorSubs) {
-                if (!present.has(id)) {
+            const present = new Set(page.editors);
+            for (const [editor, unsub] of editorSubs) {
+                if (!present.has(editor)) {
                     unsub();
-                    editorSubs.delete(id);
+                    editorSubs.delete(editor);
                 }
             }
             for (const editor of page.editors) {
-                if (editorSubs.has(editor.id)) continue;
+                if (editorSubs.has(editor)) continue;
                 const sub = editor.descriptorChanged.subscribe(() => {
                     this.persistence.saveStateDebounced();
                 });
-                editorSubs.set(editor.id, sub);
+                editorSubs.set(editor, sub);
             }
         };
 

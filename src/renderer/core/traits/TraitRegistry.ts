@@ -7,8 +7,6 @@ import { TraitSet } from "./traits";
  */
 export enum TraitTypeId {
     ILink = "ILink",
-    BrowserTab = "BrowserTab",
-    // Added in :
     PageTab = "PageTab",
     GridColumn = "GridColumn",
     PinnedEditor = "PinnedEditor",

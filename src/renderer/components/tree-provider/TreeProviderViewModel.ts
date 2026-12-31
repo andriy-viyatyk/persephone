@@ -1,5 +1,6 @@
 import type { TooltipContent } from "@persephone-ui/core";
 import { TComponentModel } from "../../core/state/model";
+import { LatestRequest } from "../../core/utils/latest-request";
 import type { ITreeProvider, ITreeProviderItem } from "../../api/types/io.tree";
 import type { ContextMenuEvent } from "../../api/events/events";
 import type { TraitDragPayload } from "../../core/traits";
@@ -47,7 +48,6 @@ export interface TreeProviderViewProps {
     selectedHref?: string;
     initialState?: TreeProviderViewSavedState;
     onStateChange?: (state: TreeProviderViewSavedState) => void;
-    refreshKey?: string | number;
     /** Optional per-row trailing content (right-aligned action slot). Receives the row's
      *  ITreeProviderItem; return null for rows without an action. */
     renderTrailing?: (item: ITreeProviderItem) => Element | null | undefined;
@@ -105,6 +105,10 @@ export interface TreeProviderRows {
     shownItems(): ReadonlySet<ITreeProviderItem>;
     /** The row where the keyboard is, while that is shown. */
     markedNode(): TreeProviderNode | undefined;
+    /** While searching the tree has its own open folders. These open and close them, and leave alone those from before the search. */
+    expand(href: string): void;
+    collapse(href: string): void;
+    collapseAll(): void;
 }
 
 interface PublishOptions {
@@ -175,6 +179,12 @@ export class TreeProviderViewModel extends TComponentModel<
         resolveDropTarget: (item) => this.resolveDropTarget(item),
         onContextMenu: (event, selection) => this.props.onContextMenu?.(event, selection),
     });
+
+    /** The build that was begun last. */
+    private building = Promise.resolve();
+    /** The items of the open folders, which come after the build. */
+    private openFolders = Promise.resolve();
+    private readonly reveals = new LatestRequest();
 
     /** The last good tree of a failed build, kept so selection and expansion survive until it recovers. */
     private failedBuild: { lastTree: TreeProviderNode | null } | undefined;
@@ -301,7 +311,13 @@ export class TreeProviderViewModel extends TComponentModel<
         this.reconcileFolderWatches(tree);
     }
 
-    private initializeTree = async () => {
+    private initializeTree = (): Promise<void> => this.reveals.run(() => this.loadFirst(), () => {
+        // As after a restart: the open file is in view, but no folder that was closed is opened for it.
+        const href = this.state.get().selectedValues.at(-1);
+        if (href && this.expansion.visibleNodes(this.state.get().tree).some(({ data }) => sameHref(data.href, href))) this.rows?.reveal(href);
+    });
+
+    private async loadFirst(): Promise<void> {
         // buildTree seeds the canonical map before publishing the first display tree, so its
         // projection already keeps the root open and can include restored-but-unloaded entries.
         await this.buildTree();
@@ -310,7 +326,7 @@ export class TreeProviderViewModel extends TComponentModel<
         if (this.props.initialState?.expandedPaths?.length) {
             await this.loading.loadMany(this.props.initialState.expandedPaths);
         }
-    };
+    }
 
     private reconcileFolderWatches = (tree = this.state.get().tree): void => {
         const { rootPath } = this.props.provider;
@@ -335,7 +351,12 @@ export class TreeProviderViewModel extends TComponentModel<
 
     hasLoadedHref = (href: string): boolean => !!findNode(this.state.get().tree, href);
 
+    /** What the user sees: while searching, the folders of the search. */
     collapseAll = () => {
+        if (this.isSearching && this.rows) {
+            this.rows.collapseAll();
+            return;
+        }
         this.invalidateFolderLoads();
         this.expansion.collapseAll(this.props.provider.rootPath);
         this.publishExpansionChange(true);
@@ -343,7 +364,9 @@ export class TreeProviderViewModel extends TComponentModel<
 
     // ── Tree building ────────────────────────────────────────────────────
 
-    buildTree = async () => {
+    buildTree = (): Promise<void> => (this.building = this.runBuild());
+
+    private async runBuild(): Promise<void> {
         // A drop that outlives the Explorer re-lists through here; a disposed model must not.
         if (this.disposed) return;
         this.invalidateFolderLoads();
@@ -377,13 +400,13 @@ export class TreeProviderViewModel extends TComponentModel<
                 // A watch of a folder that was missing when it subscribed is dead.
                 this.treeWatch.subscribe(provider);
             }
-            void this.loading.loadMany(this.pathsToLoad(), !!previousTree);
+            this.openFolders = this.loading.loadMany(this.pathsToLoad(), !!previousTree);
         } catch (err) {
             if (!operation.isCurrent()) return;
             this.failedBuild = { lastTree: previousTree };
             this.publish(null, { patch: { error: err, loading: false } });
         }
-    };
+    }
 
     private pathsToLoad(): string[] {
         const paths = this.expansion.paths;
@@ -462,46 +485,64 @@ export class TreeProviderViewModel extends TComponentModel<
     /**
      * Expand ancestors, load children if needed, and scroll to make an item visible.
      * Uses provider.rootPath and path-based ancestor computation (works for FileTreeProvider).
+     * Of a provider that isn't local, only what is loaded can be revealed; for anything else nothing happens.
      */
-    revealItem = async (href: string) => {
-        const { provider } = this.props;
-        const { tree } = this.state.get();
-        if (!tree) return;
+    revealItem = (href: string): Promise<void> =>
+        // Loading takes its time, and the user may have gone to another item meanwhile.
+        this.reveals.run(() => this.loadAround(href), () => this.rows?.reveal(href));
 
-        if (treeActionPolicy(provider).reveal === "loaded-only") {
-            if (!findNode(tree, href)) throw new Error(`Explorer item is not loaded: ${href}`);
-            this.rows?.reveal(href);
-            return;
-        }
+    /** Loads and opens the folders around an item. */
+    private async loadAround(href: string): Promise<void> {
+        let building: Promise<void>;
+        let paths: string[] = [];
+        do {
+            building = this.building;
+            await building;
+            const { provider } = this.props;
+            if (!this.state.get().tree) continue;
+            if (treeActionPolicy(provider).reveal === "loaded-only") {
+                if (!this.hasLoadedHref(href)) await this.openFolders; // it may be in one that is just being loaded
+                continue;
+            }
+            // Compute ancestor directory paths from href to rootPath.
+            paths = localTreeAncestorPaths(provider.rootPath, href);
+            await this.loading.loadMany(paths);
+            // A build that has begun meanwhile has dropped what was being loaded.
+        } while (building !== this.building);
 
-        // Compute ancestor directory paths from href to rootPath.
-        const allPaths = localTreeAncestorPaths(provider.rootPath, href);
-        await this.loading.loadMany(allPaths);
-
-        if (this.expansion.expand(allPaths)) this.publishExpansionChange();
-        this.rows?.reveal(href);
-    };
+        if (!this.disposed && this.expansion.expand(paths)) this.publishExpansionChange();
+    }
 
     /** Tree items are keyed by the provider's href, so an agent's "C:/a/b" must become "C:\a\b". */
     private toItemHref = (path: string): string =>
         treeActionPolicy(this.props.provider).pathSemantics.inputToHref(path)
         ?? treePathHref(this.props.provider, path);
 
-    expandPath = async (path: string): Promise<void> => {
+    /** `revealItem` for a script, which is told when there is no such item. */
+    private async revealPath(path: string): Promise<string> {
         const href = this.toItemHref(path);
         await this.revealItem(href);
+        if (treeActionPolicy(this.props.provider).reveal === "loaded-only" && this.state.get().tree && !this.hasLoadedHref(href)) {
+            throw new Error(`Explorer item is not loaded: ${href}`);
+        }
+        return href;
+    }
+
+    expandPath = async (path: string): Promise<void> => {
+        const href = await this.revealPath(path);
         // revealItem loads the ancestors' children only; the folder's own children load here.
         await this.loading.loadMany([href]);
         if (this.expansion.expand([href])) this.publishExpansionChange();
+        if (this.isSearching) this.rows?.expand(href);
     };
 
     collapsePath = async (path: string): Promise<void> => {
-        const href = this.toItemHref(path);
-        await this.revealItem(href);
+        const href = await this.revealPath(path);
         if (this.expansion.collapse(href, this.state.get().tree)) {
             this.loading.invalidate(href);
             this.publishExpansionChange(true);
         }
+        if (this.isSearching) this.rows?.collapse(href);
     };
 
     // ── Click handlers ───────────────────────────────────────────────────

@@ -101,7 +101,6 @@ Every draggable type must have a `TraitTypeId`. Values are serializable strings.
 ```typescript
 export enum TraitTypeId {
     ILink             = "ILink",
-    BrowserTab        = "BrowserTab",
     PinnedLink        = "PinnedLink",
     PageTab           = "PageTab",
     GridColumn        = "GridColumn",
@@ -291,22 +290,22 @@ Some drags reorder items within a single component (tab reorder, grid column reo
 
 The Tools & Editors categories use `PinnedEditor`. Its payload has a `kind`: `source` (an editor or registered board from the tree), `category-item` (a row already in a category) or `category-block` (a whole category). `editors/tools-hub/EditorCategoryColumnListView.ts` starts and accepts these drags; a drop on the tree (`EditorsTreeView.ts`) removes the item from its category. Check the payload shape before use, as `isEditorCategoryDragData` does.
 
-Example from the native `BrowserTabsPanel.ts`:
+Example, shortened from `PageTabView.ts`:
 
 ```typescript
 // Drag source
 const onDragStart = (event: DragEvent): void => {
     event.stopPropagation();
-    setTraitDragData(event.dataTransfer, TraitTypeId.BrowserTab, { tabId: tab.id });
+    setTraitDragData(event.dataTransfer, TraitTypeId.PageTab, { key: page.id });
 };
 
 // Drop target
 const onDrop = (event: DragEvent): void => {
     event.preventDefault();
     const payload = getTraitDragData(event.dataTransfer);
-    if (!payload || payload.typeId !== TraitTypeId.BrowserTab) return;
-    const data = payload.data as { tabId: string };
-    model.moveTab(data.tabId, tab.id);
+    if (!payload || payload.typeId !== TraitTypeId.PageTab) return;
+    const data = payload.data as { key: string };
+    pages.layout.moveTab(data.key, page.id);
 };
 ```
 
@@ -476,7 +475,6 @@ The `LINK`/`FILE_LINK` split keeps each trait single-purpose: identity lives in 
 | TraitTypeId | Drag source | Drop targets | TraitSet registered |
 |---|---|---|---|
 | `ILink` | `LinksListView`, `LinksTilesView`, `TreeProviderView` | `TreeProviderView` and folder pages (link collection, Mneme tree) | Yes — `LINK` + `FILE_LINK` traits |
-| `BrowserTab` | `BrowserTabsPanel` | `BrowserTabsPanel` (reorder) | No |
 | `PinnedLink` | `PinnedLinksPanelView` | `PinnedLinksPanelView` (reorder) | No |
 | `PageTab` | `PageTabView` | `PageTabView`, `RightPageTabsView` (reorder) | No |
 | `GridColumn` | none (declared only) | none | No |

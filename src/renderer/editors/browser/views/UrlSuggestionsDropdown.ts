@@ -8,7 +8,7 @@ import { nameElement } from "../../../view/name-element";
 import { t } from "../../../../shared/i18n/t";
 
 export type SuggestionsMode = "search" | "navigation";
-export interface UrlSuggestionsDropdownProps { anchorEl: Element | null; open: boolean; items: string[]; mode: SuggestionsMode; searchText?: string; hoveredIndex: number; onSelect: (value: string) => void; onClearVisible?: () => void; /** The user has closed it. */ onClose: () => void; }
+export interface UrlSuggestionsDropdownProps { anchorEl: Element; items: string[]; mode: SuggestionsMode; searchText?: string; hoveredIndex: number; onSelect: (value: string) => void; onClearVisible?: () => void; /** The user has closed it. */ onClose: () => void; }
 
 /** The URL field has the keyboard and filters the entries; the list shows both. */
 class UrlList extends List {
@@ -49,7 +49,7 @@ class SuggestionsContentView extends VanillaView<UrlSuggestionsDropdownProps> {
     protected onDispose(): void { if (this.clear) this.releaseChild(this.clear); this.clear = undefined; }
     private sync(props: UrlSuggestionsDropdownProps): void {
         this.list.show(props.items, props.mode === "search" ? props.searchText ?? "" : "", props.hoveredIndex);
-        this.headerLabel.textContent = props.mode === "search" ? "Search History" : "Navigation History";
+        this.headerLabel.textContent = props.mode === "search" ? t("browser.searchHistory") : t("browser.navigationHistory");
         if (props.mode === "search" && props.onClearVisible) { if (!this.clear) { this.clear = this.child(new ButtonView({ name: "url-suggestions-clear", size: "small", variant: "quiet", children: t("menus.clear"), onClick: props.onClearVisible })); this.header.append(this.clear.root); this.clear.mount(); } else this.clear.update({ name: "url-suggestions-clear", size: "small", variant: "quiet", children: t("menus.clear"), onClick: props.onClearVisible }); } else if (this.clear) { this.releaseChild(this.clear); this.clear = undefined; }
     }
 }
@@ -77,8 +77,7 @@ export class UrlSuggestionsDropdownView extends VanillaView<UrlSuggestionsDropdo
     protected onUpdate(props: UrlSuggestionsDropdownProps): void { this.sync(props); }
     protected onDispose(): void { this.content = undefined; }
     private sync(props: UrlSuggestionsDropdownProps): void {
-        const { anchorEl } = props;
         if (this.popover.isOpen) this.content?.update(props);
-        this.popover.setOpen(props.open && anchorEl !== null && props.items.length > 0, anchorEl ?? undefined);
+        this.popover.setOpen(props.items.length > 0, props.anchorEl);
     }
 }

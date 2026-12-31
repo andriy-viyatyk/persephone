@@ -135,17 +135,6 @@ function buildGlobalStyles(): string {
             width: 0;
             height: 0;
         }
-
-        /* TextFooter portal target — hidden when the secondary view pushes
-         * no footer content. The :has() rule also hides the leading Divider
-         * so the user does not see two adjacent dividers with nothing
-         * between them. */
-        .footer-portal-target:empty {
-            display: none;
-        }
-        [data-type="divider"]:has(+ .footer-portal-target:empty) {
-            display: none;
-        }
     `;
 }
 

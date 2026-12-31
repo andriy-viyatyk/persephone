@@ -282,8 +282,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
         if (editor === this.workingEditor) return;
         this.workingUnsubscribe();
         this.workingEditor = editor;
-        setPresence(this.emptyLanguage, "data-working", false);
-        setPresence(this.languageIconHost, "data-working", false);
+        this.applyWorkingIndicator(false);
         if (!editor) return;
         this.applyWorkingIndicator(editor.workingState.get());
         this.workingUnsubscribe = editor.workingState.subscribe(
@@ -292,11 +291,10 @@ export class PageTabView extends VanillaView<PageTabProps> {
     }
 
     private applyWorkingIndicator(working: boolean): void {
-        setPresence(this.emptyLanguage, "data-working", false);
-        setPresence(this.languageIconHost, "data-working", false);
-        if (!working) return;
-        const host = this.currentEditor?.noLanguage ? this.emptyLanguage : this.languageIconHost;
-        if (host) setPresence(host, "data-working", true);
+        const hasLanguage = !this.currentEditor?.noLanguage;
+        setPresence(this.emptyLanguage, "data-working", working && !hasLanguage);
+        // On the button, because the host of its icon has no box.
+        setPresence(this.languageButton.root, "data-working", working && hasLanguage);
     }
 
     private projectEditorState(editor: EditorModel): EditorProjection {

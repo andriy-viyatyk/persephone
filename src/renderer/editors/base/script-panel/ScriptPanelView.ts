@@ -303,9 +303,14 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
         return {
             items: [UNSAVED_ENTRY, ...availableScripts],
             value: getSelectedDropdownEntry(this.scriptModel.state.get(), availableScripts)?.value ?? UNSAVED_ENTRY.value,
-            onChange: (_value, item) => { void this.scriptModel.selectScript(item?.entry?.path ?? null); },
+            onChange: (_value, item) => { void this.chooseScript(item?.entry?.path ?? null); },
             size: "small",
         };
+    }
+
+    private async chooseScript(path: string | null): Promise<void> {
+        await this.scriptModel.selectScript(path);
+        this.syncToolbar(); // a script that can't be read isn't taken, and the select goes back
     }
 
     private saveButtonProps(state: ScriptPanelState): IconButtonProps {

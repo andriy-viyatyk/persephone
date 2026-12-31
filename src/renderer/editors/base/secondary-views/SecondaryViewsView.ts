@@ -3,6 +3,7 @@ import type { EditorModelInstance as EditorModel } from "../EditorModel";
 import { createEditorIconElement, subscribeFileIconElements } from "../../../components/icons/icon-elements";
 import { createIconElement } from "../../../view/slots";
 import { nameElement } from "../../../view/name-element";
+import { createPanelElement } from "../../../controls/panel-style";
 import { guard } from "../../../core/utils/guard";
 import { VanillaView } from "../../../view/vanilla-view";
 import type { SecondaryViewsModel } from "../../../api/pages/SecondaryViewsModel";
@@ -45,6 +46,8 @@ interface PanelRecord {
 /** Native controlled host for the secondary-view stack and splitter. */
 export class SecondaryViewsView extends VanillaView<SecondaryViewsProps> {
     private readonly records = new Map<string, PanelRecord>();
+    /** The sidebar itself. `isFocusInSidebar` knows it by its name. */
+    private readonly container = createPanelElement({ name: "secondary-views-container", direction: "column" });
     private readonly stack = nameElement(new PanelStack({ onChange: (key) => this.props.onActivatePanel(key) }), "collapsible-panel-stack", "secondary-views-stack");
     private readonly splitter: Splitter;
     /** While the panels' views are updated together, their headers are shown once at the end. */
@@ -59,7 +62,7 @@ export class SecondaryViewsView extends VanillaView<SecondaryViewsProps> {
         super(props, document.createElement("div"));
         this.root.style.display = "contents";
         const { width } = props.nav.state.get();
-        this.stack.root.style.flex = `0 0 ${width}px`; // until the splitter is seen
+        this.container.style.flex = `0 0 ${width}px`; // until the splitter is seen
         this.splitter = nameElement(new Splitter({
             size: width,
             min: MIN_WIDTH,
@@ -69,7 +72,8 @@ export class SecondaryViewsView extends VanillaView<SecondaryViewsProps> {
     }
 
     protected onMount(): void {
-        this.root.append(this.stack.root, this.splitter.root);
+        this.container.append(this.stack.root);
+        this.root.append(this.container, this.splitter.root);
         this.own(() => this.clearRecords());
         this.iconUnsubscribe = subscribeFileIconElements(() => this.reconcile());
         this.own(() => {

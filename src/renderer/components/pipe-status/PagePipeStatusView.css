@@ -1,4 +1,4 @@
-@layer components {
+@layer app {
     [data-type="page-pipe-status"] {
         display: inline-flex;
         align-items: center;

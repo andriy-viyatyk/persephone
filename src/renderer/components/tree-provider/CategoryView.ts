@@ -107,6 +107,13 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
         return this.driver.model;
     }
 
+    /** The items get the keyboard, also when they aren't loaded yet. */
+    public focus(): void {
+        if (!this.activeItems) this.root.focus({ preventScroll: true }); // it keeps the focus for them
+        else if (this.activeItems.focus) this.activeItems.focus();
+        else this.tileScope.focus({ preventScroll: true });
+    }
+
     protected onMount(): void {
         this.buildStaticDom();
         this.installRootListeners();
@@ -315,6 +322,7 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
                     this.itemsHost.append(this.activeItems.root);
                 }
                 this.activeItems.mount();
+                if (document.activeElement === this.root) this.focus();
             } else {
                 if (this.activeItems.root.parentNode !== this.itemsHost) {
                     this.itemsHost.append(this.activeItems.root);
@@ -381,6 +389,7 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
         this.activeItems = undefined;
         this.activeItemsArm = undefined;
         if (activeItems) {
+            if (!this.isDisposed && this.content.contains(document.activeElement)) this.root.focus({ preventScroll: true });
             this.releaseChild(activeItems);
             activeItems.root.remove();
         }
