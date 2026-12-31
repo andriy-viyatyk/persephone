@@ -5,9 +5,7 @@ const userFolderContents = "menu-bar-bookmark.txt";
 
 async function menuBarFolderRow(ctx, label) {
     return ctx.app.window.screen.evaluate(`() => {
-            const list = document.querySelector('[data-name="menubar-folders"]');
-            const rows = Array.from(list?.querySelectorAll('[data-type="list-item"]') ?? []);
-            const row = rows
+            const row = Array.from(document.querySelectorAll('[data-name="menubar-folders"] [role="option"]'))
                 .find((item) => item.textContent.trim().endsWith(${JSON.stringify(label)}));
             return row?.id ?? null;
         }`);
@@ -117,7 +115,7 @@ export default [
         const key = "clipboard.enabled";
         const original = await ctx.app.settings.get(key);
         const starting = !original;
-        const switchSelector = '[data-name="header-quick-settings"] [data-type="switch"][data-name="header-quick-settings-clipboard-enabled"]';
+        const switchSelector = '[data-name="header-quick-settings"] input[data-name="header-quick-settings-clipboard-enabled"]';
         try {
             await ctx.app.settings.set(key, starting);
             ctx.expect(await ctx.app.settings.get(key)).toBe(starting);
@@ -127,12 +125,12 @@ export default [
                 (activeContext) => activeContext.app.window.screen.evaluate(`() => Boolean(document.querySelector(${JSON.stringify(switchSelector)}))`),
                 Boolean,
             );
-            const switchState = await ctx.app.window.screen.evaluate(`() => document.querySelector(${JSON.stringify(switchSelector)})?.getAttribute("aria-checked") === "true"`);
+            const switchState = await ctx.app.window.screen.evaluate(`() => document.querySelector(${JSON.stringify(switchSelector)})?.checked`);
             ctx.expect(switchState).toBe(Boolean(starting));
 
             await ctx.app.window.screen.click(switchSelector);
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.settings.get(key), (value) => value === original)).toBe(original);
-            const updatedSwitchState = await ctx.app.window.screen.evaluate(`() => document.querySelector(${JSON.stringify(switchSelector)})?.getAttribute("aria-checked") === "true"`);
+            const updatedSwitchState = await ctx.app.window.screen.evaluate(`() => document.querySelector(${JSON.stringify(switchSelector)})?.checked`);
             ctx.expect(updatedSwitchState).toBe(Boolean(original));
         } finally {
             try {
@@ -161,9 +159,9 @@ export default [
             // focus: until the text is in, Ctrl+F is repeated.
             await ctx.waitFor(async (active) => {
                 const typed = await active.app.window.screen.evaluate(`() => {
-                    const input = document.querySelector('[data-name="file-list-search-input"] input');
+                    const input = document.querySelector('[data-name="file-list-search-input"]');
                     if (!input) {
-                        document.querySelector('[data-type="file-list"]')?.focus();
+                        document.querySelector('[data-name="file-list"] [role="listbox"]')?.focus();
                         return false;
                     }
                     input.value = ${JSON.stringify(text)};
@@ -174,9 +172,9 @@ export default [
                 return typed;
             }, Boolean, { message: "The Recent Files search box did not open" });
             const icons = await ctx.waitFor((active) => active.app.window.screen.evaluate(`() =>
-                [...document.querySelectorAll('[data-name="file-list"] [data-type="list-item"]')]
+                [...document.querySelectorAll('[data-name="file-list"] [role="option"]')]
                     .filter((row) => row.checkVisibility({ checkVisibilityCSS: true }))
-                    .map((row) => row.querySelector('[data-part="icon"]').childElementCount)`),
+                    .map((row) => row.querySelector('.pk-list-icon').childElementCount)`),
                 (value) => value.length === rows);
             ctx.expect(icons).toEqual(Array(rows).fill(1));
         };

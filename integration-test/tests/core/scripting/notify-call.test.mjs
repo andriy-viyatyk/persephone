@@ -1,5 +1,6 @@
 // `ui.notify` through the agent's `call` answers when the toast is on screen; the user's answer is read by runId.
 import { test } from "../../../lib/context.mjs";
+import { TOAST } from "../../helpers/ui-parts.mjs";
 
 const LONG_CALL = { timeout: 60000 };
 /** A call that waits for its toast takes the 2 to 25 seconds that the toast is up. */
@@ -31,7 +32,7 @@ export default [
                 .toBe(answer.runId);
 
             await ctx.waitFor(() => ctx.app.window.screen.evaluate(`() => {
-                const toast = [...document.querySelectorAll('[data-type="alert-item"] [data-type="notification"]')]
+                const toast = [...document.querySelectorAll('${TOAST}')]
                     .find((item) => item.textContent.includes("us2666-click"));
                 toast?.click();
                 return Boolean(toast);

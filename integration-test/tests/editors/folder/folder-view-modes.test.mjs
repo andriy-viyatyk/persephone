@@ -7,6 +7,7 @@ import {
     alertMessages, closeAlerts, dataFolder, keptContents, readJson, readText, removeKeptCopies, settle,
 } from "../../core/data-files/helpers.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
+import { menuRow } from "../../helpers/ui-parts.mjs";
 
 const FILE = "folderViewMode.json";
 const DIALOG = { dialog: true };
@@ -63,7 +64,7 @@ function chooseInSecondWindow(ctx, prefix, mode) {
         shown('[data-name="folder-view-mode"]').click();
         const started = Date.now();
         const tick = () => {
-            const row = shown('[data-type="menu-row"][data-name="${mode}"]');
+            const row = shown('${menuRow(mode)}');
             if (row) { row.click(); resolve(true); }
             else if (Date.now() - started > 5000) reject(new Error("The view mode menu did not open."));
             else setTimeout(tick, 50);

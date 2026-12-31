@@ -53,7 +53,7 @@ export async function closePublishDialog(ctx) {
     if (!await evaluate(ctx, `() => Boolean(document.querySelector('${DIALOG}'))`)) return;
     await ctx.waitFor((active) => evaluate(active, `() => {
         const button = document.querySelector('${DIALOG} [data-name="catalog-publish-cancel"]');
-        return !button || (!button.hasAttribute('disabled') && button.getAttribute('data-disabled') !== 'true');
+        return !button?.disabled;
     }`), Boolean, { dialog: true, timeout: 60000 });
     await ctx.call("window.screen.click", ['[data-name="catalog-publish-cancel"]'], { dialog: true });
 }

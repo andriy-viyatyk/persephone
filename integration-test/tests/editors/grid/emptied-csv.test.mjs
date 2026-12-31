@@ -1,10 +1,9 @@
 import { test } from '../../../lib/context.mjs';
 import { open } from '../../helpers/pilot-helpers.mjs';
 import { closePage } from '../helpers.mjs';
-import { cell, editCell, save, headerOn, switchTo, columnKeys } from "./helpers.mjs";
+import { ADD_ROW, cell, header, editCell, save, headerOn, switchTo, columnKeys } from "./helpers.mjs";
 
 const ROOT = 'us-2457-emptied-csv';
-const ADD_ROW = '[data-name="grid-editor-grid-csv"] .avg-add-row';
 
 async function waitRows(ctx, id, expected) {
     await ctx.waitFor(c => c.app.pages[id].editor.rowCount, count => count === expected);
@@ -70,7 +69,7 @@ export default [
         await editor.deleteRows(await editor.rowKeys);
         await waitRows(ctx, page.id, 0);
         // The script leaves the keyboard outside the Grid.
-        await ctx.app.window.screen.click('.avg-header-cell[data-column-key="name"]');
+        await ctx.app.window.screen.click(header('name'));
         ctx.expect(await save(ctx, page)).toBe('name,city\n');
     }),
 ];

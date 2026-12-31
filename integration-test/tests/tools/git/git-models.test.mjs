@@ -53,9 +53,9 @@ function importHistory(repository, count, tagged) {
 /** The subject of the topmost history row that is in view. */
 const firstVisibleSubject = (ctx) => evaluate(ctx, `() => {
     const node = document.querySelector('.git-graph-node');
-    const grid = node?.closest('[data-type="data-grid"]');
+    const grid = node?.closest('[data-type="git-tree"]');
     if (!grid) return null;
-    const header = grid.querySelector('.avg-header-cell[data-column-key]');
+    const header = grid.querySelector('[data-type="header-cell"][data-column-key]');
     const top = header ? header.getBoundingClientRect().bottom : grid.getBoundingClientRect().top;
     const rows = Array.from(grid.querySelectorAll('*'))
         .filter((element) => !element.children.length && /^c \\d+$/.test(element.textContent))

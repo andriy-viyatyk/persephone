@@ -1,5 +1,5 @@
 import { test } from "../../../lib/context.mjs";
-import { closePage, makePng, openImagePage } from "../helpers.mjs";
+import { closePage, imageZoom, makePng, openImagePage } from "../helpers.mjs";
 import { pressLayoutKey, UKRAINIAN } from "../../helpers/layout-keys.mjs";
 
 const IMAGE = '[data-type="image-view"]';
@@ -217,7 +217,7 @@ export default [
             page = await openImagePage(ctx, "us-2435/annotations/wheel", "wheel.png", makePng(64, 48));
             const before = await ctx.app.window.screen.evaluate("() => window.devicePixelRatio");
             await ctx.app.window.screen.wheel({ deltaX: 0, deltaY: -120 }, IMAGE, { modifiers: ["Control"] });
-            ctx.expect(await ctx.waitFor((activeContext) => ctx.app.window.screen.evaluate(`() => document.querySelector('[data-page-id="${page.id}"] [data-type="image-view"] [data-part="zoom-indicator"]').textContent`), (value) => value !== "100%")).not.toBe("100%");
+            ctx.expect(await ctx.waitFor((activeContext) => imageZoom(activeContext, page.id), (value) => value !== "100%")).not.toBe("100%");
             ctx.expect(await ctx.app.window.screen.evaluate("() => window.devicePixelRatio")).toBe(before);
         } finally { await closeAnnotatedPage(ctx, page?.id); }
     }),

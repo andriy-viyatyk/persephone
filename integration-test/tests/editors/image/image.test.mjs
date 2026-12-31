@@ -1,5 +1,5 @@
 import { test } from "../../../lib/context.mjs";
-import { closePage, makePng, openImagePage, readPngSummary } from "../helpers.mjs";
+import { closePage, imageZoom, makePng, openImagePage, readPngSummary } from "../helpers.mjs";
 import { withUserClipboard } from "../../helpers/clipboard.mjs";
 import { openTextPage } from "../../helpers/shell-helpers.mjs";
 
@@ -9,21 +9,19 @@ export const alone = "clipboard";
 
 const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
 
-async function zoomText(ctx, page) {
-    return ctx.app.window.screen.evaluate(`() => document.querySelector('[data-page-id="${page.id}"] [data-type="image-view"] [data-part="zoom-indicator"]')?.textContent ?? ""`);
-}
-
 /** The zoom percentage and whether the whole image is inside its viewer. */
 const imageView = (ctx, page) => ctx.app.window.screen.evaluate(`() => {
     const root = document.querySelector('[data-page-id="${page.id}"] [data-type="image-view"]');
     const viewer = root.getBoundingClientRect();
     const image = root.querySelector("img").getBoundingClientRect();
     return {
-        zoom: parseInt(root.querySelector('[data-part="zoom-indicator"]').textContent, 10),
+        zoom: parseInt(root.querySelector('.pk-image-viewport-bar > .pk-button').textContent, 10),
         width: viewer.width,
         inside: image.width > 0 && image.left >= viewer.left - 1 && image.right <= viewer.right + 1
             && image.top >= viewer.top - 1 && image.bottom <= viewer.bottom + 1,
-        transform: root.querySelector('[data-part="image-container"]').style.transform,
+        // The middle of the image, seen from the middle of the viewer.
+        x: (image.left + image.right - viewer.left - viewer.right) / 2,
+        y: (image.top + image.bottom - viewer.top - viewer.bottom) / 2,
     };
 }`);
 
@@ -69,22 +67,22 @@ export default [
         let page;
         try {
             page = await openImagePage(ctx, "us-2049/image/zoom", "graphic.png", makePng(64, 32));
-            const initial = await ctx.waitFor((activeContext) => zoomText(activeContext, page), (value) => value.endsWith("%"));
+            const initial = await ctx.waitFor((activeContext) => imageZoom(activeContext, page.id), (value) => value.endsWith("%"));
             ctx.expect(initial).toBe("100%");
             await ctx.app.window.screen.pressKey("=", { target: '[data-type="image-view"]' });
-            const zoomedIn = await ctx.waitFor((activeContext) => zoomText(activeContext, page), (value) => value === "120%");
-            ctx.expect(zoomedIn).toBe("120%");
+            const zoomedIn = await ctx.waitFor((activeContext) => imageZoom(activeContext, page.id), (value) => value === "125%");
+            ctx.expect(zoomedIn).toBe("125%");
 
             await ctx.app.window.screen.pressKey("-", { target: '[data-type="image-view"]' });
-            const zoomedOut = await ctx.waitFor((activeContext) => zoomText(activeContext, page), (value) => value === "100%");
+            const zoomedOut = await ctx.waitFor((activeContext) => imageZoom(activeContext, page.id), (value) => value === "100%");
             ctx.expect(zoomedOut).toBe("100%");
 
             await ctx.app.window.screen.pressKey("=", { target: '[data-type="image-view"]' });
             await ctx.app.window.screen.pressKey("=", { target: '[data-type="image-view"]' });
-            const zoomedFurther = await ctx.waitFor((activeContext) => zoomText(activeContext, page), (value) => value === "144%");
-            ctx.expect(zoomedFurther).toBe("144%");
+            const zoomedFurther = await ctx.waitFor((activeContext) => imageZoom(activeContext, page.id), (value) => value === "150%");
+            ctx.expect(zoomedFurther).toBe("150%");
             await ctx.app.window.screen.pressKey("0", { target: '[data-type="image-view"]' });
-            ctx.expect(await ctx.waitFor((activeContext) => zoomText(activeContext, page), (value) => value === initial)).toBe(initial);
+            ctx.expect(await ctx.waitFor((activeContext) => imageZoom(activeContext, page.id), (value) => value === initial)).toBe(initial);
         } finally {
             await closePage(ctx, page?.id);
         }
@@ -221,11 +219,12 @@ export default [
                 return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
             }`));
             await ctx.app.window.screen.dragTo({ from: center, to: { x: center.x + 60, y: center.y + 40 } });
-            const moved = await imageView(ctx, page);
-            ctx.expect(moved.transform).toContain("translate(60px, 40px)");
+            const isMoved = (view) => Math.abs(view.x - 60) <= 1 && Math.abs(view.y - 40) <= 1;
+            const moved = await ctx.waitFor((activeContext) => imageView(activeContext, page), isMoved);
             await ctx.app.pages.ungroup(page.id);
             await ctx.waitFor((activeContext) => imageView(activeContext, page), (view) => view.width > moved.width * 1.2);
-            ctx.expect((await imageView(ctx, page)).transform).toBe(moved.transform);
+            const after = await ctx.waitFor((activeContext) => imageView(activeContext, page), isMoved);
+            ctx.expect(after.zoom).toBe(moved.zoom);
         } finally {
             await closePage(ctx, other?.id);
             await closePage(ctx, page?.id);

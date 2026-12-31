@@ -2,11 +2,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
+import { MENU_ROW, MENU_ROW_LABEL } from "../../helpers/ui-parts.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../helpers.mjs";
 
 const PERMISSIONS_BUTTON = '[data-name="browser-profile-permissions"]';
 const TAGGED_BUTTON = '[data-us2481="target"]';
-const MENU_ROW = '[data-type="menu"] [data-type="menu-row"]';
 const REVOKE_ALL = "Revoke all site permissions";
 const NO_PERMISSIONS = "No saved site permissions";
 const COLOR = "Dodger Blue";
@@ -43,7 +43,7 @@ async function tagProfileControl(ctx, name, control) {
 
 function menuLabels(ctx) {
     return ctx.app.window.screen.evaluate(`() => [...document.querySelectorAll(${JSON.stringify(MENU_ROW)})]
-        .map((row) => row.querySelector('[data-part="label"]').textContent.trim())`);
+        .map((row) => row.querySelector('${MENU_ROW_LABEL}').textContent.trim())`);
 }
 
 /** Open the profile's site permission menu and return its labels. */

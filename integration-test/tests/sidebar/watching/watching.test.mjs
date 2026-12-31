@@ -11,6 +11,7 @@ import {
     selectedExplorerRows,
 } from "../../helpers/sidebar-helpers.mjs";
 import { shellPagePath } from "../../helpers/shell-helpers.mjs";
+import { TRY_AGAIN } from "../../helpers/ui-parts.mjs";
 
 export default [
     test("Explorer refreshes an expanded folder after outside create, delete, and rename", async (ctx) => {
@@ -141,7 +142,7 @@ export default [
             await explorer.expand(swap);
             await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("child.txt"),
                 { message: "swap is a folder row and opens" });
-            ctx.expect(await elementShown(ctx, '[data-name="tree-provider-folder-retry"]')).toBe(false);
+            ctx.expect(await elementShown(ctx, TRY_AGAIN)).toBe(false);
         } finally {
             await closePages(ctx, [pageId]);
             rmSync(ctx.fixture(folder), { recursive: true, force: true });

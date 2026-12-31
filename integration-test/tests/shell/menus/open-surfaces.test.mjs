@@ -7,6 +7,8 @@ import {
     closePendingDialog, closeShellPage, focusNeutralWindow, openTextPage, waitForPageEditorFocus,
 } from "../../helpers/shell-helpers.mjs";
 import { closeExplorerFixture, explorerRowRef, openExplorerFixture, openTreeContextMenu } from "../../helpers/sidebar-helpers.mjs";
+import { isRowEnabled, MENU, MENU_ROW, menuRow, TOOLTIP } from "../../helpers/ui-parts.mjs";
+import { CELL_EDITOR, COLUMNS_LIST } from "../../editors/grid/helpers.mjs";
 
 const FOLDER = "us-2621";
 const BOARD = "toolbar-values/board";
@@ -30,7 +32,7 @@ const waitForBar = (ctx, open) => ctx.waitFor(() => barOpen(ctx), (value) => val
 /** Close whatever a failed test left open: the menus and popovers first, then the Menu Bar. */
 async function closeSurfaces(ctx) {
     for (let index = 0; index < 4; index += 1) {
-        if (!(await count(ctx, '[data-type="menu"], [data-type="popover"], [data-type="header-quick-settings"]'))) break;
+        if (!(await count(ctx, `${MENU}, .pk-popover`))) break;
         await press(ctx, "Escape");
     }
     if (await barOpen(ctx)) await ctx.app.window.menuBar.close();
@@ -97,16 +99,16 @@ async function expectSecondPressCloses(ctx, button, surface) {
 }
 
 const hoveredRow = (ctx, menu) => dom(ctx, `() => document.querySelector(${JSON.stringify(menu)})
-    ?.querySelector(':scope > [data-part="list"] > [data-hovered]')?.dataset.name ?? ''`);
+    ?.querySelector('${MENU_ROW}[data-active]')?.dataset.name ?? ''`);
 const PARENT = '[data-name="app-popup-menu"]';
-const SUBMENU = '[data-type="menu"]:not([data-name="app-popup-menu"])';
+const SUBMENU = `${MENU}:not(${PARENT})`;
 
 async function withOpenWithMenu(ctx, folder, run) {
     const fixture = await openExplorerFixture(ctx, `${FOLDER}/${folder}`, { "data.json": "[]\n" });
     try {
         await closePendingDialog(ctx);
         await openTreeContextMenu(ctx, "data.json");
-        await waitForFocusIn(ctx, '[data-type="menu"]');
+        await waitForFocusIn(ctx, MENU);
         for (let index = 0; index < 20 && (await hoveredRow(ctx, PARENT)) !== "open-with"; index += 1) await press(ctx, "ArrowDown");
         ctx.expect(await hoveredRow(ctx, PARENT)).toBe("open-with");
         await run();
@@ -176,7 +178,7 @@ export default [
                     },
                     async () => {
                         await click(ctx, `[data-name="page-tab"][data-page-id="${pageId}"] [data-name="tab-language"]`);
-                        await waitForFocusIn(ctx, '[data-type="menu"]');
+                        await waitForFocusIn(ctx, MENU);
                     },
                 ];
                 for (const open of openers) {
@@ -187,7 +189,7 @@ export default [
                     await pause(ctx, 300);
                     await waitForFocusIn(ctx, slot(gridId));
                     // The press may have opened the cell editor, which would cover the next one.
-                    if (await count(ctx, ".avg-cell-editor")) await press(ctx, "Escape");
+                    if (await count(ctx, CELL_EDITOR)) await press(ctx, "Escape");
 
                     // The language menu covers the Grid's search field, so only quick settings does this one.
                     if (open === openers[0]) {
@@ -201,7 +203,7 @@ export default [
                     await focusEditor(ctx, pageId);
                     await open();
                     await click(ctx, '[data-name="page-group-splitter"]');
-                    await waitForCount(ctx, `${popover}, [data-type="menu"]`, 0);
+                    await waitForCount(ctx, `${popover}, ${MENU}`, 0);
                     await expectCaretBack(ctx, pageId);
                 }
             });
@@ -250,10 +252,10 @@ export default [
     test("US-2621 a held key acts once", (ctx) => withTextPage(ctx, "held.txt", async (pageId) => {
         await click(ctx, '[data-name="persephone-menu"]');
         await waitForBar(ctx, true);
-        await click(ctx, '[data-name="menubar-folders"] [data-type="list-item"]', { button: "right", nth: 1 });
-        await waitForFocusIn(ctx, '[data-type="menu"]');
+        await click(ctx, '[data-name="menubar-folders"] [role="option"]', { button: "right", nth: 1 });
+        await waitForFocusIn(ctx, MENU);
         await sendKeys(ctx, [down("Escape")]);
-        await waitForCount(ctx, '[data-type="menu"]', 0);
+        await waitForCount(ctx, MENU, 0);
         await sendKeys(ctx, [repeat("Escape"), up("Escape")]);
         await pause(ctx, 300);
         ctx.expect(await barOpen(ctx)).toBe(true);
@@ -262,10 +264,10 @@ export default [
         await focusEditor(ctx, pageId);
 
         await click(ctx, `[data-name="page-tab"][data-page-id="${pageId}"] [data-name="tab-language"]`);
-        await waitForFocusIn(ctx, '[data-type="menu"]');
+        await waitForFocusIn(ctx, MENU);
         const before = await ctx.app.pages[pageId].content;
         await sendKeys(ctx, [down("Enter"), enterChar()]);
-        await waitForCount(ctx, '[data-type="menu"]', 0);
+        await waitForCount(ctx, MENU, 0);
         await sendKeys(ctx, [repeat("Enter"), enterChar(["isautorepeat"]), repeat("Enter"), enterChar(["isautorepeat"]), up("Enter")]);
         ctx.expect(await ctx.app.pages[pageId].content).toBe(before);
         await waitForPageEditorFocus(ctx, pageId);
@@ -290,14 +292,15 @@ export default [
             const text = await openTextPage(ctx, `${FOLDER}/second`, "plain.txt", "plain\n");
             pageIds.push(text.id);
             await attempt('[data-name="page-tabs-add"] [data-name="split-caret"]', '[data-name="editor-categories-popover"]');
-            await attempt(`[data-name="page-tab"][data-page-id="${text.id}"] [data-name="tab-language"]`, '[data-type="menu"]');
+            await attempt(`[data-name="page-tab"][data-page-id="${text.id}"] [data-name="tab-language"]`, MENU);
 
             const gridPath = `${fixture}/data.grid.csv`;
             await ctx.app.fs.write(gridPath, "a,b\n1,2\n");
             const grid = (await ctx.app.pages.openFile(gridPath)).id;
             pageIds.push(grid);
             await attempt(`${slot(grid)} [data-name="grid-csv-options"]`, '[data-name="csv-options"]');
-            await attempt(`${slot(grid)} [data-name="grid-columns"]`, '[data-name="columns-options"]');
+            await attempt(`${slot(grid)} [data-name="grid-columns"]`, COLUMNS_LIST);
+            await attempt(`${slot(grid)} [data-name="grid-edit-columns"]`, '[data-name="columns-options"]');
 
             await ctx.app.fs.write(`${fixture}/folder/inside.txt`, "inside\n");
             const folder = (await ctx.app.pages.openFile(fixture)).id;
@@ -306,13 +309,13 @@ export default [
             await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, "folder") }, { clickCount: 2 });
             await ctx.waitFor(() => count(ctx, `${slot(folder)} [data-name="folder-view-mode"]`), (value) => value === 1,
                 { message: "the folder view" });
-            await attempt(`${slot(folder)} [data-name="folder-view-mode"]`, '[data-type="menu"]');
+            await attempt(`${slot(folder)} [data-name="folder-view-mode"]`, MENU);
 
             await trustFixtureBoard(ctx, root);
             board = await openBoardPage(ctx, root);
             await ctx.waitFor(() => count(ctx, `${slot(board.id)} [data-name="board-toolbar-more"]`), (value) => value === 1,
                 { message: "the board toolbar" });
-            await attempt(`${slot(board.id)} [data-name="board-toolbar-more"]`, '[data-type="menu"]');
+            await attempt(`${slot(board.id)} [data-name="board-toolbar-more"]`, MENU);
             ctx.expect(failures.join("\n")).toBe("");
         } finally {
             await closeSurfaces(ctx);
@@ -329,7 +332,7 @@ export default [
             await closePendingDialog(ctx);
             pageId = (await ctx.openBrowser("about:blank")).pageId;
             for (const button of ['[data-name="toolbar-more"]', "[data-search-engine-chip]"]) {
-                try { await expectSecondPressCloses(ctx, `${slot(pageId)} ${button}`, '[data-type="menu"]'); }
+                try { await expectSecondPressCloses(ctx, `${slot(pageId)} ${button}`, MENU); }
                 catch (error) { failures.push(error.message); await closeSurfaces(ctx); }
             }
             ctx.expect(failures.join("\n")).toBe("");
@@ -348,9 +351,9 @@ export default [
             await click(ctx, urlField);
             await waitForFocusIn(ctx, '[data-name="url-input"]');
             await click(ctx, `${slot(pageId)} [data-name="toolbar-more"]`);
-            await waitForFocusIn(ctx, '[data-type="menu"]');
+            await waitForFocusIn(ctx, MENU);
             await press(ctx, "Escape");
-            await waitForCount(ctx, '[data-type="menu"]', 0);
+            await waitForCount(ctx, MENU, 0);
             await waitForFocusIn(ctx, '[data-name="url-input"]');
             await pause(ctx, 500);
             ctx.expect(await count(ctx, '[data-name="url-suggestions"]')).toBe(0);
@@ -364,8 +367,8 @@ export default [
         const firstHighlighted = async () => {
             await waitForCount(ctx, SUBMENU, 1);
             await ctx.waitFor(() => dom(ctx, `() => {
-                const rows = [...document.querySelector(${JSON.stringify(SUBMENU)}).querySelectorAll('[data-type="menu-row"]')];
-                return rows.find((row) => !row.hasAttribute('data-disabled'))?.hasAttribute('data-hovered') ?? false;
+                const rows = [...document.querySelector(${JSON.stringify(SUBMENU)}).querySelectorAll('${MENU_ROW}')];
+                return rows.find((row) => ${isRowEnabled("row")})?.hasAttribute('data-active') ?? false;
             }`), Boolean, { timeout: 2000, message: "the first submenu row highlighted" });
         };
         await press(ctx, "ArrowRight");
@@ -380,7 +383,7 @@ export default [
         await pause(ctx, 300);
         ctx.expect(await count(ctx, PARENT)).toBe(1);
         await press(ctx, "Escape");
-        await waitForCount(ctx, '[data-type="menu"]', 0);
+        await waitForCount(ctx, MENU, 0);
     })),
 
     test("US-2621 Enter opens the submenu beside its row", (ctx) => withOpenWithMenu(ctx, "enter", async () => {
@@ -388,7 +391,7 @@ export default [
         await waitForCount(ctx, SUBMENU, 1);
         await pause(ctx, 300);
         const offset = await dom(ctx, `() => Math.abs(document.querySelector(${JSON.stringify(SUBMENU)}).getBoundingClientRect().top
-            - document.querySelector('[data-type="menu-row"][data-name="open-with"]').getBoundingClientRect().top)`);
+            - document.querySelector('${menuRow("open-with")}').getBoundingClientRect().top)`);
         ctx.expect(offset < 30 ? "beside its row" : `${offset} px from its row`).toBe("beside its row");
     })),
 
@@ -399,9 +402,9 @@ export default [
             const ref = await explorerRowRef(ctx, "a-file-with-a-tooltip.txt");
             await ctx.call("window.screen.hover", [{ ref }], { dialog: true });
             await click(ctx, { ref }, { button: "right" });
-            await waitForFocusIn(ctx, '[data-type="menu"]');
+            await waitForFocusIn(ctx, MENU);
             await pause(ctx, 1200);
-            ctx.expect(await count(ctx, '[data-type="tooltip"]')).toBe(0);
+            ctx.expect(await count(ctx, TOOLTIP)).toBe(0);
         } finally {
             await closeSurfaces(ctx);
             await closeExplorerFixture(ctx, fixture);
@@ -426,10 +429,10 @@ export default [
     test("US-2621 Escape over the Menu Bar closes one surface", (ctx) => withTextPage(ctx, "over-bar.txt", async () => {
         await click(ctx, '[data-name="persephone-menu"]');
         await waitForBar(ctx, true);
-        await click(ctx, '[data-name="menubar-folders"] [data-type="list-item"]', { button: "right", nth: 1 });
-        await waitForFocusIn(ctx, '[data-type="menu"]');
+        await click(ctx, '[data-name="menubar-folders"] [role="option"]', { button: "right", nth: 1 });
+        await waitForFocusIn(ctx, MENU);
         await press(ctx, "Escape");
-        await waitForCount(ctx, '[data-type="menu"]', 0);
+        await waitForCount(ctx, MENU, 0);
         await pause(ctx, 300);
         ctx.expect(await barOpen(ctx)).toBe(true);
         await press(ctx, "Escape");

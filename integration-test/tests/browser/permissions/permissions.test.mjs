@@ -98,10 +98,10 @@ async function waitForPermissionRow(ctx, page, expected) {
     await activatePage(ctx, page.id);
     return await ctx.waitFor(
         (activeContext) => activeContext.app.window.screen.evaluate(`() => {
-            const row = document.querySelector('button[data-name="site-permission-notifications"]');
+            const row = document.querySelector('input[data-name="site-permission-notifications"]');
             const ask = row?.closest('[data-part="permission-row"]')?.querySelector('[data-part="permission-ask"]');
             return {
-                checked: row?.getAttribute("aria-checked"),
+                checked: row?.checked,
                 askVisible: Boolean(ask && ask.getClientRects().length),
             };
         }`),
@@ -146,9 +146,9 @@ export default [
             ctx.expect(await page.editor.evaluate("() => document.querySelector('#permission-result').textContent.trim()")).toBe("granted");
 
             await openPermissions(ctx, page, permissionsState);
-            ctx.expect(await waitForPermissionRow(ctx, page, { checked: "true", askVisible: false })).toEqual({ checked: "true", askVisible: false });
+            ctx.expect(await waitForPermissionRow(ctx, page, { checked: true, askVisible: false })).toEqual({ checked: true, askVisible: false });
             await clickScreen(ctx, page, resetButton);
-            ctx.expect(await waitForPermissionRow(ctx, page, { checked: "false", askVisible: true })).toEqual({ checked: "false", askVisible: true });
+            ctx.expect(await waitForPermissionRow(ctx, page, { checked: false, askVisible: true })).toEqual({ checked: false, askVisible: true });
             await closePermissions(ctx, page, permissionsState);
         } finally {
             await cleanupPermissions(ctx, page, permissionsState);
@@ -177,9 +177,9 @@ export default [
             ctx.expect(await page.editor.evaluate("() => document.querySelector('#permission-result').textContent.trim()")).toBe("denied");
 
             await openPermissions(ctx, page, permissionsState);
-            ctx.expect(await waitForPermissionRow(ctx, page, { checked: "false", askVisible: false })).toEqual({ checked: "false", askVisible: false });
+            ctx.expect(await waitForPermissionRow(ctx, page, { checked: false, askVisible: false })).toEqual({ checked: false, askVisible: false });
             await clickScreen(ctx, page, resetButton);
-            ctx.expect(await waitForPermissionRow(ctx, page, { checked: "false", askVisible: true })).toEqual({ checked: "false", askVisible: true });
+            ctx.expect(await waitForPermissionRow(ctx, page, { checked: false, askVisible: true })).toEqual({ checked: false, askVisible: true });
             await closePermissions(ctx, page, permissionsState);
         } finally {
             await cleanupPermissions(ctx, page, permissionsState);

@@ -3,6 +3,7 @@ import path from "node:path";
 import { closePage } from "../../editors/helpers.mjs";
 import { test } from "../../../lib/context.mjs";
 import { git as runGit } from "../../helpers/git.mjs";
+import { treeRowPattern } from "../../helpers/sidebar-helpers.mjs";
 
 const INITIAL_NOTES = "initial notes\n";
 const COMMITTED_NOTES = "committed update notes\n";
@@ -41,17 +42,18 @@ async function openGitTree(ctx, repository, openedPageIds) {
         (rootPath) => rootPath === repository,
         { timeout: 15000 },
     );
+    const gitRowPattern = treeRowPattern(".git");
     const explorerSnapshot = await ctx.waitFor(
         (activeContext) => activeContext.app.window.screen.snapshot({
             interactive: true,
             root: '[data-type="tree-provider-view"]',
         }),
-        (snapshot) => snapshot.match(/treeitem "\.git"/u) && /\[ref=e\d+\]/u.test(snapshot),
+        (snapshot) => gitRowPattern.test(snapshot) && /\[ref=e\d+\]/u.test(snapshot),
         { timeout: 15000 },
     );
     const gitRow = explorerSnapshot
         .split("\n")
-        .find((line) => line.match(/treeitem "\.git"/u) && /\[ref=e\d+\]/u.test(line));
+        .find((line) => gitRowPattern.test(line) && /\[ref=e\d+\]/u.test(line));
     const gitRowRef = gitRow?.match(/\[ref=(e\d+)\]/u)?.[1];
     ctx.expect(Boolean(gitRowRef)).toBe(true);
     await ctx.app.window.screen.click({ ref: gitRowRef });
@@ -73,11 +75,11 @@ async function openGitTree(ctx, repository, openedPageIds) {
 async function readHistoryGrid(ctx) {
     return await ctx.app.window.screen.evaluate(`() => {
         const node = document.querySelector('.git-graph-node');
-        const grid = node?.closest('[data-type="data-grid"]')
-            ?? [...document.querySelectorAll('[data-type="data-grid"]')].find((item) => item.textContent.includes('update notes'));
+        const grid = node?.closest('[data-type="git-tree"]')
+            ?? [...document.querySelectorAll('[data-type="git-tree"]')].find((item) => item.textContent.includes('update notes'));
         if (!grid) return { columns: [], graphRows: 0 };
         const left = (element) => element.getBoundingClientRect().left;
-        const columns = [...grid.querySelectorAll('.avg-header-cell[data-column-key]')]
+        const columns = [...grid.querySelectorAll('[data-type="header-cell"][data-column-key]')]
             .sort((a, b) => left(a) - left(b))
             .map((cell) => cell.dataset.columnKey);
         return { columns, graphRows: grid.querySelectorAll('.git-graph-node').length };

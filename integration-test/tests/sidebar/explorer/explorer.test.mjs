@@ -24,12 +24,15 @@ import {
     openExplorerFixture,
     openTreeContextMenu,
     selectedExplorerRows,
+    toggleExplorerFolder,
+    treeRowPattern,
     waitForExplorerEntry,
 } from "../../helpers/sidebar-helpers.mjs";
 import { closePendingDialog, shellPagePath } from "../../helpers/shell-helpers.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
 import { pressLayoutKey, UKRAINIAN } from "../../helpers/layout-keys.mjs";
 import { withUserClipboard } from "../../helpers/clipboard.mjs";
+import { TOOLTIP, TRY_AGAIN } from "../../helpers/ui-parts.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
@@ -95,7 +98,7 @@ const SEARCH_INPUT = '[data-name="tree-provider-search-input"] input';
 /** Keys go to the tree itself: a targeted key press clicks its target, which would change the selection. */
 async function treeKey(ctx, key) {
     await ctx.call("window.screen.evaluate",
-        ["() => document.querySelector('[data-type=\"tree-provider-view\"] [data-name=\"tree-provider\"]').focus()"]);
+        ["() => document.querySelector('[data-type=\"tree-provider-view\"] [role=\"tree\"]').focus()"]);
     await press(ctx, key);
 }
 
@@ -143,7 +146,7 @@ function junctions() {
     };
 }
 
-/** The ref of a folder row, whose accessible name starts with the chevron and the folder emoji. */
+/** The ref of a folder row, whose accessible name starts with the folder emoji. */
 async function folderRowRef(ctx, name) {
     const line = await ctx.waitFor(
         async () => (await ctx.callText("window.screen.snapshot", [{ interactive: true, root: '[data-type="tree-provider-view"]' }]))
@@ -215,7 +218,7 @@ export default [
             ctx.expect(initialItems.some((item) => item.title === "nested" && item.isDirectory)).toBe(true);
 
             const initialSnapshot = await ctx.callText("window.screen.snapshot", [{ interactive: true }]);
-            ctx.expect(initialSnapshot).toContain('treeitem "explorer-navigation"');
+            ctx.expect(initialSnapshot).toMatch(treeRowPattern("explorer-navigation"));
             ctx.expect(initialSnapshot).toContain('treeitem "top.txt"');
             ctx.expect(initialSnapshot.includes('treeitem "inside.txt"')).toBe(false);
 
@@ -261,17 +264,12 @@ export default [
             ...Object.fromEntries(removed.map((name) => [`list/${name}/file.txt`, "Goes.\n"])),
         });
         const snapshot = (activeContext) => activeContext.callText("window.screen.snapshot", [{ interactive: true, root: '[data-type="tree-provider-view"]' }]);
-        const toggleList = async (button) => {
-            const lines = (await snapshot(ctx)).split("\n");
-            const row = lines.findIndex((line) => line.includes('treeitem "list"'));
-            const ref = lines.slice(row).find((line) => line.includes(`button "${button}"`))?.match(/\bref=(e\d+)\b/)?.[1];
-            await ctx.app.window.screen.click({ ref });
-        };
+        const isListed = (text) => treeRowPattern(removed[0]).test(text);
         try {
-            await toggleList("Expand");
-            await ctx.waitFor(snapshot, (text) => text.includes(`treeitem "${removed[0]}"`));
-            await toggleList("Collapse");
-            await ctx.waitFor(snapshot, (text) => !text.includes(`treeitem "${removed[0]}"`));
+            await toggleExplorerFolder(ctx, "list");
+            await ctx.waitFor(snapshot, isListed);
+            await toggleExplorerFolder(ctx, "list");
+            await ctx.waitFor(snapshot, (text) => !isListed(text));
 
             // More changes than one batch lists one by one, so the tree is rebuilt.
             await Promise.all(removed.map((name) => nodeFs.rm(path.join(fixture.folderPath, "list", name), { recursive: true })));
@@ -279,9 +277,9 @@ export default [
             // The row, not `listItems`: that one reads the disk and is ahead of the tree.
             await ctx.waitFor(snapshot, (text) => !text.includes('treeitem "marker.txt"'));
 
-            await toggleList("Expand");
+            await toggleExplorerFolder(ctx, "list");
             const reopened = await ctx.waitFor(snapshot, (text) => text.includes('treeitem "kept.txt"'));
-            ctx.expect(reopened.includes('treeitem "gone-')).toBe(false);
+            ctx.expect(reopened).not.toMatch(/treeitem "[^"]*gone-/u);
         } finally {
             await closeExplorerFixture(ctx, fixture);
         }
@@ -805,7 +803,7 @@ export default [
             }`);
             await screen.hover('[data-name="explorer-collapse-all"]');
             await ctx.waitFor(
-                (active) => active.app.window.screen.evaluate("() => Boolean(document.querySelector('[data-type=\"tooltip\"]'))"),
+                (active) => active.app.window.screen.evaluate(`() => Boolean(document.querySelector('${TOOLTIP}'))`),
                 Boolean, { message: "No tooltip after a cancelled drag" });
         } finally {
             // Releases the flag on unfixed code, so later tests keep their tooltips.
@@ -822,24 +820,25 @@ export default [
         const screen = ctx.app.window.screen;
         const filePath = ctx.fixture("us-2677/file-details-tooltip/details.txt");
         const mtime = new Date("2024-05-06T07:08:00");
+        const tooltipText = `() => document.querySelector('${TOOLTIP}')?.textContent ?? ''`;
         try {
             await nodeFs.utimes(filePath, mtime, mtime);
             await screen.hover({ ref: await explorerRowRef(ctx, "details.txt") });
             await ctx.waitFor(
-                (active) => active.app.window.screen.evaluate("() => document.querySelector('[data-type=\\\"tooltip\\\"]')?.textContent ?? ''"),
+                (active) => active.app.window.screen.evaluate(tooltipText),
                 (text) => text.includes(filePath) && /Size: 5 kB\s+Modified: .*2024/.test(text),
                 { message: "File tooltip shows path, formatted size, and modified time" },
             );
 
             await screen.hover({ ref: await explorerRowRef(ctx, "folder") });
             await ctx.waitFor(
-                (active) => active.app.window.screen.evaluate("() => document.querySelector('[data-type=\\\"tooltip\\\"]')?.textContent ?? ''"),
+                (active) => active.app.window.screen.evaluate(tooltipText),
                 (text) => text === ctx.fixture("us-2677/file-details-tooltip/folder"),
                 { message: "Folder tooltip contains only its path" },
             );
             // Details would replace the text a moment later.
             await new Promise((resolve) => setTimeout(resolve, 300));
-            ctx.expect(await screen.evaluate("() => document.querySelector('[data-type=\\\"tooltip\\\"]')?.textContent ?? ''"))
+            ctx.expect(await screen.evaluate(tooltipText))
                 .toBe(ctx.fixture("us-2677/file-details-tooltip/folder"));
         } finally {
             await closeExplorerFixture(ctx, fixture);
@@ -1090,19 +1089,25 @@ export default [
         }
     }),
 
-    test("Delete and F2 leave a row that the filter hides", async (ctx) => {
+    test("Delete and F2 in a filtered tree are for the row that was found, not for the hidden selected one", async (ctx) => {
         const folder = "us-2577/hidden-keys";
         const fixture = await openExplorerFixture(ctx, folder, { "shown-one.txt": "one", "hidden-note.txt": "hidden" });
         const filePath = (name) => ctx.fixture(`${folder}/${name}`);
         try {
             await selectRows(ctx, fixture, filePath("hidden-note.txt"), ["hidden-note.txt"]);
             await filterTree(ctx, "shown", "hidden-note.txt");
-            for (const key of ["Delete", "F2"]) {
-                await treeKey(ctx, key);
-                // A dialog that must not open gives nothing to wait for.
-                await new Promise((resolve) => setTimeout(resolve, 500));
-                ctx.expect(await dialogText(ctx)).toBe("");
-            }
+            // The search has brought the keyboard to the first row that it found.
+            await treeKey(ctx, "Delete");
+            await waitForDialogText(ctx, "shown-one.txt");
+            ctx.expect(await dialogText(ctx)).not.toContain("hidden-note.txt");
+            await closePendingDialog(ctx);
+            await waitForNoDialog(ctx);
+            await treeKey(ctx, "F2");
+            await ctx.waitFor(() => ctx.call("window.screen.evaluate",
+                [`() => document.querySelector('[data-name="input-dialog-input"] input')?.value ?? ""`], { dialog: true }),
+            (value) => value === "shown-one.txt");
+            await closePendingDialog(ctx);
+            await waitForNoDialog(ctx);
             await ctx.app.window.screen.click('[data-name="tree-provider-search-close"]');
             await ctx.waitFor(() => selectedExplorerRows(ctx),
                 (rows) => rows.length === 1 && rows[0].includes("hidden-note.txt"));
@@ -1275,7 +1280,7 @@ export default [
 
             await waitForRowShown(ctx, "shut", true);
             await fixture.pageRoot.panels.explorer.expand(linkPath);
-            await ctx.waitFor(() => elementShown(ctx, '[data-name="tree-provider-folder-retry"]'), Boolean,
+            await ctx.waitFor(() => elementShown(ctx, TRY_AGAIN), Boolean,
                 { timeout: 10000, message: "the denied link offers Retry" });
             ctx.expect((await explorerTreeRows(ctx)).some((row) => row.endsWith("plain.txt"))).toBe(true);
         } finally {

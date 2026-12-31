@@ -3,13 +3,13 @@ import path from 'node:path';
 import { test } from '../../../lib/context.mjs';
 import { open } from '../../helpers/pilot-helpers.mjs';
 import { closePage } from '../helpers.mjs';
-import { cell, editCell, saved, applyColumns } from "./helpers.mjs";
+import { cell, CELL_EDITOR, header, editCell, saved, applyColumns } from "./helpers.mjs";
 
 // The file is compared byte for byte, so it is read with node, which keeps a BOM.
 const ROOT = 'us-2571-source-text';
 
 const cellEditorOpen = async ctx => await ctx.app.window.screen.evaluate(
-    `() => document.querySelector('.avg-cell-editor') ? 'open' : 'closed'`) === 'open';
+    `() => document.querySelector('${CELL_EDITOR}') ? 'open' : 'closed'`) === 'open';
 
 /** Focus a cell without editing it. */
 async function focusCell(ctx, selector) {
@@ -138,7 +138,7 @@ export default [
         rowKeys = await editor.rowKeys;
         await editor.deleteRows([rowKeys[0]]);
         await waitRows(ctx, page, 0);
-        await screen.click('.avg-header-cell[data-column-key="n"]');
+        await screen.click(header('n'));
         await saved(ctx, page, '[]\n');
         await addRow(ctx, page, 1, 'n');
         await saved(ctx, page, '[\n    {}\n]\n');
@@ -148,17 +148,17 @@ export default [
         const COLS = '[\n  {"id": 1.0, "name": "Ada", "x": 1},\n  {"id": 2.0, "name": "Bo", "x": 2}\n]\n';
         const screen = ctx.app.window.screen;
         const page = await openText('columns.json', COLS, 'grid-json');
-        await screen.click('[data-name="grid-columns"]');
+        await screen.click('[data-name="grid-edit-columns"]');
         await editCell(ctx, cell(1, 'newKey'), 'who');
         await applyColumns(ctx, 'grid-json');
         const renamed = COLS.replaceAll('"name"', '"who"');
         await saved(ctx, page, renamed);
-        await screen.click('[data-name="grid-columns"]');
+        await screen.click('[data-name="grid-edit-columns"]');
         await focusCell(ctx, cell(2, 'newKey'));
         await screen.pressKey('Control+Delete');
         await applyColumns(ctx, 'grid-json');
         await saved(ctx, page, renamed.replace(', "x": 1', '').replace(', "x": 2', ''));
-        await screen.click('[data-name="grid-columns"]');
+        await screen.click('[data-name="grid-edit-columns"]');
         await editCell(ctx, cell(0, 'newKey'), 'who');
         await editCell(ctx, cell(1, 'newKey'), 'id');
         await applyColumns(ctx, 'grid-json');

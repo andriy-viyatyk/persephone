@@ -41,7 +41,7 @@ async function searchHistoryRows(ctx, page) {
     await ctx.app.window.screen.clear(URL_INPUT);
     return ctx.waitFor(
         (activeContext) => activeContext.app.window.screen.evaluate(
-            "() => Array.from(document.querySelectorAll('[data-name=\"url-suggestions-list\"] [data-type=\"list-item\"]')).filter((row) => row.offsetParent !== null).map((row) => row.textContent.trim())",
+            "() => Array.from(document.querySelectorAll('[data-name=\"url-suggestions\"] [role=\"option\"]')).filter((row) => row.offsetParent !== null).map((row) => row.textContent.trim())",
         ),
         (rows) => rows.length > 0,
     );

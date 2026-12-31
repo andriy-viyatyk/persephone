@@ -3,22 +3,15 @@
 import { dismissAlerts } from "../helpers.mjs";
 
 export const slot = id => `[data-name="page-slot"][data-page-id="${id}"]`;
-export const segment = id => `${slot(id)} [data-name="page-editor-switch"] [role="radio"]`;
+export const segments = id => `${slot(id)} [data-name="page-editor-switch"] input`;
 export const monaco = id => `${slot(id)} .monaco-editor-host-root .view-lines`;
 
-/**
- * Click the switch segment of `editorId`. The segment is marked first: an option can appear while the test reads
- * (File Diff, when git answers), and a position read before that would hit its neighbour.
- */
+/** Click the switch segment of `editorId`, by its value: an option can appear at any time (File Diff, when git answers). */
 export async function clickSwitch(ctx, id, editorId, { dialog = false } = {}) {
-    await ctx.waitFor(c => c.script(`const options = await app.pages.findPage(${JSON.stringify(id)}).editorSwitches.options;
-        const radios = document.querySelectorAll(${JSON.stringify(segment(id))});
-        const index = options.findIndex(option => option.id === ${JSON.stringify(editorId)});
-        if (index < 0 || radios.length !== options.length) return false;
-        document.querySelectorAll('[data-test-target]').forEach(element => element.removeAttribute('data-test-target'));
-        radios[index].setAttribute('data-test-target', '');
-        return true;`), found => String(found) === 'true', { message: `the switch offers ${editorId}` });
-    await ctx.call("window.screen.click", ["[data-test-target]"], { dialog });
+    const segment = `${segments(id)}[value="${editorId}"]`;
+    await ctx.waitFor(c => c.script(`return Boolean(document.querySelector(${JSON.stringify(segment)}));`),
+        found => String(found) === 'true', { message: `the switch offers ${editorId}` });
+    await ctx.call("window.screen.click", [segment], { dialog });
 }
 
 /** Keep every `channel` request unsent until `release` or `window.__us2467.fail()`. The IPC limit is 30 s. */

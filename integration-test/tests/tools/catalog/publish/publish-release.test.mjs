@@ -34,7 +34,7 @@ async function closeAnyDialog(ctx) {
     await ctx.waitFor((active) => active.call("window.screen.evaluate", [`() => {
         const dialog = document.querySelector('[data-name="catalog-publish-dialog"]');
         const button = dialog?.querySelector('[data-name="catalog-publish-cancel"]');
-        return !dialog || (button && !button.hasAttribute('disabled') && button.getAttribute('data-disabled') !== 'true');
+        return !dialog || (button && !button.disabled);
     }`], { dialog: true }), Boolean, { dialog: true });
     await closeDialog(ctx);
     const remains = await ctx.call("window.screen.evaluate", [`() => Boolean(document.querySelector('[data-name="catalog-publish-dialog"]'))`], { dialog: true });
@@ -92,7 +92,7 @@ export default [
             await ctx.call("window.screen.click", [`[data-name="catalog-publish-toolset-${id}"]`], { dialog: true });
             await waitPublish(ctx);
             await explicitlySelectSource(ctx, "toolset", slug);
-            const review = await ctx.call("window.screen.evaluate", [`() => Array.from(document.querySelectorAll('[data-type="catalog-publish-file-row"]')).map((row) => ({ text: row.textContent, checked: row.querySelector('input')?.checked ?? row.querySelector('[data-checked="true"]') !== null }))`], { dialog: true });
+            const review = await ctx.call("window.screen.evaluate", [`() => Array.from(document.querySelectorAll('[data-type="catalog-publish-file-row"]')).map((row) => ({ text: row.textContent, checked: row.querySelector('input').checked }))`], { dialog: true });
             ctx.expect(review.some((row) => row.text.includes("assets") && row.checked)).toBe(true);
             ctx.expect(review.some((row) => row.text.includes(".ENV") && !row.checked)).toBe(true);
             await togglePublishFile(ctx, '[data-type="catalog-publish-file-row"]', ".ENV");
@@ -306,10 +306,10 @@ export default [
             await explicitlySelectSource(ctx, "toolset", slug);
             const before = await readPublishReview(ctx, rows);
             ctx.expect(before.length > 1).toBe(true);
-            await dom(`() => { document.querySelectorAll('${rows}')[1].querySelector('[data-type="checkbox"]').focus(); return true; }`);
+            await dom(`() => { document.querySelectorAll('${rows}')[1].querySelector('input[type="checkbox"]').focus(); return true; }`);
             ctx.expect(await focusedRow()).toBe(1);
             // The dialog body scrolls and clips: no checkbox may be so near its edge that the 2px ring is cut.
-            ctx.expect(await dom(`() => Array.from(document.querySelectorAll('[data-name="catalog-publish-dialog"] [data-type="checkbox"]')).flatMap((box) => {
+            ctx.expect(await dom(`() => Array.from(document.querySelectorAll('[data-name="catalog-publish-dialog"] input[type="checkbox"]')).flatMap((box) => {
                 const rect = box.getBoundingClientRect();
                 const cut = [];
                 for (let node = box.parentElement; node; node = node.parentElement) {

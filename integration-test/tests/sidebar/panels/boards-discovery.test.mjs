@@ -1,13 +1,14 @@
 import { test } from "../../../lib/context.mjs";
 import { closePages } from "../../helpers/sidebar-helpers.mjs";
 import { trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { ROW_LABEL, TOOLTIP } from "../../helpers/ui-parts.mjs";
 
 async function listedRoots(ctx, pageId) {
     return await ctx.app.pages[pageId].panels.boards.boardEntries;
 }
 
 async function openBoardContextMenu(ctx, label) {
-    const snapshot = await ctx.callText("window.screen.snapshot", [{ interactive: true, root: '[data-type="tree"][data-name="explorer-boards"]' }], { dialog: true });
+    const snapshot = await ctx.callText("window.screen.snapshot", [{ interactive: true, root: '[data-name="explorer-boards"]' }], { dialog: true });
     const row = snapshot.split("\n").find((line) => line.includes("treeitem") && line.includes(label));
     const ref = row?.match(/\bref=(e\d+)\b/)?.[1] ?? row?.match(/\b(e\d+)\s+treeitem\b/)?.[1];
     if (!ref) throw new Error(`Could not find board row: ${label}`);
@@ -53,13 +54,13 @@ export default [
             const untrustedRow = await ctx.app.window.screen.evaluate(`() => {
                 const row = document.querySelector('[data-name="explorer-boards"] [data-name="boards-board-untrusted"]');
                 const probe = document.createElement('span');
-                probe.style.color = 'var(--color-text-light)';
+                probe.style.color = 'var(--pk-text-muted)';
                 row?.append(probe);
                 const expectedColor = probe.isConnected ? getComputedStyle(probe).color : '';
                 probe.remove();
                 return row && {
                     text: row.innerText,
-                    color: getComputedStyle(row.querySelector('[data-board-untrusted-label]')).color,
+                    color: getComputedStyle(row.querySelector('${ROW_LABEL}')).color,
                     expectedColor,
                 };
             }`);
@@ -68,7 +69,7 @@ export default [
             ctx.expect(untrustedRow?.text).not.toContain("Discovered Sample");
             ctx.expect(untrustedRow?.color).toBe(untrustedRow?.expectedColor);
             await ctx.app.window.screen.hover('[data-name="explorer-boards"] [data-name="boards-board-untrusted"]');
-            ctx.expect(await ctx.waitFor((active) => active.app.window.screen.evaluate('() => document.querySelector("[data-type=tooltip]")?.textContent?.trim()'), (text) => text === "Not trusted. Open to review permissions.")).toBe("Not trusted. Open to review permissions.");
+            ctx.expect(await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => document.querySelector('${TOOLTIP}')?.textContent?.trim()`), (text) => text === "Not trusted. Open to review permissions.")).toBe("Not trusted. Open to review permissions.");
 
             const menuItems = await openBoardContextMenu(ctx, "sample");
             const menuIds = menuItems.map((item) => item.id);

@@ -360,7 +360,7 @@ export default [
             const data = profileData(ctx);
             pageId = (await ctx.app.pages.openFile(path.join(data, "tools"))).id;
             await ctx.app.pages[pageId].panels.explorer.openBoards();
-            await ctx.call("window.screen.click", ['[data-name="boards-tools-switch"] button[role="radio"]:has-text("Tools")']);
+            await ctx.call("window.screen.click", ['[data-name="boards-tools-switch"] label:has-text("Tools")']);
             const row = `[data-type="tools-tree"] [role="treeitem"]:has-text(${JSON.stringify(id)})`;
             await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => Array.from(document.querySelectorAll('[data-type="tools-tree"] [role="treeitem"]')).some((node) => node.textContent.includes(${JSON.stringify(id)}))`), Boolean);
             await ctx.call("window.screen.click", [row, { button: "right" }], { dialog: true });

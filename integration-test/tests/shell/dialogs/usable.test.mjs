@@ -2,6 +2,7 @@
 // a view that fails does not block the others, and Cancel works while the work of a button runs.
 import { test } from "../../../lib/context.mjs";
 import { closePendingDialog, closeShellPage, openTextPage, startDialogScript, waitForDialog, waitForPageEditorFocus } from "../../helpers/shell-helpers.mjs";
+import { DIALOG_BUTTON, DIALOG_TITLE } from "../../helpers/ui-parts.mjs";
 
 const FAILED_TOAST = "A dialog could not be shown";
 
@@ -35,11 +36,11 @@ const geometry = (ctx) => dom(ctx, `() => new Promise((resolve) => setTimeout(()
         const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
         return inside && Boolean(hit && element.contains(hit));
     };
-    const scroll = dialog.querySelector('[data-part="scroll-body"]');
-    const buttons = Array.from(dialog.querySelectorAll('.dialog-content-shell [data-type="button"]'));
+    const scroll = dialog.querySelector('.pk-panel-body');
+    const buttons = Array.from(dialog.querySelectorAll('${DIALOG_BUTTON}'));
     resolve({
-        header: reach(dialog.querySelector('[data-part="header"] [data-part="title"]')),
-        close: reach(dialog.querySelector('[data-part="header"] [data-type="icon-button"]')),
+        header: reach(document.querySelector('${DIALOG_TITLE}')),
+        close: reach(dialog.querySelector('.pk-panel-header > button')),
         buttons: Object.fromEntries(buttons.map((button) => [button.textContent.trim(), reach(button)])),
         scroll: scroll && { width: scroll.scrollWidth - scroll.clientWidth, height: scroll.scrollHeight - scroll.clientHeight },
     });
@@ -96,14 +97,14 @@ async function expectFailedThenNext(ctx, failing, name) {
         await ctx.app.pages.showPage(pageId);
         await ctx.call(`pages[${JSON.stringify(pageId)}].runScript`, [], { dialog: true });
         await waitForDialog(ctx, "dialogs[0].title", (value) => value === "US-2623 next", { timeout: 5000 });
-        const layers = await dom(ctx, `() => document.querySelectorAll('.dialog-shell').length`);
+        const layers = await dom(ctx, `() => document.querySelectorAll('dialog[open]').length`);
         ctx.expect(layers).toBe(1);
         ctx.expect((await failedToasts(ctx, known)).length).toBe(1);
         await ctx.call("dialogs[0].click", ["Go"], { dialog: true });
         await waitForContent(ctx, pageId, "null,Go");
         const tab = await dom(ctx, `() => {
             const rect = document.querySelector('[data-name="page-tabs"] [data-page-id]').getBoundingClientRect();
-            return { dialogs: document.querySelectorAll('.dialog-shell').length, covered: Boolean(document.elementFromPoint(rect.x + 4, rect.y + rect.height / 2)?.closest('.dialog-shell')) };
+            return { dialogs: document.querySelectorAll('dialog[open]').length, covered: !document.elementFromPoint(rect.x + 4, rect.y + rect.height / 2)?.closest('[data-name="page-tabs"]') };
         }`);
         ctx.expect(tab.dialogs).toBe(0);
         ctx.expect(tab.covered).toBe(false);
@@ -127,7 +128,7 @@ export default [
                 ctx.expect(found.buttons.Keep).toBe(true);
                 ctx.expect(found.buttons.Cancel).toBe(true);
                 ctx.expect(found.scroll.height > 0).toBe(true);
-                await click(ctx, '[data-name="confirmation-dialog"] [data-type="button"]:nth-child(2)');
+                await click(ctx, `[data-name="confirmation-dialog"] ${DIALOG_BUTTON}:nth-child(2)`);
                 await waitForContent(ctx, pageId, "Cancel");
             });
     }),
@@ -241,7 +242,7 @@ export default [
 
     test("US-2623: Cancel closes an input dialog while its work runs", async (ctx) => {
         const button = (label) => dom(ctx, `() => {
-            const found = Array.from(document.querySelectorAll('[data-name="input-dialog"] [data-type="button"]')).find((item) => item.textContent.trim() === ${JSON.stringify(label)});
+            const found = Array.from(document.querySelectorAll('[data-name="input-dialog"] ${DIALOG_BUTTON}')).find((item) => item.textContent.trim() === ${JSON.stringify(label)});
             document.querySelectorAll("[data-us2623]").forEach((item) => item.removeAttribute("data-us2623"));
             found?.setAttribute("data-us2623", "");
             return found ? { disabled: found.disabled } : null;

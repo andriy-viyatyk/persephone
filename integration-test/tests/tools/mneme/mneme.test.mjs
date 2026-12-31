@@ -1,4 +1,5 @@
 import { test } from "../../../lib/context.mjs";
+import { TRY_AGAIN } from "../../helpers/ui-parts.mjs";
 import path from "node:path";
 import { isWindows } from "../../../../src/shared/platform.ts";
 import { closePage } from "../../editors/helpers.mjs";
@@ -193,9 +194,7 @@ export default [
             ctx.expect(await ctx.call("dialogs[0].error", undefined, { dialog: true })).toContain(takenName);
             await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
 
-            const folderRetry = () => ctx.app.window.screen.evaluate(
-                "() => Boolean(document.querySelector('[data-name=tree-provider-folder-retry]'))",
-            );
+            const folderRetry = async () => (await ctx.app.window.screen.count(TRY_AGAIN)) > 0;
             const spareRef = await findTreeRowRef(ctx, "spare");
             await ctx.app.settings.set("mneme.enabled", false);
             await ctx.waitFor(
@@ -217,7 +216,7 @@ export default [
             // The test profile has no embedding model, so each start of Mneme soon shows its settings page.
             await ctx.waitFor("pages.activePage.id", (id) => id === CONFIG_PAGE_ID, { timeout: 15000, message: "Mneme shows its settings page" });
             await ctx.app.pages.showPage(rootPageId);
-            await ctx.app.window.screen.click('[data-name="tree-provider-folder-retry"]');
+            await ctx.app.window.screen.click(TRY_AGAIN);
             await ctx.waitFor(folderRetry, (shown) => !shown, { timeout: 10000 });
 
             const documentRef = await findTreeRowRef(ctx, "mneme-fixture.md");

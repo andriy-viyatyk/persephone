@@ -1,4 +1,5 @@
 import { test } from "../../../lib/context.mjs";
+import { MENU_ROW } from "../../helpers/ui-parts.mjs";
 import { closeLinksPage, collectionContent, openLinksPage, reopenLinksPage, screenSnapshot } from "./helpers.mjs";
 
 /** The toolbar moves while a new category filter is applied, and a click that lands meanwhile hits its neighbor. */
@@ -121,8 +122,8 @@ export default [
             ctx.expect(snapshot.includes("News")).toBe(false);
 
             await ctx.app.pages[page.id].panels.expand("link-hostnames");
-            const hostnameSnapshot = await ctx.waitFor(screenSnapshot, (value) => value.includes('generic "example.com 1"'));
-            const hostnameRow = hostnameSnapshot.match(/generic "example\.com 1" \[cursor=pointer\] \[ref=(e\d+)\]/);
+            const hostnameSnapshot = await ctx.waitFor(screenSnapshot, (value) => value.includes('option "example.com 1"'));
+            const hostnameRow = hostnameSnapshot.match(/option "example\.com 1" .*?\[ref=(e\d+)\]/);
             ctx.expect(hostnameRow).toBeTruthy();
             await ctx.app.window.screen.click({ ref: hostnameRow[1] });
             snapshot = await ctx.waitFor(screenSnapshot, (value) => value.includes("Documentation") && !value.includes("Developer Tools"));
@@ -145,7 +146,7 @@ export default [
 
             await ctx.app.window.screen.click("text=Reading");
             await openViewModeMenu(ctx);
-            await ctx.app.window.screen.click('text="List"', { nth: 1 });
+            await ctx.app.window.screen.click(`[data-name="link-editor-view-mode-menu"] ${MENU_ROW}:has-text("List")`);
             snapshot = await ctx.waitFor(screenSnapshot, (value) => value.includes('button "List"'));
             ctx.expect(snapshot).toContain('button "List"');
 

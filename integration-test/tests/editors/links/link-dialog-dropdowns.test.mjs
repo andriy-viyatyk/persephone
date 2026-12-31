@@ -2,14 +2,15 @@
 // target, the way a user presses them: they go to the focused element.
 import { test } from "../../../lib/context.mjs";
 import { closePendingDialog } from "../../helpers/shell-helpers.mjs";
+import { FIELD_LIST, isFieldOpen, MENU } from "../../helpers/ui-parts.mjs";
 import {
     chooseMenuItem, cleanUp, clickElement, evaluate, linkRow, openLinksPage, pressKey, rightClick, waitForElement,
 } from "./helpers.mjs";
 
 const TARGET = '[data-name="edit-link-target"]';
 const CATEGORY = '[data-name="edit-link-category"]';
-const TAGS = '[data-name="edit-link-tags"] [data-type="path-input"]';
-const LISTS = '[data-type="popover"] [role="listbox"], [data-type="popover"][role="listbox"]';
+const TAGS = '[data-name="edit-link-tags"]';
+const OPTIONS = `${FIELD_LIST} [role="option"]`;
 
 const link = (id, title, extra = {}) => ({
     id, title, href: `https://example.com/${title.toLowerCase()}`, category: "", tags: [], ...extra,
@@ -17,7 +18,8 @@ const link = (id, title, extra = {}) => ({
 
 const manyTags = Array.from({ length: 20 }, (_, index) => `tag${String(index + 1).padStart(2, "0")}`);
 
-const defaultLinks = [link("a", "Alpha", { category: "Work" }), link("b", "Beta", { tags: ["one"] })];
+// Two categories: a path field opens no list when what stands in it is the only path there is.
+const defaultLinks = [link("a", "Alpha", { category: "Work" }), link("b", "Beta", { category: "Play", tags: ["one"] })];
 
 async function openDialog(ctx, folder, links = defaultLinks) {
     const page = await openLinksPage(ctx, `us-2622/${folder}`, "collection.link.json",
@@ -36,20 +38,20 @@ const type = (ctx, selector, text) => ctx.call("window.screen.type", [selector, 
 const fieldState = (ctx, root) => evaluate(ctx, `() => {
     const root = document.querySelector(${JSON.stringify(root)});
     if (!root) return null;
-    const input = root.querySelector("input");
+    // A path field is the input itself.
+    const input = root.matches("input") ? root : root.querySelector("input");
     // Recycled list rows stay in the DOM, hidden.
-    const rows = Array.from(document.querySelectorAll('[data-type="popover"] [role="option"]'))
+    const rows = Array.from(document.querySelectorAll(${JSON.stringify(OPTIONS)}))
         .filter((row) => row.checkVisibility({ checkVisibilityCSS: true }));
     const active = rows.find((row) => row.hasAttribute("data-active"));
     const described = input.getAttribute("aria-activedescendant");
     return {
-        state: root.dataset.state,
+        state: ${isFieldOpen(root)} ? "open" : "closed",
         value: input.value,
         focused: document.activeElement === input,
-        // The highlighted part of a label is written with non-breaking spaces.
-        active: active?.textContent.replace(/\\s+/g, " ").trim() ?? null,
+        active: active?.textContent.trim() ?? null,
         described: described === null ? null : described === active?.id ? "active row" : described,
-        lists: Array.from(document.querySelectorAll(${JSON.stringify(LISTS)})).filter((list) => list.checkVisibility()).length,
+        lists: Array.from(document.querySelectorAll(${JSON.stringify(FIELD_LIST)})).filter((list) => list.checkVisibility()).length,
         options: rows.length,
     };
 }`);
@@ -67,8 +69,8 @@ async function choose(ctx, label) {
     await click(ctx, `${TARGET} input`);
     await waitForField(ctx, TARGET, { state: "open" });
     await clickElement(ctx, {
-        selector: '[role="option"]',
-        find: `Array.from(document.querySelectorAll('[role="option"]')).find((option) => option.checkVisibility({ checkVisibilityCSS: true }) && option.textContent.trim() === ${JSON.stringify(label)})`,
+        selector: OPTIONS,
+        find: `Array.from(document.querySelectorAll(${JSON.stringify(OPTIONS)})).find((option) => option.checkVisibility({ checkVisibilityCSS: true }) && option.textContent.trim() === ${JSON.stringify(label)})`,
         label: `option ${label}`,
     });
     await waitForField(ctx, TARGET, { state: "closed", value: label, focused: true });
@@ -83,11 +85,12 @@ async function end(ctx, page) {
 }
 
 /** The app's own context menu takes the focus and gives it back. */
-async function contextMenuAndEscape(ctx, root) {
-    await click(ctx, `${root} input`, { button: "right" });
-    await ctx.waitFor((active) => evaluate(active, `() => document.querySelectorAll('[data-type="menu-list"]').length`), (count) => count > 0);
+async function contextMenuAndEscape(ctx, input) {
+    const openMenus = (active) => evaluate(active, `() => document.querySelectorAll(${JSON.stringify(MENU)}).length`);
+    await click(ctx, input, { button: "right" });
+    await ctx.waitFor(openMenus, (count) => count > 0);
     await pressKey(ctx, "Escape");
-    await ctx.waitFor((active) => evaluate(active, `() => document.querySelectorAll('[data-type="menu-list"]').length`), (count) => count === 0);
+    await ctx.waitFor(openMenus, (count) => count === 0);
 }
 
 export default [
@@ -165,10 +168,9 @@ export default [
                 await pressKey(ctx, "Escape");
                 await waitForField(ctx, root, { state: "closed", focused: true });
             }
+            // Enter neither opens the list nor sends the dialog: that is Ctrl+Enter.
             await pressKey(ctx, "Enter");
-            await waitForField(ctx, TARGET, { state: "open" });
-            await pressKey(ctx, "Escape");
-            await waitForField(ctx, TARGET, { state: "closed" });
+            await waitForField(ctx, TARGET, { state: "closed", focused: true });
             ctx.expect(await dialogOpen(ctx)).toBe(true);
         } finally {
             await end(ctx, page);
@@ -180,7 +182,7 @@ export default [
         try {
             page = await openDialog(ctx, "menu-target");
             await choose(ctx, "Browser");
-            await contextMenuAndEscape(ctx, TARGET);
+            await contextMenuAndEscape(ctx, `${TARGET} input`);
             await waitForField(ctx, TARGET, { focused: true, state: "closed", lists: 0 });
         } finally {
             await end(ctx, page);
@@ -191,7 +193,7 @@ export default [
         let page;
         try {
             page = await openDialog(ctx, "menu-category");
-            await click(ctx, `${CATEGORY} input`);
+            await click(ctx, CATEGORY);
             await waitForField(ctx, CATEGORY, { state: "open" });
             await pressKey(ctx, "Escape");
             await waitForField(ctx, CATEGORY, { state: "closed" });
@@ -228,8 +230,8 @@ export default [
             await waitForField(ctx, TAGS, { state: "open" });
             for (let index = 0; index < 15; index += 1) await pressKey(ctx, "ArrowDown");
             const inside = () => evaluate(ctx, `() => {
-                const row = document.querySelector('[data-part="suggestion-row"][data-active]');
-                const box = row?.closest('[data-type="popover"]').getBoundingClientRect();
+                const row = document.querySelector('${OPTIONS}[data-active]');
+                const box = row?.closest('${FIELD_LIST}').getBoundingClientRect();
                 const rect = row?.getBoundingClientRect();
                 return Boolean(rect) && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1;
             }`);
@@ -270,16 +272,15 @@ export default [
         }
     }),
 
-    test("US-2622 Tab after picking a tag by mouse closes the list", async (ctx) => {
+    test("US-2622 The list stays open after picking a tag by mouse, and Tab closes it", async (ctx) => {
         let page;
         try {
             page = await openDialog(ctx, "tag-tab", [link("a", "Alpha"), link("b", "Beta", { tags: ["one", "two", "three"] })]);
             await click(ctx, `${TAGS} input`);
             await waitForField(ctx, TAGS, { state: "open" });
-            await click(ctx, '[data-part="suggestion-row"]');
-            await waitForField(ctx, TAGS, { state: "closed", focused: true });
-            await click(ctx, `${TAGS} input`);
-            await waitForField(ctx, TAGS, { state: "open" });
+            await click(ctx, OPTIONS);
+            // For the next tag, without the one that was taken.
+            await waitForField(ctx, TAGS, { state: "open", focused: true, options: 2 });
             await ctx.call("window.screen.hover", ['[data-name="edit-link-title"]'], { dialog: true });
             await pressKey(ctx, "Tab");
             await waitForField(ctx, TAGS, { focused: false, state: "closed" });

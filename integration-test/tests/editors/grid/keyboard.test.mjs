@@ -3,7 +3,7 @@ import { open } from '../../helpers/pilot-helpers.mjs';
 // Discard-aware close: a page left modified by a failed step must not leave an Unsaved Changes dialog behind.
 import { closePage as close } from '../helpers.mjs';
 import { withUserClipboard, writeClipboardText } from "../../helpers/clipboard.mjs";
-import { cell } from "./helpers.mjs";
+import { cell, CELL_EDITOR } from "./helpers.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
@@ -44,10 +44,10 @@ export default [
             for (const [key, value] of [['Enter', 'gamma'], ['F2', 'delta']]) {
                 await screen.click(cell(0, 'label'));
                 await screen.pressKey(key);
-                await screen.waitFor({ selector: '.avg-cell-editor', state: 'visible' });
-                await screen.type('.avg-cell-editor', value);
+                await screen.waitFor({ selector: CELL_EDITOR, state: 'visible' });
+                await screen.type(CELL_EDITOR, value);
                 await screen.pressKey('Enter');
-                await screen.waitFor({ selector: '.avg-cell-editor', state: 'detached' });
+                await screen.waitFor({ selector: CELL_EDITOR, state: 'detached' });
                 await ctx.waitFor(activeContext => activeContext.app.pages[page.id].editor.rows, rows => rows[0].label === value);
             }
             ctx.expect((await editor.rows)[0].label).toBe('delta');

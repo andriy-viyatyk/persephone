@@ -1,4 +1,5 @@
 import { test } from "../../../lib/context.mjs";
+import { TOOLTIP } from "../../helpers/ui-parts.mjs";
 
 export default [
     test("a control removed while hovered shows no tooltip", async (ctx) => {
@@ -16,7 +17,7 @@ export default [
             // Longer than the 800 ms show delay: this checks that nothing happens.
             const shown = await ctx.script(
                 'await new Promise((resolve) => setTimeout(resolve, 1500)); '
-                + 'return String(Boolean(document.querySelector(\'[data-type="tooltip"]\')));');
+                + `return String(Boolean(document.querySelector(${JSON.stringify(TOOLTIP)})));`);
             ctx.expect(shown).toBe("false");
         } finally {
             await screen.evaluate(`() => {

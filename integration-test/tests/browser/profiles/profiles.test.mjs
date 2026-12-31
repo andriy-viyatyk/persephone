@@ -601,7 +601,7 @@ export default [
             await openBookmarksDrawer(ctx, page, editedTitle);
             await activatePage(ctx, page.id);
             // Right-click the link row in the list (the category panel shows the title too, with a different menu).
-            await ctx.call("window.screen.click", ['[data-name="link-row-wrapper"]', { button: "right" }], { dialog: true });
+            await ctx.call("window.screen.click", ['[data-name="bookmarks-drawer-root"] [data-name="link-row"]', { button: "right" }], { dialog: true });
             const menuItems = await ctx.call("menus[0].items", [], { dialog: true });
             ctx.expect(menuItems.some((item) => item.id === "link-delete" && item.enabled)).toBe(true);
             await ctx.call("menus[0].click", ["link-delete"], { dialog: true });

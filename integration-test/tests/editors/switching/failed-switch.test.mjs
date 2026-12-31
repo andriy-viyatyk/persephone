@@ -1,24 +1,16 @@
 import { test } from '../../../lib/context.mjs';
 import { closeOwnedPages } from '../../helpers/shell-helpers.mjs';
-import { cell } from "../grid/helpers.mjs";
+import { cell, editCell } from "../grid/helpers.mjs";
 import { dismissAlerts } from "../helpers.mjs";
-import { BAD, breakLogViewLoad, repairLogViewLoad } from "./helpers.mjs";
+import { BAD, breakLogViewLoad, clickSwitch, repairLogViewLoad } from "./helpers.mjs";
 
 const ROOT = 'us-2462';
 // Scoped to the page: a page broken by the unfixed code can leave hidden controls that an unscoped selector hits.
 const slot = id => `[data-name="page-slot"][data-page-id="${id}"]`;
-const segment = id => `${slot(id)} [data-name="page-editor-switch"] [role="radio"]`;
 const monaco = id => `${slot(id)} .monaco-editor-host-root .view-lines`;
 
 const failures = async ctx => (await ctx.app.ui.alerts.list())
     .filter(alert => alert.message.includes('Failed to switch editor')).length;
-
-async function clickSwitch(ctx, id, editorId) {
-    const options = await ctx.app.pages[id].editorSwitches.options;
-    const nth = options.findIndex(option => option.id === editorId);
-    ctx.expect(nth >= 0).toBe(true);
-    await ctx.app.window.screen.click(segment(id), { nth });
-}
 
 async function failSwitch(ctx, id, editorId) {
     const before = await failures(ctx);
@@ -52,18 +44,6 @@ async function typeAtEnd(ctx, id, value) {
     await ctx.app.window.screen.click(monaco(id));
     await ctx.app.window.screen.pressKey('Control+End');
     await type(ctx, value);
-}
-
-/** Click a cell, F2, select all, type, Enter. */
-async function editCell(ctx, selector, value) {
-    const screen = ctx.app.window.screen;
-    await screen.click(selector);
-    await screen.pressKey('F2');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'visible' });
-    await screen.pressKey('Control+a');
-    await type(ctx, value);
-    await screen.pressKey('Enter');
-    await screen.waitFor({ selector: '.avg-cell-editor', state: 'detached' });
 }
 
 /** One test body; every page it tracks is closed afterwards. */

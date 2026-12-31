@@ -1,5 +1,5 @@
 import { test } from "../../../lib/context.mjs";
-import { closeEditorPage, closePage, openSvgPage, readPngSummary } from "../helpers.mjs";
+import { closeEditorPage, closePage, imageZoom, openSvgPage, readPngSummary } from "../helpers.mjs";
 import { withUserClipboard } from "../../helpers/clipboard.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
@@ -20,25 +20,17 @@ export default [
         let page;
         try {
             page = await openSvgPage(ctx, "us-2048/svg/zoom", "graphic.svg", initialSvg);
-            const initialSnapshot = await ctx.waitFor(
-                (activeContext) => activeContext.callText("window.screen.snapshot", [{ maxChars: 12000 }]),
-                (snapshot) => snapshot.includes('image "SVG Preview"') && snapshot.includes('generic "100%"'),
-            );
-            ctx.expect(initialSnapshot).toContain('generic "100%"');
+            // A small drawing is enlarged to the size of the page.
+            const fitted = await ctx.waitFor(() => imageZoom(ctx, page.id), (zoom) => parseInt(zoom, 10) > 100);
+            const snapshot = await ctx.callText("window.screen.snapshot", [{ maxChars: 12000 }]);
+            ctx.expect(snapshot).toContain('image "SVG Preview"');
+            ctx.expect(snapshot).toContain(`button "${fitted}"`);
 
             await ctx.app.window.screen.pressKey("=", { target: "[data-type=\"image-view\"]" });
-            const zoomedSnapshot = await ctx.waitFor(
-                (activeContext) => activeContext.callText("window.screen.snapshot", [{ maxChars: 12000 }]),
-                (snapshot) => snapshot.includes('generic "120%"'),
-            );
-            ctx.expect(zoomedSnapshot).toContain('generic "120%"');
+            await ctx.waitFor(() => imageZoom(ctx, page.id), (zoom) => parseInt(zoom, 10) > parseInt(fitted, 10));
 
             await ctx.app.window.screen.pressKey("0", { target: "[data-type=\"image-view\"]" });
-            const resetSnapshot = await ctx.waitFor(
-                (activeContext) => activeContext.callText("window.screen.snapshot", [{ maxChars: 12000 }]),
-                (snapshot) => snapshot.includes('generic "100%"'),
-            );
-            ctx.expect(resetSnapshot).toContain('generic "100%"');
+            await ctx.waitFor(() => imageZoom(ctx, page.id), (zoom) => zoom === fitted);
         } finally {
             await closeEditorPage(ctx, page);
         }

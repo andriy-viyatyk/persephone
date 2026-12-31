@@ -1,5 +1,6 @@
 import { close, open } from "../../helpers/pilot-helpers.mjs";
 import { dialogText } from "../../helpers/sidebar-helpers.mjs";
+import { DIALOG_BUTTON, TREE_ARROW } from "../../helpers/ui-parts.mjs";
 
 export const collectionContent = JSON.stringify({
     links: [
@@ -101,7 +102,7 @@ export async function pressKey(ctx, key) {
 export async function expandTreeRow(ctx, label) {
     const row = treeRow(label);
     await waitForElement(ctx, row);
-    await evaluate(ctx, `() => { const row = ${row.find}; if (row.getAttribute("aria-expanded") === "false") row.querySelector("button").click(); }`);
+    await evaluate(ctx, `() => { const row = ${row.find}; if (row.getAttribute("aria-expanded") === "false") row.querySelector("${TREE_ARROW}").click(); }`);
 }
 
 export async function focusTree(ctx) {
@@ -113,7 +114,7 @@ export async function waitForDialog(ctx, message = "No dialog opened") {
 }
 
 export async function answerDialog(ctx, label) {
-    const selector = "[data-type=dialog] button";
+    const selector = DIALOG_BUTTON;
     const nth = await evaluate(ctx, `() => Array.from(document.querySelectorAll(${JSON.stringify(selector)})).findIndex((button) => button.textContent.trim() === ${JSON.stringify(label)})`);
     await ctx.call("window.screen.click", [selector, { nth }], { dialog: true });
     await ctx.waitFor(dialogText, (text) => text === "", { message: `The dialog stayed open after ${label}` });

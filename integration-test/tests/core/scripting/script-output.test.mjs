@@ -1,4 +1,5 @@
 import { test } from "../../../lib/context.mjs";
+import { choosePageMenu } from "../../helpers/ui-parts.mjs";
 import { closePages, pagePath } from "./helpers.mjs";
 
 const LOG_PAGE = "mcp-ui-log";
@@ -31,14 +32,8 @@ async function withPrivatePage(ctx, body) {
     try {
         await ctx.openBrowser(ctx.httpUrl("/browser/downloads/index.html"), { incognito: true });
         const browserId = (await ctx.app.pages.all).find((page) => !known.has(page.id) && page.editor === "browser-view").id;
-        await ctx.app.pages.showPage(browserId);
         const before = new Set((await ctx.app.pages.all).map((page) => page.id));
-        // Menu rows are disabled until the tab knows its address: reopen the menu until the row is enabled.
-        await ctx.waitFor((active) => active.script(`
-            const row = document.querySelector('[data-name="page-menu"] [data-name="view-source"]');
-            const enabled = Boolean(row) && !row.hasAttribute("data-disabled");
-            (enabled ? row : document.querySelector('[data-name="page-slot"][data-page-id="${browserId}"] [data-name="toolbar-more"]'))?.click();
-            return enabled;`), (text) => text === "true");
+        await choosePageMenu(ctx, browserId, "view-source");
         const pages = await ctx.waitFor((active) => active.app.pages.all,
             (items) => items.some((page) => !before.has(page.id)));
         const pageId = pages.find((page) => !before.has(page.id)).id;

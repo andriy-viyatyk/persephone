@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage } from "../../helpers/boards.mjs";
-import { clickSwitch, segment, slot } from "../../editors/switching/helpers.mjs";
+import { clickSwitch, segments, slot } from "../../editors/switching/helpers.mjs";
 import { dismissAlerts } from "../../helpers/sidebar-helpers.mjs";
 
 const DISABLED = "disabled-bundled-boards";
@@ -46,7 +46,7 @@ function placeholder(ctx, id) {
         const enable = !!page?.querySelector('[data-name="board-enable"]');
         const trust = !!page?.querySelector('[data-name="board-trust"]');
         if (!enable && !trust) return null;
-        return { enable, trust, switchChoices: document.querySelectorAll(${JSON.stringify(segment(id))}).length >= 2 };
+        return { enable, trust, switchChoices: document.querySelectorAll(${JSON.stringify(segments(id))}).length >= 2 };
     }`), (value) => value !== null, { timeout: 15000 });
 }
 

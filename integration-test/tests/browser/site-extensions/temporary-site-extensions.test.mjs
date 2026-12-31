@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { test } from "../../../lib/context.mjs";
-import { closePage } from "../helpers.mjs";
+import { closePage, dismissTorSetupNotifications } from "../helpers.mjs";
 
 const pageText = "US-2054 browser fixture";
 
@@ -46,24 +46,6 @@ async function closeBrowser(ctx, page) {
 async function detachIfAttached(ctx, page, host) {
     if (!page) return;
     await ctx.app.pages[page.id].editor.detachTestExtension(host).catch(() => {});
-}
-
-async function dismissTorSetupNotifications(ctx) {
-    const message = "Browser (Tor) requires tor.exe path";
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-        const snapshot = await ctx.callText("window.screen.snapshot", []).catch(() => "");
-        const blocks = snapshot.split(/(?=- alert )/u);
-        const block = blocks.find((item) => item.includes(message));
-        if (!block) return;
-        const button = block.match(/button \[ref=(e\d+)\]/u);
-        if (!button) return;
-        const currentCount = blocks.filter((item) => item.includes(message)).length;
-        await ctx.app.window.screen.click({ ref: button[1] });
-        await ctx.waitFor(
-            (activeContext) => activeContext.callText("window.screen.snapshot", []),
-            (value) => value.split(/(?=- alert )/u).filter((item) => item.includes(message)).length < currentCount,
-        );
-    }
 }
 
 export default [

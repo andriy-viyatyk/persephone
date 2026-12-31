@@ -232,7 +232,7 @@ export default [
             await ctx.app.window.screen.click({ ref: await rowRef("nested") }, { modifiers: ["Control"] });
             await ctx.waitFor(selected, (rows) => rows.length === 2);
             await ctx.call("window.screen.evaluate",
-                [`() => document.querySelector(${JSON.stringify(`${tree} [data-name="tree-provider"]`)}).focus()`], { dialog: true });
+                [`() => document.querySelector(${JSON.stringify(`${tree} [role="tree"]`)}).focus()`], { dialog: true });
             await ctx.call("window.screen.pressKey", ["Delete"], { dialog: true });
             await ctx.waitFor(() => dialogText(ctx), (text) => text !== "");
             const question = await dialogText(ctx);

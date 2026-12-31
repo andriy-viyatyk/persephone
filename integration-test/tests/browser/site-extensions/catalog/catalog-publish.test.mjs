@@ -31,7 +31,7 @@ async function closeAnyDialog(ctx) {
     await ctx.waitFor((active) => active.call("window.screen.evaluate", [`() => {
         const dialog = document.querySelector('[data-name="catalog-publish-dialog"]');
         const button = dialog?.querySelector('[data-name="catalog-publish-cancel"]');
-        return !dialog || (button && !button.hasAttribute('disabled') && button.getAttribute('data-disabled') !== 'true');
+        return !dialog || (button && !button.disabled);
     }`], { dialog: true }), Boolean, { dialog: true });
     await closeDialog(ctx);
     const remains = await ctx.call("window.screen.evaluate", [`() => Boolean(document.querySelector('[data-name="catalog-publish-dialog"]'))`], { dialog: true });

@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { test } from "../../../lib/context.mjs";
 import { expectNoMarkersOnDisk, profileFolder, restartWithDiskCheck } from "../../helpers/profile-scan.mjs";
+import { choosePageMenu } from "../../helpers/ui-parts.mjs";
 import {
     CURRENT_PREFIX, addUntitled, blockDraft, closeOwnedPages, content, decryptText, draftPaths, duplicateTab, encryptPage,
     encryptText, exists, hostId, isLocked, member, moveToNewWindow, openBytes, removeDrafts, restoredContent, savedState,
@@ -547,15 +548,8 @@ export default [
             browser = await ctx.openBrowser(ctx.httpUrl("/browser/downloads/index.html"), { incognito: true });
             const known = new Set((await ctx.app.pages.all).map((item) => item.id));
             // "View Source" of a private page is the ordinary way to get a session-only text page.
-            const inPage = (code) => ctx.waitFor((active) => active.script(code), (text) => text === "true");
             const browserId = (await ctx.app.pages.all).find((item) => item.editor === "browser-view").id;
-            await ctx.app.pages.showPage(browserId);
-            // Menu rows are disabled until the tab knows its address: reopen the menu until the row is enabled.
-            await inPage(`
-                const row = document.querySelector('[data-name="page-menu"] [data-name="view-source"]');
-                const enabled = Boolean(row) && !row.hasAttribute("data-disabled");
-                (enabled ? row : document.querySelector('[data-name="page-slot"][data-page-id="${browserId}"] [data-name="toolbar-more"]'))?.click();
-                return enabled;`);
+            await choosePageMenu(ctx, browserId, "view-source");
             const pages = await ctx.waitFor(async (active) => await active.app.pages.all,
                 (items) => items.some((item) => !known.has(item.id)));
             pageId = pages.find((item) => !known.has(item.id)).id;
@@ -589,13 +583,7 @@ export default [
             await browser.waitFor({ selector: "#resources-ready" });
             const browserId = browser.pageId;
             const known = new Set((await ctx.app.pages.all).map((item) => item.id));
-            await ctx.app.pages.showPage(browserId);
-            // Menu rows are disabled until the tab knows its address: reopen the menu until the row is enabled.
-            await ctx.waitFor((active) => active.script(`
-                const row = document.querySelector('[data-name="page-menu"] [data-name="show-resources"]');
-                const enabled = Boolean(row) && !row.hasAttribute("data-disabled");
-                (enabled ? row : document.querySelector('[data-name="page-slot"][data-page-id="${browserId}"] [data-name="toolbar-more"]'))?.click();
-                return enabled;`), (text) => text === "true");
+            await choosePageMenu(ctx, browserId, "show-resources");
             const pages = await ctx.waitFor(async (active) => await active.app.pages.all,
                 (items) => items.some((item) => !known.has(item.id)));
             pageId = pages.find((item) => !known.has(item.id)).id;

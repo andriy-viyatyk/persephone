@@ -2,6 +2,7 @@ import { test } from "../../../lib/context.mjs";
 import { dialogText } from "../../helpers/sidebar-helpers.mjs";
 import { closePendingDialog, closeShellPage } from "../../helpers/shell-helpers.mjs";
 import { withSaveDialogAnswer } from "../../helpers/save-dialog.mjs";
+import { CLEAR_INPUT, FIELD_LIST, isFieldOpen } from "../../helpers/ui-parts.mjs";
 import {
     activate, answerDialog, center, chooseMenuItem, cleanUp, clickElement, drag, dropOn, evaluate, expandTreeRow,
     focusTree, isModified, linkRow, linkTitles, markToasts, newToastText, openLinksPage, pressKey, readCollection,
@@ -130,7 +131,9 @@ export default [
             await rightClick(ctx, linkRow("Alpha"));
             await chooseMenuItem(ctx, "link-edit");
             const button = (name) => ({ selector: `[data-name="${name}"]`, find: `document.querySelector('[data-name="${name}"]')`, label: name });
-            await clickElement(ctx, button("edit-link-img-clear"));
+            // The x that every input shows under the mouse.
+            await ctx.call("window.screen.hover", ['[data-name="edit-link-img-src"] input'], { dialog: true });
+            await ctx.call("window.screen.click", [CLEAR_INPUT], { dialog: true });
             await clickElement(ctx, button("edit-link-save"));
             await ctx.waitFor((active) => evaluate(active, "() => !document.querySelector('[data-name=\"edit-link-save\"]')"), Boolean);
             if (await sample(() => isModified(ctx, page))) await save(ctx, page);
@@ -316,7 +319,7 @@ export default [
         const type = (text) => ctx.call("window.screen.type", [input, text], { dialog: true });
         const closed = () => ctx.waitFor((active) => evaluate(active, `() => !${button.find}`), Boolean);
         try {
-            page = await openCollection(ctx, "typed-tag", [link("a", "Alpha")]);
+            page = await openCollection(ctx, "typed-tag", [link("a", "Alpha"), link("b", "Beta", "", { tags: ["by-keys-too"] })]);
             await rightClick(ctx, linkRow("Alpha"));
             await chooseMenuItem(ctx, "link-edit");
             await waitForElement(ctx, button);
@@ -328,6 +331,7 @@ export default [
             await chooseMenuItem(ctx, "link-edit");
             await waitForElement(ctx, button);
             await type("by-keys");
+            await ctx.waitFor((active) => evaluate(active, `() => ${isFieldOpen('[data-name="edit-link-tags"]')}`), Boolean);
             await pressKey(ctx, "Escape"); // closes the suggestion list only
             await pressKey(ctx, "Control+Enter");
             await closed();
@@ -341,16 +345,15 @@ export default [
 
     test("Link operations: Tab closes the target list of the link dialog", async (ctx) => {
         let page;
-        const state = `() => document.querySelector('[data-name="edit-link-target"]')?.dataset.state`;
+        const isOpen = (active) => evaluate(active, `() => ${isFieldOpen('[data-name="edit-link-target"]')}`);
         try {
             page = await openCollection(ctx, "tab-closes", [link("a", "Alpha")]);
             await rightClick(ctx, linkRow("Alpha"));
             await chooseMenuItem(ctx, "link-edit");
             await ctx.call("window.screen.click", ['[data-name="edit-link-target"] input'], { dialog: true });
-            await ctx.waitFor((active) => evaluate(active, state), (value) => value === "open");
+            await ctx.waitFor(isOpen, Boolean);
             await pressKey(ctx, "Tab");
-            await ctx.waitFor((active) => evaluate(active, state), (value) => value === "closed",
-                { message: "The list stayed open after Tab" });
+            await ctx.waitFor(isOpen, (open) => !open, { message: "The list stayed open after Tab" });
         } finally {
             await closePendingDialog(ctx);
             await cleanUp(ctx, page);
@@ -447,13 +450,13 @@ export default [
             const page = await openOwnCollection(ctx, "category-form", [link("a", "Alpha"), link("b", "Beta", "Work/Old")]);
             await rightClick(ctx, linkRow("Alpha"));
             await chooseMenuItem(ctx, "link-edit");
-            const input = '[data-name="edit-link-category"] input';
+            const input = '[data-name="edit-link-category"]';
             const save = { find: `document.querySelector('[data-name="edit-link-save"]')`, label: "Save" };
             await waitForElement(ctx, save);
             await ctx.call("window.screen.type", [input, "W"], { dialog: true });
             await clickElement(ctx, {
-                selector: '[data-part="suggestion-row"]',
-                find: `Array.from(document.querySelectorAll('[data-part="suggestion-row"]')).find((row) => row.querySelector('[data-part="segment"]').textContent === "Work")`,
+                selector: `${FIELD_LIST} [role="option"]`,
+                find: `Array.from(document.querySelectorAll('${FIELD_LIST} [role="option"]')).find((row) => row.textContent.trim() === "Work")`,
                 label: "suggestion Work",
             });
             await ctx.waitFor((active) => evaluate(active, `() => document.querySelector('${input}').value`), (value) => value === "Work/");

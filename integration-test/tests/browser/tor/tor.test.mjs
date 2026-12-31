@@ -1,28 +1,9 @@
 import { test } from "../../../lib/context.mjs";
-import { activatePage, closeBrowserPage } from "../helpers.mjs";
+import { closeBrowserPage, dismissTorSetupNotifications } from "../helpers.mjs";
 import { rm } from "node:fs/promises";
 import { closeOwnedPages } from "../../helpers/shell-helpers.mjs";
+import { choosePageMenu } from "../../helpers/ui-parts.mjs";
 import { FAIL_ONCE_TORRC, installFakeTor, startFakeSocks, startRecordingServer } from "./fake-tor.mjs";
-
-async function dismissTorSetupNotifications(ctx) {
-    const message = "Browser (Tor) requires tor.exe path";
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-        const activePageId = await ctx.app.pages.activePage.id;
-        if (activePageId) await activatePage(ctx, activePageId);
-        const snapshot = await ctx.callText("window.screen.snapshot", []).catch(() => "");
-        const blocks = snapshot.split(/(?=- alert )/u);
-        const block = blocks.find((item) => item.includes(message));
-        if (!block) return;
-        const button = block.match(/button \[ref=(e\d+)\]/u);
-        if (!button) return;
-        const currentCount = blocks.filter((item) => item.includes(message)).length;
-        await ctx.app.window.screen.click({ ref: button[1] });
-        await ctx.waitFor(
-            (activeContext) => activeContext.callText("window.screen.snapshot", []),
-            (value) => value.split(/(?=- alert )/u).filter((item) => item.includes(message)).length < currentCount,
-        );
-    }
-}
 
 // Linux opens the Tor page and reports a missing Tor inside it (an empty setting searches PATH),
 // so it checks that the page never loads its URL without Tor. The path is a missing one so the
@@ -165,14 +146,9 @@ export default [
             await ctx.app.pages.showBrowserPage({ tor: true, url: `${targetUrl}/page` });
             await ctx.waitFor(() => socks.hits.includes("/page"), Boolean, { timeout: 30000 });
             const browser = (await pageIds(ctx)).find((id) => !known.has(id));
-            await ctx.app.pages.showPage(browser);
             const slot = (id) => `[data-name="page-slot"][data-page-id="${id}"]`;
             const before = new Set(await pageIds(ctx));
-            await domWait(ctx, `
-                const row = document.querySelector('[data-name="page-menu"] [data-name="view-source"]');
-                const enabled = Boolean(row) && !row.hasAttribute("data-disabled");
-                (enabled ? row : document.querySelector('${slot(browser)} [data-name="toolbar-more"]'))?.click();
-                return enabled;`);
+            await choosePageMenu(ctx, browser, "view-source");
             const source = (await ctx.waitFor((active) => active.app.pages.all,
                 (items) => items.some((item) => !before.has(item.id)))).find((item) => !before.has(item.id)).id;
             const member = (name) => `pages[${JSON.stringify(source)}].${name}`;

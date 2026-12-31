@@ -1,5 +1,6 @@
 import { test } from '../../../lib/context.mjs';
 import { open, close, csv, json } from '../../helpers/pilot-helpers.mjs';
+import { header, headerTitle } from './helpers.mjs';
 
 async function grid(ctx, file, content, editor) {
     const p = await open(ctx, file, content, editor);
@@ -50,7 +51,7 @@ export default [
     test('grid: sort by name', async ctx => {
         const p = await grid(ctx, 'pilot.json', json, 'grid-json');
         await ctx.waitFor((activeContext) => activeContext.app.pages[p.id].editor.visibleRowCount, n => n === 3);
-        await ctx.app.window.screen.click('.avg-header-cell[data-column-key="name"] .avg-header-title');
+        await ctx.app.window.screen.click(headerTitle('name'));
         await ctx.waitFor((activeContext) => activeContext.app.pages[p.id].editor.sort, s => s && s.key === 'name' && s.direction === 'asc');
         ctx.expect(await ctx.app.pages[p.id].editor.sort).toEqual({ key: 'name', direction: 'asc' });
         await close(ctx, p.id);
@@ -67,7 +68,6 @@ export default [
     test('A column header can be dragged to another place', async ctx => {
         const p = await grid(ctx, 'pilot.json', json, 'grid-json');
         const { screen } = ctx.app.window;
-        const header = key => `[data-type="header-cell"][data-column-key="${key}"]`;
         await screen.waitFor({ selector: header('name') });
         // Real mouse input in the app window cannot finish a native drag. The runner stops it with this
         // error, and only when the press really started one.

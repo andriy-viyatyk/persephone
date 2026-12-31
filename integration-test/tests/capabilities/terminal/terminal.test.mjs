@@ -3,6 +3,7 @@ import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { inMain } from "../../helpers/main-script.mjs";
 import { samePath } from "../../helpers/path-comparison.mjs";
+import { openFolderRowMenu } from "../../helpers/shell-helpers.mjs";
 
 const FOLDER_NAME = "US-2117 terminal fixture folder";
 const MARKER_NAME = "us-2117-terminal-working-directory.txt";
@@ -18,23 +19,6 @@ async function removeNamedFolder(ctx, folderPath) {
             await ctx.app.menuFolders.remove(folder.id);
         }
     }
-}
-
-async function openFolderContextMenu(ctx, folderId, label) {
-    await ctx.app.window.menuBar.open(folderId);
-    const rowId = await ctx.waitFor(
-        (active) => active.app.window.screen.evaluate(`() => {
-            const list = document.querySelector('[data-name="menubar-folders"]');
-            const rows = Array.from(list?.querySelectorAll('[data-type="list-item"]') ?? []);
-            return rows.find((item) => item.textContent.trim().endsWith(${JSON.stringify(label)}))?.id ?? null;
-        }`),
-        // The list may still show the previous test's folder, which has the same name.
-        (value) => typeof value === "string" && value.endsWith(folderId),
-    );
-    const selector = `[data-name="menubar-folders"] [id=${JSON.stringify(rowId)}]`;
-    await ctx.app.window.screen.click(selector);
-    await ctx.waitFor((active) => active.app.window.menuBar.selected.id, (id) => id === folderId);
-    await ctx.call("window.screen.click", [selector, { button: "right" }], { dialog: true });
 }
 
 async function closeTerminalMenu(ctx) {
@@ -84,7 +68,7 @@ export default [
             await ctx.app.settings.set("terminal.command", commandPath);
             await ctx.app.settings.set("terminal.open-in", "external");
 
-            await openFolderContextMenu(ctx, folderId, FOLDER_NAME);
+            await openFolderRowMenu(ctx, folderId, FOLDER_NAME);
             await ctx.call("menus[0].click", ["open-terminal-here"], { dialog: true });
             const marker = `${workDir}/${MARKER_NAME}`;
             const recordedDirectory = await ctx.waitFor(
@@ -114,7 +98,7 @@ export default [
             folderId = await ctx.app.menuFolders.add({ name: FOLDER_NAME, path: workDir });
             await ctx.app.settings.set("terminal.command", "fixture-terminal-command-never-launched");
             await ctx.app.settings.set("terminal.open-in", "external");
-            await openFolderContextMenu(ctx, folderId, FOLDER_NAME);
+            await openFolderRowMenu(ctx, folderId, FOLDER_NAME);
             // A call while the popup menu is open returns attention, so remove the folder from the test host.
             await rm(workDir, { recursive: true, force: true });
             await ctx.call("menus[0].click", ["open-terminal-here"], { dialog: true });

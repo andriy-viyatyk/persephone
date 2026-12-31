@@ -128,16 +128,9 @@ export async function closeEditorPage(ctx, page) {
 
 export { closePage };
 
-export async function waitForDrawingToastToClear(ctx) {
-    const snapshot = await ctx.callText("window.screen.snapshot", [{ maxChars: 12000 }]);
-    if (snapshot.includes("Failed to open SVG in Drawing Editor")) {
-        await ctx.app.window.screen.click('[role="alert"] [data-part="close"] button');
-    }
-    await ctx.waitFor(
-        (activeContext) => activeContext.callText("window.screen.snapshot", [{ maxChars: 12000 }]),
-        (snapshot) => !snapshot.includes("Failed to open SVG in Drawing Editor"),
-    );
-}
+/** The zoom of an image, SVG or Mermaid page, such as "100%". */
+export const imageZoom = (ctx, pageId) => ctx.app.window.screen.evaluate(`() =>
+    document.querySelector('[data-page-id="${pageId}"] [data-type="image-view"] .pk-image-viewport-bar > .pk-button')?.textContent ?? ""`);
 
 export async function openMermaidPage(ctx, folder, filename, content) {
     const page = await open(ctx, `${folder}/${filename}`, content, "mermaid-view");
@@ -173,8 +166,4 @@ export async function readPngSummary(ctx, path) {
 }
 
 /** A toast left on screen covers the toolbar's editor switch for the next test. */
-export async function dismissAlerts(ctx) {
-    const close = `document.querySelectorAll('[role="alert"] [data-part="close"] button')`;
-    await ctx.waitFor(c => c.app.window.screen.evaluate(`() => { const buttons = ${close}; buttons.forEach(b => b.click()); return buttons.length; }`),
-        count => count === 0);
-}
+export { closeToasts as dismissAlerts } from "../helpers/ui-parts.mjs";

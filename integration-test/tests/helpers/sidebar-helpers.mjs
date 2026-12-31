@@ -3,9 +3,20 @@ import { promises as nodeFs } from "node:fs";
 import { promisify } from "node:util";
 import { isWindows } from "../../../src/shared/platform.ts";
 import { closeOwnedPages } from "./shell-helpers.mjs";
+import { ROW_LABEL, TREE_ARROW } from "./ui-parts.mjs";
 
 /** The button that confirms a delete of local files: it moves them to the Recycle Bin (Windows) or the Trash. */
 export const moveToTrashLabel = isWindows ? "Move to Recycle Bin" : "Move to Trash";
+
+/**
+ * The accessible name of a row in a snapshot, as a pattern. It is the whole text of the row: the folder sign, the name, the
+ * buttons that show under the mouse, and beside the root folder its path between left-to-right marks.
+ */
+const rowNamePattern = (name) =>
+    `(?:\u{1F4C1} ?)?${name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}(?: Edit| Delete)*(?: ?\u200E[^"]*)?`;
+
+/** The snapshot line of a tree row. */
+export const treeRowPattern = (name) => new RegExp(`treeitem "${rowNamePattern(name)}"`, "u");
 
 /** The text of the open dialog, or "" when none is open. */
 export const dialogText = (ctx) => ctx.call("window.screen.evaluate",
@@ -112,9 +123,8 @@ export async function explorerRowRefs(ctx, names) {
             const snapshot = await activeContext.callText("window.screen.snapshot", [{ interactive: true, root: '[data-type="tree-provider-view"]' }]);
             const refs = {};
             for (const name of names) {
-                const expectedFolderRow = `treeitem ${JSON.stringify(`Expand 📁 ${name}`)}`;
-                const expectedRow = `treeitem ${JSON.stringify(name)}`;
-                const row = snapshot.split("\n").find((line) => line.includes(expectedRow));
+                const pattern = treeRowPattern(name);
+                const row = snapshot.split("\n").find((line) => pattern.test(line));
                 const ref = row?.match(/\bref=(e\d+)\b/)?.[1] ?? row?.match(/\b(e\d+)\s+treeitem\b/)?.[1];
                 if (ref) refs[name] = ref;
             }
@@ -122,6 +132,17 @@ export async function explorerRowRefs(ctx, names) {
         },
         (refs) => names.every((name) => Boolean(refs[name])),
     );
+}
+
+/** Open or close a folder of the Explorer by its arrow. A click beside the arrow would open its page. */
+export async function toggleExplorerFolder(ctx, name) {
+    const arrows = `[data-type="tree-provider-view"] [role="treeitem"] > ${TREE_ARROW}`;
+    const nth = await ctx.waitFor(
+        (activeContext) => activeContext.app.window.screen.evaluate(`() => [...document.querySelectorAll(${JSON.stringify(arrows)})]
+            .findIndex((arrow) => arrow.parentElement.querySelector("${ROW_LABEL}").textContent === ${JSON.stringify(name)})`),
+        (index) => index >= 0,
+    );
+    await ctx.app.window.screen.click(arrows, { nth });
 }
 
 export async function explorerRowRef(ctx, name) {
@@ -190,8 +211,8 @@ export async function closePages(ctx, pageIds) {
 }
 
 export function rowLine(snapshot, name) {
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+    const row = rowNamePattern(name);
     // Tile mode names a row by its full path, so a name right after a path separator also matches.
-    const pattern = new RegExp(`(?:treeitem "${escaped}"|generic "(?:[^"\\s]+ )?${escaped}"|"[^"]*[\\\\/]${escaped}")`, "u");
+    const pattern = new RegExp(`(?:(?:treeitem|option|generic) "${row}"|"[^"]*[\\\\/]${row}")`, "u");
     return snapshot.split("\n").find((entry) => pattern.test(entry) && /\bref=e\d+\b/u.test(entry));
 }

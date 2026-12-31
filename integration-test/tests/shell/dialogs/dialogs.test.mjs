@@ -1,5 +1,6 @@
 import { test } from "../../../lib/context.mjs";
 import { closeOrphanedUs2036Pages, closePendingDialog, closeShellPage, startDialogScript, waitForDialog } from "../../helpers/shell-helpers.mjs";
+import { DIALOG_TITLE } from "../../helpers/ui-parts.mjs";
 
 export default [
     test("confirmation dialogs return the chosen label and Escape cancels", async (ctx) => {
@@ -15,9 +16,10 @@ export default [
             ctx.expect(await ctx.callText("dialogs[0].message", undefined, { dialog: true })).toBe("US-2036 confirmation");
             ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Proceed", "Cancel"]);
             const header = await ctx.call("window.screen.evaluate", [`() => {
-                const icon = document.querySelector('.dialog-content-shell [data-part="header"] > [data-part="icon"]');
-                const picture = icon?.firstElementChild?.getBoundingClientRect();
-                return { beforeTitle: icon?.nextElementSibling?.dataset.part === "title", visible: !!picture && picture.width > 0 && picture.height > 0 };
+                const title = document.querySelector('${DIALOG_TITLE}');
+                const icon = title?.previousElementSibling;
+                const picture = icon?.getBoundingClientRect();
+                return { beforeTitle: icon?.tagName === "svg", visible: !!picture && picture.width > 0 && picture.height > 0 };
             }`], { dialog: true });
             ctx.expect(header).toEqual({ beforeTitle: true, visible: true });
             await ctx.call("dialogs[0].click", ["Proceed"], { dialog: true });

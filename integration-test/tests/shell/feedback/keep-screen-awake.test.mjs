@@ -9,8 +9,8 @@ export default [
             ctx.expect(await ctx.app.window.keepScreenAwake).toBe(false);
             await ctx.app.window.screen.click(triggerSelector);
             await ctx.waitFor(
-                (activeContext) => activeContext.app.window.screen.evaluate(`() => document.querySelector(${JSON.stringify(switchSelector)})?.getAttribute("aria-checked")`),
-                (value) => value === "false",
+                (activeContext) => activeContext.app.window.screen.evaluate(`() => document.querySelector(${JSON.stringify(switchSelector)})?.checked`),
+                (value) => value === false,
             );
 
             await ctx.app.window.screen.click(switchSelector);
@@ -19,7 +19,7 @@ export default [
                 (activeContext) => activeContext.app.window.screen.evaluate(`() => {
                     const trigger = document.querySelector(${JSON.stringify(triggerSelector)});
                     const control = document.querySelector(${JSON.stringify(switchSelector)});
-                    return control?.getAttribute("aria-checked") === "true"
+                    return control?.checked === true
                         && trigger?.hasAttribute("data-keep-screen-awake") === true
                         && trigger?.title === "Keep Screen Awake is on";
                 }`),
@@ -32,7 +32,7 @@ export default [
                 (activeContext) => activeContext.app.window.screen.evaluate(`() => {
                     const trigger = document.querySelector(${JSON.stringify(triggerSelector)});
                     const control = document.querySelector(${JSON.stringify(switchSelector)});
-                    return control?.getAttribute("aria-checked") === "false"
+                    return control?.checked === false
                         && trigger?.hasAttribute("data-keep-screen-awake") === false
                         && trigger?.title === "Open quick settings";
                 }`),

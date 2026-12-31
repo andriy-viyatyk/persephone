@@ -1,6 +1,7 @@
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { elementShown, explorerTreeRows } from "../../helpers/sidebar-helpers.mjs";
+import { TRY_AGAIN } from "../../helpers/ui-parts.mjs";
 import { treePageIds, openTree } from "./helpers.mjs";
 
 const BOARD = "trees/tree-board";
@@ -51,12 +52,9 @@ export default [
             await explorer.expand("/_test");
             await explorer.expand("/_test/fail");
             await explorer.expand("/_test/fail/nested");
-            // The error text lives in the Retry button's tooltip; the button itself marks the failed folder.
-            await ctx.waitFor(
-                (active) => active.app.window.screen.evaluate('() => Boolean(document.querySelector(\'[data-name="tree-provider-folder-retry"]\'))'),
-                Boolean,
-            );
-            await ctx.app.window.screen.click('[data-name="tree-provider-folder-retry"]');
+            // The row below the failed folder says that it could not be loaded, and offers to try again.
+            await ctx.waitFor(() => elementShown(ctx, TRY_AGAIN), Boolean);
+            await ctx.app.window.screen.click(TRY_AGAIN);
             const snapshot = await ctx.waitFor(
                 (active) => active.callText("window.screen.snapshot", [{ interactive: true }]),
                 (value) => value.includes("retry.txt"),
@@ -70,7 +68,6 @@ export default [
     }, { requires: ["launch"] }),
 
     test("Retry reloads a board folder that failed to refresh", async (ctx) => {
-        const retry = '[data-name="tree-provider-folder-retry"]';
         await withTree(ctx, async ({ id, service, board }) => {
             const explorer = ctx.app.pages[id].panels.explorer;
             await explorer.expand("/docs");
@@ -78,12 +75,12 @@ export default [
             await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("guide.txt"));
             await service({ op: "fail-list", path: "/docs/nested", value: true });
             await board.editor.evaluate(REFRESH_TREE);
-            await ctx.waitFor(() => elementShown(ctx, retry), Boolean, { message: "the folder offers Retry" });
+            await ctx.waitFor(() => elementShown(ctx, TRY_AGAIN), Boolean, { message: "the folder offers Retry" });
             ctx.expect((await explorerTreeRows(ctx)).includes("guide.txt")).toBe(true);
 
             await service({ op: "fail-list", path: "/docs/nested", value: false });
-            await ctx.app.window.screen.click(retry);
-            await ctx.waitFor(() => elementShown(ctx, retry), (shown) => !shown,
+            await ctx.app.window.screen.click(TRY_AGAIN);
+            await ctx.waitFor(() => elementShown(ctx, TRY_AGAIN), (shown) => !shown,
                 { timeout: 10000, message: "Retry reloads the folder and the button goes away" });
             ctx.expect((await explorerTreeRows(ctx)).includes("guide.txt")).toBe(true);
         });

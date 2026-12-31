@@ -286,7 +286,7 @@ export default [
             try {
                 await openRelease(ctx);
                 await ctx.call("window.screen.click", ['[data-name="board-publish-pull-request"]'], { dialog: true });
-                await ctx.waitFor((active) => evaluate(active, "() => { const box = document.querySelector('[data-name=\"board-publish-pull-request\"]'); return (box.matches('[data-checked]') ? box : box.querySelector('[data-checked]'))?.dataset.checked; }"), (value) => value === "true", { dialog: true, timeout: 5000 });
+                await ctx.waitFor((active) => evaluate(active, "() => document.querySelector('[data-name=\"board-publish-pull-request\"] input').checked"), Boolean, { dialog: true, timeout: 5000 });
                 await typeReleaseVersion(ctx, "1.0.1");
                 await chmod(file, 0o444);
                 const result = await releaseAndWait(ctx);

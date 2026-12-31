@@ -25,7 +25,7 @@
       "type": "string",
       "format": "multiselect",
       "default": "",
-      "options": ["Alpha", "Beta", "Gamma"],
+      "options": ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa", "Lambda", "Sigma"],
       "label": "Choices"
     }
   ]

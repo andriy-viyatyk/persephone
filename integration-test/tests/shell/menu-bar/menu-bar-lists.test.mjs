@@ -14,7 +14,7 @@ const rowExpression = (title) => `Array.from(document.querySelectorAll(${JSON.st
 /** Which of the two named rows carry the selection mark. */
 const marks = (ctx, titles) => ctx.app.window.screen.evaluate(`() => {
     const rows = Array.from(document.querySelectorAll(${JSON.stringify(rowSelector)}));
-    return ${JSON.stringify(titles)}.map((title) => Boolean(rows.find((row) => row.textContent.includes(title))?.hasAttribute('data-selected')));
+    return ${JSON.stringify(titles)}.map((title) => Boolean(rows.find((row) => row.textContent.includes(title))?.getAttribute('aria-selected') === 'true'));
 }`);
 
 async function rowIndex(ctx, title) {
@@ -80,7 +80,7 @@ export default [
             await ctx.app.window.screen.hover(rowSelector, { nth: first });
             await ctx.app.window.screen.hover(rowSelector, { nth: third });
             await ctx.waitFor(() => ctx.app.window.screen.evaluate(
-                `() => document.querySelectorAll(${JSON.stringify(rowSelector)})[${third}].hasAttribute('data-active')`), Boolean);
+                `() => document.querySelectorAll(${JSON.stringify(rowSelector)})[${third}].matches(':hover')`), Boolean);
             ctx.expect(await ctx.app.window.screen.evaluate(
                 `() => document.querySelectorAll(${JSON.stringify(rowSelector)})[${probed}].querySelector('svg, img').us2626Probe === true`)).toBe(true);
         } finally {
@@ -153,9 +153,9 @@ export default [
             await ctx.app.settings.set("script-library.path", folderB);
             await libraryShows(ctx, "us-2626-second.js");
 
-            await ctx.app.window.screen.click('[data-name="menubar-folders"] [data-type="list-item"]', {
+            await ctx.app.window.screen.click('[data-name="menubar-folders"] [role="option"]', {
                 nth: await ctx.app.window.screen.evaluate(
-                    `() => Array.from(document.querySelectorAll('[data-name="menubar-folders"] [data-type="list-item"]'))
+                    `() => Array.from(document.querySelectorAll('[data-name="menubar-folders"] [role="option"]'))
                         .findIndex((row) => row.textContent.trim().endsWith("Script Library"))`),
             });
             await ctx.app.window.screen.pressKey("Control+F");

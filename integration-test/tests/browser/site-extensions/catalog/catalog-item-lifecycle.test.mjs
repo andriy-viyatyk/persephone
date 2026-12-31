@@ -3,6 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../../lib/context.mjs";
 import { addSourceThroughSettings, createRemote, git, readRefs, removeFixture, removeSourceThroughSettings, repoPathFor } from "../../../helpers/git-catalog.mjs";
+import { closeToasts } from "../../../helpers/ui-parts.mjs";
 
 const HUB = "tools-hub-page";
 const OWNED_HOST = "us2473-owned.example";
@@ -22,12 +23,6 @@ const alertCount = async (active, text) => (await active.app.ui.alerts.list()).f
 /** A failed card action is reported as a notification; `seen` is the number that was there before the action. */
 async function waitForAlert(ctx, text, seen) {
     await ctx.waitFor((active) => alertCount(active, text), (count) => count > seen, { timeout: 60000 });
-}
-
-async function dismissAlerts(ctx) {
-    const close = `document.querySelectorAll('[role="alert"] [data-part="close"] button')`;
-    await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => { const buttons = ${close}; buttons.forEach((b) => b.click()); return buttons.length; }`),
-        (count) => count === 0);
 }
 
 async function pressCard(ctx, id) {
@@ -80,7 +75,7 @@ export default [
             await waitForAlert(ctx, "hosts conflict", seen);
             await expectNothing(clash);
             ctx.expect(await installedRefs(repo)).toEqual([]);
-            await dismissAlerts(ctx);
+            await closeToasts(ctx);
 
             // Update whose check fails: files, record and trust stay as they were.
             await pressCard(ctx, updated);
@@ -105,7 +100,7 @@ export default [
             ctx.expect(await readRecord(updated)).toEqual(before);
             ctx.expect(await ctx.callText("fs.read", [path.join(folder, updated, "extension.js")])).toBe("// version 1.0.0");
             ctx.expect(await listed(updated)).toMatchObject({ version: "1.0.0", trustState: "trusted" });
-            await dismissAlerts(ctx);
+            await closeToasts(ctx);
 
             // Install whose trust step fails after main has recorded and checked out the item.
             await ctx.script(`const bridge = window.electron.ipcRenderer; const original = bridge.sendMessage;
@@ -125,7 +120,7 @@ export default [
         } finally {
             try { await ctx.script("window.__us2473trust?.restore(); delete window.__us2473trust; return true;"); } catch { /* Cleanup only. */ }
             try { await ctx.call("dialogs[0].cancel", [], { dialog: true }); } catch { /* No dialog. */ }
-            await dismissAlerts(ctx).catch(() => undefined);
+            await closeToasts(ctx).catch(() => undefined);
             for (const id of installed ? [updated, local] : [local]) {
                 try {
                     await ctx.call("siteExtensions.remove", [id], { dialog: true });

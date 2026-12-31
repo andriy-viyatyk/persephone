@@ -102,6 +102,18 @@ export async function openTabMenu(ctx, pageId) {
     await ctx.call("menus[0].items", undefined, { dialog: true });
 }
 
+/** Open the Menu Bar on a folder and the context menu of its row. */
+export async function openFolderRowMenu(ctx, folderId, label) {
+    await ctx.app.window.menuBar.open(folderId);
+    await ctx.waitFor((activeContext) => activeContext.app.window.menuBar.selected.id, (id) => id === folderId);
+    const selector = '[data-name="menubar-folders"] [role="option"][aria-selected="true"]';
+    await ctx.waitFor(
+        (activeContext) => activeContext.app.window.screen.evaluate(`() => document.querySelector(${JSON.stringify(selector)})?.textContent.trim() ?? ""`),
+        (text) => text.endsWith(label),
+    );
+    await ctx.call("window.screen.click", [selector, { button: "right" }], { dialog: true });
+}
+
 export async function clickTabMenuItem(ctx, itemId) {
     await ctx.call("menus[0].click", [itemId], { dialog: true });
 }

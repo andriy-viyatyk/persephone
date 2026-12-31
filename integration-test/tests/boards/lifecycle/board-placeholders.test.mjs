@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { samePath } from "../../helpers/path-comparison.mjs";
-import { segment, slot } from "../../editors/switching/helpers.mjs";
+import { segments, slot } from "../../editors/switching/helpers.mjs";
 import { bestEffort, editTrustFile } from "../helpers.mjs";
 
 const PERMISSIONS = Object.fromEntries(["execute", "service", "fileSystem", "openExternal", "appScripting",
@@ -40,9 +40,9 @@ async function switchToText(ctx, state) {
     await ctx.waitFor((active) => active.app.window.screen.evaluate(
         `() => (document.querySelector(${JSON.stringify(slot(id))})?.innerText.trim().length ?? 0) > 0`), Boolean);
     await ctx.waitFor((active) => active.app.window.screen.evaluate(
-        `() => document.querySelectorAll(${JSON.stringify(segment(id))}).length >= 2`), Boolean,
+        `() => document.querySelectorAll(${JSON.stringify(segments(id))}).length >= 2`), Boolean,
         { timeout: 10000, message: "the page offers the editor switch" });
-    await ctx.app.window.screen.click(`${segment(id)}:not([aria-checked="true"])`);
+    await ctx.app.window.screen.click(`${segments(id)}:not(:checked)`);
     // Reading the editor of an untrusted board fails until the page has switched.
     await ctx.waitFor((active) => active.app.pages[id].editor.id, (editor) => editor === "monaco", { retryErrors: true });
     ctx.expect(await ctx.callText(`pages[${JSON.stringify(id)}].content`)).toBe("unsaved text");

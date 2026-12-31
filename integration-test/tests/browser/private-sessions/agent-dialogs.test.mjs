@@ -6,7 +6,7 @@ import { createTimeouts, MCP_URL } from "../../../lib/config.mjs";
 import { pressNativeShortcut } from "../../helpers/shell-helpers.mjs";
 import { activatePage, fixturePage, openBrowserPage } from "../helpers.mjs";
 import { startRecordingServer } from "../tor/fake-tor.mjs";
-import { mainScript, withLinks, withServers } from "./helpers.mjs";
+import { mainScript, viewSource, withLinks, withServers } from "./helpers.mjs";
 
 const DIALOG = { dialog: true };
 const STAR = '[data-name="url-bookmark-toggle"]';
@@ -98,23 +98,6 @@ async function clickStar(ctx, pageId) {
         star?.click();
         return Boolean(star);`), (text) => text === "true");
     await waitForDialogs(ctx, 1);
-}
-
-/** Run a row of the page menu by DOM clicks and return the text page that it opens. */
-async function viewSource(ctx, pageId, owned) {
-    const known = new Set((await ctx.app.pages.all).map((page) => page.id));
-    await ctx.app.pages.showPage(pageId);
-    // The row is disabled until the browser tab knows its address, and an open menu keeps that state: reopen it.
-    await ctx.waitFor((active) => active.script(`
-        const row = document.querySelector('[data-name="page-menu"] [data-name="view-source"]');
-        const enabled = Boolean(row) && !row.hasAttribute("data-disabled");
-        (enabled ? row : document.querySelector('${slot(pageId)} [data-name="toolbar-more"]'))?.click();
-        return enabled;`), (text) => text === "true");
-    const pages = await ctx.waitFor((active) => active.app.pages.all,
-        (items) => items.some((item) => !known.has(item.id)));
-    const id = pages.find((item) => !known.has(item.id)).id;
-    owned.pages.push(id);
-    return id;
 }
 
 /** Click into the text editor of a page with a real input event. */
@@ -227,7 +210,7 @@ export default [
                 let textId;
                 try {
                     const pageId = await userPageOn(ctx, links, links.urlA);
-                    textId = await viewSource(ctx, pageId, owned);
+                    textId = await viewSource(ctx, owned, pageId);
                     await typeIntoPage(ctx, textId);
                     await ctx.call("pages.closePage", [textId], DIALOG);
                     await waitForDialogs(ctx, 1);
@@ -336,7 +319,7 @@ export default [
                         await waitForDialogs(ctx, 0);
                         await clearAlerts(ctx);
 
-                        textId = await viewSource(ctx, agentPage.id, owned);
+                        textId = await viewSource(ctx, owned, agentPage.id);
                         await typeIntoPage(ctx, textId);
                         await ctx.call("pages.closePage", [textId], DIALOG);
                         await waitForDialogs(ctx, 1);

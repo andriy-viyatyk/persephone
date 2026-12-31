@@ -1,7 +1,7 @@
 import { test } from '../../../lib/context.mjs';
 import { open } from '../../helpers/pilot-helpers.mjs';
 import { closePage } from '../helpers.mjs';
-import { cell, header, editCell, save, headerOn, switchTo, columnKeys, applyColumns } from "./helpers.mjs";
+import { cell, header, editCell, save, headerOn, switchTo, columnKeys, applyColumns, toggleColumn } from "./helpers.mjs";
 
 const ROOT = 'us-2448-columns-kept';
 
@@ -24,14 +24,6 @@ async function textEdit(ctx, id, gridId, content) {
 }
 
 const lines = text => text.split(/\r?\n/).filter(Boolean);
-
-async function hideColumn(ctx, popoverRow) {
-    const screen = ctx.app.window.screen;
-    await screen.click('[data-name="grid-columns"]');
-    await screen.click(cell(popoverRow, 'visible'));
-    await screen.click('[data-name="columns-options-apply"]');
-    await screen.waitFor({ selector: '[data-name="columns-options"]', state: 'detached' });
-}
 
 /** One test body with one page, closed afterwards. */
 function scenario(name, body) {
@@ -69,7 +61,7 @@ export default [
     }),
     scenario('A column added in Text shows up and a hidden column stays hidden and saved', async (ctx, track) => {
         const page = track(await open(ctx, `${ROOT}/hidden/hidden.csv`, 'a1,b1,c1\na2,b2,c2\n', 'grid-csv'));
-        await hideColumn(ctx, 1);
+        await toggleColumn(ctx, 'b');
         await ctx.waitFor(c => c.app.pages[page.id].editor.hiddenColumns, columns => columns.includes('b'));
         await textEdit(ctx, page.id, 'grid-csv', 'a1,b1,c1,d1\na2,b2,c2,d2\n');
         ctx.expect(await columnKeys(ctx, page.id)).toEqual(['a', 'b', 'c', 'd']);
@@ -81,7 +73,7 @@ export default [
         const page = track(await open(ctx, `${ROOT}/header/people.csv`, 'name,city\nAda,Kyiv\nBo,Lviv\n', 'grid-csv'));
         await headerOn(ctx, page.id);
         await ctx.waitFor(c => c.app.pages[page.id].editor.rowCount, count => count === 2);
-        await hideColumn(ctx, 1);
+        await toggleColumn(ctx, 'city');
         await ctx.waitFor(c => c.app.pages[page.id].editor.hiddenColumns, columns => columns.includes('city'));
         await textEdit(ctx, page.id, 'grid-csv', 'name,age,city\nAda,36,Kyiv\nBo,41,Lviv\n');
         ctx.expect(await columnKeys(ctx, page.id)).toEqual(['name', 'age', 'city']);
@@ -91,7 +83,7 @@ export default [
     }),
     scenario('Edit Columns swaps two keys without losing values', async (ctx, track) => {
         const page = track(await openDirect(ctx, 'swap/swap.grid.json', '[{"a":"1","b":"2","c":"3"}]\n', 'grid-json'));
-        await ctx.app.window.screen.click('[data-name="grid-columns"]');
+        await ctx.app.window.screen.click('[data-name="grid-edit-columns"]');
         await editCell(ctx, cell(0, 'newKey'), 'b');
         await editCell(ctx, cell(1, 'newKey'), 'a');
         await applyColumns(ctx, 'grid-json');
@@ -102,7 +94,7 @@ export default [
         const page = track(await openDirect(ctx, 'shift/shift.grid.csv', 'a,b,c\n1,2,3\n4,5,6\n', 'grid-csv'));
         await headerOn(ctx, page.id);
         await ctx.waitFor(c => c.app.pages[page.id].editor.rowCount, count => count === 2);
-        await ctx.app.window.screen.click('[data-name="grid-columns"]');
+        await ctx.app.window.screen.click('[data-name="grid-edit-columns"]');
         await editCell(ctx, cell(2, 'newKey'), 'd');
         await editCell(ctx, cell(1, 'newKey'), 'c');
         await editCell(ctx, cell(0, 'newKey'), 'b');
@@ -114,7 +106,7 @@ export default [
         await headerOn(ctx, page.id);
         await ctx.waitFor(c => c.app.pages[page.id].editor.rowCount, count => count === 2);
         const screen = ctx.app.window.screen;
-        await screen.click('[data-name="grid-columns"]');
+        await screen.click('[data-name="grid-edit-columns"]');
         await editCell(ctx, cell(0, 'newKey'), 'x');
         // Focus the second row (clicking the already focused first one would open its editor), then insert.
         await screen.click(cell(1, 'newKey'));
@@ -128,7 +120,7 @@ export default [
         const page = track(await open(ctx, `${ROOT}/resize/resize.json`, '[{"a":"1","b":"2"}]\n', 'grid-json'));
         const screen = ctx.app.window.screen;
         const box = async () => JSON.parse(await screen.evaluate(`() => {
-            const rect = document.querySelector('[data-page-id="${page.id}"] .avg-header-cell[data-column-key="a"]').getBoundingClientRect();
+            const rect = document.querySelector('[data-page-id="${page.id}"] ${header('a')}').getBoundingClientRect();
             return JSON.stringify({ width: rect.width, right: rect.right, y: rect.top + rect.height / 2 });
         }`));
         const before = await box();

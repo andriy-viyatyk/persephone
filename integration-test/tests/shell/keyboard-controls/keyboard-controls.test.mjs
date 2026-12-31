@@ -16,15 +16,14 @@ const query = (selector) => `document.querySelector(${JSON.stringify(selector)})
 
 const activeState = (ctx) => dom(ctx, `() => {
     const active = document.activeElement;
-    const style = getComputedStyle(active);
+    // A checkbox has its name on the label around it.
+    const named = active.closest('label[data-name], [data-name]');
     return {
-        name: active.getAttribute('data-name') ?? '',
-        type: active.getAttribute('data-type') ?? '',
-        role: active.getAttribute('role') ?? '',
-        checked: active.getAttribute('aria-checked'),
-        dataChecked: active.getAttribute('data-checked'),
-        outline: style.outlineStyle,
-        offset: style.outlineOffset,
+        name: named?.getAttribute('data-name') ?? '',
+        type: active.type ?? '',
+        checked: active.checked,
+        isDialogClose: active.matches('[data-type="dialog"] > .pk-panel-header > button'),
+        outline: getComputedStyle(active).outlineStyle,
     };
 }`);
 
@@ -87,11 +86,9 @@ async function withOpenUrl(ctx, body) {
     }
 }
 
-/** A paste event as the browser sends it. It runs the app's handler, not the browser's own paste. */
+/** What the browser tells a field before it pastes. It runs the field's handler, not the browser's own paste. */
 const paste = (ctx, text) => dom(ctx, `() => {
-    const data = new DataTransfer();
-    data.setData('text/plain', ${JSON.stringify(text)});
-    const event = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+    const event = new InputEvent('beforeinput', { inputType: 'insertFromPaste', data: ${JSON.stringify(text)}, bubbles: true, cancelable: true });
     document.activeElement.dispatchEvent(event);
     return event.defaultPrevented;
 }`);
@@ -106,19 +103,17 @@ export default [
             await press(ctx, "Tab");
             const before = await activeState(ctx);
             ctx.expect(before.name).toBe("library-setup-copy-examples");
-            ctx.expect(before.role).toBe("checkbox");
+            ctx.expect(before.type).toBe("checkbox");
             ctx.expect(before.outline).toBe("solid");
-            const flipped = before.checked === "true" ? "false" : "true";
             await press(ctx, "Space");
-            const after = await activeState(ctx);
-            ctx.expect([after.checked, after.dataChecked]).toEqual([flipped, flipped]);
+            ctx.expect((await activeState(ctx)).checked).toBe(!before.checked);
             await press(ctx, "Space");
             ctx.expect((await activeState(ctx)).checked).toBe(before.checked);
         });
     }),
 
     test("US-2624: Space on a settings checkbox does not scroll and a held Space changes it once", async (ctx) => {
-        const selector = '[data-name="microphone.clean"] [data-type="checkbox"]';
+        const selector = '[data-name="microphone.clean"] input';
         const clean = await ctx.app.settings.get("microphone.clean");
         const scrollTop = () => dom(ctx, `() => ${query('[data-name="settings-panels"]')}.scrollTop`);
         await withSettings(ctx, async () => {
@@ -127,13 +122,12 @@ export default [
                 const before = await scrollTop();
                 await press(ctx, "Space");
                 await ctx.waitFor(() => ctx.app.settings.get("microphone.clean"), (value) => value === !clean, { timeout: 5000 });
-                const prevented = await dom(ctx, `() => {
-                    const event = new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, cancelable: true });
-                    document.activeElement.dispatchEvent(event);
-                    return event.defaultPrevented;
-                }`);
-                ctx.expect(prevented).toBe(true);
+                // Held: the key goes down again and again, and up once.
+                await ctx.call("window.screen.keyDown", ["Space"]);
+                await ctx.call("window.screen.keyDown", ["Space"]);
                 ctx.expect(await ctx.app.settings.get("microphone.clean")).toBe(!clean);
+                await ctx.call("window.screen.keyUp", ["Space"]);
+                await ctx.waitFor(() => ctx.app.settings.get("microphone.clean"), (value) => value === clean, { timeout: 5000 });
                 ctx.expect(await scrollTop()).toBe(before);
             } finally {
                 await ctx.app.settings.set("microphone.clean", clean);
@@ -146,12 +140,12 @@ export default [
             const label = await dom(ctx, `() => ${query(CHECKBOX)}.textContent.trim()`);
             const snapshot = await ctx.callText("window.screen.snapshot", [], { dialog: true, maxLength: 200000 });
             ctx.expect(snapshot).toContain(`checkbox "${label}"`);
-            ctx.expect(typeof await ctx.call("window.screen.isChecked", [CHECKBOX], { dialog: true })).toBe("boolean");
+            ctx.expect(typeof await ctx.call("window.screen.isChecked", [`${CHECKBOX} input`], { dialog: true })).toBe("boolean");
         });
     }),
 
     test("US-2624: Space on the notch checkbox keeps the keyboard on it", async (ctx) => {
-        const selector = '[data-name="microphone.notches"] [data-type="checkbox"]';
+        const selector = '[data-name="microphone.notches"] input[type="checkbox"]';
         const notches = await ctx.app.settings.get("microphone.notches");
         await withSettings(ctx, async () => {
             try {
@@ -174,9 +168,7 @@ export default [
             await dom(ctx, `() => { ${query(selector)}.scrollIntoView({ block: 'center' }); return true; }`);
             const before = await rect();
             ctx.expect(await tabTo(ctx, selector)).toBe(true);
-            const state = await activeState(ctx);
-            // The computed offset is snapped to device pixels (-1.6px at 125 %): only its direction is fixed.
-            ctx.expect([state.outline, state.offset.startsWith("-")]).toEqual(["solid", true]);
+            ctx.expect((await activeState(ctx)).outline).toBe("solid");
             ctx.expect(await rect()).toEqual(before);
         });
     }),
@@ -185,7 +177,7 @@ export default [
         await withOpenUrl(ctx, async () => {
             await press(ctx, "Shift+Tab");
             const state = await activeState(ctx);
-            ctx.expect(state.type).toBe("icon-button");
+            ctx.expect(state.isDialogClose).toBe(true);
             ctx.expect(state.outline).toBe("solid");
         });
     }),

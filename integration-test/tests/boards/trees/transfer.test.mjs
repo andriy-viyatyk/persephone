@@ -4,6 +4,7 @@ import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { chooseTreeMenuItem, dismissAlerts } from "../../helpers/sidebar-helpers.mjs";
 import { withUserClipboard } from "../../helpers/clipboard.mjs";
+import { PROGRESS, PROGRESS_CANCEL } from "../../helpers/ui-parts.mjs";
 import { treePageIds } from "./helpers.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
@@ -391,8 +392,8 @@ export default [
             await openTreeContextMenu(ctx, target, "slow");
             await chooseTreeMenuItem(ctx, "paste");
             await confirmTransfer(ctx, "Move");
-            await ctx.waitFor((active) => active.app.window.screen.evaluate('() => Boolean(document.querySelector(\'[data-name="progress-cancel"]\'))'), Boolean);
-            await ctx.app.window.screen.click('[data-name="progress-cancel"]');
+            await ctx.waitFor((active) => active.app.window.screen.count(PROGRESS_CANCEL), (count) => count > 0);
+            await ctx.app.window.screen.click(PROGRESS_CANCEL);
             await closeResultDialog(ctx);
             const slowTarget = await openTree(ctx, board, "b", "/_test/slow");
             await waitForItem(ctx, slowTarget, "large.bin", false);
@@ -494,8 +495,7 @@ export default [
                 await confirmTransfer(ctx, "Copy");
                 await waitForConflict(ctx);
                 await ctx.waitFor(() => ctx.call("window.screen.evaluate",
-                    [`() => document.querySelector('[data-type="progress-overlay"]')?.dataset.mode`], { dialog: true }),
-                    (mode) => mode === "progress");
+                    [`() => Boolean(document.querySelector('${PROGRESS}'))`], { dialog: true }), Boolean);
                 await ctx.call("window.screen.click", ['[data-name="tree-transfer-overwrite"]'], { dialog: true });
                 await closeResultDialog(ctx);
                 ctx.expect(readFileSync(`${folder}/destination/Readme.md`, "utf8")).toBe("Uppercase sibling.\n");

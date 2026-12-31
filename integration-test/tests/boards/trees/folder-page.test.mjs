@@ -86,7 +86,7 @@ export default [
             await ctx.call("window.screen.evaluate", [`() => {
                 const leaf = (scope, text) => [...document.querySelectorAll(scope + " *")]
                     .find((element) => element.childElementCount === 0 && element.textContent.trim() === text);
-                const source = leaf('[data-type="tree-provider-view"]', "Readme.md");
+                const source = leaf('[data-type="tree-provider-view"]', "Readme.md").closest('[draggable="true"]');
                 const target = leaf('${VIEW}', "..");
                 const data = new DataTransfer();
                 const fire = (element, type) => element.dispatchEvent(

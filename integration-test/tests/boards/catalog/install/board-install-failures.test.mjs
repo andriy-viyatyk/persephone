@@ -5,6 +5,7 @@ import { test } from "../../../../lib/context.mjs";
 import { closeBoardPage } from "../../../helpers/boards.mjs";
 import { denyAccess, restoreAccess } from "../../../helpers/deny-access.mjs";
 import { lockFile } from "../../../helpers/lock-file.mjs";
+import { closeToasts } from "../../../helpers/ui-parts.mjs";
 import {
     addSourceThroughSettings,
     createRemote,
@@ -269,7 +270,7 @@ export default [
         } finally {
             await releaseLock?.();
             // The error toast of the failed switch would cover buttons of later tests.
-            await ctx.call("window.screen.evaluate", ["() => document.querySelectorAll('[data-type=\"notification\"] [data-part=\"close\"] [data-type=\"icon-button\"]').forEach((button) => button.click())"], { dialog: true }).catch(() => undefined);
+            await closeToasts(ctx).catch(() => undefined);
             if (board) await cleanupBoard(ctx, board.id, dir);
             await removeBoardSource(ctx, board);
         }

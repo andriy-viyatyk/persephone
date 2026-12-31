@@ -1,6 +1,7 @@
 import { test } from "../../../lib/context.mjs";
-import { closeEditorPage, closePage, openHtmlPage, waitForDrawingToastToClear, readPngSummary } from "../helpers.mjs";
+import { closeEditorPage, closePage, openHtmlPage, dismissAlerts, readPngSummary } from "../helpers.mjs";
 import { withUserClipboard } from "../../helpers/clipboard.mjs";
+import { ROW_LABEL } from "../../helpers/ui-parts.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
@@ -155,7 +156,7 @@ export default [
             const resourceButton = (await ctx.app.pages[page.id].editor.elements)
                 .find((element) => element.name === "text-show-resources");
             ctx.expect(resourceButton.visible).toBe(true);
-            await waitForDrawingToastToClear(ctx);
+            await dismissAlerts(ctx);
             await ctx.app.window.screen.click(`[data-page-id="${page.id}"] [data-name="text-show-resources"]`);
             const pagesAfterClick = await ctx.waitFor(
                 async (activeContext) => {
@@ -171,23 +172,25 @@ export default [
             ctx.expect(collection.title).toContain("Resources");
             ctx.expect(collection.editor).toBe("link-view");
             const categories = ["Stylesheets", "Scripts", "Images", "Links"];
+            // The folder sign, the name and the number of links in it.
+            const categoryRow = (category) => new RegExp(`treeitem "(?:\\u{1F4C1} ?)?${category} 1"`, "u");
             const collectionRoot = `[data-page-id="${collection.id}"][data-name="page-slot"]`;
             // The Resources collection renders after its page opens; wait for it instead of reading once.
             const snapshot = await ctx.waitFor(
                 (activeContext) => activeContext.callText("window.screen.snapshot", [{ root: collectionRoot, maxChars: 12000 }]),
-                (text) => categories.every((category) => text.includes(`treeitem ${JSON.stringify(category)}`)),
+                (text) => categories.every((category) => categoryRow(category).test(text)),
                 { timeout: 10000 },
             );
             for (const category of categories) {
-                ctx.expect(snapshot).toContain(`treeitem ${JSON.stringify(category)}`);
+                ctx.expect(snapshot).toMatch(categoryRow(category));
             }
             const categoryCounts = await ctx.app.window.screen.evaluate(`() => {
                 const pageSlot = document.querySelector('[data-page-id="${collection.id}"][data-name="page-slot"]');
                 if (!pageSlot) return null;
                 return Object.fromEntries(${JSON.stringify(categories)}.map((label) => {
                     const row = Array.from(pageSlot.querySelectorAll('[role="treeitem"]'))
-                        .find((candidate) => candidate.querySelector(".label")?.textContent.trim() === label);
-                    return [label, row?.querySelector(".tree-trailing")?.textContent.trim() ?? null];
+                        .find((candidate) => candidate.querySelector("${ROW_LABEL}")?.textContent.trim() === label);
+                    return [label, row?.querySelector(".pk-list-trailing")?.textContent.trim() ?? null];
                 }));
             }`);
             for (const category of categories) {

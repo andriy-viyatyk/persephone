@@ -1,12 +1,12 @@
 import fs from "node:fs";
 import { test } from "../../../lib/context.mjs";
+import { closeToasts } from "../../helpers/ui-parts.mjs";
 import { MNEME_PORT, useTestConfig } from "./helpers.mjs";
 
 // EPIC-285, US-2638: Persephone shows why Mneme did not start.
 
 const evaluate = (ctx, script) => ctx.app.window.screen.evaluate(script);
 const toasts = (ctx) => evaluate(ctx, `() => Array.from(document.querySelectorAll('[data-type="notification"]')).map((toast) => toast.textContent).join("\\n")`);
-const closeToasts = (ctx) => evaluate(ctx, `() => document.querySelectorAll('[data-type="notification"] [data-part="close"] [data-type="icon-button"]').forEach((button) => button.click())`);
 
 async function networkAddress(ctx) {
     const { configFile, restore } = await useTestConfig(ctx);

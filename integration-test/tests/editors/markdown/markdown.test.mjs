@@ -51,17 +51,24 @@ const farMatches = (extra = []) => [
     ...extra,
 ].join("\n");
 
-/** The preview's scroll panel and its current search match, read from the DOM. */
+/** The preview's scroll panel and its current search match. The matches are highlights of the browser, not elements. */
 const searchView = (ctx, pageId) => ctx.app.window.screen.evaluate(`() => {
     const scroll = document.querySelector('[data-page-id="${pageId}"] [data-name="markdown-scroll"]');
-    const active = Array.from(scroll?.querySelectorAll(".highlighted-text-active") ?? []);
-    const all = Array.from(scroll?.querySelectorAll(".highlighted-text") ?? []);
+    const ranges = (name) => [...(CSS.highlights.get(name) ?? [])]
+        .filter((range) => scroll?.contains(range.startContainer))
+        .map((place) => {
+            const range = document.createRange();
+            range.setStart(place.startContainer, place.startOffset);
+            range.setEnd(place.endContainer, place.endOffset);
+            return range;
+        });
+    const active = ranges("pk-found-current");
     const panel = scroll?.getBoundingClientRect();
     const mark = active[0]?.getBoundingClientRect();
     return {
         count: active.length,
-        text: active[0]?.textContent ?? "",
-        index: all.indexOf(active[0]),
+        text: active[0]?.toString() ?? "",
+        index: ranges("pk-found").findIndex((range) => active[0]?.compareBoundaryPoints(Range.START_TO_START, range) === 0),
         visible: Boolean(mark && mark.top >= panel.top && mark.bottom <= panel.bottom),
         scrollTop: scroll?.scrollTop ?? -1,
     };
@@ -72,21 +79,36 @@ const scrollToTop = (ctx, pageId) => ctx.app.window.screen.evaluate(`() => {
     return true;
 }`);
 
-/** The minimap marker against the size it should have now. */
+/**
+ * The place and size of the minimap marker, and what they should be now: the copy is as wide as the minimap, at most a
+ * quarter of the text, and the marker goes from its top to its end while the text does the same.
+ */
 const minimapMarker = (ctx, pageId) => ctx.app.window.screen.evaluate(`() => {
     const scroll = document.querySelector('[data-page-id="${pageId}"] [data-name="markdown-scroll"]');
     const minimap = document.querySelector('[data-page-id="${pageId}"] [data-type="minimap"]');
-    if (!scroll || !minimap) return { actual: 0, expected: 0, width: 0, scrollHeight: 0 };
-    const height = (element) => element.getBoundingClientRect().height;
+    if (!scroll?.clientWidth || !minimap) return { height: 0, top: 0, expectedHeight: 0, expectedTop: 0, width: 0, scrollHeight: 0 };
+    const mark = minimap.querySelector('.pk-minimap-mark').getBoundingClientRect();
+    const scale = Math.min(0.25, minimap.clientWidth / scroll.clientWidth);
+    const expectedHeight = scroll.clientHeight * scale;
+    const way = Math.min(scroll.scrollHeight * scale, minimap.clientHeight) - expectedHeight;
     return {
-        actual: height(minimap.querySelector('[data-part="indicator"]')),
-        expected: scroll.clientHeight * height(minimap.querySelector('[data-part="content"]')) / scroll.scrollHeight,
+        height: mark.height,
+        top: mark.top - minimap.getBoundingClientRect().top,
+        expectedHeight,
+        expectedTop: way * scroll.scrollTop / (scroll.scrollHeight - scroll.clientHeight),
         width: scroll.clientWidth,
         scrollHeight: scroll.scrollHeight,
     };
 }`);
 
-const markerRight = (marker) => marker.expected > 0 && Math.abs(marker.actual - marker.expected) <= 2;
+const markerRight = (marker) => marker.expectedHeight > 0
+    && Math.abs(marker.height - marker.expectedHeight) <= 2 && Math.abs(marker.top - marker.expectedTop) <= 2;
+
+const scrollToEnd = (ctx, pageId) => ctx.app.window.screen.evaluate(`() => {
+    const scroll = document.querySelector('[data-page-id="${pageId}"] [data-name="markdown-scroll"]');
+    scroll.scrollTop = scroll.scrollHeight;
+    return true;
+}`);
 
 const paragraphs = (count) => Array.from({ length: count }, (_, index) =>
     `Paragraph ${index + 1}. ${"Words that wrap again when the page gets narrower. ".repeat(6)}\n`);
@@ -140,13 +162,15 @@ export default [
             )).find((entry) => !previousIds.has(entry.id)).id;
             const html = await ctx.waitFor(
                 (activeContext) => activeContext.callText(`pages[${JSON.stringify(id)}].editor.html`),
-                (rendered) => rendered.includes("code-block-wrapper") || rendered.includes("mermaid-diagram"),
+                (rendered) => rendered.includes("<pre") || rendered.includes("mermaid-diagram"),
             );
 
             ctx.expect(html.includes("file:")).toBe(false);
             ctx.expect(html.includes("mermaid-diagram")).toBe(false);
-            ctx.expect(html).toContain('style="color: red"');
-            ctx.expect(html).toContain(`srcset="${ctx.httpUrl("/image.png")} 1x"`);
+            // A style may change a colour, but load nothing; `srcset` is not used at all.
+            ctx.expect(html).toContain('style="color: red;"');
+            ctx.expect(html.includes("srcset")).toBe(false);
+            ctx.expect(html).toContain(`src="${ctx.httpUrl("/image.png")}"`);
             ctx.expect(html).toContain(`src="${ctx.httpUrl("/image.png?sig=a%2Bb%2F")}"`);
             ctx.expect(html).toContain('href="https://example.invalid/find?q=C%23%2Fa%2Bb"');
             ctx.expect(html).toContain(`href="${ctx.httpUrl("/markdown-origin/other.md")}"`);
@@ -174,7 +198,8 @@ export default [
                 (rendered) => rendered.includes("background</div>"),
             );
             ctx.expect(html).toContain('src="file:///persephone-missing/b.png"');
-            ctx.expect(html).toContain("url(file:///persephone-missing/d.png)");
+            // An image comes from an address in `src` only, also in a local document.
+            ctx.expect(html.includes("persephone-missing/d.png")).toBe(false);
             ctx.expect(html).toContain('a%2520b.md"');
             ctx.expect(html).toContain('c%23d.md"');
 
@@ -207,7 +232,7 @@ export default [
 
             const html = await ctx.waitFor(
                 (activeContext) => activeContext.callText(`pages[${JSON.stringify(page.id)}].editor.html`),
-                (rendered) => rendered.includes('class="mermaid-diagram"') && rendered.includes("<img"),
+                (rendered) => rendered.includes('data-type="mermaid-diagram"') && rendered.includes("<img"),
             );
             ctx.expect(html).toContain("mermaid-diagram");
             ctx.expect(html).toContain("data:image/svg+xml");
@@ -247,14 +272,14 @@ export default [
             ctx.expect(initialScrollTop).toBe(0);
             const pageCountBefore = (await ctx.app.pages.all).length;
 
-            await ctx.app.window.screen.click("text=Jump to conclusion", { nth: 1 });
+            await ctx.app.window.screen.click('[data-name="markdown-scroll"] >> text=Jump to conclusion');
             const anchoredScrollTop = await ctx.waitFor(
                 (activeContext) => activeContext.app.window.screen.evaluate("() => document.querySelector('[data-name=\"markdown-scroll\"]')?.scrollTop ?? -1"),
                 (scrollTop) => scrollTop > 0,
             );
             ctx.expect(anchoredScrollTop > initialScrollTop).toBe(true);
 
-            await ctx.app.window.screen.click("text=Open details", { nth: 1 });
+            await ctx.app.window.screen.click('[data-name="markdown-scroll"] >> text=Open details');
             ctx.expect(await ctx.waitFor(
                 (activeContext) => activeContext.callText(`pages[${JSON.stringify(page.id)}].content`),
                 (content) => content === targetContent,
@@ -285,24 +310,19 @@ export default [
             ctx.expect(await ctx.app.pages[page.id].editor.elements.then(
                 (elements) => elements.find((element) => element.name === "find-input").visible,
             )).toBe(true);
-            await ctx.app.window.screen.type("[data-name=\"find-input\"] input", "needle");
+            await ctx.app.window.screen.type(`[data-page-id="${page.id}"] [data-name="find-input"]`, "needle");
 
             await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.totalMatches, (count) => count === 2);
             ctx.expect(await ctx.app.pages[page.id].editor.searchText).toBe("needle");
             ctx.expect(await ctx.app.pages[page.id].editor.currentMatchIndex).toBe(0);
-            const initialHtml = await ctx.callText(`pages[${JSON.stringify(page.id)}].editor.html`);
-            const initialActiveMatch = initialHtml.indexOf("highlighted-text-active");
-            ctx.expect(initialActiveMatch >= 0).toBe(true);
+            ctx.expect(await searchView(ctx, page.id)).toMatchObject({ count: 1, index: 0, text: "needle" });
 
             await ctx.app.pages[page.id].editor.nextMatch();
             ctx.expect(await ctx.waitFor(
                 (activeContext) => activeContext.app.pages[page.id].editor.currentMatchIndex,
                 (index) => index === 1,
             )).toBe(1);
-            const nextHtml = await ctx.callText(`pages[${JSON.stringify(page.id)}].editor.html`);
-            const nextActiveMatch = nextHtml.indexOf("highlighted-text-active");
-            ctx.expect(nextActiveMatch >= 0).toBe(true);
-            ctx.expect(nextActiveMatch !== initialActiveMatch).toBe(true);
+            ctx.expect(await searchView(ctx, page.id)).toMatchObject({ count: 1, index: 1, text: "needle" });
         } finally {
             if (page) await ctx.app.pages[page.id].editor.closeSearch();
             await closePage(ctx, page);
@@ -314,7 +334,7 @@ export default [
         try {
             page = await openMarkdown(ctx, "us-2576/longer", "search.md", farMatches());
             await ctx.app.pages[page.id].editor.openSearch();
-            await ctx.app.window.screen.type("[data-name=\"find-input\"] input", "conf");
+            await ctx.app.window.screen.type(`[data-page-id="${page.id}"] [data-name="find-input"]`, "conf");
             await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.totalMatches, (count) => count === 3);
             await ctx.waitFor((activeContext) => searchView(activeContext, page.id), (view) => view.visible,
                 { message: "the first match is marked and visible" });
@@ -339,7 +359,7 @@ export default [
         try {
             page = await openMarkdown(ctx, "us-2576/changed", "search.md", farMatches());
             await ctx.app.pages[page.id].editor.openSearch();
-            await ctx.app.window.screen.type("[data-name=\"find-input\"] input", "config");
+            await ctx.app.window.screen.type(`[data-page-id="${page.id}"] [data-name="find-input"]`, "config");
             await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.totalMatches, (count) => count === 3);
             await ctx.app.pages[page.id].editor.nextMatch();
             let last = -1;
@@ -523,6 +543,10 @@ export default [
             await ctx.waitFor((activeContext) => minimapMarker(activeContext, page.id),
                 (marker) => marker.scrollHeight > before.scrollHeight + 1000 && markerRight(marker),
                 { timeout: 3000, message: "the marker is right after the image loaded" });
+            await scrollToEnd(ctx, page.id);
+            await ctx.waitFor((activeContext) => minimapMarker(activeContext, page.id),
+                (marker) => marker.expectedTop > 0 && markerRight(marker),
+                { timeout: 3000, message: "the marker reaches the end of the longer text" });
         } finally {
             held.splice(0).forEach((response) => response.destroy());
             server.closeAllConnections();
@@ -553,7 +577,7 @@ export default [
             await ctx.app.window.screen.click(`${scope} [data-type="minimap"]`);
             const clicked = await ctx.waitFor(scrollTop, (top) => top > 0);
             const marker = JSON.parse(await ctx.app.window.screen.evaluate(`() => {
-                const r = document.querySelector('${scope} [data-type="minimap"] [data-part="indicator"]').getBoundingClientRect();
+                const r = document.querySelector('${scope} [data-type="minimap"] .pk-minimap-mark').getBoundingClientRect();
                 return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
             }`));
             await ctx.app.window.screen.dragTo({ from: marker, to: { x: marker.x, y: marker.y - 40 } });

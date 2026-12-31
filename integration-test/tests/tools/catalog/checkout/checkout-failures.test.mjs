@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../../lib/context.mjs";
+import { PROGRESS_CANCEL } from "../../../helpers/ui-parts.mjs";
 import { dataPath, installedPins, readRecords } from "../../../helpers/catalog-items.mjs";
 import { addSourceThroughSettings, createRemote, git, removeFixture, removeSourceThroughSettings, repoPathFor, sourceKeyFor, sourceUrl, waitForSourceRow } from "../../../helpers/git-catalog.mjs";
 import { endGitProcesses, gitProcessesGone, startGitHttp } from "../../../helpers/git-http.mjs";
@@ -420,10 +421,10 @@ export default [
             running = await startChange(ctx, "tools.catalog.install", toolset.id, INSTALL);
             await ctx.waitFor(() => server.unanswered, (count) => count > 0, { timeout: 30000, ...DIALOG });
             // Well inside the silence limit, so that Cancel and not the limit ends the download.
-            await ctx.waitFor(() => ctx.call("window.screen.evaluate", ["() => Boolean(document.querySelector('[data-name=\"progress-cancel\"]'))"], DIALOG),
+            await ctx.waitFor(() => ctx.call("window.screen.evaluate", [`() => Boolean(document.querySelector('${PROGRESS_CANCEL}'))`], DIALOG),
                 Boolean, { timeout: 5000, ...DIALOG, message: "the download shows a Cancel button" });
             const clicked = Date.now();
-            await ctx.call("window.screen.click", ['[data-name="progress-cancel"]'], DIALOG);
+            await ctx.call("window.screen.click", [PROGRESS_CANCEL], DIALOG);
             const outcome = await running.settled(8000);
             ctx.expect(outcome !== undefined).toBe(true);
             ctx.expect(Date.now() - clicked).toBeLessThan(9000);   // not scaled: below the 10 s silence limit

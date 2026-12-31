@@ -1,6 +1,7 @@
 import { test } from "../../../lib/context.mjs";
 import { closeMermaidPage, openMermaidPage } from "../helpers.mjs";
 import { withUserClipboard } from "../../helpers/clipboard.mjs";
+import { menuRow } from "../../helpers/ui-parts.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
@@ -12,10 +13,10 @@ async function selectedMenuItem(ctx, page, buttonName, itemId) {
     const pageSlot = `[data-page-id="${page.id}"]`;
     await ctx.app.window.screen.click(`${pageSlot} [data-name="${buttonName}"]`);
     await ctx.waitFor(
-        (activeContext) => activeContext.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-type="menu-row"][data-name="${itemId}"]'))`),
+        (activeContext) => activeContext.app.window.screen.evaluate(`() => Boolean(document.querySelector('${menuRow(itemId)}'))`),
         (present) => present === true,
     );
-    const selected = await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-type="menu-row"][data-name="${itemId}"] [data-part="selected-check"]'))`);
+    const selected = await ctx.app.window.screen.evaluate(`() => document.querySelector('${menuRow(itemId)}').getAttribute("aria-checked") === "true"`);
     await ctx.app.window.screen.pressKey("Escape");
     return selected;
 }

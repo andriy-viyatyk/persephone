@@ -25,6 +25,13 @@ export async function activatePage(ctx, pageId) {
     await ctx.waitFor((activeContext) => activeContext.app.pages.activePage.id, (id) => id === pageId);
 }
 
+/** An error stays on screen and covers the toolbar; this one comes when no Tor executable is set. */
+export async function dismissTorSetupNotifications(ctx) {
+    for (const alert of await ctx.app.ui.alerts.list()) {
+        if (alert.message.includes("Browser (Tor) requires tor.exe path")) await ctx.app.ui.alerts.close(alert.key);
+    }
+}
+
 /** Close a browser page in `finally`; never throws. */
 export async function closeBrowserPage(ctx, page) {
     if (!page?.id) return;

@@ -388,7 +388,7 @@ runtime.setActions([{ id: "valid", label: "Valid", run: () => ({ kind: "message"
             await ctx.waitFor((activeContext) => activeContext.app.pages[HUB_ID].editor.activeTab, (tab) => tab === "site-extensions");
             await activatePage(ctx, HUB_ID);
             await ctx.app.window.screen.click(`[data-name="site-extension-trusted-${extension.id}"]`);
-            await ctx.waitFor((activeContext) => activeContext.app.window.screen.evaluate(`() => document.querySelector('[data-name="site-extension-trusted-${extension.id}"]')?.getAttribute("aria-checked")`), (checked) => checked === "false"); // window.screen has no getAttribute (browser pages only)
+            await ctx.waitFor((activeContext) => activeContext.app.window.screen.evaluate(`() => document.querySelector('[data-name="site-extension-trusted-${extension.id}"]')?.checked`), (checked) => checked === false); // window.screen has no getAttribute (browser pages only)
             await ctx.waitFor((activeContext) => activeContext.app.siteExtensions.list(), (items) => items.find((item) => item.id === extension.id)?.trustState === "untrusted");
             await ctx.waitFor((activeContext) => activeContext.app.window.screen.evaluate("() => document.querySelector('[data-name=\"tools-hub-footer\"] [data-name=\"site-extension-reload-notice\"]')?.dataset.tone"), (tone) => tone === "warning");
             await ctx.app.pages[HUB_ID].editor.setTab("editors");

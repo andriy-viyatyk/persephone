@@ -1,7 +1,8 @@
 import { test } from "../../../lib/context.mjs";
 import { closeOrphanedUs2036Pages, closeOwnedPages, closePendingDialog, waitForDialog } from "../../helpers/shell-helpers.mjs";
+import { DIALOG_TITLE } from "../../helpers/ui-parts.mjs";
 
-const dialogHeaderTitle = (ctx) => ctx.call("window.screen.evaluate", [`() => document.querySelector('[data-type="dialog"] [data-part="title"]')?.textContent.trim() ?? ""`], { dialog: true });
+const dialogHeaderTitle = (ctx) => ctx.call("window.screen.evaluate", [`() => document.querySelector('${DIALOG_TITLE}')?.textContent.trim() ?? ""`], { dialog: true });
 
 export default [
     test("The script library dialog opened from Settings shows its title", async (ctx) => {

@@ -4,6 +4,7 @@ import { promises as nodeFs } from "node:fs";
 import { test } from "../../../lib/context.mjs";
 import { closePendingDialog, closeShellPage, openTextPage, waitForPageEditorFocus } from "../../helpers/shell-helpers.mjs";
 import { chooseTreeMenuItem, closeExplorerFixture, explorerRowRef, openExplorerFixture, openTreeContextMenu, selectedExplorerRows } from "../../helpers/sidebar-helpers.mjs";
+import { MENU } from "../../helpers/ui-parts.mjs";
 
 const FOLDER = "us-2489";
 
@@ -16,11 +17,11 @@ const pause = (ctx, ms) => dom(ctx, `() => new Promise((resolve) => setTimeout((
 const focusState = (ctx) => dom(ctx, `() => {
     const active = document.activeElement;
     return {
-        menus: document.querySelectorAll('[data-type="menu-list"]').length,
+        menus: document.querySelectorAll('${MENU}').length,
         dialogs: document.querySelectorAll('[data-type="dialog"]').length,
         tag: active?.tagName ?? '',
         text: active?.textContent?.trim().slice(0, 60) ?? '',
-        inMenu: Boolean(active?.closest('[data-type="menu-list"]')),
+        inMenu: Boolean(active?.closest('${MENU}')),
         inDialog: Boolean(active?.closest('[data-type="dialog"]')),
         inMoreButton: Boolean(active?.closest('[data-name="toolbar-more"]')),
         inTree: Boolean(active?.closest('[data-type="tree-provider-view"]')),

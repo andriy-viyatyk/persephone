@@ -21,12 +21,16 @@ import {
 } from "../../helpers/sidebar-helpers.mjs";
 import { closePage } from "../helpers.mjs";
 import { withUserClipboard } from "../../helpers/clipboard.mjs";
+import { BREADCRUMB_PART, TRY_AGAIN } from "../../helpers/ui-parts.mjs";
 import { removeFixtureDirectory } from "../../helpers/cleanup.mjs";
 import { makeJunction, removeJunction } from "../../helpers/linked-items.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
 export const alone = "clipboard";
+
+/** The root and the folders below it; the button for parts that have no room is there too, hidden. */
+const FOLDER_PATH_PART = `[data-name="category-breadcrumb"] ${BREADCRUMB_PART}`;
 
 function rowRef(snapshot, name) {
     const ref = rowLine(snapshot, name)?.match(/\bref=(e\d+)\b/u)?.[1];
@@ -224,11 +228,12 @@ export default [
             );
             ctx.expect(breadcrumb).toContain("project");
             const breadcrumbParts = await ctx.app.window.screen.evaluate(
-                "() => Array.from(document.querySelectorAll('[data-name=category-breadcrumb] [data-part]')).map((part) => ({ part: part.dataset.part, text: part.textContent, current: part.dataset.current !== undefined }))",
+                `() => Array.from(document.querySelectorAll('${FOLDER_PATH_PART}')).map((part) => ({ text: part.textContent, current: part.getAttribute("aria-current") === "location" }))`,
             );
-            ctx.expect(breadcrumbParts.some((part) => part.part === "root" && !part.current)).toBe(true);
-            ctx.expect(breadcrumbParts.some((part) => part.part === "segment" && part.text === "project" && part.current)).toBe(true);
-            await ctx.app.window.screen.click('[data-name="category-breadcrumb"] [data-part="root"]');
+            ctx.expect(breadcrumbParts.length).toBe(2);
+            ctx.expect(breadcrumbParts[0].current).toBe(false);
+            ctx.expect(breadcrumbParts[1]).toEqual({ text: "project", current: true });
+            await ctx.app.window.screen.click(FOLDER_PATH_PART, { nth: 0 });
             await ctx.waitFor((activeContext) => activeContext.app.pages[pageId].editor.categoryPath, (path) => path === workspaceParent);
 
             const projectRef = await snapshotRowRef(ctx, '[data-type="category-view"]', "project");
@@ -492,7 +497,7 @@ export default [
             restore = await denyRead(target);
 
             await fixture.pageRoot.panels.explorer.expand(link);
-            await ctx.waitFor(() => elementShown(ctx, '[data-name="tree-provider-folder-retry"]'), Boolean,
+            await ctx.waitFor(() => elementShown(ctx, TRY_AGAIN), Boolean,
                 { timeout: 10000, message: "the tree row of the denied folder offers Retry" });
 
             await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, "locked") });
@@ -509,9 +514,9 @@ export default [
             // The page itself, not `editor.items`, which lists the folder anew on every read.
             await ctx.waitFor(() => elementText(ctx, '[data-type="category-view"]'), (text) => text?.includes("secret.txt"),
                 { message: "the folder page lists the folder after Retry" });
-            await ctx.app.window.screen.click('[data-name="tree-provider-folder-retry"]');
+            await ctx.app.window.screen.click(TRY_AGAIN);
             await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("secret.txt"));
-            await ctx.waitFor(() => elementShown(ctx, '[data-name="tree-provider-folder-retry"]'), (shown) => !shown);
+            await ctx.waitFor(() => elementShown(ctx, TRY_AGAIN), (shown) => !shown);
         } finally {
             if (restore) await restore();
             await closePage(ctx, fixture?.pageId);
@@ -730,8 +735,7 @@ export default [
             );
             ctx.expect(await footerText()).toContain("2 selected");
 
-            // The search highlight splits the accessible name: "shown -one.txt".
-            await openContextMenu(ctx, '[data-type="category-view"]', "-one.txt");
+            await openContextMenu(ctx, '[data-type="category-view"]', names[1]);
             await chooseMenuAction(ctx, "delete");
             await ctx.waitFor(() => dialogText(ctx), (text) => text.includes("2 items"));
             const question = await dialogText(ctx);

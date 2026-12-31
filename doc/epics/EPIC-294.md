@@ -32,6 +32,7 @@ In this order. The first one is small and stands alone. The second one changes t
 | [US-2694](#us-2694-content-pages) | Content pages: Markdown, pictures, diagrams, log, Mneme | Both | M | [Implemented](../tasks/US-2694-content-pages/README.md) |
 | [US-2695](#us-2695-trees-settings-and-texts-of-persephone) | Trees, settings and texts of Persephone | Persephone | M | [Implemented](../tasks/US-2695-trees-settings-texts/README.md) |
 | [US-2696](#us-2696-the-kits-api-before-boards-get-it) | The kit's API, before boards get it | Both | M to L | [Implemented](../tasks/US-2696-kit-api/README.md) |
+| US-2697 | UI tests after the move to persephone-ui-kit, and the full run on Windows (user, 2026-12-31) | Both | L | [Step 1 done](../tasks/US-2697-ui-tests/README.md) |
 
 ## Design (binding for the tasks)
 

@@ -1,6 +1,6 @@
 import { test } from '../../../lib/context.mjs';
 import { closePage } from '../helpers.mjs';
-import { cell, save, columnKeys } from "./helpers.mjs";
+import { cell, CELL_EDITOR, save, columnKeys } from "./helpers.mjs";
 
 const ROOT = 'us-2573-all-columns';
 const ROWS = 3000;
@@ -46,11 +46,11 @@ export default [
             const screen = ctx.app.window.screen;
             await screen.click(cell(0, 'error_code'));
             await screen.pressKey('F2');
-            await screen.waitFor({ selector: '.avg-cell-editor', state: 'visible' });
+            await screen.waitFor({ selector: CELL_EDITOR, state: 'visible' });
             await screen.pressKey('Control+a');
             for (const character of '7004') await screen.pressKey(character);
             await screen.pressKey('Enter');
-            await screen.waitFor({ selector: '.avg-cell-editor', state: 'detached' });
+            await screen.waitFor({ selector: CELL_EDITOR, state: 'detached' });
             const saved = lines(await save(ctx, page));
             ctx.expect(saved[2207]).toBe('{"t":2207,"msg":"m2207","error_code":7004}');
             ctx.expect(saved[1501]).toBe('{"t":1501,"msg":"m1501","error_code":7001}');

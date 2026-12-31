@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { test } from "../../../lib/context.mjs";
 import { close, open } from "../../helpers/pilot-helpers.mjs";
 import { expectNoMarkersOnDisk, profileFolder, restartWithDiskCheck, scanProfile } from "../../helpers/profile-scan.mjs";
+import { choosePageMenu, TOOLTIP } from "../../helpers/ui-parts.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../helpers.mjs";
 
 const permissionsButton = '[data-name="url-site-permissions"]';
@@ -33,17 +34,6 @@ const isTrue = (text) => text === "true";
 async function domClick(ctx, selector) {
     await ctx.waitFor((active) => active.script(
         `const element = document.querySelector(${JSON.stringify(selector)}); element?.click(); return Boolean(element);`), isTrue);
-}
-
-async function choosePageMenu(ctx, pageId, row) {
-    // Not activatePage: `pages.activePage` is refused while a user's private page is the active one.
-    await ctx.app.pages.showPage(pageId);
-    // The rows are disabled until the browser tab knows its address, and an open menu keeps that state: reopen it.
-    await ctx.waitFor((active) => active.script(`
-        const row = document.querySelector('[data-name="page-menu"] [data-name="${row}"]');
-        const enabled = Boolean(row) && !row.hasAttribute("data-disabled");
-        (enabled ? row : document.querySelector('[data-name="page-slot"][data-page-id="${pageId}"] [data-name="toolbar-more"]'))?.click();
-        return enabled;`), isTrue);
 }
 
 /** The first page that was not there before and matches. */
@@ -97,7 +87,7 @@ export default [
             await ctx.app.window.screen.hover(certificateButton);
             const tooltip = await ctx.waitFor(
                 (activeContext) => activeContext.app.window.screen.evaluate(
-                    '() => document.querySelector("[data-type=tooltip]")?.textContent?.trim() || ""',
+                    `() => document.querySelector(${JSON.stringify(TOOLTIP)})?.textContent?.trim() || ""`,
                 ),
                 // The tooltip of the button clicked before may still be there.
                 (value) => value.toLowerCase().includes("viewer"),

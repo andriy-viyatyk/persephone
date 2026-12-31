@@ -9,7 +9,7 @@ const json = rows => `${JSON.stringify(rows, null, 4)}\n`;
 /** Edit Columns > Type > number for the column listed in popover row `row`, then Apply. */
 async function applyNumberType(ctx, row) {
     const screen = ctx.app.window.screen;
-    await screen.click('[data-name="grid-columns"]');
+    await screen.click('[data-name="grid-edit-columns"]');
     await screen.click(cell(row, 'newDataType'));
     await screen.pressKey('Enter');
     await screen.click('text="number"');

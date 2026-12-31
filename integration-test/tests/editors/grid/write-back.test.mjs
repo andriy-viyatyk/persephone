@@ -2,7 +2,7 @@ import { test } from '../../../lib/context.mjs';
 import { open } from '../../helpers/pilot-helpers.mjs';
 import { closePage } from '../helpers.mjs';
 import { encryptText } from '../../core/documents/helpers.mjs';
-import { cell, editCell, save, headerOn, switchTo, applyColumns } from "./helpers.mjs";
+import { cell, header, editCell, save, headerOn, switchTo, applyColumns, toggleColumn } from "./helpers.mjs";
 
 const ROOT = 'us-2463-write-back';
 
@@ -68,9 +68,7 @@ export default [
         await waitRows(ctx, page.id, 2);
         ctx.expect((await columns(ctx, page.id)).map(column => column.key)).toEqual(['tag', 'tag (2)', 'c', 'd', 'note', 'f']);
         ctx.expect((await columns(ctx, page.id)).map(column => column.name)).toEqual(['tag', 'tag', '', '', 'note', '']);
-        await ctx.app.window.screen.click('[data-name="grid-columns"]');
-        await ctx.app.window.screen.click(cell(2, 'visible'));
-        await applyColumns(ctx, 'grid-csv');
+        await toggleColumn(ctx, '(c)');
         await editCell(ctx, cell(1, 'note'), 'z');
         const saved = await save(ctx, page);
         ctx.expect(saved).toBe(`tag,tag,,,note\r\n${body}z\r\n`);
@@ -88,7 +86,7 @@ export default [
         const page = track(await open(ctx, `${ROOT}/caption/people.csv`, 'name;city\nAda;Kyiv', 'grid-csv'));
         await headerOn(ctx, page.id);
         await waitRows(ctx, page.id, 1);
-        await ctx.app.window.screen.click('[data-name="grid-columns"]');
+        await ctx.app.window.screen.click('[data-name="grid-edit-columns"]');
         await editCell(ctx, cell(0, 'newKey'), 'x');
         await editCell(ctx, cell(0, 'newKey'), 'name');
         await applyColumns(ctx, 'grid-csv');
@@ -123,7 +121,7 @@ export default [
         ctx.expect(await save(ctx, page)).toBe('{\r\n    "name": "Bo",\r\n    "age": 36\r\n}\r\n');
         await ctx.app.pages[page.id].editor.addRows(1);
         await waitRows(ctx, page.id, 2);
-        await ctx.app.window.screen.click('.avg-header-cell[data-column-key="name"]');
+        await ctx.app.window.screen.click(header('name'));
         ctx.expect(await save(ctx, page)).toBe('[\r\n    {\r\n        "name": "Bo",\r\n        "age": 36\r\n    },\r\n    {}\r\n]\r\n');
     }),
 
@@ -136,7 +134,7 @@ export default [
         ctx.expect(await save(ctx, page)).toBe(change('"alpha"', '"z"'));
         await editCell(ctx, cell(1, 'id'), '98765432109876543210');
         ctx.expect(await save(ctx, page)).toBe(change('"id": 5,', '"id": 98765432109876543210,'));
-        await screen.click('[data-name="grid-columns"]');
+        await screen.click('[data-name="grid-edit-columns"]');
         await editCell(ctx, cell(0, 'newKey'), 'key');
         await applyColumns(ctx, 'grid-json');
         ctx.expect(await save(ctx, page)).toBe(change('"id": 12345', '"key": 12345') && change('"id": 98765', '"key": 98765'));

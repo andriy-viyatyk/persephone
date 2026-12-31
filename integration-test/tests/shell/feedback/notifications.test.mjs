@@ -1,11 +1,12 @@
 import { test } from "../../../lib/context.mjs";
+import { TOAST } from "../../helpers/ui-parts.mjs";
 
 /** The drawn toasts, top to bottom. */
-const drawn = (ctx) => ctx.app.window.screen.evaluate(`() => [...document.querySelectorAll('[data-type="alert-item"]')]
+const drawn = (ctx) => ctx.app.window.screen.evaluate(`() => [...document.querySelectorAll('${TOAST}:not([hidden])')]
     .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((toast) => toast.textContent)`);
 
 const waitingLine = (ctx) => ctx.app.window.screen.evaluate(`() => {
-    const line = document.querySelector('[data-type="alerts-more"]');
+    const line = document.querySelector('.pk-notifications-more');
     return line && !line.hidden ? line.textContent : "";
 }`);
 
@@ -39,7 +40,7 @@ export default [
             ctx.expect(JSON.parse(outcome)).toEqual(["settled",
                 [["e1", true], ["e2", true], ["e3", true], ["us2493-second", true]]]);
             const drawn = await ctx.app.window.screen.evaluate(
-                "() => [...document.querySelectorAll('[data-type=\"notification\"]')].map((toast) => toast.textContent).join('\\n')");
+                `() => [...document.querySelectorAll('${TOAST}:not([hidden])')].map((toast) => toast.textContent).join('\\n')`);
             ctx.expect(drawn).toContain("us2493-second");
         } finally {
             await ctx.script('app.ui.alerts.closeAll(); return "ok";');
@@ -64,8 +65,8 @@ export default [
             await notify(ctx, errors(5));
             await expectBar(ctx, ["e3", "e4", "e5"], "Waiting notifications: 2");
             await ctx.app.window.screen.evaluate(`() => {
-                [...document.querySelectorAll('[data-type="alert-item"]')].find((toast) => toast.textContent === "e5")
-                    .querySelector('[data-part="close"] button').click();
+                [...document.querySelectorAll('${TOAST}')].find((toast) => toast.textContent === "e5")
+                    .querySelector('button').click();
                 return true;
             }`);
             await expectBar(ctx, ["e2", "e3", "e4"], "Waiting notifications: 1");

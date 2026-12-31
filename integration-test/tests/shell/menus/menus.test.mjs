@@ -9,6 +9,7 @@ import {
     replacePageContent,
 } from "../../helpers/shell-helpers.mjs";
 import { clipboardTextIs, withUserClipboard } from "../../helpers/clipboard.mjs";
+import { MENU } from "../../helpers/ui-parts.mjs";
 
 export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
@@ -77,7 +78,7 @@ export default [
 
             await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
             await ctx.waitFor(
-                (activeContext) => activeContext.app.window.screen.evaluate('() => document.querySelectorAll(\'[data-type="menu"]\').length'),
+                (activeContext) => activeContext.app.window.screen.evaluate(`() => document.querySelectorAll(${JSON.stringify(MENU)}).length`),
                 (count) => count === 0,
             );
         } finally {

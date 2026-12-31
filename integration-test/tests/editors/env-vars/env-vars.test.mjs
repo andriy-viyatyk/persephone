@@ -60,14 +60,14 @@ export default [
             await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.profiles, (profiles) => profiles.includes("integration"));
             await editor.selectProfile("integration");
 
-            const gridSnapshot = await ctx.waitFor(screenSnapshot, (snapshot) => snapshot.includes('button "+ add variable"'));
-            ctx.expect(gridSnapshot).toContain('button "+ add variable"');
-            await ctx.app.window.screen.click('text="+ add variable"');
+            const gridSnapshot = await ctx.waitFor(screenSnapshot, (snapshot) => snapshot.includes('button "Add variable"'));
+            ctx.expect(gridSnapshot).toContain('button "Add variable"');
+            await ctx.app.window.screen.click('text="Add variable"');
             await ctx.waitFor(
-                (activeContext) => activeContext.app.window.screen.evaluate('() => document.querySelectorAll(\'[data-name="env-vars-grid"] .avg-data-cell\').length'),
+                (activeContext) => activeContext.app.window.screen.evaluate('() => document.querySelectorAll(\'[data-name="env-vars-grid"] [data-type="data-cell"]\').length'),
                 (cellCount) => cellCount === 2,
             );
-            await ctx.app.window.screen.click('[data-name="env-vars-grid"] .avg-data-cell[data-col="0"]', { clickCount: 2 });
+            await ctx.app.window.screen.click('[data-name="env-vars-grid"] [data-type="data-cell"][data-col="0"]', { clickCount: 2 });
             await ctx.app.window.screen.type('[data-type="cell-editor"]', "API_TOKEN");
             await ctx.app.window.screen.pressKey("Tab");
             await ctx.app.window.screen.pressKey("Enter");

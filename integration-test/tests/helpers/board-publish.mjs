@@ -96,7 +96,7 @@ export async function waitForPublishReady(ctx) {
         (text) => Boolean(text) && !text.includes("Loading reviewed files"),
         { timeout: 60000, dialog: true },
     ).catch(async (error) => {
-        const state = await evaluate(ctx, "() => JSON.stringify({ dialog: document.querySelector('[data-name=\"board-publish-dialog\"]')?.innerText ?? null, release: Array.from(document.querySelectorAll('[data-name=\"board-info-release\"]')).map((button) => ({ disabled: button.hasAttribute('disabled') || button.hasAttribute('data-disabled'), text: button.innerText })) })").catch(() => "unreadable");
+        const state = await evaluate(ctx, "() => JSON.stringify({ dialog: document.querySelector('[data-name=\"board-publish-dialog\"]')?.innerText ?? null, release: Array.from(document.querySelectorAll('[data-name=\"board-info-release\"]')).map((button) => ({ disabled: button.disabled, text: button.innerText })) })").catch(() => "unreadable");
         throw new Error(`${error.message}\nDialog state: ${state}`);
     });
 }

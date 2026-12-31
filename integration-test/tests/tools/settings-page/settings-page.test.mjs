@@ -210,7 +210,7 @@ export default [
             await ctx.app.window.screen.evaluate("() => { const panels = document.querySelector('[data-name=\"settings-panels\"]'); panels.scrollTop = panels.scrollHeight; }");
             // The Content tree does not scroll with the panels (EPIC-111), and it draws only the rows
             // in view, so in a short window the last row exists only after the tree is scrolled to it.
-            await ctx.app.window.screen.evaluate("() => { const tree = document.querySelector('[data-name=\"settings-content-tree\"] [data-type=\"render-grid-scroll\"]'); tree.scrollTop = tree.scrollHeight; }");
+            await ctx.app.window.screen.evaluate("() => { const tree = document.querySelector('[data-name=\"settings-content-tree\"] [role=\"tree\"]'); tree.scrollTop = tree.scrollHeight; }");
             const lastSelected = await ctx.waitFor(
                 (active) => selectedTreeSection(active, lastSectionId),
                 Boolean,
@@ -249,7 +249,7 @@ export default [
             ctx.expect(typeof original).toBe("boolean");
             await openSettingsFromMenu(ctx);
             settingTouched = true;
-            await ctx.app.window.screen.click('[data-name="microphone.clean"] [data-type="checkbox"]');
+            await ctx.app.window.screen.click('[data-name="microphone.clean"] input');
             const uiValue = await ctx.waitFor(
                 (active) => active.app.settings.get(key),
                 (value) => value === !original,
@@ -258,10 +258,10 @@ export default [
 
             await ctx.app.settings.set(key, original);
             const reflectedValue = await ctx.waitFor(
-                (active) => active.app.window.screen.evaluate("() => document.querySelector('[data-name=\\\"microphone.clean\\\"] [data-type=\\\"checkbox\\\"]')?.getAttribute('data-checked')"),
-                (value) => value === String(original),
+                (active) => active.app.window.screen.evaluate("() => document.querySelector('[data-name=\\\"microphone.clean\\\"] input')?.checked"),
+                (value) => value === original,
             );
-            ctx.expect(reflectedValue).toBe(String(original));
+            ctx.expect(reflectedValue).toBe(original);
         } finally {
             try {
                 if (settingTouched) {

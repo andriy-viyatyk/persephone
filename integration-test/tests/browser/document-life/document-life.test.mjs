@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { test } from "../../../lib/context.mjs";
 import { pressLayoutKey, UKRAINIAN } from "../../helpers/layout-keys.mjs";
 import { inMain } from "../../helpers/main-script.mjs";
+import { menuRow } from "../../helpers/ui-parts.mjs";
 import { activatePage, closeBrowserPage, openBrowserPage } from "../helpers.mjs";
 
 // US-2587: a tab's per-document state ends when its document is gone, not when a navigation starts.
@@ -181,8 +182,8 @@ export default [
             await ctx.app.window.screen.click(`${slot(page)} [data-name="toolbar-more"]`);
             await ctx.app.window.screen.waitFor({ selector: '[data-name="page-menu"]' });
             ctx.expect(await ctx.app.window.screen.evaluate(
-                `() => document.querySelector('[data-name="page-menu"] [data-name="view-actual-dom"]')?.hasAttribute("data-disabled")`,
-            )).toBe(true);
+                `() => document.querySelector('[data-name="page-menu"] ${menuRow("view-actual-dom")}')?.getAttribute("aria-disabled")`,
+            )).toBe("true");
             await ctx.app.window.screen.pressKey("Escape");
 
             await activatePage(ctx, page.id);

@@ -2,20 +2,9 @@ import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, waitForBoardDialog } from "../../helpers/boards.mjs";
 import { startCall } from "../../helpers/pending-call.mjs";
+import { openFolderRowMenu } from "../../helpers/shell-helpers.mjs";
 
 const fixtureRoot = "boards/bundled/us2432-terminal-copy";
-
-async function openFolderMenu(ctx, folderId, label) {
-    await ctx.app.window.menuBar.open(folderId);
-    const rowId = await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => {
-        const rows = Array.from(document.querySelector('[data-name="menubar-folders"]')?.querySelectorAll('[data-type="list-item"]') ?? []);
-        return rows.find((item) => item.textContent.trim().endsWith(${JSON.stringify(label)}))?.id ?? null;
-    }`), (value) => typeof value === "string" && value.length > 0);
-    const selector = `[data-name="menubar-folders"] [id=${JSON.stringify(rowId)}]`;
-    await ctx.app.window.screen.click(selector);
-    await ctx.waitFor((active) => active.app.window.menuBar.selected.id, (id) => id === folderId);
-    await ctx.call("window.screen.click", [selector, { button: "right" }], { dialog: true });
-}
 
 async function closePage(ctx, pageId) {
     if (!pageId) return;
@@ -76,7 +65,7 @@ export default [
             await ctx.app.settings.set("terminal.open-in", "persephone");
             const pagesBefore = new Set((await ctx.app.pages.all).map((entry) => entry.id));
             folderId = await ctx.app.menuFolders.add({ name: label, path: folder });
-            await openFolderMenu(ctx, folderId, label);
+            await openFolderRowMenu(ctx, folderId, label);
             await ctx.call("menus[0].click", ["open-terminal-here"], { dialog: true });
             pageId = await ctx.waitFor((active) => active.app.pages.activePage.id,
                 (id) => typeof id === "string" && !pagesBefore.has(id));

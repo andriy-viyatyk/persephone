@@ -137,7 +137,7 @@ export default [
             await waitForFixtureText(ctx, page, "US-2079 tabs fixture");
             const firstId = (await ctx.app.pages[page.id].editor.activeTab).id;
             await activatePage(ctx, page.id);
-            await ctx.app.window.screen.click('[data-name="tabs-panel-host"] [data-add-tab]');
+            await ctx.app.window.screen.click('[data-name="browser-tabs-root"] .pk-tab-add .pk-tab-name');
 
             const tabs = await ctx.waitFor(
                 async (activeContext) => await activeContext.app.pages[page.id].editor.tabs,

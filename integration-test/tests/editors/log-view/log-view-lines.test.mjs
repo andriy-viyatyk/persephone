@@ -1,5 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { test } from "../../../lib/context.mjs";
+import { menuRow } from "../../helpers/ui-parts.mjs";
 import { closeNewManagedLogPage, closePage, openLogViewPage } from "../helpers.mjs";
 
 const member = (pageId, name) => `pages[${JSON.stringify(pageId)}].${name}`;
@@ -224,7 +225,7 @@ export default [
                     .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
                 const started = performance.now();
                 let item;
-                while (!(item = document.querySelector('[data-type="menu-row"][data-name="page-tab-duplicate"]'))) {
+                while (!(item = document.querySelector('${menuRow("page-tab-duplicate")}'))) {
                     if (performance.now() - started > 2000) throw new Error("no Duplicate menu item");
                     await pause(5);
                 }

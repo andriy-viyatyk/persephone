@@ -4,6 +4,7 @@ import { promises as nodeFs } from "node:fs";
 import { test } from "../../../lib/context.mjs";
 import { closePendingDialog, closeShellPage, clickTabMenuItem, openTabMenu, openTextPage, replacePageContent, startDialogScript, waitForDialog } from "../../helpers/shell-helpers.mjs";
 import { chooseTreeMenuItem, closeExplorerFixture, explorerRowRef, openExplorerFixture, openTreeContextMenu } from "../../helpers/sidebar-helpers.mjs";
+import { DIALOG_BUTTON, DIALOG_TITLE } from "../../helpers/ui-parts.mjs";
 
 const FOLDER = "us-2444";
 
@@ -20,7 +21,6 @@ const focusState = (ctx) => dom(ctx, `() => {
         inDialog: Boolean(dialog),
         dialogName: dialog?.getAttribute('data-name') ?? '',
         tag: active?.tagName ?? '',
-        type: active?.getAttribute('data-type') ?? '',
         text: active?.textContent?.trim() ?? '',
         outline: active ? getComputedStyle(active).outlineStyle : '',
         live: Boolean(active && active.isConnected && active !== document.body),
@@ -211,7 +211,7 @@ export default [
                 "us-2444-held.js");
             await waitForDialog(ctx, "dialogs[0].title", (title) => title === "US-2444 Held", { timeout: 5000 });
             await pause(ctx, 300);
-            await dom(ctx, `() => { Array.from(document.querySelectorAll('[data-name="confirmation-dialog"] [data-type="button"]')).find((button) => button.textContent.trim() === "Cancel").focus(); return true; }`);
+            await dom(ctx, `() => { Array.from(document.querySelectorAll('[data-name="confirmation-dialog"] ${DIALOG_BUTTON}')).find((button) => button.textContent.trim() === "Cancel").focus(); return true; }`);
             await holdEnter(ctx, windowIndex);
             await pause(ctx, 500);
             ctx.expect((await focusState(ctx)).dialogs).toBe(1);
@@ -232,7 +232,7 @@ export default [
                 'const answer = await app.ui.input("US-2444 input", { value: "seed" }); page.content = answer ? answer.button + ":" + answer.value : "<cancelled>"; return page.content;',
                 "us-2444-input.js");
             await waitForFocus(ctx, (state) => state.inDialog && state.tag === "INPUT", "focus in the dialog input");
-            ctx.expect(await dom(ctx, `() => document.querySelector('[data-type="dialog"] [data-part="title"]')?.textContent.trim() ?? ""`)).toBe("Input");
+            ctx.expect(await dom(ctx, `() => document.querySelector('${DIALOG_TITLE}')?.textContent.trim() ?? ""`)).toBe("Input");
             await press(ctx, "Control+A");
             await press(ctx, "Z");
             for (let index = 0; index < 6 && (await focusState(ctx)).text !== "Cancel"; index += 1) await press(ctx, "Tab");

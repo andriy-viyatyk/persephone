@@ -165,7 +165,7 @@ export default [
             await openTorPage(ctx, "/page", "us2589-popover", owned);
             await appClick(ctx, '[data-name="url-site-permissions"]');
             const rows = await ctx.waitFor(() => appEval(ctx, `(() => {
-                const names = [...document.querySelectorAll('button[data-name^="site-permission-"]')]
+                const names = [...document.querySelectorAll('input[data-name^="site-permission-"]')]
                     .map((element) => element.dataset.name);
                 return names.includes("site-permission-camera") ? names : null;
             })()`), Boolean, { timeout: 15000 });

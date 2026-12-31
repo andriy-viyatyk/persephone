@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from '../../../lib/context.mjs';
 import { closePage } from '../helpers.mjs';
-import { cell, header, editCell, saved } from "./helpers.mjs";
+import { ADD_ROW, cell, CELL_EDITOR, header, editCell, saved } from "./helpers.mjs";
 
 // The file is written and read with node: the bytes, a BOM included, are what is compared.
 const ROOT = 'us-2572-csv-source-text';
@@ -12,7 +12,7 @@ const RADIO = '[data-name="csv-options-delimiter"] [data-type="radio"]';
 async function focusCell(ctx, selector) {
     const screen = ctx.app.window.screen;
     await screen.click(selector);
-    const editing = await screen.evaluate(`() => document.querySelector('.avg-cell-editor') ? 'open' : 'closed'`);
+    const editing = await screen.evaluate(`() => document.querySelector('${CELL_EDITOR}') ? 'open' : 'closed'`);
     if (editing === 'open') await screen.pressKey('Escape');
 }
 
@@ -92,7 +92,7 @@ export default [
         await headerOn(ctx, page);
         await waitRows(ctx, page, 3);
         const screen = ctx.app.window.screen;
-        await screen.click('[data-name="grid-editor-grid-csv"] .avg-add-row');
+        await screen.click(ADD_ROW);
         await waitRows(ctx, page, 4);
         await editCell(ctx, cell(3, 'name'), 'new');
         await saved(ctx, page, 'name,code\n"007",1\n\nbo,2\ncy,3\nnew,');
@@ -116,7 +116,7 @@ export default [
         // Real mouse input cannot finish a native drag in the app window: the drag is sent as events.
         await screen.evaluate(`(() => {
             const dataTransfer = new DataTransfer();
-            const send = (type, key) => document.querySelector('[data-page-id="${page.id}"] .avg-header-cell[data-column-key="' + key + '"]')
+            const send = (type, key) => document.querySelector('[data-page-id="${page.id}"] [data-type="header-cell"][data-column-key="' + key + '"]')
                 .dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
             send('dragstart', 'c');
             send('dragover', 'a');

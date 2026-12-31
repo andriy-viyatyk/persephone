@@ -26,7 +26,7 @@ export function repoPathFor(ctx, sourceKey) {
 /** The publish review rows of a publish, push or release dialog, as { path, checked }. */
 export async function readPublishReview(ctx, rowSelector) {
     return ctx.call("window.screen.evaluate", [`() => Array.from(document.querySelectorAll(${JSON.stringify(rowSelector)}))
-        .map((row) => ({ path: row.lastElementChild.textContent, checked: row.querySelector('[data-type="checkbox"]').dataset.checked === 'true' }))`], { dialog: true });
+        .map((row) => ({ path: row.lastElementChild.textContent, checked: row.querySelector('input[type="checkbox"]').checked }))`], { dialog: true });
 }
 
 /** Click the checkbox of the review row for exactly `file`; a text selector would also match longer paths. */
@@ -34,7 +34,7 @@ export async function togglePublishFile(ctx, rowSelector, file) {
     const before = (await readPublishReview(ctx, rowSelector)).find((row) => row.path === file);
     if (!before) throw new Error(`No publish review row for "${file}".`);
     await ctx.call("window.screen.evaluate", [`() => Array.from(document.querySelectorAll(${JSON.stringify(rowSelector)}))
-        .find((row) => row.lastElementChild.textContent === ${JSON.stringify(file)}).querySelector('[data-type="checkbox"]').click()`], { dialog: true });
+        .find((row) => row.lastElementChild.textContent === ${JSON.stringify(file)}).querySelector('input[type="checkbox"]').click()`], { dialog: true });
     await ctx.waitFor(
         async () => (await readPublishReview(ctx, rowSelector)).find((row) => row.path === file)?.checked,
         (checked) => checked === !before.checked,

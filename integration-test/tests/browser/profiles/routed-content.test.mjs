@@ -7,6 +7,7 @@ import {
 import { openBrowserPage } from "../helpers.mjs";
 import { clickSwitch } from "../../editors/switching/helpers.mjs";
 import { fixtureBoard, trustFixtureBoard, untrustBoard, waitForBoardDialog } from "../../helpers/boards.mjs";
+import { choosePageMenu, closeToasts } from "../../helpers/ui-parts.mjs";
 import { inApp, settle, VISIBLE, withProfile, withServers } from "./helpers.mjs";
 
 const PROXIED = "http://route-test.invalid";
@@ -15,16 +16,6 @@ const NOT_SHOWN = "Not shown: this content came from a Tor or proxied page";
 const pageIds = async (ctx) => (await ctx.app.pages.all).map((page) => page.id);
 const slot = (pageId) => `[data-name="page-slot"][data-page-id="${pageId}"]`;
 const image = (url) => `<!doctype html><title>US-2586</title><img src="${url}" alt="x">\n`;
-
-/** Click a row of a browser page's menu, reopening the menu until the tab knows its address. */
-async function choosePageMenu(ctx, pageId, row) {
-    await ctx.app.pages.showPage(pageId);
-    await ctx.waitFor(() => inApp(ctx, `(() => {
-        const row = document.querySelector('[data-name="page-menu"] [data-name="${row}"]');
-        const enabled = Boolean(row) && !row.hasAttribute("data-disabled");
-        (enabled ? row : document.querySelector('${slot(pageId)} [data-name="toolbar-more"]'))?.click();
-        return enabled; })()`), Boolean);
-}
 
 async function newPageId(ctx, known) {
     const pages = await ctx.waitFor((active) => active.app.pages.all,
@@ -100,8 +91,7 @@ const editorOf = async (ctx, pageId) => (await summaryOf(ctx, pageId)).editor;
 async function answerSwitch(ctx, pageId, editor, answer) {
     await ctx.app.pages.showPage(pageId);
     // A toast that an earlier test left covers the toolbar.
-    await inApp(ctx, `document.querySelectorAll('[data-type="notification"] [data-part="close"] [data-type="icon-button"]')
-        .forEach((button) => button.click())`);
+    await closeToasts(ctx);
     // The question can open before the click has answered.
     await clickSwitch(ctx, pageId, editor, { dialog: true });
     await waitForBoardDialog(ctx, QUESTION);
