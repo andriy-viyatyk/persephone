@@ -18,6 +18,7 @@ const newColumnTypes = () => ({
     numberCount: 0,
     booleanCount: 0,
     dateCount: 0,
+    blankCount: 0,
 })
 
 /** A day, also with a time: `2026-03-11`, `2026-03-11T08:30:00Z`. */
@@ -52,7 +53,10 @@ function countType(types: ReturnType<typeof newColumnTypes>, row: any, key: stri
         types.booleanCount++;
     } else {
         types.stringCount++;
-        if (typeof value === "string" && DATE_TEXT.test(value)) types.dateCount++;
+        if (typeof value === "string") {
+            if (DATE_TEXT.test(value)) types.dateCount++;
+            else if (!value.trim()) types.blankCount++;
+        }
     }
 }
 
@@ -116,8 +120,9 @@ function detectColumns(data: any[], columnOrder?: readonly string[]): Column[] {
         column.width = detectColumnWidth(fromSample ? sampledRows : carriers, column.key as string, column.name);
         const types = fromSample ? sample : rest;
         column.dataType = dataTypeOf(types);
-        // Its filter opens with a calendar instead of a list of all days.
-        if (types.dateCount && types.dateCount === types.stringCount && !types.numberCount && !types.booleanCount) column.filterType = "date";
+        // Its filter opens with a calendar instead of a list of all days. An empty cell of a CSV is "" and says nothing about the others.
+        const texts = types.stringCount - types.blankCount;
+        if (types.dateCount && types.dateCount === texts && !types.numberCount && !types.booleanCount) column.filterType = "date";
         return column;
     });
 }

@@ -10,6 +10,7 @@ dateTexts.nextMonth = controlText("nextMonth");
 dateTexts.month = controlText("month");
 dateTexts.year = controlText("year");
 dateTexts.noDate = controlText("noDate");
+dateTexts.yearFarAway = controlText("yearFarAway");
 dateTexts.chooseRange = controlText("chooseRange");
 dateTexts.whichEnds = controlText("whichEnds");
 dateTexts.fromDate = controlText("fromDate");

@@ -40,7 +40,7 @@ function selectGridProjection(state: GridEditorState): GridProjection {
     };
 }
 
-/** All of them at every change: the grid compares with what it has. */
+/** All of them at every change: the grid compares with what it has, but for the rows (see `updateGrid`). */
 function gridOptions(model: GridEditor): AVGridOptions<any> {
     const { columns, search, filters } = model.state.get();
     const { canWrite } = model;
@@ -216,7 +216,9 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
     }
 
     private updateGrid(): void {
-        this.grid.setOptions(gridOptions(this.model));
+        const { rows, ...options } = gridOptions(this.model);
+        // The same rows, given again, would be searched, filtered and sorted again, at every step while a column is resized.
+        this.grid.setOptions(rows === this.grid.getRows() ? options : { ...options, rows });
     }
 
     private hide(): void {

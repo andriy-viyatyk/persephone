@@ -95,6 +95,7 @@ setControlText({
     month: t("uikit.month"),
     year: t("uikit.year"),
     noDate: t("uikit.noDate"),
+    yearFarAway: t("uikit.yearFarAway", { from: "{from}", to: "{to}" }),
     chooseRange: t("uikit.chooseRange"),
     whichEnds: t("uikit.whichEnds"),
     fromDate: t("uikit.fromDate", { date: "{date}" }),

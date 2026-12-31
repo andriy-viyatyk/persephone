@@ -7,7 +7,7 @@
     }
 
     [data-type="file-grid"][data-compact="true"] {
-        --p-font-base: 12px;
+        --pk-font-size: var(--pk-font-size-small);
     }
 
     [data-type="file-grid"] .pk-grid-data-cell:is([data-column-key="icon"], [data-column-key="status"]) {

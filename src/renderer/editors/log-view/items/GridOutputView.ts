@@ -6,6 +6,7 @@ import { createTextElement } from "../../../controls/text-style";
 import { IconButtonView } from "../../../controls/IconButtonView";
 import { VanillaView } from "../../../view/vanilla-view";
 import { app } from "../../../api/app";
+import { showGridContextMenu } from "../../../api/dialogs/grid-context-menu";
 import { guard } from "../../../core/utils/guard";
 import { getGridDataWithColumns, getRowKey, registerRows, unlistedColumnCount } from "../../grid/utils/grid-utils";
 import type { GridColumn } from "../../grid/utils/grid-utils";
@@ -126,6 +127,7 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
             growToHeight: `${DIALOG_CONTENT_MAX_HEIGHT}px`,
             growToWidth: "100%",
             disableFiltering: true,
+            onGridContextMenu: showGridContextMenu,
         };
     }
 

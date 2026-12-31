@@ -17,6 +17,7 @@ export const defaultControlText = {
     month: "Month",
     year: "Year",
     noDate: "This isn't a complete date",
+    yearFarAway: "Only the years from {from} to {to}",
     chooseRange: "Choose the first and the last day",
     whichEnds: "First day, last day or both",
     fromDate: "From {date}",

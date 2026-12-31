@@ -218,6 +218,8 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
                     name: row.newName || (row.oldName === "" ? "" : row.newKey),
                     dataType: row.newDataType,
                 } as Column;
+                // Found in the values of the old type, such as the calendar for days.
+                if (existing && row.newDataType !== row.oldDataType) delete next.filterType;
                 // `sortValue` closes over the key, so a renamed column is built again.
                 return existing?.sortValue ? exactColumn(next) : next;
             });
@@ -226,7 +228,8 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
 
     /**
      * Drop the filters of renamed and deleted columns, and the sort by one: otherwise they would apply to whichever column
-     * has that key now. Before `setColumns`, and matched on `oldKey`, the name that the column still has.
+     * has that key now. A filter goes with the type too: it holds values of the old one, and could hide every row. Before
+     * `setColumns`, and matched on `oldKey`, the name that the column still has.
      */
     private dropStaleViewState = (grid: AVGrid<any>): void => {
         const moved = new Set(
@@ -236,7 +239,8 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
             ].map((r) => r.oldKey as string),
         );
         const filters = grid.getFilters();
-        const kept = filters.filter((f) => !moved.has(String(f.columnKey)));
+        const retyped = new Set(this.liveRows().filter((r) => r.oldDataType !== r.newDataType).map((r) => r.oldKey));
+        const kept = filters.filter((f) => !moved.has(String(f.columnKey)) && !retyped.has(String(f.columnKey)));
         if (kept.length !== filters.length) grid.setFilters(kept);
         const sort = grid.getSort();
         if (sort && !Array.isArray(sort) && moved.has((sort as { key: string }).key)) {
@@ -461,8 +465,6 @@ class ColumnsOptionsContentView extends VanillaView<undefined> {
             this.model.state,
             (state) => state,
             (state) => {
-                // The popover would cover the question; hidden, it keeps its grid and edits.
-                this.root.style.visibility = state.asking ? "hidden" : "";
                 this.syncFooter(state.changed ? state.error : null);
             },
         );
@@ -499,6 +501,8 @@ class ColumnsOptionsView extends VanillaView<DialogViewProps> {
                 this.model.closeIfUnchanged(); // closes the popover too
                 return false;
             },
+            // Its page was hidden: otherwise the next press on the button would only close what is gone already.
+            onDismiss: () => this.model.close(undefined),
             view: (host) => new ColumnsOptionsContentView(host, this.model),
         })).open(this.model.el);
     }

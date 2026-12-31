@@ -18,6 +18,7 @@ export const uikitCatalog = {
     month: { message: "Month", note: "Name of the month field above a calendar." },
     year: { message: "Year", note: "Name of the year field above a calendar." },
     noDate: { message: "This isn't a complete date", note: "Why a typed date is not taken." },
+    yearFarAway: { message: "Only the years from {from} to {to}", note: "Why a typed date is not taken: its year is probably a typing error." },
     rangeFrom: { message: "From", note: "Switch above two fields: only a beginning. Days or numbers." },
     rangeTo: { message: "To", note: "Switch above two fields: only an end. Days or numbers." },
     range: { message: "Range", note: "Switch above two fields: a beginning and an end. Days or numbers." },

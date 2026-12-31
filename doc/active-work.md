@@ -24,7 +24,7 @@ Overview of all active and planned epics and tasks.
   - [ ] [US-2690: Kit: "given" is not "changed"](tasks/US-2690-kit-given-is-not-changed/README.md)
   - [ ] [US-2691: Kit: lists and trees](tasks/US-2691-kit-lists-and-trees/README.md)
   - [ ] [US-2692: Layers: popovers, dialogs, progress](tasks/US-2692-layers/README.md)
-  - [ ] [US-2693: Grid, filters and dates](epics/EPIC-294.md#us-2693-grid-filters-and-dates)
+  - [ ] [US-2693: Grid, filters and dates](tasks/US-2693-grid-filters-dates/README.md)
   - [ ] [US-2694: Content pages](epics/EPIC-294.md#us-2694-content-pages)
   - [ ] [US-2695: Trees, settings and texts of Persephone](epics/EPIC-294.md#us-2695-trees-settings-and-texts-of-persephone)
   - [ ] [US-2696: The kit's API, before boards get it](epics/EPIC-294.md#us-2696-the-kits-api-before-boards-get-it)

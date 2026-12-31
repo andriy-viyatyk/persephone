@@ -28,7 +28,7 @@ In this order. The first one is small and stands alone. The second one changes t
 | [US-2690](#us-2690-kit-given-is-not-changed) | Kit: "given" is not "changed" | Kit | M | [Implemented](../tasks/US-2690-kit-given-is-not-changed/README.md) |
 | [US-2691](#us-2691-kit-lists-and-trees) | Kit: lists and trees | Kit | M | [Implemented](../tasks/US-2691-kit-lists-and-trees/README.md) |
 | [US-2692](#us-2692-layers-popovers-dialogs-progress) | Layers: popovers, dialogs, progress | Both | M | [Implemented](../tasks/US-2692-layers/README.md) |
-| [US-2693](#us-2693-grid-filters-and-dates) | Grid, filters and dates | Both | M | Planned |
+| [US-2693](#us-2693-grid-filters-and-dates) | Grid, filters and dates | Both | M | [Implemented](../tasks/US-2693-grid-filters-dates/README.md) |
 | [US-2694](#us-2694-content-pages) | Content pages: Markdown, pictures, diagrams, log, Mneme | Both | M | Planned |
 | [US-2695](#us-2695-trees-settings-and-texts-of-persephone) | Trees, settings and texts of Persephone | Persephone | M | [Part 1](../tasks/US-2695-trees-settings-texts/README.md) implemented |
 | [US-2696](#us-2696-the-kits-api-before-boards-get-it) | The kit's API, before boards get it | Both | M to L | Planned |
