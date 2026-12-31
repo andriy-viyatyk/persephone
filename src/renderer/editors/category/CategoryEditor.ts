@@ -261,10 +261,7 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
 
     private readonly createItemsView: CategoryItemsViewFactory = (host, initialProps) => {
         if (initialProps.viewMode === "list") {
-            const view = createLinksItemsView("list", {
-                ...this.categoryItemsViewProps(initialProps),
-                searchText: initialProps.searchText,
-            });
+            const view = createLinksItemsView("list", this.listProps(initialProps));
             return this.listHandle(host, view);
         }
         const view = createLinksItemsView(initialProps.viewMode, this.tilesProps(initialProps));
@@ -275,6 +272,7 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
         return {
             ...this.categoryItemsViewProps(itemProps),
             searchText: itemProps.searchText,
+            onMarkedChange: itemProps.onMarkedChange,
         };
     }
 
@@ -318,6 +316,7 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
         host.append(concrete.root);
         return {
             root: concrete.root,
+            get markedItem() { return concrete.markedLink; },
             mount: () => concrete.mount(),
             update: (nextProps) => concrete.update(this.listProps(nextProps)),
             dispose: () => concrete.dispose(),

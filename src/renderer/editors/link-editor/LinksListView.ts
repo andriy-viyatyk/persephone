@@ -1,6 +1,7 @@
 import { List, searchWords, type ListItem, type RowAlign } from "@persephone-ui/core";
 import type { ILink } from "../../api/types/io.tree";
 import { createTreeProviderItemIconElement } from "../../components/icons/icon-elements";
+import { markedRow } from "../../components/tree-provider/key-targets";
 import { TraitTypeId, setTraitDragData } from "../../core/traits";
 import { pointsToFolder } from "../../core/traits/linkTraits";
 import { nameElement } from "../../view/name-element";
@@ -30,6 +31,7 @@ interface LinkRow extends ListItem {
 class LinkRows extends List<LinkRow> {
     private readonly owner: () => LinksListProps;
     private readonly icons = new WeakMap<ILink, Element>();
+    private selected = new Set<LinkRow["value"]>();
 
     public constructor(owner: () => LinksListProps) {
         super({
@@ -42,6 +44,11 @@ class LinkRows extends List<LinkRow> {
 
     public showLinks(links: ILink[], rowOf: (link: ILink) => LinkRow): void {
         this.update({ items: links.map(rowOf) });
+        this.followSelection();
+    }
+
+    public get marked(): LinkRow | undefined {
+        return markedRow(this.root, this.shown, this.active);
     }
 
     /** Draws the rows again, those of `links` with a new icon. */
@@ -79,12 +86,45 @@ class LinkRows extends List<LinkRow> {
         else onEdit?.(link);
     }
 
-    protected override showItem(element: HTMLElement, { link, isParent }: LinkRow): void {
-        const { getId = defaultGetId, selectedIds, selectedId, dropTargetId } = this.owner();
+    protected override handleKey(event: KeyboardEvent): boolean {
+        const before = this.active;
+        const isKnown = super.handleKey(event);
+        const { active } = this;
+        if (active === before || active < 0) return isKnown;
+        // A capital letter needs Shift too, but it only goes to a row.
+        const extendsSelection = event.shiftKey && event.key.length > 1;
+        // The row that goes up can't be selected, so a selection ends below it.
+        const reached = extendsSelection && this.shown[active].isParent ? this.usableFrom(active + 1, 1) : active;
+        if (reached < 0) return isKnown;
+        this.owner().onMarkedChange?.(this.shown[reached].link, this.shown[before]?.link, extendsSelection);
+        this.activate(reached); // and not where the selection that has just been made begins
+        return isKnown;
+    }
+
+    protected override startIndex(): number {
+        return this.shown.findLastIndex((row) => this.isSelected(row));
+    }
+
+    private isSelected({ link, isParent }: LinkRow): boolean {
+        const { getId = defaultGetId, selectedIds, selectedId } = this.owner();
         const id = getId(link);
-        const isSelected = !isParent && (selectedIds ? selectedIds.has(id) : id === selectedId);
+        return !isParent && (selectedIds ? selectedIds.has(id) : id === selectedId);
+    }
+
+    /** When the page has selected another row, the arrow keys go on from there. */
+    private followSelection(): void {
+        const before = this.selected;
+        this.selected = new Set(this.shown.filter((row) => this.isSelected(row)).map(({ value }) => value));
+        if (this.active < 0 || this.selected.has(this.shown[this.active].value)) return;
+        if ([...this.selected].some((value) => !before.has(value))) this.activate(this.startIndex());
+    }
+
+    protected override showItem(element: HTMLElement, row: LinkRow): void {
+        const { getId = defaultGetId, dropTargetId } = this.owner();
+        const { link } = row;
+        const id = getId(link);
         element.dataset.name = "link-row";
-        element.setAttribute("aria-selected", String(isSelected));
+        element.setAttribute("aria-selected", String(this.isSelected(row)));
         element.toggleAttribute("data-folder", pointsToFolder(link));
         if (dropTargetId && id === dropTargetId) element.dataset.drop = "inside";
     }
@@ -118,6 +158,11 @@ export class LinksListView extends VanillaView<LinksListProps> {
         });
         this.own(() => this.faviconTracker.dispose());
         this.own(() => this.props.onGridModel?.(null));
+    }
+
+    /** The link where the keyboard is, while that is shown. */
+    public get markedLink(): ILink | undefined {
+        return this.rows.marked?.link;
     }
 
     protected onMount(): void {

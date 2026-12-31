@@ -3,6 +3,7 @@ import type { ITreeProviderItem } from "../../api/types/io.tree";
 import { MultiTree } from "../../controls/kit-advanced";
 import { createTreeProviderItemIconElement } from "../icons/icon-elements";
 import { hrefKey } from "./href-utils";
+import { markedRow } from "./key-targets";
 import type { TreeProviderNode } from "./tree-provider-node";
 
 export interface ProviderRow extends TreeItem {
@@ -88,6 +89,10 @@ export class ProviderTree extends MultiTree<ProviderRow> {
 
     public get shownNodes(): TreeProviderNode[] {
         return this.shown.filter(isRow).map(({ node }) => node!);
+    }
+
+    public get markedNode(): TreeProviderNode | undefined {
+        return markedRow(this.root, this.shown, this.active)?.node;
     }
 
     /** Asks for the icons and the parts at the right end again. */

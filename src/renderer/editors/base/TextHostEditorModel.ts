@@ -184,14 +184,14 @@ export abstract class TextHostEditorModel<
         this.contentHostSlot.subscribeContent(handler);
     }
 
-    /** Restore and mirror this editor's per-host settings slot. */
+    /** Restore and mirror this editor's per-host settings slot. Returns what mirrors it now. */
     protected mirrorHostSettings<S>(
         apply: (saved: S) => void,
         snapshot: (state: T) => S,
         selector?: (state: T) => unknown,
         shouldMirror?: () => boolean,
-    ): void {
-        this.contentHostSlot.mirrorSettings(apply, snapshot, selector, shouldMirror);
+    ): () => void {
+        return this.contentHostSlot.mirrorSettings(apply, snapshot, selector, shouldMirror);
     }
 
     async confirmRelease(closing?: boolean): Promise<boolean> {

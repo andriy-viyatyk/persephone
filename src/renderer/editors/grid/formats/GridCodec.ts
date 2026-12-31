@@ -12,6 +12,11 @@ export interface GridDocument {
     /** A blank row of this document's shape, under the key the editor gives it. */
     newRow(rowKey: string): any;
     serialize(rows: readonly unknown[], columns: readonly Column[]): string;
+    /**
+     * The keys that these columns have when what `serialize` writes is read again. Only in a format that makes keys
+     * from places: in the others a column keeps its key.
+     */
+    keysWhenReread?(columns: readonly Column[]): string[];
 }
 
 export interface CsvCodecOptions {

@@ -11,6 +11,7 @@ import {
 } from "../../core/traits";
 import { ProviderItemController } from "./provider-item-controller";
 import { handleTreeClipboardKeyDown } from "./tree-keyboard-actions";
+import { keyTargets } from "./key-targets";
 import { DragEnterCounter } from "./drag-enter-counter";
 import type { IMountableView } from "../../view/vanilla-view";
 import { sameHref, sameHrefs } from "./href-utils";
@@ -44,6 +45,8 @@ export interface CategoryItemsViewProps {
     selectedIds?: ReadonlySet<string>;
     searchText: string;
     onSelect: (item: ITreeProviderItem, event?: MouseEvent) => void;
+    /** The keyboard has gone from one row to another. `extends`: with Shift, so all between belong to the selection. */
+    onMarkedChange: (item: ITreeProviderItem, before: ITreeProviderItem | undefined, extendsSelection: boolean) => void;
     onDoubleClick: (item: ITreeProviderItem) => void;
     onEdit?: (item: ITreeProviderItem) => void;
     onDelete?: (item: ITreeProviderItem, skipConfirm: boolean) => void;
@@ -59,6 +62,8 @@ export interface CategoryItemsViewProps {
 }
 
 export interface CategoryItemsViewHandle extends IMountableView {
+    /** The row where the keyboard is, while that is shown. Tiles have none. */
+    readonly markedItem?: ITreeProviderItem;
     update(props: CategoryItemsViewProps): void;
 }
 
@@ -313,7 +318,7 @@ export class CategoryViewModel extends TComponentModel<
 
     /**
      * The items a plural action operates on: the selection intersected with what is currently
-     * visible, in visible order. Rows hidden by the search filter never participate — the
+     * visible, in visible order; for a key see `keyTargets`. Rows hidden by the search filter never participate — the
      * content view's form of "only visible items can be acted on". Not pruned; each action
      * prunes at its own entry point.
      */
@@ -378,10 +383,8 @@ export class CategoryViewModel extends TComponentModel<
         if (index < 0) return;
 
         if (e?.shiftKey) {
-            const from = this.anchorIndex() ?? index;
-            const [lo, hi] = from <= index ? [from, index] : [index, from];
-            this.setSelection(filteredItems.slice(lo, hi + 1).map((i) => i.href));
-            return; // anchor unchanged — successive Shift+clicks pivot on the same row
+            this.selectUpTo(index);
+            return;
         }
         if (e?.ctrlKey) {
             const isSelected = selectedHrefs.some((h) => sameHref(h, item.href));
@@ -402,17 +405,38 @@ export class CategoryViewModel extends TComponentModel<
         this.props.onItemClick?.(item);
     };
 
+    /** From the anchor to this row. The anchor stays, so successive Shift+clicks pivot on the same row. */
+    private selectUpTo(index: number): void {
+        const from = this.anchorIndex() ?? index;
+        const [lo, hi] = from <= index ? [from, index] : [index, from];
+        this.setSelection(this.state.get().filteredItems.slice(lo, hi + 1).map((i) => i.href));
+    }
+
+    /** As in the Explorer: the arrow keys only move, and with Shift they select from where the user was. */
+    onMarkedChange = (item: ITreeProviderItem, before: ITreeProviderItem | undefined, extendsSelection: boolean) => {
+        if (!this.props.multiSelect) return;
+        const { parentRow, filteredItems } = this.state.get();
+        if (!extendsSelection) {
+            this.anchorHref = item === parentRow ? null : item.href;
+            return;
+        }
+        if (this.anchorIndex() === null) this.anchorHref = (before && before !== parentRow ? before : item).href;
+        this.selectUpTo(filteredItems.indexOf(item));
+    };
+
     /** Keys handled while the item grid has focus. No-op unless multiSelect is on, so
      *  single-select folder pages keep native behavior. */
-    onKeyDown = (e: KeyboardEvent) => {
+    onKeyDown = (e: KeyboardEvent, marked?: ITreeProviderItem) => {
         // The search input (or any editable element) keeps native key behavior.
         if (ProviderItemController.isEditableTarget(e)) return;
 
         const { provider } = this.props;
+        const { parentRow } = this.state.get();
+        const targets = keyTargets(this.selectionItems(), marked).filter((item) => item !== parentRow);
         if (handleTreeClipboardKeyDown({
             event: e,
             provider,
-            selected: this.selectionItems(),
+            selected: targets,
             copyItems: this.itemController.copyItemsToClipboard,
             paste: this.itemController.paste,
             pasteDirectory: this.props.category,
@@ -428,10 +452,9 @@ export class CategoryViewModel extends TComponentModel<
         if (e.ctrlKey || e.altKey || e.shiftKey) return;
 
         if (e.key === "Delete" && treeActionPolicy(provider).canDelete) {
-            const items = this.selectionItems();
-            if (!items.length) return;
+            if (!targets.length) return;
             e.preventDefault();
-            void this.itemController.deleteItems(items);
+            void this.itemController.deleteItems(targets);
             return;
         }
         if (e.key === "Escape") {

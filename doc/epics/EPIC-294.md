@@ -2,7 +2,7 @@
 
 ## Status
 
-**Status:** Planned
+**Status:** Active
 **Created:** 2026-12-31
 **Completed:**
 
@@ -24,7 +24,7 @@ In this order. The first one is small and stands alone. The second one changes t
 
 | Task | Title | Where | Size | Status |
 |------|-------|-------|------|--------|
-| [US-2689](#us-2689-nothing-is-written-by-mistake) | Nothing is written by mistake | Persephone | S | Planned |
+| [US-2689](#us-2689-nothing-is-written-by-mistake) | Nothing is written by mistake | Persephone | S | [Implemented](../tasks/US-2689-nothing-written-by-mistake/README.md) |
 | [US-2690](#us-2690-kit-given-is-not-changed) | Kit: "given" is not "changed" | Kit | M | Planned |
 | [US-2691](#us-2691-kit-lists-and-trees) | Kit: lists and trees | Kit | M | Planned |
 | [US-2692](#us-2692-layers-popovers-dialogs-progress) | Layers: popovers, dialogs, progress | Both | M | Planned |

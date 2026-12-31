@@ -16,6 +16,7 @@ import { localTreeAncestorPaths, treeItemListPath, treePathHref } from "./tree-p
 import { ProviderTreeLoading } from "./provider-tree-loading";
 import { ProviderTreeFolderWatches } from "./provider-tree-folder-watches";
 import { handleTreeClipboardKeyDown } from "./tree-keyboard-actions";
+import { keyTargets } from "./key-targets";
 
 // =============================================================================
 // Types
@@ -102,6 +103,8 @@ export interface TreeProviderRows {
     reveal(href: string): void;
     /** The items that have a row now: while searching, only those that are found. */
     shownItems(): ReadonlySet<ITreeProviderItem>;
+    /** The row where the keyboard is, while that is shown. */
+    markedNode(): TreeProviderNode | undefined;
 }
 
 interface PublishOptions {
@@ -236,7 +239,7 @@ export class TreeProviderViewModel extends TComponentModel<
 
     // ── Selection ────────────────────────────────────────────────────────
 
-    /** The selected rows that are rendered now — what every action takes. A selected row that a
+    /** The selected rows that are rendered now — what a menu or a drag takes; for a key see `keyTargets`. A selected row that a
      *  filter or a closed folder hides stays selected, but is left alone. */
     get selectedNodes(): TreeProviderNode[] {
         const { tree, selectedValues } = this.state.get();
@@ -247,12 +250,6 @@ export class TreeProviderViewModel extends TComponentModel<
             .map((href) => this.selectedNode(tree, href))
             .filter((n): n is TreeProviderNode => !!n && shown.has(n.data));
     }
-
-    /** The primary row — what paste targeting operates on when several rows are selected.
-     *  The Tree emits selections in flat visible order, so with a multi-selection
-     *  this is the bottom-most selected row rather than literally the last-clicked one.
-     *  Exact for a single selection, which is the case that matters for Ctrl+V. */
-    private primaryNode = (): TreeProviderNode | null => this.selectedNodes.at(-1) ?? null;
 
     /** The node a selected href stands for. A repeated href resolves only to the picked row, never to a guess. */
     private selectedNode(tree: TreeProviderNode, href: string): TreeProviderNode | null {
@@ -528,7 +525,7 @@ export class TreeProviderViewModel extends TComponentModel<
 
     /**
      * Ctrl+C / Ctrl+X / Ctrl+V (OS file clipboard, file provider only), Delete
-     * (confirm dialog), and F2 (rename dialog) on the selected row. Returns true
+     * (confirm dialog), and F2 (rename dialog) on the rows of `keyTargets`. Returns true
      * when the key was consumed. Wired from TreeProviderView's wrapper onKeyDown,
      * which sees keys bubbled from the Tree.
      */
@@ -538,8 +535,9 @@ export class TreeProviderViewModel extends TComponentModel<
 
         const { provider } = this.props;
         const policy = treeActionPolicy(provider);
-        const nodes = this.selectedNodes;
-        const node = this.primaryNode();
+        const nodes = keyTargets(this.selectedNodes, this.rows?.markedNode());
+        // Where Ctrl+V pastes. The tree gives a selection in the order of its rows, so with several it is the lowest one.
+        const node = nodes.at(-1);
         const hasRoot = nodes.some((n) => sameHref(n.data.href, provider.rootPath));
         const consume = () => {
             e.preventDefault();

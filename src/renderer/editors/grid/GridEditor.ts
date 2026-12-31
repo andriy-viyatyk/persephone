@@ -134,6 +134,8 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     /** The columns as the text gives them, without the remembered order, widths and hidden ones. */
     private detectedColumns: Column[] = [];
     private restoringLayout = false;
+    /** Puts the settings into the host's slot now, for a change that isn't one of the state. */
+    private mirrorSettings: () => void = () => undefined;
 
     /** Keys `newColumn` has minted but that no `onColumnsChange` has reported back yet. */
     private readonly _pendingColumnKeys = new Set<string>();
@@ -175,7 +177,12 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         this.gridAvailable.set(!!grid);
         if (!grid) return;
         this.restoreLayout(grid);
+        this.restorePosition(grid);
+        this.setRowCount(grid.getRows().length);
+    };
 
+    /** The sort and the cell of the state, which the grid takes only when it is told. */
+    private restorePosition(grid: AVGrid): void {
         // Same guard the filters get in `GridBodyView`: `setSort` rejects a column that is not
         // there, and a remembered sort outlives its column whenever the columns are renamed.
         const { sortColumn, focus, columns } = this.state.get();
@@ -183,8 +190,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
             grid.setSort(sortColumn);
         }
         if (focus) grid.setFocus(focus);
-        this.setRowCount(grid.getRows().length);
-    };
+    }
 
     /** What the grid is created with. The layout comes afterwards, so "Reset" in the list of columns returns to these. */
     columnsForNewGrid(): Column[] {
@@ -303,7 +309,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         // each fire writes one small object into `host.state.editorSettings`;
         // downstream `descriptorChanged` debounces at 500ms per P3, so
         // disk-write rate is unchanged.
-        this.mirrorHostSettings<GridViewSettings>(
+        this.mirrorSettings = this.mirrorHostSettings<GridViewSettings>(
             (saved) => {
                 // Columns do not go into state here. They are settings, not columns: the live
                 // set is built at parse time by `GridColumnSettings.apply`.
@@ -325,14 +331,12 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
             },
             (s) => ({
                 columns: this.columnSettings.snapshot(),
-                filters: s.filters,
+                ...this.columnSettings.snapshotOf(s),
                 search: s.search,
-                sortColumn: s.sortColumn,
                 // The default of a document without a text yet is no decision.
                 csvDelimiter: this.delimiterSettled || s.csvDelimiterChosen ? s.csvDelimiter : undefined,
                 csvDelimiterChosen: s.csvDelimiterChosen,
                 csvWithColumns: s.csvWithColumns,
-                focus: s.focus,
             }),
         );
     }
@@ -370,6 +374,8 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         if (this.settleDelimiter(content)) return;
         const parsed = this.codec.parse(content, this.codecOptions());
         this.gridDocument = parsed;
+        const keyed = parsed.error ? undefined : this.columnSettings.reread(this.state.get());
+        if (keyed) this.state.update((s) => { Object.assign(s, keyed); });
         if (!content) {
             this.initEmptyPage();
             return;
@@ -386,6 +392,8 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         this.detectedColumns = parsed.columns;
         const namesFromFile = this.format === "csv" && this.state.get().csvWithColumns;
         this.setRows(parsed.rows, this.columnSettings.apply(parsed.columns, { namesFromFile }));
+        const grid = this.gridPort.get();
+        if (keyed && grid) this.restorePosition(grid);
     }
 
     /**
@@ -790,6 +798,9 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         if (!this.canWrite) return;
         const content = this.getContentToSave();
         this.writeToHost(content, true);
+        const { columns } = this.state.get();
+        const keys = this.gridDocument?.keysWhenReread?.(columns);
+        if (keys && this.columnSettings.written(columns, keys)) this.mirrorSettings();
     };
 
     // ── Static helpers ──────────────────────────────────────────────────

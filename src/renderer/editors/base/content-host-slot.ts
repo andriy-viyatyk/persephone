@@ -281,14 +281,15 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
         return unsubscribe;
     }
 
+    /** Returns what mirrors them now, for a snapshot that doesn't come from the state alone. */
     mirrorSettings<S>(
         apply: (saved: S) => void,
         snapshot: (state: T) => S,
         selector?: (state: T) => unknown,
         shouldMirror?: () => boolean,
-    ): void {
+    ): () => void {
         const host = this._host;
-        if (!host) return;
+        if (!host) return () => undefined;
         const saved = host.getEditorState<S>(this.owner.editorId);
         if (saved !== undefined) apply(saved);
         const mirror = () => {
@@ -298,6 +299,7 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
         this.registerSubscription(selector
             ? this.owner.state.subscribe(mirror, selector)
             : this.owner.state.subscribe(mirror));
+        return mirror;
     }
 
     setPage(page: IPageHost | null): void {

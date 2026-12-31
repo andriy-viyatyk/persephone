@@ -33,7 +33,10 @@ export interface DialogFrameProps {
     flush?: boolean;
     /** Escape and the x. The dialog stays until its model closes it. */
     onCancel: () => void;
-    /** Enter in an input with one line. */
+    /**
+     * Enter in an input with one line. Without it Enter does nothing there, so a dialog that sends something out has none:
+     * the kit's dialog would press the main button.
+     */
     onSubmit?: () => void;
     /** Gets the keys from the body before the dialog does; `preventDefault()` keeps them from it. */
     onKeyDown?: (event: KeyboardEvent) => void;
@@ -115,13 +118,11 @@ export class DialogFrameView extends VanillaView<DialogFrameProps> {
     protected onMount(): void {
         const { onKeyDown, onSubmit, views } = this.props;
         if (onKeyDown) this.listen(this.body, "keydown", onKeyDown);
-        if (onSubmit) {
-            this.listen(this.body, "keydown", (event) => {
-                if (!isSubmitKey(event)) return;
-                event.preventDefault();
-                onSubmit();
-            });
-        }
+        this.listen(this.body, "keydown", (event) => {
+            if (!isSubmitKey(event)) return;
+            event.preventDefault();
+            onSubmit?.();
+        });
         views?.forEach((view) => view.mount());
         this.dialog.open();
         this.takeFocus();

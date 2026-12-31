@@ -140,6 +140,11 @@ export const csvCodec: GridCodec<CsvCodecOptions> = {
             return source ? source.write(liveRows, liveColumns) : writeAll(liveRows, liveColumns);
         };
 
-        return { rows, columns, serialize, newRow: () => ({}) };
+        // With a header too: an empty or repeated name gets its key from its place.
+        const keysWhenReread = (liveColumns: readonly Column[]): string[] => csvWithColumns
+            ? headerColumns(liveColumns.map((column) => column.name ?? String(column.key)), liveColumns.length).keys
+            : columnLetters(liveColumns.length);
+
+        return { rows, columns, serialize, keysWhenReread, newRow: () => ({}) };
     },
 };

@@ -199,7 +199,7 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
         });
         this.listen(this.root, "keydown", (event) => {
             if (this.arm !== "content") return;
-            this.model.onKeyDown(event);
+            this.model.onKeyDown(event, this.activeItems?.markedItem);
         });
         this.listen(this.root, "dragenter", (event) => {
             if (this.arm === "content") this.model.onDragEnter(null, event);
@@ -360,6 +360,7 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
             selectedIds,
             searchText: state.searchText,
             onSelect: this.onItemClick,
+            onMarkedChange: this.model.onMarkedChange,
             onDoubleClick: this.onItemDoubleClick,
             onEdit: provider.writable && provider.rename ? this.onEdit : undefined,
             onDelete: provider.writable && provider.deleteItem ? this.onDelete : undefined,

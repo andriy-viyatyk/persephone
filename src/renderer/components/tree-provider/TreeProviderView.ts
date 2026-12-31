@@ -122,6 +122,7 @@ export class TreeProviderView extends VanillaView<TreeProviderViewProps> {
         this.model.setRows({
             reveal: (href) => tree.reveal(href),
             shownItems: () => new Set(tree.shownNodes.map(({ data }) => data)),
+            markedNode: () => tree.markedNode,
         });
         return tree;
     }
