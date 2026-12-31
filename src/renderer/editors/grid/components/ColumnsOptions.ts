@@ -2,9 +2,9 @@ import { t } from "../../../../shared/i18n/t";
 import { errMessage } from "../../../../shared/utils";
 import { convertCellToNumber, exactColumn, exactColumns, forgetExactNumber } from "../utils/exact-numbers";
 import { TComponentState } from "../../../core/state/state";
-import type { CellEditEvent, Column, DataGridInstance, DataType } from "../../../uikit/DataGrid/types";
-import { resolveFilterMode, rewriteRowKeys, withFilterMode, type GridFilterMode, type RowKeyChange } from "../utils/grid-utils";
-import { DataGridView } from "../../../uikit/DataGrid/DataGridView";
+import type { CellEditEvent, Column, DataType } from "@persephone-ui/av-grid";
+import { rewriteRowKeys, type RowKeyChange } from "../utils/grid-utils";
+import { AVGrid } from "../../../uikit/kit-grid";
 import { PopoverView } from "../../../uikit/Popover/PopoverView";
 import { ButtonView } from "../../../uikit/Button/ButtonView";
 import { SpacerView } from "../../../uikit/Spacer/SpacerView";
@@ -16,6 +16,7 @@ import { TPopperModel } from "../../../api/dialogs/dialog-types";
 import { parseBoolean, parseString } from "../../../core/utils/parse-utils";
 import { showPopper, visiblePoppers } from "../../../api/dialogs/dialogs-state";
 import { showConfirmationDialog } from "../../../api/dialogs/ConfirmationDialog";
+import { showGridContextMenu } from "../../../api/dialogs/grid-context-menu";
 import { DialogButton, dialogButton } from "../../../api/dialogs/dialog-buttons";
 import type { DialogViewProps } from "../../../api/dialogs/dialog-view-registry";
 import { registerDialogView } from "../../../api/dialogs/dialog-view-registry";
@@ -25,68 +26,27 @@ const minHeight = 160;
 const maxWidth = 440;
 const maxHeight = 300;
 
-/**
- * The popover's own columns — and none of them is a status column any more.
- *
- * All three carried `isStatusColumn: true` under the previous grid, where it only affected the
- * *header*: no resize, no drag-reorder. av-grid reads it as "not a data column" and therefore
- * **refuses to edit it** (`EditingModel`), which would have made this popover — whose entire job
- * is editing these three fields — read-only. The header intent that still matters is expressed
- * directly with `resizable`.
- *
- * The av-grid migration initially lost header dragging, but `disableColumnReorder: true` restores
- * the old no-drag behavior; the popover's column layout remains intentionally unpersisted.
- */
+/** Which columns are shown, and in which order, is chosen in the list of the button beside it. */
 const getColumns = (isCsv: boolean): Column[] => [
-    {
-        key: "visible",
-        dataType: "boolean",
-        name: "👁",
-        width: 40,
-        resizable: false,
-    },
-    {
-        key: "newDataType",
-        name: "Type",
-        options: ["string", "number", "boolean"],
-        width: 100,
-        resizable: true,
-        hidden: isCsv,
-    },
-    {
-        key: "newFilterType",
-        name: "Filter",
-        options: ["options", "text"],
-        width: 90,
-        resizable: true,
-    },
-    {
-        key: "newKey",
-        name: "Key*",
-        resizable: true,
-        width: 240,
-    },
+    { key: "newKey", name: "Key*", width: "100%" },
+    { key: "newDataType", name: "Type", options: ["string", "number", "boolean"], width: 100, hidden: isCsv },
 ];
 
 interface EditColumnRow {
     idx: string;
-    oldHidden?: boolean;
-    visible: boolean;
     oldKey?: string;
     newKey?: string;
     oldName?: string;
     newName?: string;
     oldDataType?: DataType;
     newDataType?: DataType;
-    oldFilterType?: GridFilterMode;
-    newFilterType?: GridFilterMode;
 }
 
 const getRowKey = (row: EditColumnRow) => row.idx;
 
 /**
  * `rows` is **not** here. This popover's grid owns its own row array the same way
- * the editor's does — immer would deep-freeze anything put into this state, and av-grid writes
+ * the editor's does — immer would deep-freeze anything put into this state, and the grid writes
  * `row[key] = value` itself when a cell is edited. The rows live on the model as a plain field
  * and are read back through `getRows()`.
  */
@@ -104,9 +64,9 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     el = undefined as Element | undefined;
     pageId = undefined as string | undefined;
     /** The editor's grid, whose columns this popover edits. */
-    gridModel = undefined as DataGridInstance<any> | undefined;
+    gridModel = undefined as AVGrid<any> | undefined;
     /** This popover's own grid, which owns the `EditColumnRow` array. */
-    grid = undefined as DataGridInstance<EditColumnRow> | undefined;
+    grid = undefined as AVGrid<EditColumnRow> | undefined;
     /** The rows, before this popover's grid exists to own them. */
     rows = [] as EditColumnRow[];
     isCsv = false;
@@ -130,16 +90,12 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
         const columns = this.gridModel?.getColumns() ?? [];
         this.rows = columns.map((col) => ({
             idx: (this.rowIndex++).toString(),
-            oldHidden: col.hidden,
-            visible: !col.hidden,
             oldKey: col.key.toString(),
             newKey: col.key.toString(),
             oldName: col.name,
             newName: col.name,
             oldDataType: col.dataType,
             newDataType: col.dataType,
-            oldFilterType: resolveFilterMode(col),
-            newFilterType: resolveFilterMode(col),
         }));
     };
 
@@ -152,17 +108,10 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
         }
     };
 
-    setGrid = (grid: DataGridInstance<EditColumnRow> | null) => {
-        this.grid = grid ?? undefined;
-    };
-
     /** The edit rows, wherever they currently live. */
     private liveRows = (): EditColumnRow[] => {
         return (this.grid?.getRows() as EditColumnRow[] | undefined) ?? this.rows;
     };
-
-    /** The rows the view hands back on every render — the grid's own array, never a stale seed. */
-    rowsForGrid = (): readonly EditColumnRow[] => this.liveRows();
 
     private markChanged = () => {
         if (this.state.get().changed) return;
@@ -174,7 +123,7 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     /**
      * A key was typed — carry it into the caption unless the caption was set by hand.
      *
-     * av-grid has already written `row[columnKey]` by the time this runs, so the "previous" key
+     * the grid has already written `row[columnKey]` by the time this runs, so the "previous" key
      * is not available to compare against. `oldName` is, and it is the better test anyway: the
      * caption tracks the key while it still matches the key it was derived from.
      */
@@ -192,9 +141,7 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
 
     newRow = (): EditColumnRow => ({
         idx: (this.rowIndex++).toString(),
-        visible: true,
         newDataType: "string" as DataType,
-        newFilterType: "options",
     });
 
     onDeleteRows = (e: { rows: readonly EditColumnRow[] }) => {
@@ -265,20 +212,13 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
             .filter((r) => r.newKey)
             .map((row) => {
                 const existing = columns.find((c) => c.key === row.oldKey);
-                // `withFilterMode` owns both `filterType` and `textFilterOps`, which have to
-                // travel together; it also normalizes the options arm to the ABSENT form, which
-                // is what the persisted setting stores and what av-grid already defaults to.
-                const next = withFilterMode(
-                    {
-                        ...existing,
-                        key: row.newKey,
-                        // An empty header cell stays empty.
-                        name: row.newName || (row.oldName === "" ? "" : row.newKey),
-                        dataType: row.newDataType,
-                        hidden: !row.visible,
-                    } as Column,
-                    row.newFilterType ?? "options",
-                );
+                const next = {
+                    ...existing,
+                    key: row.newKey,
+                    // An empty header cell stays empty.
+                    name: row.newName || (row.oldName === "" ? "" : row.newKey),
+                    dataType: row.newDataType,
+                } as Column;
                 // `sortValue` closes over the key, so a renamed column is built again.
                 return existing?.sortValue ? exactColumn(next) : next;
             });
@@ -286,37 +226,19 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     };
 
     /**
-     * Drop the active filter of every column whose filter mode or key changed, and of deleted
-     * columns; drop the sort if it names a renamed or deleted key.
-     *
-     * A filter's value only fits its own mode (checklist: an array, text: an operator object), and
-     * after a rename a filter or sort would silently apply to whichever column now has that key.
-     *
-     * It has to happen BEFORE `setColumns`. av-grid re-validates filters when it restores them,
-     * not when the host replaces the columns, so a stale filter would simply keep matching by its
-     * old predicate behind the new popover. Going through `setFilters` / `setSort` also means the
-     * editor records the narrowed state, so the persisted settings follow.
-     *
-     * Columns are matched on `oldKey`: the name the column has right now, before this Apply.
+     * Drop the filters of renamed and deleted columns, and the sort by one: otherwise they would apply to whichever column
+     * has that key now. Before `setColumns`, and matched on `oldKey`, the name that the column still has.
      */
-    private dropStaleViewState = (grid: DataGridInstance<any>): void => {
+    private dropStaleViewState = (grid: AVGrid<any>): void => {
         const moved = new Set(
             [
                 ...this.liveRows().filter((r) => r.oldKey && r.oldKey !== r.newKey),
                 ...this.state.get().deleted,
             ].map((r) => r.oldKey as string),
         );
-        const stale = new Set([
-            ...moved,
-            ...this.liveRows()
-                .filter((r) => r.oldKey && (r.oldFilterType ?? "options") !== (r.newFilterType ?? "options"))
-                .map((r) => r.oldKey as string),
-        ]);
-        if (stale.size) {
-            const filters = grid.getFilters();
-            const kept = filters.filter((f) => !stale.has(String(f.columnKey)));
-            if (kept.length !== filters.length) grid.setFilters(kept);
-        }
+        const filters = grid.getFilters();
+        const kept = filters.filter((f) => !moved.has(String(f.columnKey)));
+        if (kept.length !== filters.length) grid.setFilters(kept);
         const sort = grid.getSort();
         if (sort && !Array.isArray(sort) && moved.has((sort as { key: string }).key)) {
             grid.setSort(undefined);
@@ -480,8 +402,6 @@ class ColumnsOptionsFooterView extends VanillaView<ColumnsOptionsFooterProps> {
 
 class ColumnsOptionsContentView extends VanillaView<undefined> {
     private readonly model: ColumnsOptionsModel;
-    private readonly columns: Column[];
-    private gridView: DataGridView<EditColumnRow> | undefined;
     private footerSwap: SubtreeSwap<string> | undefined;
 
     public constructor(host: HTMLElement, model: ColumnsOptionsModel) {
@@ -489,7 +409,6 @@ class ColumnsOptionsContentView extends VanillaView<undefined> {
         // the floating root. PopoverFloatingView owns the host's root attributes.
         super(undefined, host);
         this.model = model;
-        this.columns = getColumns(model.isCsv);
     }
 
     protected onMount(): void {
@@ -503,24 +422,39 @@ class ColumnsOptionsContentView extends VanillaView<undefined> {
         });
         const headerPanel = createPanelElement({
             direction: "row",
-            paddingX: "sm",
+            paddingX: "md",
             paddingY: "xs",
             borderBottom: true,
         }, [createTextElement(t("editors.editColumns"), { size: "sm", color: "light" })]);
         outerPanel.append(headerPanel);
 
-        const gridView = this.child(new DataGridView<EditColumnRow>(this.gridProps()));
-        // A definite height base. `[data-type="data-grid"]` is `flex: 1 1 auto`, so the host's
-        // basis is its *content* — and av-grid's own root is `height: 100%`, which cannot resolve
-        // against an indefinite parent. It therefore falls back to the scroll area's initial
-        // ~51px, the host grows to fill the popover around it, and the grid never re-measures:
-        // the popover looks right and the columns list is a sliver. `height: 0` makes the base
-        // definite while the inherited `flex-grow: 1` still fills the panel.
-        gridView.root.style.height = "0";
-        outerPanel.append(gridView.root);
+        const gridPanel = createPanelElement({ direction: "column", flex: 1, minHeight: 0 });
+        outerPanel.append(gridPanel);
         this.root.append(outerPanel);
-        gridView.mount();
-        this.gridView = gridView;
+        const { model } = this;
+        const grid = AVGrid.create<EditColumnRow>(gridPanel, {
+            name: "columns-options-grid",
+            columns: getColumns(model.isCsv),
+            rows: model.rows,
+            getRowKey,
+            rowNoun: "column",
+            disableSorting: true,
+            disableFiltering: true,
+            disableColumnReorder: true,
+            editable: true,
+            canAddRows: true,
+            canDeleteRows: true,
+            newRow: model.newRow,
+            onEdit: model.onEdit,
+            onAddRows: model.onAddRows,
+            onDeleteRows: model.onDeleteRows,
+            onGridContextMenu: showGridContextMenu,
+        });
+        model.grid = grid;
+        this.own(() => {
+            model.grid = undefined;
+            grid.destroy();
+        });
 
         const footerSwap = new SubtreeSwap<string>(outerPanel);
         this.footerSwap = footerSwap;
@@ -532,30 +466,9 @@ class ColumnsOptionsContentView extends VanillaView<undefined> {
             (state) => {
                 // The popover would cover the question; hidden, it keeps its grid and edits.
                 this.root.style.visibility = state.asking ? "hidden" : "";
-                this.gridView?.update(this.gridProps());
                 this.syncFooter(state.changed ? state.error : null);
             },
         );
-    }
-
-    private gridProps(): Parameters<DataGridView<EditColumnRow>["update"]>[0] {
-        return {
-            name: "columns-options-grid",
-            columns: this.columns,
-            rows: this.model.rowsForGrid(),
-            getRowKey,
-            rowNoun: "column",
-            disableSorting: true,
-            disableColumnReorder: true,
-            editable: true,
-            canAddRows: true,
-            canDeleteRows: true,
-            newRow: this.model.newRow,
-            onGrid: this.model.setGrid,
-            onEdit: this.model.onEdit,
-            onAddRows: this.model.onAddRows,
-            onDeleteRows: this.model.onDeleteRows,
-        };
     }
 
     private syncFooter(error: string | null): void {
@@ -598,7 +511,7 @@ registerDialogView(showColumnsOptionsId, ColumnsOptionsView);
 
 export const showColumnsOptions = async (
     el: Element,
-    gridModel: DataGridInstance<any>,
+    gridModel: AVGrid<any>,
     isCsv: boolean,
     onUpdateRows: (updateFunc: (rows: any[]) => any[]) => void,
     pageId?: string,

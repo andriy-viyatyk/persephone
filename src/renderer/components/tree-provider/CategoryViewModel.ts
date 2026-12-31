@@ -14,7 +14,7 @@ import { handleTreeClipboardKeyDown } from "./tree-keyboard-actions";
 import { DropTargetTracker } from "../../uikit/shared/drop-target-tracker";
 import type { IMountableView } from "../../uikit/shared/vanilla-view";
 import { sameHref, sameHrefs } from "./href-utils";
-import type { GridModelCapability } from "../../uikit/DataGrid";
+import type { GridModelCapability } from "../../uikit/shared/pooled-row-host";
 import { t } from "../../../shared/i18n/t";
 import { joinTreeChild } from "./tree-path";
 import { parentRowFor } from "../../content/tree-providers/parent-row";

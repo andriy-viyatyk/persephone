@@ -1,10 +1,9 @@
-import type { Column, DataType } from "../../uikit/DataGrid";
-import { resolveFilterMode, withFilterMode, type GridFilterMode } from "./utils/grid-utils";
+import type { Column, DataType } from "@persephone-ui/av-grid";
 
 /**
  * What is remembered about one column, and the whole of it.
  *
- * Deliberately **not** av-grid's `Column`. The old grid persisted its own
+ * Deliberately **not** the grid's `Column`. The old grid persisted its own
  * `Column` objects, which made a third-party type the on-disk contract in two places — the
  * descriptor in `openFiles.txt` and embedded editor state slots —
  * so a field rename upstream became a migration over users' disks. It also invited a
@@ -14,9 +13,7 @@ import { resolveFilterMode, withFilterMode, type GridFilterMode } from "./utils/
  * These fields are all the editor has ever actually written. Everything else on a column
  * is either derived from the data (width detection, data type) or a default.
  *
- * Legacy note: descriptors written before carry the old grid's misspelled
- * `resizible`, plus `filterType: "options"` which is now av-grid's default. Both are read and
- * dropped by `toColumnSetting`.
+ * Older descriptors also carry `resizible` and `filterType`. `toColumnSetting` drops them.
  */
 export interface GridColumnSetting {
     key: string;
@@ -24,16 +21,6 @@ export interface GridColumnSetting {
     width?: number | `${number}%`;
     hidden?: boolean;
     dataType?: DataType;
-    /**
-     * The column's filter mode, written ONLY for an explicit `"text"` opt-in.
-     *
-     * Absent means the options checklist, which is both av-grid's default and this editor's, so
-     * a setting written before this field existed needs no migration and no legacy branch: it
-     * already says what it meant. `"options"` is accepted on the way in and resolves
-     * identically; it is never written, because the absent form is the same answer with less
-     * on disk.
-     */
-    filterType?: GridFilterMode;
 }
 
 /** Project a live column down to what is worth remembering. */
@@ -43,7 +30,6 @@ function toColumnSetting(column: Column): GridColumnSetting {
     if (column.width !== undefined) setting.width = column.width;
     if (column.hidden !== undefined) setting.hidden = column.hidden;
     if (column.dataType !== undefined) setting.dataType = column.dataType;
-    if (resolveFilterMode(column) === "text") setting.filterType = "text";
     return setting;
 }
 
@@ -78,7 +64,7 @@ export class GridColumnSettings {
      * Merge the settings onto the detected columns. Every detected column is returned: known ones
      * in the remembered order, each unknown one right after its predecessor in the file (so a
      * write keeps the file's order). A setting whose key is not in the data is skipped, because
-     * av-grid rejects a column no row carries.
+     * the grid rejects a column no row carries.
      *
      * `namesFromFile`: with a CSV header row the caption is file text; a remembered one never
      * covers it.
@@ -92,11 +78,9 @@ export class GridColumnSettings {
             const column = byKey.get(s.key);
             if (!column || placed.has(s.key)) continue;
             placed.add(s.key);
-            // `withFilterMode` as well as the spread: the setting carries the mode but not
-            // `textFilterOps`, and the two have to travel together.
             const merged = { ...column, ...s } as Column;
             if (namesFromFile) merged.name = column.name;
-            result.push(withFilterMode(merged, resolveFilterMode(s)));
+            result.push(merged);
         }
         let previous: string | undefined;
         for (const column of detected) {

@@ -1,36 +1,11 @@
 /**
- * The L/R side-select cell for the Git Diff "Revisions" panel, rendered by av-grid.
- * av-grid Av-grid provides the cell container used by this selector.
+ * The cell with the two toggles **L** (the diff's `from`) and **R** (its `to`) in the "Revisions" panel of Git Diff. The row
+ * "Unstaged" has only R, with an empty place where L would be.
  *
- * Two small toggles per row — **L** (the diff's `from`) and **R** (its `to`) — in a fixed,
- * sticky-left status column. The Unstaged row passes `showLeft: false` (the diff `from` is never
- * the working tree), so only R renders, with a same-width placeholder keeping the R glyph
- * column-aligned with the commit rows.
- *
- * ## Why spans with no listeners, rather than the buttons this replaced
- *
- * av-grid's cells are pooled and recycled, and its string path is the only one with an equality
- * guard: the element path does `textContent = ""` then `appendChild` **unconditionally** on any
- * repaint that touches the cell. A real element with listeners would therefore be detached
- * whenever anything dirtied its row — move the pointer one row and a focused toggle is gone, with
- * keyboard focus thrown to `<body>`.
- *
- * So this follows the library's own pattern for its own checkbox cell: emit markup carrying a
- * resolvable attribute, and let the host resolve the click by delegation. av-grid states the rule
- * in `view/DataCell.ts` — *"`data-type` is what `GridInteractions` resolves the click by; the
- * element carries no listener of its own, because it is pooled"* — and in `view/GridInteractions.ts`,
- * where per-cell listeners in a pooled grid are called *"not merely slower … unsound: an element
- * that was a header cell on one frame is a data cell on the next"*.
- *
- * Spans rather than `<button>`s for a second reason: `GridInteractions.focusRoot` deliberately
- * declines to take focus when a press lands inside `input, textarea, select, button, a,
- * [contenteditable]`, so a real button would steal focus from the grid root and kill arrow-key
- * navigation until the user clicked a cell.
- *
- * The markup carries **no hover or focus state**, so the `innerHTML !== rendered` guard keeps
- * hitting and a hover repaint of this column costs one string comparison per cell.
+ * Spans without listeners, and not buttons: the grid uses a cell again for other rows, so it finds what was clicked from the
+ * root (`data-side`), and a button would take the keyboard from the grid.
  */
-import type { CellRenderer } from "../../uikit/DataGrid";
+import type { CellRenderer } from "@persephone-ui/av-grid";
 import type { GitTreeSideSelect } from "./GitTreeView";
 import type { GitCommitRow } from "./swimlane-layout";
 
@@ -73,7 +48,7 @@ export function makeSideSelectCell(
  *
  * Called from `onCellClick` once the column key matches. Note the soft-failure property: if the
  * span were ever replaced between the press and the click, the browser retargets to the surviving
- * `.avg-data-cell`, so the caller's row-click suppression still holds and only the L-vs-R decision
+ * `.pk-grid-data-cell`, so the caller's row-click suppression still holds and only the L-vs-R decision
  * is lost — this can never fire the wrong side.
  */
 export function handleSideSelectClick(

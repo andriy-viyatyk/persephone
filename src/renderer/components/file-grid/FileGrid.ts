@@ -1,4 +1,4 @@
-import type { CellRenderer } from "../../uikit/DataGrid";
+import type { CellRenderer } from "@persephone-ui/av-grid";
 import type { MenuItem } from "../../core/events/context-menu";
 
 export interface FileGridItem {

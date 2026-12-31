@@ -1,14 +1,17 @@
-import { RenderGrid } from "../DataGrid";
+import { RenderGrid } from "@persephone-ui/render-grid";
 import type {
     RenderCellFunc,
     RenderCellParams,
     RenderGridModel,
     RenderGridOptions,
     RerenderInfo,
-} from "../DataGrid";
+} from "@persephone-ui/render-grid";
 import { applyCellStyle } from "./cell-style";
 import { fillSlot } from "./fill-slot";
 import type { IOwnedView } from "./vanilla-view";
+
+/** What the owner of a list of pooled rows may do with it. */
+export type GridModelCapability = Pick<RenderGridModel, "update" | "scrollToRow">;
 
 export interface PooledRowView extends IOwnedView {
     mount(): HTMLElement;
@@ -83,7 +86,7 @@ interface CellRecord<K extends string, V extends PooledRowView> {
  *
  * `ListBox` and `ListItem` use native `SlotContent` values: text, numbers, DOM nodes, or arrays of
  * those values. **`icon` is also native**: a registry name or a DOM node. The
- * av-grid's `RenderGrid` cell contract is `HTMLElement` and receives only DOM. Four guard rails keep
+ * `RenderGrid` cell contract is `HTMLElement` and receives only DOM. Four guard rails keep
  * slot ownership safe:
  *
  * - Decide **per slot**, not per row: an `IconName` becomes a DOM `svg` with no root; only a genuine

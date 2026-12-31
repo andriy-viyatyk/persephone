@@ -1,4 +1,4 @@
-import type { CellContext } from "../../uikit/DataGrid";
+import type { CellContext } from "@persephone-ui/av-grid";
 import { FileGridView } from "../../components/file-grid/FileGridView";
 import type { FileGridProps, FileGridItem } from "../../components/file-grid/FileGrid";
 import { gitStatusMarkup } from "../../components/git-tree/git-status-meta";

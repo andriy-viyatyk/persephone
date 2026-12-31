@@ -2,20 +2,17 @@ import { TComponentState, TOneState } from "../../core/state/state";
 import { type EditorStateBase, type RestoreData } from "../base/EditorModel";
 import { TextHostEditorModel } from "../base/TextHostEditorModel";
 import { TextFileModel } from "../content-host/TextFileModel";
-import {
-    type CellEditEvent,
-    type CellFocus,
-    type Column,
-    type DataGridInstance,
-    type DeleteColumnsEvent,
-    type DeleteRowsEvent,
-    type Filter,
-    type GetFilterOptions,
-    type SortColumn,
-    type SortState,
-    defaultCompare,
-    filterRows,
-} from "../../uikit/DataGrid";
+import type {
+    AVGrid,
+    CellEditEvent,
+    CellFocus,
+    Column,
+    DeleteColumnsEvent,
+    DeleteRowsEvent,
+    Filter,
+    SortColumn,
+    SortState,
+} from "@persephone-ui/av-grid";
 import { GridColumnSettings, type GridColumnSetting } from "./GridColumnSettings";
 import {
     getRowKey,
@@ -68,9 +65,9 @@ export interface GridEditorState extends EditorStateBase {
     // View-derived — present on state for reactive reads; stripped from
     // getRestoreData (GR8 / MO5 pattern).
     //
-    // Rows are **not** stored here. av-grid owns the live row array — it writes
+    // Rows are **not** stored here. the grid owns the live row array — it writes
     // `row[key] = value` itself on an edit — and immer's autoFreeze would deep-freeze any array
-    // put into this state, so a row in reactive state is a row av-grid cannot write to. The
+    // put into this state, so a row in reactive state is a row the grid cannot write to. The
     // count is kept because the footer needs it reactively; the rows themselves live on
     // `_rows` / the grid.
     rowCount: number;
@@ -116,10 +113,10 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
      */
     private _rows: any[] = [];
 
-    private readonly gridPort = new ViewPort<DataGridInstance>();
+    private readonly gridPort = new ViewPort<AVGrid>();
     readonly gridAvailable = new TOneState(false);
 
-    get grid(): DataGridInstance | undefined {
+    get grid(): AVGrid | undefined {
         return this.gridPort.get();
     }
 
@@ -133,6 +130,10 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
      * are rebuilt from it against the current data on every parse.
      */
     private readonly columnSettings = new GridColumnSettings();
+
+    /** The columns as the text gives them, without the remembered order, widths and hidden ones. */
+    private detectedColumns: Column[] = [];
+    private restoringLayout = false;
 
     /** Keys `newColumn` has minted but that no `onColumnsChange` has reported back yet. */
     private readonly _pendingColumnKeys = new Set<string>();
@@ -158,10 +159,10 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
      * Take or release the grid instance. Called by `GridBody` through `onGrid`.
      *
      * On attach the remembered sort and focus are applied here rather than passed as options,
-     * because both are *initial* options in av-grid and this is the one moment they are known to
+     * because both are *initial* options in the grid and this is the one moment they are known to
      * be the restored values rather than something the user has since changed.
      */
-    setGrid = (grid: DataGridInstance | null): void => {
+    setGrid = (grid: AVGrid | null): void => {
         if (grid) {
             this.gridPort.attach(grid);
         } else {
@@ -173,6 +174,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         }
         this.gridAvailable.set(!!grid);
         if (!grid) return;
+        this.restoreLayout(grid);
 
         // Same guard the filters get in `GridBodyView`: `setSort` rejects a column that is not
         // there, and a remembered sort outlives its column whenever the columns are renamed.
@@ -183,6 +185,23 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         if (focus) grid.setFocus(focus);
         this.setRowCount(grid.getRows().length);
     };
+
+    /** What the grid is created with. The layout comes afterwards, so "Reset" in the list of columns returns to these. */
+    columnsForNewGrid(): Column[] {
+        const live = new Map(this.state.get().columns.map((column) => [String(column.key), column]));
+        const detected = this.detectedColumns.filter(({ key }) => live.has(String(key)));
+        if (detected.length !== live.size) return this.state.get().columns;
+        return detected.map(({ key, width }): Column => ({ ...(live.get(String(key)) as Column), width, hidden: undefined }));
+    }
+
+    private restoreLayout(grid: AVGrid): void {
+        this.restoringLayout = true;
+        try {
+            grid.applyColumnState(this.state.get().columns.map(({ key, width, hidden }) => ({ key: String(key), width, hidden })));
+        } finally {
+            this.restoringLayout = false;
+        }
+    }
 
     /** The rows, wherever they currently live. */
     private liveRows(): any[] {
@@ -202,10 +221,10 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     /**
      * The rows as the view passes them back to the grid on every render.
      *
-     * Read through to the grid rather than copied, and not the `_rows` seed: av-grid **replaces**
+     * Read through to the grid rather than copied, and not the `_rows` seed: the grid **replaces**
      * its row array when rows are added (`const source = [...options.rows]`), so a cached seed
      * goes stale and handing it back would silently drop the row the user just added. Reading the
-     * grid's own array means the identity the shim diffs is always the one av-grid already has,
+     * grid's own array means the identity the shim diffs is always the one the grid already has,
      * so the push is either skipped or a no-op — never a rollback.
      */
     rowsForGrid(): readonly any[] {
@@ -364,6 +383,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
             return;
         }
         this._maxRowId = parsed.rows.length;
+        this.detectedColumns = parsed.columns;
         const namesFromFile = this.format === "csv" && this.state.get().csvWithColumns;
         this.setRows(parsed.rows, this.columnSettings.apply(parsed.columns, { namesFromFile }));
     }
@@ -372,17 +392,17 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
      * Hand a fresh row set to the grid, or hold it for the grid to come.
      *
      * `setRows` rather than a `rows` prop push: it keeps the scroll position and reuses every
-     * cell already on screen, and it is the only path that works once av-grid owns the array
+     * cell already on screen, and it is the only path that works once the grid owns the array
      *. The columns go through state, because that is what the view passes at `create`.
      */
     private setRows(rows: any[], columns: Column[]): void {
         this._rows = rows;
         const columnsChanged = columns !== this.state.get().columns;
 
-        // Rows reach av-grid directly; columns reach it through state, which `TOneState.update`
-        // dispatches SYNCHRONOUSLY into `GridBodyView.applyProjection` -> `DataGridView.setOptions`.
+        // Rows reach the grid directly; columns reach it through state, which `TOneState.update`
+        // dispatches SYNCHRONOUSLY into `GridBodyView.applyProjection` -> `grid.setOptions`.
         // So the two travel on different channels, and the push order is load-bearing: publishing
-        // columns first made av-grid validate the NEW columns against the rows it still held, and
+        // columns first made the grid validate the NEW columns against the rows it still held, and
         // it rejects a column no row has ("Unknown column \"ID\". Available columns: 0, 1, 2..."
         // when the CSV header toggle renames every column, or the mirror of it when the delimiter
         // changes the column count). Handing over the rows first means the synchronous dispatch
@@ -399,7 +419,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     private initEmptyPage(): void {
         // A single blank row with a single column `a`, so an empty file is somewhere to start
         // typing rather than a grid with nothing in it. The column must carry a `render` or the
-        // key would match nothing in `{}` — av-grid rejects a column no row has — so the blank
+        // key would match nothing in `{}` — the grid rejects a column no row has — so the blank
         // page declares its one column as the data's, and the row supplies the key instead.
         const rows: any[] = [{ a: undefined }];
         registerRows(rows);
@@ -439,12 +459,12 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         return { csvDelimiter, csvWithColumns };
     }
 
-    // ── av-grid callbacks  ─────────────────────────
+    // ── Callbacks of the grid ─────────────────────────
 
     /**
      * Every one of these returns `void`, never `false`.
      *
-     * av-grid reads `false` as "veto this operation", which is the door back to the controlled
+     * the grid reads `false` as "veto this operation", which is the door back to the controlled
      * model rules out: the grid would stop writing and this model would have to re-apply every
      * mutation itself, against rows immer has frozen. Here the grid performs the change and the
      * model's only job is to notice, so the file gets written.
@@ -468,12 +488,12 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     /**
      * Columns changed — added, deleted, resized or reordered, whatever caused it.
      *
-     * One callback for all of them because av-grid fires this after any change to the column
+     * One callback for all of them because the grid fires this after any change to the column
      * set, so there is nothing for a per-cause handler to do that this cannot. The remembered
      * settings are re-derived here, which is what makes a resize or a reorder survive a restart.
      */
     onColumnsChange = (columns: Column[]): void => {
-        // av-grid also reports the column set the view has just pushed to it: not a user action.
+        // the grid also reports the column set the view has just pushed to it: not a user action.
         const previous = this.state.get().columns;
         if (columns === previous) return;
         // In a header CSV the caption is file text, so a changed one is an edit. Resize and
@@ -482,7 +502,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         const captionChanged = this.format === "csv" && this.state.get().csvWithColumns
             && columns.some((c) => names.has(String(c.key)) && names.get(String(c.key)) !== c.name);
         this._pendingColumnKeys.clear();
-        this.columnSettings.remember(columns);
+        if (!this.restoringLayout) this.columnSettings.remember(columns);
         this.state.update((s) => {
             s.columns = columns;
         });
@@ -493,14 +513,14 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
      * Columns are about to be deleted — drop the data under them first.
      *
      * The property has to go from every row or it would come back on the next parse, and the
-     * rows are av-grid's now, so this writes through them in place rather than rebuilding the
+     * rows are the grid's now, so this writes through them in place rather than rebuilding the
      * array. `onColumnsChange` follows and records the narrowed set.
      */
     onDeleteColumns = (e: DeleteColumnsEvent): void => {
         this.stripColumnData(e.columnKeys);
     };
 
-    /** Drop the deleted columns' data from every row, in place — the rows are av-grid's. */
+    /** Drop the deleted columns' data from every row, in place — the rows are the grid's. */
     private stripColumnData(columnKeys: readonly string[]): void {
         for (const row of this.liveRows()) {
             if (!row || typeof row !== "object") continue;
@@ -550,7 +570,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
      * What a blank column looks like — the next unused spreadsheet-style letter.
      *
      * The minted key is remembered until `onColumnsChange` reports the new set, because
-     * av-grid builds a whole batch before adding any of it: `addBlankColumns(count)` calls
+     * the grid builds a whole batch before adding any of it: `addBlankColumns(count)` calls
      * this `count` times against an unchanged `options.columns`, so a batch would otherwise
      * mint the same letter every time. A paste two columns wider than the grid is the way
      * users hit it — it lands as one `addBlankColumns(2)` — and "Insert N columns" from the
@@ -729,30 +749,6 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         });
     };
 
-    // ── Filter options (handed to av-grid's filter popover) ─────────
-
-    onGetOptions: GetFilterOptions = (columns, filters, columnKey, search) => {
-        const uniqueValues = new Set<any>();
-        filterRows(
-            this.liveRows(),
-            columns,
-            search,
-            filters?.filter((f) => f.columnKey !== columnKey),
-        ).forEach((i) => uniqueValues.add(i[columnKey]));
-        const options = Array.from(uniqueValues);
-        options.sort(defaultCompare());
-        return options.map((i) => ({
-            value: i,
-            label:
-                i === undefined
-                    ? "(undefined)"
-                    : i === null
-                      ? "(null)"
-                      : i?.toString(),
-            italic: i === undefined || i === null,
-        }));
-    };
-
     // ── Serialization ───────────────────────────────────────────────────
 
     private getContentToSave(): string {
@@ -763,7 +759,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     /**
      * Write the rows back to the text host, once per tick.
      *
-     * Deferred rather than synchronous, for two reasons. av-grid's own documentation disagrees
+     * Deferred rather than synchronous, for two reasons. the grid's own documentation disagrees
      * with itself about whether `onEdit` fires before or after the value is written — `editable`
      * says after, `onEdit` says before — and a microtask is correct either way, where a
      * synchronous read could serialize the row as it was and write a one-edit-stale file with

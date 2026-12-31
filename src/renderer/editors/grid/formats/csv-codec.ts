@@ -1,5 +1,5 @@
-import type { Column } from "../../../uikit/DataGrid";
-import { recordsToCsv } from "../../../uikit/DataGrid";
+import type { Column } from "@persephone-ui/av-grid";
+import { recordsToCsv } from "@persephone-ui/av-grid";
 import { csvToRecords } from "../../../core/utils/csv-utils";
 import { columnLetters, getGridDataWithColumns, getRowKey } from "../utils/grid-utils";
 import { createCsvSource, type CsvSource } from "./csv-source";
@@ -77,7 +77,7 @@ export const csvCodec: GridCodec<CsvCodecOptions> = {
         const letters = columnLetters(width);
         const { keys, names } = header ? headerColumns(header, width) : { keys: letters, names: letters };
         const extraKeys = new Set(header ? keys.slice(header.length) : []);
-        // Every row gets every header key: av-grid rejects a column that no row carries. Extra fields
+        // Every row gets every header key: the grid rejects a column that no row carries. Extra fields
         // exist only where the file has them. fromEntries, because a header can be "__proto__".
         const headerWidth = header?.length ?? 0;
         const rows = records.map((record) =>

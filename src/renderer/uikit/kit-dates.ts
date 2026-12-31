@@ -10,5 +10,12 @@ dateTexts.nextMonth = uikitText("nextMonth");
 dateTexts.month = uikitText("month");
 dateTexts.year = uikitText("year");
 dateTexts.noDate = uikitText("noDate");
+dateTexts.chooseRange = uikitText("chooseRange");
+dateTexts.whichEnds = uikitText("whichEnds");
+dateTexts.fromDate = uikitText("fromDate");
+dateTexts.toDate = uikitText("toDate");
+dateTexts.noRange = uikitText("noRange");
+dateTexts.rangeOrder = uikitText("rangeOrder");
+dateTexts.monthsLeftOut = uikitText("monthsLeftOut");
 
 export { DateInput, isDate, type DateInputProps } from "@persephone-ui/dates";

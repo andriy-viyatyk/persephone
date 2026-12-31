@@ -4,7 +4,7 @@ import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from
 import { Splitter } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
 import { createTextElement } from "../../uikit/Text/text-style";
-import type { GridModelCapability } from "../../uikit/DataGrid";
+import type { GridModelCapability } from "../../uikit/shared/pooled-row-host";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { LinkItem, LinkViewMode } from "./linkTypes";
 import { LinkEditor, type LinkEditorState } from "./LinkEditor";

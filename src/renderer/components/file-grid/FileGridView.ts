@@ -1,5 +1,5 @@
-import type { Column, DataGridProps } from "../../uikit/DataGrid";
-import { DataGridView } from "../../uikit/DataGrid/DataGridView";
+import type { Column } from "@persephone-ui/av-grid";
+import { AVGrid } from "../../uikit/kit-grid";
 import { showGridContextMenu } from "../../api/dialogs/grid-context-menu";
 import { fpBasename, fpExtname } from "../../core/utils/file-path";
 import { createFileRowIconElement, subscribeFileIconElements } from "../icons/icon-elements";
@@ -12,9 +12,7 @@ const ROW_HEIGHT_COMPACT = 20;
 const ROW_HEIGHT = 24;
 
 export class FileGridView extends VanillaView<FileGridProps> {
-    private readonly columns: Column<FileGridItem>[];
-    private readonly grid: DataGridView<FileGridItem>;
-    private iconSubscription: (() => void) | undefined;
+    private grid: AVGrid<FileGridItem> | undefined;
     private lastLabel: string | undefined;
     private lastItems: FileGridItem[];
 
@@ -22,37 +20,49 @@ export class FileGridView extends VanillaView<FileGridProps> {
         const root = document.createElement("div");
         root.dataset.type = "file-grid";
         super(props, root);
-
-        this.columns = this.buildColumns();
         this.lastLabel = props.label;
         this.lastItems = props.items;
-        this.grid = this.child(new DataGridView<FileGridItem>(this.gridProps(props)));
-        this.own(() => this.iconSubscription?.());
     }
 
     protected onMount(): void {
-        this.root.append(this.grid.root);
-        this.grid.mount();
-        this.prepareIcons(this.props.items);
-        this.iconSubscription = subscribeFileIconElements(() => this.grid.grid?.refresh());
         this.applyRootProps(this.props);
+        const grid = AVGrid.create<FileGridItem>(this.root, {
+            columns: this.columns(),
+            rows: this.props.items,
+            getRowKey: (row) => row.filePath,
+            rowHeight: this.rowHeight(),
+            onCellClick: (cell) => this.props.onClick?.(cell.row),
+            onCellDoubleClick: (cell) => this.props.onDoubleClick?.(cell.row),
+            onFocusChange: () => this.props.onSelectionChange?.(this.grid?.getSelection()?.rows ?? []),
+            getContextMenuItems: (event) =>
+                event.target === "cell" ? this.props.getContextMenuItems?.(event.selection?.rows ?? []) ?? [] : [],
+            onGridContextMenu: showGridContextMenu,
+            disableFiltering: true,
+            fitToWidth: true,
+            cellBorders: false,
+        });
+        this.grid = grid;
+        this.own(() => grid.destroy());
+        this.prepareIcons(this.props.items);
+        this.own(subscribeFileIconElements(() => grid.refresh()));
     }
 
     protected onUpdate(props: FileGridProps): void {
-        const previousLabel = this.lastLabel;
-        const previousItems = this.lastItems;
+        const { grid } = this;
+        if (!grid) return;
         this.applyRootProps(props);
-        this.grid.update(this.gridProps(props));
-        if (props.label !== previousLabel) {
-            const title = this.grid.grid?.getColumns().find((column) => column.key === "title");
-            if (title) {
-                title.name = props.label ?? "";
-                this.grid.grid?.setColumns(this.grid.grid.getColumns());
-            }
+        const { label, items } = props;
+        grid.setOptions({ rowHeight: this.rowHeight(), ...(items === this.lastItems ? undefined : { rows: items }) });
+        if (label !== this.lastLabel) {
+            grid.setColumns(grid.getColumns().map((column) => (column.key === "title" ? { ...column, name: label ?? "" } : column)));
         }
-        if (props.items !== previousItems) this.prepareIcons(props.items);
-        this.lastLabel = props.label;
-        this.lastItems = props.items;
+        if (items !== this.lastItems) this.prepareIcons(items);
+        this.lastLabel = label;
+        this.lastItems = items;
+    }
+
+    private rowHeight(): number {
+        return this.props.compact ? ROW_HEIGHT_COMPACT : ROW_HEIGHT;
     }
 
     private applyRootProps(props: FileGridProps): void {
@@ -62,7 +72,7 @@ export class FileGridView extends VanillaView<FileGridProps> {
         else this.root.removeAttribute("data-compact");
     }
 
-    private buildColumns(): Column<FileGridItem>[] {
+    private columns(): Column<FileGridItem>[] {
         return [
             {
                 key: "icon",
@@ -82,27 +92,6 @@ export class FileGridView extends VanillaView<FileGridProps> {
                 formatValue: (_cell, row) => row.status ?? "",
             },
         ];
-    }
-
-    private gridProps(props: FileGridProps): DataGridProps<FileGridItem> {
-        return {
-            columns: this.columns,
-            rows: props.items,
-            getRowKey: (row) => row.filePath,
-            rowHeight: props.compact ? ROW_HEIGHT_COMPACT : ROW_HEIGHT,
-            onCellClick: (cell) => props.onClick?.(cell.row),
-            onCellDoubleClick: (cell) => props.onDoubleClick?.(cell.row),
-            onFocusChange: () => props.onSelectionChange?.(this.grid.grid?.getSelection()?.rows ?? []),
-            getContextMenuItems: props.getContextMenuItems
-                ? (event) => event.target === "cell"
-                    ? props.getContextMenuItems?.(event.selection?.rows ?? []) ?? []
-                    : []
-                : undefined,
-            onGridContextMenu: showGridContextMenu,
-            disableFiltering: true,
-            fitToWidth: true,
-            cellBorders: false,
-        };
     }
 
     private prepareIcons(items: FileGridItem[]): void {

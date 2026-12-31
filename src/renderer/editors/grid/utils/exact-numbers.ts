@@ -1,4 +1,4 @@
-import { defaultValidate, type Column } from "../../../uikit/DataGrid";
+import { defaultValidate, type Column } from "@persephone-ui/av-grid";
 
 declare global {
     interface JSON {
@@ -130,7 +130,7 @@ export function exactNumberValue(holder: unknown, key: string, value: unknown): 
     return exactNumberReplacer.call(holder, key, value);
 }
 
-/** av-grid would turn typed text into a double before we see it; this keeps what a double cannot hold. */
+/** The grid would turn typed text into a double before we see it; this keeps what a double cannot hold. */
 function validateExactCell(column: Column, row: any, value: unknown): unknown {
     const key = String(column.key);
     const kept = isExactNumber(row, key);

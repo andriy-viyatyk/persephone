@@ -30,7 +30,7 @@ nothing of the old components is left. Boards get the kit after this epic, not i
 | [US-2683](../tasks/US-2683-ui-kit-lists/README.md) | Lists: list, select, multi-select, category list, breadcrumb, path, tags and date input | Implemented |
 | [US-2684](../tasks/US-2684-ui-kit-frame/README.md) | The frame: panels, toolbars, splitters, collapsible panels, tabs of the browser page | Implemented |
 | [US-2685](../tasks/US-2685-ui-kit-tree/README.md) | Tree and Explorer | Implemented |
-| — | Data grid | |
+| [US-2686](../tasks/US-2686-ui-kit-grid/README.md) | Data grid | Implemented |
 | — | Markdown viewer, search, minimap, image viewport | |
 | — | Cleaning up: the rest of the old components, name and shape of the folder `uikit/` | |
 | — | Completion of the whole epic: code review, developer documents, user guides, translations, UI tests | |
@@ -103,6 +103,9 @@ nearly all of the renderer is touched, and much of it several times.
 - UI tests, after US-2685: `data-type="tree-item"` is `.pk-list-item` (`data-name="tree-row"` in the Explorer and its relatives), `[data-selected]` is `aria-selected`, `[data-state="open"]` is
   `aria-expanded`, `.tree-chevron` is `.pk-list-arrow`. `tree-provider-folder-retry` is only there when old items are still shown; else "Retry" is a button in `[data-note]`. The search finds from the
   first letter on, and folders too. Boards and tools: `data-type` is `boards-tree` and `tools-tree` on the tree itself.
+- UI tests, after US-2686: classes `avg-…` are `pk-grid-…`, `[data-type="data-grid"]` is gone (`data-name` is on the grid itself, `git-tree` and `file-grid` are around it), the Edit Columns
+  button is `grid-edit-columns`, and its grid has no `visible` and `newFilterType`; a filter is `.pk-grid-filter-popover` with `.pk-list-item` rows, and no `avg-text-filter-…`.
+- Documents that describe the old grid: `src/renderer/uikit/CLAUDE.md`, `src/renderer/components/CLAUDE.md`, `doc/architecture/`; user guides about the Grid editor (filters, columns) and `page.editor.filters`.
 - Documents that describe the old tree: `doc/architecture/` (trait-system, key-files, secondary-views), `doc/standards/`, `src/renderer/components/CLAUDE.md`; user guides about the Explorer's search and keys.
 - Documents that describe the old frame: `secondary-views` (header host), `browser-editor`, `component-guide`, `src/renderer/uikit/CLAUDE.md`; user guides with pictures or descriptions of
   the side panels and browser tabs.

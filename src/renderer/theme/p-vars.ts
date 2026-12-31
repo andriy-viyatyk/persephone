@@ -7,9 +7,8 @@ import { isWindows } from "../../shared/platform";
  *
  *  • **Boards** resolve these names to concrete hex and push them into a
  *    sandboxed iframe, which cannot inherit anything from the host document.
- *  • **av-grid** reads them directly out of the cascade: every `--avg-*`
- *    token in its stylesheet falls back to a `--p-*` counterpart, and its own rules read
- *    `--p-text-strong` by name. Setting a custom property re-tints with zero repaints, so a
+ *  • **persephone-ui-kit** reads them directly out of the cascade: its own `--pk-*`
+ *    variables are made from them. Setting a custom property re-tints with zero repaints, so a
  *    theme switch needs no subscription here — see `installPVarBridge()`.
  *
  * The public names stay stable; the source mapping below may change behind them.
@@ -66,7 +65,7 @@ export const P_VAR_SOURCES: Record<string, string> = {
     "--p-graph-group-border": "--color-graph-group-border",
 };
 
-/** The application's monospace stack, also consumed by av-grid through `--p-font-family`. */
+/** The application's monospace stack, also read by the kit through `--p-font-family`. */
 export const APP_FONT_FAMILY = isWindows
     ? 'Consolas, monospace, "Courier New"'
     : '"Ubuntu Mono", "DejaVu Sans Mono", "Noto Sans Mono", "Liberation Mono", "Noto Color Emoji", monospace';
@@ -87,7 +86,7 @@ export const ERROR_VIEW_FONT_FAMILY = isWindows
     : '"Ubuntu Mono", "DejaVu Sans Mono", "Noto Sans Mono", "Liberation Mono", "Noto Color Emoji", monospace';
 
 /**
- * The two non-color tokens av-grid reads. They are not in `P_VAR_SOURCES` because they are not
+ * The tokens that are no colors. They are not in `P_VAR_SOURCES` because they are not
  * colors: `--p-font-base` indirects through the `--font-base` that `installAppTokenVars()`
  * already puts on `:root`, and `--p-font-family` has no source var at all.
  */
@@ -107,7 +106,7 @@ const P_VARS_STYLE_ATTRIBUTE = "data-persephone-p-vars";
  * The indirection is the whole design. Values are never resolved in JavaScript, so this
  * stylesheet is written once at startup and never again: `applyTheme()` re-sets the `--color-*`
  * inline styles on `document.documentElement` and the `--p-*` names follow automatically, which
- * is what makes a theme switch cost no repaint in av-grid.
+ * is what makes a theme switch cost no repaint in a grid.
  *
  * Boards are the exception and stay as they are: an iframe inherits nothing, so
  * `computeBoardThemePalette()` still resolves the same map to concrete hex per theme.

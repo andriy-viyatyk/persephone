@@ -1,20 +1,11 @@
 /**
- * The "Load more · Load all" footer for the Git Tree grid (; ported to av-grid in
- * ).
- *
- * Handed to av-grid as `extraElement`, which is the one host element the grid **parents and
- * nothing else** — never inspected, cleared, restyled beyond the `avg-extra` class, or destroyed,
- * and left intact by `destroy()`. So unlike a cell, this element may safely own listeners: it is an
- * overlay, not something the cell pool recycles.
- *
- * av-grid's own stylesheet positions `.avg-extra` as a full-width band at the bottom of the
- * scrolling content. The band is taller than the default 20px trailing slack, so the caller pairs it
- * with `whiteSpaceY`.
+ * "Load more · Load all" below the last row of the Git Tree: the option `extraElement` of the grid. It is no cell, so it may
+ * have listeners.
  */
 import { t } from "../../../shared/i18n/t";
 
 export interface LoadMoreFooter {
-    /** Pass to `DataGrid`'s `extraElement`. */
+    /** Pass to `extraElement` of the grid. */
     readonly element: HTMLElement;
     /** Swap between the two states: a disabled "Loading…" line, or the two links. */
     setLoading(loading: boolean): void;

@@ -1,16 +1,16 @@
 /*
- * Git-tree cell styling.
- *
- * These cells are av-grid `render` hooks returning HTML strings, so this stylesheet targets
- * selectors emitted by av-grid. The app's layer order is
- * `base, uikit, app, editor` (`theme/style-layers.css`), and `@layer app` outranks av-grid's
- * `@layer uikit` regardless of specificity — so a rule aimed at `.avg-data-cell` wins without a
- * specificity contest.
- *
- * Selectors key off `data-column-key`, which av-grid writes on every cell for free
- * (`av-grid/src/view/DataCell.ts`).
+ * The cells are strings from `render` hooks. The grid writes `data-column-key` on each of its cells. The layer `app` wins over
+ * its stylesheet, which is in the layer `uikit`.
  */
 @layer app {
+    [data-type="git-tree"] {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+    }
+
     .git-status-badge {
         display: inline-block;
         font-size: 11px;
@@ -20,39 +20,24 @@
         user-select: none;
     }
 
-    /* The swimlane graph cell.
-       `padding: 0` because `laneX()` measures lanes from the cell's own left edge, and av-grid's
-       4px cell padding would shift every lane right and misalign the graph from the layout
-       arithmetic. `flex-start` because the cell is border-box with a 1px bottom border, so a 24px
-       row has a 23px content box — centring a 24px SVG in it lands the node's centre on a
-       half-pixel and blurs the ring. Top alignment keeps the SVG's last pixel from painting
-       beneath the row border. */
-    .avg-grid .avg-data-cell[data-column-key="graph"] {
+    /* `padding: 0`, because the lanes are measured from the edge of the cell. Without its line below, so that the lanes run through
+       from row to row. */
+    .pk-grid .pk-grid-data-cell[data-column-key="graph"] {
         padding: 0;
+        border-bottom: 0;
         align-items: flex-start;
     }
 
-    /* `.avg-data-cell` is inline-flex, so the SVG is a flex item: without this it shrinks to fit a
-       narrowed column and the viewBox rescales the graph. Pinned, it overflows at constant size and
-       the cell's own `overflow: hidden` slides the clip edge instead.
-
-       Deliberately not positioned. av-grid positions the data cell around this child; positioning
-       the child would move it into the paint step after `.avg-data-cell::before`, causing the
-       graph to cover hover and selection tints while the rest of the row paints beneath them. */
-    .avg-grid .avg-data-cell[data-column-key="graph"] > svg {
+    /* The cell is a flex box: in a narrow column the graph would shrink instead of being cut off. No `position`, or it would
+       cover the colour of the selection. */
+    .pk-grid .pk-grid-data-cell[data-column-key="graph"] > svg {
         display: block;
         flex: 0 0 auto;
     }
 
-    /* The ring that separates a commit node from the row behind it.
-       `--avg-cell-bg` and NOT `--color-grid-data-bg`: av-grid paints its cells from its own token,
-       which resolves `--avg-cell-bg` → `--avg-bg` → `var(--p-bg)` → `--color-bg-default`. The two
-       are the same hex in all ten themes today, so stroking the wrong one is invisible — until
-       someone re-tints grid rows. A class rather than an SVG presentation attribute because
-       `var()` is not valid in one: a presentation attribute is parsed against the property's
-       grammar with no custom-property substitution. */
-    .avg-grid .avg-data-cell[data-column-key="graph"] .git-graph-node {
-        stroke: var(--avg-cell-bg);
+    /* The ring between a commit and what is behind it. A class, because an SVG attribute can't hold a variable. */
+    .pk-grid .pk-grid-data-cell[data-column-key="graph"] .git-graph-node {
+        stroke: var(--pk-grid-cell-bg);
     }
 
     /* Decoration-ref chips (branch / tag / HEAD / remote). Shared by the subject cell's `render`
@@ -70,19 +55,14 @@
         font-weight: 600;
     }
 
-    /* The chips keep their size and the text absorbs the shrink. av-grid's `.avg-cell-text`,
-       emitted by the subject and hash renderers, handles text shrinking: the three
-       declarations that used to live here as `.git-subject-text` were the library's own rule,
-       written by hand before the library had it (av-grid 2.2.3). */
     /* Synthetic endpoint rows (Unstaged/Staged) read as special rows, not commits. */
-    .avg-grid .avg-data-cell .git-special-subject {
+    .pk-grid .pk-grid-data-cell .git-special-subject {
         font-style: italic;
         color: var(--color-text-light);
     }
 
-    /* The L/R side-select toggles are spans rather than buttons and have no listeners of their
-       own: av-grid's cells are pooled and the root delegates — see `side-select-cell.ts`. */
-    .avg-grid .avg-data-cell[data-column-key="--side-select--"] {
+    /* Spans and not buttons: see `side-select-cell.ts`. */
+    .pk-grid .pk-grid-data-cell[data-column-key="--side-select--"] {
         justify-content: center;
     }
 
@@ -115,22 +95,18 @@
         user-select: none;
     }
 
-    .avg-grid .avg-data-cell .git-side-toggle:hover:not([data-active]) {
+    .pk-grid .pk-grid-data-cell .git-side-toggle:hover:not([data-active]) {
         color: var(--color-text-default);
     }
 
     /* Active = the accent pair the UIKit primary Button uses, so the chosen side reads clearly. */
-    .avg-grid .avg-data-cell .git-side-toggle[data-active] {
+    .pk-grid .pk-grid-data-cell .git-side-toggle[data-active] {
         background: var(--color-bg-selection);
         color: var(--color-text-selection);
         border-color: var(--color-bg-selection);
     }
 
-    /* The "Load more" footer, passed to av-grid as `extraElement`. av-grid's own `.avg-extra`
-       supplies `position: absolute; left: 0; right: 0; bottom: 0`, so only the band's own look
-       belongs here. av-grid supplies the footer positioning.
-       The opaque background is kept even though `whiteSpaceY` now reserves the room: it is what
-       makes the band read as a footer rather than as empty space. */
+    /* `extraElement` of the grid, which puts it below the last row. */
     .git-tree-load-more {
         display: flex;
         align-items: center;

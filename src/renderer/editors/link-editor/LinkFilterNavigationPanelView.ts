@@ -1,5 +1,5 @@
 import type { ILink } from "../../api/types/io.tree";
-import type { GridModelCapability } from "../../uikit/DataGrid";
+import type { GridModelCapability } from "../../uikit/shared/pooled-row-host";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { Splitter, type SplitterSize } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";

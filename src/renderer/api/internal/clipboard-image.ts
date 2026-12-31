@@ -24,8 +24,8 @@ import { englishMessage, t } from "../../../shared/i18n/t";
  * through untouched everywhere and text editors paste as usual.
  */
 
-/** av-grid's root element class — see `shouldStandDownFromPaste`. */
-const GRID_ROOT_SELECTOR = ".avg-grid";
+/** The class of a data grid — see `shouldStandDownFromPaste`. */
+const GRID_ROOT_SELECTOR = ".pk-grid";
 
 /** Extract the first image file carried by a paste event, or `null`. */
 export function getClipboardImageFile(e: ClipboardEvent): File | null {
@@ -65,13 +65,13 @@ export function getClipboardRichHtml(e: ClipboardEvent): string | null {
  *
  * Three stand-downs, each a component that owns the paste itself:
  *
- *  - **`defaultPrevented`** — something downstream already handled it. av-grid
+ *  - **`defaultPrevented`** — something downstream already handled it. The grid
  *    calls `preventDefault()` on a successful Excel paste into a selection.
  *  - **an editable target** (input, textarea, select, or a contentEditable
  *    host — which includes Monaco's hidden textarea). A native paste into an
  *    input performs the insertion as the event's *default action*, so
  *    `defaultPrevented` stays false and this check is what covers it.
- *  - **inside a grid.** av-grid only calls `preventDefault()` when the paste
+ *  - **inside a grid.** The grid only calls `preventDefault()` when the paste
  *    actually landed, so a paste it rejected (nothing selected, copy-paste
  *    disabled) would otherwise spawn a viewer tab while the user is working in
  *    the grid.

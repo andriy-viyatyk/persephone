@@ -1,3 +1,5 @@
+import type { gridTexts } from "@persephone-ui/av-grid";
+
 /** Shared UI defaults for UIKit. Standalone consumers use these English values. */
 export const defaultUikitText = {
     /** The language of the names of months and weekdays. */
@@ -24,6 +26,19 @@ export const defaultUikitText = {
     month: "Month",
     year: "Year",
     noDate: "This isn't a complete date",
+    chooseRange: "Choose the first and the last day",
+    whichEnds: "First day, last day or both",
+    fromDate: "From {date}",
+    toDate: "To {date}",
+    noRange: "These aren't two complete dates",
+    rangeOrder: "The end is before the beginning",
+    monthsLeftOut: "Months are left out here",
+    whichNumbers: "Lowest number, highest number or both",
+    calculator: "Calculator",
+    deleteLast: "Delete the last character",
+    workOut: "Work it out",
+    noNumber: "This isn't a number",
+    numberOrder: "The first number is greater than the second one",
 } as const;
 
 export type UikitText = { [K in keyof typeof defaultUikitText]: string };
@@ -37,4 +52,17 @@ export function uikitText(name: UikitTextName): string {
 
 export function setUikitText(overrides: Partial<UikitText>): void {
     currentUikitText = { ...defaultUikitText, ...overrides };
+}
+
+/** The texts of the data grid, for `kit-grid.ts`: the application gives them when it starts, and the grid is loaded later. */
+export type GridTexts = typeof gridTexts;
+
+let currentGridTexts: Partial<GridTexts> = {};
+
+export function appGridTexts(): Partial<GridTexts> {
+    return currentGridTexts;
+}
+
+export function setGridTexts(texts: Partial<GridTexts>): void {
+    currentGridTexts = texts;
 }

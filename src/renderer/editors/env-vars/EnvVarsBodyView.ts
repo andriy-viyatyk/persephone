@@ -9,7 +9,8 @@ import { SegmentedControl, type Segment } from "@persephone-ui/core";
 import { nameElement } from "../../uikit/shared/name-element";
 import type { SelectableRowProps } from "../../uikit/SelectableRow/SelectableRowView";
 import { SelectableRowView } from "../../uikit/SelectableRow/SelectableRowView";
-import { DataGridView, type AddRowsEvent, type CellEditEvent, type Column, type DataGridInstance, type DataGridProps, type DeleteRowsEvent } from "../../uikit/DataGrid";
+import type { AddRowsEvent, Column } from "@persephone-ui/av-grid";
+import { AVGrid } from "../../uikit/kit-grid";
 import { createDepsGate, type DepsGate } from "../../uikit/shared/deps-gate";
 import { KeyedList } from "../../uikit/shared/keyed-list";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -17,6 +18,7 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { t } from "../../../shared/i18n/t";
 import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
+import { showGridContextMenu } from "../../api/dialogs/grid-context-menu";
 import { DEFAULT_PROFILE } from "../../api/board-vars/types";
 import type { EnvVarsEditor, EnvVarsEditorState } from "./EnvVarsEditor";
 
@@ -280,11 +282,10 @@ class VariablesGridView extends VanillaView<{
     private rowCounter = 0;
     private appliedData: Record<string, string> | null = null;
     private seedRows: VarRow[] = [];
-    private grid: DataGridInstance<VarRow> | undefined;
+    private grid: AVGrid<VarRow> | undefined;
     private applyQueued = false;
     private applyingRows = false;
     private live = false;
-    private dataGridView: DataGridView<VarRow> | undefined;
     private contentPanel: HTMLDivElement | undefined;
     private warningPanel: HTMLDivElement | undefined;
     private warningText: HTMLSpanElement | undefined;
@@ -315,14 +316,31 @@ class VariablesGridView extends VanillaView<{
         this.warningText = warningText;
         this.root.append(contentPanel, warningPanel);
 
-        const seeded = this.syncSeed(this.props);
-        const dataGridView = this.child(new DataGridView<VarRow>(this.gridProps(seeded ? this.seedRows : this.rowsForGrid())));
-        this.dataGridView = dataGridView;
-        contentPanel.append(dataGridView.root);
-        dataGridView.mount();
+        this.syncSeed(this.props);
+        const grid = AVGrid.create<VarRow>(contentPanel, {
+            name: "env-vars-grid",
+            columns: varColumns(),
+            rows: this.seedRows,
+            getRowKey: (row) => row._rowKey,
+            editable: true,
+            canAddRows: true,
+            canDeleteRows: true,
+            newRow: () => ({ _rowKey: this.nextRowKey(), name: "", value: "" }),
+            onEdit: this.scheduleApply,
+            onAddRows: this.handleAddRows,
+            onDeleteRows: this.scheduleApply,
+            onGridContextMenu: showGridContextMenu,
+            rowNoun: "variable",
+            disableFiltering: true,
+            disableSorting: true,
+            rowHeight: 28,
+            fitToWidth: true,
+        });
+        this.grid = grid;
+        this.own(() => grid.destroy());
 
         if (!isPageAutoFocusBlocked()) {
-            this.grid?.focus();
+            grid.focus();
         }
         this.depsGate.prime(this.dependencies(this.props));
     }
@@ -334,14 +352,12 @@ class VariablesGridView extends VanillaView<{
         data: Record<string, string>;
 
     }): void {
-        const seeded = this.syncSeed(props);
-        this.dataGridView?.update(this.gridProps(seeded ? this.seedRows : this.rowsForGrid()));
+        if (this.syncSeed(props)) this.grid?.setRows(this.seedRows);
     }
 
     protected onDispose(): void {
         this.live = false;
         this.grid = undefined;
-        this.dataGridView = undefined;
         this.contentPanel = undefined;
         this.warningPanel = undefined;
         this.warningText = undefined;
@@ -369,48 +385,13 @@ class VariablesGridView extends VanillaView<{
         return true;
     }
 
-    private gridProps(rows: readonly VarRow[]): DataGridProps<VarRow> {
-        return {
-            name: "env-vars-grid",
-            columns: varColumns(),
-            rows,
-            getRowKey: (row) => row._rowKey,
-            onGrid: this.handleGrid,
-            editable: true,
-            canAddRows: true,
-            canDeleteRows: true,
-            newRow: () => ({ _rowKey: this.nextRowKey(), name: "", value: "" }),
-            onEdit: this.handleEdit,
-            onAddRows: this.handleAddRows,
-            onDeleteRows: this.handleDeleteRows,
-            rowNoun: "variable",
-            disableFiltering: true,
-            disableSorting: true,
-            rowHeight: 28,
-            fitToWidth: true,
-        };
-    }
-
-    private readonly handleGrid = (grid: DataGridInstance<VarRow> | null): void => {
-        this.grid = grid ?? undefined;
-    };
-
-    private readonly handleEdit = (_event: CellEditEvent<VarRow>): void => {
-        this.scheduleApply();
-    };
-
     private readonly handleAddRows = (event: AddRowsEvent<VarRow>): void => {
         event.rows.forEach((row) => { row._rowKey = this.nextRowKey(); });
         this.scheduleApply();
     };
 
-    private readonly handleDeleteRows = (_event: DeleteRowsEvent<VarRow>): void => {
-        this.scheduleApply();
-    };
-
     /**
-     * Batching boundary, not a deferred effect. `handleEdit`, `handleAddRows` and
-     * `handleDeleteRows` can all fire within one user action — a multi-cell paste, a multi-row
+     * Batching boundary, not a deferred effect. `onEdit`, `onAddRows` and `onDeleteRows` can all fire within one user action — a multi-cell paste, a multi-row
      * delete — and `applyQueued` collapses them into a single validate-and-write. Without it each
      * event would run `validateRows` and `setProfileData` on its own, and every `setProfileData`
      * dispatches editor state synchronously, which can reseed this grid while its mutable row
@@ -421,7 +402,7 @@ class VariablesGridView extends VanillaView<{
      * immediately and collapse nothing. The `live`/`isDestroyed` checks below guard the genuinely
      * deferred callback and must stay with it.
      */
-    private scheduleApply(): void {
+    private readonly scheduleApply = (): void => {
         if (this.applyQueued) return;
         this.applyQueued = true;
         queueMicrotask(() => {
@@ -441,7 +422,7 @@ class VariablesGridView extends VanillaView<{
                 this.applyingRows = false;
             }
         });
-    }
+    };
 
     private setWarning(warning: string | undefined): void {
         if (this.warningText) this.warningText.textContent = warning ?? "";
@@ -450,10 +431,6 @@ class VariablesGridView extends VanillaView<{
 
     private nextRowKey(): string {
         return `var-${++this.rowCounter}`;
-    }
-
-    private rowsForGrid(): readonly VarRow[] {
-        return this.grid?.getRows() ?? this.seedRows;
     }
 }
 

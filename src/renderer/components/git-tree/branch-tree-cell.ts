@@ -1,9 +1,8 @@
 /**
- * SVG commit-graph cell for the Git Tree component (; ported to av-grid in
- * ).
+ * SVG commit-graph cell for the Git Tree component .
  *
- * A dumb painter of one row's swimlane slice (computed by `swimlane-layout.ts`). Under av-grid a
- * `render` hook supplies cell *content* inside the library's own pooled `.avg-data-cell`, so
+ * A dumb painter of one row's swimlane slice (computed by `swimlane-layout.ts`). A
+ * `render` hook supplies cell *content* inside the library's own pooled `.pk-grid-data-cell`, so
  * the absolute box, the forwarded `className`, the background, the borders, and `overflow: hidden`
  * belong to the cell, and the hover and selection tints land on this cell exactly as they land on a
  * text cell.
@@ -12,7 +11,7 @@
  * shrinking the column slides the clip edge, never rescales the graph. The
  * two declarations that make that true live in `GitTree.css`.
  */
-import type { CellRenderer } from "../../uikit/DataGrid";
+import type { CellRenderer } from "@persephone-ui/av-grid";
 import type { GitCommitRow } from "./swimlane-layout";
 
 export const GIT_TREE_ROW_HEIGHT = 24;
@@ -43,26 +42,9 @@ function edgePath(x1: number, y1: number, x2: number, y2: number): string {
  *
  * ## The markup's formatting is a performance contract, not a style choice
  *
- * av-grid re-renders a cell only when the dirty set names it, its row or its column
- * (`render/renderInfo.ts`) — so a hover move dirties two rows and a selection change dirties the
- * affected cells. This column's content is a pure function of its row, so on those repaints the
- * string is *identical*, and av-grid's string path skips the write:
- * `if (el.innerHTML !== rendered) el.innerHTML = rendered`.
- *
- * That comparison reads `innerHTML` back, which **re-serializes** the parsed subtree, so it matches
- * only when what we wrote is what the serializer emits. Which means: explicit closing tags (never
- * `/>` — the serializer writes `></path>`), double-quoted values, `viewBox` cased exactly so (the
- * parser adjusts `viewbox` and the serializer emits the adjusted name), dashed property names
- * (`stroke-width`, not the camel-case property name), a stable attribute order, and no character that gets
- * escaped on the way out. Break any of those and the graph column re-parses on every hover move for
- * nothing.
- *
- * A string rather than an element for the same reason: av-grid's element path has **no** equality
- * guard at all — it does `textContent = ""` then `appendChild` unconditionally — and `CellContext`
- * does not hand the renderer its cell, so a renderer cannot memoize on its own.
- *
- * (av-grid 2.2.2 makes the skip exact, comparing against the last string assigned rather than a
- * re-serialization. The rules above stop being load-bearing then, but stay correct.)
+ * The grid paints a cell again when its row or column has changed, also when only the mouse is over the row. It leaves a cell
+ * alone whose string is the same as before, so the string has to depend on nothing but the row. An element would be put in
+ * anew each time.
  */
 export function makeBranchTreeCell(maxColumns: number): CellRenderer<GitCommitRow> {
     const width = graphWidth(maxColumns);
@@ -88,7 +70,7 @@ export function makeBranchTreeCell(maxColumns: number): CellRenderer<GitCommitRo
         }
         // `fill` is a plain presentation attribute because the lane colours are literal palette hex
         // from `swimlane-layout.ts`. The ring's `stroke` is not here at all: it has to be
-        // `var(--avg-cell-bg)`, and `var()` is invalid in a presentation attribute — so it comes
+        // `var(--pk-grid-cell-bg)`, and `var()` is invalid in a presentation attribute — so it comes
         // from the `.git-graph-node` rule in `GitTree.css`.
         out +=
             `<circle class="git-graph-node" cx="${laneX(node.column)}" cy="${MID}" ` +

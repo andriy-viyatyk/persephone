@@ -1,6 +1,6 @@
 import type { ILink } from "../../api/types/io.tree";
 import type { IconName } from "../../theme/icon-registry";
-import type { GridModelCapability } from "../../uikit/DataGrid";
+import type { GridModelCapability } from "../../uikit/shared/pooled-row-host";
 import type { ImageRoute } from "./routed-src";
 import { LinksListView } from "./LinksListView";
 import type { LinksListProps } from "./LinksList";

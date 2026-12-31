@@ -12,7 +12,8 @@ import { formatDate, formatDateTime, formatTime, formatRelativeTime, formatNumbe
 import { api } from "../../ipc/renderer/api";
 import type { LanguagePack } from "../../shared/i18n/pack";
 import { texts } from "@persephone-ui/core";
-import { setUikitText } from "../uikit/shared/uikit-text";
+import { setGridTexts, setUikitText } from "../uikit/shared/uikit-text";
+import { translatedGridTexts } from "./grid-texts";
 
 const nodeFs = require("fs") as typeof import("fs");
 
@@ -103,7 +104,21 @@ setUikitText({
     month: t("uikit.month"),
     year: t("uikit.year"),
     noDate: t("uikit.noDate"),
+    chooseRange: t("uikit.chooseRange"),
+    whichEnds: t("uikit.whichEnds"),
+    fromDate: t("uikit.fromDate", { date: "{date}" }),
+    toDate: t("uikit.toDate", { date: "{date}" }),
+    noRange: t("uikit.noRange"),
+    rangeOrder: t("uikit.rangeOrder"),
+    monthsLeftOut: t("uikit.monthsLeftOut"),
+    whichNumbers: t("uikit.whichNumbers"),
+    calculator: t("uikit.calculator"),
+    deleteLast: t("uikit.deleteLast"),
+    workOut: t("uikit.workOut"),
+    noNumber: t("uikit.noNumber"),
+    numberOrder: t("uikit.numberOrder"),
 });
+setGridTexts(translatedGridTexts());
 texts.loading = t("common.loading");
 texts.search = t("menus.searchPlaceholder");
 texts.nothingFound = t("uikit.nothingFound");
@@ -114,6 +129,9 @@ texts.more = t("uikit.more");
 texts.selectAll = t("uikit.selectAll");
 texts.clear = t("menus.clear");
 texts.close = t("common.close");
+texts.from = t("uikit.rangeFrom");
+texts.to = t("uikit.rangeTo");
+texts.range = t("uikit.range");
 texts.cancel = t("common.cancel");
 texts.moreNotifications = t("uikit.waitingNotifications", { count: "{count}" });
 

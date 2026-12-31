@@ -1,10 +1,6 @@
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
-import {
-    DataGridView,
-    type DataGridInstance,
-    type DataGridProps,
-} from "../../uikit/DataGrid";
+import { AVGrid, type AVGridOptions } from "../../uikit/kit-grid";
 import {
     createPanelElement,
     type PanelStyleProps,
@@ -26,11 +22,6 @@ interface GridProjection {
     error: GridEditorState["error"];
 }
 
-interface GridSnapshot {
-    state: GridEditorState;
-    rows: readonly any[];
-}
-
 function rootPanelProps(): PanelStyleProps {
     return {
         name: "grid-editor-root",
@@ -49,33 +40,20 @@ function selectGridProjection(state: GridEditorState): GridProjection {
     };
 }
 
-function readGridSnapshot(model: GridEditor): GridSnapshot {
-    const state = model.state.get();
-    return { state, rows: model.rowsForGrid() };
-}
-
-function gridProps(props: GridBodyViewProps, onGrid: DataGridProps["onGrid"]): DataGridProps<any> {
-    const { model } = props;
-    const { state, rows } = readGridSnapshot(model);
-    const canWrite = model.canWrite;
-
+/** All of them at every change: the grid compares with what it has. */
+function gridOptions(model: GridEditor): AVGridOptions<any> {
+    const { columns, search, filters } = model.state.get();
+    const { canWrite } = model;
     return {
         name: `grid-editor-${model.editorId}`,
-        columns: state.columns,
-        rows,
+        columns,
+        rows: model.rowsForGrid(),
         getRowKey,
         rowNoun: "row",
-        // Pass `state.search` verbatim: an empty string means "no search", not an absent option.
-        // `invalidatePushed()` retains the key set, so a cleared search remains representable.
-        searchString: state.search,
-        // Only filters naming a live column reach av-grid — it validates the option loudly and
-        // takes the whole grid down over a filter whose column is gone. Persisted filters outlive
-        // their columns routinely: toggling the CSV header row renames every column, and 
-        // renamed header-free CSV's columns once and for all. Pruned here rather than in state, so
-        // a filter whose column comes back is still there when it does.
-        filters: state.filters.filter((f) =>
-            state.columns.some((c) => String(c.key) === f.columnKey),
-        ),
+        searchString: search,
+        // The grid refuses a filter without its column, and filters outlive columns: the header row of a CSV renames all of
+        // them. Left out here and not in the state, so that such a filter is there again when its column comes back.
+        filters: filters.filter((filter) => columns.some(({ key }) => String(key) === filter.columnKey)),
         filterBar: true,
         editable: canWrite,
         canAddRows: canWrite,
@@ -84,7 +62,6 @@ function gridProps(props: GridBodyViewProps, onGrid: DataGridProps["onGrid"]): D
         canDeleteColumns: canWrite,
         newRow: model.newRow,
         newColumn: model.newColumn,
-        onGrid,
         onEdit: model.onEdit,
         onAddRows: model.onAddRows,
         onDeleteRows: model.onDeleteRows,
@@ -94,7 +71,6 @@ function gridProps(props: GridBodyViewProps, onGrid: DataGridProps["onGrid"]): D
         onFiltersChange: model.onFiltersChange,
         onSortChange: model.onSortChange,
         onVisibleRowsChange: model.onVisibleRowsChange,
-        onGetOptions: model.onGetOptions,
         onGridContextMenu: showGridContextMenu,
     };
 }
@@ -104,30 +80,12 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
     private contentPanel!: HTMLDivElement;
     private errorPanel!: HTMLDivElement;
     private errorText!: HTMLSpanElement;
-    private dataGridView!: DataGridView<any>;
+    private grid!: AVGrid<any>;
     private modelSubscription: (() => void) | undefined;
     private queueSubscription: (() => void) | undefined;
-    private liveGrid: DataGridInstance<any> | null = null;
-
-    private readonly onGrid = (grid: DataGridInstance<any> | null): void => {
-        if (!grid) {
-            this.releaseGridHandles();
-            return;
-        }
-
-        if (!this.model.contentHost) {
-            this.liveGrid = null;
-            this.model.setGrid(null);
-            return;
-        }
-
-        this.publishGrid(grid);
-    };
 
     private readonly handleQueue = (event: GridQueueEvent): void => {
-        const grid = this.liveGrid;
-        if (!grid) return;
-
+        const { grid } = this;
         switch (event.type) {
             case "focus":
                 grid.focus();
@@ -146,14 +104,8 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
 
     protected onMount(): void {
         this.model = this.props.model;
-        // `minHeight: 0` is load-bearing, not defensive. A flex item defaults to
-        // `min-height: auto`, so it cannot shrink below its content — and av-grid writes its own
-        // measured height into the subtree, which makes that content floor whatever the grid was
-        // last sized at. Opening the script panel then shrinks this panel's *container* while the
-        // panel itself stays at its old height, overflowing downward and painting over the script
-        // panel: the splitter ends up under the grid's scroll element and cannot be grabbed at all
-        // (`elementFromPoint` on it returns `render-grid-scroll`). Monaco and Markdown bodies have
-        // no such internal height, which is why the symptom was grid-only.
+        // `minHeight: 0`: the grid writes its measured height, and the panel has to be able to shrink below that when the
+        // script panel opens.
         const contentPanel = createPanelElement({ direction: "column", flex: true, minHeight: 0 });
         const errorText = createTextElement("", { color: "warning", preWrap: true });
         const errorPanel = createPanelElement(
@@ -164,16 +116,15 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
         this.errorPanel = errorPanel;
         this.errorText = errorText;
         this.root.append(contentPanel, errorPanel);
-        this.dataGridView = this.child(new DataGridView(gridProps(this.props, this.onGrid)));
-        this.contentPanel.append(this.dataGridView.root);
-        this.dataGridView.mount();
-        this.setHostVisibility(!!this.model.contentHost);
+        this.grid = AVGrid.create(contentPanel, { ...gridOptions(this.model), columns: this.model.columnsForNewGrid() });
+        this.own(() => this.grid.destroy());
 
-        if (!this.model.contentHost) {
-            this.setHostVisibility(false);
-        } else {
+        if (this.model.contentHost) {
+            this.model.setGrid(this.grid);
             this.subscribeToModel();
-            this.focusIfAllowed();
+            if (!isPageAutoFocusBlocked()) this.grid.focus();
+        } else {
+            this.hide();
         }
 
         this.own(() => this.unsubscribeFromModel());
@@ -187,22 +138,22 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
 
         if (modelChanged) {
             this.unsubscribeFromModel();
-            this.releaseGridHandles();
+            this.model.setGrid(null);
             this.model = props.model;
         }
 
-        this.updateDataGrid(props);
+        this.updateGrid();
 
         if (!hasHost) {
             if (previousHasHost || modelChanged || this.modelSubscription || this.queueSubscription) {
                 this.unsubscribeFromModel();
-                this.releaseGridHandles();
+                this.model.setGrid(null);
             }
-            this.setHostVisibility(false);
+            this.hide();
         } else {
             // A released subscription is what says the host was away.
             if (modelChanged || !this.modelSubscription) {
-                this.publishExistingGrid();
+                this.model.setGrid(this.grid);
                 this.subscribeToModel();
             } else {
                 this.applyProjection(selectGridProjection(this.model.state.get()));
@@ -236,10 +187,10 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
     private applyProjection(projection: GridProjection): void {
         // `TOneState.update` dispatches synchronously, so a throw here would abort the dispatch for
         // every later subscriber, and inside a virtualized cell it would abort the whole grid paint.
-        // The third-party grid throws on a columns/rows mismatch, so contain it and show the message
+        // The grid throws on a columns/rows mismatch, so contain it and show the message
         // where the editor already shows its errors.
         try {
-            this.updateDataGrid(this.props);
+            this.updateGrid();
         } catch (error) {
             const message = errMessage(error, "The grid failed to render");
             this.errorText.textContent = message;
@@ -251,7 +202,7 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
         }
 
         if (!this.model.contentHost) {
-            this.setHostVisibility(false);
+            this.hide();
             return;
         }
 
@@ -264,45 +215,18 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
         this.setHidden(this.errorPanel, !hasError);
     }
 
-    /** The embedded body may be re-pointed without changing its GridEditor identity. */
-    private updateDataGrid(props: GridBodyViewProps): void {
-        this.dataGridView.invalidatePushed();
-        this.dataGridView.update(gridProps(props, this.onGrid));
+    private updateGrid(): void {
+        this.grid.setOptions(gridOptions(this.model));
     }
 
-    private publishExistingGrid(): void {
-        const grid = this.dataGridView.grid;
-        if (!grid || !this.model.contentHost) return;
-        this.liveGrid = grid;
-        this.publishGrid(grid);
-    }
-
-    private publishGrid(grid: DataGridInstance<any>): void {
-        this.liveGrid = grid;
-        this.model.setGrid(grid);
-    }
-
-    private releaseGridHandles(): void {
-        this.liveGrid = null;
-        this.model.setGrid(null);
-    }
-
-    private setHostVisibility(visible: boolean): void {
-        if (!visible) {
-            this.setHidden(this.root, true);
-            this.setHidden(this.contentPanel, true);
-            this.setHidden(this.errorPanel, true);
-        }
+    private hide(): void {
+        this.setHidden(this.root, true);
+        this.setHidden(this.contentPanel, true);
+        this.setHidden(this.errorPanel, true);
     }
 
     private setHidden(element: HTMLElement, hidden: boolean): void {
         if (element.hidden !== hidden) element.hidden = hidden;
-    }
-
-    private focusIfAllowed(): void {
-        if (!isPageAutoFocusBlocked()) {
-            this.liveGrid?.focus();
-        }
     }
 }
 

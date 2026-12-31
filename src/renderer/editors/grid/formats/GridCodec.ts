@@ -1,4 +1,4 @@
-import type { Column } from "../../../uikit/DataGrid";
+import type { Column } from "@persephone-ui/av-grid";
 import { errMessage } from "../../../../shared/utils";
 import { getRowKey, registerRows } from "../utils/grid-utils";
 import { exactNumberValue, isExactNumber, markExactNumber } from "../utils/exact-numbers";

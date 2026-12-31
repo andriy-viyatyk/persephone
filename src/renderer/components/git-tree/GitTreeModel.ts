@@ -13,7 +13,7 @@
  */
 import { GitRepoModel, type GitRead, type GitRepoState } from "./GitRepoModel";
 import { git } from "../../api/git";
-import type { DataGridInstance } from "../../uikit/DataGrid";
+import type { AVGrid } from "@persephone-ui/av-grid";
 import type { GitCommit, GitRef } from "../../../ipc/git-ipc";
 import type { GitCommitRow } from "./swimlane-layout";
 import type { GitRefNodeKind } from "./git-refs-tree";
@@ -62,7 +62,7 @@ export class GitTreeModel extends GitRepoModel<GitTreeState> {
     /** Live grid handle, registered by the `<GitTree>` view on mount.
      *  Present only while the grid is rendered (i.e. the Git Tree is the page's
      *  main editor) — undefined otherwise, in which case `revealRef` no-ops. */
-    private grid: DataGridInstance<GitCommitRow> | undefined;
+    private grid: AVGrid<GitCommitRow> | undefined;
 
     constructor(opts?: { pageSize?: number }) {
         super(defaultGitTreeState);
@@ -147,7 +147,7 @@ export class GitTreeModel extends GitRepoModel<GitTreeState> {
 
     /** Register (or clear) the live grid handle. The `<GitTree>` view calls
      *  this from `onGrid` — on mount with the instance, on dispose with `undefined`. */
-    setGrid(grid: DataGridInstance<GitCommitRow> | undefined): void {
+    setGrid(grid: AVGrid<GitCommitRow> | undefined): void {
         this.grid = grid;
     }
 

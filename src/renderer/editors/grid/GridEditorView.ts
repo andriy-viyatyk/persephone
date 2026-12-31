@@ -5,6 +5,7 @@ import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView"
 import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
 import { InputView } from "../../uikit/Input/InputView";
 import type { InputProps } from "../../uikit/Input/InputView";
+import { AVGrid, type ColumnsButton } from "../../uikit/kit-grid";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { showColumnsOptions } from "./components/ColumnsOptions";
 import { showCsvOptions } from "./components/CsvOptions";
@@ -22,7 +23,11 @@ const delimiterLabel = (delimiter: string) => (delimiter === "\t" ? "\\t" : deli
 class GridToolbarView extends VanillaView<GridToolbarProps> {
     private model: GridEditor;
     private gridAvailabilitySubscription: (() => void) | undefined;
-    private columnsButton: IconButtonView | undefined;
+    /** Of the grid that is there now: it shows, hides and orders its columns. */
+    private columnsButton: ColumnsButton | undefined;
+    private shownGrid: AVGrid | undefined;
+    private readonly columnsHost = createContentsElement();
+    private editButton: IconButtonView | undefined;
     private csvButton: ButtonView | undefined;
 
     public constructor(props: GridToolbarProps) {
@@ -31,11 +36,11 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
     }
 
     protected onMount(): void {
-        this.columnsButton = this.child(new IconButtonView(this.columnsButtonProps()));
-        this.root.append(this.columnsButton.root);
-        this.columnsButton.mount();
+        this.editButton = this.child(new IconButtonView(this.editButtonProps()));
+        this.root.append(this.columnsHost, this.editButton.root);
+        this.editButton.mount();
         this.bindGridAvailability();
-        this.syncColumnsButton();
+        this.syncColumnButtons();
         this.syncCsvButton();
     }
 
@@ -45,13 +50,15 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
             this.model = props.model;
             this.bindGridAvailability();
         }
-        this.syncColumnsButton();
+        this.syncColumnButtons();
         this.syncCsvButton();
         this.csvButton?.update(this.csvButtonProps());
     }
 
     protected onDispose(): void {
+        this.columnsButton?.destroy();
         this.columnsButton = undefined;
+        this.editButton = undefined;
         this.csvButton = undefined;
         this.gridAvailabilitySubscription?.();
         this.gridAvailabilitySubscription = undefined;
@@ -68,19 +75,19 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
         }
     }
 
-    private columnsButtonProps(): IconButtonViewProps {
+    private editButtonProps(): IconButtonViewProps {
         return {
-            name: "grid-columns",
+            name: "grid-edit-columns",
             size: "small",
             title: t("editors.editColumns"),
-            icon: "columns",
+            icon: "edit",
             disabled: !this.model.gridAvailable.get() || !this.model.canWrite,
-            onClick: this.handleColumnsClick,
+            onClick: this.handleEditClick,
         };
     }
 
     private bindGridAvailability(): void {
-        const sync = () => this.syncColumnsButton();
+        const sync = () => this.syncColumnButtons();
         const unsubscribeGrid = this.model.gridAvailable.subscribe(sync);
         // An unreadable or locked text makes the grid read-only.
         const unsubscribeError = this.model.state.subscribe(sync, (s) => s.error);
@@ -93,8 +100,16 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
         };
     }
 
-    private syncColumnsButton(): void {
-        this.columnsButton?.update(this.columnsButtonProps());
+    private syncColumnButtons(): void {
+        this.editButton?.update(this.editButtonProps());
+        const { grid } = this.model;
+        if (this.shownGrid !== grid) {
+            this.columnsButton?.destroy();
+            this.shownGrid = grid;
+            this.columnsButton = grid && AVGrid.createColumnsButton(this.columnsHost, { grid, name: "grid-columns" });
+            if (this.columnsButton) this.columnsButton.element.dataset.size = "small";
+        }
+        if (this.columnsButton) this.columnsButton.element.disabled = Boolean(this.model.state.get().error);
     }
 
     private csvButtonProps(): ButtonViewProps {
@@ -111,7 +126,7 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
         };
     }
 
-    private readonly handleColumnsClick = (event: MouseEvent): void => {
+    private readonly handleEditClick = (event: MouseEvent): void => {
         const grid = this.model.grid;
         if (!grid || !(event.currentTarget instanceof Element)) return;
         void showColumnsOptions(

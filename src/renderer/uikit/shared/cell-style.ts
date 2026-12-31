@@ -1,4 +1,4 @@
-import type { CellStyle } from "../DataGrid";
+import type { CellStyle } from "@persephone-ui/render-grid";
 
 /** Apply geometry and the current coordinate produced by the RenderGrid renderer. */
 export function applyCellStyle(

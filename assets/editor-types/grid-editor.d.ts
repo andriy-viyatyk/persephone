@@ -98,12 +98,12 @@ export interface IGridSort {
 export interface IGridFilter {
     readonly columnKey: string;
     /**
-     * For a text filter, `value` is either `{ op, text }` for `contains`, `equals`, or
-     * `startsWith`, or `{ op }` for `blank` or `notBlank`. Custom filter values remain unknown.
+     * A condition: `{ op: "in" | "notIn", values: { value, label }[] }`, `{ op: "contains" | "notContains" | "startsWith" | "equals", text }`,
+     * `{ op: "containsAny" | "notContainsAny", texts }`, `{ op: "range" | "notRange", from, to }` for numbers and days, or `{ op: "blank" | "notBlank" }`.
      */
     readonly value?: unknown;
     readonly columnName?: string;
-    /** The filter kind; built-in text filters use `"text"`. */
+    /** Not used: `value.op` says what the filter does. */
     readonly type?: string;
     readonly displayFormat?: string;
 }

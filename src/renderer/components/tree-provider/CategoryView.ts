@@ -1,7 +1,7 @@
 import { showAppPopupMenu } from "../../api/dialogs/showPopupMenu";
 import { createComponentModelDriver, type ComponentModelDriver } from "../../core/state/model";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import type { GridModelCapability } from "../../uikit/DataGrid";
+import type { GridModelCapability } from "../../uikit/shared/pooled-row-host";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { InputView } from "../../uikit/Input/InputView";
 import { SpacerView } from "../../uikit/Spacer/SpacerView";

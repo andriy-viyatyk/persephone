@@ -1,43 +1,5 @@
-import { detectColumnWidth, TEXT_FILTER_OPS, type Column } from "../../../uikit/DataGrid";
+import { detectColumnWidth, type Column } from "@persephone-ui/av-grid";
 import { isExactNumber, markExactNumber } from "./exact-numbers";
-
-/**
- * Which filter body a column's funnel opens, as the Grid editor models it.
- *
- * Only two of av-grid's `FilterType` values are offered: the options checklist and the built-in
- * text filter. The checklist is the default for EVERY column, including strings — `detectColumns`
- * below runs on every file opened without persisted settings, so inferring text from the data
- * type or a distinct-value count would silently replace the checklist on the common
- * low-cardinality categorical column (`status`, `type`, `country`), where ticking known values
- * beats typing a predicate. Text is an explicit per-column choice made in Edit Columns.
- */
-export type GridFilterMode = "options" | "text";
-
-/** A column's effective mode. Anything that is not an explicit `"text"` is the checklist. */
-export function resolveFilterMode(column: Pick<Column, "filterType">): GridFilterMode {
-    return column.filterType === "text" ? "text" : "options";
-}
-
-/**
- * Stamp a mode onto a column, with the operator list that goes with it.
- *
- * `textFilterOps` and `filterType: "text"` travel together in both directions: av-grid's
- * validation rejects the field on any other column, and a text column without it would offer
- * only the three comparing chips instead of all five. The options arm therefore deletes both
- * fields rather than setting them to a default — an explicit `filterType: "options"` is
- * identical to an absent one, and the absent form is what the persisted setting stores.
- */
-export function withFilterMode(column: Column, mode: GridFilterMode): Column {
-    const next = { ...column };
-    if (mode === "text") {
-        next.filterType = "text";
-        next.textFilterOps = TEXT_FILTER_OPS;
-    } else {
-        delete next.filterType;
-        delete next.textFilterOps;
-    }
-    return next;
-}
 
 export interface GridData {
     columns: Column[];
@@ -55,8 +17,11 @@ const newColumnTypes = () => ({
     stringCount: 0,
     numberCount: 0,
     booleanCount: 0,
+    dateCount: 0,
 })
 
+/** A day, also with a time: `2026-03-11`, `2026-03-11T08:30:00Z`. */
+const DATE_TEXT = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}|$)/;
 const WIDTH_ROWS = 100;
 /** About what the sample alone could give. More columns make search and filtering take many seconds. */
 const MAX_COLUMNS = 1000;
@@ -87,6 +52,7 @@ function countType(types: ReturnType<typeof newColumnTypes>, row: any, key: stri
         types.booleanCount++;
     } else {
         types.stringCount++;
+        if (typeof value === "string" && DATE_TEXT.test(value)) types.dateCount++;
     }
 }
 
@@ -148,7 +114,10 @@ function detectColumns(data: any[], columnOrder?: readonly string[]): Column[] {
     return shown.map(({ column, typed, sample, rest, carriers }) => {
         const fromSample = typed || !rest;
         column.width = detectColumnWidth(fromSample ? sampledRows : carriers, column.key as string, column.name);
-        column.dataType = dataTypeOf(fromSample ? sample : rest);
+        const types = fromSample ? sample : rest;
+        column.dataType = dataTypeOf(types);
+        // Its filter opens with a calendar instead of a list of all days.
+        if (types.dateCount && types.dateCount === types.stringCount && !types.numberCount && !types.booleanCount) column.filterType = "date";
         return column;
     });
 }
@@ -161,7 +130,7 @@ function detectColumns(data: any[], columnOrder?: readonly string[]): Column[] {
  * serializer and carried a real bug: JSON that already contained the key got a visible column
  * whose values were overwritten with row indices and then deleted on save.
  *
- * **Why not av-grid's inference.** It probes only the first non-null row for an id-shaped
+ * **Why not the grid's own inference.** It probes only the first non-null row for an id-shaped
  * property and, finding one, uses `String(row[that])` for every row. Grid rows here are
  * arbitrary user JSON, which very often has an `id`: duplicates would collapse two rows into
  * one identity — so focus, editing, selection and delete address the wrong row — rows missing
@@ -170,7 +139,7 @@ function detectColumns(data: any[], columnOrder?: readonly string[]): Column[] {
  *
  * **Why the key is the row index.** A `focus.rowKey` of `"12"` persisted before a restart has
  * to resolve to row 12 afterwards, against row objects rebuilt from text by a fresh parse.
- * Seeding by index is what makes that work; av-grid's own WeakMap fallback does not survive a
+ * Seeding by index is what makes that work; the grid's own WeakMap fallback does not survive a
  * `setRows` that rebuilds the objects.
  */
 const rowKeys = new WeakMap<object, string>();

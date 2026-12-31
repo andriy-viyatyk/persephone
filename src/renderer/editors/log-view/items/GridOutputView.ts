@@ -1,6 +1,6 @@
 import { t } from "../../../../shared/i18n/t";
-import { DataGridView } from "../../../uikit/DataGrid/DataGridView";
-import type { Column, DataGridProps } from "../../../uikit/DataGrid/types";
+import type { Column } from "@persephone-ui/av-grid";
+import { AVGrid, type AVGridOptions } from "../../../uikit/kit-grid";
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
 import { createTextElement } from "../../../uikit/Text/text-style";
 import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
@@ -35,7 +35,8 @@ function mergeColumnsWithSaved(detected: Column[], saved?: SavedColumn[]): Colum
 
 export class GridOutputView extends VanillaView<GridOutputViewProps> {
     private readonly header: DialogHeaderView;
-    private readonly grid: DataGridView;
+    private readonly gridHost = createPanelElement({ direction: "column", minWidth: 0 });
+    private grid: AVGrid | undefined;
     private readonly action: IconButtonView;
     private readonly unlisted = createTextElement("", { size: "sm", color: "light" });
     private readonly panel = createPanelElement({ name: "log-grid-output", direction: "column", position: "relative", border: true, rounded: "md", overflow: "hidden", width: "fit-content", maxWidth: "100%", revealChildrenOnHover: true });
@@ -52,21 +53,25 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
         super(props, document.createElement("div"));
         this.root.style.display = "contents";
         this.currentEntryId = props.entry.id;
-        const source = this.syncColumns(props);
         this.header = new DialogHeaderView({ title: props.entry.title });
-        this.grid = new DataGridView(this.gridProps(source));
         this.action = new IconButtonView({ name: "log-grid-open-in-editor", hideUntilParentHover: true, size: "small", icon: "open-link", title: t("logView.openInGridEditor"), onClick: this.handleOpenInGrid });
         const actions = createPanelElement({ name: "log-grid-hover-actions", position: "absolute", top: 4, right: 4, zIndex: 1 });
         actions.append(this.action.root);
         this.unlisted.dataset.name = "log-grid-unlisted";
         this.unlisted.style.padding = "2px 8px";
-        this.panel.append(this.header.root, this.grid.root, this.unlisted, actions);
+        this.panel.append(this.header.root, this.gridHost, this.unlisted, actions);
         this.child(this.header);
-        this.child(this.grid);
         this.child(this.action);
     }
 
-    protected onMount(): void { this.header.mount(); this.grid.mount(); this.action.mount(); this.root.append(this.panel); }
+    protected onMount(): void {
+        this.header.mount();
+        this.action.mount();
+        this.root.append(this.panel);
+        const grid = AVGrid.create(this.gridHost, this.gridOptions(this.syncColumns(this.props)));
+        this.grid = grid;
+        this.own(() => grid.destroy());
+    }
 
     protected onUpdate(props: GridOutputViewProps): void {
         if (props.entry.id !== this.currentEntryId) {
@@ -76,8 +81,7 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
         }
         this.header.update({ title: props.entry.title });
         const source = this.syncColumns(props);
-        this.grid.invalidatePushed();
-        this.grid.update(this.gridProps(source));
+        this.grid?.setOptions(this.gridOptions(source));
     }
 
     protected onDispose(): void {
@@ -92,7 +96,7 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
         const all: unknown[] = Array.isArray(data) ? data : data && typeof data === "object" ? [data] : [];
         // Row keys are the row indices, also for rows that a script added.
         registerRows(all);
-        // av-grid cannot draw a row that is not an object; keep the same array when all are.
+        // The grid cannot draw a row that is not an object; keep the same array when all are.
         const isObjectRow = (row: unknown) => !!row && typeof row === "object";
         const source = all.every(isObjectRow) ? all : all.filter(isObjectRow);
 
@@ -110,7 +114,7 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
         return source;
     }
 
-    private gridProps(rows: unknown[]): DataGridProps {
+    private gridOptions(rows: unknown[]): AVGridOptions {
         const count = this.unlistedCount;
         this.unlisted.textContent = count ? t("editors.gridColumnsNotShown", { count }) : "";
         this.unlisted.hidden = !count;

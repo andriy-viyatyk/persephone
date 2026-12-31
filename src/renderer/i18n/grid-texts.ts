@@ -1,0 +1,71 @@
+import { t } from "../../shared/i18n/t";
+import type { GridTexts } from "../uikit/shared/uikit-text";
+
+/** The texts of the data grid. What a row is called is the option `rowNoun` of a grid: "row", "column" or "variable". */
+export function translatedGridTexts(): Partial<GridTexts> {
+    return {
+        copy: t("dialogs.popupCopy"),
+        copyAs: t("uikit.gridCopyAs"),
+        copyWithHeaders: t("uikit.gridCopyWithHeaders"),
+        copyAsTable: t("uikit.gridCopyAsTable"),
+        paste: t("dialogs.popupPaste"),
+        insertRows: (count, noun) =>
+            t(noun === "variable" ? "uikit.gridInsertVariables" : noun === "column" ? "uikit.gridInsertColumns" : "uikit.gridInsertRows", { count }),
+        addRows: (count, noun) =>
+            t(noun === "variable" ? "uikit.gridAddVariables" : noun === "column" ? "uikit.gridAddColumns" : "uikit.gridAddRows", { count }),
+        deleteRows: (count, noun) =>
+            t(noun === "variable" ? "uikit.gridDeleteVariables" : noun === "column" ? "uikit.gridDeleteColumns" : "uikit.gridDeleteRows", { count }),
+        addRow: (noun) => t(noun === "variable" ? "uikit.gridAddVariable" : noun === "column" ? "uikit.gridAddColumn" : "uikit.gridAddRow"),
+        insertColumns: (count) => t("uikit.gridInsertColumns", { count }),
+        addColumns: (count) => t("uikit.gridAddColumns", { count }),
+        deleteColumns: (count) => t("uikit.gridDeleteColumns", { count }),
+        insertColumn: t("uikit.gridInsertColumn"),
+        deleteColumn: t("uikit.gridDeleteColumn"),
+        addColumn: t("uikit.gridAddColumn"),
+        columns: t("uikit.gridColumns"),
+        resetColumns: t("uikit.gridResetColumns"),
+        fixedColumn: t("uikit.gridFixedColumn"),
+        lastColumn: t("uikit.gridLastColumn"),
+        onLastRow: t("uikit.gridOnLastRow"),
+        selectRow: t("uikit.gridSelectRow"),
+        filterOps: {
+            in: t("uikit.filterIn"),
+            notIn: t("uikit.filterNotIn"),
+            contains: t("uikit.filterContains"),
+            notContains: t("uikit.filterNotContains"),
+            containsAny: t("uikit.filterContainsAny"),
+            notContainsAny: t("uikit.filterNotContainsAny"),
+            startsWith: t("uikit.filterStartsWith"),
+            equals: t("uikit.filterEquals"),
+            range: t("uikit.filterRange"),
+            notRange: t("uikit.filterNotRange"),
+            blank: t("uikit.filterBlank"),
+            notBlank: t("uikit.filterNotBlank"),
+        },
+        filterNot: (values) => t("uikit.filterNot", { values }),
+        filterFrom: (value) => t("uikit.filterFrom", { value }),
+        filterTo: (value) => t("uikit.filterTo", { value }),
+        filterPeriods: {
+            "last-7-days": t("uikit.filterLast7Days"),
+            "last-30-days": t("uikit.filterLast30Days"),
+            "this-month": t("uikit.filterThisMonth"),
+            "last-month": t("uikit.filterLastMonth"),
+            "this-year": t("uikit.filterThisYear"),
+            "next-30-days": t("uikit.filterNext30Days"),
+        },
+        filterOrEmpty: (condition) => t("uikit.filterOrEmpty", { condition }),
+        filterNotEmpty: (condition) => t("uikit.filterButNotEmpty", { condition }),
+        filterCondition: t("uikit.filterCondition"),
+        filterWithEmpty: t("uikit.filterWithEmpty"),
+        filterSearch: t("uikit.filterSearch"),
+        filterText: t("uikit.filterText"),
+        filterLines: t("uikit.filterLines"),
+        filterAddValue: (text) => t("uikit.filterAddValue", { text }),
+        filterMore: t("uikit.filterMore"),
+        emptyValue: t("uikit.filterEmptyValue"),
+        applyFilter: t("common.apply"),
+        clearFilter: t("menus.clear"),
+        clearAllFilters: t("uikit.filterClearAll"),
+        removeFilter: (column) => t("uikit.filterRemove", { column }),
+    };
+}

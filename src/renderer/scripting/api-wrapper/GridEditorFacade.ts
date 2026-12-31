@@ -24,13 +24,18 @@ const GRID_ELEMENTS = [
         name: "grid-column-filter",
         purpose: "Open a column's filter.",
         where: "filter button at the right edge of each column header; shown on hover, when the column is filtered, or while its popup is open",
-        selector: '.avg-filter-button.avg-column-filtered, .avg-filter-button.avg-filter-open, .avg-header-cell:hover .avg-filter-button',
-        reveal: { selector: ".avg-filter-button", display: "inline-flex" },
+        selector: '.pk-grid-filter-button.pk-grid-column-filtered, .pk-grid-filter-button.pk-grid-filter-open, .pk-grid-header-cell:hover .pk-grid-filter-button',
+        reveal: { selector: ".pk-grid-filter-button", display: "inline-flex" },
     },
     {
         name: "grid-columns",
-        purpose: "Open Edit Columns.",
-        where: "Edit Columns button on the left side of the grid toolbar",
+        purpose: "Open the list of columns, to show, hide and order them.",
+        where: "Columns button on the left side of the grid toolbar",
+    },
+    {
+        name: "grid-edit-columns",
+        purpose: "Open Edit Columns: names, types, adding and deleting columns.",
+        where: "pencil button beside the Columns button on the left side of the grid toolbar",
     },
     {
         name: "grid-csv-options",
@@ -40,12 +45,12 @@ const GRID_ELEMENTS = [
     {
         name: "columns-options-apply",
         purpose: "Apply column edits.",
-        where: "in the Columns popup, bottom-right",
+        where: "in the Edit Columns popup, bottom-right",
     },
     {
         name: "columns-options-cancel",
         purpose: "Discard column edits.",
-        where: "in the Columns popup, bottom-right, left of Apply",
+        where: "in the Edit Columns popup, bottom-right, left of Apply",
     },
     {
         name: "csv-options-header",
@@ -74,7 +79,7 @@ const GRID_EDITOR_MEMBERS: readonly IAiMember[] = [
     { name: "searchText", kind: "property", summary: "Current search text." },
     { name: "sort", kind: "property", summary: "Current single-column sort, or undefined." },
     { name: "filters", kind: "property", summary: "Current column filters (read-only).",
-        help: "A text filter has type \"text\" and value { op, text } for contains, equals or startsWith, or { op } for blank or notBlank; other filter values are not described." },
+        help: "value is a condition: { op: \"in\" | \"notIn\", values: [{ value, label }] }, { op: \"contains\" | \"notContains\" | \"startsWith\" | \"equals\", text }, { op: \"containsAny\" | \"notContainsAny\", texts }, { op: \"range\" | \"notRange\", from, to } for numbers and days, or { op: \"blank\" | \"notBlank\" }." },
     { name: "selection", kind: "property", summary: "Selected cell range (not row checkboxes), or undefined." },
     { name: "hiddenColumns", kind: "property", summary: "Keys of hidden columns." },
     { name: "visibleRowCount", kind: "property", summary: "Rows the user sees now, after search and filters." },
@@ -136,7 +141,7 @@ export class GridEditorFacade extends ElementEditorFacade<GridEditor> implements
     /**
      * A **copy** of the rows.
      *
-     * av-grid owns the live array, so handing it out directly would give a script
+     * The grid owns the live array, so handing it out directly would give a script
      * something it could mutate without the grid repainting or the file being written — which
      * looks like it worked. Before the migration this returned an immer-frozen array, where the
      * same mutation silently did nothing. A copy is honest in both directions: use `editCell` to
@@ -173,7 +178,8 @@ export class GridEditorFacade extends ElementEditorFacade<GridEditor> implements
 
     get filters(): IGridFilter[] | undefined {
         if (!this.editor.page) return undefined;
-        return this.editor.state.get().filters.map((filter) => ({
+        // The grid gives filters that an older version has stored in the new form.
+        return (this.editor.grid?.getFilters() ?? this.editor.state.get().filters).map((filter) => ({
             columnKey: String(filter.columnKey),
             value: copyValue(filter.value),
             columnName: filter.columnName,

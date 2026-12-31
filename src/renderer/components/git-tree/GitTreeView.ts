@@ -1,14 +1,7 @@
 /** Native implementation of the reusable Git Tree. */
-import { DataGridView } from "../../uikit/DataGrid/DataGridView";
-import {
-    defaultColumnWidth,
-    type CellContext,
-    type CellRenderer,
-    type Column,
-    type DataGridInstance,
-    type DataGridProps,
-    type GridContextMenuEvent,
-} from "../../uikit/DataGrid";
+import type { CellContext, CellRenderer, Column, GridContextMenuEvent } from "@persephone-ui/av-grid";
+import { defaultColumnWidth } from "@persephone-ui/render-grid";
+import { AVGrid, type AVGridOptions } from "../../uikit/kit-grid";
 import type { MenuItem } from "../../core/events/context-menu";
 import { showGridContextMenu } from "../../api/dialogs/grid-context-menu";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
@@ -77,7 +70,7 @@ const renderSubject = (cell: CellContext<GitCommitRow>): string => {
     const row = cell.row;
     if (!row) return "";
     if (row.recordType !== "commit") {
-        return `<span class="git-special-subject avg-cell-text">${cell.highlight(row.subject)}</span>`;
+        return `<span class="git-special-subject pk-grid-cell-text">${cell.highlight(row.subject)}</span>`;
     }
     let chips = "";
     for (const ref of row.refs) {
@@ -85,7 +78,7 @@ const renderSubject = (cell: CellContext<GitCommitRow>): string => {
             `<span class="git-ref-badge" style="color:${REF_COLOR[ref.kind]}">` +
             `${cell.highlight(ref.name)}</span>`;
     }
-    return `${chips}<span class="avg-cell-text">${cell.highlight(row.subject)}</span>`;
+    return `${chips}<span class="pk-grid-cell-text">${cell.highlight(row.subject)}</span>`;
 };
 
 const renderHash = (cell: CellContext<GitCommitRow>): string => {
@@ -93,7 +86,7 @@ const renderHash = (cell: CellContext<GitCommitRow>): string => {
     if (!row) return "";
     const isHead = row.recordType === "commit" && row.refs.some((ref) => ref.kind === "head");
     const style = isHead ? ` style="color:${REF_COLOR.head}"` : "";
-    return `<span class="avg-cell-text"${style}>${cell.highlight(row.shortHash)}</span>`;
+    return `<span class="pk-grid-cell-text"${style}>${cell.highlight(row.shortHash)}</span>`;
 };
 
 function buildColumns(
@@ -118,7 +111,7 @@ function buildColumns(
     const date: Column<GitCommitRow> = {
         key: "authorDate",
         name: t("menus.dateColumn"),
-        width: compact ? 94 : 160,
+        width: compact ? 108 : 160,
         resizable: true,
         formatValue: (_c, row) => dateText(row.authorDate),
     };
@@ -194,106 +187,35 @@ function refitGraphColumn(
     return next;
 }
 
-/**
- * The native grid owns its rows, and the projection is rebuilt only when commits or leading rows
- * change. This prevents an unrelated parent update from replacing all rows and resetting av-grid's
- * pooled cells.
- */
+/** The rows are made again only when the commits or the leading rows change: new rows would repaint all of the grid. */
 export class GitTreeView extends VanillaView<GitTreeProps> {
-    private readonly gridView: DataGridView<GitCommitRow>;
     private readonly footer: LoadMoreFooter;
     private readonly sideSelectRef: { current: GitTreeSideSelect | undefined };
-    private readonly onGridContextMenu = (event: GridContextMenuEvent<GitCommitRow>, items: MenuItem[]) =>
-        showGridContextMenu(event, items);
-    private readonly onCellClick = (cell: CellContext<GitCommitRow>, event: MouseEvent): void => {
-        if (String(cell.column.key) === SIDE_SELECT_KEY) {
-            handleSideSelectClick(event.target, cell.row, this.sideSelectRef.current);
-            return;
-        }
-        this.props.onSelectCommit?.(cell.row.hash);
-    };
-    private readonly onColumnResize = (): void => {
-        if (this.emitTimer !== undefined) window.clearTimeout(this.emitTimer);
-        this.emitTimer = window.setTimeout(() => {
-            this.emitTimer = undefined;
-            this.emitLayout();
-        }, RESIZE_EMIT_DELAY);
-    };
-    private readonly onColumnsReorder = (): void => this.emitLayout();
     private emitTimer: number | undefined;
-    private grid: DataGridInstance<GitCommitRow> | undefined;
-    private columns: Column<GitCommitRow>[];
+    private grid: AVGrid<GitCommitRow> | undefined;
     private structureKey: string;
-    private maxColumns: number;
+    private maxColumns = 0;
     private selectedHash: string | undefined;
-
-    /**
-     * Last applied `sideSelect.selectionKey`, tracked as a FIELD rather than read back off
-     * `this.props` in `onUpdate`. `VanillaView.update()` assigns `this.props = props` *before*
-     * calling `onUpdate` (`uikit/shared/vanilla-view.ts:76`), so `this.props` is already the new
-     * value there — reading it as "previous" made the repaint guard permanently false.
-     */
+    /** What was applied last. `this.props` has the new values already when `onUpdate` runs. */
     private sideSelectKey: string | undefined;
     private lastCommits: readonly unknown[] | undefined;
     private lastLeadingRows: GitCommitRow[] | undefined;
-    private rows: GitCommitRow[];
-    private boundModel: GitTreeProps["model"];
+    private rows: GitCommitRow[] = [];
+    private readonly boundModel: GitTreeProps["model"];
 
     constructor(props: GitTreeProps) {
-        const sideSelectRef: { current: GitTreeSideSelect | undefined } = {
-            current: props.sideSelect,
-        };
-        const target: { view?: GitTreeView } = {};
-        const initialRows = toCommitRows(props.model.state.get().commits, LANE_COLORS);
-        const rows = props.leadingRows?.length
-            ? [...props.leadingRows, ...initialRows]
-            : initialRows;
-        const maxColumns = maxColumnCount(rows);
-        const sideSelectCell = props.sideSelect
-            ? makeSideSelectCell(sideSelectRef)
-            : undefined;
-        const columns = applyLayout(
-            buildColumns(maxColumns, props.compact ?? false, sideSelectCell),
-            props.initialColumnLayout,
-        );
-        const gridView = new DataGridView<GitCommitRow>({
-            name: props.name,
-            columns,
-            rows,
-            getRowKey,
-            rowHeight: GIT_TREE_ROW_HEIGHT,
-            disableSorting: true,
-            disableFiltering: true,
-            selected: props.selectedHash ? [props.selectedHash] : undefined,
-            onGrid: (grid) => target.view?.handleGrid(grid),
-            onCellClick: (cell, event) => target.view?.onCellClick(cell, event),
-            onColumnResize: () => target.view?.onColumnResize(),
-            onColumnsReorder: () => target.view?.onColumnsReorder(),
-            onGridContextMenu: (event, items) => target.view?.onGridContextMenu(event, items),
-            getContextMenuItems: props.getContextMenuItems
-                ? (event) => target.view?.getContextMenuItems(event) ?? []
-                : undefined,
-            extraElement: null,
-            whiteSpaceY: 0,
-        });
-        super(props, gridView.root);
-        target.view = this;
-        this.gridView = gridView;
+        const root = document.createElement("div");
+        root.dataset.type = "git-tree";
+        super(props, root);
+        this.boundModel = props.model;
+        this.sideSelectRef = { current: props.sideSelect };
+        this.structureKey = structureKeyOf(props);
+        this.selectedHash = props.selectedHash;
+        this.sideSelectKey = props.sideSelect?.selectionKey;
         this.footer = createLoadMoreFooter({
             onLoadMore: () => void this.props.model.loadMore(),
             onLoadAll: () => void this.props.model.loadAll(),
         });
-        this.sideSelectRef = sideSelectRef;
-        this.columns = columns;
-        this.structureKey = this.getStructureKey(props);
-        this.maxColumns = maxColumns;
-        this.selectedHash = props.selectedHash;
-        this.sideSelectKey = props.sideSelect?.selectionKey;
-        this.rows = rows;
-        this.lastCommits = props.model.state.get().commits;
-        this.lastLeadingRows = props.leadingRows;
-        this.boundModel = props.model;
-        this.child(gridView);
         this.own(() => this.footer.dispose());
         this.own(() => {
             if (this.emitTimer !== undefined) window.clearTimeout(this.emitTimer);
@@ -301,9 +223,29 @@ export class GitTreeView extends VanillaView<GitTreeProps> {
     }
 
     protected onMount(): void {
-        this.gridView.mount();
+        const { model, name, selectedHash, initialColumnLayout } = this.props;
+        this.projectRows(model.state.get().commits);
+        this.maxColumns = maxColumnCount(this.rows);
+        const grid = AVGrid.create<GitCommitRow>(this.root, {
+            name,
+            columns: applyLayout(this.buildColumns(), initialColumnLayout),
+            rows: this.rows,
+            getRowKey,
+            rowHeight: GIT_TREE_ROW_HEIGHT,
+            disableSorting: true,
+            disableFiltering: true,
+            selected: selectedHash ? [selectedHash] : undefined,
+            onCellClick: this.onCellClick,
+            onColumnResize: this.onColumnResize,
+            onColumnsReorder: this.emitLayout,
+            onGridContextMenu: showGridContextMenu,
+            getContextMenuItems: this.getContextMenuItems,
+        });
+        this.grid = grid;
+        this.own(() => grid.destroy());
+        model.setGrid(grid);
         this.bind(
-            this.props.model.state,
+            model.state,
             (state) => ({ commits: state.commits, loadingMore: state.loadingMore, hasMore: state.hasMore }),
             (state) => this.applyState(state),
         );
@@ -313,20 +255,23 @@ export class GitTreeView extends VanillaView<GitTreeProps> {
         if (props.model !== this.boundModel) {
             throw new Error("GitTreeView model identity cannot change while the view is mounted.");
         }
-        const previousSelected = this.selectedHash;
-        const previousSideKey = this.sideSelectKey;
-        const previousStructure = this.structureKey;
-        // No `this.props = props` here: the base class already did it before calling this hook.
-        this.sideSelectKey = props.sideSelect?.selectionKey;
+        const { grid } = this;
+        if (!grid) return;
         this.sideSelectRef.current = props.sideSelect;
-        this.updateStructure(previousStructure);
-        this.gridView.update(this.gridProps());
-        if (previousSelected !== props.selectedHash) {
-            this.selectedHash = props.selectedHash;
-            this.grid?.setSelected(props.selectedHash ? [props.selectedHash] : []);
+        const structureKey = structureKeyOf(props);
+        if (structureKey !== this.structureKey) {
+            this.structureKey = structureKey;
+            grid.setColumns(this.buildColumns());
         }
-        if (props.sideSelect && previousSideKey !== props.sideSelect.selectionKey) {
-            this.grid?.refresh();
+        this.applyState(props.model.state.get());
+        if (props.selectedHash !== this.selectedHash) {
+            this.selectedHash = props.selectedHash;
+            grid.setSelected(props.selectedHash ? [props.selectedHash] : []);
+        }
+        const sideSelectKey = props.sideSelect?.selectionKey;
+        if (sideSelectKey !== this.sideSelectKey) {
+            this.sideSelectKey = sideSelectKey;
+            grid.refresh();
         }
     }
 
@@ -334,87 +279,61 @@ export class GitTreeView extends VanillaView<GitTreeProps> {
         this.props.model.setGrid(undefined);
     }
 
-    private handleGrid(grid: DataGridInstance<GitCommitRow> | null): void {
-        this.grid = grid ?? undefined;
-        this.props.model.setGrid(grid ?? undefined);
-        if (grid && this.props.selectedHash) grid.setSelected([this.props.selectedHash]);
-    }
-
-    private applyState(state: {
-        commits: GitTreeState["commits"];
-        loadingMore: boolean;
-        hasMore: boolean;
-    }): void {
-        const rows = this.projectRows(state.commits);
-        const maxColumns = maxColumnCount(rows);
-        this.rows = rows;
-        if (maxColumns !== this.maxColumns && !this.props.compact) {
-            // From the live grid, so the user's widths and order stay.
-            this.columns = refitGraphColumn(this.grid?.getColumns() ?? this.columns, maxColumns);
-        }
-        this.maxColumns = maxColumns;
-        this.footer.setLoading(state.loadingMore);
-        this.gridView.update(this.gridProps(state));
-    }
-
-    private projectRows(commits: GitTreeState["commits"]): GitCommitRow[] {
-        if (commits === this.lastCommits && this.props.leadingRows === this.lastLeadingRows) {
-            return this.rows;
-        }
-        const commitRows = toCommitRows(commits, LANE_COLORS);
-        const next = this.props.leadingRows?.length
-            ? [...this.props.leadingRows, ...commitRows]
-            : commitRows;
-        this.lastCommits = commits;
-        this.lastLeadingRows = this.props.leadingRows;
-        return next;
-    }
-
-    private updateStructure(previousKey: string): void {
-        const nextKey = this.getStructureKey(this.props);
-        if (nextKey === previousKey) return;
-        this.structureKey = nextKey;
-        const sideSelectCell = this.props.sideSelect
-            ? makeSideSelectCell(this.sideSelectRef)
-            : undefined;
-        this.columns = buildColumns(this.maxColumns, this.props.compact ?? false, sideSelectCell);
-    }
-
-    private getStructureKey(props: GitTreeProps): string {
-        return `${props.compact ?? false}|${!!props.sideSelect}`;
-    }
-
-    private gridProps(state?: { hasMore: boolean }): DataGridProps<GitCommitRow> {
-        const hasMore = state?.hasMore ?? this.props.model.state.get().hasMore;
-        return {
-            name: this.props.name,
-            // Always passed: without it the grid makes a column of every row field. The same array is
-            // not pushed again, so a column the user resized or moved stays as it is.
-            columns: this.columns,
-            rows: this.rows,
-            getRowKey,
-            rowHeight: GIT_TREE_ROW_HEIGHT,
-            disableSorting: true,
-            disableFiltering: true,
+    private applyState({ commits, loadingMore, hasMore }: Pick<GitTreeState, "commits" | "loadingMore" | "hasMore">): void {
+        const { grid } = this;
+        if (!grid) return;
+        const options: Partial<AVGridOptions<GitCommitRow>> = {
             extraElement: hasMore ? this.footer.element : null,
             whiteSpaceY: hasMore ? GIT_TREE_ROW_HEIGHT : undefined,
-            onCellClick: this.onCellClick,
-            onColumnResize: this.onColumnResize,
-            onColumnsReorder: this.onColumnsReorder,
-            onGridContextMenu: this.onGridContextMenu,
-            getContextMenuItems: this.props.getContextMenuItems
-                ? (event: GridContextMenuEvent<GitCommitRow>) => this.getContextMenuItems(event)
-                : undefined,
         };
+        if (this.projectRows(commits)) {
+            options.rows = this.rows;
+            const maxColumns = maxColumnCount(this.rows);
+            if (maxColumns !== this.maxColumns && !this.props.compact) {
+                // From the live grid, so the user's widths and order stay.
+                options.columns = refitGraphColumn(grid.getColumns(), maxColumns);
+            }
+            this.maxColumns = maxColumns;
+        }
+        this.footer.setLoading(loadingMore);
+        grid.setOptions(options);
     }
 
-    private getContextMenuItems(event: GridContextMenuEvent<GitCommitRow>): MenuItem[] {
-        return event.target === "cell"
-            ? this.props.getContextMenuItems?.(event.selection?.rows ?? []) ?? []
-            : [];
+    /** Whether there are new rows. */
+    private projectRows(commits: GitTreeState["commits"]): boolean {
+        const { leadingRows } = this.props;
+        if (commits === this.lastCommits && leadingRows === this.lastLeadingRows) return false;
+        this.lastCommits = commits;
+        this.lastLeadingRows = leadingRows;
+        this.rows = [...(leadingRows ?? []), ...toCommitRows(commits, LANE_COLORS)];
+        return true;
     }
 
-    private emitLayout(): void {
+    private buildColumns(): Column<GitCommitRow>[] {
+        const { compact = false, sideSelect } = this.props;
+        return buildColumns(this.maxColumns, compact, sideSelect && makeSideSelectCell(this.sideSelectRef));
+    }
+
+    private readonly onCellClick = (cell: CellContext<GitCommitRow>, event: MouseEvent): void => {
+        if (String(cell.column.key) === SIDE_SELECT_KEY) {
+            handleSideSelectClick(event.target, cell.row, this.sideSelectRef.current);
+            return;
+        }
+        this.props.onSelectCommit?.(cell.row.hash);
+    };
+
+    private readonly getContextMenuItems = (event: GridContextMenuEvent<GitCommitRow>): MenuItem[] =>
+        event.target === "cell" ? this.props.getContextMenuItems?.(event.selection?.rows ?? []) ?? [] : [];
+
+    private readonly onColumnResize = (): void => {
+        if (this.emitTimer !== undefined) window.clearTimeout(this.emitTimer);
+        this.emitTimer = window.setTimeout(() => {
+            this.emitTimer = undefined;
+            this.emitLayout();
+        }, RESIZE_EMIT_DELAY);
+    };
+
+    private readonly emitLayout = (): void => {
         if (!this.grid || !this.props.onColumnLayoutChange) return;
         this.props.onColumnLayoutChange(
             this.grid.getColumns().map((column) => ({
@@ -422,5 +341,7 @@ export class GitTreeView extends VanillaView<GitTreeProps> {
                 width: column.width ?? defaultColumnWidth,
             })),
         );
-    }
+    };
 }
+
+const structureKeyOf = ({ compact = false, sideSelect }: GitTreeProps): string => `${compact}|${Boolean(sideSelect)}`;
