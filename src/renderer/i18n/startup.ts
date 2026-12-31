@@ -12,8 +12,8 @@ import { formatDate, formatDateTime, formatTime, formatRelativeTime, formatNumbe
 import { api } from "../../ipc/renderer/api";
 import type { LanguagePack } from "../../shared/i18n/pack";
 import { texts } from "@persephone-ui/core";
-import { setGridTexts, setControlText } from "../controls/control-text";
-import { translatedGridTexts } from "./grid-texts";
+import { setControlText, setLaterKitTexts } from "../controls/control-text";
+import { translatedAdvancedTexts, translatedCoreTexts, translatedDateTexts, translatedGridTexts, translatedMarkdownTexts } from "./kit-texts";
 
 const nodeFs = require("fs") as typeof import("fs");
 
@@ -81,65 +81,20 @@ const pseudoPack = activeLocale === "en-XA" ? createPseudoLocalePack() : undefin
 setActiveLocale(activeLocale);
 setLocalePacks(userPack ?? pseudoPack, builtInPack);
 setControlText({
-    dateLocale: activeLocale === "en-XA" ? "en" : activeLocale,
     loading: t("common.loading"),
     searchPlaceholder: t("menus.searchPlaceholder"),
     progress: t("uikit.progress"),
     removeTag: t("uikit.removeTag"),
     moreActions: t("uikit.moreActions"),
-    all: t("uikit.all"),
-    back: t("uikit.back"),
-    chooseDate: t("uikit.chooseDate"),
-    previousMonth: t("uikit.previousMonth"),
-    nextMonth: t("uikit.nextMonth"),
-    month: t("uikit.month"),
-    year: t("uikit.year"),
-    noDate: t("uikit.noDate"),
-    yearFarAway: t("uikit.yearFarAway", { from: "{from}", to: "{to}" }),
-    chooseRange: t("uikit.chooseRange"),
-    whichEnds: t("uikit.whichEnds"),
-    fromDate: t("uikit.fromDate", { date: "{date}" }),
-    toDate: t("uikit.toDate", { date: "{date}" }),
-    noRange: t("uikit.noRange"),
-    rangeOrder: t("uikit.rangeOrder"),
-    monthsLeftOut: t("uikit.monthsLeftOut"),
-    whichNumbers: t("uikit.whichNumbers"),
-    calculator: t("uikit.calculator"),
-    deleteLast: t("uikit.deleteLast"),
-    workOut: t("uikit.workOut"),
-    noNumber: t("uikit.noNumber"),
-    numberOrder: t("uikit.numberOrder"),
-    zoomIn: t("uikit.zoomIn"),
-    zoomOut: t("uikit.zoomOut"),
-    fit: t("uikit.fit"),
-    actualSize: t("uikit.actualSize"),
-    noPicture: t("uikit.noPicture"),
-    foundOf: t("uikit.foundOf", { number: "{number}", all: "{all}" }),
-    copied: t("uikit.copied"),
-    notCopied: t("uikit.notCopied"),
-    failed: t("uikit.failed"),
-    backToText: t("uikit.backToText"),
-    copy: t("menus.copy"),
-    find: t("menus.findPlaceholder"),
-    previousMatch: t("menus.previousMatch", { shortcut: "Shift+Enter" }),
-    nextMatch: t("menus.nextMatch", { shortcut: "Enter" }),
 });
-setGridTexts(translatedGridTexts());
-texts.loading = t("common.loading");
-texts.search = t("menus.searchPlaceholder");
-texts.nothingFound = t("uikit.nothingFound");
-texts.noItems = t("uikit.emptyList");
-texts.notLoaded = t("uikit.notLoaded");
-texts.tryAgain = t("menus.retry");
-texts.more = t("uikit.more");
-texts.selectAll = t("uikit.selectAll");
-texts.clear = t("menus.clear");
-texts.close = t("common.close");
-texts.from = t("uikit.rangeFrom");
-texts.to = t("uikit.rangeTo");
-texts.range = t("uikit.range");
-texts.cancel = t("common.cancel");
-texts.moreNotifications = t("uikit.waitingNotifications", { count: "{count}" });
+Object.assign(texts, translatedCoreTexts());
+setLaterKitTexts({
+    dateLocale: activeLocale === "en-XA" ? "en" : activeLocale,
+    dates: translatedDateTexts(),
+    advanced: translatedAdvancedTexts(),
+    markdown: translatedMarkdownTexts(),
+    grid: translatedGridTexts(),
+});
 
 export interface RefreshedLanguagePacks {
     readonly builtInPacks: LanguagePack[];

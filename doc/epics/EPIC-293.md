@@ -123,6 +123,10 @@ nearly all of the renderer is touched, and much of it several times.
   names with `uikit` in `doc/architecture/`.
 - Layer `components` of `PagePipeStatusView.css` and `PipeStageListView.css` isn't in the order of `style-layers.css`, so it wins over all others.
 - A page of the Storybook editor that is still open in a saved session: what the user sees on start.
+- UI tests, after EPIC-294: `tree-provider-folder-retry` is `[data-name="try-again"]` in the tree, in a row below the folder; Enter in a field of the Commit, Edit Link and Publish dialogs does nothing; the arrow of a split
+  button is the menu's button (`aria-expanded`). New tests worth writing: an edit after an editor was switched survives an end that wasn't normal; the focus stays in the Explorer after a click on a file.
+- Translations, after EPIC-294: `uikit.selectFound`, `uikit.countOfAll`, `uikit.resize`, `uikit.yearFarAway`, `browser.searchHistory`, `browser.navigationHistory`.
+- Documents, after EPIC-294: `doc/standards/localization.md` and `doc/architecture/key-files/ui-theme.md` describe `control-text.ts` as it was; `doc/architecture/context-menu.md` (is `stopPropagation` in it?).
 
 ## Notes
 

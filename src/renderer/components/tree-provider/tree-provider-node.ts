@@ -47,6 +47,7 @@ export function findParent(tree: TreeProviderNode | null, href: string): TreePro
     return null;
 }
 
+/** Only the folder and those around it are other nodes afterwards; the others stay the same objects, and so do their rows. */
 export function updateNodeChildren(
     node: TreeProviderNode,
     href: string,
@@ -55,11 +56,7 @@ export function updateNodeChildren(
     if (sameHref(node.data.href, href)) {
         return { ...node, items: children };
     }
-    if (node.items) {
-        return {
-            ...node,
-            items: node.items.map(child => updateNodeChildren(child, href, children)),
-        };
-    }
-    return node;
+    if (!node.items) return node;
+    const items = node.items.map(child => updateNodeChildren(child, href, children));
+    return items.every((child, index) => child === node.items?.[index]) ? node : { ...node, items };
 }

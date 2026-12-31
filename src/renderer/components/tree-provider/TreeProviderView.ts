@@ -35,9 +35,6 @@ export class TreeProviderView extends VanillaView<TreeProviderViewProps> {
     private tree: ProviderTree | undefined;
     /** What the tree shows now. */
     private shown: TreeProviderViewState | undefined;
-    /** Folders that the tree waits for. */
-    private readonly waiting = new Map<string, (error: Error) => void>();
-    private readonly retryButtons = new Map<string, ButtonView>();
     private rootNote: Node | undefined;
     private dragToken: string | undefined;
 
@@ -105,9 +102,9 @@ export class TreeProviderView extends VanillaView<TreeProviderViewProps> {
         this.removeMessage();
         const before = this.shown;
         this.shown = state;
-        this.settleWaiting(state);
         const tree = this.tree ?? this.openTree();
-        if (state.tree !== before?.tree || state.loadErrors !== before.loadErrors) tree.show(state.tree, state.expandedPaths, state.selectedValues);
+        const isOther = state.tree !== before?.tree || state.loadErrors !== before.loadErrors || state.loadingHrefs !== before.loadingHrefs;
+        if (isOther) tree.show(state.tree, state.expandedPaths, state.selectedValues);
         else if (state.expandedPaths !== before.expandedPaths) tree.showExpanded(state.expandedPaths, state.selectedValues);
         else if (state.selectedValues !== before.selectedValues) tree.showSelected(state.selectedValues);
         this.showSearch(state.searchVisible);
@@ -133,7 +130,6 @@ export class TreeProviderView extends VanillaView<TreeProviderViewProps> {
     private closeTree(): void {
         this.removeSearch();
         this.shown = undefined;
-        this.waiting.clear();
         if (!this.tree) return;
         this.model.setRows(undefined);
         this.releaseChild(this.tree);
@@ -153,13 +149,11 @@ export class TreeProviderView extends VanillaView<TreeProviderViewProps> {
             },
             changeSelected: this.model.setSelection,
             changeExpanded: this.model.changeExpanded,
-            load: ({ data: { href } }) => new Promise((_, reject) => {
-                this.waiting.set(hrefKey(href), reject);
-                this.model.loadFolder(href);
-            }),
+            load: ({ data, items }) => this.model.loadFolder(data.href, items !== undefined),
+            isLoading: (key) => this.shown?.loadingHrefs.some((href) => hrefKey(href) === key) ?? false,
+            errorOf: (key) => this.shown?.loadErrors[key],
             tooltip: (node) => this.tooltipOf(node),
-            trailing: (node) => this.trailingOf(node),
-            errorOf: (node) => this.errorOf(node),
+            trailing: ({ data }) => this.props.renderTrailing?.(data),
             rootNote: () => (this.rootNote ??= this.props.rootNote?.()),
             canDrag: ({ data }) => {
                 const { provider } = this.props;
@@ -172,40 +166,6 @@ export class TreeProviderView extends VanillaView<TreeProviderViewProps> {
                 if (payload && this.model.canDrop(node, payload)) void this.model.drop(node, payload, event);
             },
         };
-    }
-
-    /** The tree shows by itself that a folder is loaded. It has to be told only that it can't be. */
-    private settleWaiting({ loadErrors }: TreeProviderViewState): void {
-        for (const [key, reject] of this.waiting) {
-            if (!loadErrors[key]) continue;
-            this.waiting.delete(key);
-            reject(new Error(loadErrors[key]));
-        }
-    }
-
-    /** Only for a folder whose old items are still shown; for another one the tree says it. */
-    private errorOf({ data, items }: TreeProviderNode): string | undefined {
-        return items && data.isDirectory ? this.shown?.loadErrors[hrefKey(data.href)] : undefined;
-    }
-
-    private trailingOf(node: TreeProviderNode): Element | null | undefined {
-        const error = this.errorOf(node);
-        if (!error) return this.props.renderTrailing?.(node.data);
-        const { href } = node.data;
-        const props = {
-            name: "tree-provider-folder-retry",
-            size: "small" as const,
-            title: error,
-            children: t("menus.retry"),
-            onClick: () => this.model.loadFolder(href, true),
-        };
-        let button = this.retryButtons.get(hrefKey(href));
-        if (button) button.update(props);
-        else {
-            this.retryButtons.set(hrefKey(href), (button = this.child(new ButtonView(props))));
-            button.mount();
-        }
-        return button.root;
     }
 
     private tooltipOf({ data }: TreeProviderNode): TooltipContent | Promise<TooltipContent> {

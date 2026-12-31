@@ -1,14 +1,98 @@
 import { t } from "../../shared/i18n/t";
-import type { GridTexts } from "../controls/control-text";
+import type { AdvancedTexts } from "@persephone-ui/advanced";
+import type { GridTexts } from "@persephone-ui/av-grid";
+import type { Texts } from "@persephone-ui/core";
+import type { MarkdownTexts } from "@persephone-ui/markdown-viewer";
+import type { UsedDateTexts } from "../controls/control-text";
 
-/** The texts of the data grid. What a row is called is the option `rowNoun` of a grid: "row", "column" or "variable". */
-export function translatedGridTexts(): Partial<GridTexts> {
+// The texts of persephone-ui-kit in the language of the application. The types are those of the kit, so the compiler reports a text that is missing here.
+
+export function translatedCoreTexts(): Texts {
+    return {
+        close: t("common.close"),
+        clear: t("menus.clear"),
+        cancel: t("common.cancel"),
+        loading: t("common.loading"),
+        noItems: t("uikit.emptyList"),
+        nothingFound: t("uikit.nothingFound"),
+        notLoaded: t("uikit.notLoaded"),
+        tryAgain: t("menus.retry"),
+        search: t("menus.searchPlaceholder"),
+        more: t("uikit.more"),
+        resize: t("uikit.resize"),
+        from: t("uikit.rangeFrom"),
+        to: t("uikit.rangeTo"),
+        range: t("uikit.range"),
+        selectAll: t("uikit.selectAll"),
+        selectFound: t("uikit.selectFound"),
+        countOfAll: t("uikit.countOfAll", { count: "{count}", all: "{all}" }),
+        moreNotifications: t("uikit.waitingNotifications", { count: "{count}" }),
+    };
+}
+
+export function translatedDateTexts(): UsedDateTexts {
+    return {
+        chooseDate: t("uikit.chooseDate"),
+        previousMonth: t("uikit.previousMonth"),
+        nextMonth: t("uikit.nextMonth"),
+        month: t("uikit.month"),
+        year: t("uikit.year"),
+        noDate: t("uikit.noDate"),
+        yearFarAway: t("uikit.yearFarAway", { from: "{from}", to: "{to}" }),
+        chooseRange: t("uikit.chooseRange"),
+        whichEnds: t("uikit.whichEnds"),
+        fromDate: t("uikit.fromDate", { date: "{date}" }),
+        toDate: t("uikit.toDate", { date: "{date}" }),
+        noRange: t("uikit.noRange"),
+        rangeOrder: t("uikit.rangeOrder"),
+        monthsLeftOut: t("uikit.monthsLeftOut"),
+    };
+}
+
+export function translatedAdvancedTexts(): AdvancedTexts {
+    return {
+        remove: t("uikit.removeTag"),
+        all: t("uikit.all"),
+        back: t("uikit.back"),
+        newTab: t("browser.toolbarNewTab"),
+        whichNumbers: t("uikit.whichNumbers"),
+        calculator: t("uikit.calculator"),
+        deleteLast: t("uikit.deleteLast"),
+        workOut: t("uikit.workOut"),
+        noNumber: t("uikit.noNumber"),
+        numberOrder: t("uikit.numberOrder"),
+        zoomIn: t("uikit.zoomIn"),
+        zoomOut: t("uikit.zoomOut"),
+        fit: t("uikit.fit"),
+        actualSize: t("uikit.actualSize"),
+        noPicture: t("uikit.noPicture"),
+        find: t("menus.findPlaceholder"),
+        previousMatch: t("menus.previousMatch", { shortcut: "Shift+Enter" }),
+        nextMatch: t("menus.nextMatch", { shortcut: "Enter" }),
+        foundOf: t("uikit.foundOf", { number: "{number}", all: "{all}" }),
+    };
+}
+
+export function translatedMarkdownTexts(): MarkdownTexts {
+    return {
+        backToText: t("uikit.backToText"),
+        copy: t("menus.copy"),
+        copied: t("uikit.copied"),
+        notCopied: t("uikit.notCopied"),
+        failed: t("uikit.failed"),
+    };
+}
+
+/** What a row is called is the option `rowNoun` of a grid: "row", "column" or "variable". */
+export function translatedGridTexts(): GridTexts {
     return {
         copy: t("dialogs.popupCopy"),
         copyAs: t("uikit.gridCopyAs"),
         copyWithHeaders: t("uikit.gridCopyWithHeaders"),
+        copyAsJson: "JSON",
         copyAsTable: t("uikit.gridCopyAsTable"),
         paste: t("dialogs.popupPaste"),
+        row: "row", // a `rowNoun`, never shown
         insertRows: (count, noun) =>
             t(noun === "variable" ? "uikit.gridInsertVariables" : noun === "column" ? "uikit.gridInsertColumns" : "uikit.gridInsertRows", { count }),
         addRows: (count, noun) =>

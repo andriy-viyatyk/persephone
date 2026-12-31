@@ -4,11 +4,19 @@ import { hrefKey } from "./href-utils";
 import { findNode, updateNodeChildren, type TreeProviderNode } from "./tree-provider-node";
 import { ProviderTreeStore } from "./provider-tree-store";
 
+/** What is being loaded, and why loading has failed. Another array or object only when it says something else. */
+export interface ProviderTreeStatus {
+    readonly loadingHrefs: readonly string[];
+    /** By key. While a folder is being loaded again, that of the last time stays. */
+    readonly loadErrors: Readonly<Record<string, string>>;
+}
+
 export interface ProviderTreeLoadingCallbacks {
     getTree(): TreeProviderNode | null;
     canLoad(): boolean;
-    onStatusChange(loadingHrefs: string[], loadErrors: Record<string, string>): void;
-    onLoaded(tree: TreeProviderNode): void;
+    onStatusChange(status: ProviderTreeStatus): void;
+    /** Tree and status belong together: the folder isn't being loaded any more, and has its items. */
+    onLoaded(tree: TreeProviderNode, status: ProviderTreeStatus): void;
     onStale(href: string): void;
 }
 
@@ -17,8 +25,7 @@ export class ProviderTreeLoading {
     private readonly versions = new Map<string, number>();
     /** By key. Whoever wants a folder that is being loaded waits for that load. */
     private readonly pending = new Map<string, Promise<void>>();
-    private readonly loadingHrefs: string[] = [];
-    private readonly loadErrors: Record<string, string> = {};
+    private status: ProviderTreeStatus = { loadingHrefs: [], loadErrors: {} };
     /** Loaded folders that were not listed since the last full rebuild, by key. See `expireLoaded`. */
     private readonly expired = new Map<string, string>();
     private batchVersion = 0;
@@ -90,9 +97,9 @@ export class ProviderTreeLoading {
                 if (this.versions.get(key) === version) this.markStale(href);
                 return;
             }
-            this.markLoaded(href);
             this.expired.delete(key);
-            this.callbacks.onLoaded(updateNodeChildren(latest, href, loadedNode.items ?? []));
+            this.status = { loadingHrefs: this.loadingWithout(key), loadErrors: this.errorsWithout(key) };
+            this.callbacks.onLoaded(updateNodeChildren(latest, href, loadedNode.items ?? []), this.status);
         } catch (error) {
             if (operation.isCurrent() && this.versions.get(key) === version) {
                 this.markError(href, errMessage(error, t("menus.failedToLoadItems")));
@@ -114,55 +121,52 @@ export class ProviderTreeLoading {
         const key = hrefKey(href);
         this.versions.set(key, (this.versions.get(key) ?? 0) + 1);
         this.pending.delete(key);
-        this.removeLoading(href);
+        this.setStatus({ loadingHrefs: this.loadingWithout(key) });
     }
 
     invalidateAll(): void {
         this.batchVersion++;
         this.pending.clear();
-        this.loadingHrefs.splice(0);
-        for (const key of Object.keys(this.loadErrors)) delete this.loadErrors[key];
-        this.publishStatus();
         for (const key of this.versions.keys()) {
             this.versions.set(key, (this.versions.get(key) ?? 0) + 1);
         }
+        const { loadingHrefs, loadErrors } = this.status;
+        this.setStatus({
+            loadingHrefs: loadingHrefs.length > 0 ? [] : loadingHrefs,
+            loadErrors: Object.keys(loadErrors).length > 0 ? {} : loadErrors,
+        });
     }
 
     private markLoading(href: string): void {
-        const key = hrefKey(href);
-        this.loadingHrefs.splice(0, this.loadingHrefs.length,
-            ...this.loadingHrefs.filter(value => hrefKey(value) !== key), href);
-        delete this.loadErrors[key];
-        this.publishStatus();
+        this.setStatus({ loadingHrefs: [...this.loadingWithout(hrefKey(href)), href] });
     }
 
     private markError(href: string, message: string): void {
         const key = hrefKey(href);
-        this.removeLoading(href);
-        this.loadErrors[key] = message;
-        this.publishStatus();
-    }
-
-    private markLoaded(href: string): void {
-        const key = hrefKey(href);
-        this.removeLoading(href);
-        delete this.loadErrors[key];
-        this.publishStatus();
+        this.setStatus({ loadingHrefs: this.loadingWithout(key), loadErrors: { ...this.status.loadErrors, [key]: message } });
     }
 
     private markStale(href: string): void {
-        this.removeLoading(href);
-        this.publishStatus();
+        this.setStatus({ loadingHrefs: this.loadingWithout(hrefKey(href)) });
         this.callbacks.onStale(href);
     }
 
-    private removeLoading(href: string): void {
-        const key = hrefKey(href);
-        const index = this.loadingHrefs.findIndex(value => hrefKey(value) === key);
-        if (index >= 0) this.loadingHrefs.splice(index, 1);
+    private loadingWithout(key: string): readonly string[] {
+        const { loadingHrefs } = this.status;
+        const others = loadingHrefs.filter((href) => hrefKey(href) !== key);
+        return others.length < loadingHrefs.length ? others : loadingHrefs;
     }
 
-    private publishStatus(): void {
-        this.callbacks.onStatusChange([...this.loadingHrefs], { ...this.loadErrors });
+    private errorsWithout(key: string): Readonly<Record<string, string>> {
+        const { loadErrors } = this.status;
+        return key in loadErrors ? Object.fromEntries(Object.entries(loadErrors).filter(([other]) => other !== key)) : loadErrors;
+    }
+
+    private setStatus(changes: Partial<ProviderTreeStatus>): void {
+        const { status } = this;
+        const next = { ...status, ...changes };
+        if (next.loadingHrefs === status.loadingHrefs && next.loadErrors === status.loadErrors) return;
+        this.status = next;
+        this.callbacks.onStatusChange(next);
     }
 }

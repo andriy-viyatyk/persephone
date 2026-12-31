@@ -14,7 +14,7 @@ import { ProviderTreeExpansion } from "./provider-tree-expansion";
 import { ProviderTreeStore } from "./provider-tree-store";
 import { ProviderTreeWatchController } from "./provider-tree-watch-controller";
 import { localTreeAncestorPaths, treeItemListPath, treePathHref } from "./tree-provider-path";
-import { ProviderTreeLoading } from "./provider-tree-loading";
+import { ProviderTreeLoading, type ProviderTreeStatus } from "./provider-tree-loading";
 import { ProviderTreeFolderWatches } from "./provider-tree-folder-watches";
 import { handleTreeClipboardKeyDown } from "./tree-keyboard-actions";
 import { keyTargets } from "./key-targets";
@@ -62,15 +62,13 @@ export interface TreeProviderViewProps {
     multiSelect?: boolean;
 }
 
-export interface TreeProviderViewState {
+export interface TreeProviderViewState extends ProviderTreeStatus {
     tree: TreeProviderNode | null;
     searchVisible: boolean;
     /** The open folders; another array whenever one was opened or closed. */
     expandedPaths: readonly string[];
     error: unknown | null;
     loading: boolean;
-    loadingHrefs: string[];
-    loadErrors: Record<string, string>;
     /**
      * The tree's own selection (hrefs of the selected rows — files OR folders), in flat
      * visible order; the LAST entry is the primary (last-clicked) row. Single-select trees
@@ -141,13 +139,8 @@ export class TreeProviderViewModel extends TComponentModel<
     private readonly loading = new ProviderTreeLoading(this.store, {
         getTree: () => this.state.get().tree,
         canLoad: () => !this.state.get().loading,
-        onStatusChange: (loadingHrefs, loadErrors) => {
-            this.state.update(state => {
-                state.loadingHrefs = loadingHrefs;
-                state.loadErrors = loadErrors;
-            });
-        },
-        onLoaded: tree => this.publish(tree),
+        onStatusChange: (status) => this.state.update((state) => { Object.assign(state, status); }),
+        onLoaded: (tree, status) => this.publish(tree, { patch: status }),
         onStale: () => this.treeWatch.queue(),
     });
     private disposed = false;
@@ -420,16 +413,9 @@ export class TreeProviderViewModel extends TComponentModel<
         return paths;
     }
 
-    private loadChildrenIfNeeded = async (href: string, force = false) => {
-        if (this.state.get().loading) return;
-        const key = hrefKey(href);
-        if (this.state.get().loadingHrefs.some(value => hrefKey(value) === key)) return;
-        await this.loading.load(href, force);
-    };
-
     /** Without `force` only when the folder isn't loaded, or what is there may be old. */
     loadFolder = (href: string, force = false): void => {
-        void this.loadChildrenIfNeeded(href, force);
+        void this.loading.load(href, force);
     };
 
     private invalidateFolderLoads(): void {
@@ -452,13 +438,12 @@ export class TreeProviderViewModel extends TComponentModel<
 
     /** The user has opened and closed these folders. */
     changeExpanded = (opened: readonly string[], closed: readonly string[]): void => {
-        for (const href of closed) {
-            this.expansion.collapse(href, this.state.get().tree);
-            this.loading.invalidate(href);
-        }
+        for (const href of closed) this.expansion.collapse(href, this.state.get().tree);
         this.expansion.expand(opened);
-        for (const href of opened) this.loadFolder(href);
+        // Before the loads, which draw the tree too: it would open and close these folders as they were.
         this.publishExpansionChange(closed.length > 0);
+        for (const href of closed) this.loading.invalidate(href);
+        for (const href of opened) this.loadFolder(href);
     };
 
     // ── Search ───────────────────────────────────────────────────────────
@@ -539,8 +524,8 @@ export class TreeProviderViewModel extends TComponentModel<
     collapsePath = async (path: string): Promise<void> => {
         const href = await this.revealPath(path);
         if (this.expansion.collapse(href, this.state.get().tree)) {
-            this.loading.invalidate(href);
             this.publishExpansionChange(true);
+            this.loading.invalidate(href);
         }
         if (this.isSearching) this.rows?.collapse(href);
     };

@@ -26,7 +26,7 @@ Overview of all active and planned epics and tasks.
   - [ ] [US-2692: Layers: popovers, dialogs, progress](tasks/US-2692-layers/README.md)
   - [ ] [US-2693: Grid, filters and dates](tasks/US-2693-grid-filters-dates/README.md)
   - [ ] [US-2694: Content pages](tasks/US-2694-content-pages/README.md)
-  - [ ] [US-2695: Trees, settings and texts of Persephone](epics/EPIC-294.md#us-2695-trees-settings-and-texts-of-persephone)
+  - [ ] [US-2695: Trees, settings and texts of Persephone](tasks/US-2695-trees-settings-texts/README.md)
   - [ ] [US-2696: The kit's API, before boards get it](epics/EPIC-294.md#us-2696-the-kits-api-before-boards-get-it)
 
 ## Planned

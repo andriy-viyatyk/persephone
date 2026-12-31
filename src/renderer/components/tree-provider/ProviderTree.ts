@@ -21,13 +21,15 @@ export interface ProviderTreeOwner {
     doubleClick(node: TreeProviderNode): boolean;
     changeSelected(hrefs: string[]): void;
     changeExpanded(opened: string[], closed: string[]): void;
-    /** Rejects when it can't be loaded. That it is loaded is seen in the nodes. */
-    load(node: TreeProviderNode): Promise<never>;
+    /** An open folder has no items yet, or the user wants to try again. */
+    load(node: TreeProviderNode): void;
+    /** By `hrefKey`, as `errorOf`. */
+    isLoading(key: string): boolean;
+    /** Why a folder couldn't be loaded, also when it still has its old items. */
+    errorOf(key: string): string | undefined;
     tooltip(node: TreeProviderNode): TooltipContent | Promise<TooltipContent>;
-    /** What stands at the right end. Asked again when the item, or the error of its folder, is another one. */
+    /** What stands at the right end. Asked again when the item is another one. */
     trailing(node: TreeProviderNode): Element | null | undefined;
-    /** Why a folder couldn't be loaded again. What it has is still shown. */
-    errorOf(node: TreeProviderNode): string | undefined;
     rootNote(): Node | undefined;
     canDrag(node: TreeProviderNode): boolean;
     startDrag(node: TreeProviderNode, event: DragEvent): void;
@@ -36,13 +38,23 @@ export interface ProviderTreeOwner {
     drop(node: TreeProviderNode, event: DragEvent): void;
 }
 
+/** The same values, in any order. */
+const hasSame = (values: readonly ProviderRow["value"][], others: readonly ProviderRow["value"][]): boolean => {
+    const known = new Set(others);
+    return values.length === known.size && values.every((value) => known.has(value));
+};
+const isSameList = (items: TreeItem[] | undefined, others: TreeItem[] | undefined): boolean =>
+    items === others || (items !== undefined && items.length === others?.length && items.every((item, index) => item === others[index]));
 const isRow = ({ node }: ProviderRow): boolean => node !== undefined;
 
 /** The rows of a tree of a provider: the kit's tree with Persephone's nodes, icons and dragging. The model has what is loaded, open and selected. */
 export class ProviderTree extends MultiTree<ProviderRow> {
     private icons = new WeakMap<ITreeProviderItem, Element>();
     /** The parts of a row that stay the same while its item does, so that a button in it isn't made again at every change. */
-    private readonly parts = new WeakMap<ITreeProviderItem, { error: string | undefined; row: Pick<ProviderRow, "tooltip" | "trailing"> }>();
+    private readonly parts = new WeakMap<ITreeProviderItem, Pick<ProviderRow, "tooltip" | "trailing">>();
+    /** A row stays the same object while nothing in it changes. When all do, there is nothing to draw. */
+    private readonly rowOfNode = new WeakMap<TreeProviderNode, { row: ProviderRow; key: string }>();
+    private topRows: ProviderRow[] = [];
     private readonly rowsOfHref = new Map<string, ProviderRow[]>();
     private expandedPaths = new Set<string>();
     private readonly notePlaces = new WeakMap<Element, Element>();
@@ -64,18 +76,18 @@ export class ProviderTree extends MultiTree<ProviderRow> {
     /** The whole tree again, after something in it has changed. */
     public show(root: TreeProviderNode, expandedPaths: readonly string[], selectedHrefs: readonly string[]): void {
         this.rowsOfHref.clear();
-        const items = [this.createRow(root, new Set(), "")];
-        this.update({ items, ...this.expandedProps(expandedPaths), selected: this.valuesOf(selectedHrefs) });
+        const row = this.createRow(root, new Set(), "");
+        if (row !== this.topRows[0]) this.topRows = [row];
+        this.update({ items: this.topRows, ...this.changes(expandedPaths, selectedHrefs) });
     }
 
     public showExpanded(expandedPaths: readonly string[], selectedHrefs: readonly string[]): void {
-        this.update({ ...this.expandedProps(expandedPaths), selected: this.valuesOf(selectedHrefs) });
+        this.update(this.changes(expandedPaths, selectedHrefs));
     }
 
     public showSelected(hrefs: readonly string[]): void {
         const selected = this.valuesOf(hrefs);
-        const before = this.selected;
-        if (selected.length === before.length && selected.every((value) => before.includes(value))) return;
+        if (hasSame(selected, this.selected)) return;
         this.update({ selected });
         // The page has gone to another file: the arrow keys go on from there.
         const index = this.startIndex();
@@ -117,35 +129,43 @@ export class ProviderTree extends MultiTree<ProviderRow> {
         let value = data.href;
         for (let count = 1; used.has(value); count++) value = `${parent}\n${data.href}\n${count}`;
         used.add(value);
-        let parts = this.parts.get(data);
-        const error = this.owner.errorOf(node);
-        if (!parts || parts.error !== error) {
-            parts = { error, row: { tooltip: () => this.owner.tooltip(node), trailing: () => this.owner.trailing(node) ?? "" } };
-            this.parts.set(data, parts);
-        }
+        const before = this.rowOfNode.get(node);
+        const key = before?.key ?? hrefKey(data.href);
         const isFolder = this.owner.isFolder(node);
-        const row: ProviderRow = {
-            ...parts.row,
-            value,
-            label: data.title,
-            node,
-            hasItems: isFolder,
-            items: isFolder ? node.items?.map((child) => this.createRow(child, used, value)) : undefined,
-        };
-        const key = hrefKey(data.href);
+        const error = isFolder ? this.owner.errorOf(key) : undefined;
+        // Folders are read again whenever something changes in them. That is seen only where there is nothing else to see, or it had failed.
+        const loading = isFolder && (!node.items || error !== undefined) && this.owner.isLoading(key);
+        const items = isFolder ? node.items?.map((child) => this.createRow(child, used, value)) : undefined;
+        let row = before?.row;
+        if (!row || row.value !== value || row.loading !== loading || row.error !== error || !isSameList(row.items, items)) {
+            row = { ...this.partsOf(node), value, label: data.title, node, hasItems: isFolder, items, loading, error };
+            this.rowOfNode.set(node, { row, key });
+        }
         const rows = this.rowsOfHref.get(key);
         if (rows) rows.push(row);
         else this.rowsOfHref.set(key, [row]);
         return row;
     }
 
+    private partsOf(node: TreeProviderNode): Pick<ProviderRow, "tooltip" | "trailing"> {
+        let parts = this.parts.get(node.data);
+        if (!parts) {
+            parts = { tooltip: () => this.owner.tooltip(node), trailing: () => this.owner.trailing(node) ?? "" };
+            this.parts.set(node.data, parts);
+        }
+        return parts;
+    }
+
     private valuesOf(hrefs: readonly string[]): ProviderRow["value"][] {
         return hrefs.flatMap((href) => (this.rowsOfHref.get(hrefKey(href)) ?? []).map(({ value }) => value));
     }
 
-    private expandedProps(paths: readonly string[]): { expanded: ProviderRow["value"][] } {
-        this.expandedPaths = new Set(paths.map(hrefKey));
-        return { expanded: this.valuesOf(paths) };
+    /** What is open and selected, as far as the tree doesn't have it already: mostly the user has just done it there. */
+    private changes(expandedPaths: readonly string[], selectedHrefs: readonly string[]): { expanded?: ProviderRow["value"][]; selected?: ProviderRow["value"][] } {
+        this.expandedPaths = new Set(expandedPaths.map(hrefKey));
+        const expanded = this.valuesOf(expandedPaths);
+        const selected = this.valuesOf(selectedHrefs);
+        return { ...(!hasSame(expanded, this.expanded) && { expanded }), ...(!hasSame(selected, this.selected) && { selected }) };
     }
 
     protected override iconOf({ node }: ProviderRow): Element | undefined {

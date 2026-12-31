@@ -61,10 +61,34 @@ the kit.
 
 - A real drag with the mouse, an archive or a board tree that is slow, a microphone that is connected while the settings are open, a real failure of a language pack, Linux.
 
-## Part 2 (with the kit)
+## Part 2 (implemented, with the kit at 8be45b2)
 
-- **TREE-R1, TREE-R2, TREE-B7:** a folder that is loaded is drawn once; `TreeItem` gets `loading` and `error` for a page that loads itself.
-- **CROS-R6, BASE-R2, BASE-B8, CROS-B3:** the kit's texts as one typed object per package, with the three that are missing.
+In the kit: `TreeItem` has `loading` and `error`, and `loadItems` may return nothing when the page loads and keeps the items itself. Each package has a type for all its texts. Details are in the kit's `CHANGELOG.md`.
+
+### Trees
+
+- [x] **TREE-R2, one owner of the loading.** The model says in the rows which folder is being loaded and why one couldn't be. The promise that never ended, the map of folders that the tree waits for, and the button of
+  its own at the end of a row are gone. When a folder can't be read again, "Couldn't be loaded" with "Retry" stands above its old items, as in a folder that was never read. The error stays until the retry has ended;
+  meanwhile the arrow is a spinner. Folders that are only read again by themselves show no spinner, as before.
+  Tried with a provider that refuses a folder: the first time, with old items, a retry that fails and one that works. The list keeps the focus.
+- [x] **TREE-B7, a folder opened in a search while the tree is built.** The tree asks again when its load was dropped. Tried with lists that take 0.7 s: it showed its items as soon as the new tree was there.
+- [x] **TREE-R1, too much drawing.** Tree and status are published together; `updateNodeChildren` leaves nodes alone in which nothing has changed, and `ProviderTree` keeps their rows. What the tree has already, open
+  folders and the selection, isn't given to it again. Opening 99 folders with 100 files each, one after the other: 198 calls of `show`, 1.9 ms each, with up to 10,000 files. The review had measured 18 ms for 10,000 files, and
+  three calls for each folder. Two are left: "is being loaded" and "is loaded".
+- [x] Found on the way: a folder that was closed while it was being loaded, and opened again before that had ended, wasn't loaded (from the code). Its old load no longer stands in the way. Tried after the change only.
+- [x] TREE-B8, TREE-B9 and the focus after a click in the Explorer were tried again with the scripts of part 1.
+
+### Texts of the kit
+
+- [x] **CROS-R6, BASE-R2, BASE-B8, CROS-B3.** `i18n/kit-texts.ts` has one function for each package, with the kit's type as its result, so the compiler reports a missing text. `control-text.ts` has only the five texts of
+  Persephone's own controls, and hands the others on to the packages that are loaded later.
+- [x] New messages: `uikit.selectFound`, `uikit.countOfAll`, `uikit.resize` (not translated yet). `newTab` is the message of the browser.
+- [x] 13 texts for dates and times are left out by name in `UsedDateTexts`: Persephone has no time field, and no field with limits.
+  Tried in the pseudo language `en-XA`: besides these 13, only "JSON" and the word `row`, which is never shown, are English. Looked at: the filter of a grid column while searching, the name of a splitter.
+
+### Not tried
+
+- The trees of Mneme and of a board, a slow tree in an archive (a normal one was opened), the start of a window with many open folders, a real folder without access, Linux.
 
 ## Found, not changed
 
@@ -73,6 +97,9 @@ the kit.
 - The script panel says nothing when a script of the library can't be read.
 
 ## Tests
+
+`tree-provider-folder-retry` is gone: in the tree the button is `[data-name="try-again"]`, always in the row below the folder. Used in `boards/trees/loading-errors-and-restore`, `editors/folder/folder-view`,
+`sidebar/explorer/explorer`, `sidebar/watching/watching` and `tools/mneme/mneme`.
 
 No UI tests: they come at the end of EPIC-293. Worth one there: an edit after a switch of the editor is there after a restart without a normal close; the focus stays in the Explorer after a click on a file.
 
@@ -83,4 +110,6 @@ No UI tests: they come at the end of EPIC-293. Worth one there: an edit after a 
 - `src/renderer/api/pages/PagesModel.ts`, `core/traits/TraitRegistry.ts`, `theme/global-styles.ts`, `view/cell-style.ts`, `ui/tabs/` (`PageTab.css`, `PageTabView.ts`), `src/shared/i18n/en/browser.ts`.
 - `src/renderer/editors/`: `base/secondary-views/SecondaryViewsView.ts`, `base/script-panel/ScriptPanelView.ts`, `board/BoardToolbarControls.ts`, `browser/` (`BrowserEditorView.ts`, `views/UrlSuggestionsDropdown.ts`),
   `category/CategoryEditor.ts`, `link-editor/` (`LinkFilterNavigationPanelView.ts`, `LinksListView.ts`), `settings/sections/` (`DefaultBrowserSection.ts`, `LanguageSection.ts`, `MicrophoneAudioSection.ts`).
+- Part 2: `components/tree-provider/` (`ProviderTree.ts`, `TreeProviderView.ts`, `TreeProviderViewModel.ts`, `provider-tree-loading.ts`, `tree-provider-node.ts`), `controls/` (`control-text.ts`, `kit-advanced.ts`,
+  `kit-dates.ts`, `kit-grid.ts`, `kit-markdown.ts`), `i18n/startup.ts`, `i18n/kit-texts.ts` (was `grid-texts.ts`), `src/shared/i18n/en/uikit.ts`.
 - Documents that named `BrowserTab`: `doc/architecture/trait-system.md`, `doc/architecture/browser/tabs-and-address-bar.md`.
