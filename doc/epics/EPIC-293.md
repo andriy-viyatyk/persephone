@@ -2,9 +2,9 @@
 
 ## Status
 
-**Status:** Active
+**Status:** Completed
 **Created:** 2026-12-31
-**Completed:**
+**Completed:** 2027-01-01
 
 ## Overview
 
@@ -23,22 +23,22 @@ nothing of the old components is left. Boards get the kit after this epic, not i
 
 | Task | Title | Status |
 |------|-------|--------|
-| [US-2679](../tasks/US-2679-ui-kit-ground/README.md) | The submodule, with the button and the icon button | Implemented |
-| [US-2680](#us-2680-the-storybook-editor-is-dropped) | The Storybook editor is dropped, as the kit has a storybook | Implemented |
-| [US-2681](../tasks/US-2681-ui-kit-small-controls/README.md) | Small controls: checkbox, radio, switch, slider, segmented control, tag, dot, spinner, progress bar, input, textarea, label | Implemented |
-| [US-2682](../tasks/US-2682-ui-kit-floating/README.md) | All that lies above the page: popover, menu, tooltip, dialog, notification, progress, split button | Implemented |
-| [US-2683](../tasks/US-2683-ui-kit-lists/README.md) | Lists: list, select, multi-select, category list, breadcrumb, path, tags and date input | Implemented |
-| [US-2684](../tasks/US-2684-ui-kit-frame/README.md) | The frame: panels, toolbars, splitters, collapsible panels, tabs of the browser page | Implemented |
-| [US-2685](../tasks/US-2685-ui-kit-tree/README.md) | Tree and Explorer | Implemented |
-| [US-2686](../tasks/US-2686-ui-kit-grid/README.md) | Data grid | Implemented |
-| [US-2687](../tasks/US-2687-ui-kit-markdown/README.md) | Markdown viewer, search, minimap, image viewport | Implemented |
-| [US-2688](../tasks/US-2688-ui-kit-clean-up/README.md) | Clean-up: components, options, colours and texts without use; `uikit/` divided into `view/` and `controls/` | Implemented |
+| US-2679 | The submodule, with the button and the icon button | Done |
+| [US-2680](#us-2680-the-storybook-editor-is-dropped) | The Storybook editor is dropped, as the kit has a storybook | Done |
+| US-2681 | Small controls: checkbox, radio, switch, slider, segmented control, tag, dot, spinner, progress bar, input, textarea, label | Done |
+| US-2682 | All that lies above the page: popover, menu, tooltip, dialog, notification, progress, split button | Done |
+| US-2683 | Lists: list, select, multi-select, category list, breadcrumb, path, tags and date input | Done |
+| US-2684 | The frame: panels, toolbars, splitters, collapsible panels, tabs of the browser page | Done |
+| US-2685 | Tree and Explorer | Done |
+| US-2686 | Data grid | Done |
+| US-2687 | Markdown viewer, search, minimap, image viewport | Done |
+| US-2688 | Clean-up: components, options, colours and texts without use; `uikit/` divided into `view/` and `controls/` | Done |
 | — | Code review of the epic ([done 2026-12-31](../reviews/ui-kit-review-2026-12-31.md)); its fixes and the UI tests are [EPIC-294](EPIC-294.md) | Done |
 | US-2698 | Completion: developer documents | Done |
 | US-2699 | Completion: user guides and What's New | Done |
 | US-2700 | Completion: 102 new texts in 17 languages | Done |
-| [US-2701](../tasks/US-2701-second-review/README.md) | Completion: review of what has changed since the review of 2026-12-31, and what was left open | Done |
-| [US-2702](../tasks/US-2702-production-build/README.md) | Completion: production build, tried out with 549 UI tests | Done |
+| US-2701 | Completion: review of what has changed since the review of 2026-12-31, and what was left open | Done |
+| US-2702 | Completion: production build, tried out with 549 UI tests | Done |
 
 A task gets its number and its document when its turn comes, because each one changes what the next one finds.
 
@@ -88,51 +88,7 @@ nearly all of the renderer is touched, and much of it several times.
   that UI tests look for and that is gone.
 - **The branch isn't merged and nothing is released from it before the review**, unless the user decides otherwise.
 
-### Left for the end
-
-- `npm run docs:check` names files and types in the documents that are gone; it isn't run as a gate until then.
-- Documents that name the storybook: `doc/architecture/`, `doc/standards/` (component guide), `src/renderer/controls/CLAUDE.md`,
-  `assets/guides/scripting/api/editors.md`.
-- UI tests: `[data-active]` on an icon button is now `aria-pressed` or `data-tone`; `data-size` is `small` or not there, `data-variant` has the kit's words.
-- UI tests and guides: `grid-search-clear`, `link-editor-search-clear`, `edit-link-img-clear` and `board-toolbar-control-<id>-clear` are gone (the kit's x is
-  `.pk-clear`). `data-checked`, `data-invalid` and `data-has-start`/`-end` are gone: the native `checked` and `aria-invalid`. `data-type="checkbox"` and `"radio"`
-  are on the `<label>` around the native input. A segment is a `<label>` with a radio button.
-- UI tests, after US-2682: `data-type="menu-row"` and `menu-list` are `.pk-menu-item` and `.pk-menu-list` (`data-name` stays), `[data-type="tooltip"]` is `.pk-tooltip`,
-  `dialog-content` and `alert-item` are gone, buttons in the footer of a dialog are `.pk-dialog-buttons > button` without `data-type`. A row of a menu has
-  `aria-disabled` and `data-active` instead of `data-disabled` and `data-hovered`.
-- UI tests, after US-2683: `data-type="list-item"` is `.pk-list-item`, `[data-selected]` is `aria-selected`, `[data-active]` stays; rows of links keep the name
-  `link-row`; `list-box` is `list`, `file-list` or `open-tabs`; `category-list-root` rows are `.pk-list-item`; `edit-link-category` is the input itself;
-  `file-list-search-clear` is `.pk-clear`; pinned links are rows of the list `pinned-links-list`, without `pinned-item`.
-- UI tests, after US-2684: `data-type="panel"` of toolbars is `toolbar`; `collapsible-panel` has the attribute `open` instead of `data-state`, its header is a
-  `summary.pk-panel-header`; `browser-tabs-root [data-tab-item]` is `browser-tabs-list .pk-tab` (`.pk-tab-close`, `.pk-tab-add`); `[data-type="splitter"]` stays.
-- UI tests, after US-2685: `data-type="tree-item"` is `.pk-list-item` (`data-name="tree-row"` in the Explorer and its relatives), `[data-selected]` is `aria-selected`, `[data-state="open"]` is
-  `aria-expanded`, `.tree-chevron` is `.pk-list-arrow`. `tree-provider-folder-retry` is only there when old items are still shown; else "Retry" is a button in `[data-note]`. The search finds from the
-  first letter on, and folders too. Boards and tools: `data-type` is `boards-tree` and `tools-tree` on the tree itself.
-- UI tests, after US-2686: classes `avg-…` are `pk-grid-…`, `[data-type="data-grid"]` is gone (`data-name` is on the grid itself, `git-tree` and `file-grid` are around it), the Edit Columns
-  button is `grid-edit-columns`, and its grid has no `visible` and `newFilterType`; a filter is `.pk-grid-filter-popover` with `.pk-list-item` rows, and no `avg-text-filter-…`.
-- UI tests, after US-2687: `.markdown-block` is `.pk-markdown`, `md-block-actions` is `.pk-markdown-buttons` with "Copy" as its first button (`md-block-open` stays a `data-name`), `.highlighted-text` is a highlight of the
-  browser without elements (ask `page.editor.totalMatches`), headings have `data-anchor` and no `id`, parts of the minimap are `.pk-minimap-mark` and `.pk-minimap-copy`, `image-container` and `zoom-indicator` are
-  `.pk-image-viewport-content` and `.pk-image-viewport-bar`. The find bar of a Markdown page is always there, hidden while it is closed.
-- UI tests and guides, after US-2688: `tabs-panel-host` is `browser-tabs-root` (guides `editors/browser/layout.md`, `network-and-agent.md`); rows of repositories are `.pk-list-item` and keep their names, `aria-selected` instead of `data-selected`; an icon is a direct child of
-  its icon button. `app.themes.contrast()` has other names for the status texts.
-- Documents that describe the old Markdown view: `doc/architecture/`, `src/renderer/controls/CLAUDE.md`; user guides `editors/markdown.md`, those of the image, SVG and Mermaid pages.
-- Documents that describe the old grid: `src/renderer/controls/CLAUDE.md`, `src/renderer/components/CLAUDE.md`, `doc/architecture/`; user guides about the Grid editor (filters, columns) and `page.editor.filters`.
-- Documents that describe the old tree: `doc/architecture/` (trait-system, key-files, secondary-views), `doc/standards/`, `src/renderer/components/CLAUDE.md`; user guides about the Explorer's search and keys.
-- Documents that describe the old frame: `secondary-views` (header host), `browser-editor`, `component-guide`, `src/renderer/controls/CLAUDE.md`; user guides with pictures or descriptions of
-  the side panels and browser tabs.
-- Documents that describe the old lists: `doc/architecture/` (context-menu, overview, trait-system, ui-element-contract, secondary-views/panels,
-  key-files/ui-theme), `doc/standards/` (component-guide, uikit-vs-components-split, vanilla-views), `src/renderer/components/CLAUDE.md`.
-- Translations: the new texts in `uikit` (`resetZoom` is gone there), `mneme.searchMode`, `shell.resizeGroupedPages` and `browser.tabs`, in all languages.
-- Documents that describe the old overlays: `src/renderer/controls/CLAUDE.md`, `doc/architecture/context-menu.md`, `ui.d.ts` (`notifyProgress` says "centered").
-- `src/renderer/controls/CLAUDE.md` is still the authoring guide of the old components: rewrite it for `view/` and `controls/`. `doc/standards/uikit-vs-components-split.md` needs a new name and content; `data-type`, layer and path
-  names with `uikit` in `doc/architecture/`.
-- Layer `components` of `PagePipeStatusView.css` and `PipeStageListView.css` isn't in the order of `style-layers.css`, so it wins over all others.
-- A page of the Storybook editor that is still open in a saved session: what the user sees on start.
-- UI tests, after EPIC-294: `tree-provider-folder-retry` is `[data-name="try-again"]` in the tree, in a row below the folder; Enter in a field of the Commit, Edit Link and Publish dialogs does nothing; the arrow of a split
-  button is the menu's button (`aria-expanded`). New tests worth writing: an edit after an editor was switched survives an end that wasn't normal; the focus stays in the Explorer after a click on a file.
-- Translations, after EPIC-294: `uikit.selectFound`, `uikit.countOfAll`, `uikit.resize`, `uikit.yearFarAway`, `browser.searchHistory`, `browser.navigationHistory`.
-- `recordsToCsv` in `core/utils/csv-utils.ts` has no caller, and with it the package `csv-stringify`; look first whether a guide offers it to scripts.
-- Documents, after EPIC-294: `doc/standards/localization.md` and `doc/architecture/key-files/ui-theme.md` describe `control-text.ts` as it was; `doc/architecture/context-menu.md` (is `stopPropagation` in it?).
+What was left for the end is done (US-2698 to US-2702). What is still open is in the [backlog](../tasks/backlog.md#follow-ups-from-epic-293-and-epic-294-persephone-ui-kit).
 
 ## Notes
 

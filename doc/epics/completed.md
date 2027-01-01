@@ -1,3 +1,41 @@
+## EPIC-293 — Persephone moves to persephone-ui-kit
+
+Completed 2027-01-01. Persephone's own UIKit is gone: its UI is drawn with [persephone-ui-kit](https://github.com/andriy-viyatyk/persephone-ui-kit), general libraries of their own in a git submodule (`ui-kit/`), built from their source. What Persephone adds is in
+`src/renderer/view/` and `src/renderer/controls/`. New for the user: a new look, grid filters with conditions, ranges and periods, a list of columns, zoom buttons for pictures, search in Markdown by phrase, more keys, and dialogs with the main button first. The
+package `av-grid`, the Storybook editor and 28 unused theme colours are gone. Reviewed twice, documents, guides and 17 languages brought up to date. The packaged program passed 536 of 549 chosen UI tests; the others are explained and, but for an older race, corrected. The full suite has not run on
+a production build. All by Claude with Opus agents. [Epic doc](EPIC-293.md).
+
+- [x] US-2679: the submodule, with the button and the icon button.
+- [x] US-2680: the Storybook editor is dropped; the kit has a storybook.
+- [x] US-2681: small controls.
+- [x] US-2682: what lies above the page: popover, menu, tooltip, dialog, notification, progress, split button.
+- [x] US-2683: lists, and the fields with a list.
+- [x] US-2684: the frame: panels, toolbars, splitters, tabs of the browser page.
+- [x] US-2685: tree and Explorer.
+- [x] US-2686: data grid.
+- [x] US-2687: Markdown, search, minimap and image viewport.
+- [x] US-2688: clean-up; `uikit/` is `view/` and `controls/`.
+- [x] US-2698: developer documents.
+- [x] US-2699: user guides and What's New.
+- [x] US-2700: translations.
+- [x] US-2701: second review and its repairs.
+- [x] US-2702: production build, tried with 549 UI tests.
+
+## EPIC-294 — Fixes after the review of the move to persephone-ui-kit
+
+Completed 2027-01-01. The repairs of the [review of 2026-12-31](../reviews/ui-kit-review-2026-12-31.md): 63 bugs in Persephone and in the kit, two of them High, and the names of the kit's API before boards get copies of it. Found with it, and older than the move: after a switch of the editor the
+last edits were lost when the window ended without closing. Two full runs of the UI tests on Windows (1901 and 1934 passed); all failures were repaired. Bridge 1.92.0: the last messages of a channel that the other side has closed reach a late listener. [Epic doc](EPIC-294.md).
+
+- [x] US-2689: nothing is written by mistake.
+- [x] US-2690: kit: "given" is not "changed".
+- [x] US-2691: kit: lists and trees.
+- [x] US-2692: layers: popovers, dialogs, progress.
+- [x] US-2693: grid, filters and dates.
+- [x] US-2694: content pages.
+- [x] US-2695: trees, settings and texts of Persephone.
+- [x] US-2696: the kit's API, before boards get it.
+- [x] US-2697: UI tests after the move, two full runs.
+
 ## EPIC-292 — Help and structure (ai-vision review)
 
 Completed 2026-12-26. Epic D, the last one, of the [ai-vision review of 2026-12-26](../reviews/ai-vision-review-2026-12-26.md): S1, S2, D1, D2, D5 and D6. The members of a browser page are listed in groups in the order of the work; boards and

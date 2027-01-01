@@ -2,9 +2,9 @@
 
 ## Status
 
-**Status:** Active
+**Status:** Completed
 **Created:** 2026-12-31
-**Completed:**
+**Completed:** 2027-01-01
 
 ## Overview
 
@@ -24,15 +24,15 @@ In this order. The first one is small and stands alone. The second one changes t
 
 | Task | Title | Where | Size | Status |
 |------|-------|-------|------|--------|
-| [US-2689](#us-2689-nothing-is-written-by-mistake) | Nothing is written by mistake | Persephone | S | [Implemented](../tasks/US-2689-nothing-written-by-mistake/README.md) |
-| [US-2690](#us-2690-kit-given-is-not-changed) | Kit: "given" is not "changed" | Kit | M | [Implemented](../tasks/US-2690-kit-given-is-not-changed/README.md) |
-| [US-2691](#us-2691-kit-lists-and-trees) | Kit: lists and trees | Kit | M | [Implemented](../tasks/US-2691-kit-lists-and-trees/README.md) |
-| [US-2692](#us-2692-layers-popovers-dialogs-progress) | Layers: popovers, dialogs, progress | Both | M | [Implemented](../tasks/US-2692-layers/README.md) |
-| [US-2693](#us-2693-grid-filters-and-dates) | Grid, filters and dates | Both | M | [Implemented](../tasks/US-2693-grid-filters-dates/README.md) |
-| [US-2694](#us-2694-content-pages) | Content pages: Markdown, pictures, diagrams, log, Mneme | Both | M | [Implemented](../tasks/US-2694-content-pages/README.md) |
-| [US-2695](#us-2695-trees-settings-and-texts-of-persephone) | Trees, settings and texts of Persephone | Persephone | M | [Implemented](../tasks/US-2695-trees-settings-texts/README.md) |
-| [US-2696](#us-2696-the-kits-api-before-boards-get-it) | The kit's API, before boards get it | Both | M to L | [Implemented](../tasks/US-2696-kit-api/README.md) |
-| US-2697 | UI tests after the move to persephone-ui-kit, and the full run on Windows (user, 2026-12-31) | Both | L | [Implemented](../tasks/US-2697-ui-tests/README.md) |
+| [US-2689](#us-2689-nothing-is-written-by-mistake) | Nothing is written by mistake | Persephone | S | Done |
+| [US-2690](#us-2690-kit-given-is-not-changed) | Kit: "given" is not "changed" | Kit | M | Done |
+| [US-2691](#us-2691-kit-lists-and-trees) | Kit: lists and trees | Kit | M | Done |
+| [US-2692](#us-2692-layers-popovers-dialogs-progress) | Layers: popovers, dialogs, progress | Both | M | Done |
+| [US-2693](#us-2693-grid-filters-and-dates) | Grid, filters and dates | Both | M | Done |
+| [US-2694](#us-2694-content-pages) | Content pages: Markdown, pictures, diagrams, log, Mneme | Both | M | Done |
+| [US-2695](#us-2695-trees-settings-and-texts-of-persephone) | Trees, settings and texts of Persephone | Persephone | M | Done |
+| [US-2696](#us-2696-the-kits-api-before-boards-get-it) | The kit's API, before boards get it | Both | M to L | Done |
+| US-2697 | UI tests after the move to persephone-ui-kit, and the full run on Windows (user, 2026-12-31) | Both | L | Done |
 
 ## Design (binding for the tasks)
 
@@ -116,13 +116,7 @@ In this order. The first one is small and stands alone. The second one changes t
 
 ## Not planned
 
-For the backlog when this epic closes:
-
-- **BASE-R5:** grid and Markdown viewer out of the first load. **BASE-R6:** bundled packages not shipped a second time. Both were so before.
-- **TREE-R3, second half:** the folder page on a multi-select list of the kit.
-- **CONT-R4:** F3 in very long documents is slow; needs a profile first.
-- **CROS-R9, CSV:** the grid and the core share one now (US-2696). Persephone still reads with `csv-parse`.
-- **KCOR-R5** has no task of its own: see Design, 3.
+In the [backlog](../tasks/backlog.md#follow-ups-from-epic-293-and-epic-294-persephone-ui-kit).
 
 ## Notes
 

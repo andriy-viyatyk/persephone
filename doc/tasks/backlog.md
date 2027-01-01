@@ -11,6 +11,33 @@ Ideas and future tasks not yet planned for implementation.
 - [ ] **Remote trees (SSH / FTP / Kudu boards).** Boards supply Explorer trees; five phases in
   [remote-trees-roadmap.md](../reviews/archive/remote-trees-roadmap.md); phases 1–4 were EPIC-217..EPIC-220 (board trees, cross-tree copy/move, SSH and FTP boards; completed 2026-11-27/28); phase 5 was EPIC-223 (Kudu board, completed 2026-12-04). Remaining ideas: the roadmap's "Later / optional" list and a longer host deadline for `writeCommit` (uploads where the commit is the whole transfer, as in the Kudu board).
 
+## Follow-ups from EPIC-293 and EPIC-294 (persephone-ui-kit)
+
+Before a release:
+
+- [ ] **Full UI run on a production build**, on Windows and Ubuntu. The last full run was of a dev build (2027-01-01).
+
+Found and not repaired:
+
+- [ ] **A browser profile that is deleted and made again at once** gets a page that can't load (`ERR_PROXY_CONNECTION_FAILED`): `browserProfiles.remove` saves the settings before main ends the session. Seen twice under load in `browser/permissions` "a profile with a capital…".
+- [ ] **The Explorer that is opened for the first time beside an open file** doesn't select that file.
+- [ ] **A Markdown link `/map.md`** becomes `map.md.md` (`resolveAdoWikiLink`).
+- [ ] **The script panel says nothing** when a script of the library can't be read.
+- [ ] **Column settings of a grid** are lost when the window ends without closing within about 200 ms after the change.
+- [ ] **`page.content` and `editor.status` of the environment variables** are empty and "ok" until the file is read (agents; older than the epics).
+- [ ] **After an agent has typed into a web page while a dialog is open**, the focus stays in the web page.
+- [ ] **No names for agents:** lists below selects, tags and suggestions, a mark of the minimap, the x of an input. The kit takes `title` of an element away while the mouse is on it.
+- [ ] **A click in the middle of a narrow browser tab** is cut off for agents; `position` helps.
+
+Ideas and refactoring:
+
+- [ ] **BASE-R5, BASE-R6** of the [review](../reviews/ui-kit-review-2026-12-31.md): grid and Markdown viewer out of the first load; bundled packages not shipped a second time.
+- [ ] **TREE-R3, second half:** the folder page on a list of the kit with several selected rows.
+- [ ] **CONT-R4:** F3 in very long documents is slow; needs a profile first.
+- [ ] **CSV:** the grid and the kit share one reader and writer; Persephone still reads with `csv-parse`.
+- [ ] **UI tests:** `withUserClipboard` can hide the real error; three terminal tests run out of time on a computer that is fully busy, of which "PowerShell integration works under a Restricted policy" wasn't looked into.
+- [ ] **`docs-check` doesn't see into the submodule**, so paths into `ui-kit/` are written in backticks and nothing checks them.
+
 ## Follow-ups from EPIC-292 (ai-vision review, epic D)
 
 - [ ] **A read by `{ ref }` of a removed element answers with its old content.** `count({ ref })` gives 1 and `innerText({ ref })` the old text after the element has left the DOM; the string form `ref=e5` says that the ref is stale. Confirmed live.

@@ -55,6 +55,10 @@ When the user says **"let's publish new build"** (or similar), follow the steps 
    locked session cannot open the clipboard, so copy and paste tests fail, and tests that need a visible window are
    skipped. With `--desktop 2` the user can keep working; run the skipped `desktop` tests on the main desktop afterwards.
 
+   `--prod` needs `npm start` stopped. Without that: build in a clone of the repository with its own `npm ci` and the submodule, copy `.cache/dugite-git` and the
+   built programs of `launcher/`, `snip-tool/` and `mneme/` into it, run `node scripts/build-prod.mjs` and `npx electron-builder --win --publish never` there, and test
+   `release/win-unpacked/persephone.exe` from here with `--app <path>`. Never link `node_modules` of this folder into the clone: Vite keeps its cache there.
+
    **Last full UI test run:** 2027-01-01, dev build of commit `ae5c4cfc9` (US-2697, after the move to
    persephone-ui-kit): 1934 passed, 2 failed, 26 skipped. The 21 skipped `desktop` tests passed on the main desktop.
    Not run: 2 tests that need Tor, 3 that need Linux. Both passed with
