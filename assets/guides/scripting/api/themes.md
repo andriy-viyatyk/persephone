@@ -37,7 +37,7 @@ const definitionReport = app.themes.contrast(derived);
 ```
 
 `contrast()` accepts a theme definition, a custom theme file, or a draft. A report maps each declared
-foreground/background pair to its contrast ratio and `meetsAA` result.
+foreground/background pair, such as `error-text/bg-default`, to its contrast ratio and `meetsAA` result.
 
 ## Fork a theme
 

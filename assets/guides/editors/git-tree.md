@@ -26,8 +26,9 @@ to use Automatic, System git, or Bundled git; the section shows the executable i
 +---------------------------------------------------------------------+
 | [Page nav] [Back][Forward] [Repository tag] [Pull] [Push] [Refresh] [Switch] |  Git toolbar: history and repository actions left; refresh and switch right
 +---------------------------------------------------------------------+
-| [Commit history] [Changes]                                          |  Git content below the toolbar
+| [Commit history]                                                    |  Git content below the toolbar
 | [Commit] [Diff]                                                     |  bottom Git panel tabs
+| [selected commit]                                                   |  details or diff below the tabs
 +---------------------------------------------------------------------+
 ```
 
@@ -53,7 +54,8 @@ to use Automatic, System git, or Bundled git; the section shows the executable i
 
 ```
 +---------------------------------------------------------------------+
-| [Commit history] [Commit details]                                   |  history and selected-commit regions in the body
+| [Commit history]                                                    |  upper panel, with the commit selected
+| [Commit details]                                                    |  bottom panel
 +---------------------------------------------------------------------+
 ```
 

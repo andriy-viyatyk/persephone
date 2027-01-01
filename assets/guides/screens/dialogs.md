@@ -44,7 +44,7 @@ selector.
 
 ```
 +---------------------------------------------------------------------+
-| [Find input] [matches] [Prev] [Next]                        [Close] |  Find Bar controls in a single top-right overlay row
+|                     [Find input] [matches] [Prev] [Next] [Close]    |  Find Bar controls in a single top-right overlay row
 +---------------------------------------------------------------------+
 ```
 
@@ -53,7 +53,7 @@ selector.
 ```
 +---------------------------------------------------------------------+
 | [modal question]                                                    |  modal dialog body while an action is waiting
-| [modal answer controls]                                             |  modal choices at the bottom of the dialog
+|                                    [main action] [others] [Cancel]  |  modal choices at the bottom right of the dialog
 +---------------------------------------------------------------------+
 ```
 
@@ -110,8 +110,12 @@ find or replace action and inspect the native widget rather than inventing an ap
 
 A dialog takes the keyboard when it opens and keeps it until it closes: Tab moves between its
 controls and the focused button has an outline. Escape cancels a dialog that can be cancelled.
-Enter presses the focused button; in a single-line text field it submits the dialog, and a held key
-repeats nothing. A confirmation starts on **Cancel** or **No**, **Unsaved Changes** starts on
+Enter presses the focused button, and a held key repeats nothing. In a single-line text field Enter submits
+a dialog that asks for little, such as a name or a password; in Commit, Edit Link, Publish, Push and
+Release it does nothing (`Ctrl+Enter` commits, or saves the link). A click beside a dialog does not close it.
+
+The main action is the first button and coloured, red when it deletes or overwrites; **Cancel** is the last.
+A confirmation starts on **Cancel** or **No**, **Unsaved Changes** starts on
 **Save**, and a question with other button labels starts on no button. App shortcuts and the mouse
 back/forward buttons do nothing while a dialog is open; F12 and zoom still work.
 

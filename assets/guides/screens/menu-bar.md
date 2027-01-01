@@ -7,7 +7,7 @@ screen: "menu-bar"
 
 # Menu Bar
 
-The Menu Bar opens from the Persephone glyph as a full-window overlay below the header. It combines
+The Menu Bar opens from the Persephone glyph as two panels at the left, above the page. It combines
 the file browser, tab switcher, and Settings entry point in one panel: categories are listed on the
 left, and the selected category's contents appear on the right.
 
@@ -19,11 +19,9 @@ it (a menu or popup open over it closes first); the keyboard goes back to where 
 
 ```
 +---------------------------------------------------------------------+
-| [Menu Bar overlay]                                                  |  full-window overlay over the page area below the header, when open
-+---------------------------------------------------------------------+
 | [Open File] [New Window]   [About] [Settings]                       |  top action row of the left category column; file actions at the left, About and Settings at the right end
 | [Folders]                                      | [selected content] |  left category column beside the right content pane
-| [Add Folder]                                   | [splitter]         |  Add Folder at the bottom of the left column; splitter between the panes
+| [Add Folder]                                   |          [splitter] |  Add Folder at the bottom of the left column; splitter at the right edge of the Menu Bar
 +---------------------------------------------------------------------+
 ```
 
@@ -47,8 +45,6 @@ it (a menu or popup open over it closes first); the keyboard goes back to where 
 
 ```
 +---------------------------------------------------------------------+
-| [Menu Bar overlay]                                                  |  full-window overlay over the page area below the header, when open
-+---------------------------------------------------------------------+
 | [Open File] [New Window]   [About] [Settings]                       |  top action row of the left category column; file actions at the left, About and Settings at the right end
 | [Folders]                                      | [Content]          |  open Menu Bar panes with the category list at left
 | [Add Folder]                                   | [selected content] |  Add Folder at the bottom of the category column and selected content on the right
@@ -59,12 +55,10 @@ it (a menu or popup open over it closes first); the keyboard goes back to where 
 
 ```
 +---------------------------------------------------------------------+
-| [Menu Bar overlay]                                                  |  full-window overlay over the page area below the header, when open
-+---------------------------------------------------------------------+
 | [Open File] [New Window]   [About] [Settings]                       |  top action row of the left category column; file actions at the left, About and Settings at the right end
 | [Folders]                                      | [selected folder]  |  selected folder in the left category column
 |                                                | [dynamic content]  |  selected category content in the right pane
-| [Add Folder]                                   | [splitter]         |  Add Folder at the bottom of the left column; splitter between the panes
+| [Add Folder]                                   |          [splitter] |  Add Folder at the bottom of the left column; splitter at the right edge of the Menu Bar
 +---------------------------------------------------------------------+
 ```
 

@@ -272,9 +272,9 @@ tree. While the grid shows an error or the file is locked, the row, cell and col
 nothing is written. In `rows`, a JSON or JSONL number too large or precise for a JavaScript number is a
 string; a column's `name` can be `""` (a CSV column without a header cell).
 
-The `filters` property is read-only. Built-in text filters have `type: "text"`; their `value` is
-`{ op, text }` for `contains`, `equals`, or `startsWith`, and `{ op }` for `blank` or `notBlank`.
-Custom filter values are not prescribed and should be treated as `unknown`.
+`filters` is read-only. Each `value` is a condition with an `op`: `in` / `notIn` with `values`
+(`{ value, label }`), `contains` / `notContains` / `startsWith` / `equals` with `text`, `containsAny` /
+`notContainsAny` with `texts`, `range` / `notRange` with `from` and `to`, or `blank` / `notBlank`.
 
 The REST facade exposes copied request and response snapshots, including the URL, headers, body,
 and response body. It can select, add, rename, move, and remove requests, change request metadata

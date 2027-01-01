@@ -112,7 +112,7 @@ screenshots, network requests, and tab selection. Before a page is open, an agen
 facade's members at `editors["browser-view"].$help`. The verified chrome elements include `url-input`,
 `url-navigate`, `url-bookmark-toggle`, `toolbar-back`, `toolbar-forward`, `toolbar-reload`,
 `toolbar-home`, `toolbar-translate`, `toolbar-page-zoom`, `toolbar-bookmarks`, `toolbar-tor-info`, `toolbar-downloads`, `toolbar-more`,
-`toolbar-site-actions` (when the active page has published actions), `toolbar-devtools`, `toolbar-close`, `tabs-panel-host`, `popup-blocked-bar`, and, on a proxied page,
+`toolbar-site-actions` (when the active page has published actions), `toolbar-devtools`, `toolbar-close`, `browser-tabs-root`, `popup-blocked-bar`, and, on a proxied page,
 `url-proxy-indicator`.
 For site actions, `siteActions` lists the active document's published action tree. Use
 `runSiteAction(id)` to run a requested leaf and `chooseSiteActionResult(token, index)` to complete a

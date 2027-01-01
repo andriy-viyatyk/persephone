@@ -225,8 +225,7 @@ Evidence: `PageContentView.ts:91-125`, `SecondaryViewsView.ts:69-80`, `PageToolb
 
 Drag the **Sidebar width splitter** to choose how much room the sidebar uses. Persephone remembers
 the last width you chose for new pages; pages that already have their own sidebar width keep it.
-The sidebar cannot grow beyond 90% of the current page area, so the page editor always retains room
-to display its content.
+The page editor always keeps some room beside the sidebar.
 
 ### Explorer
 

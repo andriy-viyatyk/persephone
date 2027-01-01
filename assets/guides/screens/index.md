@@ -141,8 +141,7 @@ browser, tab switcher, and Settings entry point; its controls and destinations a
 +---------------------------------------------------------------------+
 ```
 
-The splitter sets the Categories pane width in pixels and keeps it between 30% and 70% of the
-hub width. The tree starts fully expanded. Its name filter keeps matching rows and their folders;
+The splitter sets the width of the Categories pane; both sides always keep at least 240 pixels. The tree starts fully expanded. Its name filter keeps matching rows and their folders;
 matching a folder keeps all its boards. Tree rows can show a bordered category chip and an accent
 **Update** chip when a board update is available.
 
@@ -150,15 +149,15 @@ The **Search** tab has **Boards**, **Tools**, and **Site extensions** sub-tabs. 
 filter and refresh action follow the active tab. The left panel lists registered repositories; select
 one for its details, or choose **All**. Use **Add repository** to open the source dialog.
 
-The fixed hub footer shows repository operations, catalog errors and retry actions, and site-extension
-reload notices. Source-specific details and errors remain available when a repository is selected.
+The hub footer appears while there is something to say: repository operations, catalog errors and retry
+actions, and site-extension reload notices. Source-specific details and errors remain available when a repository is selected.
 
 ```
 +---------------------------------------------------------------------+
 | [Repositories] [Add repository] | [Boards] [Tools] [Site extensions] |
 | [All and repository sources]    | [selected-source details/results] |
 +---------------------------------------------------------------------+
-| [status text] [Retry when available]                                 |  hub footer
+| [status text] [Retry when available]                                 |  hub footer, only while it has a message
 +---------------------------------------------------------------------+
 ```
 

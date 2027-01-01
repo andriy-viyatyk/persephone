@@ -23,6 +23,7 @@ choose **Mermaid** from the tab's language menu and then choose **Mermaid** in t
 | [Nav] [Back][Forward] [Theme] [Look] [Layout] [Open] [Convert] [Save] [Copy] [Switch] | toolbar: navigation left; Mermaid actions and editor switch right
 +---------------------------------------------------------------------+
 | [Mermaid diagram]                                                   |  rendered Mermaid preview below the toolbar
+|                                             [Zoom out][100%][Zoom in]|  zoom buttons: bottom-right corner of the preview
 +---------------------------------------------------------------------+
 ```
 
@@ -72,7 +73,8 @@ Compare maps to `text-compare-left`. The menu choices show a check on the curren
 
 ## Rendering and export
 
-All Mermaid diagram types render with live, debounced updates. Use **Theme** to switch the diagram's
+All Mermaid diagram types render with live, debounced updates; zoom and place stay meanwhile. Zoom and pan
+as in the [Image Viewer](./image.md#viewing-and-transfer). Use **Theme** to switch the diagram's
 light or dark theme independently of the app theme. **Look** selects Classic, Neo, or Hand-drawn;
 **Layout** selects Dagre or ELK. Each page saves its own Look and Layout choices and rerenders as soon
 as you change one. New pages start with Classic and Dagre. These choices apply only to Mermaid

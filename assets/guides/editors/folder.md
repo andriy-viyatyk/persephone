@@ -26,9 +26,10 @@ boards](../boards/custom-editors.md#direct-folder-boards).
 
 ```
 +---------------------------------------------------------------------+
-| [Page nav] [Back][Forward] [Breadcrumb]          [Switch]            |  toolbar: history and breadcrumb at left, switch at right
+| [Page nav] [Back][Forward] [Breadcrumb]  [Search] [View mode] [Switch] |  toolbar: history and breadcrumb at left; search, view mode and switch at right
 +---------------------------------------------------------------------+
-| [Category tree] [folder items]                                      |  folder content below the toolbar
+| [folder items]                                                      |  folder content below the toolbar
+|                                                       [item count]  |  status bar at the bottom
 +---------------------------------------------------------------------+
 ```
 
@@ -37,17 +38,9 @@ boards](../boards/custom-editors.md#direct-folder-boards).
 - Breadcrumb → `category-breadcrumb`
 - View mode → `folder-view-mode`
 - Page navigation and Editor switch → no entry: shell-owned controls
-- Category tree rows, file rows, and transient selection actions → no entry: repeated content
+- Search, file rows, and transient selection actions → no entry: local field and repeated content
 
-### When the category tree is visible
-
-```
-+---------------------------------------------------------------------+
-| [Category tree] [folder items]                                      |  category and item regions in the folder body
-+---------------------------------------------------------------------+
-```
-
-### When the category is empty or unavailable
+### When the folder is empty or unavailable
 
 ```
 +---------------------------------------------------------------------+
@@ -58,7 +51,7 @@ boards](../boards/custom-editors.md#direct-folder-boards).
 ### Drawn controls without `elements`
 
 - Page navigation and Editor switch — no entry: shell-owned controls are addressed by the shared chrome.
-- Tree rows, file rows, and context-menu actions — no entry: repeated content or transient actions; the breadcrumb is the stable facade control.
+- File rows and context-menu actions — no entry: repeated content or transient actions; the breadcrumb is the stable facade control.
 
 ## Browsing and file operations
 
@@ -72,10 +65,12 @@ refused and the dialog stays open with the reason; nothing is overwritten.
 
 ### Selecting multiple items
 
-In local File Explorer folders, use `Ctrl`/`Shift`-click or `Ctrl+A` to select multiple items.
+In local File Explorer folders, use `Ctrl`/`Shift`-click, `Shift` with the arrow keys, `Page Up`, `Page Down`,
+`Home` or `End`, or `Ctrl+A` to select multiple items.
 `Delete` removes selected items after confirmation and `Escape` clears the selection. Copy, cut, and
 delete operate on the selected set, but only on rows that are shown: a row hidden by the search or a closed folder is
-left alone and is selected again when it is shown. Right-click a selected row to see the set actions with item
+left alone and is selected again when it is shown. When the arrow keys have gone on to a row that is not
+selected, the keys are for that outlined row only. Right-click a selected row to see the set actions with item
 counts; applicable context-menu actions for the row you clicked may also appear.
 
 ### Links and junctions

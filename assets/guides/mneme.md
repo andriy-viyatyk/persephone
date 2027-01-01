@@ -161,7 +161,7 @@ Type a query and press **Enter** or click **Search**. Results are ranked best-fi
 **Filters** (below the search box):
 
 - **Include tags** / **Exclude tags** — narrow results to, or away from, documents carrying specific tags.
-- **Created from** / **to** — restrict results to a document creation-date range.
+- **Created from** / **to** — restrict results to a document creation-date range. Type a date, or choose it from the calendar that the button in the field (or `F4`) opens.
 
 ## Browsing & organizing documents
 

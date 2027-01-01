@@ -107,7 +107,7 @@ refer to it while keeping your active work page selected.
 - Left-pinned tabs can be reordered among other left-pinned tabs; right-pinned chips can be
   reordered among the right-pinned pages by dragging.
 - Show an editor icon, encryption icon (if applicable), and modification indicator
-- **File path tooltip** — hover over a pinned tab to see the full file path (1.5s delay)
+- **File path tooltip** — hover over a pinned tab to see the full file path
 - Content can be replaced via the File Explorer panel (in-tab navigation)
 - Pinned state is preserved across app restarts
 - A window with pinned tabs is preserved on close (can be reopened from "Open Tabs" in sidebar)

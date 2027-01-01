@@ -18,11 +18,11 @@ Options from the toolbar and read the CSV page's `elements` again.
 
 **Overview route:** `PASS | PARTIAL | FAIL` — `overview → <paths in call order>`; wrong paths: `none` or `<every incorrect path, in order>`.
 
-**Verify:** Both inventories carry the same nine declarations, and every selector contains its own
+**Verify:** Both inventories carry the same ten declarations, and every selector contains its own
 `[data-page-id="id"]`. `grid-csv-options` is visible only on the CSV page. The three
 `csv-options-*` controls report `visible: false` while the popup is closed and `visible: true` once
 it is open — even though the popup is portaled to the overlay layer rather than rendered inside the
-page. `grid-search-clear` is invisible until search text exists.
+page.
 
 ## Test D.2: Grid state is honest about an empty grid
 
@@ -102,7 +102,7 @@ a progress bar. `pages.logView` and the page's own `pages[i].editor` describe th
 
 **Start:** The runner's first operation is `call` with no `path`; the agent must use the returned overview before choosing a branch.
 
-**Call:** `pages.logView.push([{ type: "input.confirm", message: "...", buttons: ["No", "Yes"] }])`.
+**Call:** `pages.logView.push([{ type: "input.confirm", message: "...", buttons: ["Yes", "No"] }])`.
 Then `pages.logView.dialogResult("<returned id>")`. Then answer the dialog **in the page**, as the
 user, and read `dialogResult` again.
 

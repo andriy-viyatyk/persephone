@@ -35,7 +35,7 @@ nothing of the old components is left. Boards get the kit after this epic, not i
 | [US-2688](../tasks/US-2688-ui-kit-clean-up/README.md) | Clean-up: components, options, colours and texts without use; `uikit/` divided into `view/` and `controls/` | Implemented |
 | — | Code review of the epic ([done 2026-12-31](../reviews/ui-kit-review-2026-12-31.md)); its fixes and the UI tests are [EPIC-294](EPIC-294.md) | Done |
 | US-2698 | Completion: developer documents | Done |
-| US-2699 | Completion: user guides and What's New | In progress |
+| US-2699 | Completion: user guides and What's New | Done |
 | US-2700 | Completion: 102 new texts in 17 languages | Done |
 | US-2701 | Completion: review of what has changed since the review of 2026-12-31, and what was left open | In progress |
 | US-2702 | Completion: production build, tried out; UI tests on it | Planned |

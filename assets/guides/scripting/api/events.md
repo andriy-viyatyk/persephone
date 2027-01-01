@@ -261,10 +261,9 @@ Context menu items pushed into `event.items`:
 | `invisible` | `boolean` | Hidden when true. |
 | `startGroup` | `boolean` | Show a separator line above this item. |
 | `hotKey` | `string` | Keyboard shortcut display text. |
-| `selected` | `boolean` | Initially highlighted item. |
+| `selected` | `boolean` | Shows a check mark; the menu opens on this item. |
 | `id` | `string` | Optional identifier. |
 | `items` | `MenuItem[]` | Sub-menu items. |
-| `minor` | `boolean` | Lighter styling. |
 
 ```javascript
 event.items.push({

@@ -60,9 +60,10 @@ page slot, so query them from the window root.
 Virtualized lists may keep pooled rows attached but hidden; read `innerText` or a snapshot instead
 of `textContent`, which can include hidden rows.
 
-UIKit Input puts `data-name` on its wrapper, so target the editable child (for example,
-`[data-name="search"] input`). UIKit Textarea is a contenteditable `div[data-type="textarea"]`,
-not a native `<textarea>`.
+In Persephone's window the `data-name` of an input is mostly on the box around it, so target the editable
+child (for example, `[data-name="search"] input`). A field of several lines is a contenteditable
+`div[data-type="textarea"]`, not a native `<textarea>`. Rows of lists and trees are `option` and `treeitem`,
+named by their label; `aria-selected` and `aria-expanded` tell their state.
 
 ## Hosts and members
 

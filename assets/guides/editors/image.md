@@ -20,9 +20,10 @@ Viewer is a specialized route rather than a general `pages.addEditorPage` target
 
 ```
 +---------------------------------------------------------------------+
-| [Save] [Open] [Copy]                                                |  image actions grouped on the right side of the toolbar
+| [Back][Forward]                              [Save] [Open] [Copy]   |  toolbar: history left, image actions right
 +---------------------------------------------------------------------+
 | [Annotation panel] [Image viewport]                                 |  panel appears while drawing or pinned
+|                                             [Zoom out][100%][Zoom in]|  zoom buttons: bottom-right corner of the viewport
 +---------------------------------------------------------------------+
 ```
 
@@ -57,7 +58,9 @@ Panel element names are `annotation-tool-pencil`, `annotation-tool-line`, `annot
 
 ## Viewing and transfer
 
-Zoom with the mouse wheel or zoom actions, pan with any mouse button, and reset to fit-to-window.
+Zoom with the mouse wheel or the buttons at the bottom right, and pan by dragging with any mouse button.
+Click the percentage, or double-click the image, to change between all of it and its actual size. After a
+click on the image, `+` and `-` zoom, `0` shows all of it, `1` its actual size, and the arrow keys move it.
 A fitted image is fitted again when the window, split or side panel changes size; an image you have
 zoomed or moved keeps its zoom.
 Hold **Ctrl** (or **Cmd** on macOS) to show the annotation panel and draw. Choose Pencil, Line,

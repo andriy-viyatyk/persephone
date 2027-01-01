@@ -89,7 +89,7 @@ contain inner browser tabs, isolated profiles, incognito sessions, bookmarks, do
 DevTools (`F12`), and session restore. An active browser page handles `F12` for its own DevTools;
 when no browser page claims it, `F12` opens Persephone's DevTools.
 
-Click **+** at the bottom of the browser tab panel to create a blank inner tab; the URL bar takes focus. Tabs opened at a specific URL leave focus with the page.
+Click **+** below the [browser tabs](layout.md#browser-tabs) to create a blank inner tab; the URL bar takes focus. Tabs opened at a specific URL leave focus with the page.
 
 A web page can open web addresses in new tabs and windows (**Open Link in New Tab**, links and
 scripts that open a new window), but not a local file, a `data:` URL, or another address a page has

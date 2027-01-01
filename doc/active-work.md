@@ -20,7 +20,7 @@ Overview of all active and planned epics and tasks.
   - [ ] [US-2687: Markdown, search, minimap and image viewport, from persephone-ui-kit](tasks/US-2687-ui-kit-markdown/README.md)
   - [ ] [US-2688: Clean-up after persephone-ui-kit](tasks/US-2688-ui-kit-clean-up/README.md)
   - [x] [US-2698: Completion: developer documents](epics/EPIC-293.md)
-  - [ ] [US-2699: Completion: user guides and What's New](epics/EPIC-293.md)
+  - [x] [US-2699: Completion: user guides and What's New](epics/EPIC-293.md)
   - [x] [US-2700: Completion: translations](epics/EPIC-293.md)
   - [ ] [US-2701: Completion: review of the changes since 2026-12-31, and what was left open](epics/EPIC-293.md)
   - [ ] [US-2702: Completion: production build](epics/EPIC-293.md)

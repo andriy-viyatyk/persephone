@@ -42,7 +42,7 @@ summary: "How are the browser toolbar, URL bar, and page controls arranged and u
 - More → `toolbar-more`
 - DevTools → `toolbar-devtools`
 - Close → `toolbar-close`
-- Browser tabs → `tabs-panel-host`
+- Browser tabs → `browser-tabs-root`
 - Blocked popups → `popup-blocked-bar`
 - Permission request (active inner tab only) → `browser-permission-prompt`
 - Permission request origin → `permission-origin`
@@ -63,6 +63,12 @@ read or changed on the network.
 A typed `localhost` or loopback address, or a name without a dot followed by a port
 (`myserver:8080`), opens over HTTP (HTTPS on port 443). After a name without a dot, a port below 1000
 other than 80 or 443 needs a trailing `/`.
+
+### Browser tabs
+
+Close a tab with its **×** or the middle mouse button, and drag it to move it. In a narrow tab panel only the
+icons show, and a tab opens out while the mouse is on it. With the focus in the tabs, the arrow keys switch,
+`Delete` closes, and `Ctrl+Up` / `Ctrl+Down` move the tab. A line joins the tabs that belong together.
 
 ### When URL suggestions are open
 

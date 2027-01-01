@@ -65,7 +65,8 @@ Filter by collection, tag, or hostname from the corresponding sidebar panels. Sw
 and tile views; view choices are remembered per collection, tag, or hostname. Preview images and
 favicons enrich links when available. Reassign links between categories, import files or folders
 from Explorer, drag between windows, and set the editor a link should open. Tag and hostname filters
-update their entries and counts when the collection changes.
+update their entries and counts when the collection changes. In the list the arrow keys move between
+links, `Enter` opens one and `Space` selects it.
 
 Dragging a category in the Collections tree asks first, then moves it with all its links. Delete a link
 from its menu; a category has no Delete and no New File. A drop on "All" puts links at the root. A dropped

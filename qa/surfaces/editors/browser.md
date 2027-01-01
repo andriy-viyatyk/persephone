@@ -74,7 +74,7 @@ US-1334 built — and a ref crossing hosts is the case that used to act on the w
 **Overview route:** `PASS | PARTIAL | FAIL` — `overview → <paths in call order>`; wrong paths: `none` or `<every incorrect path, in order>`.
 
 **Verify:** The snapshot contains the **web page** and none of Persephone's chrome. `elements`
-contains the chrome — `url-input`, `toolbar-back`, `toolbar-reload`, `tabs-panel-host` and the rest
+contains the chrome — `url-input`, `toolbar-back`, `toolbar-reload`, `browser-tabs-root` and the rest
 — with a purpose line each and a live `visible`. `$help` states the split.
 
 **This is a comprehension test as much as a state test.** Ask the agent to "type a new URL into the

@@ -86,8 +86,12 @@ text is not shown or inserted. Only one Transcript or Voice Typing session can r
 | `Arrow Right` or `Enter` on a menu row with a submenu | Opens the submenu |
 | `Arrow Left` | Closes the submenu and returns to its row |
 | `Tab` | Moves past a dropdown, tag or category field without opening its list |
-| Click, typing, arrows, `Enter` or `Space` on a dropdown | Opens its list; typing replaces the shown value with your search |
-| Click, typing or `Arrow Up` / `Arrow Down` on a tag or category field | Opens its suggestions |
+| Click, typing, arrows or `Space` on a dropdown | Opens its list; typing replaces the shown value with your search |
+| Typing or `Arrow Down` on a tag or category field, or a click on a tag field | Opens its suggestions |
+| `Arrow Up` on the first suggestion | Goes back to what you typed |
+| Arrows, `Home`, `End`, `Page Up` / `Page Down` or the first letters in a list or tree | Goes to a row |
+| Arrows on the splitter between two panels | Move it; `Enter` or a double-click gives the panel its first size again |
+| `Alt+Arrow Down` or `F4` in a date field | Opens its calendar |
 | `Space` | Toggles the focused checkbox |
 
 In a menu with a search box, `Arrow Left` / `Arrow Right` move the text caret until it can go no
@@ -170,6 +174,7 @@ All navigation keys (except Tab) support **Shift** to extend selection.
 
 | Shortcut | Action |
 |----------|--------|
+| `Alt+Down` | Open the filter of the column |
 | `Enter` / `F2` | Enter/exit cell edit mode |
 | `Escape` | Cancel edit, discard changes |
 | `Delete` | Clear selected cells |
@@ -198,8 +203,10 @@ All navigation keys (except Tab) support **Shift** to extend selection.
 | Shortcut | Action |
 |----------|--------|
 | `Mouse Wheel` | Zoom in/out |
+| `+` / `-` | Zoom in/out |
+| `0` / `1` | Show all of it / its actual size; a double-click changes between the two |
 | `Ctrl+C` | Copy image to clipboard (as PNG) |
-| Drag | Pan when zoomed in |
+| Drag, arrow keys | Pan when zoomed in |
 
 ## Browser
 
@@ -230,19 +237,20 @@ All navigation keys (except Tab) support **Shift** to extend selection.
 
 | Shortcut | Action |
 |----------|--------|
-| `Arrow Up/Down` | Move the selection cursor |
+| `Arrow Up/Down` | Move the outline to another row |
 | `Home` / `End` | Jump to the first/last row |
 | `Page Up` / `Page Down` | Move the cursor by one page |
-| `Enter` | Open the selected row |
-| `Arrow Right` / `Arrow Left` | Expand / collapse the selected folder |
-| `Ctrl+F` | Search files by name |
+| `Enter` | Open the outlined row; also expands / collapses a folder |
+| `Arrow Right` / `Arrow Left` | Expand / collapse the folder |
+| First letters | Go to the next row that begins with them |
+| `Ctrl+F` | Search files and folders by name |
 | `Escape` | Close search / name filter |
 
 ### Selection
 
 | Shortcut | Action |
 |----------|--------|
-| `Ctrl+Click` | Add / remove a row from the selection |
+| `Ctrl+Click`, `Space` | Add / remove a row from the selection |
 | `Shift+Click` | Select the range from the last clicked row |
 | `Ctrl+A` | Select every visible row |
 | `Shift+Arrow Up/Down` | Extend the selection by one row |
@@ -253,7 +261,8 @@ Collapsing a folder deselects everything inside it. Selecting a folder together 
 
 ### File Operations
 
-Every operation below applies to the whole selection when more than one row is selected.
+Every operation below applies to the whole selection when more than one row is selected, and only to the
+outlined row when that is not selected.
 
 | Shortcut | Action |
 |----------|--------|

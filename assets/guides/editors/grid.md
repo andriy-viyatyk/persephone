@@ -24,8 +24,9 @@ then choose the matching **Grid** option in the page toolbar.
 
 ```
 +---------------------------------------------------------------------+
-| [Nav] [Back][Forward] [Edit Columns] [CSV Options] [Search ⌕] [Editor switch] | toolbar: history and column controls left; search and switch right
+| [Nav] [Back][Forward] [Columns] [Edit Columns] [CSV Options]   [Search] [Editor switch] | toolbar: history and column controls left; search and switch right
 +---------------------------------------------------------------------+
+| [column: condition ×] [column: condition ×] [Clear all]             |  filter bar below the toolbar, only while a filter is set
 | Column headers — click to sort, drag to reorder. A filter button    |  each column header carries a filter button at its right edge,
 | appears at the right edge of a header when you hover it.            |  shown on hover or while that column is filtered
 | Cells — double-click to edit, Ctrl+C / Ctrl+V to paste from Excel.  |  grid body, below the toolbar
@@ -35,34 +36,42 @@ then choose the matching **Grid** option in the page toolbar.
 ### User-facing label → `elements` name
 
 - Search → `grid-search`
-- Clear search → `grid-search-clear`
-- Edit Columns → `grid-columns`
+- Columns → `grid-columns` (show, hide and order columns)
+- Edit Columns → `grid-edit-columns` (the pencil)
 - CSV Options → `grid-csv-options` (the button shows the delimiter in use, such as `,-csv` or `;-csv`)
 - Column filter → `grid-column-filter`
 - Apply → `columns-options-apply`
 - Cancel → `columns-options-cancel`
 - Header checkbox → `csv-options-header`
 - Delimiter → `csv-options-delimiter`
-- Custom delimiter → `csv-options-other`
+- Other (custom delimiter) → `csv-options-other`
 - Page navigation and Editor switch → no entry: shell-owned controls
 - Grid cells and cell editors → no entry: editor-internal data-grid controls
 
-### When the Columns popup is open
+### When the Columns list is open
 
 ```
 +---------------------------------------------------------------------+
-| [Column options: Visibility | Type | Filter | Key]                  |  Columns popup options
-| [Cancel] [Apply]                                                    |  Columns popup answer buttons at bottom-right
+| [x] [column name]                                           [handle]|  one row per column, below the Columns button
+|                                                              [Reset]|  bottom-right of the list
 +---------------------------------------------------------------------+
 ```
 
-In **Edit Columns**, every column uses the **Options** filter by default. Choose **Text** in the
-**Filter** column when you want to enter a text condition instead of selecting distinct values.
-Text filters provide **contains**, **equals**, **starts with**, **is empty**, and **is not empty**.
-Apply the change to keep the selected filter mode with the column; it remains selected when you
-switch to another editor and return to Grid or restart Persephone. Applied filters are saved with
-the Grid view too. Changing a column's filter mode clears only that column's incompatible filter;
-filters on other columns remain active.
+Clear a checkbox to hide the column, and drag its handle to move it. Both take effect at once.
+**Reset** shows all columns again, in the order and width that the file gives them.
+
+### When Edit Columns is open
+
+```
++---------------------------------------------------------------------+
+| [Key | Type]                                                        |  one row per column; Type is not there for a CSV file
+| [Add column]                                                        |  below the rows
+|                                                     [Apply] [Cancel]|  bottom-right of the Edit Columns popup, after the first change
++---------------------------------------------------------------------+
+```
+
+Here you rename a column, change its type, add one, or delete one with `Ctrl+Delete`. Nothing changes in
+the file until **Apply**. Changing the type of a column clears its filter.
 
 Column settings, filters, and sorting are remembered by column name. Remembered settings never
 hide data: a column they do not know is shown at its place in the file. Changing the CSV
@@ -78,16 +87,19 @@ those old settings are not migrated to the current letter names, so you may need
 ```
 +---------------------------------------------------------------------+
 | [x] First row is a header                                           |  CSV Options popup, top
-| Delimiter:  ( ) comma  ( ) semicolon  ( ) tab  ( ) other            |  below the header checkbox
-| Custom delimiter: [    ]                                            |  bottom of the CSV Options popup
+| Delimiter: ( ) ,  ( ) ;  ( ) \t                                     |  below the header checkbox, one below the other
+| Other: [  ]                                                         |  bottom of the CSV Options popup
 +---------------------------------------------------------------------+
 ```
 
-### When a column filter is visible
+### When a column filter is open
 
 ```
 +---------------------------------------------------------------------+
-| [Column header]                                             [Filter]|  column filter remains at each header's right edge
+| [Column header]                                             [Filter]|  filter button at the header's right edge
+| [column name] [condition ▾]                                         |  top of the filter popup, below the header
+| [list of values | text | number range | calendar]                   |  depends on the condition
+|                                                      [Clear] [Apply]|  bottom-right of the filter popup
 +---------------------------------------------------------------------+
 ```
 
@@ -122,11 +134,25 @@ for these numbers. Changing a column's type to number in **Edit Columns** conver
 decimal number as a whole; other values (also codes such as `007`) stay as they are, and Persephone
 asks first, with their count. Large numbers stay exact.
 
-Use **Search** to find text across cells. Column-header filters use an options checklist by default;
-choose **Text** for a column in **Edit Columns** to filter with **contains**, **equals**, **starts
-with**, **is empty**, or **is not empty**. Multiple column filters combine. Click a header to sort
-ascending or descending. **Columns** can show, hide, reorder, and resize columns. The status bar
-shows visible and total row counts.
+Use **Search** to find text across cells. Click a header to sort ascending or descending, drag it to
+move the column, and drag its edge to change the width. The status bar shows visible and total row counts.
+
+## Filters
+
+Click the filter button of a column header, or press `Alt+Down` in the column. A filter begins with the
+list of the column's values; you can search in it or paste values. Click the condition beside the column
+name to choose another one:
+
+| Column | Conditions |
+|---|---|
+| All | **is any of**, **is none of**, **is empty**, **is not empty** (a boolean column has no **is none of**) |
+| Text | also **contains**, **doesn't contain**, both also with **any of** several texts, **starts with**, **equals** |
+| Number | also **is in the range**, **is outside the range**: one or both ends, which you can calculate with the buttons below |
+| Days (every text is a date such as `2026-03-11`, also with a time) | opens with **is in the range**: a calendar of two months and periods such as **Last month** |
+
+In CSV files all columns are text, unless every value is a day. Filters of several columns combine. The bar
+above the grid shows them: click one to change it, **×** to remove it, or **Clear all**. Filters are saved with
+the Grid view: they are there again after you switch the editor or restart Persephone.
 
 Double-click a cell or press **Enter** or **F2** to edit; **Escape** cancels. Boolean cells toggle
 with their checkbox, **Space**, or **Enter**. Row and column insertion/deletion use `Ctrl+Insert`,
@@ -168,7 +194,7 @@ fills the range. The same workflow works with Excel.
 Use `pages.addEditorPage("grid-json", "json", title, content)`, or the corresponding `grid-csv`
 and `grid-jsonl` id, for a new content page. After narrowing `page.editor.id` to one of the three
 ids, the `GridEditor` facade exposes the grid state and row/cell operations. The verified page
-elements include `grid-search`, `grid-search-clear`, `grid-column-filter`, `grid-columns`,
+elements include `grid-search`, `grid-column-filter`, `grid-columns`, `grid-edit-columns`,
 `grid-csv-options`, `columns-options-apply`, `columns-options-cancel`, `csv-options-header`,
 `csv-options-delimiter`, and `csv-options-other`; transient cell controls are not currently facade
 elements. `grid-column-filter` can temporarily reveal its hover-gated button for highlighting

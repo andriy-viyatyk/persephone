@@ -23,7 +23,7 @@ Show a confirmation dialog. Returns the clicked button label, or `null` if dismi
 
 Options:
 - `title?: string` — dialog title (default: `"Confirmation"`)
-- `buttons?: string[]` — button labels (default: `["Yes", "Cancel"]`)
+- `buttons?: string[]` — button labels from left to right (default: `["Yes", "Cancel"]`); give the main action first and Cancel last, as Persephone does
 - `defaultButton?: string` — button that has keyboard focus when the dialog opens. Without it, `"Cancel"` has focus,
   then `"No"`, or the only button; with other labels no button has focus, so Enter does nothing. Name a confirming
   button only when what it does can be undone.
@@ -153,7 +153,7 @@ await progress.show(stepThree());
 
 ### notifyProgress(label, timeout?) → `void`
 
-Show a brief non-blocking notification toast for background progress. Disappears automatically after the timeout (default varies).
+Show a brief non-blocking notification for background progress, at the top right like other toasts. It disappears after the timeout (default: 2000 ms).
 
 ```javascript
 // Brief toast — does not block the UI
@@ -165,7 +165,7 @@ app.ui.notifyProgress("Uploading...", 5000);
 
 ### addScreenLock() → `Promise<{ release() }>`
 
-Manually lock the screen with an overlay (no spinner). Returns a handle with a `release()` method to remove the lock. Useful when you need to prevent user interaction during a sequence of operations that aren't wrapped in a single promise.
+Lock the screen at once with an overlay and a spinner. Returns a handle with a `release()` method to remove the lock. Useful when you need to prevent user interaction during a sequence of operations that aren't wrapped in a single promise.
 
 ```javascript
 const lock = await app.ui.addScreenLock();

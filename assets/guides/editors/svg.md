@@ -25,6 +25,7 @@ file remains in Text Editor.
 | [Nav] [Back][Forward] [Compare]   [Open] [Save] [Copy] [Switch]     |  toolbar: history and compare left; SVG actions and switch right
 +---------------------------------------------------------------------+
 | [SVG preview]                                                       |  rendered SVG preview below the toolbar
+|                                             [Zoom out][100%][Zoom in]|  zoom buttons: bottom-right corner of the preview
 +---------------------------------------------------------------------+
 ```
 
@@ -52,7 +53,8 @@ file remains in Text Editor.
 
 ## Preview actions
 
-The preview reflects unsaved SVG edits. Use zoom and pan, **Save as PNG**, **Copy**, or **Open in
+The preview reflects unsaved SVG edits and keeps its zoom and place meanwhile. A small SVG is enlarged to
+fit. Zoom and pan as in the [Image Viewer](./image.md#viewing-and-transfer). Use **Save as PNG**, **Copy**, or **Open in
 Drawing** to place the rendered SVG in the bundled Excalidraw board. If no board provides the
 `image.edit` capability, Persephone shows **No image editor is registered. Enable the board in
 Tools & Editors or install a replacement.**

@@ -14,13 +14,36 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### Improvements
 
+- **A new look.** Rounded panels on a darker ground, and the same controls everywhere. Your themes, layouts and files stay as they are.
+- **Grid filters with conditions.** The filter of a column offers **is none of**, **contains**, **starts with**, **is empty** and more, a range for numbers with a small calculator, and a calendar for columns of dates with periods such as **Last month**. You no longer choose the kind of filter in **Edit Columns**. Saved filters are kept.
+- **Grid: a list of columns.** The new **Columns** button hides, shows and orders columns at once, and **Reset** brings back what the file says. **Edit Columns** beside it is for names, types, adding and deleting.
+- **Dialogs have their main button first and Cancel last,** and the main button is coloured, red when it deletes or overwrites. A click beside a dialog closes none any more.
+- **Search in Markdown finds a phrase as you typed it,** also in code and in closed sections, and keeps its text when you close it.
+- **Pictures, SVG and Mermaid have zoom buttons.** A double-click changes between all of it and the actual size. A small SVG is enlarged, and the zoom stays while you edit the text of an SVG or a diagram.
+- **Explorer search starts with the first letter and finds folders too.** The arrow keys go through the results while you type, and `Enter` opens one. A double-click or `Enter` also opens and closes a folder.
+- **More works with the keyboard.** Arrow keys move in link lists and folder pages, and `Shift` with them selects in a folder page. A splitter moves with the arrow keys, and a double-click gives it its first size again.
+- **Browser tabs: the middle mouse button closes a tab,** and with the focus in the tabs so does `Delete`; `Ctrl+Up` and `Ctrl+Down` move it.
+- **Small helps in fields and lists.** A field with text shows an **×** to empty it while the mouse is on it, a long drop-down list can be made larger at its corner, and a path without enough room puts its first parts into a menu.
 - **Close several terminals at once.** Right-click a tab of the Terminal board for **Close**, **Close Other Tabs** and **Close Tabs Below**.
 - **Explorer tooltips show file details.** Point at a file in the Explorer to see its size and modified time under its path.
 
 ### Bug Fixes
 
+- **CSV without a header row: columns stay where you put them.** After you moved a column, each later visit with an edit could write the columns in another order.
+- **Edits after switching the editor survive a crash.** When you had switched a page, from text to Grid for example, and Persephone then ended without closing, your last edits could be lost.
+- **Explorer: keys are for the outlined row.** After the arrow keys had gone on to another row, `Delete`, `F2`, `Ctrl+C` and `Ctrl+X` still took the row you had clicked.
+- **Explorer: a click opens a file that a script had only revealed.**
+- **Agents can point at the drawing tools of Image Viewer.** The names in its `elements` list did not exist.
 - **Links within a page work in HTML Preview.** Clicking a `#` link, such as a table of contents or the page tabs of a prototype, now goes there. Links to other pages are still blocked; use **Open in browser** for them.
 - **Boards: the last messages of a closed channel are not lost.** A board that starts to read a service or terminal channel after the other side closed it still gets what was sent, such as the screen and exit code of an ended terminal.
+
+### Breaking Changes
+
+- **Scripts: `page.editor.filters` of a grid has a new form.** Each `value` is a condition such as `{ op: "in", values: [{ value, label }] }` or `{ op: "range", from, to }`; `type: "text"` is gone.
+- **Scripts: `ui.dialog.confirm` in the Log View shows `["Yes", "No"]` by default,** in this order. Buttons that you give stay as you give them.
+- **Scripts and agents that look for elements of Persephone's window:** the browser tabs are `browser-tabs-root` (it was `tabs-panel-host`), **Edit Columns** is `grid-edit-columns`, and `grid-search-clear` is gone. Rows, menus, dialogs and grid cells have other `data-type` values and classes; use a `data-name`, a role or `elements`.
+- **Themes: 28 colours that nothing used are gone,** such as those of the grid and the minimap. A custom theme that sets one still works. `app.themes.contrast()` compares status texts with the page background (`error-text/bg-default`).
+- **Scripts: `minor` of a menu item has no effect,** and `closeSearch()` of Markdown Preview keeps the search text.
 
 ---
 

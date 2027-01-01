@@ -111,7 +111,7 @@ pages.logView.push([
 
 // Text input dialog
 pages.logView.push([
-    { type: "input.text", title: "Project name", placeholder: "my-app", buttons: ["Cancel", "OK"] }
+    { type: "input.text", title: "Project name", placeholder: "my-app", buttons: ["OK", "Cancel"] }
 ])
 → returns immediately with a dialog id; read pages.logView.dialogResult(id) later
 

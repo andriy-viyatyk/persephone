@@ -12,7 +12,7 @@ user standing in front of the screen can act on.
 
 EPIC-093's run A.2 is the baseline and the reason this surface exists. Asked where a grid's row
 filter was, a Haiku agent with `call` as its only tool searched the corpus, found nothing
-positional, inspected the DOM, and answered **`.avg-filter-button`**. Correct, and useless: a CSS
+positional, inspected the DOM, and answered with the **CSS class** of its button. Correct, and useless: a CSS
 class is not a place. The corpus now carries a hand-drawn `## Layout` schema for every editor and
 screen, and every `elements` entry carries a `where` phrase in the schema's own words, so the same
 question has a source that answers it.
