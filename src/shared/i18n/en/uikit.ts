@@ -84,6 +84,7 @@ export const uikitCatalog = {
     filterBlank: { message: "is empty", note: "Condition of a filter, behind the name of the column." },
     filterNotBlank: { message: "is not empty", note: "Condition of a filter, behind the name of the column." },
     filterNot: { message: "not {values}", note: "A filter \"is none of\" as a tag above the table. {values} are the values, separated by commas." },
+    filterQuoted: { message: "“{text}”", note: "The quotation marks around a text in a filter above the table: contains “harbour”, not “Last month”." },
     filterFrom: { message: "from {value}", note: "A range with only a beginning, as a tag above the table: from 100." },
     filterTo: { message: "to {value}", note: "A range with only an end, as a tag above the table: to 250." },
     filterLast7Days: { message: "Last 7 days" },

@@ -127,6 +127,7 @@ export function translatedGridTexts(): GridTexts {
             notBlank: t("uikit.filterNotBlank"),
         },
         filterNot: (values) => t("uikit.filterNot", { values }),
+        filterQuoted: (text) => t("uikit.filterQuoted", { text }),
         filterFrom: (value) => t("uikit.filterFrom", { value }),
         filterTo: (value) => t("uikit.filterTo", { value }),
         filterPeriods: {

@@ -52,6 +52,12 @@ class LinkRows extends List<LinkRow> {
         this.redraw();
     }
 
+    /** The keys are for a selected row when the focus comes back after a menu. */
+    protected override isSelectedAt(index: number): boolean {
+        const row = this.shown[index];
+        return row !== undefined && this.isSelected(row);
+    }
+
     protected override iconOf({ link }: LinkRow): Element {
         let icon = this.icons.get(link);
         if (!icon) this.icons.set(link, (icon = createTreeProviderItemIconElement(link)));
