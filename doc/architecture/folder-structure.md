@@ -27,6 +27,7 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 | `assets/guides/` | User and agent guides shown in the app (`F1`); `agents/`, `editors/`, `screens/`, `formats/`, `scripting/` |
 | `assets/boards/` | Boards shipped in the installer |
 | `assets/board-template/`, `assets/demo-board/` | Starter files of a new board; the Demo board |
+| `assets/ui-kit/`, `assets/guides/agents/ui-kit/` | Generated from `ui-kit/` at every start and build, not in Git: the kit's files for boards, and its documentation |
 | `assets/tool-template/`, `assets/test-suite-template/` | Scaffolds of a new toolset and of a test suite |
 | `assets/languages/` | Built-in language packs |
 | `assets/script-library/` | Example scripts copied to the user library |

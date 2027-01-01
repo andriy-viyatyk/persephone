@@ -6,6 +6,12 @@ summary: "Use Persephone theme tokens in a board, vendor libraries and assets lo
 
 # Boards — theme, local assets, manifest and icon
 
+## Components and look: persephone-ui-kit
+
+A new board has its own copy of [persephone-ui-kit](../ui-kit/core/index.md) in `lib/ui-kit/`: Persephone's own controls, panels, lists, grid, dialogs,
+date fields and Markdown viewer, in the theme of the user. Take a component of it before you look for a library, and its variables `--pk-*` before those
+below. How to design a board with it: [build-a-board](build-a-board.md). The rest of this section is for a canvas or a chart, for libraries, and for older boards without the kit.
+
 ## Theme: the `--p-*` contract
 
 Persephone injects its palette as CSS variables on `<html>` and keeps them live across theme
@@ -17,9 +23,8 @@ body { background: var(--p-bg); color: var(--p-text); }
 button { background: var(--p-accent); color: var(--p-accent-text); border-radius: var(--p-radius-md); }
 ```
 
-Every board ships with **`board-base.css`** (linked first in `index.html`) applying sensible
-defaults (page bg/text, monospace font, themed scrollbars, themed focus ring, and
-Persephone-style native checkboxes). Colors (`--p-bg`, `--p-panel`,
+Boards made before Persephone 5.0.28, and the Demo board, have **`board-base.css`** instead of the kit (linked first
+in `index.html`): page background and text, monospace font, themed scrollbars, focus ring and checkboxes. Colors (`--p-bg`, `--p-panel`,
 `--p-border`, `--p-text`, `--p-accent`, `--p-error`, `--p-success`, `--p-warning`, …) update
 live; metrics (`--p-space-*`, `--p-gap-*`, `--p-radius-*`, `--p-size-*`, `--p-font-*`) are
 constants (`persephone.getTokens()`, or `persephone.tokens`, is their map). To match **Persephone's own chrome** (title bar / sidebar / grid header) use
@@ -78,16 +83,16 @@ and returns a standard `Response`. Download each library into the board folder a
 with a **relative** path:
 
 ```html
-<script src="./lib/av-grid.umd.js"></script>
-<link rel="stylesheet" href="./lib/av-grid.css" />
+<script src="./lib/chart.umd.js"></script>
+<script src="./chart-theme.js"></script>
 ```
 
 Never use `https://…cdn…` URLs in `<script>`/`<link>`/`@import`/`fetch()` — they are blocked and
 the board fails silently. Bundle fonts/images locally too (or inline images as `data:` URIs).
 
-**Recommended components:** the `boards-assets/manifest.json` catalog lists pre-tested,
-theme-skinned libraries (grids, charts, markdown, …) with their vendor download URLs and load
-order. The skins are **not bundled in the installer** — they live on GitHub. Fetch the manifest and
+**What the kit doesn't have:** the `boards-assets/manifest.json` catalog lists pre-tested,
+theme-skinned libraries with their vendor download URLs and load order: Chart.js for charts, Mermaid for diagrams. Its
+entries with a `kit` field are for older boards; that field names the component of the kit that replaces them. The skins are **not bundled in the installer** — they live on GitHub. Fetch the manifest and
 each skin from the raw base URL specified in the manifest:
 
 - Manifest: `https://raw.githubusercontent.com/andriy-viyatyk/persephone/main/boards-assets/manifest.json`
@@ -95,26 +100,10 @@ each skin from the raw base URL specified in the manifest:
   `baseUrl` is the manifest's top-level `baseUrl` field. A component with `skin.file: null`
   (`"type": "none"`) has **no skin to fetch** — it reads `--p-*` itself.
 
-**Tabular data → use `av-grid`, the newest version (2.16.1 or later).** It is the catalog's default grid and a port of Persephone's own
-internal grid (VAGrid), so it is native to the app: it matches the built-in grid editors, needs **no
-skin and no theme code** (its `--avg-*` tokens fall back to `--p-*`, so a theme switch re-tints it
-with zero JS), and it renders more smoothly than Tabulator — noticeably so even on small datasets.
-It covers sorting, checklist filters + a chip bar, built-in text filters with per-column operators
-(`contains`, `equals`, `startsWith`, `blank`, `notBlank`), search with in-cell highlighting, range
-select + clipboard, virtualization, editing, and add/delete rows and columns. Hosts can own
-filtering and sorting; `treeColumn` supplies a gutter over flat rows; `pinned: "left"` / `"right"`
-provides leading/trailing sticky data columns. Vendor `av-grid.css` +
-`av-grid.umd.cjs` (rename the `.cjs` to `.js`; it exposes `window.AVGrid`, class `AVGrid.AVGrid`),
-link its CSS **before** your own `<style>` and pass `injectStyles: false`, and give the host a
-definite height. Read its API doc first — one complete file written for an agent, including a
-  *"Driving the grid from an agent"* section on the `pages[pageId].editor` path:
-`https://raw.githubusercontent.com/andriy-viyatyk/av-grid/main/docs/api.md`.
-Choose **Tabulator** instead only for a feature av-grid lacks: variable row heights, row grouping,
-a true tree-data engine or nested rows, three-or-more-level nested column headers (av-grid's
-`Column.group` supplies one group band), pagination or server-side paging, remote data
-transport/fetching, footer calculations, built-in export, drag-to-reorder rows, responsive collapse,
-undo/redo, arbitrary or interleaved data-column freezing, or its ready-made formatters (progress
-bar, star rating, traffic light).
+**Tabular data → the grid of the kit,** `boards.copyUiKit(root, { packages: ["av-grid"] })`: [its documentation](../ui-kit/av-grid/index.md). It has sorting, filters with
+conditions, search, ranges and the clipboard, editing, a list of columns and trees. It is the successor of the library `av-grid`; an older board with that one can
+stay with it, or [move](../ui-kit/av-grid/moving-from-av-grid.md). Choose **Tabulator** only for what the grid lacks: rows of different heights, collapsible groups with totals, three or more
+levels of headers, paging by the server, or export to XLSX and PDF.
 
 Vendor flow on any machine: **GET the manifest → read the component's `vendor` URLs (the third-party
 library, from a CDN) and its `skin.file` → GET `baseUrl + skin.file` → write both into the board folder**
@@ -199,7 +188,7 @@ the manifest's `loadOrder`.
   moment the board is trusted, so a manifest edit (`fileMasks`, `folderMasks`, `folderEditorMasks`,
   `editorPriority`, `folderEditorPriority`, `editorSources`)
   applies only after toggling the board's trust off and on, or restarting the app — not after
-  `pages[pageId].editor.reload()`.
+  `pages[pageId].editor.reload()`. Only `permissions` is read again at a reload: more of them show the **Board permissions changed** dialog.
 - A `settings` declaration follows the same cache boundary: its Settings panel appears once
   the board is trusted or bundled, and direct edits to the cached manifest do not update that
   page live. Toggle trust off and on or restart Persephone to refresh it.

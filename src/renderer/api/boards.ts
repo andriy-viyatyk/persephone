@@ -16,6 +16,7 @@ import { boardInstallRegistry, InstalledBoardEntry } from "./boards/board-instal
 import { publishedBoards } from "./boards/published-boards";
 import { getBoardUpdate, listBoardUpdates } from "./boards/board-updates";
 import { createBoardFromTemplate } from "./boards/board-scaffold";
+import { copyUiKit, getUiKit } from "./boards/board-ui-kit";
 import { requestBoardTrust } from "./boards/request-board-trust";
 import { boardLifecycle } from "./boards/board-lifecycle";
 import { boardGitCatalog } from "./boards/board-git-catalog";
@@ -230,6 +231,8 @@ export const boards: IBoards = {
     },
     createBoard: (name, dir) => create(name, dir, "board-template"),
     createDemoBoard: (name, dir) => create(name, dir, "demo-board"),
+    getUiKit,
+    copyUiKit,
     createShortcut: async (boardRoot, options) => {
         const root = await resolveTrustedBoardRoot(boardRoot);
         let shortcutOptions = options;

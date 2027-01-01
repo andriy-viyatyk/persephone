@@ -15,8 +15,8 @@ guides](../../assets/guides/agents/boards/index.md).
 
 **Board structure:** `board-manifest.json` (identity marker plus optional `settings`, file and folder editor
 association fields, user-trust-gated for external boards — never trust flags), `index.html`, `app.js`, `style.css`,
-`board-base.css` (shared base: page defaults + themed scrollbars, plus an opt-in `.p-*` chrome layer carrying the
-app's control metrics), optional `scripts/` folder, optional `icon.svg`/`png`/`ico` (shown in tab, boards tree,
+`lib/ui-kit/` (the board's own copy of persephone-ui-kit, see [below](#the-ui-kit-in-a-board); the Demo board and older ones
+have `board-base.css` instead), optional `scripts/` folder, optional `icon.svg`/`png`/`ico` (shown in tab, boards tree,
 sidebar). App-owned bundled boards live under `assets/boards/<id>/`; their manifests and files are part of the
 installed resources.
 
@@ -132,11 +132,24 @@ root; bundled boards use `<userData>/board-logs/<id>/ui.log` (on Windows,
 reports navigation failures, the shim reports CSP and uncaught author errors, and a handshake watchdog flags a board
 whose bridge never connects.
 
-## Chrome layer for authors
+## The UI kit in a board
+
+- **A board has its own copy** of the kit's files in `lib/ui-kit/` and never loads them from Persephone, so a new Persephone can't break
+  a board that works, and the same board runs in the VS Code extension. A copy changes only when somebody asks for it.
+- **The files come from the submodule.** `scripts/lib/ui-kit-assets.mjs` runs the kit's board build into `assets/ui-kit/` and copies the kit's
+  documentation to `assets/guides/agents/ui-kit/<package>/`, at every `npm start` and production build. Both folders are
+  generated and not in Git, so files and documentation always belong to the same commit. `packages.json` beside them is the only list of files and needs.
+- **`src/renderer/api/boards/board-ui-kit.ts`** has the two calls: `boards.getUiKit` only reads, `boards.copyUiKit` adds packages, refuses a
+  copy of another version, and replaces it with `update: true`. It writes `VERSION.txt` last, so the same call repairs a copy that broke off.
+  A new blank board gets `core` through the same code.
+- **How to design a board** is for agents: `guides/agents/boards/build-a-board.md` has the steps and what only a board has, and the kit's
+  `design.md` how a good view looks. Both are about the view only; how a board behaves is decided by the agent that builds it.
+
+## Older boards: the chrome layer
 
 **Chrome parity:** `board-base.css` carries an opt-in class layer — `.p-toolbar`, `.p-btn` (+ variant modifiers),
 `.p-input` / `.p-select`, `.p-sep`, `.p-spacer`, `.p-toolbar-title` — whose sizes are those of the app's own toolbars,
-buttons and inputs (`theme/tokens.ts`), expressed through the `--p-*` contract. It is not the UI kit, which boards don't get.
+buttons and inputs (`theme/tokens.ts`), expressed through the `--p-*` contract. New boards have the kit instead; only the Demo board still gets this file.
 It exists because boards are agent-authored: an agent left to invent its own chrome reliably produces a bar half
 again too tall (comfortable-looking vertical padding on a control) painted on `--p-panel`, a *content* surface,
 rather than the darker `--p-bg-dark` the app's chrome uses. The layer also encodes the app's control-size split,
@@ -238,7 +251,8 @@ panel reads the current Explorer root through its page host.
 **MCP automation:** Boards expose `pages[i].editor.*` for snapshots, interactions, evaluation, reload, and
 secondary-frame selection. Board pages appear in `pages` with `editor: "board-view"` and a `selectedBoard` field.
 
-**Recommended components** in `boards-assets/`: a catalog of 11 vetted libraries — av-grid (the default data grid;
-**no skin**, it reads `--p-*` itself), plus 10 with pre-built skins (Tabulator, Chart.js, Flatpickr, Tom Select,
+**Recommended components** in `boards-assets/`: a catalog of 11 vetted libraries, for what the kit doesn't have (charts, diagrams,
+kanban boards) and for older boards; an entry with a `kit` field is replaced by the kit. They are av-grid
+(**no skin**, it reads `--p-*` itself), plus 10 with pre-built skins (Tabulator, Chart.js, Flatpickr, Tom Select,
 marked/highlight.js, Mermaid, Split.js, SortableJS, Tippy.js, native `<dialog>`). Described in
 `boards-assets/manifest.json`; adoption playbook in `boards-assets/README.md`.

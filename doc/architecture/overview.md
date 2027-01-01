@@ -169,6 +169,8 @@ Documentation of the kit, in the submodule: `ui-kit/docs/architecture.md`, and f
 options and examples. Start with `ui-kit/packages/core/docs/index.md`, which lists the components of `dates` and `advanced` too;
 the grid is in `ui-kit/packages/av-grid/docs/index.md`, the Markdown viewer in `ui-kit/packages/markdown-viewer/docs/index.md`.
 
+Boards get minified files of the same commit: [the UI kit in a board](boards.md#the-ui-kit-in-a-board).
+
 ## Object Model
 
 The **Object Model** is the central concept: a single typed API (`app.*`) that native views, boards, user scripts and

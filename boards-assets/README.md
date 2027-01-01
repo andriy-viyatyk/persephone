@@ -1,5 +1,10 @@
 # Persephone Board Assets — recommended components & skins
 
+> **From Persephone 5.0.28 on, take the components of [persephone-ui-kit](https://github.com/andriy-viyatyk/persephone-ui-kit) first.** A new board has its own copy in
+> `lib/ui-kit/`, and the agent call `boards.copyUiKit` adds packages. It replaces av-grid, Flatpickr, Tom Select, marked + highlight.js, Split.js, Tippy.js and the
+> `<dialog>` skin; their entries stay for boards that use them and have a `kit` field in the manifest. For charts, diagrams and kanban boards (Chart.js, Mermaid,
+> SortableJS) this catalog is still the place.
+
 This folder publishes the components Persephone **recommends** for Boards, plus a
 **Persephone skin** for each — a CSS file that restyles the component to match the app's
 theme. It is the home of the recommended-components **manifest** (`manifest.json`).
@@ -84,7 +89,7 @@ published skin stays current.
 
 See [`manifest.json`](manifest.json) for the machine-readable list. Currently:
 
-**Which grid?** Default to **av-grid**. It is a port of Persephone's own internal grid
+**Which grid?** That of persephone-ui-kit. In a board without the kit default to **av-grid**. It is a port of Persephone's own internal grid
 (VAGrid), so it is native to the app — it reads `--p-*` with no skin and no JS re-theming,
 it matches the built-in grid editors' look and keys, and it renders more smoothly than
 Tabulator, noticeably so even on small datasets. Fall back to **Tabulator** only for a

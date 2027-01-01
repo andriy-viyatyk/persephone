@@ -27,6 +27,9 @@ const HUB_FOLDERS: readonly string[] = [
     "tabs-and-navigation",
 ];
 
+/** Generated from persephone-ui-kit, which checks its pages itself; only the front matter and the links matter here. */
+const KIT_GUIDES = "agents/ui-kit/";
+
 const EXCLUDE_START = "<!-- board-template:exclude -->";
 const EXCLUDE_END = "<!-- /board-template:exclude -->";
 
@@ -69,7 +72,7 @@ export async function runGuidesCheck(args: readonly string[]): Promise<void> {
 
         // Count LF-normalized text: core.autocrlf checkouts add a "\r" per line on Windows.
         const length = parsed.content.replace(/\r/g, "").length;
-        if (length > PAGE_LIMIT && !(key in SIZE_EXEMPT)) {
+        if (length > PAGE_LIMIT && !(key in SIZE_EXEMPT) && !key.startsWith(KIT_GUIDES)) {
             failures.push(`${key}: ${length} characters, over the ${PAGE_LIMIT} page limit (split it)`);
         }
         if (key.endsWith("/index.md") || key === "index.md") {
@@ -96,7 +99,9 @@ export async function runGuidesCheck(args: readonly string[]): Promise<void> {
         }
         if (excluded) failures.push(`${key}: unmatched opening board-template:exclude marker`);
 
-        for (const link of text.matchAll(/\]\(([^)#\s]+\.md)(?:#[^)\s]*)?\)/g)) {
+        // A link in an example leads nowhere.
+        const prose = text.replace(/\r/g, "").replace(/^```[\s\S]*?^```$/gm, "").replace(/`[^`\n]*`/g, "");
+        for (const link of prose.matchAll(/\]\(([^)#\s]+\.md)(?:#[^)\s]*)?\)/g)) {
             const target = link[1];
             if (/^[a-z]+:/i.test(target) || target.includes("installed-boards/")) continue; // installed-boards/ is mounted at runtime
             if (!await exists(resolve(dirname(full), target))) {

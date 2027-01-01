@@ -141,30 +141,29 @@ way when it became a built-in board in 5.0.26.
 
 ## Recommended components
 
-Persephone publishes a catalog of components recommended for boards, with a pre-built **skin** (CSS or JS adapter) that restyles each component to match the app's `--p-*` theme. The catalog is in [`boards-assets/`](https://github.com/andriy-viyatyk/persephone/tree/main/boards-assets).
+**First persephone-ui-kit.** A new board has it in `lib/ui-kit/`, see [theme and layout](theme-and-layout.md#theme): buttons, fields, lists, trees, dialogs, a data grid, dates, tabs, splitters, tooltips and a Markdown viewer, in every theme and without a skin.
+
+For what it doesn't have, such as charts and diagrams, and for older boards, Persephone publishes a catalog of components recommended for boards, with a pre-built **skin** (CSS or JS adapter) that restyles each component to match the app's `--p-*` theme. The catalog is in [`boards-assets/`](https://github.com/andriy-viyatyk/persephone/tree/main/boards-assets).
 
 | Component | Use | Skin type |
 |-----------|-----|-----------|
-| [av-grid](https://github.com/andriy-viyatyk/av-grid) | **Data grid — the default.** Sort, filter, search + highlight, range select, clipboard, editing | none needed |
+| [av-grid](https://github.com/andriy-viyatyk/av-grid) | Data grid of older boards; the kit has its successor | none needed |
 | [Tabulator](https://tabulator.info/) | Data grid — fallback, for grouping, tree data, pagination, export, variable row heights, … | CSS |
 | [Chart.js](https://www.chartjs.org/) | Line, bar, pie, radar, scatter charts | JS adapter |
-| [Flatpickr](https://flatpickr.js.org/) | Date / time / range picker | CSS |
-| [Tom Select](https://tom-select.js.org/) | Rich select, tags, autocomplete | CSS |
-| [marked](https://marked.js.org/) + [highlight.js](https://highlightjs.org/) | Markdown render with syntax highlighting | CSS |
+| [Flatpickr](https://flatpickr.js.org/) | Date / time / range picker; in the kit | CSS |
+| [Tom Select](https://tom-select.js.org/) | Rich select, tags, autocomplete; in the kit | CSS |
+| [marked](https://marked.js.org/) + [highlight.js](https://highlightjs.org/) | Markdown render with syntax highlighting; in the kit | CSS |
 | [Mermaid](https://mermaid.js.org/) | Diagrams from text (flowchart, sequence, Gantt, …) | JS adapter |
-| [Split.js](https://split.js.org/) | Resizable layout panes | CSS |
+| [Split.js](https://split.js.org/) | Resizable layout panes; in the kit | CSS |
 | [SortableJS](https://sortablejs.github.io/Sortable/) | Drag-to-reorder lists and kanban boards | CSS |
-| [Tippy.js](https://atomiks.github.io/tippyjs/) | Tooltips, popovers, dropdown menus | CSS |
-| [Native `<dialog>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/dialog) | Modal dialogs — no library needed | CSS |
+| [Tippy.js](https://atomiks.github.io/tippyjs/) | Tooltips, popovers, dropdown menus; in the kit | CSS |
+| [Native `<dialog>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/dialog) | Modal dialogs; in the kit | CSS |
 
-**To use a skin:**
-1. Download the component's JS (and CSS if needed) into the board folder under `lib/`.
-2. Copy the matching skin file from `boards-assets/` into the board folder as your own local copy.
-3. Link the component's CSS first, then the skin CSS (the skin overrides the defaults). For JS adapters, load the adapter after the library and before your `app.js`.
+**To use a skin,** put the component into the board's `lib/` folder and the skin beside it, and link the skin after the component's own CSS (a JS adapter after the library and before your `app.js`).
 
 The `boards-assets/manifest.json` file has machine-readable details — vendor URLs, tested versions, and skin type notes — that an AI agent can use to automate the setup.
 
-**For tabular data, av-grid is the default.** It is a port of Persephone's own internal grid, so it matches the app's built-in grid editors, needs **no skin** (it reads the `--p-*` variables directly, so a theme switch re-tints it with no code), and renders more smoothly than Tabulator — noticeably so even on small tables. Tabulator remains in the catalog for the features av-grid does not have: variable row heights, row grouping, tree data, nested column headers, pagination, footer calculations, built-in export, remote data loading, row drag-reorder, undo/redo, and its library of ready-made cell formatters.
+**For tabular data, take the grid of the kit,** the same one that shows JSON and CSV files in Persephone. Tabulator remains in the catalog for features that it does not have: variable row heights, row grouping, tree data, nested column headers, pagination, footer calculations, built-in export, remote data loading, row drag-reorder, undo/redo, and its library of ready-made cell formatters.
 
 > **Skins are not guaranteed.** Each skin is stamped with the component version it was tuned for (e.g. `tabulator-tables@6.5.1`). If you vendor a newer version, test the board and patch your local copy where needed.
 

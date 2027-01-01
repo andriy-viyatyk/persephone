@@ -1,13 +1,15 @@
 {
   "version": 1,
   "description": "Persephone Board — recommended third-party components and their Persephone skins. Each skin is written against the --p-* theme contract and is NOT bundled in the installer; an agent fetches the files it needs into the board folder as a frozen local copy. See README.md.",
+  "kitNote": "From Persephone 5.0.28 on a board takes its components from persephone-ui-kit: new boards have it in lib/ui-kit/, and the agent call boards.copyUiKit adds packages (guide: guides.agents.boards[\"build-a-board\"]). An entry with a `kit` field is for boards made before that, or for an older Persephone: the field names the package and the component that replace it. Entries without it stay recommended.",
   "baseUrl": "https://raw.githubusercontent.com/andriy-viyatyk/persephone/main/boards-assets/",
   "baseUrlNote": "Resolve every skin's `skin.file` as `baseUrl + file` to fetch it on a clean machine (skins are not bundled in the installer). Pinned to `main` (not a tag): skins are version-stamped in their headers and skin drift is expected — see README.md. The manifest itself is fetchable at `baseUrl + manifest.json`.",
   "components": [
     {
       "id": "av-grid",
+      "kit": "av-grid: AVGrid",
       "name": "av-grid",
-      "purpose": "Data grid — THE DEFAULT GRID FOR A BOARD. Sortable / filterable columns (checklist funnels + a removable-chip filter bar), built-in text filters with per-column operator lists (contains, equals, startsWith, blank, notBlank), free-text search with in-cell highlighting, Excel-style range select + clipboard copy/paste, virtualized rendering, in-cell editing with validation, add/delete rows and columns, a context menu, column resize + drag-reorder, host-owned filtering/sorting, a flat-row tree gutter, leading/trailing sticky data columns, and status columns (row numbers, checkboxes) pinned left.",
+      "purpose": "Data grid — the default for a board WITHOUT persephone-ui-kit, whose grid is the successor of this library. Sortable / filterable columns (checklist funnels + a removable-chip filter bar), built-in text filters with per-column operator lists (contains, equals, startsWith, blank, notBlank), free-text search with in-cell highlighting, Excel-style range select + clipboard copy/paste, virtualized rendering, in-cell editing with validation, add/delete rows and columns, a context menu, column resize + drag-reorder, host-owned filtering/sorting, a flat-row tree gutter, leading/trailing sticky data columns, and status columns (row numbers, checkboxes) pinned left.",
       "homepage": "https://github.com/andriy-viyatyk/av-grid",
       "docs": "https://raw.githubusercontent.com/andriy-viyatyk/av-grid/main/docs/api.md",
       "docsNote": "One file, complete, written FOR AN AGENT — fetch it before building a grid board. It has a 'Driving the grid from an agent' section covering the MCP browser tools (the grid resolves gestures on `pointerdown`, which `browser_click` does not send; prefer the grid API, and see the DOM contract for selectors).",
@@ -70,6 +72,7 @@
     },
     {
       "id": "flatpickr",
+      "kit": "dates: DateInput, DateRangeInput, TimeInput, Calendar",
       "name": "Flatpickr",
       "purpose": "Date / time picker — single date, date + time (12/24h), time-only, date range, inline calendar, week numbers, month-dropdown nav, and min/max + disabled-date constraints. Lightweight, dependency-free.",
       "homepage": "https://flatpickr.js.org/",
@@ -91,6 +94,7 @@
     },
     {
       "id": "tom-select",
+      "kit": "core: Select, MultiSelect; advanced: TagsInput",
       "name": "Tom Select",
       "purpose": "Rich select / tags / autocomplete — searchable single + multi select, removable tag chips, create-on-the-fly values, option groups, remote/async options, and keyboard navigation. Dependency-free.",
       "homepage": "https://tom-select.js.org/",
@@ -112,6 +116,7 @@
     },
     {
       "id": "markdown",
+      "kit": "markdown-viewer: MarkdownViewer",
       "name": "marked + highlight.js",
       "purpose": "Markdown rendering + code highlighting — marked parses Markdown (GFM: tables, task lists, strikethrough) to HTML; highlight.js tokenizes fenced code blocks. Together they render README-style documents, release notes, AI/agent output, and code snippets.",
       "homepage": "https://marked.js.org/",
@@ -153,6 +158,7 @@
     },
     {
       "id": "split",
+      "kit": "core: Splitter",
       "name": "Split.js",
       "purpose": "Resizable layout panes — drag a gutter to resize adjacent panes; horizontal (columns) and vertical (rows) splits, nestable for IDE-style layouts (sidebar | editor / console). Tiny, dependency-free; sets only inline sizes and inserts bare gutter <div>s.",
       "homepage": "https://split.js.org/",
@@ -193,6 +199,7 @@
     },
     {
       "id": "tippy",
+      "kit": "core: startTooltips, Popover, Menu",
       "name": "Tippy.js",
       "purpose": "Tooltips, popovers and in-board menus — hover tooltips (all placements, rich HTML), click-to-toggle interactive popovers, and dropdown/context menus. Built on Popper v2 for positioning (flip/shift, arrow).",
       "homepage": "https://atomiks.github.io/tippyjs/",
@@ -215,6 +222,7 @@
     },
     {
       "id": "dialog",
+      "kit": "core: Dialog, ask, askText",
       "name": "Native <dialog> modal",
       "purpose": "Modal / dialog pattern — info modals, confirm dialogs, and form modals. NO third-party library: the native <dialog> element + dialog.showModal() provides the top-layer modal, focus trapping, ESC-to-close (the `cancel` event), and method=\"dialog\" forms whose button value becomes returnValue. This is a pattern + skin, not a vendored component.",
       "homepage": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/dialog",

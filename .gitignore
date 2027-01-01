@@ -96,6 +96,10 @@ out/
 # electron-builder
 release/
 
+# Generated from the submodule ui-kit (scripts/lib/ui-kit-assets.mjs)
+/assets/ui-kit/
+/assets/guides/agents/ui-kit/
+
 /data/
 /temp/
 .i18n-work/

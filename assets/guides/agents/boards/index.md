@@ -20,9 +20,11 @@ This page is enough to create and open a board. For the area you are working on,
 
 | Read when you need to … | Page (object-model path) |
 |---|---|
+| **build a board or change how one looks: read this first** | <!-- board-template:exclude -->[build-a-board](build-a-board.md) — <!-- /board-template:exclude -->`guides.agents.boards["build-a-board"]` |
+| use a component: list, grid, dialog, date, tabs, Markdown, … | <!-- board-template:exclude -->[the index of persephone-ui-kit](../ui-kit/core/index.md) — <!-- /board-template:exclude -->`guides.agents["ui-kit"].core.index` |
 | declare or explain board permissions and trust (also what a feature needs in the manifest) | <!-- board-template:exclude -->[permissions](permissions.md) — <!-- /board-template:exclude -->`guides.agents.boards["permissions"]` |
 | add user-editable board settings | <!-- board-template:exclude -->[settings](settings.md) — <!-- /board-template:exclude -->`guides.agents.boards["settings"]` |
-| add toolbar buttons, menus, breadcrumbs, the footer, or `.p-*` styling | <!-- board-template:exclude -->[toolbar-and-footer](toolbar-and-footer.md) — <!-- /board-template:exclude -->`guides.agents.boards["toolbar-and-footer"]` |
+| add buttons, menus, breadcrumbs to Persephone's toolbar, or a footer | <!-- board-template:exclude -->[toolbar-and-footer](toolbar-and-footer.md) — <!-- /board-template:exclude -->`guides.agents.boards["toolbar-and-footer"]` |
 | run backend scripts, use the themes bridge, page visibility, page-scoped state, long-running processes | <!-- board-template:exclude -->[bridge](bridge.md) — <!-- /board-template:exclude -->`guides.agents.boards["bridge"]` |
 | open pages, files, boards or trees, show dialogs, send notifications, return from a third-party site | <!-- board-template:exclude -->[integration-tier](integration-tier.md) — <!-- /board-template:exclude -->`guides.agents.boards["integration-tier"]` |
 | read/write files and folders, watch changes, call the app (`persephone.call`) | <!-- board-template:exclude -->[files-and-app-access](files-and-app-access.md) — <!-- /board-template:exclude -->`guides.agents.boards["files-and-app-access"]` |
@@ -81,11 +83,9 @@ next open asks again.
 The `boards` namespace also exposes shortcut and window operations:
 
 - **`boards.createShortcut(boardRoot, opts?)`**
-  -> `Promise<{ linkPath: string } | null>`: create a Windows `.lnk` or Linux `.desktop` board-mode
-  launcher. The root must be absolute, contain `board-manifest.json`, and be trusted or bundled
-  (call `boards.registerBoard(root)` first). Without `opts.linkPath` the Save dialog appears and
-  cancelling returns `null`; an explicit absolute path skips it (its parent must exist; existing
-  files need `opts.overwrite: true`). Failures reject without a UI notification.
+  -> `Promise<{ linkPath: string } | null>`: create a Windows `.lnk` or Linux `.desktop` launcher for a trusted
+  or bundled board. Without `opts.linkPath` the Save dialog appears and cancelling returns `null`; an explicit
+  absolute path skips it. The rules for the path: `boards.createShortcut.$help`.
 - **`boards.openBoardWindow(boardRoot)`**
   -> `Promise<void>`: create a visible board-mode window or focus the existing one for that root.
   The root must contain `board-manifest.json` and be trusted or bundled; this agent call
@@ -97,20 +97,16 @@ The `boards` namespace also exposes shortcut and window operations:
 `boards.createBoard` scaffolds a **working starter** — build on it, don't blindly overwrite it. A
 blank board contains:
 
-- `index.html` — the page shell (`.p-toolbar` button, output area), linked to `board-base.css` and `style.css`.
+- `index.html` — the page: two panels of persephone-ui-kit, a button and an output area.
 - `style.css` — the board's own styles.
-- `app.js` — frontend logic; a commented line calls the backend script.
+- `app.js` — frontend logic, a module that imports the kit; a commented line calls the backend script.
 - `scripts/hello.mjs` — an `executeNode()` script example (`@@RESULT@@`); needs `execute: true`.
-- `board-base.css` — shared theme defaults (page bg/text, monospace font, themed scrollbars,
-  themed focus ring, Persephone-style native checkboxes) plus the opt-in `.p-*` chrome
-  layer (`.p-toolbar`, `.p-btn`, `.p-input`, …).
-  **Already linked in `index.html`; don't fetch or recreate it.**
+- `lib/ui-kit/` — the board's own copy of persephone-ui-kit, at first its basic components. Never change a
+  file in it; `boards.copyUiKit(root, { packages })` adds more of the kit.
 - `board-manifest.json` — the board-identity file (already valid).
 - `lang/en.json` — the default UI messages; the starter calls `persephone.i18n.t()` to display them.
-- `CLAUDE.md` — generated from this guide when a blank board is scaffolded. **When the board is
-  built, rewrite this file to document _this_ board** (purpose, how it works, key files, run/test
-  steps, gotchas) so a future agent has instant context — see the "rewrite this file" note at its
-  top. The generic reference is always available in this resource, so it's safe to trim.
+- `CLAUDE.md` — made from this guide. **When the board is built, rewrite this file to document _this_ board**
+  (purpose, how it works, key files, run and test steps, gotchas), so a future agent has its context. The
+  guide itself stays available here, so it's safe to trim.
 
-Edit these with your own file tools (or `app.fs` through `script.execute` when no call path covers it). The key
-surfaces:
+Edit these with your own file tools (or `app.fs` through `script.execute`).

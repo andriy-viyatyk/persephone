@@ -45,6 +45,9 @@ removed from that copy, so keep links that only make sense inside Persephone (th
 links) wrapped in the markers, with the `guides.agents.boards[...]` path left outside. The sub-pages
 are read through `guides.agents.boards` and are not copied into boards.
 
+`assets/guides/agents/ui-kit/` is generated from the submodule `ui-kit/` and not in Git. Change those pages in the kit. Links to them
+work in the app and in `npm run guides:check`, after one `npm start` or build.
+
 ## Checklist for guide edits
 
 - `npm run guides:check` passes.

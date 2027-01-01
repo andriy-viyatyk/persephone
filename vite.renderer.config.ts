@@ -156,6 +156,9 @@ export default defineConfig({
         '**/launcher/target/**',
         '**/release/**',
         '**/assets/boards/*/lib/**',
+        // Generated at every start by scripts/lib/ui-kit-assets.mjs.
+        '**/assets/ui-kit/**',
+        '**/assets/guides/agents/ui-kit/**',
         // Of the submodule only the source of the packages is imported.
         '**/ui-kit/{apps,dev,docs,scripts,node_modules}/**',
         '**/ui-kit/packages/*/{dist,docs,node_modules}/**',

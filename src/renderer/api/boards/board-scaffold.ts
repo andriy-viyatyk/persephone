@@ -4,6 +4,7 @@ import { ui } from "../ui";
 import { boardRegistry } from "./board-registry";
 import { fpJoin } from "../../core/utils/file-path";
 import { stampNewBoardManifest } from "./board-manifest-io";
+import { copyUiKitInto } from "./board-ui-kit";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 
@@ -13,25 +14,25 @@ import { t } from "../../../shared/i18n/t";
  * copy — `"board-template"` (default) for a blank board, `"demo-board"` for the
  * demo.
  *
- * Every board also receives the shared `assets/board-base.css` (page background,
- * themed scrollbars, monospace default) — maintained once, copied into each board,
- * and linked by both templates' `index.html`.
+ * A blank board starts with persephone-ui-kit in `lib/ui-kit/`. The Demo board is still made with the
+ * shared `assets/board-base.css` (page background, themed scrollbars, monospace default), which its
+ * `index.html` links.
  *
  * The caller (`BoardEditorModel.createBoard` / `createDemoBoard`) guarantees the
  * destination is a brand-new, empty folder (it errors on a name collision first),
  * so there is no skip-if-exists guard here — every template file is copied
  * unconditionally. `assets/` ships via electron-builder's `extraResources`, so the
- * template + base stylesheet are present beside the app in both dev and packaged builds.
+ * template, the kit and the base stylesheet are present beside the app in both dev and packaged builds.
  */
 export async function scaffoldBoard(destDir: string, template = "board-template"): Promise<void> {
     const appRoot = await api.getAppRootPath();
     const assetsRoot = fpJoin(appRoot, "assets");
     await copyDirInto(fpJoin(assetsRoot, template), destDir);
-    // Every board also gets the shared base stylesheet (page bg, themed scrollbars,
-    // monospace default) — maintained once in assets/board-base.css and copied in.
-    // Both templates link it via <link href="./board-base.css">.
-    await fs.copyFile(fpJoin(assetsRoot, "board-base.css"), fpJoin(destDir, "board-base.css"));
+    if (template === "demo-board") {
+        await fs.copyFile(fpJoin(assetsRoot, "board-base.css"), fpJoin(destDir, "board-base.css"));
+    }
     if (template === "board-template") {
+        await copyUiKitInto(destDir);
         await generateBoardAuthoringGuide(assetsRoot, destDir);
     }
 }

@@ -1,26 +1,11 @@
-/* This board's own styles. board-base.css (linked first) styles the page and the .p-* classes.
-   Do not style the bare `button` element: it also restyles the controls of libraries you add. */
+/* This board's own styles. The kit has the look of controls and panels; here is only where things stand.
+   Colours and sizes are variables, var(--pk-…), and change with the user's theme. */
 
-.p-toolbar-title {
-    margin: 0;
-    font-weight: 600;
-}
+html, body { height: 100%; margin: 0; }
+.page { height: 100%; }
 
-main {
-    padding: var(--p-space-xl, 16px);
-}
+/* Takes the room that is left; min-height lets it scroll inside instead of making the page higher. */
+.content { flex: 1; min-height: 0; }
 
-#description {
-    margin: 0 0 var(--p-space-lg, 12px);
-    color: var(--p-text-muted, #9aa0a6);
-}
-
-#out {
-    min-height: 48px;
-    padding: var(--p-space-lg, 12px);
-    background: var(--p-panel, #252526);
-    border: 1px solid var(--p-border, #3c3c3c);
-    border-radius: var(--p-radius-md, 4px);
-    white-space: pre-wrap;
-    word-break: break-word;
-}
+#description { margin: 0 0 var(--pk-padding); color: var(--pk-text-muted); }
+#out { white-space: pre-wrap; word-break: break-word; }

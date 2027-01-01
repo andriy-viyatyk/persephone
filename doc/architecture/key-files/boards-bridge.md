@@ -4,7 +4,7 @@ The `window.persephone` shim in a board frame, the bridge contracts and the brid
 
 | Purpose | Files |
 |---|---|
-| Shared board stylesheet, copied into every board at creation (theme defaults + the opt-in `.p-*` chrome layer) | `/assets/board-base.css` |
+| Base stylesheet of the Demo board and of boards made before the UI kit (theme defaults + the opt-in `.p-*` chrome layer) | `/assets/board-base.css` |
 | Board bridge composition root (boot context, trust gate, feature creation order, synchronous `window.persephone` assignment, and bridge lifecycle) | `/src/board-shim.ts` |
 | Board AiVision API (exposure, element registry, remote requests, and disposal) | `/src/board-shim/ai-vision-api.ts` |
 | Board frame channel in the shim (`HostFrameChannel`): correlation, events, queue until the host's port init | `/src/board-shim/board-host-frame-channel.ts` |

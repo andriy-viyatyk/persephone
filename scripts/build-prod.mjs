@@ -21,6 +21,7 @@ import "./check-capability-contract.mjs";
 import { build } from "vite";
 import { builtinModules } from "node:module";
 import { exitIfDevServerRuns } from "./lib/dev-build-guard.mjs";
+import { buildUiKitAssets } from "./lib/ui-kit-assets.mjs";
 
 const nodeExternals = [
     "electron",
@@ -55,6 +56,11 @@ function nodeEsmEntryConfig(name, input, outDir, { bundleDependencies = false } 
 }
 
 await exitIfDevServerRuns("the build");
+
+// ── 0. The UI kit for boards: assets/ui-kit/ and its guides ──────────
+
+console.log("\n🔨 Building the UI kit for boards...");
+await buildUiKitAssets();
 
 // ── 1. Main process ──────────────────────────────────────────────────
 

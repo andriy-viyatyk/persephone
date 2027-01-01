@@ -3,22 +3,28 @@
 <head>
     <meta charset="utf-8" />
     <title>Board</title>
-    <!-- Shared base first: page, text, scrollbars and the .p-* toolbar and button classes.
-         The board's own styles follow and build on the --p-* theme variables. -->
-    <link rel="stylesheet" href="./board-base.css" />
+    <!-- persephone-ui-kit, this board's own copy. More packages of it come before style.css, in the order that
+         boards.copyUiKit says. style.css is last, so its rules win. -->
+    <link rel="stylesheet" href="./lib/ui-kit/core.css" />
     <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-    <header class="p-toolbar">
-        <h1 class="p-toolbar-title" id="title"></h1>
-        <span class="p-spacer"></span>
-        <button type="button" class="p-btn primary" id="run"></button>
-    </header>
-    <main>
-        <p id="description"></p>
-        <div id="out" role="status"></div>
-    </main>
+    <!-- The ground. Everything lies on panels; the page never scrolls, only what is in a panel. -->
+    <div class="pk-page page">
+        <section class="pk-panel">
+            <header class="pk-panel-header">
+                <h1 class="pk-panel-title" id="title"></h1>
+                <button type="button" class="pk-button pk-push" data-variant="primary" id="run"></button>
+            </header>
+        </section>
+        <section class="pk-panel content">
+            <div class="pk-panel-body">
+                <p id="description"></p>
+                <div id="out" role="status"></div>
+            </div>
+        </section>
+    </div>
 
-    <script src="./app.js"></script>
+    <script type="module" src="./app.js"></script>
 </body>
 </html>

@@ -26,6 +26,7 @@ import { join } from "node:path";
 import electronPath from "electron";
 import { FuseV1Options, FuseVersion, flipFuses, getCurrentFuseWire } from "@electron/fuses";
 import { exitIfDevServerRuns } from "./lib/dev-build-guard.mjs";
+import { buildUiKitAssets } from "./lib/ui-kit-assets.mjs";
 
 const nodeExternals = [
     "electron",
@@ -292,6 +293,7 @@ process.on("SIGTERM", () => shutdown(0));
 // ── Main ──────────────────────────────────────────────────────────────────
 
 await exitIfDevServerRuns("npm start");
+await buildUiKitAssets();
 
 console.log("\x1b[36m[dev]\x1b[0m Starting renderer dev server...");
 try {

@@ -78,6 +78,12 @@ export const resourceFiles: IGuideResource[] = [
         description: "Boards authoring reference: board lifecycle, the execute channel, theme contract, local vendoring, and automation.",
     },
     {
+        name: "board-design-guide",
+        uri: "persephone://guides/board-design",
+        file: "guides/agents/boards/build-a-board.md",
+        description: "How to design and build a board: purpose, layout, persephone-ui-kit, every state of the view, and questions to check it. Read before building one.",
+    },
+    {
         name: "capabilities-guide",
         uri: "persephone://guides/capabilities",
         file: "guides/agents/capabilities/index.md",

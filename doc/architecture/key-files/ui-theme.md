@@ -15,6 +15,7 @@ Components of the kit itself: `ui-kit/packages/core/docs/index.md`, which lists 
 | Loads the kit's Markdown viewer (`MarkdownViewer`), with stylesheet and texts | `/src/renderer/controls/kit-markdown.ts` |
 | Texts of the views in `controls/` (`controlText`), and those that wait for a package of the kit (`laterKitTexts`) | `/src/renderer/controls/control-text.ts` |
 | Stops the dev server and the build when the submodule `ui-kit/` is empty | `/scripts/lib/ui-kit-present.mjs` |
+| Makes the kit's files for boards and its guides for agents from the submodule (`buildUiKitAssets`) | `/scripts/lib/ui-kit-assets.mjs` |
 
 ## Controls
 

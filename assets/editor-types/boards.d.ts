@@ -104,6 +104,59 @@ export interface BoardListing {
     };
 }
 
+/** A board's own copy of persephone-ui-kit, compared with the files that come with Persephone. */
+export interface BoardUiKit {
+    readonly version: string;
+    readonly commit: string;
+    readonly date: string;
+    /** The copy is of the version that Persephone has. */
+    readonly isSame: boolean;
+    readonly packages: readonly string[];
+    readonly missingFiles: readonly string[];
+    /** Files that differ from the same version in Persephone; always empty for another version. */
+    readonly changedFiles: readonly string[];
+    /** Files in the folder that aren't from the kit. */
+    readonly otherFiles: readonly string[];
+}
+
+/** What `getUiKit` returns. */
+export interface BoardUiKitInfo {
+    readonly version: string;
+    readonly commit: string;
+    readonly date: string;
+    /** The object-model path of the kit's documentation, which belongs to this version. */
+    readonly guide: string;
+    readonly packages: readonly { readonly name: string; readonly purpose: string; readonly needs: readonly string[] }[];
+    /** Only when a board was named. */
+    readonly board?: BoardUiKit | "no copy";
+}
+
+export interface BoardUiKitCopyOptions {
+    /** Packages beside `core`: `dates`, `advanced`, `av-grid`, `markdown-viewer`. What they need comes with them. */
+    packages?: readonly string[];
+    /** Replace all files of the kit that the board has, also when they are of another version. */
+    update?: boolean;
+}
+
+/** What `copyUiKit` returns. */
+export interface BoardUiKitCopyResult {
+    readonly folder: string;
+    readonly version: string;
+    readonly commit: string;
+    readonly date: string;
+    /** All packages that the board has now. */
+    readonly packages: readonly string[];
+    readonly written: readonly string[];
+    /** The `<link>` lines for `index.html`, in the right order, before the stylesheets of the board. */
+    readonly stylesheets: readonly string[];
+    readonly guide: string;
+    /** The version that was replaced. */
+    readonly previous?: { readonly version: string; readonly commit: string; readonly date: string };
+    /** What has changed between the two versions; "Breaking" is what the board must be changed for. */
+    readonly changelog?: string;
+    readonly otherFiles?: readonly string[];
+}
+
 /**
  * Board lifecycle namespace (`app.boards`).
  *
@@ -133,6 +186,7 @@ export interface IBoards {
     /**
      * Create a **blank** board named `name` inside the container folder `dir`,
      * and return the new board's absolute root path (`<dir>/<name>`).
+     * It starts with persephone-ui-kit in `lib/ui-kit/`; {@link copyUiKit} adds more of its packages.
      *
      * `dir` is created if it does not exist. The board is auto-trusted at creation.
      * Throws if a board named `name` already exists in `dir`.
@@ -153,6 +207,27 @@ export interface IBoards {
      * @returns The created board's absolute root path.
      */
     createDemoBoard(name: string, dir: string): Promise<string>;
+
+    /**
+     * The version of persephone-ui-kit that Persephone has for boards, its packages and its documentation.
+     * With a board also what that board has, and whether it is the same. Only reads.
+     *
+     * @param boardRoot - Absolute root folder of a board.
+     */
+    getUiKit(boardRoot?: string): Promise<BoardUiKitInfo>;
+
+    /**
+     * Copy persephone-ui-kit into `lib/ui-kit/` of a board, or add packages to the copy that is there.
+     * A copy of another version is refused, because versions can't be mixed; `update: true` replaces all its
+     * files. Persephone never changes the copy of a board by itself.
+     *
+     * @example
+     * await app.boards.copyUiKit(root, { packages: ["av-grid"] });
+     *
+     * @param boardRoot - Absolute root folder of a board.
+     * @throws If the folder is no board, a package is unknown, or the copy is of another version.
+     */
+    copyUiKit(boardRoot: string, options?: BoardUiKitCopyOptions): Promise<BoardUiKitCopyResult>;
 
     /**
      * Create a Windows `.lnk` shortcut or Linux `.desktop` launcher that opens a board in its board-mode window.

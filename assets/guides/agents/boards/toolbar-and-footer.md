@@ -170,9 +170,15 @@ must call `set()` again. Boards using this API declare `minBridgeVersion: "1.27.
 manifest; this API has no older-host fallback. `persephone.setStatusText()` remains an independent
 legacy label and is not cleared by `statusBar.set()`.
 
-## Toolbars and buttons — use the `.p-*` classes
+## Toolbars and buttons in the page
 
-`board-base.css` also carries an **opt-in chrome layer** with the app's exact control metrics.
+A board with persephone-ui-kit, as every new one, takes the [toolbar](../ui-kit/core/components/toolbar.md), the [header of a panel](../ui-kit/core/components/panel.md) and the
+[button](../ui-kit/core/components/button.md) of the kit, and needs nothing of the rest of this section. Which controls belong here and which into the host's toolbar:
+[build-a-board](build-a-board.md#what-only-a-board-has).
+
+### Older boards: the `.p-*` classes
+
+`board-base.css` carries an **opt-in chrome layer** with the app's exact control metrics.
 Use it instead of hand-styling a toolbar:
 
 ```html

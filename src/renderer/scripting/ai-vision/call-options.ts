@@ -179,6 +179,7 @@ const ROOT_OPTIONS: Readonly<Record<string, IOptionEntry>> = {
     "ui.guide.step": { at: 2, names: { buttons: true, timeoutMs: true } },
     "window.moveToDisplay": { at: 1, names: { maximize: true, fullscreen: true } satisfies OptionNames<IWindow["moveToDisplay"], 1> },
     "window.screen.recording.start": { at: 0, names: { region: true, openPlayer: true, hideStatusChrome: true } satisfies OptionNames<IWindowRecording["start"], 0> },
+    "boards.copyUiKit": { at: 1, names: { packages: true, update: true } satisfies OptionNames<IBoards["copyUiKit"], 1> },
     "boards.createShortcut": { at: 1, names: { linkPath: true, overwrite: true } satisfies OptionNames<IBoards["createShortcut"], 1> },
     "boards.downloadPublished": { at: 1, names: { dir: true, version: true, sourceKey: true } satisfies OptionNames<IBoards["downloadPublished"], 1> },
     "boards.installPublished": { at: 1, names: { dir: true, version: true, sourceKey: true } satisfies OptionNames<IBoards["installPublished"], 1> },

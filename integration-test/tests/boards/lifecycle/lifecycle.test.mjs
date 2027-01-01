@@ -71,8 +71,8 @@ export default [
             ctx.expect(typeof root).toBe("string");
             ctx.expect(sameRoot(root, path.join(dir, "Blank"))).toBe(true);
             const expectedFiles = [
-                "board-manifest.json", "index.html", "style.css", "app.js", "board-base.css", "lang/en.json",
-                "scripts/hello.mjs",
+                "board-manifest.json", "index.html", "style.css", "app.js", "lang/en.json", "scripts/hello.mjs",
+                "lib/ui-kit/core.js", "lib/ui-kit/core.css", "lib/ui-kit/render-grid.js", "lib/ui-kit/VERSION.txt", "lib/ui-kit/LICENSE.txt",
             ];
             for (const relative of expectedFiles) ctx.expect(await ctx.app.fs.exists(`${root}/${relative}`)).toBe(true);
             const manifest = JSON.parse(await ctx.callText("fs.read", [`${root}/board-manifest.json`]));
@@ -98,6 +98,46 @@ export default [
             ctx.expect(await ctx.callText("fs.read", [`${root}/board-manifest.json`])).toBe(originalManifest);
             const listing = (await ctx.app.boards.list()).find((board) => sameRoot(board.root, root));
             ctx.expect(listing.trusted).toBe(true);
+        } finally {
+            await cleanupBoard(ctx, root, null, dir);
+        }
+    }),
+
+    test("copyUiKit adds packages, refuses a copy of another version, and replaces it with update", async (ctx) => {
+        const dir = await prepareWork(ctx, "copy-ui-kit");
+        let root;
+        try {
+            root = await ctx.app.boards.createBoard("Blank", dir);
+            const file = (name) => `${root}/lib/ui-kit/${name}`;
+            const read = (name) => ctx.callText("fs.read", [file(name)]);
+            ctx.expect((await ctx.app.boards.getUiKit(root)).board.packages).toEqual(["render-grid", "core"]);
+
+            // The grid brings what it needs; the files that are there stay untouched.
+            const added = await ctx.app.boards.copyUiKit(root, { packages: ["av-grid"] });
+            ctx.expect(added.packages).toEqual(["render-grid", "core", "dates", "advanced", "av-grid"]);
+            ctx.expect(added.written).not.toContain("core.js");
+            ctx.expect(added.stylesheets.map((line) => /ui-kit\/([\w-]+)\.css/.exec(line)[1])).toEqual(["core", "dates", "advanced", "av-grid"]);
+            for (const name of ["dates.js", "advanced.css", "av-grid.js"]) ctx.expect(await ctx.app.fs.exists(file(name))).toBe(true);
+            await ctx.expect.rejects(() => ctx.app.boards.copyUiKit(root, { packages: ["table"] }), { message: /No such package.*table/i });
+
+            // A copy of another version, with a file of the board beside it.
+            const version = await read("VERSION.txt");
+            const core = await read("core.js");
+            await resetBoardFile(ctx, root, "lib/ui-kit/VERSION.txt", version.replace(/^Commit: \w+/m, `Commit: ${"0".repeat(40)}`));
+            await resetBoardFile(ctx, root, "lib/ui-kit/core.js", "old");
+            await resetBoardFile(ctx, root, "lib/ui-kit/note.txt", "mine");
+            ctx.expect((await ctx.app.boards.getUiKit(root)).board.isSame).toBe(false);
+            await ctx.expect.rejects(() => ctx.app.boards.copyUiKit(root, { packages: ["markdown-viewer"] }), { message: /another version/i });
+            ctx.expect(await ctx.app.fs.exists(file("markdown-viewer.js"))).toBe(false);
+            ctx.expect(await read("core.js")).toBe("old");
+
+            const updated = await ctx.app.boards.copyUiKit(root, { update: true });
+            ctx.expect(updated.packages).toEqual(added.packages);
+            ctx.expect(updated.previous.commit).toBe("0".repeat(40));
+            ctx.expect(updated.otherFiles).toEqual(["note.txt"]);
+            ctx.expect(await read("core.js")).toBe(core);
+            ctx.expect(await read("VERSION.txt")).toBe(version);
+            ctx.expect(await read("note.txt")).toBe("mine");
         } finally {
             await cleanupBoard(ctx, root, null, dir);
         }
@@ -189,8 +229,10 @@ export default [
         try {
             root = await ctx.app.boards.createBoard("Blank", dir);
             page = await openBoardPage(ctx, root);
-            const size = await page.editor.evaluate("() => ({ height: getComputedStyle(document.querySelector('#run')).height, small: getComputedStyle(document.documentElement).getPropertyValue('--p-size-control-sm').trim() })");
-            ctx.expect(size.height).toBe(size.small);
+            // The button has the look of the kit, so the board's own copy of it is loaded.
+            const size = await page.editor.evaluate("() => ({ height: getComputedStyle(document.querySelector('#run')).height, kit: getComputedStyle(document.querySelector('.pk-page')).getPropertyValue('--pk-height').trim() })");
+            ctx.expect(size.kit).not.toBe("");
+            ctx.expect(size.height).toBe(size.kit);
             await page.editor.click("#run");
             await waitForOutput("starter.result");
 

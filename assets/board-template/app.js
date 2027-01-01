@@ -1,3 +1,9 @@
+import { fillIcons, startClearButtons, startTooltips } from "./lib/ui-kit/core.js";
+
+startTooltips(); // every title="…" in the look of the kit
+startClearButtons(); // the x in inputs
+fillIcons(); // draws <svg data-icon="…"></svg>; again after you add HTML
+
 const t = (key, params) => persephone.i18n.t(key, params);
 const out = document.getElementById("out");
 const run = document.getElementById("run");
