@@ -10,6 +10,7 @@ Overview of all active and planned epics and tasks.
 
 - *(no epic)*
   - [ ] US-2716: No "Settings" heading above the Settings page, the page tab shows the name already (`SettingsView`); implemented, smoke-tested, not reviewed yet
+  - [ ] US-2717: A local `npm run dist` packs only the build output of `.vite`, not dev logs and leftover folders (`electron-builder.yml`); implemented, an installer built with the same file list has the normal size, not reviewed yet
 
 ## Planned
 

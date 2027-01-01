@@ -8,7 +8,9 @@ directories:
 # Files to include in the asar archive
 files:
   - package.json
-  - .vite/**/*
+  # Only the build output: .vite also collects dev logs and leftover folders that must not ship.
+  - .vite/build/**/*
+  - .vite/renderer/main_window/**/*
   - "!.vite/module-service-host/**"
   - "!.vite/node-script-host/**"
   - "!.vite/terminal-host/**"
