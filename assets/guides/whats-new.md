@@ -33,6 +33,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### Bug Fixes
 
+- **Browser: typing in the address bar always lists your matching earlier searches,** also in a new tab of the page and after `Escape` closed the list.
 - **CSV without a header row: columns stay where you put them.** After you moved a column, each later visit with an edit could write the columns in another order.
 - **Edits after switching the editor survive a crash.** When you had switched a page, from text to Grid for example, and Persephone then ended without closing, your last edits could be lost.
 - **Explorer: keys are for the outlined row.** After the arrow keys had gone on to another row, `Delete`, `F2`, `Ctrl+C` and `Ctrl+X` still took the row you had clicked.

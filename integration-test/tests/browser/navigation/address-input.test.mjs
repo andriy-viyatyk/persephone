@@ -34,17 +34,28 @@ async function waitForAddress(ctx, page, text, expected) {
     }
 }
 
+function suggestionRows(ctx) {
+    return ctx.app.window.screen.evaluate(
+        "() => Array.from(document.querySelectorAll('[data-name=\"url-suggestions\"] [role=\"option\"]')).filter((row) => row.offsetParent !== null).map((row) => row.textContent.trim())",
+    );
+}
+
+/** Presses a key where the focus is: a click or `type` with a selector would give the field the focus anew. */
+async function waitForTypedRow(ctx, key, row) {
+    await ctx.waitFor(
+        (activeContext) => activeContext.app.window.screen.evaluate(`() => document.activeElement === document.querySelector('${URL_INPUT}')`),
+        Boolean,
+    );
+    await ctx.app.window.screen.pressKey(key);
+    await ctx.waitFor(suggestionRows, (rows) => rows.includes(row));
+}
+
 /** The search-query rows: what the URL bar lists once its field was edited to empty. */
 async function searchHistoryRows(ctx, page) {
     await activatePage(ctx, page.id);
     await ctx.app.window.screen.click(URL_INPUT);
     await ctx.app.window.screen.clear(URL_INPUT);
-    return ctx.waitFor(
-        (activeContext) => activeContext.app.window.screen.evaluate(
-            "() => Array.from(document.querySelectorAll('[data-name=\"url-suggestions\"] [role=\"option\"]')).filter((row) => row.offsetParent !== null).map((row) => row.textContent.trim())",
-        ),
-        (rows) => rows.length > 0,
-    );
+    return ctx.waitFor(suggestionRows, (rows) => rows.length > 0);
 }
 
 async function closeRoutedPage(ctx, page) {
@@ -58,6 +69,37 @@ async function closeRoutedPage(ctx, page) {
 }
 
 export default [
+    test("typing opens the suggestions in a new tab and after Escape", async (ctx) => {
+        let page;
+        try {
+            page = await openBrowserPage(ctx, START_URL(ctx));
+            await page.editor.route({ regex: "^https?://" }, STUB_PAGE);
+            await typeAddress(ctx, page, "seed 2709");
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[page.id].editor.url,
+                (value) => value.includes("q=seed%202709"),
+            );
+
+            await ctx.app.window.screen.click('[data-name="browser-tabs-root"] [data-name="add-tab"]', { position: { x: 12, y: 12 } }); // a narrow list cuts off its end
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[page.id].editor.url,
+                (value) => value === "about:blank",
+            );
+            // The blank page reports its address a moment after the field got the focus, which closes the list.
+            await new Promise((resolve) => { setTimeout(resolve, 700); });
+            await waitForTypedRow(ctx, "s", "seed 2709");
+
+            await ctx.app.window.screen.pressKey("Escape");
+            await ctx.waitFor(suggestionRows, (rows) => rows.length === 0);
+            await waitForTypedRow(ctx, "e", "seed 2709");
+
+            await ctx.app.window.screen.pressKey("#");
+            await ctx.waitFor(suggestionRows, (rows) => rows.length === 0);
+        } finally {
+            await closeRoutedPage(ctx, page);
+        }
+    }),
+
     test("localhost with a port typed in the URL bar opens the local page", async (ctx) => {
         let page;
         try {

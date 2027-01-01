@@ -226,10 +226,16 @@ export class BrowserUrlBarModel {
         });
     };
 
+    /**
+     * Typing always asks for suggestions. The focus alone isn't enough: a new tab, a navigation and Escape close
+     * them while the field keeps it. Without a match the view shows none.
+     */
     handleUrlChange = (value: string) => {
+        if (!this.state.get().suggestionsOpen) this.loadSearchEntries();
         this.state.update((s) => {
             s.urlInput = value;
             s.userHasTyped = true;
+            s.suggestionsOpen = true;
         });
     };
 
