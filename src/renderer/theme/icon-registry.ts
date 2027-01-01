@@ -158,6 +158,7 @@ const ICONS = {
     "filter-arrow-down": FilterArrowDownIcon,
     "arrow-up": ArrowUpIcon,
     "level-up": LevelUpIcon,
+    "folder-up": LevelUpIcon, // old name, for boards that use it in their toolbar
     "arrow-down": ArrowDownIcon,
     "arrow-right": ArrowRightIcon,
     "arrow-left": ArrowLeftIcon,
@@ -214,6 +215,7 @@ const ICONS = {
     "expand-all": ExpandAllIcon,
     "tree-expanded": TreeExpandedIcon,
     "tree-collapsed": TreeCollapsedIcon,
+    "collapse-all": TreeCollapsedIcon, // old name, for boards that use it in their toolbar
     "compact-view": CompactViewIcon,
     "normal-view": NormalViewIcon,
     "nav-panel": NavPanelIcon,

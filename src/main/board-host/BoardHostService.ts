@@ -1,7 +1,7 @@
 import type { WebContents } from "electron";
 import { BOARD_CDP_TAB } from "../../ipc/api-types";
 import type { BoardFrameSessionId, BoardFrameTab, BoardOwnerId, PageId } from "../../shared/board/board-ids";
-import type { BoardHostText, BoardI18nContext, BoardThemePalette } from "../../ipc/board-bridge/boot";
+import type { BoardHostText, BoardI18nContext, BoardThemePalette, BoardTokenVars } from "../../ipc/board-bridge/boot";
 import * as boardBridge from "../board/board-bridge";
 import { cancelBoardDialogs } from "../board/board-dialog-service";
 import { registerBoard, unregisterBoard, updateAllBoardThemes } from "../board/board-protocol-service";
@@ -14,7 +14,7 @@ export class BoardHostService {
         sender: WebContents,
         boardRoot: string,
         theme: BoardThemePalette,
-        tokens: Record<string, string>,
+        tokens: BoardTokenVars,
         i18n: BoardI18nContext,
         hostText: BoardHostText,
     ): string {

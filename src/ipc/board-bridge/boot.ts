@@ -33,6 +33,13 @@ export interface BoardI18nContext {
 /** App-catalog strings used by Persephone's built-in board UI. */
 export type BoardHostText = Record<BoardHostTextId, string>;
 
+/** The metric `--p-*` vars of a board. All its frames share one registration, so this says which are not for all of them. */
+export interface BoardTokenVars {
+    readonly all: Record<string, string>;
+    /** Only for a document of the main view, not for a sidebar view. */
+    readonly mainView: Record<string, string>;
+}
+
 /** The board context baked into served HTML by the `board://` handler as
  *  `window.__persephoneBoot` — read synchronously by the shim
  *  before the first author script, replacing the old synchronous `getContext` IPC.

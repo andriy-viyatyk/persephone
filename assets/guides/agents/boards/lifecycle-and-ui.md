@@ -91,8 +91,9 @@ file content and file saving.
   Persephone.
 - `persephone.setStatusText(text)` — set the text shown in the board's footer bar (the status
   bar that also shows the pipe status, and for a content-host board the provider/encoding), e.g. a
-  Todo board's `"12 items"` count. Call it from the board's **main** view; `""` clears it. Every
-  board has the footer; on builds before 5.0.4 only content-host boards did, so guard with
+  Todo board's `"12 items"` count. Call it from the board's **main** view; `""` clears it. A
+  board without a file host gets the footer with its first text ([when it is shown](toolbar-and-footer.md#host-rendered-footer-status-bar));
+  before 5.0.4 only content-host boards had one, so guard with
   `persephone.setStatusText?.(…)` if the board must also run on older app builds.
 - `persephone.toolbar.setText(text)` — set transient text in the wide middle slot of the page
   toolbar from the board's **main** view. **The slot is empty unless your board fills it** — it

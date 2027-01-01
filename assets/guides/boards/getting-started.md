@@ -129,7 +129,7 @@ A board's Content Security Policy (`connect-src 'self'`) blocks remote resources
 
 ```html
 <!-- Correct: relative path to a local copy -->
-<script src="./lib/av-grid.umd.js"></script>
+<script src="./lib/chart.umd.js"></script>
 
 <!-- Wrong: blocked by CSP -->
 <script src="https://cdn.jsdelivr.net/..."></script>

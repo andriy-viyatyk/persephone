@@ -133,8 +133,7 @@ export class BoardFrameSession {
         });
         const manifest = await readBoardManifest(this.boardRoot);
         // A sidebar view lies in the panel of the sidebar, also when the board has panels of its own.
-        const ownPanels = this.isMain && manifest?.ownPanels === true;
-        if (this.alive) this.options.onOwnPanels?.(ownPanels);
+        if (this.alive) this.options.onOwnPanels?.(this.isMain && manifest?.ownPanels === true);
         const boardI18n = await loadBoardI18n(this.boardRoot, manifest?.languages);
         if (manifest) refreshBoardDisplayText(this.boardRoot, boardI18n.context);
         const hostText = Object.fromEntries(
@@ -143,7 +142,7 @@ export class BoardFrameSession {
         const host = await api.registerBoard(
             this.boardRoot,
             computeBoardThemePalette(),
-            ownPanels ? { ...BOARD_TOKEN_VARS, ...BOARD_OWN_PANELS_VARS } : BOARD_TOKEN_VARS,
+            { all: BOARD_TOKEN_VARS, mainView: manifest?.ownPanels === true ? BOARD_OWN_PANELS_VARS : {} },
             boardI18n.context,
             hostText,
         );

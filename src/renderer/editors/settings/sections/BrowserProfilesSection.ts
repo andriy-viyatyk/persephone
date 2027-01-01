@@ -28,6 +28,8 @@ import { ChoiceField } from "../fields/ChoiceField";
 import type { ChoiceFieldItem, ChoiceFieldProps } from "../fields/ChoiceField";
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
+import { createFolderIconElement } from "../../../components/icons/icon-elements";
+import { createSectionRoot, helpIcon, panel, settingsFieldLabel, settingsLabel, text } from "./settings-native";
 
 const PROFILE_COLOR_MESSAGE_KEYS: Record<string, Parameters<typeof t>[0]> = {
     "Dodger Blue": "browser.profileColorDodgerBlue",
@@ -51,8 +53,6 @@ function profileColorLabel(name: string): string {
 function profileColorMenuId(name: string): string {
     return `profile-color-${name.toLowerCase().replace(/\s+/g, "-")}`;
 }
-import { createFolderIconElement } from "../../../components/icons/icon-elements";
-import { createSectionRoot, helpIcon, panel, settingsFieldLabel, settingsLabel, text } from "./settings-native";
 
 function groupPermissionDecisions(entries: BrowserPermissionDecisionEntry[]): Array<[string, BrowserPermissionDecisionEntry[]]> {
     const grouped = new Map<string, BrowserPermissionDecisionEntry[]>();

@@ -26,7 +26,7 @@ logic, loops, or Node.js.
 | `app.editors` | Editor registry — list and resolve editors |
 | `app.recent` | Recently opened files |
 | `app.downloads` | Download tracking |
-| `app.boards` | Boards — `createBoard(name, dir)` / `createDemoBoard(name, dir)` / `openBoard(root)`. See `persephone://guides/boards`. |
+| `app.boards` | Boards — `createBoard(name, dir)` / `createDemoBoard(name, dir)` / `openBoard(root)` / `copyUiKit(root, { packages })`. See `persephone://guides/boards`. |
 | `app.boardVars` | Env vars/secrets store for boards — get/set/list per namespace, resolve a board's namespace, open the editor. See `persephone://guides/boards`. |
 | `app.openRawLink(href, options?)` | Open any link (file path, URL, or in-app scheme) in a new/reused tab and make it active. `options.editor` requests a specific editor or capability (e.g. `{ editor: "md-view" }` or `{ editor: "image.edit" }`); falls back to the default when omitted/unmatched |
 | `app.call(path, options?)` | Resolve the live AiVision tree from the script's own page context; returns the full value by default, or an explicitly bounded value when `maxLength` is supplied, and rejects `Error` on resolver failure |

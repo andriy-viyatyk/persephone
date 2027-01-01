@@ -10,7 +10,7 @@ summary: "Use Persephone theme tokens in a board, vendor libraries and assets lo
 
 A new board has its own copy of [persephone-ui-kit](../ui-kit/core/index.md) in `lib/ui-kit/`: Persephone's own controls, panels, lists, grid, dialogs,
 date fields and Markdown viewer, in the theme of the user. Take a component of it before you look for a library, and its variables `--pk-*` before those
-below. How to design a board with it: [build-a-board](build-a-board.md). The rest of this section is for a canvas or a chart, for libraries, and for older boards without the kit.
+below. How to design a board with it: [build-a-board](build-a-board.md). The `--p-*` variables and the libraries below are for a canvas or a chart, and for older boards without the kit.
 
 ## Theme: the `--p-*` contract
 
@@ -35,20 +35,6 @@ constants (`persephone.getTokens()`, or `persephone.tokens`, is their map). To m
 with focus inside the board frame — Persephone forwards them out — so a theme pass over a board needs
 no clicking back into the app; a board binding either combo opts out with `preventDefault()`.
 
-### A board with panels of its own
-
-Persephone draws one panel around a board's page. A board that is itself a ground with several rounded
-panels (`.pk-page` and `.pk-panel` of persephone-ui-kit) would be panels inside a panel: declare
-`"ownPanels": true` in the manifest (bridge 1.93.0). Persephone then draws no frame; its toolbar, the
-script panel and the footer become panels beside the board's. The page must
-
-- have `--p-bg-dark` as its ground to the edges, and 6px between its panels;
-- leave no room around the panels, because Persephone leaves it. There `--p-page-padding` is `0px`, and elsewhere
-  (older Persephone, VS Code, sidebar views) it isn't set: `padding: var(--p-page-padding, 6px)`. `.pk-page` does that
-  itself in kit files from 2027-01-01 on.
-
-Don't declare it for a board that fills its page with one surface.
-
 **Graph colors (`--p-graph-*`).** Persephone also publishes its 14 force-graph colors — canvas
 background, node / border / link fills in default, highlight, selected and special variants, the
 label plate and text, and the group outline — as `--p-graph-bg`, `--p-graph-node-default`,
@@ -71,6 +57,20 @@ persephone.onThemeChange((theme) => {
     repaint();
 });
 ```
+
+### A board with panels of its own
+
+Persephone draws one panel around a board's page. A board that is itself a ground with several rounded
+panels (`.pk-page` and `.pk-panel` of persephone-ui-kit) would be panels inside a panel: declare
+`"ownPanels": true` in the manifest (bridge 1.93.0). Persephone then draws no frame; its toolbar, the
+script panel and the footer become panels beside the board's. The page must
+
+- have `--p-bg-dark` as its ground to the edges, and 6px between its panels;
+- leave no room around the panels, because Persephone leaves it. There `--p-page-padding` is `0px`, and elsewhere
+  (older Persephone, VS Code, sidebar views) it isn't set: `padding: var(--p-page-padding, 6px)`. `.pk-page` does that
+  itself in kit files from 2027-01-01 on.
+
+Don't declare it for a board that fills its page with one surface.
 
 ## Libraries & assets — vendor them locally
 
@@ -188,7 +188,7 @@ the manifest's `loadOrder`.
   moment the board is trusted, so a manifest edit (`fileMasks`, `folderMasks`, `folderEditorMasks`,
   `editorPriority`, `folderEditorPriority`, `editorSources`)
   applies only after toggling the board's trust off and on, or restarting the app — not after
-  `pages[pageId].editor.reload()`. Only `permissions` is read again at a reload: more of them show the **Board permissions changed** dialog.
+  `pages[pageId].editor.reload()`. Only `permissions`, `ownPanels` and `languages` are read again at a reload; more permissions show the **Board permissions changed** dialog.
 - A `settings` declaration follows the same cache boundary: its Settings panel appears once
   the board is trusted or bundled, and direct edits to the cached manifest do not update that
   page live. Toggle trust off and on or restart Persephone to refresh it.

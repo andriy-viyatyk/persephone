@@ -200,7 +200,8 @@ Choose the page chrome before writing the view:
 - **`EditorStatusBarView`** — the shared footer. It shows the page's pipe status (loading, done,
   error) and provider icon; with a `host` it adds the script toggle and encoding, and
   `contributions` fills its slot. `TextChromeView` mounts it for you; a non-text editor whose page
-  has a content pipe (Image, Video, Archive, boards) mounts it below its body. The pipe status
+  has a content pipe (Image, Video, Archive, boards) mounts it below its body. `hideWhenEmpty` hides
+  it while it would only say that the content is a local file (boards without a status). The pipe status
   lives only here, not in the top toolbar.
 - **`TextEditorPageView`** — use for a text-host editor. It composes `TextChromeView`, which
   supplies the native host-aware toolbar, script panel, status bar footer, focus/key handling, and

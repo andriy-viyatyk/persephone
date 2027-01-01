@@ -169,4 +169,5 @@ shared storage and lifecycle failure controls, the `--p-*` theme + token contrac
 views + shared state via `persephone.state.*`, a tabbed layout with a pinned output console).
 For a richer example than the blank template, create one with `boards.createDemoBoard(name,
 dir)` and read its files, or read the source under the install's `resources/assets/demo-board/`
-(`index.html`, `app.js`, `style.css`, `board-base.css`).
+(`index.html`, `app.js`, `style.css`). Take its calls as the example, not its look: it is made with the older
+`board-base.css`. For the look: [build-a-board](build-a-board.md).

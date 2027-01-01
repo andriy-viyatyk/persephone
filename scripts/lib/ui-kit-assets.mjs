@@ -54,6 +54,8 @@ function copyGuides(version) {
 }
 
 export async function buildUiKitAssets() {
+    // The kit's build refuses a folder with files that it doesn't make, such as one that an older commit had.
+    rmSync(filesDir, { recursive: true, force: true });
     mkdirSync(filesDir, { recursive: true });
     await promisify(execFile)(process.execPath, [join(kit, "scripts/board/build.mjs"), filesDir]);
     copyGuides(JSON.parse(readFileSync(join(filesDir, "packages.json"), "utf8")));

@@ -103,6 +103,14 @@ export default [
             await ctx.waitFor(footerHeight, (height) => height > 0);
             await editor.evaluate("() => window.persephone.setStatusText('')");
             await ctx.waitFor(footerHeight, (height) => height === 0);
+
+            // Both views are served under one address of the board: each keeps its own value, whoever loaded last.
+            for (const [tab, expected] of [["board-secondary:side", ""], ["main", "0px"]]) {
+                await editor.switchTab(tab);
+                await editor.evaluate("() => { window.before = true; location.reload(); }");
+                await ctx.waitFor(() => editor.evaluate("() => !window.before && document.readyState === 'complete'").catch(() => false), Boolean);
+                ctx.expect(await padding(editor)).toBe(expected);
+            }
         });
         await withBoard(ctx, PLAIN_BOARD, async ({ id, editor }) => {
             ctx.expect(await padding(editor)).toBe("");

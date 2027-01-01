@@ -31,7 +31,7 @@ Pages, tabs, the window shell, sidebar, dialogs views and icons. Design: [pages]
 | Startup page restore gate (persisted placeholders, `acknowledgeWindowReady` renderer-ready release, `retryPage`, `whenRestored` settled signal) | `/src/renderer/api/pages/StartupPageRestore.ts` |
 | Board icon cache (module-level SVG/PNG/ICO → data URL cache) | `/src/renderer/components/icons/board-icon-cache.ts` |
 | Tree-provider item icon and HTTP favicon cache (directory/provider icons plus shared favicon lookup for link and browser surfaces) | `/src/renderer/components/icons/favicon-cache.ts` |
-| Editor icon resolver for tabs and panel headers (`getIconElement`) and the builder-backed SVG and IMG icon bridge | `/src/renderer/components/icons/icon-elements.ts` |
+| Editor icon resolver for tabs and panel headers (`getIconElement`), the folder icon (`createFolderIconElement`), and the builder-backed SVG and IMG icon bridge | `/src/renderer/components/icons/icon-elements.ts` |
 | File/language icon resolver (language, compound-extension, system, board, and default precedence) | `/src/renderer/components/icons/language-icon-resolver.ts` |
 | Application page host and popover: lazy activation, grouping, compare mode, right-pinned popover geometry, focus and Escape | `/src/renderer/components/page-manager/AppPageManagerView.ts`, `/src/renderer/components/page-manager/AppPageManagerView.css` |
 | Page groups: pane layout by coordinates, and the handle between two grouped pages | `/src/renderer/components/page-manager/GroupContainer.ts`, `/src/renderer/components/page-manager/SplitLayout.ts`, `/src/renderer/components/page-manager/GroupSplitter.ts` |

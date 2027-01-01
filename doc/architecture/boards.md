@@ -160,7 +160,7 @@ with `.md` as the escape hatch — a bar of medium buttons looks plausible in is
 next to the app's own chrome, so it is not a mistake an author catches by looking at the board alone. Opt-in by
 class rather than by element, so a vendored library's own controls — av-grid, flatpickr, tom-select, all loaded
 *after* `board-base.css` — keep their styling. The stylesheet is **copied at creation, not linked**, so it is a
-snapshot: changing it affects new boards only, and an existing board keeps the copy it was created with until
+snapshot: changing it affects new Demo boards only, and an existing board keeps the copy it was created with until
 someone overwrites it.
 
 ## Lifecycle and open-by-link

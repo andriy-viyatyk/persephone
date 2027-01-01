@@ -2,7 +2,7 @@ import { app, net, session } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { BoardHostText, BoardI18nContext, BoardThemePalette } from "../../ipc/board-bridge/boot";
+import type { BoardHostText, BoardI18nContext, BoardThemePalette, BoardTokenVars } from "../../ipc/board-bridge/boot";
 import { BOARD_DIALOG_MAX_BYTES, parseBoardDialogXhrRequest, parseBoardOriginRoute } from "../../ipc/board-bridge/origin-routes";
 import type { BoardPipeKind } from "../../ipc/board-pipe-channels";
 import { BoardPipeError } from "./board-pipe-service";
@@ -48,7 +48,7 @@ const hostToRoot = new Map<string, string>();
  *  `updateAllBoardThemes` refreshes them on a theme switch. */
 interface BoardDesign {
     theme: BoardThemePalette;
-    tokens: Record<string, string>;
+    tokens: BoardTokenVars;
     i18n: BoardI18nContext;
     hostText: BoardHostText;
     hostOrigin: string;
@@ -90,11 +90,11 @@ const BOARD_CSP = [
  *  metric tokens. Injected into served HTML so the variables are defined at PARSE
  *  time — the first paint is themed and a board's light CSS fallbacks (e.g.
  *  `var(--p-bg, #fff)`) never flash before the shim's JS application runs. */
-function buildThemeStyle(design: BoardDesign | undefined): string {
+function buildThemeStyle(design: BoardDesign | undefined, tokens: Record<string, string>): string {
     if (!design) return "";
     const decls: string[] = [];
     for (const [k, v] of Object.entries(design.theme.vars)) decls.push(`${k}:${v};`);
-    for (const [k, v] of Object.entries(design.tokens)) decls.push(`${k}:${v};`);
+    for (const [k, v] of Object.entries(tokens)) decls.push(`${k}:${v};`);
     if (!decls.length) return "";
     return `<style id="persephone-theme-init">:root{${decls.join("")}}</style>`;
 }
@@ -109,10 +109,10 @@ function safeJson(value: unknown): string {
  *  synchronously by the shim before the first author script (replaces the old
  *  `getContext` IPC). Provides the initial theme and tokens and the host renderer
  *  origin for the handshake check. */
-function buildBootScript(design: BoardDesign | undefined): string {
+function buildBootScript(design: BoardDesign | undefined, tokens: Record<string, string>): string {
     const boot = {
         theme: design?.theme ?? { id: "", isDark: true, vars: {} },
-        tokens: design?.tokens ?? {},
+        tokens,
         i18n: design?.i18n ?? { locale: { code: "en" }, tables: [{}, {}, {}] },
         hostText: design?.hostText ?? {},
         hostOrigin: design?.hostOrigin ?? "",
@@ -282,7 +282,7 @@ async function serveBoardDialog(request: Request, host: string): Promise<Respons
 }
 
 async function serveBoardFile(request: Request): Promise<Response> {
-    const { host, pathname } = new URL(request.url);
+    const { host, pathname, searchParams } = new URL(request.url);
     const route = parseBoardOriginRoute(pathname);
     if (route?.kind === "invalid") return new Response("Not found", { status: 404 });
     if (route?.kind === "dialog") return serveBoardDialog(request, host);
@@ -342,7 +342,10 @@ async function serveBoardFile(request: Request): Promise<Response> {
         //   3. the bridge shim → defines `window.persephone` synchronously.
         const html = await response.text();
         const design = hostToDesign.get(host);
-        const headFragment = buildThemeStyle(design) + buildBootScript(design) + buildShimScript();
+        // All frames of a board share one design, so what only the main view gets is decided for each document.
+        const isMainView = (searchParams.get("view") ?? "main") === "main";
+        const tokens = { ...design?.tokens.all, ...(isMainView ? design?.tokens.mainView : {}) };
+        const headFragment = buildThemeStyle(design, tokens) + buildBootScript(design, tokens) + buildShimScript();
         return new Response(injectHead(html, headFragment), {
             status: response.status,
             statusText: response.statusText,
@@ -373,7 +376,7 @@ export function initBoardProtocol(partition: string): void {
 export function registerBoard(
     boardRoot: string,
     theme: BoardThemePalette,
-    tokens: Record<string, string>,
+    tokens: BoardTokenVars,
     i18n: BoardI18nContext,
     hostText: BoardHostText,
     hostOrigin: string,

@@ -148,7 +148,7 @@ For what it doesn't have, such as charts and diagrams, and for older boards, Per
 | Component | Use | Skin type |
 |-----------|-----|-----------|
 | [av-grid](https://github.com/andriy-viyatyk/av-grid) | Data grid of older boards; the kit has its successor | none needed |
-| [Tabulator](https://tabulator.info/) | Data grid — fallback, for grouping, tree data, pagination, export, variable row heights, … | CSS |
+| [Tabulator](https://tabulator.info/) | Data grid — fallback, for grouping, pagination, export, variable row heights, … | CSS |
 | [Chart.js](https://www.chartjs.org/) | Line, bar, pie, radar, scatter charts | JS adapter |
 | [Flatpickr](https://flatpickr.js.org/) | Date / time / range picker; in the kit | CSS |
 | [Tom Select](https://tom-select.js.org/) | Rich select, tags, autocomplete; in the kit | CSS |
@@ -163,7 +163,7 @@ For what it doesn't have, such as charts and diagrams, and for older boards, Per
 
 The `boards-assets/manifest.json` file has machine-readable details — vendor URLs, tested versions, and skin type notes — that an AI agent can use to automate the setup.
 
-**For tabular data, take the grid of the kit,** the same one that shows JSON and CSV files in Persephone. Tabulator remains in the catalog for features that it does not have: variable row heights, row grouping, tree data, nested column headers, pagination, footer calculations, built-in export, remote data loading, row drag-reorder, undo/redo, and its library of ready-made cell formatters.
+**For tabular data, take the grid of the kit,** the same one that shows JSON and CSV files in Persephone. Tabulator remains in the catalog for what it lacks: variable row heights, row grouping with totals, three or more levels of column headers, pagination, export to XLSX and PDF, row drag-reorder, undo/redo, and ready-made cell formatters.
 
 > **Skins are not guaranteed.** Each skin is stamped with the component version it was tuned for (e.g. `tabulator-tables@6.5.1`). If you vendor a newer version, test the board and patch your local copy where needed.
 
@@ -177,9 +177,8 @@ Boards are designed to be authored by an AI agent. The key workflow:
    created this way are auto-trusted — no trust prompt blocks the agent.
 2. **Discover the board** through `pages`; boards report `editor: "board-view"`, a
    `selectedBoard`, and (for standalone boards) a `boardRoot`.
-3. **Read `CLAUDE.md`** inside the board folder — it documents the bridge API, theme contract,
-   recommended-components catalog, and authoring conventions. The
-   `persephone://guides/boards` resource contains the board authoring reference.
+3. **Read the guides:** `persephone://guides/board-design` for how to design the view, and
+   `persephone://guides/boards`, the authoring reference. A new board has its main page in `CLAUDE.md`.
 4. **Edit files** and call `pages[pageId].editor.reload()` to pick up changes. Boards do not reload
    automatically; after reloading, call `pages[pageId].editor.snapshot()` to inspect the result.
 5. **Test the board** using `pages[pageId].editor`:
@@ -202,8 +201,10 @@ side without modifying source files.
 
 | Call path | Parameters | Description |
 |-----------|------------|-------------|
-| `boards.createBoard` | `name`, `dir`, `demo?` | Create a board in `<dir>/<name>`; returns `boardRoot` and auto-trusts the result. |
-| `boards.openBoard` | `path` | Open an existing board and return its page id and title. |
+| `boards.createBoard` | `name`, `dir` | Create and trust a board in `<dir>/<name>`; returns its root path. |
+| `boards.copyUiKit` | `boardRoot`, `{ packages?, update? }` | Add packages of persephone-ui-kit, or update the board's copy. |
+| `boards.getUiKit` | `boardRoot?` | The kit's packages, and the copy that the board has. |
+| `boards.openBoard` | `boardRoot` | Open an existing board; then read `pages.activePage.id`. |
 | `pages[pageId].editor.reload` | none | Reload a board after editing its files; returns the refreshed frame state. |
 | `persephone://guides/boards` | — | Board authoring and review reference. |
 

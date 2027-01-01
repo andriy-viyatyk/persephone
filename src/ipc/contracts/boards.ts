@@ -6,7 +6,7 @@ import type {
     PublishedBoardsResult,
     PublishedBoardVersions,
 } from "../api-param-types";
-import type { BoardHostText, BoardI18nContext, BoardThemePalette } from "../board-bridge/boot";
+import type { BoardHostText, BoardI18nContext, BoardThemePalette, BoardTokenVars } from "../board-bridge/boot";
 import type { BoardNotifyMsg } from "../board-bridge/port-protocol";
 import type { NormalizedBoardPermissions } from "../../shared/board/board-permissions";
 import type { EventObject } from "./event-object";
@@ -28,7 +28,7 @@ export interface BoardsApi {
     registerBoard: (
         boardRoot: string,
         theme: BoardThemePalette,
-        tokens: Record<string, string>,
+        tokens: BoardTokenVars,
         i18n: BoardI18nContext,
         hostText: BoardHostText,
     ) => Promise<string>;

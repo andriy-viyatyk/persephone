@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import { test } from "../../../lib/context.mjs";
 import path from "node:path";
 import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard, waitForBoardDialog } from "../../helpers/boards.mjs";
@@ -119,6 +120,17 @@ export default [
             ctx.expect(added.stylesheets.map((line) => /ui-kit\/([\w-]+)\.css/.exec(line)[1])).toEqual(["core", "dates", "advanced", "av-grid"]);
             for (const name of ["dates.js", "advanced.css", "av-grid.js"]) ctx.expect(await ctx.app.fs.exists(file(name))).toBe(true);
             await ctx.expect.rejects(() => ctx.app.boards.copyUiKit(root, { packages: ["table"] }), { message: /No such package.*table/i });
+
+            // A copy that broke off has no VERSION.txt: the same call goes on, but never over a file that differs.
+            for (const name of ["VERSION.txt", "advanced.js"]) await rm(file(name));
+            const repaired = await ctx.app.boards.copyUiKit(root);
+            ctx.expect([...repaired.written].sort()).toEqual(["VERSION.txt", "advanced.js"]);
+            const wholeCore = await read("core.js");
+            await rm(file("VERSION.txt"));
+            await resetBoardFile(ctx, root, "lib/ui-kit/core.js", wholeCore.slice(0, 1000));
+            await ctx.expect.rejects(() => ctx.app.boards.copyUiKit(root), { message: /no VERSION\.txt.*core\.js/i });
+            await ctx.app.boards.copyUiKit(root, { update: true });
+            ctx.expect(await read("core.js")).toBe(wholeCore);
 
             // A copy of another version, with a file of the board beside it.
             const version = await read("VERSION.txt");

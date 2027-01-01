@@ -18,6 +18,7 @@ MCP resources are read-only documents that AI clients can discover and read to g
 | **Scripting Guide** | `persephone://guides/scripting` | Full scripting API — `app` object, editor facades, TypeScript, Node.js access. Read when using `script.execute`. |
 | **Links Guide** | `persephone://guides/links` | Links editor JSON format — LinkItem structure, categories, tags. Read before creating or editing links pages. |
 | **Boards Guide** | `persephone://guides/boards` | Board authoring/automation reference — bridge API, theme contract, local vendoring, `pages[pageId].editor` testing. Read before building or opening a board. |
+| **Board Design Guide** | `persephone://guides/board-design` | How to design and build a board — purpose, layout, persephone-ui-kit, and how to check the finished view. Read before building one. |
 | **Tools Guide** | `persephone://guides/tools` | Agent Tools registry — `tools.search`/`tools.execute`, the stdin-JSON + result-marker contract, `.env` secrets. Read before using them. |
 | **Browser Guide** | `persephone://guides/browser` | Browser automation in depth — `call` paths, snapshot format, ref lifecycle, waiting strategies, errors, and older-tool equivalents. |
 | **UI Guide** | `persephone://guides/ui` | Persephone screen catalogue and layout entry point — application chrome, stable selector guidance, where Settings lives, and how to highlight an element on screen. Read when helping the user with the app itself. |

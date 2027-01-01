@@ -102,6 +102,7 @@ My Board/                  ← board root folder (display name = folder name)
   index.html               ← entry point (required at the board root)
   app.js                   ← your frontend JS
   style.css                ← your styles
+  lang/en.json             ← the texts of the board
   lib/ui-kit/              ← this board's own copy of persephone-ui-kit
   scripts/
     hello.mjs              ← a backend script

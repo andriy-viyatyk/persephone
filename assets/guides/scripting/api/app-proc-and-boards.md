@@ -83,8 +83,10 @@ await app.boards.openBoard("C:/work/boards/Existing Board");
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `createBoard(name, dir)` | `Promise<string>` | Create a blank board named `name` inside container folder `dir` (created if needed). Returns the new board's absolute root path. Throws if a board named `name` already exists in `dir`. |
+| `createBoard(name, dir)` | `Promise<string>` | Create a blank board named `name` inside container folder `dir` (created if needed), with persephone-ui-kit in `lib/ui-kit/`. Returns the new board's absolute root path. Throws if a board named `name` already exists in `dir`. |
 | `createDemoBoard(name, dir)` | `Promise<string>` | Same as `createBoard`, but scaffolds from the bundled Demo board template — a full working example of the bridge API, theme contract, and multi-tab layout. Returns the board root. |
+| `getUiKit(boardRoot?)` | `Promise<BoardUiKitInfo>` | The version of persephone-ui-kit that Persephone has for boards, and its packages. With a board also what that board has (`board.isSame`, `packages`, `missingFiles`, `changedFiles`), or `"no copy"`. Read-only. |
+| `copyUiKit(boardRoot, options?)` | `Promise<BoardUiKitCopyResult>` | Copy persephone-ui-kit into the board's `lib/ui-kit/`, or add `packages` (`"dates"`, `"advanced"`, `"av-grid"`, `"markdown-viewer"`) to the copy that is there. `stylesheets` of the result are the `<link>` lines for `index.html`. Throws when the copy is of another version, unless `update: true` replaces all its files. |
 | `openBoard(boardRoot)` | `Promise<void>` | Open an existing board by its absolute root folder path (the folder containing `board-manifest.json`). Opens a new tab or reuses an existing one. Boards created by Persephone open immediately; foreign boards prompt for trust. Throws if `boardRoot` is missing or has no `board-manifest.json`. |
 | `list()` | `Promise<BoardListing[]>` | List local trusted, installed, and open boards. Read-only and does not contact the remote catalog. |
 | `requestService(boardRoot, message)` | `Promise<unknown>` | Send an opaque structured-clone message to the board's declared service, starting it lazily when needed. Rejects with a readable lifecycle reason such as `untrusted`, `service-not-declared`, `service-busy`, `service-timeout`, `service-exited`, or `service-failed`. |

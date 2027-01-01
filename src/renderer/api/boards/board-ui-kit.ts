@@ -60,19 +60,21 @@ async function readBoardKit(boardRoot: string, kit: KitPackages): Promise<BoardU
     if (packages.length === 0) return undefined;
 
     const source = await kitDir();
-    const versionText = entries.includes(VERSION_FILE) ? await readText(fpJoin(folder, VERSION_FILE)) : "";
-    const isSame = versionText === await readText(fpJoin(source, VERSION_FILE));
+    const hasVersion = entries.includes(VERSION_FILE);
+    const versionText = hasVersion ? await readText(fpJoin(folder, VERSION_FILE)) : "";
     const known = [...kit.packages.flatMap(({ files }) => files), ...kit.always];
     const expected = [...packages.flatMap(({ files }) => files), ...kit.always];
     const changedFiles: string[] = [];
-    if (isSame) {
+    // Without VERSION.txt the copy broke off: it is of this version when none of its files differs.
+    const mayBeSame = !hasVersion || versionText === await readText(fpJoin(source, VERSION_FILE));
+    if (mayBeSame) {
         for (const file of expected.filter((name) => entries.includes(name))) {
             if (await readText(fpJoin(folder, file)) !== await readText(fpJoin(source, file))) changedFiles.push(file);
         }
     }
     return {
         ...parseVersion(versionText),
-        isSame,
+        isSame: mayBeSame && (hasVersion || changedFiles.length === 0),
         packages: packages.map(({ name }) => name),
         missingFiles: expected.filter((file) => !entries.includes(file)),
         changedFiles,
@@ -121,9 +123,13 @@ export async function copyUiKitInto(root: string, options: BoardUiKitCopyOptions
     const kit = await readKit();
     const before = await readBoardKit(root, kit);
     if (before && !before.isSame && options.update !== true) {
+        const replaceAll = "call copyUiKit with { update: true } to replace all its files.";
+        if (before.missingFiles.includes(VERSION_FILE)) {
+            throw new Error(`The board's copy of the UI kit has no ${VERSION_FILE} and other files than Persephone's: ${before.changedFiles.join(", ")}. When they may go, ${replaceAll}`);
+        }
         throw new Error(
             `The board has another version of the UI kit: ${before.version} of ${before.date}, commit ${before.commit}; Persephone has ${kit.version} of ${kit.date}, commit ${kit.commit}. `
-            + `Versions can't be mixed. Read what has changed, ${kit.repository}/blob/main/CHANGELOG.md, then call copyUiKit with { update: true } to replace all its files.`,
+            + `Versions can't be mixed. Read what has changed, ${kit.repository}/blob/main/CHANGELOG.md, then ${replaceAll}`,
         );
     }
 
@@ -131,7 +137,7 @@ export async function copyUiKitInto(root: string, options: BoardUiKitCopyOptions
     const folder = fpJoin(root, BOARD_KIT_DIR);
     const packages = withNeeds(kit, [...(before?.packages ?? []), ...(options.packages ?? [])]);
     const written: string[] = [];
-    // VERSION.txt last: a copy that broke off still has the old version or none, and the same call repairs it.
+    // VERSION.txt last: after a copy that broke off it still says the old version or is missing, so the next call goes on.
     const files = [...packages.flatMap((item) => item.files), ...kit.always.filter((file) => file !== VERSION_FILE), VERSION_FILE];
     for (const file of files) {
         const target = fpJoin(folder, file);
