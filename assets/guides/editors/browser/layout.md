@@ -66,8 +66,8 @@ other than 80 or 443 needs a trailing `/`.
 
 ### Browser tabs
 
-Close a tab with its **×** or the middle mouse button, and drag it to move it. In a narrow tab panel only the
-icons show, and a tab opens out while the mouse is on it. With the focus in the tabs, the arrow keys switch,
+Close a tab with its **×** or the middle mouse button, and drag it to move it. The active tab has a
+border in the accent color. In a narrow tab panel only the icons show, and a tab opens out while the mouse is on it. With the focus in the tabs, the arrow keys switch,
 `Delete` closes, and `Ctrl+Up` / `Ctrl+Down` move the tab. A line joins the tabs that belong together.
 
 ### When URL suggestions are open

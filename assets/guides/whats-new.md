@@ -22,6 +22,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Pictures, SVG and Mermaid have zoom buttons.** A double-click changes between all of it and the actual size. A small SVG is enlarged, and the zoom stays while you edit the text of an SVG or a diagram.
 - **Explorer search starts with the first letter and finds folders too.** The arrow keys go through the results while you type, and `Enter` opens one. A double-click or `Enter` also opens and closes a folder.
 - **More works with the keyboard.** Arrow keys move in link lists and folder pages, and `Shift` with them selects in a folder page. A splitter moves with the arrow keys, and a double-click gives it its first size again.
+- **The active browser tab has a border in the accent color,** so you find it in a narrow tab panel too, when all tabs have the same icon.
 - **Browser tabs: the middle mouse button closes a tab,** and with the focus in the tabs so does `Delete`; `Ctrl+Up` and `Ctrl+Down` move it.
 - **Small helps in fields and lists.** A field with text shows an **×** to empty it while the mouse is on it, a long drop-down list can be made larger at its corner, and a path without enough room puts its first parts into a menu.
 - **Terminal and REST Client have the new look too.** The tabs of the Terminal look and work like those of the browser, and **Find** marks every place and counts them. REST Client has more room for the body and the response, a search for requests, find and replace with `Ctrl+F`, and remembers the sizes of its panels and the closed collections.

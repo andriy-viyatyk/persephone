@@ -15,7 +15,6 @@ Overview of all active and planned epics and tasks.
 - *(no epic)*
   - [ ] [US-2269: Promotion follow-ups (tracking)](tasks/US-2269-promotion-follow-ups/README.md) — what US-2265 left open: 3 maintainer waits + Glama rating, Glama Auto-Release and ai-vision npm keywords (user), optional articles/pitches
   - [ ] [US-2139: Board hotkeys](tasks/US-2139-board-hotkeys/README.md) — recorded idea, not investigated: a board declares an action with a default hotkey, the user can rebind it, and it works with no board page open
-  - [ ] [US-2719: A clear mark on the active tab of a browser page](tasks/US-2719-browser-active-tab-mark/README.md) — recorded idea, not investigated: in the narrow tab list the active tab is hard to find when several tabs have the same icon; decided: a border in the accent color around it
   - [ ] [US-2720: A new browser profile named like a deleted one, except for case, does not load pages](tasks/US-2720-profile-names-differ-in-case/README.md) — recorded bug, not investigated: after `Work` is deleted, pages of a new profile `work` do not load
 
 ## Scheduled
