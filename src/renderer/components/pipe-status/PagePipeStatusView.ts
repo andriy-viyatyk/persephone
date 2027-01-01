@@ -25,6 +25,7 @@ export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
         super(props, document.createElement("div"));
         this.root.dataset.type = "page-pipe-status";
         this.root.dataset.name = "page-pipe-status-root";
+        this.root.hidden = true;
         this.trigger.type = "button";
         this.trigger.dataset.type = "page-pipe-status-trigger";
         this.trigger.dataset.name = "page-pipe-status";
@@ -83,7 +84,10 @@ export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
 
     private readonly renderState = (state: PagePipeStatusState): void => {
         if (this.isDisposed) return;
-        this.root.hidden = !state.visible;
+        if (this.root.hidden === state.visible) {
+            this.root.hidden = !state.visible;
+            this.props.onVisibleChange?.(state.visible);
+        }
         this.root.dataset.status = state.summary?.state ?? "idle";
         this.root.dataset.state = this.popover.isOpen ? "open" : "closed";
         this.label.textContent = state.label;

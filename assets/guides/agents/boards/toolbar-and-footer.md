@@ -131,6 +131,10 @@ permission or trust surface.
 
 ## Host-rendered footer status bar
 
+A content-host board always has the footer. Any other board gets it with its first status item (also a
+hidden one) or status text, and keeps it until it is reloaded; without them it has the full height of the page. With
+[`ownPanels`](theme-and-assets.md#a-board-with-panels-of-its-own) the footer is a panel, shown only while an item or text is visible.
+
 Boards with a footer can declare up to eight transient text items and buttons with
 `persephone.statusBar.set(items)`. A later `set()` replaces the complete ordered catalog;
 `update(id, patch)` changes one existing item and ignores unknown ids with a warning. Both types

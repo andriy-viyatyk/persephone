@@ -84,6 +84,8 @@ export interface IBoardManifest {
     readonly standalone?: boolean;
     readonly singleInstance?: boolean;
     readonly singleInstanceMasks?: readonly string[];
+    /** The board draws its own panels, and Persephone no frame around its page. */
+    readonly ownPanels?: boolean;
     readonly minAppVersion?: string;
     readonly permissions?: import("../../../shared/board/board-permissions").NormalizedBoardPermissions;
     readonly minBridgeVersion?: string;

@@ -60,3 +60,6 @@ export const BOARD_TOKEN_VARS: Record<string, string> = {
     ...mapScale("--p-size", height),
     ...mapScale("--p-font", fontSize),
 };
+
+/** For a board with `ownPanels`: the page already leaves the room around the panels. */
+export const BOARD_OWN_PANELS_VARS: Record<string, string> = { "--p-page-padding": "0px" };

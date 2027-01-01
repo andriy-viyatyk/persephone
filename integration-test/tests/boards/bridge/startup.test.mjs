@@ -6,6 +6,8 @@ import { bestEffort } from "../../helpers/cleanup.mjs";
 
 const BOARD = "startup/startup-board";
 const BAD_BOARD = "startup/bad-values-board";
+const PLAIN_BOARD = "automation/input-board";
+const OWN_PANELS_BOARD = "startup/own-panels-board";
 const DIALOG = { dialog: true };
 
 async function withBoard(ctx, board, run) {
@@ -69,6 +71,45 @@ export default [
             await waitForBarrier(ctx, editor);
             await expectChrome(ctx, id);
         })),
+
+    test("startup: a board without a status has no footer until it sets one", (ctx) =>
+        withBoard(ctx, PLAIN_BOARD, async ({ id, editor }) => {
+            const footerHeight = () => ctx.app.window.screen.evaluate(`() => document
+                .querySelector('[data-page-id=${JSON.stringify(id)}] [data-name="board-status-bar"]').offsetHeight`);
+            ctx.expect(await footerHeight()).toBe(0);
+            await editor.evaluate("() => window.persephone.setStatusText('ready')");
+            await ctx.waitFor(footerHeight, (height) => height > 0);
+            await editor.evaluate("() => window.persephone.setStatusText('')");
+            await ctx.waitFor(() => ctx.app.window.screen.evaluate(`() => !document
+                .querySelector('[data-page-id=${JSON.stringify(id)}] [data-name="board-status-bar"]').textContent.includes("ready")`), Boolean);
+            ctx.expect(await footerHeight()).toBeGreaterThan(0);
+        })),
+
+    test("startup: a board with panels of its own has no frame around its page", async (ctx) => {
+        const pageEdge = (id) => ctx.app.window.screen.evaluate(`() => parseFloat(getComputedStyle(document
+            .querySelector('[data-page-id=${JSON.stringify(id)}] .ornament-page-area')).borderTopWidth)`);
+        const toolbarEdge = (id) => ctx.app.window.screen.evaluate(`() => parseFloat(getComputedStyle(document
+            .querySelector('[data-page-id=${JSON.stringify(id)}] [data-name="board-toolbar"]')).borderTopWidth)`);
+        const padding = (editor) => editor.evaluate(
+            "() => getComputedStyle(document.documentElement).getPropertyValue('--p-page-padding').trim()");
+        await withBoard(ctx, OWN_PANELS_BOARD, async ({ id, editor }) => {
+            ctx.expect(await padding(editor)).toBe("0px");
+            ctx.expect(await pageEdge(id)).toBe(0);
+            ctx.expect(await toolbarEdge(id)).toBeGreaterThan(0);
+
+            const footerHeight = () => ctx.app.window.screen.evaluate(`() => document
+                .querySelector('[data-page-id=${JSON.stringify(id)}] [data-name="board-status-bar"]').offsetHeight`);
+            await editor.evaluate("() => window.persephone.setStatusText('ready')");
+            await ctx.waitFor(footerHeight, (height) => height > 0);
+            await editor.evaluate("() => window.persephone.setStatusText('')");
+            await ctx.waitFor(footerHeight, (height) => height === 0);
+        });
+        await withBoard(ctx, PLAIN_BOARD, async ({ id, editor }) => {
+            ctx.expect(await padding(editor)).toBe("");
+            ctx.expect(await pageEdge(id)).toBeGreaterThan(0);
+            ctx.expect(await toolbarEdge(id)).toBe(0);
+        });
+    }),
 
     test("startup: the Save handler declared while loading works", (ctx) =>
         withBoard(ctx, BOARD, async ({ id, editor }) => {

@@ -1,4 +1,18 @@
 @layer editor {
+    /* Around a board with panels of its own, Persephone's bars and the script panel are panels beside them. */
+    [data-name="board-host"][data-page-ground] > .editor-toolbar,
+    [data-name="board-host"][data-page-ground] > [data-name="script-panel-host"] > [data-name="script-panel"] {
+        flex-shrink: 0;
+        box-sizing: border-box;
+        border: 1px solid var(--pk-border);
+        border-radius: var(--pk-radius-panel);
+        background: var(--pk-surface);
+    }
+
+    [data-name="board-host"][data-page-ground] [data-name="board-webview-wrap"] > * {
+        background: none;
+    }
+
     [data-name="board-toolbar-breadcrumbs"] {
         flex: 1 1 0;
         min-width: 160px; /* with less room for the path, the board's controls go to a second row */

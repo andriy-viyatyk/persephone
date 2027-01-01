@@ -87,6 +87,13 @@ class BoardPlaceholderView extends VanillaView<{ model: BoardEditorModel }> {
 interface BoardHostViewProps {
     model: BoardEditorModel;
     boardRoot: string;
+    onOwnPanels: (ownPanels: boolean) => void;
+}
+
+/** A board's panels lie on the ground of the page, so what Persephone adds around them are panels too. */
+function setBoardGround(element: HTMLElement, ownPanels: boolean): void {
+    if (ownPanels) element.dataset.pageGround = "board";
+    else delete element.dataset.pageGround;
 }
 
 class BoardHostView extends VanillaView<BoardHostViewProps> {
@@ -99,6 +106,9 @@ class BoardHostView extends VanillaView<BoardHostViewProps> {
     private scriptPanel: ScriptPanelView | undefined;
     private footer: EditorStatusBarView | undefined;
     private statusElement: HTMLSpanElement | undefined;
+    /** Stays true in the frame of a page: a board that empties its status for a moment must not change its height.
+     *  As a panel of its own the footer is there only while it says something. */
+    private usesFooter = false;
 
     public constructor(props: BoardHostViewProps) {
         super(props, createPanelElement({
@@ -120,6 +130,10 @@ class BoardHostView extends VanillaView<BoardHostViewProps> {
         this.webview = new BoardWebview({
             model: props.model,
             boardRoot: props.boardRoot,
+            onOwnPanels: (ownPanels) => {
+                setBoardGround(this.root, ownPanels);
+                this.props.onOwnPanels(ownPanels);
+            },
         });
         this.toolbar = new BoardToolbarView({
             model: props.model,
@@ -179,7 +193,11 @@ class BoardHostView extends VanillaView<BoardHostViewProps> {
     };
 
     private footerProps(contributions: HTMLElement | null) {
+        const hasVisibleStatus = contributions !== null || this.statusItems.hasStartItems || this.statusItems.hasEndItems;
+        this.usesFooter = hasVisibleStatus || (this.root.dataset.pageGround === undefined
+            && (this.usesFooter || Boolean(this.model.chrome.state.get().status?.items.length)));
         return {
+            hideWhenEmpty: !this.host && !this.usesFooter,
             name: this.host ? "text-chrome-footer" : "board-status-bar",
             model: this.model,
             host: this.host,
@@ -300,10 +318,16 @@ export class BoardEditorView extends VanillaView<BoardEditorViewProps> {
             return this.placeholder(new ContentErrorView({ message: contentHostError }));
         }
         if (!selectedRoot) throw new Error("A board host branch requires a board root.");
-        return new BoardHostView({ model: this.model, boardRoot: selectedRoot });
+        const host = new BoardHostView({ model: this.model, boardRoot: selectedRoot, onOwnPanels: this.syncOwnPanels });
+        // A reloaded board keeps its look until its manifest is read again.
+        setBoardGround(host.root, this.root.dataset.pageGround !== undefined);
+        return host;
     }
 
+    private readonly syncOwnPanels = (ownPanels: boolean): void => setBoardGround(this.root, ownPanels);
+
     private placeholder(body: PlaceholderBody): BoardPlaceholderView {
+        this.syncOwnPanels(false);
         return new BoardPlaceholderView(this.model, body);
     }
 
@@ -344,7 +368,7 @@ export class BoardEditorView extends VanillaView<BoardEditorViewProps> {
             return;
         }
         if (branch instanceof BoardHostView && selectedRoot) {
-            branch.update({ model: this.model, boardRoot: selectedRoot });
+            branch.update({ model: this.model, boardRoot: selectedRoot, onOwnPanels: this.syncOwnPanels });
         }
     }
 

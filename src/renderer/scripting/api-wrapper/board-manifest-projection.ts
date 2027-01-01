@@ -23,6 +23,7 @@ type BoardManifestFieldsSource = Partial<Pick<NormalizedBoardManifest,
     | "service"
     | "singleInstance"
     | "singleInstanceMasks"
+    | "ownPanels"
     | "contentProviders"
     | "capabilities"
     | "linkHandlers"
@@ -88,6 +89,7 @@ const BOARD_MANIFEST_SCRIPT_FIELDS: readonly IBoardManifestScriptField[] = [
     stringField("service", limits(10)),
     { key: "singleInstance", info: limits(6), project: (source) => source.singleInstance },
     listField("singleInstanceMasks", limits(7)),
+    booleanField("ownPanels", null),
     {
         key: "contentProviders",
         info: claims(21),

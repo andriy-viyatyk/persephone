@@ -8,7 +8,9 @@ Overview of all active and planned epics and tasks.
 
 ## Active
 
-*(nothing active)*
+- *(no epic)*
+  - [ ] US-2703: No empty footer below a board that has no status bar (`EditorStatusBarView.hideWhenEmpty`); implemented, seen by the user, not reviewed yet
+  - [ ] US-2704: No frame around a board that has panels of its own (manifest `ownPanels`, bridge 1.93.0); implemented, seen by the user, not reviewed yet
 
 ## Planned
 

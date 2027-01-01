@@ -6,6 +6,8 @@ summary: "Which bridge version added each persephone.* member and manifest field
 
 # Boards — bridge version history and compatibility
 
+Bridge `1.93.0` adds the manifest field [`ownPanels`](theme-and-assets.md#a-board-with-panels-of-its-own) and the variable `--p-page-padding`. An older host ignores both and keeps its frame around the board. No `minBridgeVersion` is needed.
+
 Bridge `1.92.0` keeps the messages of a service or capability channel that the other side closed before your first `onMessage()`; an older host drops them, so there subscribe in the same turn in which the channel arrives. Only a board that relies on it declares `minBridgeVersion: "1.92.0"` and `minAppVersion: "5.0.28"`.
 
 Bridge `1.91.0` accepts `disabled` on a `persephone.toolbar` select option (shown, not choosable; an older host shows it enabled). Only a board that relies on it declares `minBridgeVersion: "1.91.0"` and `minAppVersion: "5.0.26"`.

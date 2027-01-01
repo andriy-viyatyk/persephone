@@ -21,7 +21,7 @@ import { CapabilityError } from "../../../api/capability-error";
 import { settings } from "../../../api/settings/settings";
 import { ListenerList } from "../../../core/state/listener-list";
 import { isPlainLocalPath } from "../../../core/utils/file-path";
-import { computeBoardThemePalette, BOARD_TOKEN_VARS } from "../board-theme";
+import { computeBoardThemePalette, BOARD_OWN_PANELS_VARS, BOARD_TOKEN_VARS } from "../board-theme";
 import { boardSecondaryPanelId, type BoardFrameSessionId } from "../../../../shared/board/board-ids";
 import type { BoardEditorModel } from "../BoardEditorModel";
 import { grantBoardSourceReads } from "../model/BoardSourceInbox";
@@ -56,6 +56,7 @@ export interface BoardFrameSessionOptions {
     readonly isMain: boolean;
     readonly mountFrame: (iframe: HTMLIFrameElement, generation: number) => void;
     readonly pageVisible: () => boolean;
+    readonly onOwnPanels?: (ownPanels: boolean) => void;
 }
 
 const RETIRE_POLICY: Record<BoardFrameRetireReason, { readonly removesFrame: boolean }> = {
@@ -131,6 +132,9 @@ export class BoardFrameSession {
             if (change.keys.includes(BoardRoot.from(this.boardRoot).key)) void this.applyGrant();
         });
         const manifest = await readBoardManifest(this.boardRoot);
+        // A sidebar view lies in the panel of the sidebar, also when the board has panels of its own.
+        const ownPanels = this.isMain && manifest?.ownPanels === true;
+        if (this.alive) this.options.onOwnPanels?.(ownPanels);
         const boardI18n = await loadBoardI18n(this.boardRoot, manifest?.languages);
         if (manifest) refreshBoardDisplayText(this.boardRoot, boardI18n.context);
         const hostText = Object.fromEntries(
@@ -139,7 +143,7 @@ export class BoardFrameSession {
         const host = await api.registerBoard(
             this.boardRoot,
             computeBoardThemePalette(),
-            BOARD_TOKEN_VARS,
+            ownPanels ? { ...BOARD_TOKEN_VARS, ...BOARD_OWN_PANELS_VARS } : BOARD_TOKEN_VARS,
             boardI18n.context,
             hostText,
         );

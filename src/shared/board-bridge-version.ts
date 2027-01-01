@@ -41,4 +41,6 @@
 // 1.91.0 accepts disabled on a window.persephone.toolbar select option: the option is shown and cannot be chosen.
 // 1.92.0 keeps the messages of a service or capability channel that the other side closed before the first onMessage(): that listener
 // gets them (they were dropped); window.persephone is unchanged.
-export const BOARD_BRIDGE_VERSION = "1.92.0";
+// 1.93.0 adds the manifest field ownPanels: a board that draws its own panels gets no frame around its page, and --p-page-padding;
+// window.persephone is unchanged.
+export const BOARD_BRIDGE_VERSION = "1.93.0";

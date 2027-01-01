@@ -65,6 +65,8 @@ export interface RawBoardManifest {
     standalone?: boolean;
     /** Whether claimed sources should converge on one board page per renderer window. */
     singleInstance?: boolean;
+    /** The board's page is a ground with panels of its own, so Persephone draws no panel around it. */
+    ownPanels?: boolean;
     /** File-name masks that route claimed sources to the single-instance board page. */
     singleInstanceMasks?: string[];
     /**
@@ -230,6 +232,7 @@ export interface NormalizedBoardManifest {
     version?: string;
     standalone?: boolean;
     singleInstance?: boolean;
+    ownPanels?: boolean;
     singleInstanceMasks?: string[];
     minAppVersion?: string;
     minBridgeVersion?: string;
@@ -373,6 +376,7 @@ export function parseBoardManifest(raw: unknown): NormalizedBoardManifest | null
     }
     if (typeof source.standalone === "boolean") normalized.standalone = source.standalone;
     if (typeof source.singleInstance === "boolean") normalized.singleInstance = source.singleInstance;
+    if (typeof source.ownPanels === "boolean") normalized.ownPanels = source.ownPanels;
     if (has("singleInstanceMasks") && Array.isArray(source.singleInstanceMasks)) {
         normalized.singleInstanceMasks = normalizeFileMasks(source.singleInstanceMasks);
     }

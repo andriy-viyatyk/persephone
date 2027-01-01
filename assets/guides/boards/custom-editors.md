@@ -40,7 +40,7 @@ Scripts running on an open board can call `page.editor.getManifest()` after narr
 to `board-view` or `board-editor:<id>`. It returns a copied snapshot of the normalized manifest
 values Persephone applies; it returns `undefined` if the manifest is missing or malformed. The
 snapshot includes the supported manifest fields, including `browserUrlMasks`, `contentMasks`,
-`singleInstance`, `singleInstanceMasks`, `settings`, `guides`, and capability `alwaysOpensNewPage`.
+`singleInstance`, `singleInstanceMasks`, `ownPanels`, `settings`, `guides`, and capability `alwaysOpensNewPage`.
 
 Normalization is visible in the returned values. `permissions` are trimmed and deduplicated while
 preserving case; browser URL masks are lowercased, deduplicated, filtered, and capped at 64; file

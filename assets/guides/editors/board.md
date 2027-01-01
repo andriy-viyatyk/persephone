@@ -27,7 +27,7 @@ the file and folder association details.
 +---------------------------------------------------------------------+
 | [Board]                                  [Script panel]             |  board content and optional script panel
 +---------------------------------------------------------------------+
-| [script] [board start items] [spacer] [legacy text] [board end items] [pipe] [source badge?] [encoding] | Board footer status bar; the badge appears only when the page has a real content source
+| [script] [board start items] [spacer] [legacy text] [board end items] [pipe] [source badge?] [encoding] | Board footer status bar; the badge appears only when the page has a real content source. A board that edits no text has the bar only when the board or the source has something to show there
 +---------------------------------------------------------------------+
 ```
 

@@ -20,6 +20,8 @@ export interface BoardWebviewProps {
     entry?: string;
     view?: string;
     isMain?: boolean;
+    /** Told before the frame is created whether the board draws its own panels on the ground of the page. */
+    onOwnPanels?: (ownPanels: boolean) => void;
 }
 
 
@@ -27,6 +29,7 @@ export interface BoardWebviewProps {
 export class BoardWebview extends VanillaView<BoardWebviewProps> {
     private session: BoardFrameSession | undefined;
     private composition: BoardFrameComposition | undefined;
+    private ownPanels = false;
 
     constructor(props: BoardWebviewProps) {
         super(props, createPanelElement({
@@ -48,6 +51,10 @@ export class BoardWebview extends VanillaView<BoardWebviewProps> {
             isMain,
             pageVisible: () => this.getPageVisibility(),
             mountFrame: (frame, generation) => this.mountFrame(frame, generation),
+            onOwnPanels: (ownPanels) => {
+                this.ownPanels = ownPanels;
+                this.props.onOwnPanels?.(ownPanels);
+            },
         });
         const endpoint = new BoardFrameEndpoint(this.session, {
             retireError: (method, reason) => {
@@ -76,7 +83,7 @@ export class BoardWebview extends VanillaView<BoardWebviewProps> {
         frame.style.flex = "1";
         frame.style.width = "100%";
         frame.style.border = "none";
-        frame.style.backgroundColor = color.background.default;
+        frame.style.backgroundColor = this.ownPanels ? color.background.dark : color.background.default;
         this.composition?.mountFrame(frame, generation);
         this.root.append(frame);
     }

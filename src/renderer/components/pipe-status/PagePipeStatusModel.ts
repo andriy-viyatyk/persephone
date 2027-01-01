@@ -9,6 +9,8 @@ import { httpStatusDisplayText } from "./http-status-text";
 
 export interface PagePipeStatusProps {
     page: PageModel;
+    /** Called when the status appears or goes. */
+    onVisibleChange?: (visible: boolean) => void;
 }
 
 export interface PagePipeStatusState {

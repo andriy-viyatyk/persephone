@@ -25,6 +25,8 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Browser tabs: the middle mouse button closes a tab,** and with the focus in the tabs so does `Delete`; `Ctrl+Up` and `Ctrl+Down` move it.
 - **Small helps in fields and lists.** A field with text shows an **×** to empty it while the mouse is on it, a long drop-down list can be made larger at its corner, and a path without enough room puts its first parts into a menu.
 - **Close several terminals at once.** Right-click a tab of the Terminal board for **Close**, **Close Other Tabs** and **Close Tabs Below**.
+- **Boards without a status bar have no empty footer** below them any more, for example the Excel Viewer.
+- **Boards can lie on the page with panels of their own,** like Settings or the browser, without a frame around all of them (`ownPanels` in the manifest). The new Agent Chat and Excel Viewer do.
 - **Explorer tooltips show file details.** Point at a file in the Explorer to see its size and modified time under its path.
 
 ### Bug Fixes

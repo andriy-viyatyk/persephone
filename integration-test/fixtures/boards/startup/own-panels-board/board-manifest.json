@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "name": "Own Panels Fixture",
+  "author": "Fixture Author",
+  "minBridgeVersion": "1.58.0",
+  "permissions": {},
+  "ownPanels": true
+}

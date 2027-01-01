@@ -28,6 +28,8 @@ export interface EditorStatusBarViewProps {
     contributions?: SlotContent;
     startContributions?: SlotContent;
     endContributions?: SlotContent;
+    /** Shown only while it has more to say than that the content is a local file. */
+    hideWhenEmpty?: boolean;
 }
 
 interface ProviderMeta {
@@ -72,6 +74,8 @@ export class EditorStatusBarView extends VanillaView<EditorStatusBarViewProps> {
     private badgeHost: HTMLSpanElement | undefined;
     private contributionCleanup: (() => void) | undefined;
     private currentPipe: IContentPipe | null | undefined;
+    private hasPipeStatus = false;
+    private hasRemoteSource = false;
 
     public constructor(props: EditorStatusBarViewProps) {
         const toolbar = new EditorToolbarView({ name: props.name, borderTop: true });
@@ -120,7 +124,13 @@ export class EditorStatusBarView extends VanillaView<EditorStatusBarViewProps> {
         const pageId = this.props.model.page?.id;
         const page = pageId ? app.pages.query.findPage(pageId) : undefined;
         if (page) {
-            const status = this.child(new PagePipeStatusView({ page }));
+            const status = this.child(new PagePipeStatusView({
+                page,
+                onVisibleChange: (visible) => {
+                    this.hasPipeStatus = visible;
+                    this.syncVisibility();
+                },
+            }));
             content.append(status.root);
             status.mount();
         }
@@ -144,6 +154,7 @@ export class EditorStatusBarView extends VanillaView<EditorStatusBarViewProps> {
 
         this.updateContributions(this.props.contributions);
         this.updateContributionSlots(this.props.startContributions, this.props.endContributions);
+        this.syncVisibility();
         this.own(() => {
             this.contributionCleanup?.();
             this.contributionCleanup = undefined;
@@ -153,6 +164,11 @@ export class EditorStatusBarView extends VanillaView<EditorStatusBarViewProps> {
     protected onUpdate(props: EditorStatusBarViewProps): void {
         this.updateContributions(props.contributions);
         this.updateContributionSlots(props.startContributions, props.endContributions);
+        this.syncVisibility();
+    }
+
+    private syncVisibility(): void {
+        this.root.hidden = Boolean(this.props.hideWhenEmpty) && !this.hasPipeStatus && !this.hasRemoteSource;
     }
 
     protected onDispose(): void {
@@ -208,13 +224,19 @@ export class EditorStatusBarView extends VanillaView<EditorStatusBarViewProps> {
         if (pipe === this.currentPipe || !this.badgeHost) return;
         this.currentPipe = pipe;
         this.badgeHost.replaceChildren();
+        this.hasRemoteSource = this.appendProviderBadge(this.badgeHost, pipe);
+        this.syncVisibility();
+    };
+
+    /** Returns whether the content comes from elsewhere than a local file. */
+    private appendProviderBadge(badgeHost: HTMLElement, pipe: IContentPipe | null): boolean {
         // A placeholder pipe (board, Git Tree, toolset pages) has no content source to badge.
-        if (!pipe || isVirtualSourcePipe(pipe)) return;
+        if (!pipe || isVirtualSourcePipe(pipe)) return false;
 
         const stored = pipe.toDescriptor(); // an archive entry reads as "file" + "archive"
         const meta: BadgeMeta | undefined = PROVIDER_META[stored.provider.type] ?? boardProviderMeta(stored.provider.type);
         const isArchive = stored.transformers.some((transformer) => transformer.type === "archive");
-        if (!meta && !isArchive) return;
+        if (!meta && !isArchive) return false;
 
         const title = [meta?.label, isArchive ? "Archive" : null].filter(Boolean).join(" · ")
             + (pipe.provider.sourceUrl ? ` — ${pipe.provider.sourceUrl}` : "");
@@ -223,8 +245,9 @@ export class EditorStatusBarView extends VanillaView<EditorStatusBarViewProps> {
         badge.title = title;
         if (meta) badge.append(meta.createIcon());
         if (isArchive) badge.append(createIconElement("archive", { width: 16, height: 16 }));
-        this.badgeHost.append(badge);
-    };
+        badgeHost.append(badge);
+        return isArchive || stored.provider.type !== "file";
+    }
 }
 
 /** A provider type a board declared: the board's own icon (or the generic board glyph) and name. */

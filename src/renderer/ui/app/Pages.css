@@ -16,8 +16,13 @@
     }
 
     /* Its panels would hide the ornament. */
-    .ornament-page-area:has(> .page-editor-container > div > div > div > [data-page-ground]) > .ornament-wrapper {
+    .ornament-page-area:has(> .page-editor-container > div > div > div > [data-page-ground=""]) > .ornament-wrapper {
         z-index: 2;
+    }
+
+    /* A board covers the ornament, and it must not show between the panels. */
+    .ornament-page-area:has(> .page-editor-container > div > div > div > [data-page-ground="board"]) > .ornament-wrapper {
+        display: none;
     }
 
     [data-page-ground] {

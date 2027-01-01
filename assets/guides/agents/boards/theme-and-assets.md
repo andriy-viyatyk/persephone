@@ -30,6 +30,20 @@ constants (`persephone.getTokens()`, or `persephone.tokens`, is their map). To m
 with focus inside the board frame — Persephone forwards them out — so a theme pass over a board needs
 no clicking back into the app; a board binding either combo opts out with `preventDefault()`.
 
+### A board with panels of its own
+
+Persephone draws one panel around a board's page. A board that is itself a ground with several rounded
+panels (`.pk-page` and `.pk-panel` of persephone-ui-kit) would be panels inside a panel: declare
+`"ownPanels": true` in the manifest (bridge 1.93.0). Persephone then draws no frame; its toolbar, the
+script panel and the footer become panels beside the board's. The page must
+
+- have `--p-bg-dark` as its ground to the edges, and 6px between its panels;
+- leave no room around the panels, because Persephone leaves it. There `--p-page-padding` is `0px`, and elsewhere
+  (older Persephone, VS Code, sidebar views) it isn't set: `padding: var(--p-page-padding, 6px)`. `.pk-page` does that
+  itself in kit files from 2027-01-01 on.
+
+Don't declare it for a board that fills its page with one surface.
+
 **Graph colors (`--p-graph-*`).** Persephone also publishes its 14 force-graph colors — canvas
 background, node / border / link fills in default, highlight, selected and special variants, the
 label plate and text, and the group outline — as `--p-graph-bg`, `--p-graph-node-default`,
