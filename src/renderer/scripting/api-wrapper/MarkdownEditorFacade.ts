@@ -5,6 +5,8 @@ import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 
 const MARKDOWN_ELEMENTS = [
     { name: "text-compare-left", purpose: "Compare with the left grouped page.", where: "left side of the Markdown text toolbar, when comparison is available" },
+    { name: "markdown-expand-all", purpose: "Open all collapsible sections.", where: "right side of the Markdown toolbar, when the document has collapsible sections" },
+    { name: "markdown-collapse-all", purpose: "Close all collapsible sections.", where: "right side of the Markdown toolbar, after Expand all, when the document has collapsible sections" },
     { name: "markdown-compact-toggle", purpose: "Toggle compact rendering.", where: "right side of the Markdown toolbar, before the editor switch" },
     { name: "find-input", purpose: "Find text.", where: "in the Markdown find bar, left side, when the find bar is open" },
     { name: "find-prev", purpose: "Previous match.", where: "in the Markdown find bar, after the find field, when the find bar is open" },

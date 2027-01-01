@@ -288,7 +288,7 @@ export default [
                     notifications: false, themes: false,
                 },
             });
-            ctx.expect(await ctx.call("dialogs[0].buttons", [], { dialog: true })).toEqual(["Cancel", "Trust Board"]);
+            ctx.expect(await ctx.call("dialogs[0].buttons", [], { dialog: true })).toEqual(["Trust Board", "Cancel"]);
             await ctx.call("dialogs[0].click", ["Trust Board"], { dialog: true });
             await ctx.waitFor(
                 (active) => active.app.boards.list(),

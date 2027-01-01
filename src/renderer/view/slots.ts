@@ -8,41 +8,13 @@ export type IconRef = IconName | Node;
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
-/** Create the visible recovery icon used when external data contains an unknown icon name. */
-export function createIconPlaceholderElement(props?: SvgIconProps): SVGElement {
-    const {
-        viewBox = "0 0 24 24",
-        width = 24,
-        height = 24,
-        className,
-        color,
-        style,
-        ...otherProps
-    } = props ?? {};
+/** The visible cross used when external data contains an unknown icon name. */
+function createIconPlaceholderElement(): SVGElement {
     const element = document.createElementNS(SVG_NAMESPACE, "svg");
-    element.setAttribute("viewBox", viewBox);
-    element.setAttribute("width", String(width));
-    element.setAttribute("height", String(height));
+    element.setAttribute("viewBox", "0 0 24 24");
+    element.setAttribute("width", "24");
+    element.setAttribute("height", "24");
     element.setAttribute("data-icon-placeholder", "true");
-    element.classList.add("icon-placeholder");
-    if (className) element.classList.add(...className.split(/\s+/).filter(Boolean));
-    if (color != null) {
-        element.setAttribute("color", String(color));
-        element.style.color = String(color);
-    }
-    if (typeof style === "string") element.setAttribute("style", style);
-    else if (style) {
-        for (const [name, value] of Object.entries(style)) {
-            if (value != null && typeof value !== "boolean") {
-                element.style.setProperty(name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`), String(value));
-            }
-        }
-    }
-    for (const [name, value] of Object.entries(otherProps)) {
-        if (value == null || name === "children" || name === "ref" || /^on[A-Z]/.test(name)) continue;
-        const attribute = name === "className" ? "class" : name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-        element.setAttribute(attribute, String(value));
-    }
     element.innerHTML = "<path d=\"M6 6L18 18M18 6L6 18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/>";
     return element;
 }

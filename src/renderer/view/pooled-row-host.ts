@@ -71,8 +71,7 @@ interface CellRecord<K extends string, V extends PooledRowView> {
  * it still disposes the view on leave, and the view must not remove its root. No slot cleanup applies.
  *
  * The optional host parent and anchor keep nested grids in a caller-selected location. Leaving both
- * unset preserves the owner-root placement used by ListBox and Tree with no behavioral change from
- * either new host option.
+ * unset places the grid in the owner's root.
  *
  * Retained roots belong to pooled wrappers, not row identities. This host forces
  * `keepCellsAttached: true`, keeps every created view in a Set through the complete real-arm
@@ -84,7 +83,7 @@ interface CellRecord<K extends string, V extends PooledRowView> {
  *
  * #### Native slots inside a virtualized row
  *
- * `ListBox` and `ListItem` use native `SlotContent` values: text, numbers, DOM nodes, or arrays of
+ * A row gets native `SlotContent` values: text, numbers, DOM nodes, or arrays of
  * those values. **`icon` is also native**: a registry name or a DOM node. The
  * `RenderGrid` cell contract is `HTMLElement` and receives only DOM. Four guard rails keep
  * slot ownership safe:
@@ -96,18 +95,18 @@ interface CellRecord<K extends string, V extends PooledRowView> {
  *   `tsc`, lint and the build are all blind to this, and the symptom is an icon disappearing somewhere
  *   other than the code being changed (this has occurred four times, once per caching mechanism).
  *   The fifth was different and is worth naming, because "never cache" alone did not prevent it.
- *   `TreeProviderView.iconCache` legitimately memoises one node per **href**, so no two rows ever
+ *   The tree of a provider legitimately memoises one node per **href**, so no two rows ever
  *   want the same node at the same time — yet pooling still moved it: a cell that takes over a row
  *   steals the node out of the previous cell's host, and if that cell is later re-pointed at the same
  *   row it sees `directIconElement === iconElement` and skips the refill forever. **A cached node is
  *   only safe behind a guard that checks the host, not identity** — `node.parentNode === host` —
- *   because the host is the source of truth and identity is only a hint about it. `TreeItemView.setIcon`
- *   and `setTrailing` both check it.
+ *   because the host is the source of truth and identity is only a hint about it. The lists of persephone-ui-kit
+ *   check it for icons and for what stands at the end of a row.
  * - Roots are retained **per pooled element**, never per row. Pass `keepCellsAttached: true` when a
  *   cell owns state such as a nested scroller, iframe, or editor; ordinary eviction then hides the
  *   pooled element in place and preserves its subtree. The option is off by default because it
- *   trades DOM nodes for state. `ListBoxView` and `TreeView` set it explicitly; other consumers with retained child views must make the same
- *   opt-in. A settled scroll must create zero roots.
+ *   trades DOM nodes for state. This host always sets it, for its row views; who uses `RenderGrid` directly with retained child views must
+ *   set it too. A settled scroll must create zero roots.
  * - `onCellAttached` means that a cell entered the active set. `onCellReleased` means that it left
  *   the active set and entered the pool, **not** that it was detached from the DOM: with
  *   `keepCellsAttached`, the element remains hidden in the document, and only pool overflow detaches
@@ -125,8 +124,7 @@ export class PooledRowHost<K extends string, V extends PooledRowView> {
      * Every item/section view created during the current real-arm lifetime, including views held
      * by pooled wrappers. CellPool is bounded at maxSize = 2000: recycled wrappers keep their
      * view, while only a pool-full discard detaches a wrapper without removing its view from this
-     * set. ListBox never approaches that bound in practice, and teardown disposes the set
-     * wholesale after the grid.
+     * set. Teardown disposes the set wholesale after the grid.
      */
     private readonly rowViews = new Set<V>();
     /**

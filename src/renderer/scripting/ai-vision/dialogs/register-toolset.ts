@@ -28,7 +28,7 @@ export class RegisterToolsetDialogAdapter implements DialogAdapter {
     get toolsetName(): string { return dialogState<RegisterToolsetDialogProps>(this.entry).toolsetName; }
     get toolsetRoot(): string { return dialogState<RegisterToolsetDialogProps>(this.entry).toolsetRoot; }
     get tools(): readonly { name: string; description: string }[] { return dialogState<RegisterToolsetDialogProps>(this.entry).tools; }
-    get buttons(): readonly string[] { return [DialogButton.cancel, REGISTER_TOOLSET]; }
+    get buttons(): readonly string[] { return [REGISTER_TOOLSET, DialogButton.cancel]; }
     get aiVision(): IAiVisionDescriptor { return AI_VISION; }
 
     async click(button: string): Promise<unknown> {

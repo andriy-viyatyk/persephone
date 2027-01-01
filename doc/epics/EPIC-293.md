@@ -37,7 +37,7 @@ nothing of the old components is left. Boards get the kit after this epic, not i
 | US-2698 | Completion: developer documents | Done |
 | US-2699 | Completion: user guides and What's New | Done |
 | US-2700 | Completion: 102 new texts in 17 languages | Done |
-| US-2701 | Completion: review of what has changed since the review of 2026-12-31, and what was left open | In progress |
+| [US-2701](../tasks/US-2701-second-review/README.md) | Completion: review of what has changed since the review of 2026-12-31, and what was left open | Done |
 | US-2702 | Completion: production build, tried out; UI tests on it | Planned |
 
 A task gets its number and its document when its turn comes, because each one changes what the next one finds.

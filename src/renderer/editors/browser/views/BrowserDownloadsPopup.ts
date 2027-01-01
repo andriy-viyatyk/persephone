@@ -91,8 +91,7 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
 
     public constructor(host: HTMLElement, private readonly privateOwnerId: string | undefined) {
         // The content view adopts the popover host so its body and list remain direct children of
-        // the floating root. PopoverFloatingView owns the host's root attributes and must remain
-        // the only writer of those attributes.
+        // the host. Its class and attributes belong to PopoverView.
         super(undefined, host);
     }
 

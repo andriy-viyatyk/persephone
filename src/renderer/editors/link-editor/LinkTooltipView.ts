@@ -20,7 +20,7 @@ export interface LinkTooltipContentProps {
 
 /**
  * Build the native tooltip body for a link row. The returned subtree is deliberately plain DOM:
- * `attachTooltip` owns Node content, but it cannot dispose a VanillaView passed through that arm.
+ * the kit's tooltip takes a node, but wouldn't dispose a VanillaView in it.
  * Event handlers therefore live on the short-lived tooltip nodes and disappear with the overlay.
  */
 export function createLinkTooltipContent({

@@ -105,7 +105,7 @@ export default [
                 "Can reach everything your user account can.",
                 "Create, change, delete, and apply app themes.",
             ]);
-            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Cancel", "Trust Board"]);
+            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Trust Board", "Cancel"]);
             await ctx.call("dialogs[0].click", ["Trust Board"], { dialog: true });
             await registerPromise;
         } finally {
@@ -305,7 +305,7 @@ export default [
             ctx.expect(await ctx.call("dialogs[0].permissionLines", undefined, { dialog: true })).toEqual([
                 "+ Create, change, delete, and apply app themes.",
             ]);
-            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Unregister board", "Accept"]);
+            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Accept", "Unregister board"]);
             await ctx.call("dialogs[0].click", ["Accept"], { dialog: true });
             ctx.expect(JSON.parse(await reloaded()).frameReady).toBe(true);
             const outcome = await page.editor.evaluate(`async () => {

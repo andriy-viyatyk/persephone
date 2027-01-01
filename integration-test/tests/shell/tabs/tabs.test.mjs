@@ -388,6 +388,15 @@ export default [
             await rewind();
             await ctx.app.window.screen.wheel({ deltaX: 0, deltaY: 200 }, wrapper, { modifiers: ["Shift"] });
             await scrolled("Shift + wheel scrolls the strip");
+
+            await rewind();
+            const zoomLevel = await ctx.app.window.zoomLevel;
+            const zoomed = (level, message) => ctx.waitFor((active) => active.app.window.zoomLevel, (value) => value === level, { timeout: 3000, message });
+            await ctx.app.window.screen.wheel({ deltaX: 0, deltaY: -100 }, wrapper, { modifiers: ["Control"] });
+            await zoomed(zoomLevel + 0.5, "Ctrl + wheel over the strip zooms in");
+            await ctx.app.window.screen.wheel({ deltaX: 0, deltaY: 100 }, wrapper, { modifiers: ["Control"] });
+            await zoomed(zoomLevel, "Ctrl + wheel over the strip zooms out");
+            ctx.expect((await strip()).left).toBe(0);
         } finally {
             await closeOwnedPages(ctx, owned);
         }

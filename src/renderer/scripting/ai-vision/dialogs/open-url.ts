@@ -24,7 +24,7 @@ export class OpenUrlDialogAdapter implements DialogAdapter {
     get title(): string { return "Open"; }
     get message(): string { return "Paste file path, URL, or cURL command"; }
     get value(): string { return dialogState<OpenUrlDialogState>(this.entry).value; }
-    get buttons(): readonly string[] { return [OPEN_URL_FILE, DialogButton.cancel, OPEN_URL]; }
+    get buttons(): readonly string[] { return [OPEN_URL_FILE, OPEN_URL, DialogButton.cancel]; }
     get aiVision(): IAiVisionDescriptor { return AI_VISION; }
 
     async click(button: string): Promise<unknown> {

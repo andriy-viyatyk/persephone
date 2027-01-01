@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
+import { explorerItems, openExplorerFixture } from "../../helpers/sidebar-helpers.mjs";
 import {
     alertMessages, closeAlerts, dataFolder, keptContents, keptCopies, readJson, readText, removeKeptCopies, settle,
 } from "./helpers.mjs";
@@ -61,6 +62,35 @@ export default [
         }
     }, { requires: ["launch"] }),
 
+    test("a session entry that is no page costs only itself, and the file is kept", async (ctx) => {
+        const data = await dataFolder(ctx);
+        const file = path.join(data, SESSION);
+        const pageIds = [];
+        let odd;
+        try {
+            pageIds.push(await openTextPage(ctx, "beside-odd-entries.txt"));
+            await ctx.waitFor(async () => sessionHolds(file, pageIds[0]), Boolean);
+            await ctx.restartApp(() => {
+                removeKeptCopies(data, SESSION);
+                const session = readJson(file);
+                session.pages.unshift(null, { id: "us2701-no-editors" });
+                session.pages.push({ id: "us2701-empty-editor", editors: [null] });
+                odd = JSON.stringify(session);
+                fs.writeFileSync(file, odd);
+            });
+
+            const pages = await ctx.waitFor((active) => active.app.pages.all, (list) => list.some((page) => page.id === pageIds[0]), { retryErrors: true });
+            ctx.expect(pages.filter((page) => page.id.startsWith("us2701"))).toEqual([]);
+            pageIds.push(await openTextPage(ctx, "after-odd-entries.txt"));
+            await ctx.waitFor(async () => sessionHolds(file, pageIds[1]), Boolean);
+            ctx.expect(keptContents(data, SESSION)).toEqual([odd]);
+        } finally {
+            for (const id of pageIds) if ((await ctx.app.pages.all).some((page) => page.id === id)) await ctx.app.pages.closePage(id);
+            removeKeptCopies(data, SESSION);
+            await closeAlerts(ctx);
+        }
+    }, { requires: ["launch"] }),
+
     test("data files are replaced, not rewritten", async (ctx) => {
         const data = await dataFolder(ctx);
         const session = path.join(data, SESSION);
@@ -99,4 +129,34 @@ export default [
             for (const pageId of pageIds) await ctx.app.pages.closePage(pageId);
         }
     }),
+
+    test("a saved page of the former Storybook editor is left out, and its side panels stay", async (ctx) => {
+        const file = path.join(await dataFolder(ctx), SESSION);
+        const fixture = await openExplorerFixture(ctx, "us-2701-storybook", { "one.txt": "one\n" });
+        const { pageId } = fixture;
+        const storybook = { editorId: "storybook-view", id: "storybook-page", state: { id: "storybook-page", title: "Storybook", modified: false } };
+        try {
+            await ctx.waitFor(async () => sessionHolds(file, pageId), Boolean);
+            await ctx.restartApp(() => {
+                const session = readJson(file);
+                const saved = session.pages.find((page) => page.id === pageId);
+                saved.editors.push({ ...storybook, id: "us2701-second" });
+                saved.mainEditorId = "us2701-second";
+                session.pages.push({ id: storybook.id, mainEditorId: storybook.id, editors: [storybook] });
+                session.activePageId = storybook.id;
+                fs.writeFileSync(file, JSON.stringify(session));
+            });
+
+            const pages = await ctx.waitFor((active) => active.app.pages.all, (list) => list.some((page) => page.id === pageId), { retryErrors: true });
+            ctx.expect(pages.some((page) => page.id === storybook.id)).toBe(false);
+            await ctx.app.pages.showPage(pageId);
+            await explorerItems(ctx, pageId, ["one.txt"]);
+            ctx.expect(await ctx.app.window.screen.count('[data-type="restore-failed"]')).toBe(0);
+        } finally {
+            for (const id of [storybook.id, pageId]) {
+                if ((await ctx.app.pages.all).some((page) => page.id === id)) await ctx.app.pages.closePage(id);
+            }
+            fs.rmSync(fixture.folderPath, { recursive: true, force: true });
+        }
+    }, { requires: ["launch"] }),
 ];

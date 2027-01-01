@@ -123,8 +123,7 @@ export interface BrowserSessionsPopoverContentProps {
 }
 
 /**
- * Popover content adopting the popover shell as its root: it never writes dataset.type, className
- * or replaceChildren on it (PopoverFloatingView reasserts them). Rows follow the store live and the
+ * Popover content adopting the host of PopoverView as its root, whose class and attributes belong to PopoverView. Rows follow the store live and the
  * popover closes itself when the page has no sessions left.
  */
 export class BrowserSessionsPopoverContent extends VanillaView<BrowserSessionsPopoverContentProps> {

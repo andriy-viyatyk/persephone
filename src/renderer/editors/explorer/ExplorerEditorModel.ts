@@ -3,6 +3,7 @@ import { TComponentState } from "../../core/state/state";
 import { app } from "../../api/app";
 import {
     EditorModel,
+    type EditorModelInstance,
     type EditorStateBase,
     type RestoreData,
 } from "../base/EditorModel";
@@ -62,8 +63,8 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
     /** Tree expansion state — persisted via `ExplorerEditorState.treeState`. */
     treeState: TreeProviderViewSavedState | undefined = undefined;
     treeProviderViewModel: TreeProviderViewModel | undefined;
-    /** What the page shows of this tree. The selected item may be another one: a script reveals it, the folder page selects it. */
-    private openedHref: string | null = null;
+    /** The item that a click is opening now: the second click of a double click doesn't open it again. */
+    private opening: { readonly key: string } | undefined;
     private providerIdentityForCurrent = "";
     private providerRecovery: ExplorerProviderRecovery | undefined;
 
@@ -158,22 +159,38 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
         this.treeProviderHost.setSelected(href);
     }
 
-    private showOpened(href: string | null): void {
-        this.openedHref = href;
-        this.setSelectedHref(href);
+    /**
+     * The item that the page shows. The selected one may be another: a script reveals it, the folder page selects it, or the user has clicked it and
+     * then stayed with unsaved changes.
+     */
+    private shownHref(main: EditorModelInstance | null | undefined): string | null {
+        const { treeProvider } = this;
+        if (!main || !treeProvider) return null;
+        const { reveal } = treeActionPolicy(treeProvider);
+        // A file opened from a board tree keeps its item href as the source link.
+        if (reveal === "loaded-only") return main.sourceLink?.href ?? null;
+        const { filePath } = main;
+        return filePath && reveal === "by-path" && fpIsInside(this.rootPath, filePath) ? filePath : null;
     }
 
     async openItem(item: ITreeProviderItem): Promise<void> {
         if (!this.page || !this.treeProvider) throw new Error("Explorer action unavailable: no provider is attached.");
-        const { selectedHref } = this.selectionState.get();
-        const isAt = (href: string | null): boolean => href !== null && hrefKey(href) === hrefKey(item.href);
-        if (isAt(selectedHref) && isAt(this.openedHref)) return;
-        this.showOpened(item.href);
-        const url = this.treeProvider.getNavigationUrl(item);
-        await app.events.openRawLink.sendAsync(createLinkData(url, {
-            pageId: this.page.id,
-            sourceId: "explorer",
-        }));
+        const key = hrefKey(item.href);
+        if (this.opening?.key === key) return;
+        this.setSelectedHref(item.href);
+        const shown = this.shownHref(this.page.mainEditor);
+        if (shown !== null && hrefKey(shown) === key) return;
+        const opening = { key };
+        this.opening = opening;
+        try {
+            const url = this.treeProvider.getNavigationUrl(item);
+            await app.events.openRawLink.sendAsync(createLinkData(url, {
+                pageId: this.page.id,
+                sourceId: "explorer",
+            }));
+        } finally {
+            if (this.opening === opening) this.opening = undefined;
+        }
     }
 
     revealItem(href: string): void {
@@ -274,7 +291,7 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
             throw new Error("Search is unavailable for this Explorer provider.");
         }
         if (!this.page) throw new Error("Search action unavailable: no page host attached.");
-        this.showOpened(path);
+        this.setSelectedHref(path);
         await app.events.openRawLink.sendAsync(createLinkData(path, {
             pageId: this.page.id,
             ...(lineNumber ? {
@@ -318,7 +335,7 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
 
     /** Update selection and request reveal if the "explorer" panel is active. */
     private _selectAndReveal(href: string | null): void {
-        this.showOpened(href);
+        this.setSelectedHref(href);
         if (href && this.page?.activePanelId === "explorer") {
             this.treeProviderHost.requestReveal(href);
         }
@@ -336,23 +353,10 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
 
     /** React to main editor changes — highlight and reveal file if within root. */
     onMainEditorChanged(newMainEditor: EditorModel | null): void {
-        if (!newMainEditor) {
-            this._selectAndReveal(null);
-            return;
-        }
-        if (this.treeProvider && treeActionPolicy(this.treeProvider).reveal === "loaded-only") {
-            // A file opened from a board tree keeps its item href as the source link. Select it
-            // without a reveal: a non-local tree can reveal only items it has already loaded.
-            this.showOpened(newMainEditor.sourceLink?.href ?? null);
-            return;
-        }
-        const filePath = newMainEditor.filePath;
-        if (filePath && this.treeProvider && treeActionPolicy(this.treeProvider).reveal === "by-path"
-            && fpIsInside(this.rootPath, filePath)) {
-            this._selectAndReveal(filePath);
-        } else {
-            this._selectAndReveal(null);
-        }
+        const href = this.shownHref(newMainEditor);
+        // Without a reveal: a non-local tree can reveal only items it has already loaded.
+        if (this.treeProvider && treeActionPolicy(this.treeProvider).reveal === "loaded-only") this.setSelectedHref(href);
+        else this._selectAndReveal(href);
     }
 
     /** React to panel expansion — reveal current file when "explorer" panel becomes active. */
@@ -405,7 +409,6 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
             this.selectionState.set({ selectedHref: extra._selectedHref });
         }
         if (extra._searchState && !data.searchState) this.searchState = extra._searchState;
-        this.openedHref = this.selectionState.get().selectedHref;
     }
 
     async restore(): Promise<void> {

@@ -29,7 +29,7 @@ export class CreateBoardDialogAdapter implements DialogAdapter {
     get folder(): string { return this.state.folder; }
     get name(): string { return this.state.name; }
     get creating(): boolean { return this.state.creating; }
-    get buttons(): readonly string[] { return [DialogButton.cancel, CREATE_BOARD]; }
+    get buttons(): readonly string[] { return [CREATE_BOARD, DialogButton.cancel]; }
     get aiVision(): IAiVisionDescriptor { return AI_VISION; }
 
     async click(button: string): Promise<unknown> {

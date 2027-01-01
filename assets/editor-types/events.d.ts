@@ -23,6 +23,7 @@ export interface MenuItem {
     id?: string;
     /** Sub-menu items. */
     items?: MenuItem[];
+    /** @deprecated Has no effect. */
     minor?: boolean;
 }
 

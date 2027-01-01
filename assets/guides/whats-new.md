@@ -32,7 +32,8 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **CSV without a header row: columns stay where you put them.** After you moved a column, each later visit with an edit could write the columns in another order.
 - **Edits after switching the editor survive a crash.** When you had switched a page, from text to Grid for example, and Persephone then ended without closing, your last edits could be lost.
 - **Explorer: keys are for the outlined row.** After the arrow keys had gone on to another row, `Delete`, `F2`, `Ctrl+C` and `Ctrl+X` still took the row you had clicked.
-- **Explorer: a click opens a file that a script had only revealed.**
+- **Explorer: a click opens the file again** after you had cancelled the question about unsaved changes, and also a file that a script had only revealed.
+- **A damaged entry in the saved session costs only that page.** Before, the window did not open any more. The file is kept as a copy.
 - **Agents can point at the drawing tools of Image Viewer.** The names in its `elements` list did not exist.
 - **Links within a page work in HTML Preview.** Clicking a `#` link, such as a table of contents or the page tabs of a prototype, now goes there. Links to other pages are still blocked; use **Open in browser** for them.
 - **Boards: the last messages of a closed channel are not lost.** A board that starts to read a service or terminal channel after the other side closed it still gets what was sent, such as the screen and exit code of an ended terminal.

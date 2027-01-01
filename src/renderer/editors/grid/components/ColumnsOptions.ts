@@ -411,7 +411,7 @@ class ColumnsOptionsContentView extends VanillaView<undefined> {
 
     public constructor(host: HTMLElement, model: ColumnsOptionsModel) {
         // Adopt the popover host so the panel, grid and footer remain direct native children of
-        // the floating root. PopoverFloatingView owns the host's root attributes.
+        // the host. Its class and attributes belong to PopoverView.
         super(undefined, host);
         this.model = model;
     }

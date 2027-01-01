@@ -22,7 +22,7 @@ Overview of all active and planned epics and tasks.
   - [x] [US-2698: Completion: developer documents](epics/EPIC-293.md)
   - [x] [US-2699: Completion: user guides and What's New](epics/EPIC-293.md)
   - [x] [US-2700: Completion: translations](epics/EPIC-293.md)
-  - [ ] [US-2701: Completion: review of the changes since 2026-12-31, and what was left open](epics/EPIC-293.md)
+  - [x] [US-2701: Completion: review of the changes since 2026-12-31, and what was left open](tasks/US-2701-second-review/README.md)
   - [ ] [US-2702: Completion: production build](epics/EPIC-293.md)
 - **EPIC-294** — [Fixes after the review of the move to persephone-ui-kit](epics/EPIC-294.md), from the [review of 2026-12-31](reviews/ui-kit-review-2026-12-31.md); before the rest of EPIC-293
   - [ ] [US-2689: Nothing is written by mistake](tasks/US-2689-nothing-written-by-mistake/README.md)

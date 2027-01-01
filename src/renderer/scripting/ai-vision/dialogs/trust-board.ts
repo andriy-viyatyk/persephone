@@ -88,8 +88,8 @@ export class TrustBoardDialogAdapter implements DialogAdapter {
     get linkHandlerSchemes(): readonly string[] { return dialogState<TrustBoardDialogProps>(this.entry).linkHandlerSchemes; }
     get buttons(): readonly string[] {
         return this.state.change
-            ? [UNREGISTER_BOARD, ACCEPT_PERMISSIONS]
-            : [DialogButton.cancel, TRUST_BOARD];
+            ? [ACCEPT_PERMISSIONS, UNREGISTER_BOARD]
+            : [TRUST_BOARD, DialogButton.cancel];
     }
     get aiVision(): IAiVisionDescriptor { return AI_VISION; }
 

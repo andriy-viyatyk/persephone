@@ -20,7 +20,7 @@ import { fs as appFs } from "../fs";
 import { editorCache } from "../editor-cache";
 import { PageModel } from "./PageModel";
 import { RecoveryPlaceholder } from "./RecoveryPlaceholder";
-import { normalizePageDescriptor, normalizePinSide } from "./descriptor-migrations";
+import { normalizePageDescriptor, normalizePinSide, withoutStorybook } from "./descriptor-migrations";
 import { parseSourceSession, type SourceSession } from "../../../shared/source-session";
 
 type PageRestoreOptions = { seedSecondaryViewsWidth?: boolean };
@@ -32,9 +32,13 @@ type RestoreAttempt = { kind: "restored"; page: PageModel } | { kind: "invalid" 
  *  pages do not survive a restart. Private browser pages can still be dragged to another window or duplicated
  *  through the in-memory descriptor; a page with the flag cannot. */
 const isPersistedPage = (descriptor: PageDescriptor): boolean =>
-    // Tolerant of a malformed file entry: the per-page restore reports those.
+    // Tolerant of a malformed file entry: `isPageEntry` sorts those out.
     !(parseSourceSession(descriptor?.sourceSession)?.privacy || descriptor?.sessionOnly)
     && !(Array.isArray(descriptor?.editors) && descriptor.editors.some((editor) => !!editor && editorRegistry.isSessionOnly(editor)));
+
+/** An entry of the session file that the restore can work with. One that isn't would end the start of the window. */
+const isPageEntry = (entry: PageDescriptor | null): entry is PageDescriptor =>
+    typeof entry?.id === "string" && Array.isArray(entry.editors) && entry.editors.every((editor) => !!editor && typeof editor === "object");
 
 /** What a stored or moved page inherited; `sessionOnly` is the field of an older build. */
 const descriptorSource = (descriptor: PageDescriptor): SourceSession | undefined => parseSourceSession(
@@ -73,7 +77,7 @@ export class PagesPersistenceModel {
      */
     private restored = false;
 
-    /** The session file is there and was not read: it is kept aside before the first write. */
+    /** The session file is there and was not read, or it has an entry that is no page: it is kept aside before the first write. */
     private sessionUnread = false;
     private keepFailureReported = false;
 
@@ -163,7 +167,10 @@ export class PagesPersistenceModel {
         if (read.status !== "ok" || !read.value) return;
         const data = read.value;
         if (data.schemaVersion !== 4) return;
-        const pages = await this.model.pageTransfer.resolveDeparting((data.pages ?? []).filter(isPersistedPage));
+        const entries = (data.pages ?? []).filter(isPageEntry);
+        // The others open, and the next save doesn't write over what was left out.
+        if (entries.length < (data.pages ?? []).length) this.sessionUnread = true;
+        const pages = await this.model.pageTransfer.resolveDeparting(entries.filter(isPersistedPage));
         await this.applyState({ ...data, pages } as WindowState);
     };
 
@@ -330,7 +337,7 @@ export class PagesPersistenceModel {
     };
 
     private applyState = async (data: WindowState): Promise<void> => {
-        const models = this.model.startupRestore.begin(data.pages);
+        const models = this.model.startupRestore.begin(withoutStorybook(data.pages));
         for (const p of models) this.model.attachPage(p);
 
         const pagesByZone = this.model.layout.sortByPinSide(models);

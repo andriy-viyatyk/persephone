@@ -244,8 +244,8 @@ export interface IUserInterface {
 
     /**
      * Show a toast notification.
-     * Resolves with `"clicked"` if the user clicks the notification, or `undefined` if dismissed,
-     * or if a newer toast pushed it out of the full bar.
+     * Resolves with `"clicked"` if the user clicks the notification, or `undefined` if it closes in another way.
+     * At most three are shown. Of those that stay, older ones wait until there is a place; the others close earlier when newer ones come.
      * Can be used fire-and-forget (ignore the returned promise) or awaited for interaction.
      *
      * @example

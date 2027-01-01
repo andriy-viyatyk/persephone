@@ -19,7 +19,7 @@ export default [
             ctx.expect(await ctx.callText("dialogs[0].toolsetRoot", undefined, { dialog: true })).toBe(toolsetRoot);
             const tools = await ctx.call("dialogs[0].tools", undefined, { dialog: true });
             ctx.expect(tools.map((tool) => tool.name)).toEqual(["echo"]);
-            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Cancel", "Register toolset"]);
+            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Register toolset", "Cancel"]);
             await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
         } finally {
             await closePendingDialog(ctx);
@@ -73,7 +73,7 @@ export default [
             await waitForDialog(ctx, "dialogs[0].title", (title) => title === "Create environment variables storage");
             const path = await ctx.callText("dialogs[0].path", undefined, { dialog: true });
             ctx.expect(path.length > 0).toBe(true);
-            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Cancel", "Create"]);
+            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Create", "Cancel"]);
             await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
             ctx.expect(await ctx.app.settings.get("board-vars.file")).toBe("");
         } finally {
@@ -98,7 +98,7 @@ export default [
             await waitForDialog(ctx, "dialogs[0].title", (title) => title === "Create board");
             ctx.expect(await ctx.callText("dialogs[0].folder", undefined, { dialog: true })).toBe(folder);
             ctx.expect(await ctx.callText("dialogs[0].template", undefined, { dialog: true })).toBe("board-template");
-            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Cancel", "Create"]);
+            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Create", "Cancel"]);
             await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
             ctx.expect(await ctx.app.fs.listDir(folder)).toEqual([]);
         } finally {

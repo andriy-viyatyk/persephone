@@ -339,7 +339,7 @@ class VariablesGridView extends VanillaView<{
      *
      * `afterDispatch` is **not** a substitute: it runs inline when no dispatch is in flight
      * (`core/state/dispatch.ts`), and a grid DOM event is not inside one — so it would fire
-     * immediately and collapse nothing. The `live`/`isDestroyed` checks below guard the genuinely
+     * immediately and collapse nothing. The `live`/`isDisposed` checks below guard the genuinely
      * deferred callback and must stay with it.
      */
     private readonly scheduleApply = (): void => {

@@ -224,6 +224,20 @@ export function migrateLegacyExplorerPanels(desc: PageDescriptor): PageDescripto
     };
 }
 
+/**
+ * Added 2027-01-01: the Storybook editor is gone. Its page is left out; one with side panels keeps them, without a main editor.
+ * For saved pages before they get a tab: a page that can't be restored would stay as an error that no retry ends.
+ */
+export function withoutStorybook(pages: readonly PageDescriptor[]): PageDescriptor[] {
+    return pages.flatMap((page) => {
+        const gone = page.editors.filter(({ editorId }) => editorId === "storybook-view");
+        if (!gone.length) return [page];
+        const editors = page.editors.filter((editor) => !gone.includes(editor));
+        const wasMain = gone.some(({ id }) => id === page.mainEditorId);
+        return editors.length ? [{ ...page, editors, mainEditorId: wasMain ? null : page.mainEditorId }] : [];
+    });
+}
+
 export async function normalizePageDescriptor(desc: PageDescriptor): Promise<PageDescriptor> {
     const withBoardIds = (await Promise.all(desc.editors.map(migratePersistedBoardRootsAndIds)))
         .map(migrateLegacyEditorStateType)

@@ -18,7 +18,7 @@ const USER_INTERFACE_MEMBERS: readonly IAiMember[] = [
     { name: "textDialog", kind: "method", signature: "textDialog(options: { title, text, buttons, readOnly, options, width, height })", summary: "Monaco text dialog.", help: "readOnly defaults to true. options are editor settings: { language, wordWrap, minimap, lineNumbers }.", caution: "blocks on the user" },
     { name: "showProgress", kind: "method", signature: "showProgress(promise, label?)", summary: "Progress overlay while a promise is pending." },
     { name: "createProgress", kind: "method", signature: "createProgress(label?)", summary: "A progress handle; its show() displays an overlay." },
-    { name: "notifyProgress", kind: "method", signature: "notifyProgress(label, timeout?)", summary: "Centered auto-dismissing notification." },
+    { name: "notifyProgress", kind: "method", signature: "notifyProgress(label, timeout?)", summary: "Short notification at the top right that closes by itself, after 2 seconds by default." },
     { name: "addScreenLock", kind: "method", signature: "addScreenLock()", summary: "Blocking overlay until released.", caution: "blocks all user interaction" },
     { name: "highlightElement", kind: "method", signature: "highlightElement(selector, text?, options?: { title, text, all, scroll, id })", summary: "Draw an explanatory highlight; returns once drawn, the user dismisses it later." },
     { name: "clearHighlights", kind: "method", signature: "clearHighlights(id?)", summary: "Remove one or all highlights." },

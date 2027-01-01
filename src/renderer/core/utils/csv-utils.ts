@@ -1,18 +1,4 @@
-import { stringify } from "csv-stringify/browser/esm/sync";
 import { parse } from "csv-parse/browser/esm/sync";
-
-export function recordsToCsv(records: readonly unknown[], columns: Array<string | undefined>, options = {}): string {
-    return stringify([...records],
-        {
-            header: true,
-            columns: columns.map(col => col === undefined ? "undefined" : col),
-            cast: {
-                boolean: (value: boolean) => ({value: value ? 'true': 'false', quote: false})
-            },
-            ...options,
-        }
-    );
-}
 
 // csv-parse returns string[][] when `columns: false` (default) and
 // Record<string, string>[] when `columns: true`. Overloads keep callers typed

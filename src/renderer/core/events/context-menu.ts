@@ -17,7 +17,6 @@ export interface MenuItem {
     id?: string;
     /** Sub-menu items. */
     items?: MenuItem[];
-    minor?: boolean;
 }
 
 /** Identifies the source/kind of a context menu. */

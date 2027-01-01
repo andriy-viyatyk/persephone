@@ -78,7 +78,6 @@ Every draggable type must have a `TraitTypeId`. Values are serializable strings.
 export enum TraitTypeId {
     ILink             = "ILink",
     PageTab           = "PageTab",
-    GridColumn        = "GridColumn",
     PinnedEditor      = "PinnedEditor",
     OsFile            = "OsFile",       // OS files dropped from the desktop
     MnemeLink         = "MnemeLink",    // a Mneme tree node
@@ -437,7 +436,6 @@ The `LINK`/`FILE_LINK` split keeps each trait single-purpose: identity lives in 
 |---|---|---|---|
 | `ILink` | `LinksListView`, `LinksTilesView`, `TreeProviderView` | `TreeProviderView` and folder pages (link collection, Mneme tree) | Yes — `LINK` + `FILE_LINK` traits |
 | `PageTab` | `PageTabView` | `PageTabView`, `RightPageTabsView` (reorder) | No |
-| `GridColumn` | none (declared only) | none | No |
 | `PinnedEditor` | `EditorsTreeView`, `EditorCategoryColumnListView` | `EditorCategoryColumnListView` (assign), `EditorsTreeView` (remove from category) | No |
 | `OsFile` | OS desktop file drag (synthesized in the capture-phase drop handler) | `TreeProviderView` (Mneme tree, link collection import, File tree through `FileTreeProvider.importFiles`) | Yes — `FILE_LINK` trait |
 | `MnemeLink` | `TreeProviderView` (Mneme tree) | `TreeProviderView` (Mneme tree) | Yes — `LINK` + `FILE_LINK` traits |

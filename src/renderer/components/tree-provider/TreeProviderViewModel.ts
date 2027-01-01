@@ -476,6 +476,9 @@ export class TreeProviderViewModel extends TComponentModel<
         // Loading takes its time, and the user may have gone to another item meanwhile.
         this.reveals.run(() => this.loadAround(href), () => this.rows?.reveal(href));
 
+    /** The user scrolls, presses or uses a key in the tree: they are somewhere now, and aren't taken away to what is still being loaded. */
+    stayHere = (): void => this.reveals.cancel();
+
     /** Loads and opens the folders around an item. */
     private async loadAround(href: string): Promise<void> {
         let building: Promise<void>;

@@ -27,7 +27,7 @@ export class NamespaceCollisionDialogAdapter implements DialogAdapter {
     }
     get namespace(): string { return dialogState<NamespaceCollisionDialogProps>(this.entry).namespace; }
     get collidingRoot(): string { return dialogState<NamespaceCollisionDialogProps>(this.entry).collidingRoot; }
-    get buttons(): readonly string[] { return [DialogButton.cancel, REGISTER_ANYWAY]; }
+    get buttons(): readonly string[] { return [REGISTER_ANYWAY, DialogButton.cancel]; }
     get aiVision(): IAiVisionDescriptor { return AI_VISION; }
 
     async click(button: string): Promise<unknown> {

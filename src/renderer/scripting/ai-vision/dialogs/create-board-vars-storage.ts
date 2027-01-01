@@ -25,7 +25,7 @@ export class CreateBoardVarsStorageDialogAdapter implements DialogAdapter {
     get message(): undefined { return undefined; }
     get path(): string { return this.state.path; }
     get creating(): boolean { return this.state.creating; }
-    get buttons(): readonly string[] { return [DialogButton.cancel, CREATE_BOARD_VARS]; }
+    get buttons(): readonly string[] { return [CREATE_BOARD_VARS, DialogButton.cancel]; }
     get aiVision(): IAiVisionDescriptor { return AI_VISION; }
 
     async click(button: string): Promise<unknown> {

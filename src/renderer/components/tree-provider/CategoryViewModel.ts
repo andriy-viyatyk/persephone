@@ -486,14 +486,6 @@ export class CategoryViewModel extends TComponentModel<
     }
 
     /**
-     * The items a drag starting on `item` should carry: the whole selection when the row is part
-     * of it, otherwise just that row — Windows Explorer behavior, where dragging an unselected
-     * row does not silently carry the selection. Pruned, so a folder dragged together with items
-     * inside it carries the folder only. Deliberately does NOT write the selection.
-     */
-    dragItemsFor = (item: ITreeProviderItem): ITreeProviderItem[] => this.itemController.dragItemsFor(item);
-
-    /**
      * Replace the HTML5 drag with a native OS file drag. `webContents.startDrag` is the only
      * payload both Windows Explorer and Teams accept cleanly, and a native drag dropped back
      * inside a Persephone window re-enters as an ordinary OS file drop — so this one gesture
@@ -535,8 +527,8 @@ export class CategoryViewModel extends TComponentModel<
     /**
      * Whether to accept the drag *at hover time*. Type-level only: `dataTransfer` will not
      * release its data during dragenter/dragover (Chrome's protected mode), so the payload —
-     * and with it the folder-into-itself check — can only be inspected at drop time. Mirrors
-     * `TreeModel.acceptsDrag`.
+     * and with it the folder-into-itself check — can only be inspected at drop time. The Explorer
+     * has the same rule in `TreeProviderView.acceptsDrag`.
      */
     private acceptsDrag = (dataTransfer: DataTransfer): boolean => {
         if (!this.acceptsDrops) return false;

@@ -54,6 +54,7 @@ export class EditorCategoryColumnListView extends VanillaView<EditorCategoryColu
 
     /** The list wraps into columns, so the vertical wheel scrolls it horizontally. */
     private readonly onWheel = (event: WheelEvent): void => {
+        if (event.ctrlKey) return; // the zoom of the application
         const list = this.root;
         // Nothing to scroll: leave the event alone rather than swallowing it.
         if (list.scrollWidth <= list.clientWidth) return;

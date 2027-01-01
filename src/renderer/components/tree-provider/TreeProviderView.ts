@@ -64,6 +64,8 @@ export class TreeProviderView extends VanillaView<TreeProviderViewProps> {
 
     protected onMount(): void {
         this.listen(this.root, "keydown", this.onKeyDown);
+        // As in the kit's lists: before the press or the key opens something, which may be revealed then.
+        for (const type of ["wheel", "pointerdown", "keydown"] as const) this.listen(this.root, type, this.model.stayHere, { capture: true, passive: true });
         this.listen(this.treeHost, "contextmenu", (event) => {
             const node = this.tree?.itemOf(event)?.node;
             if (node) this.model.onItemContextMenu(node, event);

@@ -7,7 +7,6 @@ interface NativeAttributes {
     onContextMenu?: (event: MouseEvent) => void;
     onFocus?: (event: FocusEvent) => void;
     role?: string;
-    tabIndex?: number;
     hidden?: boolean;
     autoFocus?: boolean;
     [name: `aria-${string}`]: AttributeValue;
@@ -25,9 +24,6 @@ export interface NativeInputAttributes extends NativeAttributes {
     checked?: boolean;
     disabled?: boolean;
     readOnly?: boolean;
-    min?: number | string;
-    max?: number | string;
-    step?: number | string;
     placeholder?: string;
     autoComplete?: string;
 }

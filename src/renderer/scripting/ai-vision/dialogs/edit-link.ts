@@ -33,7 +33,7 @@ export class EditLinkDialogAdapter implements DialogAdapter {
     get tags(): readonly string[] { return dialogState<EditLinkDialogState>(this.entry).tags; }
     get imgSrc(): string { return dialogState<EditLinkDialogState>(this.entry).imgSrc; }
     get target(): string { return dialogState<EditLinkDialogState>(this.entry).target; }
-    get buttons(): readonly string[] { return [DialogButton.cancel, DialogButton.save]; }
+    get buttons(): readonly string[] { return [DialogButton.save, DialogButton.cancel]; }
     get aiVision(): IAiVisionDescriptor { return AI_VISION; }
 
     async click(button: string): Promise<unknown> {

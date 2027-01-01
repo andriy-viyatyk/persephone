@@ -230,6 +230,7 @@ export class PageTabsView extends VanillaView<object> {
     }
 
     private handleWheel(event: WheelEvent): void {
+        if (event.ctrlKey) return; // the zoom of the application
         if (this.wrapper.scrollWidth <= this.wrapper.clientWidth) return;
         event.preventDefault();
         // A touchpad swipe, and Shift + wheel on some systems, arrive on deltaX.

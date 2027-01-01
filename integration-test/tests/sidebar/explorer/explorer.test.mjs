@@ -1444,4 +1444,52 @@ export default [
             await nodeFs.rm(fixture.folderPath, { recursive: true, force: true });
         }
     }),
+
+    test("a file is opened by a second click after the save question was cancelled", async (ctx) => {
+        const folder = "us-2701/cancelled";
+        const fixture = await openExplorerFixture(ctx, folder, { "one.txt": "one\n", "two.txt": "two\n" });
+        const content = (text) => ctx.waitFor((active) => active.callText(`pages[${JSON.stringify(fixture.pageId)}].content`), (value) => value === text,
+            { message: `the page shows ${JSON.stringify(text)}` });
+        const clickRow = async (name) => ctx.call("window.screen.click", [{ ref: await explorerRowRef(ctx, name) }], { dialog: true });
+        try {
+            await clickRow("one.txt");
+            await content("one\n");
+            await ctx.call(`pages[${JSON.stringify(fixture.pageId)}].editor.insertText`, ["unsaved "]);
+            await ctx.waitFor((active) => active.app.pages[fixture.pageId].modified, Boolean);
+
+            await clickRow("two.txt");
+            await clickDialog(ctx, "Cancel");
+            await waitForNoDialog(ctx);
+            await content("unsaved one\n");
+
+            await clickRow("two.txt");
+            await clickDialog(ctx, "Don't Save");
+            await content("two\n");
+        } finally {
+            await closePendingDialog(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(fixture.folderPath, { recursive: true, force: true });
+        }
+    }),
+
+    test("a file that the folder page had only selected is opened by a click after a restart", async (ctx) => {
+        const folder = "us-2701/selected";
+        const fixture = await openExplorerFixture(ctx, folder, { "one.txt": "one\n", "two.txt": "two\n" });
+        const { pageId } = fixture;
+        const rowInPage = `[data-page-id="${pageId}"] [data-name="links-list"] [role="option"]`;
+        try {
+            await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, "selected") });
+            await ctx.waitFor((active) => active.app.pages[pageId].editor.id, (id) => id === "category-view");
+            await ctx.app.window.screen.click(rowInPage, { nth: 0 });
+            const [selected] = await ctx.waitFor(() => selectedExplorerRows(ctx), (rows) => rows.length === 1 && rows[0].endsWith(".txt"));
+            await ctx.restartApp();
+
+            await ctx.waitFor(() => selectedExplorerRows(ctx), (rows) => rows.join() === selected, { retryErrors: true });
+            await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, selected) });
+            await ctx.waitFor((active) => active.app.pages[pageId].filePath, (value) => typeof value === "string" && value.endsWith(selected));
+        } finally {
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(fixture.folderPath, { recursive: true, force: true });
+        }
+    }, { requires: ["launch"] }),
 ];

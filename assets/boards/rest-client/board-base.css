@@ -85,9 +85,8 @@ input[type="checkbox"]:disabled { cursor: default; opacity: 0.5; }
  * buttons, flatpickr, tom-select) untouched, since board-base.css is linked
  * before them.
  *
- * The numbers are ported verbatim from the app's own UIKit (`uikit/Toolbar.tsx`,
- * `uikit/Button.tsx`, `uikit/Input.tsx`, `uikit/tokens.ts`), so a board built from
- * these classes is the same size as the app around it. The two mistakes they exist
+ * The numbers are those of the app's own toolbars, buttons and fields, so a board built
+ * from these classes is the same size as the app around it. The two mistakes they exist
  * to prevent:
  *
  *   • A tall toolbar. Persephone's is 30px (31px once the bottom rule is counted),

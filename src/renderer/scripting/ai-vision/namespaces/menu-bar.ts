@@ -24,7 +24,7 @@ const MENU_BAR_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "menubar-content", purpose: "The right-hand pane for the selected Menu Bar category.", where: "right content pane of the Menu Bar, beside the category column" },
     { name: "menubar-add-folder", purpose: "The region holding Add Folder.", where: "bottom of the left category column, below the folder list" },
     { name: "menubar-add-folder-button", purpose: "Adds a configured folder category to the Menu Bar.", where: "bottom of the left category column, centered in the Add Folder region" },
-    { name: "menubar-splitter", purpose: "Resizes the Menu Bar category list and right-hand content pane.", where: "between the left category column and right content pane" },
+    { name: "menubar-splitter", purpose: "Changes the width of the Menu Bar.", where: "right edge of the Menu Bar" },
 ];
 
 export function describeMenuBar(instance: unknown): IAiVisionDescriptor {
