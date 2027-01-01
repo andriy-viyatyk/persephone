@@ -102,10 +102,10 @@ run; `[x]` means reviewed. Review is mandatory before an epic closes.
   the test has not been run. A skipped test proves nothing: add what it requires (`--with git`, for example)
   and look for "0 skipped".
 - **Never run a full area or the full suite**, also not at completion or after `/review`. It takes too long. The
-  full suite ([standards/integration-tests.md](standards/integration-tests.md)) is a pre-release step that runs
-  only when the user asks for it.
-- **Before a release** the agent warns the user when the full suite has not run on the code being released
-  (step 0 of [standards/release-process.md](standards/release-process.md)).
+  full suite is an optional step before a release that runs only when the user asks for it.
+- **Tests are an instrument to find bugs, not a goal.** After a full run, fix what it found and run only the failed
+  tests again; when they pass, that is enough for a release. Don't propose another full run to be sure
+  ([What the tests are for](standards/what-tests-are-for.md)).
 
 #### Translations at completion
 

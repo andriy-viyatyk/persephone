@@ -42,11 +42,10 @@ When the user says **"let's publish new build"** (or similar), follow the steps 
 
 ### Phase 1: Prepare & Tag Release
 
-0. **Warn about the full UI test run.** The suite does not run during development, so compare the record below
-   with the code being released (`git log --oneline <commit>..HEAD -- src integration-test`). If code changed
-   since that run, or it had failures, tell the user before doing anything else and wait for the decision:
-   run the full suite now, or release without it. Never start the run without the user's word. After a full
-   run, update the record.
+0. **Say when the full UI tests last ran, and go on.** One or two sentences from the record below; it is information, not a question, and
+   the release does not wait for an answer. A full run is not mandatory, and one whose failures were fixed and passed when run again is
+   enough, also when code has changed since ([why](what-tests-are-for.md)). Suggest a run only when there was none
+   in this release cycle and much has changed. Never start one without the user's word. After a full run, update the record.
 
    The command is `npm run test:ui -- --prod --workers 2 --with virtual-desktop,git,mneme --desktop 2`. It takes about
    90 minutes for 1,780 tests; the catalog modules are the longest. `--prod` tests one frozen build, so fixes can be
