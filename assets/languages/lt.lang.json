@@ -497,7 +497,7 @@
       "many": "Šiame puslapyje užblokuota {count} iššokančiųjų langų",
       "other": "Šiame puslapyje užblokuota {count} iššokančiojo lango"
     },
-    "browser.bookmarkAdd": "Pridėti žymę",
+    "browser.bookmarkAdd": "Įtraukti į adresyną",
     "browser.bookmarkEdit": "Redaguoti adresyną",
     "browser.bookmarksCreateFile": "Sukurti naują failą",
     "browser.bookmarksCreateFileTitle": "Adresyno failo kūrimas",
