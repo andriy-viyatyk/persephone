@@ -64,6 +64,7 @@ When the user says **"let's publish new build"** (or similar), follow the steps 
    pass with the fixes of US-2718. The full suite has not run on those fixes, by decision of the user (2027-01-02): only the modules
    they can affect, 359 passed, 0 failed. The last run with a
    prod build was on 2026-12-26, before the move to persephone-ui-kit.
+   5.0.28 was released without another run, by decision of the user (2027-01-02).
 
    **Last full run on Ubuntu** (`persephone-vm`, `--workers 2 --with git,mneme`): 2027-01-01, prod build of `591093d7b` with the
    first fixes of US-2718: 1786 passed, 18 failed, 182 skipped. The 18 pass with the later fixes of US-2718 (run on their own). One
