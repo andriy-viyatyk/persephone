@@ -1,5 +1,5 @@
+import { fillIcons, startTooltips } from "./lib/ui-kit/core.js";
 import {
-  applyTranslations,
   P,
   registerAction,
   report,
@@ -12,7 +12,10 @@ import {
   renderBinding,
   updateHostTitle,
 } from "./binding.js";
+import { connectFindBar, openFind, repaintFound } from "./find-bar.js";
+import { translatePage } from "./i18n.js";
 import { restorePageState, savePageState } from "./page-state.js";
+import { openDefaultTab, prepareShells } from "./shells.js";
 import { applyTheme } from "./theme.js";
 import { publishAgentModel, teardownAgentModel } from "./agent-model.js";
 import { initializeSettings } from "./settings.js";
@@ -24,9 +27,10 @@ import {
   teardownAll,
 } from "./terminal-tab.js";
 import {
-  connectTabListEvents,
+  connectTabPanel,
   renderApp,
   renderTabs,
+  restartSelected,
   selectRelative,
 } from "./tab-list.js";
 
@@ -39,22 +43,39 @@ function connectActions() {
   registerAction("renderBinding", renderBinding);
   registerAction("selectRelative", selectRelative);
   registerAction("createRestoredTerminal", createRestoredTerminal);
+  // Restart and Find are controls of Persephone's toolbar (toolbar.js).
+  registerAction("restartSelected", () => void restartSelected());
+  registerAction("openSearch", openFind);
+  registerAction("openDefaultTab", () => void openDefaultTab());
+}
+
+function onBoardKey(event) {
+  if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "f") {
+    event.preventDefault();
+    openFind();
+  }
 }
 
 async function startApp() {
-  applyTranslations();
-  document.title = t("app.title");
+  translatePage();
+  fillIcons();
+  startTooltips();
   connectActions();
   await initializeSettings();
   await restorePageState();
   declareToolbar();
-  connectTabListEvents();
+  connectTabPanel();
+  connectFindBar();
+  document.addEventListener("keydown", onBoardKey);
   document.addEventListener("contextmenu", handleRightClickPaste);
   window.addEventListener("pagehide", teardownAll);
   window.addEventListener("pagehide", () => { intentCancelled = true; }, { once: true });
   window.addEventListener("beforeunload", teardownAll);
   window.addEventListener("pagehide", teardownAgentModel, { once: true });
-  P.onThemeChange(applyTheme);
+  P.onThemeChange((theme) => {
+    applyTheme(theme);
+    repaintFound();
+  });
   renderApp();
   for (const tab of state.tabs) createRestoredTerminal(tab);
   if (state.binding) await updateHostTitle();
@@ -82,6 +103,7 @@ async function startApp() {
   } finally {
     state.resumeRelease?.();
   }
+  await prepareShells();
 }
 
 async function handleOpenIntent(request) {

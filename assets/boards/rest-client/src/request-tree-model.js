@@ -7,6 +7,8 @@ export class RequestTreeModel {
     error = false;
     selectedRequestId = "";
     data = { requests: [] };
+    /** Names of the collections that the user has closed, from the last time. */
+    collapsedCollections = [];
     #outbox = [];
     #seq = 0;
     #shown = "";
@@ -32,6 +34,7 @@ export class RequestTreeModel {
         if (!this.loaded) {
             this.#outbox = state.requestTreeCommands ?? [];
             this.#seq = Math.max(ack, ...this.#outbox.map(command => command.seq));
+            this.collapsedCollections = state.collapsedCollections ?? [];
         }
         this.#outbox = this.#outbox.filter(command => command.seq > ack);
         const shown = JSON.stringify([state.requestTree, state.selectedRequestId]);
@@ -39,7 +42,9 @@ export class RequestTreeModel {
         this.#shown = shown;
         this.data = { requests: state.requestTree.rows };
         this.error = state.requestTree.error;
-        this.selectedRequestId = state.selectedRequestId ?? "";
+        // A selection that the main frame has not carried out yet is newer than what it says.
+        const selecting = this.#outbox.findLast(command => command.type === "select");
+        this.selectedRequestId = selecting?.id ?? state.selectedRequestId ?? "";
         this.loaded = true;
         for (const listener of this.#listeners) listener(this);
     }
@@ -49,6 +54,7 @@ export class RequestTreeModel {
         this.bridge.state.merge({ requestTreeCommands: this.#outbox });
     }
 
+    saveCollapsed(collections) { this.bridge.state.merge({ collapsedCollections: collections }); }
     selectRequest(id) { this.#send({ type: "select", id }); }
     addRequest(name, collection) { this.#send({ type: "add", ...(collection === undefined ? {} : { collection }) }); }
     duplicateRequest(id) { this.#send({ type: "duplicate", id }); }

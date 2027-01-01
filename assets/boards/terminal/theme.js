@@ -9,6 +9,26 @@ function cssColor(name, fallback) {
 
 let probe = null;
 
+/** Two colors in six hex digits, `part` of the first one in it. */
+function mix(color, ground, part) {
+  const parts = (value) => [1, 3, 5].map((at) => Number.parseInt(value.slice(at, at + 2), 16));
+  const [over, below] = [parts(color), parts(ground)];
+  return `#${over.map((value, index) => Math.round(value * part + below[index] * (1 - part)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** How found places are marked, in the colors of the kit's find bar. The search addon takes only six hex digits. */
+export function findColors() {
+  const warning = withAlpha(cssColor("--pk-warning", "#e5e510"), "", "#e5e510");
+  const ground = withAlpha(cssColor("--terminal-ground", "#191919"), "", "#191919");
+  return {
+    matchBackground: mix(warning, ground, 0.3),
+    matchOverviewRuler: warning,
+    activeMatchBackground: mix(warning, ground, 0.55),
+    activeMatchBorder: warning,
+    activeMatchColorOverviewRuler: warning,
+  };
+}
+
 /** `color` with the two-digit hex `alpha`, for any CSS color form; `fallback` when the canvas cannot read it. */
 function withAlpha(color, alpha, fallback) {
   probe ||= document.createElement("canvas").getContext("2d");
@@ -22,10 +42,10 @@ function withAlpha(color, alpha, fallback) {
 }
 
 export function terminalPalette(theme = P.getTheme?.()) {
-  // The darker chrome background, so the terminal matches the tab panel beside it.
-  const background = cssColor("--p-bg-dark", "#191919");
-  const foreground = cssColor("--p-text", "#d4d4d4");
-  const accent = cssColor("--p-accent", "#4daafc");
+  // That of the panel around it (style.css).
+  const background = cssColor("--terminal-ground", "#191919");
+  const foreground = cssColor("--pk-text", "#d4d4d4");
+  const accent = cssColor("--pk-accent", "#4daafc");
   const dark = theme?.isDark ?? (Number.parseInt(background.slice(1, 3), 16) < 128);
   const normal = dark
     ? ["#1f1f1f", "#cd3131", "#0dbc79", "#e5e510", "#2472c8", "#bc3fbc", "#11a8cd", "#e5e5e5"]

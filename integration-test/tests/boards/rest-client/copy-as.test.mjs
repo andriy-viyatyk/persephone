@@ -8,7 +8,7 @@ import {
 } from "./helpers.mjs";
 
 const collectionPath = "boards/rest-client/copy-as.rest.json";
-const COPY_CMD = '.request-copy-menu [role="menuitem"]:nth-of-type(2)';
+const COPY_CMD = '[data-name="copy-as-curl-cmd"]';
 const MARKER = "us2557-ran.txt";
 const RUN = `echo us2557>${MARKER}`;
 const BODY = [

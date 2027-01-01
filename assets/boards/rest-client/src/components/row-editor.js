@@ -1,18 +1,10 @@
 // Editable rows of headers, form fields and multipart fields. A row's inputs are never rebuilt while it lives.
-import { COMMON_HEADERS } from "../http-constants.js";
-import { createIconButton } from "./icons.js";
+import { element, iconButton, textButton, textInput, tooltipWhenCut } from "../dom.js";
+import { createHeaderSuggestions } from "./header-suggestions.js";
 import { t } from "../i18n.js";
-
-const HEADER_LIST = "rest-common-headers";
 
 const isBlank = row => !row.key && !row.value;
 const signature = row => JSON.stringify([row.key, row.value, row.enabled !== false, row.type ?? ""]);
-
-function element(tag, className) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    return node;
-}
 
 /** Sets a text field only when it differs, and keeps the caret of the focused one. */
 function setText(input, value) {
@@ -22,24 +14,11 @@ function setText(input, value) {
     if (input === document.activeElement) input.setSelectionRange(selectionStart, selectionEnd);
 }
 
-function ensureHeaderList() {
-    if (document.getElementById(HEADER_LIST)) return;
-    const list = element("datalist");
-    list.id = HEADER_LIST;
-    for (const header of COMMON_HEADERS) {
-        const option = element("option");
-        option.value = header;
-        list.append(option);
-    }
-    document.body.append(list);
-}
-
 /** `kind` is "headers", "form" or "multipart". `onRows` gets all rows after every change of the user. */
 export function createRowEditor({ kind, onRows, onBrowse }) {
     const multipart = kind === "multipart";
     const headers = kind === "headers";
     const root = element("div", multipart ? "kv-editor form-data-editor" : "kv-editor");
-    if (headers) ensureHeaderList();
     let items = []; // one { row, element, enabled, key, value, ... } per line
 
     const blankRow = () => (multipart
@@ -56,25 +35,21 @@ export function createRowEditor({ kind, onRows, onBrowse }) {
 
     const emit = () => onRows(items.map(item => ({ ...item.row })));
 
-    /** The blank last row has no delete button (absent, not hidden). */
-    function refreshRemoveButtons() {
+    /** The blank last row is only there to type in: it has no checkbox and no delete button. */
+    function refreshRows() {
         items.forEach((item, index) => {
-            const needed = index < items.length - 1 || !isBlank(item.row);
-            if (needed === Boolean(item.remove)) return;
-            if (!needed) {
+            const isSpare = index === items.length - 1 && isBlank(item.row);
+            item.element.toggleAttribute("data-spare", isSpare);
+            if (isSpare !== Boolean(item.remove)) return;
+            if (isSpare) {
                 item.remove.remove();
                 item.remove = undefined;
                 return;
             }
-            item.remove = createIconButton({
-                icon: "close",
-                name: multipart ? "form-data-delete" : "kv-row-delete",
-                title: t(multipart ? "formData.field.delete" : "fields.row.delete"),
-                onClick: () => {
-                    removeItem(item);
-                    changed();
-                },
-            });
+            item.remove = iconButton("close", t(multipart ? "formData.field.delete" : "fields.row.delete"), () => {
+                removeItem(item);
+                changed();
+            }, { name: multipart ? "form-data-delete" : "kv-row-delete" });
             item.element.append(item.remove);
         });
     }
@@ -85,7 +60,7 @@ export function createRowEditor({ kind, onRows, onBrowse }) {
             removeItem(items.at(-1));
         }
         if (!items.length || !isBlank(items.at(-1).row)) append(createItem(blankRow()));
-        refreshRemoveButtons();
+        refreshRows();
         emit();
     }
 
@@ -95,28 +70,25 @@ export function createRowEditor({ kind, onRows, onBrowse }) {
     }
 
     function removeItem(item) {
+        item.suggestions?.dispose();
         item.element.remove();
         items.splice(items.indexOf(item), 1);
     }
 
-    function textInput(className, dataName, placeholder, onInput) {
-        const input = element("input", className);
-        input.placeholder = placeholder;
-        input.dataset.name = dataName;
-        input.addEventListener("input", () => onInput(input.value));
+    function cellInput(className, name, label, value, onInput) {
+        const input = textInput({ className, name, label, onInput });
+        input.value = value;
+        input.dataset.clearable = "false"; // the x of the row is enough
+        tooltipWhenCut(input);
         return input;
     }
 
     function fileCell(item) {
         const cell = element("div", "form-data-file");
-        item.path = element("span", "file-path");
-        item.path.textContent = item.row.value || t("request.file.noneSelected");
-        const browse = element("button", "text-btn");
-        browse.type = "button";
-        browse.textContent = t("request.file.browse");
-        browse.dataset.name = "form-data-browse";
-        browse.addEventListener("click", () => onBrowse({ ...item.row }, items.indexOf(item)));
-        cell.append(item.path, browse);
+        item.path = element("span", "file-path", item.row.value || t("request.file.noneSelected"));
+        tooltipWhenCut(item.path);
+        cell.append(item.path, textButton(t("request.file.browse"),
+            () => onBrowse({ ...item.row }, items.indexOf(item)), { size: "small", name: "form-data-browse" }));
         return cell;
     }
 
@@ -124,11 +96,10 @@ export function createRowEditor({ kind, onRows, onBrowse }) {
     function buildValueCell(item) {
         item.value = item.path = undefined;
         if (multipart && item.row.type === "file") return fileCell(item);
-        item.value = textInput("kv-value", multipart ? "form-data-value" : "kv-row-value", t("fields.value"), text => {
+        item.value = cellInput("kv-value", multipart ? "form-data-value" : "kv-row-value", t("fields.value"), item.row.value, text => {
             item.row.value = text;
             changed();
         });
-        item.value.value = item.row.value;
         return item.value;
     }
 
@@ -140,24 +111,20 @@ export function createRowEditor({ kind, onRows, onBrowse }) {
     }
 
     function typeToggle(item) {
-        const type = element("button", "text-btn ghost form-data-type");
-        type.type = "button";
-        type.dataset.name = "form-data-type-toggle";
-        type.title = t("formData.type.toggleTitle");
-        type.textContent = t(item.row.type === "file" ? "formData.file" : "formData.text");
-        type.addEventListener("click", () => {
+        const type = textButton(t(item.row.type === "file" ? "formData.file" : "formData.text"), () => {
             item.row.type = item.row.type === "file" ? "text" : "file";
             item.row.value = "";
             replaceValueCell(item);
             changed();
-        });
+        }, { size: "small", variant: "quiet", name: "form-data-type-toggle" });
+        type.title = t("formData.type.toggleTitle");
         return type;
     }
 
     function createItem(row) {
         const item = { row: { ...row } };
         item.element = element("div", multipart ? "kv-row form-data-row" : "kv-row");
-        item.enabled = element("input");
+        item.enabled = element("input", "pk-checkbox");
         item.enabled.type = "checkbox";
         item.enabled.checked = row.enabled !== false;
         item.enabled.setAttribute("aria-label", t(headers ? "fields.header.enable" : "fields.field.enable"));
@@ -165,13 +132,12 @@ export function createRowEditor({ kind, onRows, onBrowse }) {
             item.row.enabled = item.enabled.checked;
             changed();
         });
-        item.key = textInput("kv-key", multipart ? "form-data-key" : "kv-row-key",
-            t(headers ? "fields.header.name" : "fields.key"), text => {
+        item.key = cellInput("kv-key", multipart ? "form-data-key" : "kv-row-key",
+            t(headers ? "fields.header.name" : "fields.key"), row.key, text => {
                 item.row.key = text;
                 changed();
             });
-        item.key.value = row.key;
-        if (headers) item.key.setAttribute("list", HEADER_LIST);
+        if (headers) item.suggestions = createHeaderSuggestions(item.key, () => item.value.focus());
         item.element.append(item.enabled, item.key);
         if (multipart) {
             item.type = typeToggle(item);
@@ -221,15 +187,20 @@ export function createRowEditor({ kind, onRows, onBrowse }) {
             items.splice(at, 0, item);
             root.insertBefore(item.element, keptTail?.element ?? null);
         }
-        refreshRemoveButtons();
+        refreshRows();
+    }
+
+    function clear() {
+        for (const item of items) item.suggestions?.dispose();
+        items = [];
+        root.replaceChildren();
     }
 
     function bind(rows) {
-        items = [];
-        root.replaceChildren();
+        clear();
         for (const row of shown(rows)) append(createItem(row));
-        refreshRemoveButtons();
+        refreshRows();
     }
 
-    return { element: root, bind, update, dispose: () => root.replaceChildren() };
+    return { element: root, bind, update, dispose: clear };
 }

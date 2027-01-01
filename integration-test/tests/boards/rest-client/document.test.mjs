@@ -152,7 +152,7 @@ export default [
             await ui.waitForRows((names) => names.length === 5);
 
             const menu = (name, item) => ui.inPanel(`() => {
-                const row = [...document.querySelectorAll('${ROW}')].find(node => node.querySelector('.request-name').textContent === ${JSON.stringify(name)});
+                const row = [...document.querySelectorAll('${ROW}')].find(node => node.querySelector('.pk-list-label').textContent === ${JSON.stringify(name)});
                 row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
                 document.querySelector('[data-name="${item}"]').click();
             }`);
@@ -162,7 +162,7 @@ export default [
             await ui.inPanel(`() => document.querySelector('[data-name="confirm-ok-requests"]').click()`);
             await ui.waitForRows((names) => names.length === 5 && !names.includes("Charlie"));
             await ui.inPanel(`() => {
-                const row = name => [...document.querySelectorAll('${ROW}')].find(node => node.querySelector('.request-name').textContent === name);
+                const row = name => [...document.querySelectorAll('${ROW}')].find(node => node.querySelector('.pk-list-label').textContent === name);
                 const data = new DataTransfer();
                 const from = row("Bravo"), to = row("Alpha");
                 from.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: data }));

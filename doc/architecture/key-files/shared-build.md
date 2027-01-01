@@ -17,7 +17,7 @@ Shared code with no other area, preload, scripts, configuration, sidecar crates 
 | AiVision core package: help search, result shaping, path resolution, computed members and the highlight overlay (ai-vision) | `/package.json` |
 | Excalidraw board library snapshot generator (manual, pinned-vendor copy plus dependency import-map scan and validation; not part of the Persephone build) | `/scripts/build-board-lib.mjs` |
 | REST Client board libraries, generated and committed by `npm run build-rest-client-lib`: CodeMirror and `lib/http-command.js` | `/scripts/build-rest-client-lib.mjs`, `/scripts/lib/http-command-build.mjs`, `/assets/boards/rest-client/lib/http-command.js` |
-| Bundled-board check in `npm run lint`: the generated `lib/http-command.js` and the copied board styles equal their source | `/scripts/bundled-boards-check.mjs` |
+| Bundled-board check in `npm run lint`: the generated `lib/http-command.js` equals its source | `/scripts/bundled-boards-check.mjs` |
 | Describe-table check (facade, namespace `.d.ts` and call-policy drift; explained type and option names; runs in `npm run lint`, `npm run describe-tables:check`) | `/scripts/describe-tables-check.mjs`, text rules `/scripts/lib/describe-row-text.mjs` |
 | Guide corpus check (front matter, 20,000-character page limit, 10,000 hub limit, links, exclude markers; `npm run guides:check`) | `/scripts/guides-check.mjs`, `/scripts/guides-check-entry.ts` |
 | Language pack validation command (`npm run i18n:check`) | `/scripts/i18n-check.mjs`, `/scripts/i18n-check-entry.ts` |

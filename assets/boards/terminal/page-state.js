@@ -1,15 +1,14 @@
-import { P, el, report, state, t } from "./board-context.js";
+import { P, report, state, t } from "./board-context.js";
 import { restoredTab } from "./terminal-tab.js";
 
 const STATE_KEY = "terminal-page-v1";
-// Tab panel widths, matching Persephone's browser page: it narrows to one icon column, rows lose their titles
-// below the compact width (a hover shows the floating tab instead), and their close buttons below the close width.
-const PANEL_MIN_WIDTH = 32;
-const PANEL_MAX_WIDTH = 520;
-const PANEL_COMPACT_WIDTH = 70;
-const PANEL_CLOSE_BUTTON_WIDTH = 100;
-// A new page opens with the tab panel collapsed to its icon column until the user has resized one.
-const PANEL_DEFAULT_WIDTH = 40;
+// Widths of the tab panel, in pixels. The least one leaves only the icons of the tabs, as on Persephone's browser page.
+export const PANEL_MIN_WIDTH = 34;
+export const PANEL_MAX_WIDTH = 520;
+// A new page opens with the icons only, until the user has resized one.
+export const PANEL_DEFAULT_WIDTH = PANEL_MIN_WIDTH;
+// Pages and the remembered width may be from a version in which the panel could be a little narrower.
+const SAVED_MIN_WIDTH = 32;
 // The last width the user dragged to, in board storage (shared by every Terminal page): a new page opens with it.
 const PANEL_WIDTH_STORAGE_KEY = "panelWidth";
 
@@ -18,7 +17,7 @@ function validState(value) {
     return false;
   }
   if (value.width !== undefined
-      && (!Number.isFinite(value.width) || value.width < PANEL_MIN_WIDTH || value.width > PANEL_MAX_WIDTH)) {
+      && (!Number.isFinite(value.width) || value.width < SAVED_MIN_WIDTH || value.width > PANEL_MAX_WIDTH)) {
     return false;
   }
   return value.tabs.every((tab) => tab
@@ -57,13 +56,10 @@ export function savePageState() {
 
 export function setPanelWidth(width) {
   state.width = Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_MAX_WIDTH, Math.round(width)));
-  document.documentElement.style.setProperty("--panel-width", `${state.width}px`);
-  el.panel.classList.toggle("compact", state.width < PANEL_COMPACT_WIDTH);
-  el.panel.classList.toggle("no-close", state.width < PANEL_CLOSE_BUTTON_WIDTH);
 }
 
 function validWidth(width) {
-  return Number.isFinite(width) && width >= PANEL_MIN_WIDTH && width <= PANEL_MAX_WIDTH;
+  return Number.isFinite(width) && width >= SAVED_MIN_WIDTH && width <= PANEL_MAX_WIDTH;
 }
 
 /** The width a page without its own saved width opens with: the remembered one, else collapsed. */

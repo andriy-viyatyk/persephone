@@ -24,6 +24,7 @@
   ],
   "editorKind": "content-host",
   "editorPriority": 21,
+  "ownPanels": true,
   "guides": "guides",
   "capabilities": [
     {

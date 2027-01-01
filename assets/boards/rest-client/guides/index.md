@@ -17,27 +17,30 @@ The guide is listed in the About page and in MCP `guides` as `installed-boards/r
 
 ## Layout
 
-The Requests secondary view contains the request tree and collection actions. In the main view, the selected request pane is above the response pane. Within the request pane, Headers is above Body. The request-body splitter resizes Headers and Body; the horizontal detail splitter resizes the request pane above the response pane.
+The Requests secondary view contains the request tree and collection actions. The main view has four panels below each other: the address (collection and name, method, URL and Send), Headers, Body, and Response. The gaps around Body are splitters: request-body-splitter resizes Headers and Body, and rest-detail-splitter the request above the response. A double-click on a splitter brings its first size back, and one on the header of a panel gives that side more or less room. The page remembers these sizes, the selected request and the closed collections.
 
-Segmented controls are div[role=radiogroup] groups. Click a matching data-value button, for example [data-name="body-type-select"] [data-value="raw"]; do not use native select() on them. method-label, body-language, and response-language are native selects. The two language controls are inside label.language-picker. Icon buttons expose their tooltip text in title. Conditional and repeated controls appear only when their view and row are present; repeated matches do not identify a row index.
+While a request takes longer, Cancel is in the place of Send. Ctrl+F in the body, in the headers as JSON and in the response finds a text, and replaces it where the text can be edited.
+
+Segmented controls are div[role=radiogroup] groups. Click a matching data-value segment, for example [data-name="body-type-select"] [data-value="raw"]. method-label, body-language, and response-language are fields with a list, not native selects: click the field, then the option by its data-name, such as method-post, body-language-json or response-language-plaintext. Icon buttons expose their tooltip text in aria-label. Conditional and repeated controls appear only when their view and row are present; repeated matches do not identify a row index. The request tree has only the rows that are in view in its page.
 
 ### Named controls
 
 | Control | Purpose |
 |---|---|
-| method-label, url-input, rest-send | Choose a method, edit the selected URL, and send the request. Send awaits the real network request. |
+| method-label, url-input, rest-send, rest-cancel | Choose a method, edit the selected URL, send the request, and cancel it while it runs. Send awaits the real network request. |
 | request-header-collection, request-header-name, request-copy-as, request-delete | Edit request metadata, copy as code, or delete the selected request. |
 | headers-view, headers-copy, kv-row-key, kv-row-value, kv-row-delete | Change header presentation, copy headers, edit keys, locate values, or delete repeated rows. |
-| request-body-splitter, body-type-select, body-language | Resize Headers/Body, choose none/raw/form-urlencoded/binary/form-data, and choose a raw language. |
+| request-body-splitter, body-type-select, body-language, binary-browse | Resize Headers/Body, choose none/raw/form-urlencoded/binary/form-data, choose a raw language, and choose the file of a binary body. |
 | form-data-key, form-data-type-toggle, form-data-value, form-data-browse, form-data-delete | Edit multipart names, switch text/file rows, locate text values, browse for files, and delete rows. |
 | rest-detail-splitter | Resize the request pane above the response pane. |
-| response-tab-select, response-headers-view, response-copy-headers, response-language, response-open-in-tab, response-save | Switch response views, copy response headers, set a view-local language override, open a text response in a tab, or save the response to a file. |
-| rest-client-tree, rest-tree-add, request-tree-collection, request-tree-item | View/manage the request tree, add a request, expand a collection, or select/open request actions. |
-| request-tree-duplicate, request-tree-delete, collection-tree-add, collection-tree-delete | Duplicate/delete a request or add/delete requests in a collection through tree context menus. |
+| response-tab-select, response-headers-view, response-copy-headers, response-language, response-open-in-tab, response-save | Switch response views, copy response headers, set a view-local language override, open a text response in a tab or a picture in the Image Viewer, or save the response to a file. |
+| rest-client-tree, rest-tree-search, rest-tree-add, request-tree-collection, request-tree-item | View/manage the request tree, find a request by name, add a request, expand a collection, or select/open request actions. |
+| request-tree-add, request-tree-duplicate, request-tree-delete, collection-tree-add, collection-tree-delete | Add a request through the context menu of the empty area, duplicate/delete a request, or add/delete requests in a collection through tree context menus. The Delete key is for the outlined row, where the arrow keys have gone, or else for the selected request; it asks first. |
+| find-text, replace-text | After Ctrl+F in the body, the JSON headers or the response: what to find and, where the text can be edited, its replacement. |
 | confirm-dialog-main, confirm-cancel-main, confirm-ok-main | Main-frame request deletion confirmation. |
 | confirm-dialog-requests, confirm-cancel-requests, confirm-ok-requests | Requests-frame request or collection deletion confirmation. |
 
-Open in Image Viewer, CodeMirror body content, and OS file pickers are unnamed. Open in Image Viewer opens the image data URL directly in a blob-URL Image Viewer page titled Image. Only Save to File asks for a path.
+CodeMirror body content and OS file pickers are unnamed. For a picture, response-open-in-tab opens the image data URL directly in a blob-URL Image Viewer page titled Image. Only Save to file asks for a path.
 
 ## Requests and responses
 
@@ -45,7 +48,7 @@ A collection root is { type: "rest-client", requests: [...] }. All request field
 
 The JSON header view shows the enabled headers; disabled ones stay as they are. A repeated name is a list. While the text is not valid JSON, only that request cannot be sent, and the text is kept until the page closes. Collection and name are saved as they are typed. A method outside the list is shown. What you are typing, the caret and the selection stay when a response arrives.
 
-The response pane shows body or headers and supports local response-language overrides. HTTP error statuses are ordinary responses. Transport and body-read failures resolve as status 0 responses. Binary response cache entries are session-only. Persisted text response cache data is capped at 9 MiB. Request upload bodies are capped at 32 MiB; the bridge has no file-size query, so file data is allocated by readFile before the cap can be checked.
+The response pane shows body or headers and supports local response-language overrides. HTTP error statuses are ordinary responses. Transport and body-read failures, and a cancelled request, resolve as status 0 responses; the panel shows the reason. Binary response cache entries are session-only. Persisted text response cache data is capped at 9 MiB. Request upload bodies are capped at 32 MiB; the bridge has no file-size query, so file data is allocated by readFile before the cap can be checked.
 
 A response is shown as text when its type is a text type (text/*, +json, +xml, JSON, XML, JavaScript, YAML and the like), and as binary for images, audio, video, fonts, documents, archives and other binary types. With an unknown or missing type the bytes decide, and the declared charset is used to decode text. Every HTTP response can be saved with the received bytes under a suggested file name; after a page reload, a text response in another encoding than UTF-8 is saved as UTF-8.
 

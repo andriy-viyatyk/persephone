@@ -13,6 +13,14 @@ async function closePage(ctx, pageId) {
 
 const tabPath = (pageId, tab, member) => `pages[${JSON.stringify(pageId)}].editor.app.tabs[${tab}].${member}`;
 const boardModule = 'await import(new URL("./board-context.js", location.href).href)';
+const tabRow = (id) => `.pk-tab-row:has([role="tab"][data-name="${id}"])`;
+const menuItem = (name) => `[role="menuitem"][data-name="${name}"]`;
+
+/** The position of the terminal that has the keyboard, -1 when it is somewhere else. */
+const focusedTab = (editor) => editor.evaluate(`async () => {
+    const { state } = ${boardModule};
+    return state.tabs.findIndex((tab) => tab.host?.contains(document.activeElement));
+}`);
 
 /** Opens a Terminal page on a fresh fixture folder, hands it to the test, and closes and removes both. */
 async function withTerminal(ctx, name, body) {
@@ -242,7 +250,7 @@ export default [
             await ctx.waitFor(tabPath(pageId, 0, "status"), (status) => status === "ended", { timeout: 30000 });
             await editor.evaluate(`async () => {
                 const { run } = ${boardModule};
-                document.querySelector(".tab-row").click();
+                document.querySelector('[role="tab"]').click();
                 run("restartSelected");
             }`);
             const tabs = await ctx.waitFor(() => editor.evaluate(`async () => {
@@ -265,12 +273,13 @@ export default [
                 return { ids: state.tabs.map((tab) => tab.id), selected: state.selected };
             }`);
             const openMenu = async (id) => {
-                await editor.click(`.tab-row[data-id="${id}"]`, { button: "right" });
-                return ctx.waitFor(() => editor.evaluate(`() => [...document.querySelectorAll(".popup-menu-item")]
-                    .map((item) => item.textContent + (item.disabled ? " (disabled)" : ""))`), (items) => items.length > 0);
+                await editor.click(tabRow(id), { button: "right" });
+                return ctx.waitFor(() => editor.evaluate(`() => [...document.querySelectorAll('[role="menuitem"]')]
+                    .map((item) => item.textContent + (item.getAttribute("aria-disabled") === "true" ? " (disabled)" : ""))`),
+                (items) => items.length > 0);
             };
-            const choose = (index) => editor.click(`.popup-menu-item:nth-child(${index})`);
-            const menuGone = () => ctx.waitFor(() => editor.evaluate("() => !document.querySelector('.popup-menu')"), Boolean);
+            const choose = (name) => editor.click(menuItem(name));
+            const menuGone = () => ctx.waitFor(() => editor.evaluate("() => !document.querySelector('[role=menu]')"), Boolean);
 
             for (let count = 0; count < 4; count += 1) await newTab();
             const [first, second, third, fourth, fifth] = (await read()).ids;
@@ -282,26 +291,112 @@ export default [
             ctx.expect((await read()).ids).toEqual([first, second, third, fourth, fifth]);
 
             // Closing a tab that is not selected keeps the selection.
-            await editor.click(`.tab-row[data-id="${fourth}"]`);
+            await editor.click(tabRow(fourth));
             await openMenu(first);
-            await choose(1);
+            await choose("close-tab");
             ctx.expect(await ctx.waitFor(read, (value) => value.ids.length === 4))
                 .toEqual({ ids: [second, third, fourth, fifth], selected: fourth });
 
             // The selected tab is among the closed ones, so the tab of the menu becomes the selected one.
             await openMenu(third);
-            await choose(3);
+            await choose("close-tabs-below");
             ctx.expect(await ctx.waitFor(read, (value) => value.ids.length === 2))
                 .toEqual({ ids: [second, third], selected: third });
 
             await openMenu(second);
-            await choose(2);
+            await choose("close-other-tabs");
             ctx.expect(await ctx.waitFor(read, (value) => value.ids.length === 1)).toEqual({ ids: [second], selected: second });
             ctx.expect(await openMenu(second)).toEqual(["Close", "Close Other Tabs (disabled)", "Close Tabs Below (disabled)"]);
             await editor.pressKey("Escape");
             await menuGone();
             const run = await runAtPrompt(ctx, pageId, 0, "echo us2678-alive");
             ctx.expect(run.output).toContain("us2678-alive");
+        });
+    }, { requires: ["launch"] }),
+
+    test("the keyboard is in the terminal after a tab, a menu, a new terminal and the x", async (ctx) => {
+        await withTerminal(ctx, "us2714-focus", async ({ pageId, editor }) => {
+            await runAtPrompt(ctx, pageId, 0, "echo us2714-ready");
+            await ctx.call(`pages[${JSON.stringify(pageId)}].editor.app.newTab`, [], { timeout: 60000 });
+            await ctx.waitFor(() => focusedTab(editor), (position) => position === 1);
+
+            await editor.click(tabRow(await ctx.call(tabPath(pageId, 0, "id"))));
+            ctx.expect(await focusedTab(editor)).toBe(0);
+
+            // The arrow beside the button for a new terminal lists the shells, the default one first and marked.
+            await editor.hover('[data-name="add-tab"] > :first-child');
+            await editor.click('[data-name="add-tab-more"]');
+            const shells = await ctx.waitFor(() => editor.evaluate(`() => [...document.querySelectorAll('[role^="menuitem"]')]
+                .map((item) => item.getAttribute("aria-checked"))`), (items) => items.length > 1);
+            ctx.expect(shells.map((checked) => checked === "true")).toEqual(shells.map((_, index) => index === 0));
+            await editor.pressKey("Escape");
+            ctx.expect(await focusedTab(editor)).toBe(0);
+
+            // In the narrow panel the line under the mouse is wide, and stays so when the tabs are drawn again.
+            const isWide = () => editor.evaluate(`() => {
+                const more = document.querySelector('[data-name="add-tab-more"]');
+                const { x, y, width, height } = more.getBoundingClientRect();
+                return width > 0 && more.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+            }`);
+            ctx.expect(await isWide()).toBe(true);
+            await editor.pressKey("Control+Shift+PageDown");
+            await ctx.waitFor(() => focusedTab(editor), (position) => position === 1);
+            ctx.expect(await isWide()).toBe(true);
+
+            await editor.click('[data-name="add-tab-more"]');
+            await editor.click('[role^="menuitem"]:first-child');
+            await ctx.waitFor(() => focusedTab(editor), (position) => position === 2, { timeout: 30000 });
+
+            // In the narrow panel the x is seen while the mouse is on the tab.
+            await editor.hover('.pk-tab-row:has([aria-selected="true"])');
+            await editor.click('.pk-tab[data-selected] [data-name="close-tab"]');
+            ctx.expect(await focusedTab(editor)).toBe(1);
+        });
+    }, { requires: ["launch", "windows"] }),
+
+    test("the find bar marks and counts what is in the terminal", async (ctx) => {
+        await withTerminal(ctx, "us2714-find", async ({ pageId, editor }) => {
+            await runAtPrompt(ctx, pageId, 0, String.raw`node -e "for (let i = 1; i <= 120; i++) console.log('harbour ' + (i % 40 ? i : 'us' + 2714))"`);
+            const count = (wanted) => ctx.waitFor(() => editor.evaluate("() => document.querySelector('#search-count').textContent"),
+                (text) => text === wanted);
+            await editor.pressKey("Control+Shift+F");
+            await editor.type("#search-input", "harbour US2714");
+            // The newest place first; Enter goes on with the oldest.
+            await count("3 of 3");
+            await editor.pressKey("Shift+Enter");
+            await count("2 of 3");
+            await editor.pressKey("F3");
+            await editor.pressKey("Enter");
+            await count("1 of 3");
+            await editor.type("#search-input", "us2714-nowhere");
+            await count("Nothing found");
+            await editor.pressKey("Escape");
+            ctx.expect(await editor.evaluate("() => document.querySelector('#search').hidden")).toBe(true);
+            ctx.expect(await focusedTab(editor)).toBe(0);
+        });
+    }, { requires: ["launch", "windows"] }),
+
+    test("a page saved by Terminal 1.0 opens with its tabs and width", async (ctx) => {
+        await withTerminal(ctx, "us2714-saved", async ({ editor }) => {
+            await editor.evaluate(`async () => {
+                const { state } = ${boardModule};
+                const binding = state.binding;
+                const tab = (id, title) => ({ id, shellId: "", title, fallbackLabel: title, sessionId: "", cwd: "" });
+                await window.persephone.pageState.set("terminal-page-v1", JSON.stringify({ version: 1, binding,
+                    tabs: [tab("one", "Harbour"), tab("two", "Lighthouse")], selected: "two", width: 210 }));
+                window.us2714OldDocument = true;
+            }`);
+            await editor.reload();
+            const seen = await ctx.waitFor(async () => {
+                try {
+                    return await editor.evaluate(`() => window.us2714OldDocument ? null : {
+                        tabs: [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent),
+                        selected: document.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
+                        width: document.querySelector("#tab-panel").offsetWidth,
+                    }`);
+                } catch { return null; }
+            }, (value) => value?.tabs.length === 2 && value.width === 210, { timeout: 30000 });
+            ctx.expect(seen).toEqual({ tabs: ["Harbour", "Lighthouse"], selected: "Lighthouse", width: 210 });
         });
     }, { requires: ["launch"] }),
 ];

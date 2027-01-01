@@ -8,6 +8,8 @@ import {
 const PREFIX = "us2610";
 const HEADER_ROWS = ".request-subpanel:not(.body-block) .kv-row";
 const JSON_EDITOR = ".headers-json-surface .cm-content";
+/** Its text can be higher than the panel, and then its middle cannot be clicked. */
+const JSON_BOX = ".headers-json-surface .cm-scroller";
 const JSON_MODE = '[data-name="headers-view"] [data-value="JSON"]';
 const TABLE_MODE = '[data-name="headers-view"] [data-value="Table"]';
 const GROUP_ONE = '[data-collection-id="__col__One"]';
@@ -42,12 +44,14 @@ export default [
             await open(ctx, "typing.rest.json", [only], async (ui) => {
                 await ui.waitForUrlField(only.url);
                 const splitter = '[data-name="rest-detail-splitter"]';
-                const ratio = () => ui.inMain(`() => document.querySelector('${splitter}').getAttribute("aria-valuenow")`);
+                const responseHeight = () => ui.inMain(`() => Number(document.querySelector('${splitter}').getAttribute("aria-valuenow"))`);
+                const firstHeight = await responseHeight();
                 for (let step = 0; step < 3; step++) {
                     await ui.editor.switchTab(ui.main);
                     await ui.editor.pressKey("ArrowUp", { target: splitter, focus: "focus" });
                 }
-                ctx.expect(await ratio()).toBe("64");
+                const height = await responseHeight();
+                ctx.expect(height > firstHeight).toBe(true);
 
                 const release = server.hold();
                 await click(ui, '[data-name="rest-send"]');
@@ -61,8 +65,8 @@ export default [
 
                 const focused = await ui.inMain("() => Boolean(document.activeElement.closest('.body-cm-surface'))");
                 const body = (await requestsOf(ctx, ui.id))[0].body;
-                ctx.expect({ focused, body, ratio: await ratio() })
-                    .toEqual({ focused: true, body: "abXcdef", ratio: "64" });
+                ctx.expect({ focused, body, height: await responseHeight() })
+                    .toEqual({ focused: true, body: "abXcdef", height });
                 // The undo history is still there.
                 await press(ui, "Control+z");
                 await waitForRequests(ctx, ui.id, (list) => list[0].body === "abcdef");
@@ -81,13 +85,13 @@ export default [
             await press(ui, "Tab", "a", "b");
 
             const shown = await ui.inMain(`() => ({
-                method: document.querySelector('[data-name="method-label"]').value,
-                focused: document.activeElement.className,
+                method: document.querySelector('[data-name="method-label"] input').value,
+                focused: document.activeElement.dataset.name,
                 rows: document.querySelectorAll('${HEADER_ROWS}').length,
             })`);
             const headers = (await requestsOf(ctx, ui.id))[0].headers.filter((row) => row.key || row.value);
             ctx.expect({ ...shown, headers }).toEqual({
-                method: "PROPFIND", focused: "kv-value", rows: 2,
+                method: "PROPFIND", focused: "kv-row-value", rows: 2,
                 headers: [{ key: "X-New", value: "ab", enabled: true }],
             });
         });
@@ -97,43 +101,129 @@ export default [
         const list = Array.from({ length: 80 }, (_, index) => request(
             `us2610-t${index}`, `Request ${index}`, index < 40 ? "One" : "Two", "GET", ctx.httpUrl(`/echo?t=${index}`)));
         await open(ctx, "tree.rest.json", list, async (ui) => {
-            await ui.waitForRows((names) => names.length === 80);
+            await ui.waitForRows((names) => names.includes("Request 0"));
+            // The rows of the tree lie in a container that scrolls, and only those in view are in the page.
             const tree = () => ui.inPanel(`() => {
-                const view = document.querySelector('.requests-view');
-                const one = document.querySelector('${GROUP_ONE}');
-                const selected = document.querySelector('[data-name="request-tree-item"][aria-current="true"]');
+                const rows = [...document.querySelectorAll('[data-request-id]')];
+                const selected = rows.find(row => row.getAttribute('aria-selected') === 'true');
                 const box = selected?.getBoundingClientRect();
+                const edge = document.querySelector('[role="tree"]').getBoundingClientRect();
                 return {
-                    expanded: one.getAttribute("aria-expanded"),
-                    scrollTop: Math.round(view.scrollTop),
+                    expanded: document.querySelector('${GROUP_ONE}')?.getAttribute("aria-expanded") ?? null,
+                    first: rows[0]?.dataset.requestId ?? null,
                     selected: selected?.dataset.requestId ?? null,
-                    // Below the sticky header, inside the frame (a fraction of a pixel aside).
-                    visible: Boolean(box && box.height && box.bottom <= innerHeight + 1
-                        && box.top >= view.querySelector('.tree-header').getBoundingClientRect().bottom - 1),
-                    rows: one.nextElementSibling.querySelectorAll('[data-name="request-tree-item"]').length,
+                    name: selected?.querySelector('.pk-list-label').textContent ?? null,
+                    visible: Boolean(box && box.height && box.top >= edge.top - 1 && box.bottom <= edge.bottom + 1),
                 };
             }`);
             await ui.editor.switchTab(PANEL);
             await ui.editor.click(GROUP_ONE);
-            await ui.inPanel("() => { document.querySelector('.requests-view').scrollTop = 100000; }");
+            ctx.expect((await tree()).expanded).toBe("false");
+            await ui.editor.switchTab(PANEL);
+            await ui.editor.click('[data-request-id="us2610-t40"]');
+            await ui.waitForUrlField(list[40].url);
+            await ui.editor.switchTab(PANEL);
+            await ui.editor.pressKey("End");
+            await ui.waitForRows((names) => names.includes("Request 79"));
             const before = await tree();
-            ctx.expect(before.scrollTop > 0).toBe(true);
             await ui.editor.switchTab(PANEL);
             await ui.editor.click('[data-request-id="us2610-t79"]');
             await ui.waitForUrlField(list[79].url);
             const after = await tree();
-            ctx.expect({ expanded: after.expanded, scrollTop: after.scrollTop, selected: after.selected })
-                .toEqual({ expanded: "false", scrollTop: before.scrollTop, selected: "us2610-t79" });
+            ctx.expect(after).toEqual({ ...before, selected: "us2610-t79", name: "Request 79", visible: true });
 
-            // A new request in a collapsed group is shown.
-            await ui.inPanel(`() => {
-                document.querySelector('${GROUP_ONE}')
-                    .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
-                document.querySelector('[data-name="collection-tree-add"]').click();
-            }`);
-            const added = await ctx.waitFor(tree, (state) => state.rows === 41 && state.visible, { timeout: 10000 });
-            ctx.expect(added.expanded).toBe("true");
+            // Selected by an agent in a closed collection: it opens, and the row is in view.
+            await appOf(ctx, ui.id).selectRequest("us2610-t20");
+            await ctx.waitFor(tree, (state) => state.selected === "us2610-t20" && state.visible, { timeout: 10000 });
+
+            // A new request in a closed collection is shown too.
+            await ui.editor.switchTab(PANEL);
+            await ui.editor.pressKey("Home", { target: '[role="tree"]', focus: "focus" });
+            await ctx.waitFor(tree, (state) => state.expanded === "true", { timeout: 10000 });
+            await ui.editor.switchTab(PANEL);
+            await ui.editor.click(GROUP_ONE);
+            await ui.editor.click(GROUP_ONE, { button: "right" });
+            await ui.editor.click('[data-name="collection-tree-add"]');
+            await ctx.waitFor(tree, (state) => state.selected !== null && !state.selected.startsWith("us2610") && state.visible, { timeout: 10000 });
+            ctx.expect((await requestsOf(ctx, ui.id)).at(-1).collection).toBe("One");
         });
+    }),
+
+    test("views: search in the tree, and the Delete key", async (ctx) => {
+        const list = ["Tides", "Waves", "Wind"].map((name) => request(`us2715-${name}`, name, "Sea", "GET", ctx.httpUrl(`/echo?${name}`)));
+        await open(ctx, "search.rest.json", list, async (ui) => {
+            await ui.waitForRows((names) => names.length === 3);
+            const SEARCH = '[data-name="rest-tree-search"]';
+            const DIALOG = '[data-name="confirm-dialog-requests"]';
+            const inTree = async (run) => { await ui.editor.switchTab(PANEL); return run(); };
+            await inTree(() => ui.editor.type(SEARCH, "wav"));
+            await ui.waitForRows((names) => names.join() === "Waves");
+            await inTree(() => ui.editor.clear(SEARCH)); // with the Delete key, which is for the text there
+            await ui.waitForRows((names) => names.length === 3);
+            ctx.expect(await ui.inPanel(`() => document.querySelector('${DIALOG}')`)).toBe(null);
+
+            await inTree(() => ui.editor.click('[data-request-id="us2715-Waves"]'));
+            await ui.waitForUrlField(list[1].url);
+            await inTree(() => ui.editor.pressKey("Delete"));
+            await ui.editor.click('[data-name="confirm-ok-requests"]');
+            await ui.waitForRows((names) => names.join() === "Tides,Wind");
+        });
+    }),
+
+    test("views: the page remembers sizes and closed collections", async (ctx) => {
+        const list = [request("us2715-a", "A", "One", "GET", ctx.httpUrl("/echo?a")), request("us2715-b", "B", "Two", "GET", ctx.httpUrl("/echo?b"))];
+        await open(ctx, "remembered.rest.json", list, async (ui) => {
+            await ui.waitForUrlField(list[0].url);
+            const sizes = () => ui.inMain(`() => [...document.querySelectorAll('[role="separator"]')]
+                .map(node => [node.dataset.name, node.getAttribute("aria-valuenow")])`);
+            const closed = () => ui.inPanel(`() => document.querySelector('[data-collection-id="__col__Two"]')?.getAttribute("aria-expanded") ?? null`);
+            const first = await sizes();
+            for (const [name] of first) {
+                await ui.editor.switchTab(ui.main);
+                await ui.editor.pressKey("ArrowUp", { target: `[data-name="${name}"]`, focus: "focus" });
+            }
+            const chosen = await sizes();
+            ctx.expect(chosen.some(([, size], index) => size === first[index][1])).toBe(false);
+            await ui.editor.switchTab(PANEL);
+            await ui.editor.click('[data-collection-id="__col__Two"]');
+            await ctx.waitFor(closed, (value) => value === "false", { timeout: 10000 });
+
+            await ctx.app.pages[ui.id].editor.reload();
+            await ui.waitForUrlField(list[0].url);
+            ctx.expect(await sizes()).toEqual(chosen);
+            await ctx.waitFor(closed, (value) => value === "false", { timeout: 10000 });
+
+            // A selection opens the collection around it, and it is still open the next time.
+            await appOf(ctx, ui.id).selectRequest(list[1].id);
+            await ctx.waitFor(closed, (value) => value === "true", { timeout: 10000 });
+            await ctx.app.pages[ui.id].editor.reload();
+            await ui.waitForUrlField(list[1].url);
+            await ctx.waitFor(closed, (value) => value === "true", { timeout: 10000 });
+        });
+    }),
+
+    test("views: a request in progress can be cancelled", async (ctx) => {
+        const server = await loopback();
+        const only = request("us2715-cancel", "Cancel", "", "GET", `${server.origin}/slow`);
+        const release = server.hold();
+        try {
+            await open(ctx, "cancel.rest.json", [only], async (ui) => {
+                await ui.waitForUrlField(only.url);
+                await click(ui, '[data-name="rest-send"]');
+                // Cancel takes the place of Send when the request takes longer.
+                await ctx.waitFor(() => ui.editor.isVisible('[data-name="rest-cancel"]'), (visible) => visible === true, { timeout: 10000 });
+                ctx.expect(await ui.editor.isVisible('[data-name="rest-send"]')).toBe(false);
+                await click(ui, '[data-name="rest-cancel"]');
+                const response = await ctx.waitFor(() => appOf(ctx, ui.id).response, Boolean, { timeout: 10000 });
+                ctx.expect(response.status).toBe(0);
+                await ctx.waitFor(() => ui.inMain("() => document.querySelector('.response-viewer').innerText"),
+                    (text) => text.includes(response.body), { timeout: 10000 });
+                ctx.expect(await ui.editor.isVisible('[data-name="rest-send"]')).toBe(true);
+            });
+        } finally {
+            release();
+            server.close();
+        }
     }),
 
     test("views: JSON headers are sent", async (ctx) => {
@@ -147,7 +237,7 @@ export default [
             await ui.waitForUrlField(only.url);
             await click(ui, JSON_MODE);
             const shownFirst = JSON.parse(await jsonText(ui));
-            await click(ui, JSON_EDITOR);
+            await click(ui, JSON_BOX);
             await press(ui, "Control+a");
             await ui.inMain(`() => {
                 const data = new DataTransfer();
@@ -178,7 +268,7 @@ export default [
         await open(ctx, "bad.rest.json", [a, b], async (ui) => {
             await ui.waitForUrlField(a.url);
             await click(ui, JSON_MODE);
-            await click(ui, JSON_EDITOR);
+            await click(ui, JSON_BOX);
             await press(ui, "Control+End", "x", "y");
             await ctx.waitFor(() => appOf(ctx, ui.id).headersJsonInvalid, (value) => value === true, { timeout: 10000 });
             const text = await jsonText(ui);
@@ -197,7 +287,7 @@ export default [
             ctx.expect(await appOf(ctx, ui.id).headersJsonInvalid).toBe(true);
 
             // The table was chosen for B; the text of A stays under the user when it parses again.
-            await click(ui, JSON_EDITOR);
+            await click(ui, JSON_BOX);
             await press(ui, "Control+End", "Backspace", "Backspace");
             await ctx.waitFor(() => appOf(ctx, ui.id).headersJsonInvalid, (value) => value === false, { timeout: 10000 });
             ctx.expect(await ui.inMain(`() => document.querySelector('${JSON_EDITOR}')?.contains(document.activeElement)

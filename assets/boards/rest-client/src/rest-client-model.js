@@ -23,6 +23,10 @@ export class RestClientModel {
     headersMode = "Table";
     headerDrafts = new HeaderDrafts();
     executing = false;
+    /** The request that runs now; another one can be selected meanwhile. */
+    executingId = "";
+    /** What this page remembers about the look of the view: `responseSize` and `headersSize`, in percent. */
+    viewState = {};
     response = null;
     responseTime = 0;
     responseCache;
@@ -64,7 +68,9 @@ export class RestClientModel {
     }
 
     async load() {
-        this.bridge.state.init({ selectedRequestId: null }, { restorableKeys: ["selectedRequestId"] });
+        this.bridge.state.init({ selectedRequestId: null }, {
+            restorableKeys: ["selectedRequestId", "responseSize", "headersSize", "collapsedCollections"],
+        });
         // Subscribed before the first read, so that no change falls between them.
         this.#unsubscribeContent = this.bridge.host.onContentChange(content => {
             if (this.document.receive(content)) this.#sync();
@@ -81,6 +87,7 @@ export class RestClientModel {
         if (this.hasContentHost) this.#unsubscribeFlush = this.bridge.host.onFlush(() => this.document.flush());
 
         const sharedState = await this.bridge.state.get();
+        this.viewState = sharedState;
         await this.responseCache.load();
         this.#sync({ selectId: sharedState.selectedRequestId });
         this.#restoreSelectedResponse();
@@ -88,6 +95,8 @@ export class RestClientModel {
         this.#notify();
         this.tree.start(await this.bridge.state.get());
     }
+
+    saveViewState(patch) { this.bridge.state.merge(patch); }
 
     /** The one refresh path after every change of the document or the selection. */
     #sync({ selectId = this.selectedRequestId } = {}) {
@@ -274,6 +283,7 @@ export class RestClientModel {
         if (this.headerDrafts.has(id)) throw new Error(t("errors.invalidHeadersBeforeSend"));
         this.#requestController = new AbortController();
         this.executing = true;
+        this.executingId = id;
         if (id === this.selectedRequestId) this.response = null;
         this.#notify();
         const result = await executeRequest(copyRequest(request), this.#requestController.signal);
@@ -285,6 +295,7 @@ export class RestClientModel {
             this.responseTime = result.responseTime;
         } else this.#restoreSelectedResponse();
         this.executing = false;
+        this.executingId = "";
         this.#notify();
         return copyResponse(result.response);
     }

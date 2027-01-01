@@ -1,20 +1,21 @@
+import { element } from "../dom.js";
 import { t } from "../i18n.js";
 
-/** The page of a collection that cannot be read. */
+/** Instead of the view when the collection cannot be read. */
 export function createErrorPage({ details }) {
-    const element = document.createElement("section");
-    element.className = "error";
-    element.hidden = true;
-    const title = document.createElement("h1");
-    title.textContent = t("errors.collection.read");
-    const message = document.createElement("pre");
-    element.append(title);
+    const page = element("section", "error-page");
+    page.hidden = true;
+    const message = element("span", "error-details");
+    page.append(element("strong", "", t("errors.collection.read")));
     // The parse message can quote the file; only the main frame has it.
-    if (details) element.append(message);
+    if (details) {
+        page.classList.add("pk-panel");
+        page.append(message);
+    }
     return {
-        element,
+        element: page,
         update(error) {
-            element.hidden = !error;
+            page.hidden = !error;
             message.textContent = error || "";
         },
     };

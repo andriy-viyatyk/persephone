@@ -199,8 +199,10 @@ grants, and installed record remain intact; persisted page roots and category pi
 replacement map, so disabling the bundled board makes the trusted installation eligible again.
 
 A board page cannot import app source, so a bundled board carries committed copies: the REST Client's
-`lib/http-command.js` is built from `src/shared/http-command/` (`npm run build-rest-client-lib`), and `board-base.css`
-and `dialog.css` are copied from their sources. `scripts/bundled-boards-check.mjs` (in `npm run lint`) fails when one differs.
+`lib/http-command.js` is built from `src/shared/http-command/` (`npm run build-rest-client-lib`), and
+`scripts/bundled-boards-check.mjs` (in `npm run lint`) fails when it is out of date. Terminal and REST Client are built
+with persephone-ui-kit and, like every board, have a copy of their own in `lib/ui-kit/` (the commit is in its `VERSION.txt`).
+A new kit reaches them only when somebody copies it from `assets/ui-kit/` and looks at the board.
 
 A board page that cannot show its board (not found, not trusted, disabled, content error) shows the reason under the
 page toolbar, with its editor switch. A disabled bundled board offers **Enable** there, and its Board properties has

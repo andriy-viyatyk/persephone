@@ -24,6 +24,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **More works with the keyboard.** Arrow keys move in link lists and folder pages, and `Shift` with them selects in a folder page. A splitter moves with the arrow keys, and a double-click gives it its first size again.
 - **Browser tabs: the middle mouse button closes a tab,** and with the focus in the tabs so does `Delete`; `Ctrl+Up` and `Ctrl+Down` move it.
 - **Small helps in fields and lists.** A field with text shows an **×** to empty it while the mouse is on it, a long drop-down list can be made larger at its corner, and a path without enough room puts its first parts into a menu.
+- **Terminal and REST Client have the new look too.** The tabs of the Terminal look and work like those of the browser, and **Find** marks every place and counts them. REST Client has more room for the body and the response, a search for requests, find and replace with `Ctrl+F`, and remembers the sizes of its panels and the closed collections.
 - **Close several terminals at once.** Right-click a tab of the Terminal board for **Close**, **Close Other Tabs** and **Close Tabs Below**.
 - **Boards without a status bar have no empty footer** below them any more, for example the Excel Viewer.
 - **Boards can lie on the page with panels of their own,** like Settings or the browser, without a frame around all of them (`ownPanels` in the manifest). The new Agent Chat and Excel Viewer do.
@@ -52,6 +53,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Scripts: `ui.dialog.confirm` in the Log View shows `["Yes", "No"]` by default,** in this order. Buttons that you give stay as you give them.
 - **Scripts and agents that look for elements of Persephone's window:** the browser tabs are `browser-tabs-root` (it was `tabs-panel-host`), **Edit Columns** is `grid-edit-columns`, and `grid-search-clear` is gone. Rows, menus, dialogs and grid cells have other `data-type` values and classes; use a `data-name`, a role or `elements`.
 - **Themes: 28 colours that nothing used are gone,** such as those of the grid and the minimap. A custom theme that sets one still works. `app.themes.contrast()` compares status texts with the page background (`error-text/bg-default`).
+- **Scripts and agents that click in the REST Client:** `method-label`, `body-language` and `response-language` are no `<select>` any more. Click the field, then an option such as `method-post` or `body-language-json`.
 - **Scripts: `minor` of a menu item has no effect,** and `closeSearch()` of Markdown Preview keeps the search text.
 
 ---

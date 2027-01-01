@@ -1,49 +1,22 @@
+import { Dialog } from "../../lib/ui-kit/core.js";
 import { t } from "../i18n.js";
 
-/**
- * In-board confirmation modal on the native <dialog> element, styled by styles/dialog.css.
- *
- * In the board and not window.confirm, so that it follows the board theme and has data-names.
- */
-export function confirmDialog(message, { title = t("confirm.title"), okLabel = t("confirm.delete"), view = "main" } = {}) {
-    const suffix = view === "requests" ? "requests" : "main";
-    return new Promise((resolve) => {
-        const dialog = document.createElement("dialog");
-        dialog.dataset.name = `confirm-dialog-${suffix}`;
-        const form = document.createElement("form");
-        form.method = "dialog";
-
-        const header = document.createElement("div");
-        header.className = "dialog-header";
-        const heading = document.createElement("span");
-        heading.textContent = title;
-        header.append(heading);
-
-        const body = document.createElement("div");
-        body.className = "dialog-body";
-        body.textContent = message;
-
-        const footer = document.createElement("div");
-        footer.className = "dialog-footer";
-        const cancel = document.createElement("button");
-        cancel.value = "cancel";
-        cancel.textContent = t("confirm.cancel");
-        cancel.dataset.name = `confirm-cancel-${suffix}`;
-        const ok = document.createElement("button");
-        ok.value = "ok";
-        ok.className = "primary";
-        ok.textContent = okLabel;
-        ok.dataset.name = `confirm-ok-${suffix}`;
-        footer.append(cancel, ok);
-
-        form.append(header, body, footer);
-        dialog.append(form);
-        dialog.addEventListener("close", () => {
-            resolve(dialog.returnValue === "ok");
-            dialog.remove();
-        }, { once: true });
-        document.body.append(dialog);
-        dialog.showModal();
-        ok.focus();
+/** Asks before something is deleted. `view` is "main" or "requests" and ends the names of the dialog's parts. */
+export function confirmDelete(question, view) {
+    return new Promise(resolve => {
+        let isSure = false;
+        const dialog = new Dialog({
+            title: question,
+            buttons: [
+                { label: t("confirm.delete"), variant: "danger", name: `confirm-ok-${view}`, onClick: () => { isSure = true; } },
+                { label: t("confirm.cancel"), name: `confirm-cancel-${view}` },
+            ],
+            onClose: () => {
+                resolve(isSure);
+                dialog.dispose();
+            },
+        });
+        dialog.root.dataset.name = `confirm-dialog-${view}`;
+        dialog.open();
     });
 }

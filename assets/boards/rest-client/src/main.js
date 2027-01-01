@@ -4,9 +4,18 @@ import { createErrorPage } from "./views/error-page.js";
 import { createRequestPane } from "./views/request-pane.js";
 import { createResponseViewer } from "./views/response-viewer.js";
 import { createRequestTree } from "./views/request-tree.js";
-import { createSplitter } from "./components/splitter.js";
+import { createPaneSplitter } from "./components/pane-splitter.js";
 import { createAiVisionModel, elements } from "./ai-vision-model.js";
-import { t } from "./i18n.js";
+import { element } from "./dom.js";
+import { t, translateKit } from "./i18n.js";
+import { startClearButtons, startTooltips } from "../lib/ui-kit/core.js";
+
+translateKit();
+startTooltips();
+startClearButtons();
+
+/** Of the height of the page. */
+const RESPONSE_SIZE = "44%";
 
 const root = document.querySelector("#app");
 const isMain = persephone.view === "main";
@@ -20,32 +29,30 @@ const send = async id => {
     catch (error) { persephone.notify(error?.message || t("errors.send"), "warning"); }
 };
 
-function element(tag, className) {
-    const node = document.createElement(tag);
-    node.className = className;
-    return node;
-}
-
 /** The request above the response. Built once; `update` shows the model's current state. */
 function createMainViews() {
+    root.classList.add("pk-page");
     const failure = createErrorPage({ details: true });
     const board = element("div", "board");
-    const detail = element("div", "request-response-layout");
-    const requestRoot = element("div", "request-pane-root");
-    const responseRoot = element("div", "response-pane-root");
-    const splitter = createSplitter({ name: "rest-detail-splitter", orientation: "horizontal", initial: 70 });
     const request = createRequestPane(model, { onSend: send, onCancel: () => model.cancelRequest() });
     const response = createResponseViewer(model);
-    requestRoot.append(request.element);
-    responseRoot.append(response.element);
-    detail.append(requestRoot, splitter.element, responseRoot);
-    board.append(detail);
+    const splitter = createPaneSplitter({
+        name: "rest-detail-splitter", label: t("accessibility.resizeRequestResponse"), resizes: "after",
+        size: RESPONSE_SIZE, min: 84, minOther: 250,
+        onChange: responseSize => model.saveViewState({ responseSize }),
+    });
+    board.append(request.element, splitter.element, response.element);
     board.hidden = true;
     root.append(failure.element, board);
-    splitter.refresh();
-    for (const header of [...request.headers, response.header]) header.addEventListener("dblclick", () => splitter.toggle());
+    for (const header of [request.header, response.header]) splitter.toggleBy(header);
+    let restored = false;
     return {
         update() {
+            if (!restored) {
+                splitter.restore(model.viewState.responseSize);
+                request.restore(model.viewState);
+                restored = true;
+            }
             failure.update(model.error);
             board.hidden = Boolean(model.error); // hidden, not destroyed
             if (model.error) return;

@@ -3,7 +3,7 @@ export const state = {
   binding: null,
   tabs: [],
   selected: null,
-  width: 40,
+  width: 34,
   providers: [],
   settings: {},
   fontSize: 14,
@@ -28,16 +28,13 @@ export const actions = {};
 
 export const el = {
   workspace: document.querySelector("#workspace"),
-  newTab: document.querySelector("#new-tab"),
-  newTabMenu: document.querySelector("#new-tab-menu"),
-  newTabRow: document.querySelector("#new-tab-row"),
-  rows: document.querySelector("#tab-rows"),
   panel: document.querySelector("#tab-panel"),
-  splitter: document.querySelector("#splitter"),
   terminalArea: document.querySelector("#terminal-area"),
   empty: document.querySelector("#empty"),
+  emptyNew: document.querySelector("#empty-new"),
   search: document.querySelector("#search"),
   searchInput: document.querySelector("#search-input"),
+  searchCount: document.querySelector("#search-count"),
   searchPrev: document.querySelector("#search-prev"),
   searchNext: document.querySelector("#search-next"),
   searchClose: document.querySelector("#search-close"),
@@ -84,20 +81,4 @@ export function visibleTab() {
 
 export function isCurrent(tab) {
   return state.tabs.includes(tab) && tab.generation > 0;
-}
-
-export function applyTranslations() {
-  for (const node of document.querySelectorAll("[data-i18n]")) {
-    node.textContent = t(node.dataset.i18n);
-  }
-  for (const node of document.querySelectorAll("[data-i18n-placeholder]")) {
-    node.placeholder = t(node.dataset.i18nPlaceholder);
-  }
-  for (const node of document.querySelectorAll("[data-i18n-aria-label]")) {
-    node.setAttribute("aria-label", t(node.dataset.i18nAriaLabel));
-  }
-  for (const node of document.querySelectorAll("[data-i18n-title]")) {
-    node.title = t(node.dataset.i18nTitle);
-  }
-  document.documentElement.lang = P.locale?.code || "en";
 }

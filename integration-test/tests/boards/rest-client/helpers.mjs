@@ -104,7 +104,8 @@ export async function frames(ctx, id) {
         await editor.click(URL_INPUT);
         await editor.pressKey("Control+s");
     };
-    const rowNames = () => inPanel(`() => [...document.querySelectorAll('${ROW} .request-name')].map(node => node.textContent)`);
+    /** Only the rows in view are in the page; the tests that count them have few. */
+    const rowNames = () => inPanel(`() => [...document.querySelectorAll('${ROW}')].map(row => row.querySelector('.pk-list-label').textContent)`);
     const waitForRows = (predicate) => ctx.waitFor(rowNames, predicate, { timeout: 10000 });
     return { editor, main, inMain, inPanel, waitForUrlField, typeUrl, save, rowNames, waitForRows };
 }

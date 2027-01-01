@@ -4,30 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Terminal</title>
-  <link rel="stylesheet" href="./board-base.css">
+  <link rel="stylesheet" href="./lib/ui-kit/core.css">
+  <link rel="stylesheet" href="./lib/ui-kit/advanced.css">
   <link rel="stylesheet" href="./lib/xterm.css">
   <link rel="stylesheet" href="./style.css">
 </head>
-<body>
+<body class="pk-page">
   <main id="workspace" data-i18n-aria-label="app.workspace">
-    <aside id="tab-panel" hidden>
-      <div id="tab-scroller">
-        <div id="tab-rows" role="listbox" data-i18n-aria-label="panel.terminals"></div>
-        <!-- The add row sits under the tabs, like the browser page's. In a compact panel only "+" shows; the shell
-             chevron moves to the floating part that tab-list.js shows on hover. -->
-        <div id="new-tab-row">
-          <button id="new-tab" type="button" data-i18n-aria-label="action.newTerminal"
-            data-i18n-title="action.newTerminal"><svg class="plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H18M12 6V18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-          <button id="new-tab-menu" type="button" class="menu-trigger"
-            data-i18n-aria-label="action.otherShells" data-i18n-title="action.otherShells"></button>
-        </div>
-      </div>
-      <div id="empty" hidden><p data-i18n="state.empty">No terminal sessions yet.</p><button class="p-btn primary empty-new" type="button" data-i18n="action.newTerminal">New terminal</button></div>
-    </aside>
-    <div id="splitter" role="separator" aria-orientation="vertical" data-i18n-aria-label="panel.resize" tabindex="0" hidden></div>
-    <section id="terminal-region">
+    <!-- tab-list.js fills it and shows it, with the splitter, once the width of the page is known. -->
+    <section id="tab-panel" class="pk-panel" data-name="terminal-tabs-panel" hidden></section>
+    <section id="terminal-region" class="pk-panel" data-name="terminal">
       <div id="terminal-area"></div>
-      <div id="search" hidden><input id="search-input" type="search" data-i18n-aria-label="action.search" data-i18n-placeholder="search.placeholder"><button id="search-prev" type="button" data-i18n-aria-label="search.previous">↑</button><button id="search-next" type="button" data-i18n-aria-label="search.next">↓</button><button id="search-close" type="button" data-i18n-aria-label="action.close">×</button></div>
+      <div id="empty" data-name="no-terminals" hidden>
+        <span data-i18n="state.empty">No terminal sessions yet.</span>
+        <button id="empty-new" class="pk-button" data-variant="primary" data-name="new-terminal" type="button"><svg data-icon="plus"></svg><span data-i18n="action.newTerminal">New terminal</span></button>
+      </div>
+      <div id="search" class="pk-find-bar" role="search" data-name="find-bar" hidden>
+        <input id="search-input" class="pk-input" data-size="small" type="text" spellcheck="false" data-name="find-input" data-i18n-aria-label="action.search" data-i18n-placeholder="search.placeholder">
+        <span id="search-count" class="pk-find-bar-count" data-name="find-match-counter" role="status"></span>
+        <button id="search-prev" class="pk-icon-button" data-size="small" type="button" data-name="find-prev" disabled><svg data-icon="chevron-up"></svg></button>
+        <button id="search-next" class="pk-icon-button" data-size="small" type="button" data-name="find-next" disabled><svg data-icon="chevron-down"></svg></button>
+        <button id="search-close" class="pk-icon-button" data-size="small" type="button" data-name="find-close"><svg data-icon="close"></svg></button>
+      </div>
     </section>
   </main>
   <script src="./lib/terminal-vendors.js"></script>

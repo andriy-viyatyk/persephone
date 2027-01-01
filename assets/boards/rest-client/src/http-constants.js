@@ -14,3 +14,5 @@ export const CONTENT_TYPES = Object.freeze({
     json: "application/json", javascript: "application/javascript", html: "text/html", xml: "application/xml",
 });
 export const MAX_REQUEST_BODY_BYTES = 32 * 1024 * 1024;
+/** So long a request may run until the page shows that it does. */
+export const SHOW_SENDING_AFTER_MS = 250;

@@ -1,13 +1,6 @@
 // The one CodeMirror wrapper of the board: the request body, the header JSON view and the response.
 import * as CodeMirror from "../../lib/codemirror.js";
-
-const theme = CodeMirror.EditorView.theme({
-    "&": { height: "100%", color: "var(--p-text, #d4d4d4)", backgroundColor: "var(--p-bg, #1e1e1e)" },
-    ".cm-content": { caretColor: "var(--p-text, #d4d4d4)" },
-    ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--p-text, #d4d4d4)" },
-    "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": { backgroundColor: "var(--p-selection-bg, #264f78)" },
-    ".cm-gutters": { color: "var(--p-text-muted, #999)", backgroundColor: "transparent", border: "none" },
-});
+import { findPanel } from "./find-panel.js";
 
 const LANGUAGES = ["json", "javascript", "html", "xml", "css", "yaml"];
 
@@ -24,7 +17,7 @@ export function createCodeEditor({ label, readOnly = false, className = "", onIn
         if (update.docChanged && !applying) onInput?.(update.state.doc.toString());
     });
     const createState = text => CodeMirror.EditorState.create({ doc: text, extensions: [
-        CodeMirror.basicSetup, theme, compartment.of(languageExtension(language)),
+        CodeMirror.basicSetup, findPanel, compartment.of(languageExtension(language)),
         ...(label ? [CodeMirror.EditorView.contentAttributes.of({ "aria-label": label })] : []),
         readOnly ? CodeMirror.EditorState.readOnly.of(true) : listener,
     ] });

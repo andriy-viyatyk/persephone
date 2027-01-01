@@ -1,5 +1,6 @@
-import { el, P, report, run, state, t } from "./board-context.js";
-import { openDefaultTab } from "./terminal-tab.js";
+import { P, report, run, state, t } from "./board-context.js";
+import { openDefaultTab, prepareShells } from "./shells.js";
+import { showAddRow } from "./tab-list.js";
 import { setBindingText } from "./toolbar.js";
 
 function providerRecord(candidate) {
@@ -77,6 +78,7 @@ export async function bindTarget(provider, connectionId = "", open = true, conne
   await run("savePageState");
   run("render");
   state.agentModelChanged?.();
+  void prepareShells();
   if (open) await openDefaultTab();
   return true;
 }
@@ -160,10 +162,6 @@ function bindingText() {
 }
 
 export function renderBinding() {
-  const bound = Boolean(state.binding);
-  el.panel.hidden = !bound;
-  el.splitter.hidden = !bound;
-  el.newTab.disabled = !bound;
-  el.newTabMenu.disabled = !bound;
+  showAddRow();
   setBindingText(bindingText());
 }

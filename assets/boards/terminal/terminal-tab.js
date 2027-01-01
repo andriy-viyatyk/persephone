@@ -11,8 +11,7 @@ import {
   visibleTab,
 } from "./board-context.js";
 import { terminalPalette } from "./theme.js";
-import { closePopupMenu } from "./popup-menu.js";
-import { showShellMenu } from "./shell-menu.js";
+import { isFoundText, showFindResults } from "./find-bar.js";
 import { hideLinkHover, showLinkHover } from "./link-hover.js";
 
 const {
@@ -61,6 +60,8 @@ function makeTab(shellId, label) {
     markers: [],
     pendingWaits: 0,
     runPending: false,
+    // It ended with an error, not by itself.
+    failed: false,
     // The folder the tab was opened in; persisted, so Restart starts there.
     cwd: "",
     openedPromise: null,
@@ -150,6 +151,7 @@ function loadAddons(tab) {
   const search = new SearchAddon();
   tab.term.loadAddon(search);
   tab.search = search;
+  tab.disposers.push(search.onDidChangeResults((results) => showFindResults(tab, results)));
   tab.addons.push(search);
 
   const unicode = new Unicode11Addon();
@@ -222,7 +224,8 @@ function attachTerminalEvents(tab) {
   });
   tab.term.onTitleChange((title) => updateTerminalTitle(tab, title));
   tab.term.onSelectionChange(() => {
-    if (isCurrent(tab) && state.settings.copyOnSelect && tab.term.hasSelection()) {
+    if (isCurrent(tab) && state.settings.copyOnSelect && tab.term.hasSelection()
+        && !isFoundText(tab.term.getSelection())) {
       void copySelection(tab);
     }
   });
@@ -268,7 +271,7 @@ function handleTerminalKey(tab, event) {
   }
   if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "t") {
     event.preventDefault();
-    void openDefaultTab();
+    run("openDefaultTab");
     return false;
   }
   if (event.ctrlKey && event.key.toLowerCase() === "s") event.preventDefault();
@@ -295,13 +298,18 @@ function isExecutableTitle(title, tab) {
   return Boolean(launched && normalized === launched);
 }
 
+/** Without a terminal the button for a new one gets the keyboard. */
+export function focusTerminal() {
+  (visibleTab()?.term ?? el.emptyNew).focus();
+}
+
 export function fitTerminal(tab) {
   if (!tab.fit || !tab.host || tab.host.hidden) return;
   const rect = tab.host.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
   try {
+    // Another size reaches the shell through onResize, once it stays: each one on the way would make the shell paint again.
     tab.fit.fit();
-    if (tab.live) void sendResize(tab);
   } catch {
     // Terminal geometry can briefly be unavailable during a layout transition.
   }
@@ -398,6 +406,7 @@ function onExit(tab, message) {
 function onTerminalError(tab, message) {
   clearAgentState(tab);
   tab.exitReceived = true;
+  tab.failed = true;
   const detail = message.message || message.code || t("error.unknown");
   let line = t("error.providerMessage", { message: detail });
   if (message.code === "no-session") {
@@ -436,6 +445,7 @@ function onChannelClose(tab, reason) {
     return;
   }
   if (tab.status !== "ended" && !tab.exitReceived) {
+    tab.failed = true;
     const detail = reason?.message || reason?.code || t("state.closedUnexpectedly");
     void queueText(tab, `\r\n${t("state.closed", { reason: detail })}\r\n`);
   }
@@ -558,6 +568,7 @@ function bindChannel(tab, channel) {
 }
 
 function endTab(tab, text) {
+  tab.failed = true;
   void queueText(tab, `\r\n${text}\r\n`);
   tab.status = "ended";
   tab.live = false;
@@ -571,6 +582,7 @@ export async function attachTab(tab, size) {
   tab.status = "starting";
   tab.generation = ++state.generation;
   tab.exitReceived = false;
+  tab.failed = false;
   // A hidden tab's xterm was never fitted; give it the attach size so the screen replay and the first resize agree.
   if (tab.term && (tab.term.cols !== size.cols || tab.term.rows !== size.rows)) {
     tab.term.resize(size.cols, size.rows);
@@ -632,6 +644,7 @@ export async function openTab(shellId = "", label = "", cwd = "", discardFailed 
     clearTimeout(tab.openTimer);
     if (!isCurrent(tab)) return null;
     tab.status = "ended";
+    tab.failed = true;
     tab.live = false;
     void queueText(tab, `\r\n${t("error.open", { detail: error.message })}\r\n`);
     report(t("error.open", { detail: error.message }), "error");
@@ -651,62 +664,6 @@ export function createRestoredTerminal(tab) {
   } catch (error) {
     report(error.message, "error");
   }
-}
-
-async function listShells() {
-  const cap = await capability();
-  if (typeof cap.shells !== "function") return { shells: [], defaultId: "" };
-  return cap.shells();
-}
-
-function selectDefaultShell(shells, defaultId) {
-  const configured = String(state.settings.defaultShellId || "");
-  const validConfigured = shells.find((shell) => shell.id === configured);
-  if (configured && !validConfigured) {
-    report(t("error.shellFallback", { shell: configured }), "error");
-  }
-  const selected = validConfigured || shells.find((shell) => shell.id === defaultId);
-  return selected || shells[0] || null;
-}
-
-export async function openDefaultTab() {
-  if (!state.binding) return null;
-  try {
-    const { shells, defaultId } = await listShells();
-    const selected = selectDefaultShell(shells || [], defaultId);
-    if (!selected && state.binding.origin === "platform") {
-      report(t("error.noShells"), "error");
-      return null;
-    }
-    return openTab(selected?.id || "", selected?.label || state.binding.providerLabel);
-  } catch (error) {
-    const key = state.binding.origin === "platform" ? "error.shellList" : "error.shellListRemote";
-    report(t(key, { detail: error.message }), "error");
-    return null;
-  }
-}
-
-/** The ▾ button: a dropdown of every shell (the default first, checked); one click opens the chosen one. */
-export async function openShellChoice(anchor) {
-  if (closePopupMenu() || !state.binding) return null;
-  let shells;
-  let defaultId;
-  try {
-    ({ shells, defaultId } = await listShells());
-  } catch (error) {
-    report(t("error.shellList", { detail: error.message }), "error");
-    return null;
-  }
-  shells = shells || [];
-  if (shells.length <= 1) return openDefaultTab();
-
-  const defaultShell = selectDefaultShell(shells, defaultId);
-  // Every shell is listed, the default first, so the list reads as complete.
-  const choices = defaultShell
-    ? [defaultShell, ...shells.filter((shell) => shell.id !== defaultShell.id)]
-    : shells;
-  const chosen = await showShellMenu(anchor, choices, defaultShell?.id);
-  return chosen ? openTab(chosen.id, chosen.label) : null;
 }
 
 export async function restartTab(tab) {

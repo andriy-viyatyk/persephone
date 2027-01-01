@@ -76,8 +76,11 @@ export async function executeRequest(request, signal) {
             responseTime: Date.now() - started,
         };
     } catch (error) {
+        const [statusText, body] = signal?.aborted
+            ? [t("response.status.cancelled"), t("response.cancelled")]
+            : [t("response.status.error"), error?.message || t("errors.send")];
         return {
-            response: { status: 0, statusText: t("response.status.error"), headers: [], body: error?.message || t("errors.send") },
+            response: { status: 0, statusText, headers: [], body },
             responseTime: Date.now() - started,
         };
     }

@@ -1,8 +1,8 @@
 // The request headers as a table or as JSON.
 import { createCodeEditor } from "../components/code-editor.js";
-import { createIconButton } from "../components/icons.js";
 import { createRowEditor } from "../components/row-editor.js";
-import { createSegmented } from "../components/segmented.js";
+import { createSegments } from "../components/segments.js";
+import { element as makeElement, iconButton, toolbar } from "../dom.js";
 import { formatHeaders, headersObject, parseHeaders, sentHeaders } from "../header-json.js";
 import { t } from "../i18n.js";
 
@@ -15,32 +15,24 @@ function meaning(text) {
 export function createHeadersSection(model) {
     let boundId;
     let shownView;
-    const element = document.createElement("section");
-    element.className = "request-subpanel";
-    const header = document.createElement("div");
-    header.className = "band section-header";
-    const title = document.createElement("span");
-    title.className = "section-title";
-    title.textContent = t("request.headers.title");
-    const spacer = document.createElement("span");
-    spacer.className = "spacer";
-    const mode = createSegmented({
-        options: [{ value: "Table", label: t("view.mode.table") }, { value: "JSON", label: t("view.mode.json") }],
-        value: "Table", dataName: "headers-view", label: t("request.headers.view"),
+    const element = makeElement("section", "pk-panel request-subpanel");
+    const mode = createSegments({
+        items: [{ value: "Table", label: t("view.mode.table") }, { value: "JSON", label: t("view.mode.json") }],
+        value: "Table", name: "headers-view", label: t("request.headers.view"), onChange: changeView,
     });
-    const copy = createIconButton({ icon: "copy", name: "headers-copy", title: t("request.headers.copyJson") });
-    copy.addEventListener("click", async () => {
+    mode.root.classList.add("pk-push");
+    const copy = iconButton("copy", t("request.headers.copyJson"), async () => {
         try {
             const rows = model.requestById(boundId)?.headers ?? [];
             await persephone.clipboard.writeText(JSON.stringify(headersObject(sentHeaders(rows)), null, 2));
         } catch (error) {
             persephone.notify(error?.message || t("errors.copyHeaders"), "error");
         }
-    });
-    header.append(title, spacer, mode, copy);
+    }, { name: "headers-copy" });
+    const header = toolbar(t("request.headers.title"), makeElement("h2", "pk-panel-title", t("request.headers.title")), mode.root, copy);
 
-    const content = document.createElement("div");
-    content.className = "headers-content";
+    const content = makeElement("div", "pk-panel-body headers-content");
+    content.dataset.scrollbar = "always";
     const table = createRowEditor({ kind: "headers", onRows: headers => model.updateRequest(boundId, { headers }) });
     const json = createCodeEditor({
         label: t("request.headers.json.label"),
@@ -54,7 +46,8 @@ export function createHeadersSection(model) {
         const view = model.headersViewOf(request.id);
         const fresh = rebind || view !== shownView;
         shownView = view;
-        mode.value = view;
+        mode.update({ value: view });
+        content.toggleAttribute("data-flush", view === "JSON");
         table.element.hidden = view !== "Table";
         json.element.hidden = view !== "JSON";
         if (view === "Table") {
@@ -69,17 +62,17 @@ export function createHeadersSection(model) {
         else if (draft || meaning(json.text()) !== text) json.sync(text);
     }
 
-    mode.addEventListener("change", () => {
+    function changeView(view) {
         const draft = model.headerDrafts.get(boundId);
-        if (mode.value === "Table" && draft) {
+        if (view === "Table" && draft) {
             persephone.notify(draft.message, "warning");
-            mode.value = "JSON";
+            mode.update({ value: "JSON" });
             return;
         }
-        model.headersMode = mode.value;
+        model.headersMode = view;
         const request = model.requestById(boundId);
         if (request) show(request, false);
-    });
+    }
 
     return {
         element,
@@ -92,6 +85,7 @@ export function createHeadersSection(model) {
         dispose() {
             table.dispose();
             json.destroy();
+            mode.dispose();
         },
     };
 }

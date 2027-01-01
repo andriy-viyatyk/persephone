@@ -1,8 +1,9 @@
 // The request body: one editor per body type, built once and shown by the request's type.
 import { createCodeEditor } from "../components/code-editor.js";
+import { createLanguageSelect } from "../components/language-select.js";
 import { createRowEditor } from "../components/row-editor.js";
-import { createSegmented } from "../components/segmented.js";
-import { createLanguagePicker } from "../components/select.js";
+import { createSegments } from "../components/segments.js";
+import { element as makeElement, emptyMessage, textButton, toolbar, tooltipWhenCut } from "../dom.js";
 import { BODY_TYPES, RAW_LANGUAGES } from "../http-constants.js";
 import { t } from "../i18n.js";
 
@@ -25,26 +26,20 @@ async function pickFile() {
 
 export function createBodySection(model) {
     let boundId;
-    const element = document.createElement("section");
-    element.className = "request-subpanel body-block";
-    const header = document.createElement("div");
-    header.className = "band section-header";
-    const title = document.createElement("span");
-    title.className = "section-title";
-    title.textContent = t("request.body.title");
-    const type = createSegmented({
-        options: BODY_TYPES.map(value => ({ value, label: t(BODY_TYPE_LABELS[value]) })),
-        value: "none", dataName: "body-type-select", label: t("request.body.type"),
+    const element = makeElement("section", "pk-panel request-subpanel body-block");
+    const type = createSegments({
+        items: BODY_TYPES.map(value => ({ value, label: t(BODY_TYPE_LABELS[value]) })),
+        value: "none", name: "body-type-select", label: t("request.body.type"),
+        onChange: value => model.updateBodyType(boundId, value),
     });
-    type.addEventListener("change", () => model.updateBodyType(boundId, type.value));
-    const { wrapper: languagePicker, select: language } = createLanguagePicker({
-        options: RAW_LANGUAGES, value: "plaintext", dataName: "body-language", label: t("request.body.language"),
+    const language = createLanguageSelect({
+        languages: RAW_LANGUAGES, name: "body-language", label: t("request.body.language"),
+        onChange: value => model.updateBodyLanguage(boundId, value),
     });
-    language.addEventListener("change", () => model.updateBodyLanguage(boundId, language.value));
-    header.append(title, type, languagePicker);
+    const header = toolbar(t("request.body.title"), makeElement("h2", "pk-panel-title", t("request.body.title")), type.root, language.root);
 
-    const content = document.createElement("div");
-    content.className = "body-content";
+    const content = makeElement("div", "pk-panel-body body-content");
+    content.dataset.scrollbar = "always";
     const raw = createCodeEditor({
         className: "body-cm-surface",
         onInput: body => model.updateRequest(boundId, { body }),
@@ -59,36 +54,31 @@ export function createBodySection(model) {
             if (path) model.setFormDataFile(id, index, row, path);
         },
     });
-    const fileRow = document.createElement("div");
-    fileRow.className = "binary-file-row";
-    const filePath = document.createElement("span");
-    const browse = document.createElement("button");
-    browse.type = "button";
-    browse.className = "text-btn";
-    browse.textContent = t("request.file.browse");
-    browse.addEventListener("click", async () => {
+    const fileRow = makeElement("div", "binary-file-row");
+    const filePath = makeElement("span", "file-path");
+    tooltipWhenCut(filePath);
+    fileRow.append(filePath, textButton(t("request.file.browse"), async () => {
         const id = boundId;
         const path = await pickFile();
         if (path) model.updateRequest(id, { binaryFilePath: path });
-    });
-    fileRow.append(filePath, browse);
-    const empty = document.createElement("span");
-    empty.className = "empty-message";
-    empty.textContent = t("request.body.empty");
+    }, { name: "binary-browse" }));
+    const empty = emptyMessage(t("request.body.empty"));
     content.append(raw.element, form.element, multipart.element, fileRow, empty);
     element.append(header, content);
 
     /** Everything but the editors' contents, which `bind` loads and `update` compares. */
     function show(request) {
-        type.value = request.bodyType;
-        if (language.value !== request.bodyLanguage) language.value = request.bodyLanguage;
-        languagePicker.hidden = request.bodyType !== "raw";
+        type.update({ value: request.bodyType });
+        language.update({ value: request.bodyLanguage });
+        language.root.hidden = request.bodyType !== "raw";
+        content.toggleAttribute("data-flush", request.bodyType === "raw");
         raw.element.hidden = request.bodyType !== "raw";
         form.element.hidden = request.bodyType !== "form-urlencoded";
         multipart.element.hidden = request.bodyType !== "form-data";
         fileRow.hidden = request.bodyType !== "binary";
         empty.hidden = ["raw", "form-urlencoded", "form-data", "binary"].includes(request.bodyType);
         filePath.textContent = request.binaryFilePath || t("request.file.noneSelected");
+        filePath.toggleAttribute("data-empty", !request.binaryFilePath);
     }
 
     return {
@@ -112,6 +102,8 @@ export function createBodySection(model) {
             raw.destroy();
             form.dispose();
             multipart.dispose();
+            type.dispose();
+            language.dispose();
         },
     };
 }

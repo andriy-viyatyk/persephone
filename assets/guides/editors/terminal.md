@@ -16,7 +16,13 @@ other pages. You can create more tabs and choose a saved provider target from Te
 was opened in. A right click pastes at once, also a text of several lines. A click opens a web link. A link
 whose text differs from its address shows the real target when you point at it.
 
-Right-click a tab, or its floating title when the panel is collapsed, for **Close**, **Close Other Tabs** and **Close Tabs Below**. Closing a tab ends its shell.
+Right-click a tab, or its floating title when the panel is collapsed, for **Close**, **Close Other Tabs** and **Close Tabs Below**. The middle mouse button closes a tab too. Closing a tab ends its shell.
+
+A dot on the icon of a tab tells its state: yellow when the shell has ended, red when it failed, blue while an agent works
+in it. A terminal that runs has none. Drag the edge of the tab panel to change its width; the narrowest one shows only the icons.
+
+**Find** marks every place, also in the output above, shows how many there are, and starts at the newest. `Enter` or `F3` goes
+to the next one, with `Shift` to the previous one, and `Escape` closes it.
 
 | Keys | Action |
 | --- | --- |
