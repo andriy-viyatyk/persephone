@@ -32,6 +32,10 @@ const detachedFloodScript = (go, flag) => "const fs = require('fs'); let i = 0; 
     + `process.stdout.write('FLOOD-END\\r\\n', () => { fs.writeFileSync(${JSON.stringify(flag)}, 'done'); process.exit(0); });`
     + `}; const poll = setInterval(() => { if (!fs.existsSync(${JSON.stringify(go)})) return; clearInterval(poll); next(); }, 100);`;
 
+/** Waits for the go file, then prints a marker and exits. */
+const endAfterGoScript = (go) => `const poll = setInterval(() => { if (!require('fs').existsSync(${JSON.stringify(go)})) return; clearInterval(poll);`
+    + "process.stdout.write('US2697-END\\r\\n', () => process.exit(0)); }, 100);";
+
 /** Runs `script` in Node as the terminal's shell. */
 async function withNodeTerminal(ctx, script, run, size = { cols: 80, rows: 24 }) {
     // Node is the shell: a console program, unlike the Electron binary that runs the tests.
@@ -81,13 +85,29 @@ async function attachAgain(page, size = { cols: 80, rows: 24 }) {
     }`);
 }
 
-/** Waits for the exit message and returns what arrived, counted in the page (the output is megabytes). */
-async function floodResult(ctx, page) {
+/** Waits until the page's kept session tells that its shell ended. */
+async function shellEnded(ctx, page) {
+    await ctx.waitFor(
+        () => page.editor.evaluate(`async () => {
+            window.terminal ??= await window.persephone.getCapability("terminal", { version: 1 });
+            return (await window.terminal.sessions()).sessions[0]?.exited !== null;
+        }`),
+        (value) => value === true,
+        { timeout: 30000, message: "the detached session did not report the end of its shell" },
+    );
+}
+
+async function exitMessage(ctx, page) {
     await ctx.waitFor(
         () => page.editor.evaluate("() => window.messages.some((message) => message.type === 'exit')"),
         (value) => value === true,
-        { timeout: 30000 },
+        { timeout: 30000, message: "the attached page did not get the exit message" },
     );
+}
+
+/** Waits for the exit message and returns what arrived, counted in the page (the output is megabytes). */
+async function floodResult(ctx, page) {
+    await exitMessage(ctx, page);
     return page.editor.evaluate(`() => {
         const text = window.messages.filter((m) => m.type === "output").map((m) => m.data).join("");
         return {
@@ -187,25 +207,31 @@ export default [
             await page.editor.reload();
             await writeFile(go, "go");
             await flagWritten(ctx, flag);
-            await ctx.waitFor(
-                () => page.editor.evaluate(`async () => {
-                    window.terminal ??= await window.persephone.getCapability("terminal", { version: 1 });
-                    return (await window.terminal.sessions()).sessions[0]?.exited !== null;
-                }`),
-                (value) => value === true,
-                { timeout: 30000 },
-            );
+            await shellEnded(ctx, page);
             await attachAgain(page);
             await subscribe(page);
-            await ctx.waitFor(
-                () => page.editor.evaluate("() => window.messages.some((message) => message.type === 'exit')"),
-                (value) => value === true,
-                { timeout: 30000 },
-            );
+            await exitMessage(ctx, page);
             const result = await received(page);
             ctx.expect(result.output.includes("D150000")).toBe(true);
             ctx.expect(result.output.includes("FLOOD-END")).toBe(true);
             ctx.expect(result.output.includes("D000001")).toBe(false);
+            ctx.expect(result.types.at(-1)).toBe("exit");
+        });
+    }),
+
+    // An ended session sends its screen and exit at once and closes the channel, before the page reads anything.
+    terminalTest("a page that reads an attached ended session late still gets its screen and exit", async (ctx) => {
+        const go = await flagFile(ctx, "us-2697-ended");
+        await withNodeTerminal(ctx, endAfterGoScript(go), async (page) => {
+            await page.editor.reload();
+            await writeFile(go, "go");
+            await shellEnded(ctx, page);
+            await attachAgain(page);
+            await page.editor.evaluate("() => new Promise((resolve) => { window.channel.onClose(resolve); })");
+            await subscribe(page);
+            const result = await received(page);
+            ctx.expect(result.output).toContain("US2697-END");
+            ctx.expect(result.types[0]).toBe("opened");
             ctx.expect(result.types.at(-1)).toBe("exit");
         });
     }),

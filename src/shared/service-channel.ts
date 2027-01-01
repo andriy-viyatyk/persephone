@@ -119,6 +119,7 @@ export function createServiceChannel(port: ChannelPort, options: ServiceChannelO
     const listeners = new Set<(value: unknown) => void>();
     const closeListeners = new Set<(reason: WireError) => void>();
     const waiters = new Set<{ resolve(): void; reject(error: Error): void }>();
+    /** Received while nobody listens. A peer that closes does not drop it: the first listener still gets it. */
     const early: unknown[] = [];
     let ended: WireError | undefined;
     let sent = 0;
@@ -131,7 +132,6 @@ export function createServiceChannel(port: ChannelPort, options: ServiceChannelO
     const end = (reason: WireError): void => {
         if (ended) return;
         ended = reason;
-        early.length = 0;
         port.close();
         try { options.onEnd?.(); } catch (error) { console.error(error); }
         for (const waiter of waiters) waiter.reject(codedError(reason.code, reason.message));
@@ -158,7 +158,7 @@ export function createServiceChannel(port: ChannelPort, options: ServiceChannelO
 
     port.start({
         onMessage(data) {
-            if (!data || typeof data !== "object") return;
+            if (ended || !data || typeof data !== "object") return;
             const frame = data as { kind?: unknown; sequence?: unknown; value?: unknown; reason?: unknown };
             if (frame.kind === "ack" && Number.isSafeInteger(frame.sequence)) {
                 acknowledged = Math.max(acknowledged, Math.min(frame.sequence as number, sent));
@@ -197,9 +197,9 @@ export function createServiceChannel(port: ChannelPort, options: ServiceChannelO
             return new Promise<void>((resolve, reject) => { waiters.add({ resolve, reject }); });
         },
         onMessage(listener) {
-            if (ended) return () => undefined;
             listeners.add(listener);
             if (early.length) for (const value of early.splice(0)) dispatch(value);
+            if (ended) listeners.clear();
             return () => { listeners.delete(listener); };
         },
         onClose(listener: (reason: WireError) => void) {
@@ -208,6 +208,9 @@ export function createServiceChannel(port: ChannelPort, options: ServiceChannelO
             return () => { closeListeners.delete(listener); };
         },
         close(reason = { code: SERVICE_CHANNEL_CODES.closed, message: "Channel closed." }) {
+            // This side is done: nothing that still waits reaches it.
+            early.length = 0;
+            listeners.clear();
             if (ended) return;
             try { port.post(serviceChannelCloseFrame(reason)); } catch { /* peer gone */ }
             end(reason);

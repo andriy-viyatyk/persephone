@@ -20,6 +20,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 ### Bug Fixes
 
 - **Links within a page work in HTML Preview.** Clicking a `#` link, such as a table of contents or the page tabs of a prototype, now goes there. Links to other pages are still blocked; use **Open in browser** for them.
+- **Boards: the last messages of a closed channel are not lost.** A board that starts to read a service or terminal channel after the other side closed it still gets what was sent, such as the screen and exit code of an ended terminal.
 
 ---
 

@@ -57,7 +57,8 @@ When the user says **"let's publish new build"** (or similar), follow the steps 
 
    **Last full UI test run:** 2027-01-01, dev build of commit `ae5c4cfc9` (US-2697, after the move to
    persephone-ui-kit): 1934 passed, 2 failed, 26 skipped. The 21 skipped `desktop` tests passed on the main desktop.
-   Not run: 2 tests that need Tor, 3 that need Linux. The failures are in US-2697. The last run with a prod build was on
+   Not run: 2 tests that need Tor, 3 that need Linux. Both passed with
+   the fixes of US-2697. The last run with a prod build was on
    2026-12-26, before the move.
 
    **Last full run on Ubuntu** (`persephone-vm`, `--with git,mneme`): 2026-12-26, prod build of `e61b163b2` with the

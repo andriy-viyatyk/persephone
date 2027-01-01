@@ -6,6 +6,8 @@ summary: "Which bridge version added each persephone.* member and manifest field
 
 # Boards — bridge version history and compatibility
 
+Bridge `1.92.0` keeps the messages of a service or capability channel that the other side closed before your first `onMessage()`; an older host drops them, so there subscribe in the same turn in which the channel arrives. Only a board that relies on it declares `minBridgeVersion: "1.92.0"` and `minAppVersion: "5.0.28"`.
+
 Bridge `1.91.0` accepts `disabled` on a `persephone.toolbar` select option (shown, not choosable; an older host shows it enabled). Only a board that relies on it declares `minBridgeVersion: "1.91.0"` and `minAppVersion: "5.0.26"`.
 
 Bridge `1.90.0` makes an `audio@1` capture that cannot open say why (codes: [audio](../audio.md)) and closes a raw capture that loses its microphone. A provider watch is subscribed again after a service restart, an unreadable manifest ends watches and browser sessions, and a board behind a junction uses only its own remembered files. For codes, declare `minBridgeVersion: "1.90.0"` and `minAppVersion: "5.0.26"`.

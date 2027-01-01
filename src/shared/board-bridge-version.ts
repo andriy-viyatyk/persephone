@@ -39,4 +39,6 @@
 // after its service restarts and the open document is read again; a board whose manifest becomes unreadable loses its watches and browser
 // sessions; a board behind a junction uses only the files and folders remembered on its own record; window.persephone is unchanged.
 // 1.91.0 accepts disabled on a window.persephone.toolbar select option: the option is shown and cannot be chosen.
-export const BOARD_BRIDGE_VERSION = "1.91.0";
+// 1.92.0 keeps the messages of a service or capability channel that the other side closed before the first onMessage(): that listener
+// gets them (they were dropped); window.persephone is unchanged.
+export const BOARD_BRIDGE_VERSION = "1.92.0";

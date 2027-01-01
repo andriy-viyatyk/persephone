@@ -84,7 +84,7 @@ found two elements (`explorer-boards`, `page-tabs-add`) and the "+" of the brows
 - [x] The 21 skipped `desktop` tests on the main desktop: all pass. The other five need Tor (2) or Linux (3).
 - [x] Second full run, 2027-01-01, commit `ae5c4cfc9`, 3 workers, 75 minutes, because the kit's handling of the focus changed: 1934 passed, 2 failed, 26 skipped.
 - [x] `routed-content` "ordinary files": a notification of the test before lay over the row. Repaired, passes.
-- [ ] `terminal-output` "a detached session that floods": the end of the program wasn't told within 60 s, once. It passed in the first run and three times alone.
+- [x] `terminal-output` "a detached session that floods": the end of the program wasn't told within 60 s, once. A fault of the service channel, see below. Repaired, passes.
 
 ### Faults in Persephone and the kit
 
@@ -94,6 +94,10 @@ found two elements (`explorer-boards`, `page-tabs-add`) and the "+" of the brows
 - **Board toolbar**: in a narrow window the path was squeezed to 30 px. It keeps 160 px; the board's controls go to a second row.
 - **Old Markdown links** to the second of two equal headings (`#rsum-1`) found nothing.
 - **Buttons**: the text had no box of its own, so an agent couldn't click `text="…"`.
+
+- **Service channel** (`src/shared/service-channel.ts`; older than this branch): what the other side sent before it closed the channel was thrown away when nobody had listened yet. A terminal session that has ended sends
+  its screen and exit and closes at once, so a board that subscribed a moment later got nothing. The first listener gets it now. Bridge 1.92.0. Test: `terminal-output`, "reads an attached ended session late".
+  With 16 busy processes on 16 cores, three tests of `capabilities/terminal` still run out of time. Two of them are only slow; why "PowerShell integration works under a Restricted policy" failed wasn't looked into.
 
 ### Tests that were out of date
 
