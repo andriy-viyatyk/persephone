@@ -121,7 +121,7 @@ For the backlog when this epic closes:
 - **BASE-R5:** grid and Markdown viewer out of the first load. **BASE-R6:** bundled packages not shipped a second time. Both were so before.
 - **TREE-R3, second half:** the folder page on a multi-select list of the kit.
 - **CONT-R4:** F3 in very long documents is slow; needs a profile first.
-- **CROS-R9, CSV:** three readers and writers of CSV.
+- **CROS-R9, CSV:** the grid and the core share one now (US-2696). Persephone still reads with `csv-parse`.
 - **KCOR-R5** has no task of its own: see Design, 3.
 
 ## Notes

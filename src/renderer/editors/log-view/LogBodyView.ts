@@ -106,7 +106,7 @@ export class LogBodyView extends VanillaView<LogBodyViewProps> {
         this.editor = props.model;
         this.projection = selectProjection(this.editor.state.get());
         this.own(() => {
-            this.grid?.destroy();
+            this.grid?.dispose();
             this.grid = undefined;
         });
     }

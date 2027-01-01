@@ -438,4 +438,41 @@ export default [
         await press(ctx, "Escape");
         await waitForBar(ctx, false);
     })),
+
+    test("An item that a script adds with invisible isn't in the menu, also not in a submenu", async (ctx) => {
+        const fixture = await openExplorerFixture(ctx, `${FOLDER}/hidden-items`, { "a-file.txt": "x\n" });
+        try {
+            await closePendingDialog(ctx);
+            await explorerRowRef(ctx, "a-file.txt");
+            // One script: what it has subscribed to ends with it.
+            const shown = await ctx.script(`
+                const release = app.events.fileExplorer.itemContextMenu.subscribe((event) => {
+                    event.items.push(
+                        { id: "script-shown", label: "Shown", items: [{ id: "sub-shown", label: "A" }, { id: "sub-hidden", label: "B", invisible: true }] },
+                        { id: "script-hidden", label: "Hidden", invisible: true });
+                });
+                const names = () => [...document.querySelectorAll('${MENU_ROW}')].map((row) => row.dataset.name).filter((name) => /^(script|sub)-/.test(name));
+                const until = async (name) => { for (let i = 0; i < 50 && !names().includes(name); i++) await new Promise((resolve) => setTimeout(resolve, 100)); };
+                try {
+                    const row = [...document.querySelectorAll('[data-type="tree-provider-view"] [role="treeitem"]')].find((one) => one.textContent.includes("a-file.txt"));
+                    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 200, clientY: 200 }));
+                    await until("script-shown");
+                    document.querySelector('${menuRow("script-shown")}')?.click();
+                    await until("sub-shown");
+                    return names().join(" ");
+                } finally {
+                    release();
+                    // A script that leaves a menu open is an error for the runner. Escape closes one of them at a time.
+                    for (let i = 0; i < 20 && document.querySelector('${MENU}'); i++) {
+                        [...document.querySelectorAll('${MENU}')].at(-1).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+                        await new Promise((resolve) => setTimeout(resolve, 50));
+                    }
+                }`);
+            ctx.expect(shown).toBe("script-shown sub-shown");
+        } finally {
+            await closeSurfaces(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(fixture.folderPath, { recursive: true, force: true });
+        }
+    }),
 ];

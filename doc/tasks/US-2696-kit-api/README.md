@@ -23,6 +23,20 @@ The names and conventions of the kit are equal everywhere before boards get stab
 
 The selector that `page.panels` gives to agents for a side panel is `[data-name="secondary-views-stack"] > [data-name="<panel>"]`. `data-type="collapsible-panel"` is gone.
 
+## Four more changes (user, 2027-01-01)
+
+They were left open in the review, and the user agreed to them before boards get copies. Old and new names are in the kit's `CHANGELOG.md`.
+
+| Change | Here |
+|---|---|
+| The grid has the method names of all other components: `dispose`, `isDisposed`, `update`, `root`. The same for `FilterBar`, `ColumnsButton` and the engine's two grids. | Nine views and `pooled-row-host.ts` |
+| The package of the grid exports the grid, its two parts, the texts and some functions; no models and no engine any more. | Nothing used them |
+| `recordsToCsv` and `csvToRecords` of the grid are gone; `toCsv` and `parseCsv` of `core` are the only ones. | `csv-codec.ts` writes rows of cells with `toCsv`. Reading stays with `csv-parse`, which reports errors |
+| `invisible` of a menu item is `hidden`. | Scripts keep `invisible`: it is described in the guides. `MenuView.ts` translates it |
+
+Tried with 37 UI tests, all passed: CSV written back and its source text, columns, the log, environment variables, the Git tree and menus. New: "An item that a script adds with invisible isn't in the menu,
+also not in a submenu"; it fails without the translation.
+
 ## What a user will notice
 
 - Address bar: Page up and Page down work in the suggestions, and with none marked, arrow up goes to the last one. Before, it did nothing.

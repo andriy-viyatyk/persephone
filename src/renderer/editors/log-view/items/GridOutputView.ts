@@ -71,7 +71,7 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
         this.root.append(this.panel);
         const grid = AVGrid.create(this.gridHost, this.gridOptions(this.syncColumns(this.props)));
         this.grid = grid;
-        this.own(() => grid.destroy());
+        this.own(() => grid.dispose());
     }
 
     protected onUpdate(props: GridOutputViewProps): void {
@@ -82,7 +82,7 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
         }
         this.header.update({ title: props.entry.title });
         const source = this.syncColumns(props);
-        this.grid?.setOptions(this.gridOptions(source));
+        this.grid?.update(this.gridOptions(source));
     }
 
     protected onDispose(): void {

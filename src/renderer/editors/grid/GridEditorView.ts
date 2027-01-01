@@ -56,7 +56,7 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
     }
 
     protected onDispose(): void {
-        this.columnsButton?.destroy();
+        this.columnsButton?.dispose();
         this.columnsButton = undefined;
         this.editButton = undefined;
         this.csvButton = undefined;
@@ -104,12 +104,12 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
         this.editButton?.update(this.editButtonProps());
         const { grid } = this.model;
         if (this.shownGrid !== grid) {
-            this.columnsButton?.destroy();
+            this.columnsButton?.dispose();
             this.shownGrid = grid;
             this.columnsButton = grid && AVGrid.createColumnsButton(this.columnsHost, { grid, name: "grid-columns" });
-            if (this.columnsButton) this.columnsButton.element.dataset.size = "small";
+            if (this.columnsButton) this.columnsButton.root.dataset.size = "small";
         }
-        if (this.columnsButton) this.columnsButton.element.disabled = Boolean(this.model.state.get().error);
+        if (this.columnsButton) this.columnsButton.root.disabled = Boolean(this.model.state.get().error);
     }
 
     private csvButtonProps(): ButtonProps {

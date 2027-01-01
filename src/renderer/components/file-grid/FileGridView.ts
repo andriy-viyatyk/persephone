@@ -42,7 +42,7 @@ export class FileGridView extends VanillaView<FileGridProps> {
             cellBorders: false,
         });
         this.grid = grid;
-        this.own(() => grid.destroy());
+        this.own(() => grid.dispose());
         this.prepareIcons(this.props.items);
         this.own(subscribeFileIconElements(() => grid.refresh()));
     }
@@ -52,7 +52,7 @@ export class FileGridView extends VanillaView<FileGridProps> {
         if (!grid) return;
         this.applyRootProps(props);
         const { label, items } = props;
-        grid.setOptions({ rowHeight: this.rowHeight(), ...(items === this.lastItems ? undefined : { rows: items }) });
+        grid.update({ rowHeight: this.rowHeight(), ...(items === this.lastItems ? undefined : { rows: items }) });
         if (label !== this.lastLabel) {
             grid.setColumns(grid.getColumns().map((column) => (column.key === "title" ? { ...column, name: label ?? "" } : column)));
         }

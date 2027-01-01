@@ -117,7 +117,7 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
         this.errorText = errorText;
         this.root.append(contentPanel, errorPanel);
         this.grid = AVGrid.create(contentPanel, { ...gridOptions(this.model), columns: this.model.columnsForNewGrid() });
-        this.own(() => this.grid.destroy());
+        this.own(() => this.grid.dispose());
 
         if (this.model.contentHost) {
             this.model.setGrid(this.grid);
@@ -218,7 +218,7 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
     private updateGrid(): void {
         const { rows, ...options } = gridOptions(this.model);
         // The same rows, given again, would be searched, filtered and sorted again, at every step while a column is resized.
-        this.grid.setOptions(rows === this.grid.getRows() ? options : { ...options, rows });
+        this.grid.update(rows === this.grid.getRows() ? options : { ...options, rows });
     }
 
     private hide(): void {

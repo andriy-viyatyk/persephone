@@ -10,8 +10,9 @@ export interface MenuViewProps extends Omit<MenuProps, "items" | "search"> {
     items: () => MenuItem[];
 }
 
-function kitItem({ id, icon, items, ...item }: MenuItem): KitMenuItem {
-    return { ...item, name: id, icon: iconElementOf(icon), items: items?.length ? items.map(kitItem) : undefined };
+/** `invisible` is the name that scripts use. */
+function kitItem({ id, icon, items, invisible, ...item }: MenuItem): KitMenuItem {
+    return { ...item, name: id, hidden: invisible, icon: iconElementOf(icon), items: items?.length ? items.map(kitItem) : undefined };
 }
 
 /** The menu of the kit with the menu items of Persephone, whose icons are its own. */

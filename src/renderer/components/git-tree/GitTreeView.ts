@@ -242,7 +242,7 @@ export class GitTreeView extends VanillaView<GitTreeProps> {
             getContextMenuItems: this.getContextMenuItems,
         });
         this.grid = grid;
-        this.own(() => grid.destroy());
+        this.own(() => grid.dispose());
         model.setGrid(grid);
         this.bind(
             model.state,
@@ -296,7 +296,7 @@ export class GitTreeView extends VanillaView<GitTreeProps> {
             this.maxColumns = maxColumns;
         }
         this.footer.setLoading(loadingMore);
-        grid.setOptions(options);
+        grid.update(options);
     }
 
     /** Whether there are new rows. */

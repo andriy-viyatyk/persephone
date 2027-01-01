@@ -9,7 +9,7 @@ interface CsvList extends SourceList {
 /** The key of the header record; row keys are digits or `r<n>`. */
 const HEADER = "header";
 
-/** The text of a cell, by the rule of the writer (`recordsToCsv` of the grid). */
+/** The text of a cell, by the rule of the writer (`toCsv` of the kit). */
 export function csvCellText(value: unknown): string {
     if (value === undefined || value === null) return "";
     if (typeof value === "string") return value;

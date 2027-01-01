@@ -126,6 +126,7 @@ nearly all of the renderer is touched, and much of it several times.
 - UI tests, after EPIC-294: `tree-provider-folder-retry` is `[data-name="try-again"]` in the tree, in a row below the folder; Enter in a field of the Commit, Edit Link and Publish dialogs does nothing; the arrow of a split
   button is the menu's button (`aria-expanded`). New tests worth writing: an edit after an editor was switched survives an end that wasn't normal; the focus stays in the Explorer after a click on a file.
 - Translations, after EPIC-294: `uikit.selectFound`, `uikit.countOfAll`, `uikit.resize`, `uikit.yearFarAway`, `browser.searchHistory`, `browser.navigationHistory`.
+- `recordsToCsv` in `core/utils/csv-utils.ts` has no caller, and with it the package `csv-stringify`; look first whether a guide offers it to scripts.
 - Documents, after EPIC-294: `doc/standards/localization.md` and `doc/architecture/key-files/ui-theme.md` describe `control-text.ts` as it was; `doc/architecture/context-menu.md` (is `stopPropagation` in it?).
 
 ## Notes

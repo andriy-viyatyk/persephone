@@ -156,7 +156,7 @@ per-render constant, which hides this race; a `VanillaView` field does not have 
 Related values can also reach an imperative widget over different channels. Establish direct
 widget data before publishing state that synchronously projects companion options. In
 `GridEditor.setRows`, rows go directly to the grid while columns flow through `state.update()` into
-`GridBodyView.applyProjection()` and `DataGridView.setOptions()`. Publishing columns first makes the
+`GridBodyView.applyProjection()` and `grid.update()`. Publishing columns first makes the
 grid validate them against its previous rows; handing over the rows first is therefore load-bearing.
 
 Two related lifecycle details are easy to misread:

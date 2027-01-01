@@ -1,5 +1,5 @@
 import type { Column } from "@persephone-ui/av-grid";
-import { recordsToCsv } from "@persephone-ui/av-grid";
+import { toCsv } from "@persephone-ui/core";
 import { csvToRecords } from "../../../core/utils/csv-utils";
 import { columnLetters, getGridDataWithColumns, getRowKey } from "../utils/grid-utils";
 import { createCsvSource, type CsvSource } from "./csv-source";
@@ -100,25 +100,24 @@ export const csvCodec: GridCodec<CsvCodecOptions> = {
                 headerCount--;
             }
             const fields = liveColumns.map((column) => String(column.key));
-            const indexes = liveColumns.map((_, index) => String(index));
             const headerNames = liveColumns.slice(0, headerCount).map((c) => c.name ?? String(c.key));
-            const options = { delimiter: csvDelimiter, rowDelimiter };
-            const values = liveRows.map((row: any) => fields.map((field) => row[field]));
+            const write = (records: unknown[][]) => toCsv(records, { delimiter: csvDelimiter, lineBreak: rowDelimiter });
+            const values: unknown[][] = liveRows.map((row: any) => fields.map((field) => row[field]));
 
             let text: string;
             if (headerCount === liveColumns.length && headerCount > 1) {
-                text = recordsToCsv(values, indexes, { ...options, header: csvWithColumns, headerNames });
+                text = write(csvWithColumns ? [headerNames, ...values] : values);
             } else {
                 // Line by line. Ragged: a row has no field past the header where it has no value
                 // there. A single empty field is written as "": a blank line is skipped on the next read.
                 const line = (csv: string) => (csv === rowDelimiter ? `""${rowDelimiter}` : csv);
                 const lines = csvWithColumns
-                    ? [line(recordsToCsv([], indexes.slice(0, headerCount), { ...options, headerNames }))]
+                    ? [line(write([headerNames]))]
                     : [];
                 for (const record of values) {
                     let end = record.length;
                     while (end > headerCount && record[end - 1] == null) end--;
-                    lines.push(line(recordsToCsv([record], indexes.slice(0, end), { ...options, header: false })));
+                    lines.push(line(write([record.slice(0, end)])));
                 }
                 text = lines.join("");
             }

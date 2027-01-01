@@ -277,7 +277,7 @@ class VariablesGridView extends VanillaView<{
             fitToWidth: true,
         });
         this.grid = grid;
-        this.own(() => grid.destroy());
+        this.own(() => grid.dispose());
 
         if (!isPageAutoFocusBlocked()) {
             grid.focus();
@@ -347,7 +347,7 @@ class VariablesGridView extends VanillaView<{
         this.applyQueued = true;
         queueMicrotask(() => {
             this.applyQueued = false;
-            if (!this.live || !this.grid || this.grid.isDestroyed()) return;
+            if (!this.live || !this.grid || this.grid.isDisposed) return;
 
             const rows = this.grid.getRows() as VarRow[];
             this.applyingRows = true;

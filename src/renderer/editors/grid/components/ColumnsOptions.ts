@@ -103,8 +103,8 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     };
 
     calcInitialSize = () => {
-        const width = this.gridModel?.element.offsetWidth;
-        const height = this.gridModel?.element.offsetHeight;
+        const width = this.gridModel?.root.offsetWidth;
+        const height = this.gridModel?.root.offsetHeight;
         if (width && height) {
             this.width = Math.min(Math.max(width, minWidth), maxWidth);
             this.height = Math.min(Math.max(height, minHeight), maxHeight);
@@ -332,7 +332,7 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
             });
             if (unfit === 0 || unfit === accepted) return true;
             if (!(await this.ask(unfit))) return false;
-            if (!this.gridModel?.element.isConnected) {
+            if (!this.gridModel?.root.isConnected) {
                 this.close(undefined); // the editor was switched or closed meanwhile
                 return false;
             }
@@ -458,7 +458,7 @@ class ColumnsOptionsContentView extends VanillaView<undefined> {
         model.grid = grid;
         this.own(() => {
             model.grid = undefined;
-            grid.destroy();
+            grid.dispose();
         });
 
         const footerSwap = new SubtreeSwap<string>(outerPanel);

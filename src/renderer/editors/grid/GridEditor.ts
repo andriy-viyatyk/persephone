@@ -408,7 +408,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         const columnsChanged = columns !== this.state.get().columns;
 
         // Rows reach the grid directly; columns reach it through state, which `TOneState.update`
-        // dispatches SYNCHRONOUSLY into `GridBodyView.applyProjection` -> `grid.setOptions`.
+        // dispatches SYNCHRONOUSLY into `GridBodyView.applyProjection` -> `grid.update`.
         // So the two travel on different channels, and the push order is load-bearing: publishing
         // columns first made the grid validate the NEW columns against the rows it still held, and
         // it rejects a column no row has ("Unknown column \"ID\". Available columns: 0, 1, 2..."

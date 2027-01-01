@@ -175,7 +175,7 @@ export class PooledRowHost<K extends string, V extends PooledRowView> {
     public leave(): void {
         this.entered = false;
         if (this.grid) this.options.onGridModel?.(null);
-        this.grid?.destroy();
+        this.grid?.dispose();
         this.grid = null;
         if (this.host !== this.owner.root) this.host.remove();
 
@@ -192,7 +192,7 @@ export class PooledRowHost<K extends string, V extends PooledRowView> {
 
     public setOptions(options: Partial<PooledRowHostOptions["grid"]>): void {
         this.gridOptions = { ...this.gridOptions, ...options };
-        this.grid?.setOptions({
+        this.grid?.update({
             ...options,
             rowCount: this.rowCount,
             renderCell: this.renderCell,
