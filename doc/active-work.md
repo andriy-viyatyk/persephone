@@ -16,6 +16,7 @@ Overview of all active and planned epics and tasks.
   - [ ] US-2707: Icons in the headers of the side panels have the normal size (16 px, were 24), and a folder is a yellow SVG icon instead of an emoji (`FolderIcon`, `createFolderIconElement`); implemented, smoke-tested, not reviewed yet
   - [ ] US-2708: The gap between the rows of a list or tree and its scrollbar is as small as the one on the left (kit: `RenderGrid` reserves the width of its own thin bar, not that of a normal one); implemented, smoke-tested, not reviewed yet
   - [ ] US-2709: Browser address bar: typing always opens the suggestions, also in a new tab and after `Escape` (`BrowserUrlBarModel.handleUrlChange`); implemented, UI test added and passed, not reviewed yet
+  - [ ] US-2710: Explorer header: a plain arrow for "Up to folder" (`level-up`), and the tree icon for Collapse All, also in the archive toolbar; implemented, smoke-tested, not reviewed yet
 
 ## Planned
 

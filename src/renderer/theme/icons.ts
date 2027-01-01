@@ -284,8 +284,9 @@ export const ArrowUpIcon = createIcon(24)(
     "<path d=\"M19 15L12 9L5 15\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" />",
 );
 
-export const FolderUpIcon = createIcon(24)(
-    "<path d=\"M22 19C22 20.1046 21.1046 21 20 21H4C2.89543 21 2 20.1046 2 19V5C2 3.89543 2.89543 3 4 3H9L11 5H20C21.1046 5 22 5.89543 22 7V19Z\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" /><path d=\"M12 16V10M9 13l3-3 3 3\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" />",
+/** To the parent folder: one level up. */
+export const LevelUpIcon = createIcon(16)(
+    "<path d=\"M14 13.5H7.5a2 2 0 0 1-2-2V2.5M2 6l3.5-3.5L9 6\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" />",
 );
 
 export const ArrowDownIcon = createIcon(24)(
@@ -506,13 +507,9 @@ export const ClearListIcon = createIcon(24)(
     "<path d=\"M4 6H20M4 12H14M4 18H10\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" /><path d=\"M21 15L15 21M15 15L21 21\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" />",
 );
 
-export const CollapseAllIcon = createIcon(16)(
-    "<path d=\"M3 1.5L6.5 4.5L3 7.5\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" /><path d=\"M7 4.5H14\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\" /><path d=\"M3 8.5L6.5 11.5L3 14.5\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" /><path d=\"M7 11.5H14\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\" />",
-);
-
 // A mini tree named for the state it shows: the root's box holds "-" and its children are
 // drawn in full (expanded), or the box holds "+" and the children are dimmed (collapsed).
-// A button showing one of them produces that state (Markdown view: Expand All / Collapse All).
+// A button showing one of them produces that state (Expand All / Collapse All of the Markdown view, the Explorer and an archive).
 export const TreeExpandedIcon = createIcon(16)(
     "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"1\" y=\"1\" width=\"7\" height=\"7\" rx=\"1.2\" /><path d=\"M2.75 4.5h3.5\" /><path d=\"M10.5 4.5h4\" /><path d=\"M4.5 8v6h2.5M4.5 11h2.5M9 11h5.5M9 14h5.5\" /></g>",
 );

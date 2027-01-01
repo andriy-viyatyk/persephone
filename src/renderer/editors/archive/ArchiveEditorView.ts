@@ -49,7 +49,7 @@ export class ArchiveEditorView extends VanillaView<{ model: ArchiveEditor }> {
             name: "archive-collapse-all",
             size: "small",
             title: t("git.archiveCollapseAll"),
-            icon: "collapse-all",
+            icon: "tree-collapsed",
             onClick: this.handleCollapseAll,
         }));
         this.refreshButton = this.child(new IconButtonView({

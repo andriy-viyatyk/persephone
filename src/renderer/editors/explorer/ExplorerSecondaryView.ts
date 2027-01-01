@@ -124,7 +124,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
             name: "explorer-up",
             size: "small",
             title: t("explorer.alreadyAtRoot"),
-            icon: "folder-up",
+            icon: "level-up",
             onClick: (event) => {
                 event.stopPropagation();
                 this.model.navigateUp();
@@ -154,7 +154,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
             name: "explorer-collapse-all",
             size: "small",
             title: t("explorer.collapseAll"),
-            icon: "collapse-all",
+            icon: "tree-collapsed",
             onClick: (event) => {
                 event.stopPropagation();
                 this.treeProviderModel?.collapseAll();
@@ -391,7 +391,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
         title: canNavigateUp ? t("explorer.upToFolder", {
             folder: provider ? treePathBasename(provider, parentPath) : parentPath,
         }) : t("explorer.alreadyAtRoot"),
-            icon: "folder-up",
+            icon: "level-up",
             disabled: !canNavigateUp,
             onClick: (event) => {
                 event.stopPropagation();
