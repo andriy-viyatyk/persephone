@@ -8,6 +8,8 @@ import { test } from "../../../lib/context.mjs";
 /** A made-up build folder for a script to work on. The scripts use only paths relative to their working directory. */
 const OLD_BUILD = "// made-up old build\n";
 const CONTRACT_FILES = {
+    // Vite keeps its cache beside the nearest package.json. Without this one it would clear the cache of the running dev server.
+    "package.json": '{ "private": true }\n',
     "src/shared/capability-constants.ts": 'export const CAPABILITY_ERROR_CODES = ["failed"] as const;\n',
     "src/renderer/api/types/capabilities.d.ts": 'export type CapabilityErrorCode = "failed";\n',
     "src/shared/capability-limits.ts": "export const SERVICE_CHANNEL_ACK_BATCH = 1;\nexport const MAX_SERVICE_CHANNEL_IN_FLIGHT = 2;\n",

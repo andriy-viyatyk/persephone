@@ -55,10 +55,10 @@ When the user says **"let's publish new build"** (or similar), follow the steps 
    locked session cannot open the clipboard, so copy and paste tests fail, and tests that need a visible window are
    skipped. With `--desktop 2` the user can keep working; run the skipped `desktop` tests on the main desktop afterwards.
 
-   **Last full UI test run:** 2026-12-26, prod build of commit `40811280a` (US-2674): 1921 passed, 2 failed,
-   26 skipped. Both, and one of the 21 skipped `desktop` tests that ran on the main desktop, passed with the fixes of
-   US-2674. The modules that `ai-vision` 2.1.0 (US-2673) and those fixes touch passed after them. Not run: 2 tests that
-   need Tor, 3 that need Linux.
+   **Last full UI test run:** 2027-01-01, dev build of commit `ae5c4cfc9` (US-2697, after the move to
+   persephone-ui-kit): 1934 passed, 2 failed, 26 skipped. The 21 skipped `desktop` tests passed on the main desktop.
+   Not run: 2 tests that need Tor, 3 that need Linux. The failures are in US-2697. The last run with a prod build was on
+   2026-12-26, before the move.
 
    **Last full run on Ubuntu** (`persephone-vm`, `--with git,mneme`): 2026-12-26, prod build of `e61b163b2` with the
    first fixes of US-2655: 1541 passed, 93 failed, 179 skipped. All passed with the later fixes in runs of their modules.

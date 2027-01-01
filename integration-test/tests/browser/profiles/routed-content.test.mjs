@@ -70,6 +70,7 @@ const dialogTitle = (ctx) => ctx.call("dialogs[0].title", undefined, { dialog: t
 async function showLinkTooltip(ctx, pageId) {
     const row = `${slot(pageId)} [data-name="link-editor-center"] [data-name="link-row"]`;
     await ctx.app.window.screen.waitFor({ selector: row });
+    await closeToasts(ctx); // the refused pictures of the test before are told in one, which lies over the row
     await ctx.app.window.screen.hover(row);
     return ctx.waitFor(() => inApp(ctx, `document.querySelector('${TOOLTIP} [data-name="link-tooltip-body"]')?.innerText ?? ""`), Boolean);
 }

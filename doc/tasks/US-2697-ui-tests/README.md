@@ -81,8 +81,10 @@ found two elements (`explorer-boards`, `page-tabs-add`) and the "+" of the brows
 
 - [x] First run, 2026-12-31, commit `5ab87d5a5`, 3 workers, 77 minutes: 1901 passed, 35 failed, 26 skipped.
 - [x] The 35 failures repaired; each of these tests passes when it runs alone.
-- [ ] The skipped `desktop` tests on the main desktop.
-- [ ] Second full run, because the kit's handling of the focus changed.
+- [x] The 21 skipped `desktop` tests on the main desktop: all pass. The other five need Tor (2) or Linux (3).
+- [x] Second full run, 2027-01-01, commit `ae5c4cfc9`, 3 workers, 75 minutes, because the kit's handling of the focus changed: 1934 passed, 2 failed, 26 skipped.
+- [x] `routed-content` "ordinary files": a notification of the test before lay over the row. Repaired, passes.
+- [ ] `terminal-output` "a detached session that floods": the end of the program wasn't told within 60 s, once. It passed in the first run and three times alone.
 
 ### Faults in Persephone and the kit
 
@@ -104,8 +106,9 @@ found two elements (`explorer-boards`, `page-tabs-add`) and the "+" of the brows
 
 ### Not a fault of the code
 
-`node_modules/.vite` of the dev server was empty from 00:16, in the middle of the run, so a chunk that wasn't loaded yet couldn't be loaded (Mermaid with ELK). Nobody knows what emptied it. When the renderer reports
-"Failed to fetch dynamically imported module": look whether the folder is empty; `touch vite.renderer.config.ts` rebuilds it without a new `npm start`.
+`node_modules/.vite` of the dev server was emptied in the middle of both runs, so a chunk that wasn't loaded yet couldn't be loaded any more (Mermaid with ELK), also in the user's own application.
+The cause was the suite: `tools/dev-build` starts `dev.mjs` in a made-up folder below the repository. It had no `package.json`, so Vite took the one of Persephone, and cleared the cache beside it.
+The folder has its own now. When the renderer reports "Failed to fetch dynamically imported module": look whether `node_modules/.vite` is empty; `touch vite.renderer.config.ts` rebuilds it without a new `npm start`.
 
 ### Seen, not changed
 
