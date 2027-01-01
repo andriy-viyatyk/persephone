@@ -153,9 +153,6 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
     }
 
     protected onMount(): void {
-        const title = document.createElement("h1");
-        title.textContent = t("settings.pageTitle");
-
         const content = createPanelElement({
             name: "settings-content",
             direction: "row",
@@ -189,7 +186,7 @@ export class SettingsView extends VanillaView<SettingsEditorProps> {
         panels.dataset.part = "panels";
 
         content.append(treePane, panels);
-        this.root.append(title, content);
+        this.root.append(content);
 
         this.panelsElement = panels;
         this.layout.rebuild([], []);

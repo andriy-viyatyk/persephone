@@ -8,7 +8,8 @@ Overview of all active and planned epics and tasks.
 
 ## Active
 
-*Nothing at the moment.*
+- *(no epic)*
+  - [ ] US-2716: No "Settings" heading above the Settings page, the page tab shows the name already (`SettingsView`); implemented, smoke-tested, not reviewed yet
 
 ## Planned
 
