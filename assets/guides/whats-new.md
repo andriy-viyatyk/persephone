@@ -10,7 +10,13 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ---
 
-## Version 5.0.28 (Upcoming)
+## Version 5.0.29 (Upcoming)
+
+*No changes yet.*
+
+---
+
+## Version 5.0.28
 
 ### Improvements
 
@@ -22,13 +28,12 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Pictures, SVG and Mermaid have zoom buttons.** A double-click changes between all of it and the actual size. A small SVG is enlarged, and the zoom stays while you edit the text of an SVG or a diagram.
 - **Explorer search starts with the first letter and finds folders too.** The arrow keys go through the results while you type, and `Enter` opens one. A double-click or `Enter` also opens and closes a folder.
 - **More works with the keyboard.** Arrow keys move in link lists and folder pages, and `Shift` with them selects in a folder page. A splitter moves with the arrow keys, and a double-click gives it its first size again.
-- **The active tab of a browser page and of the Terminal has a border in the accent color,** so you find it in a narrow tab panel too, when all tabs have the same icon.
-- **Browser tabs: the middle mouse button closes a tab,** and with the focus in the tabs so does `Delete`; `Ctrl+Up` and `Ctrl+Down` move it.
+- **The active tab of a browser page and of the Terminal has a border in the accent color,** so you find it in a narrow tab panel too, when all tabs have the same icon. The middle mouse button closes a browser tab, and with the focus in the tabs so does `Delete`; `Ctrl+Up` and `Ctrl+Down` move it.
 - **Small helps in fields and lists.** A field with text shows an **×** to empty it while the mouse is on it, a long drop-down list can be made larger at its corner, and a path without enough room puts its first parts into a menu.
 - **Terminal and REST Client have the new look too.** The tabs of the Terminal look and work like those of the browser, and **Find** marks every place and counts them. REST Client has more room for the body and the response, a search for requests, find and replace with `Ctrl+F`, and remembers the sizes of its panels and the closed collections.
 - **Close several terminals at once.** Right-click a tab of the Terminal board for **Close**, **Close Other Tabs** and **Close Tabs Below**.
 - **Boards without a status bar have no empty footer** below them any more, for example the Excel Viewer.
-- **Boards can lie on the page with panels of their own,** like Settings or the browser, without a frame around all of them (`ownPanels` in the manifest). The new Agent Chat and Excel Viewer do.
+- **Boards can lie on the page with panels of their own,** like Settings or the browser, without a frame around all of them (`ownPanels` in the manifest).
 - **New boards look like Persephone.** A board that you or your AI agent creates starts with persephone-ui-kit, the controls that Persephone itself is made of. Each board has its own copy, which an update of Persephone never changes. Agents have a guide for designing a good board, the documentation of all components without the internet, and calls to add or update the kit (`boards.copyUiKit`, `boards.getUiKit`). Your existing boards stay as they are.
 - **Explorer tooltips show file details.** Point at a file in the Explorer to see its size and modified time under its path.
 - **Folders have an icon of their own,** the same size as the icons of files, instead of an emoji. In the header of the Explorer a plain arrow goes up to the parent folder, and **Collapse All** shows a small closed tree, as in Markdown Preview.
@@ -676,25 +681,15 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ## Version 5.0.18
 
-### Breaking change: Notebook moves to a board
-
-**Save all open notebooks before updating, including untitled notebooks.** Install the Notebook board from the catalog to open `.note.json` files; if it is absent, use the `+` install entry. Restored Notebook tabs and old pins are not migrated. Reopen saved files through the board; an unsaved cache may be orphaned.
-
-The dedicated New Notebook entry is gone. Create or open an empty `*.note.json` file, or create a text page, rename its tab to `untitled.note.json`, select Notebook in the editor switch, and save. The board provides its own guides.
-
-The move removes note script execution; HTML, Mermaid, and SVG previews; Monaco IntelliSense and commands; file/link-to-category and note-to-category drag (use the card category field); and content-only Notebook switching. The `INotebookEditor` API and `pages.addEditorPage("notebook-view", ...)` are removed; use the board's `page.editor.app` API.
-
 ### New Features
 
-- **Global audio mute for board voice sessions:** Boards can mute Persephone playback while listening. The header indicator shows which boards hold the mute and lets you release it across all app windows.
-- **Monitors and full screen for agents:** Agents can list your monitors, move a Persephone window
-  to another one (`window.moveToDisplay("largest")`), make the window full screen, and play a
-  browser video full screen with `pages[id].editor.fullscreen()`, including videos in an embedded
-  player that allows it. A full-screen video stays full screen when the window moves. Opening a
-  browser tab with search text, rather than an address, now runs a search instead of showing a blank tab.
-- **Site extension actions:** Trusted extensions can add a **Site actions** menu to the Browser URL bar
-  and open their results in Persephone. Extensions can separately request limited, cookieless text
-  fetches from approved hosts. See the [Site Extensions guide](./site-extensions.md).
+- **Global audio mute for board voice sessions:** a board can mute Persephone's playback while it listens.
+- **Monitors and full screen for agents:** agents can move a window to another monitor and play a browser video full screen.
+- **Site extension actions:** trusted extensions can add a **Site actions** menu to the browser's URL bar.
+
+### Breaking Changes
+
+- **Notebook moves to a board:** install the Notebook board from the catalog to open `.note.json` files; the `INotebookEditor` API is removed.
 
 ---
 
