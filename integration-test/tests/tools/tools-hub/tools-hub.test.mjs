@@ -258,7 +258,7 @@ export default [
             );
             ctx.expect(await ctx.call("dialogs[0].toolsetName", undefined, { dialog: true })).toBe("ToolsHubProbe");
             ctx.expect(await ctx.call("dialogs[0].toolsetRoot", undefined, { dialog: true })).toBe(root);
-            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Cancel", "Register toolset"]);
+            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Register toolset", "Cancel"]);
             await ctx.call("dialogs[0].click", ["Register toolset"], { dialog: true });
 
             const searchResult = await ctx.waitFor(

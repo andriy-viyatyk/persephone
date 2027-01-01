@@ -104,7 +104,7 @@ async function registerToolset(ctx, name, folder) {
     ctx.expect(await ctx.call("dialogs[0].toolsetName", [], { dialog: true })).toBe(name);
     const expectedRoot = path.join(folder, name);
     ctx.expect(await ctx.call("dialogs[0].toolsetRoot", [], { dialog: true })).toBe(expectedRoot);
-    ctx.expect(await ctx.call("dialogs[0].buttons", [], { dialog: true })).toEqual(["Cancel", "Register toolset"]);
+    ctx.expect(await ctx.call("dialogs[0].buttons", [], { dialog: true })).toEqual(["Register toolset", "Cancel"]);
     await ctx.call("dialogs[0].click", ["Register toolset"], { dialog: true });
     await registered();
     return expectedRoot;

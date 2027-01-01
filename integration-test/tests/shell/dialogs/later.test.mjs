@@ -135,7 +135,7 @@ export default [
             await waitForDialog(ctx, "dialogs[0].title", (title) => title === "Trust this board?");
             ctx.expect(await ctx.callText("dialogs[0].boardPath", undefined, { dialog: true })).toBe(folder);
             ctx.expect(await ctx.call("dialogs[0].permissions", undefined, { dialog: true })).toEqual({ kind: "flags", flags: manifest.permissions });
-            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Cancel", "Trust Board"]);
+            ctx.expect(await ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Trust Board", "Cancel"]);
             await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
             ctx.expect((await ctx.app.boards.list()).some((board) => board.root === folder)).toBe(false);
             ownedPageIds = (await ctx.app.pages.all).filter((page) => !before.some((old) => old.id === page.id)).map((page) => page.id);
