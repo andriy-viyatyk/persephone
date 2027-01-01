@@ -11,6 +11,7 @@ Overview of all active and planned epics and tasks.
 - *(no epic)*
   - [ ] US-2703: No empty footer below a board that has no status bar (`EditorStatusBarView.hideWhenEmpty`); implemented, seen by the user, not reviewed yet
   - [ ] US-2704: No frame around a board that has panels of its own (manifest `ownPanels`, bridge 1.93.0); implemented, seen by the user, not reviewed yet
+  - [ ] US-2705: The kit's repairs from two boards (splitter, tree, date filter in a narrow window, progress cover), and the text `uikit.allTabs` in all language packs; implemented, smoke-tested, not reviewed yet
 
 ## Planned
 

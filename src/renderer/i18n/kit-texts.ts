@@ -55,6 +55,7 @@ export function translatedAdvancedTexts(): AdvancedTexts {
         all: t("uikit.all"),
         back: t("uikit.back"),
         newTab: t("browser.toolbarNewTab"),
+        allTabs: t("uikit.allTabs"),
         whichNumbers: t("uikit.whichNumbers"),
         calculator: t("uikit.calculator"),
         deleteLast: t("uikit.deleteLast"),

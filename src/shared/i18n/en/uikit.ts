@@ -6,6 +6,7 @@ export const uikitCatalog = {
     removeTag: { message: "Remove tag" },
     moreActions: { message: "More actions" },
     all: { message: "All", note: "Filter option that includes every available item." },
+    allTabs: { message: "All tabs", note: "Tooltip of the button at the end of a row of tabs that has no room for all: opens a menu with them." },
     back: { message: "Back", note: "Tooltip of the arrow that goes from an open category of a list back to the list of all categories." },
     nothingFound: { message: "Nothing found", note: "Instead of the rows of a list, when a search has no result." },
     emptyList: { message: "No items", note: "Instead of the rows of a list that is empty." },
