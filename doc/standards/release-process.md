@@ -59,14 +59,14 @@ When the user says **"let's publish new build"** (or similar), follow the steps 
    built programs of `launcher/`, `snip-tool/` and `mneme/` into it, run `node scripts/build-prod.mjs` and `npx electron-builder --win --publish never` there, and test
    `release/win-unpacked/persephone.exe` from here with `--app <path>`. Never link `node_modules` of this folder into the clone: Vite keeps its cache there.
 
-   **Last full UI test run:** 2027-01-01, dev build of commit `ae5c4cfc9` (US-2697, after the move to
-   persephone-ui-kit): 1934 passed, 2 failed, 26 skipped. The 21 skipped `desktop` tests passed on the main desktop.
-   Not run: 2 tests that need Tor, 3 that need Linux. Both passed with
-   the fixes of US-2697. The last run with a prod build was on
-   2026-12-26, before the move.
+   **Last full UI test run:** 2027-01-01, dev build of commit `591093d7b`, 3 workers: 1944 passed, 11 failed, 26 skipped.
+   The 21 skipped `desktop` tests passed on the main desktop; not run: 2 tests that need Tor, 3 that need Linux. The 11
+   pass with the fixes of US-2718 (run on their own; the full suite has not run on those fixes). The last run with a
+   prod build was on 2026-12-26, before the move to persephone-ui-kit.
 
-   **Last full run on Ubuntu** (`persephone-vm`, `--with git,mneme`): 2026-12-26, prod build of `e61b163b2` with the
-   first fixes of US-2655: 1541 passed, 93 failed, 179 skipped. All passed with the later fixes in runs of their modules.
+   **Last full run on Ubuntu** (`persephone-vm`, `--workers 2 --with git,mneme`): 2027-01-01, prod build of `591093d7b` with the
+   first fixes of US-2718: 1786 passed, 18 failed, 182 skipped. The 18 pass with the later fixes of US-2718 (run on their own). One
+   of them needs the fix of the right-button menu in persephone-ui-kit (`ImageViewport`, 2027-01-02).
    Run it before a release too: it finds what Windows hides
    ([how](../linux-development.md#ubuntu-vm-desktop-checks)).
 

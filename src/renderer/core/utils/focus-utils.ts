@@ -26,8 +26,9 @@ export function isFocusInSidebar(): boolean {
 }
 
 /**
- * True while the keyboard is in a popover that keeps it (`data-keeps-keyboard` on its root): a page that finishes
- * loading must not take the next keys. Such a popover closes before it opens a page, so that page can take the focus.
+ * True while the keyboard is in a popover or in the Menu Bar, which keep it (`data-keeps-keyboard` on the root): a page
+ * that finishes loading must not take the next keys. They close before they open a page, so that page can take the
+ * focus; a page chosen in the open Menu Bar gets it when the bar closes.
  */
 export function isFocusInKeyboardPopover(): boolean {
     return !!document.activeElement?.closest("[data-keeps-keyboard]");

@@ -75,14 +75,10 @@ async function waitForElement(ctx, selector) {
 }
 
 async function clickTreeRow(ctx, name) {
-    const isRow = (line) => line.includes("treeitem ") && line.includes(name) && /\[ref=e\d+\]/u.test(line);
-    const snapshot = await ctx.waitFor(
-        (active) => active.app.window.screen.snapshot({ interactive: true }),
-        (value) => value.split("\n").some(isRow),
-        { timeout: 15000 },
-    );
-    const ref = snapshot.split("\n").find(isRow).match(/\[ref=(e\d+)\]/u)[1];
-    await ctx.app.window.screen.click({ ref });
+    // By a locator, not a ref: the tree may draw its rows again between the look and the click.
+    const row = `[data-type="tree-provider-view"] [role="treeitem"]:has-text("${name}")`;
+    await ctx.app.window.screen.waitFor({ selector: row, state: "visible", timeout: 15000 });
+    await ctx.app.window.screen.click(row);
 }
 
 async function makeRepository(ctx, root) {

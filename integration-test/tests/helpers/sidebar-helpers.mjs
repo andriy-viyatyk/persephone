@@ -10,8 +10,8 @@ export const moveToTrashLabel = isWindows ? "Move to Recycle Bin" : "Move to Tra
 
 const escaped = (name) => name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
-/** The snapshot line of a tree row. */
-export const treeRowPattern = (name) => new RegExp(`treeitem "${escaped(name)}"`, "u");
+/** The snapshot line of a tree row. The snapshot writes a name as JSON: a backslash in it is there twice. */
+export const treeRowPattern = (name) => new RegExp(`treeitem ${escaped(JSON.stringify(name))}`, "u");
 
 /** The text of the open dialog, or "" when none is open. */
 export const dialogText = (ctx) => ctx.call("window.screen.evaluate",

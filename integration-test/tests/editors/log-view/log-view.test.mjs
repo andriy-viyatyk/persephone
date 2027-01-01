@@ -264,4 +264,23 @@ export default [
         }
     }),
 
+    test("Log View opened again right after it was closed keeps its entries", async (ctx) => {
+        const previousPageIds = await pageIds(ctx);
+        try {
+            await ctx.app.ui.alerts.closeAll();
+            // In one script: the files of the closed page are still being deleted when the next page writes its own.
+            await ctx.script(`
+                for (let i = 0; i < 20; i++) {
+                    app.pages.logView.push("closed entry " + i);
+                    await app.pages.closePage("mcp-ui-log");
+                }
+                app.pages.logView.push("kept entry");
+            `);
+            await ctx.restartApp();
+            ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages.logView.entries.then((entries) => (entries ?? []).map((entry) => entry.text)),
+                (texts) => texts.length > 0)).toEqual(["kept entry"]);
+        } finally {
+            await finishManagedLog(ctx, previousPageIds);
+        }
+    }, { requires: ["launch"] }),
 ];

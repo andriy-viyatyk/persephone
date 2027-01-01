@@ -8,7 +8,7 @@ import { ContextMenuEvent } from "../../api/events/events";
 import { t } from "../../../shared/i18n/t";
 import type { BrowserEditor } from "./BrowserEditor";
 import { TComponentState } from "../../core/state/state";
-import { getDefaultBrowserUrlBarState, type BrowserUrlBarState } from "./browser-state";
+import { DEFAULT_URL, getDefaultBrowserUrlBarState, type BrowserUrlBarState } from "./browser-state";
 import { stripUrlUserinfo } from "./url-display";
 import { hasWords, isRestoringFocus, searchWords } from "@persephone-ui/core";
 
@@ -89,6 +89,15 @@ export class BrowserUrlBarModel {
     get isBlankPage() {
         const { urlInput } = this.state.get();
         return !urlInput || urlInput === "about:blank";
+    }
+
+    /**
+     * A blank tab asks the user for an address, unless one is on its way: `navigate` has it before Chromium reports it,
+     * and a Tor page keeps it until Tor is connected.
+     */
+    get asksForAddress(): boolean {
+        const tab = this.model.activeTab;
+        return (!tab?.url || tab.url === DEFAULT_URL) && !tab?.homeUrl && !this.model.tor.hasPendingUrl;
     }
 
     get showSearchEngineSelector() {

@@ -3,7 +3,7 @@ import { closeBrowserPage, dismissTorSetupNotifications } from "../helpers.mjs";
 import { rm } from "node:fs/promises";
 import { closeOwnedPages } from "../../helpers/shell-helpers.mjs";
 import { choosePageMenu } from "../../helpers/ui-parts.mjs";
-import { FAIL_ONCE_TORRC, installFakeTor, startFakeSocks, startRecordingServer } from "./fake-tor.mjs";
+import { FAIL_ONCE_TORRC, SLOW_TORRC, installFakeTor, startFakeSocks, startRecordingServer } from "./fake-tor.mjs";
 
 // Linux opens the Tor page and reports a missing Tor inside it (an empty setting searches PATH),
 // so it checks that the page never loads its URL without Tor. The path is a missing one so the
@@ -167,6 +167,17 @@ export default [
             ctx.expect(target.hits.join(" ")).toBe("");
             ctx.expect(socks.targets.some((item) => item.port === target.port)).toBe(true);
             ctx.expect(socks.hits).toContain("/from-tor.json");
+        });
+    }, { requires: ["launch"] }),
+
+    test("a link for a new Tor page does not put the caret in the address while Tor connects", async (ctx) => {
+        await withFakeTor(ctx, SLOW_TORRC, async ({ socks, targetUrl, known }) => {
+            await ctx.app.pages.showBrowserPage({ tor: true, url: `${targetUrl}/slow-tor` });
+            await ctx.waitFor(() => socks.hits.includes("/slow-tor"), Boolean, { timeout: 30000 });
+            const browser = (await pageIds(ctx)).find((id) => !known.has(id));
+            const address = `[data-name="page-slot"][data-page-id="${browser}"] [data-name="url-input"]`;
+            await domWait(ctx, `return Boolean(document.querySelector('${address}'));`);
+            ctx.expect(await ctx.script(`return Boolean(document.activeElement?.closest('${address}'));`)).toBe("false");
         });
     }, { requires: ["launch"] }),
 

@@ -46,6 +46,10 @@ export class BrowserTorModel {
         void this.init();
     };
 
+    get hasPendingUrl(): boolean {
+        return this.pendingUrl !== undefined;
+    }
+
     /** Another navigation replaces the one that waited. */
     forgetPendingUrl = (): void => {
         this.pendingUrl = undefined;

@@ -129,6 +129,7 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         this.content.className = "menu-bar-content";
         this.content.dataset.name = "menu-bar-content";
         this.content.tabIndex = 0;
+        this.content.dataset.keepsKeyboard = ""; // see `isFocusInKeyboardPopover`
         this.root.append(this.content, this.splitter.root);
         this.content.append(this.categories, this.contentPanel);
         this.toolbar.append(
@@ -211,7 +212,10 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
         const active = document.activeElement;
         const hadFocus = active === document.body || this.content.contains(active)
             || hasLostFocusToOpener(this.content, this.props.anchor?.());
-        if (hadFocus) restoreFocus(layer.focusBefore ?? null);
+        if (!hadFocus) return;
+        restoreFocus(layer.focusBefore ?? null);
+        // Another page is in front now, and it did not take the keyboard from the open bar.
+        if (document.activeElement === document.body || this.content.contains(document.activeElement)) pages.focusPageInFront();
     }
 
     private refreshFolders(): void {

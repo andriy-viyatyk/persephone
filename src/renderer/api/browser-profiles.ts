@@ -66,12 +66,12 @@ export const browserProfiles: IBrowserProfiles = {
         settings.set("browser-profiles", settings.get("browser-profiles").filter((profile) => profile.name !== name));
         if (settings.get("browser-default-profile") === name) settings.set("browser-default-profile", "");
         if (shared) return;
+        // Main waits for the stopped pages to go, then empties what they wrote meanwhile. Asked before anything is
+        // awaited: the page of a new profile with this name asks main for its route later, and so waits for the end.
+        const emptied = ipcRenderer.invoke(BrowserChannel.clearProfileData, partition, true);
         try {
-            await flushSettingsSave();
-            // Main waits for the stopped pages to go, then empties what they wrote meanwhile.
-            await ipcRenderer.invoke(BrowserChannel.clearProfileData, partition, true);
+            await Promise.all([emptied, flushSettingsSave()]);
         } finally {
-            await ipcRenderer.invoke(BrowserChannel.clearPermissionDecisions, name);
             await deleteSearchHistory(name);
         }
     },

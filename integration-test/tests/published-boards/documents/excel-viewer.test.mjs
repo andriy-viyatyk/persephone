@@ -1,5 +1,5 @@
 import { test } from "../../../lib/context.mjs";
-import { closePublishedSample, openPublishedSample } from "../helpers.mjs";
+import { closePublishedSample, openPublishedSample, waitForDom } from "../helpers.mjs";
 import { writeExcelSample } from "../office-samples.mjs";
 
 async function waitForExcelModel(ctx, pageId) {
@@ -27,7 +27,9 @@ export default [
             ctx.expect(await editor.app.sheetNames).toEqual(["Summary", "Details"]);
             const stats = await editor.app.getStats();
             ctx.expect(stats.sheetCount).toBe(2);
-            ctx.expect(await editor.evaluate("() => document.querySelector('#grid')?.childElementCount > 0")).toBe(true);
+            const gridText = await waitForDom(ctx, editor, "() => document.querySelector('.xl-grid')?.textContent ?? ''",
+                (text) => text?.includes("Apples") && text.includes("Oranges"));
+            ctx.expect(gridText).toContain("Apples");
         } finally {
             await closePublishedSample(ctx, handle);
         }

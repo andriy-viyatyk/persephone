@@ -1,6 +1,6 @@
 // US-2626: the lists of the Menu Bar stay current.
 import { test } from "../../../lib/context.mjs";
-import { closePendingDialog, waitForDialog } from "../../helpers/shell-helpers.mjs";
+import { closePendingDialog, waitForDialog, waitForPageEditorFocus } from "../../helpers/shell-helpers.mjs";
 import { closePages } from "../../helpers/sidebar-helpers.mjs";
 
 const rowSelector = '[data-name="sidebar-open-tabs"] [role="option"]';
@@ -136,6 +136,27 @@ export default [
             await closePendingDialog(ctx);
             await closeBar(ctx);
             await ctx.app.settings.set("script-library.path", previousPath);
+        }
+    }),
+
+    test("A page that was just shown does not take the keyboard from the open Menu Bar", async (ctx) => {
+        const ownedIds = [];
+        try {
+            await addPages(ctx, ownedIds, ["us-2718-first.txt", "us-2718-second.txt"]);
+            // A page that is shown takes the focus a moment later; the bar is open by then.
+            const inBar = await ctx.app.window.screen.evaluate(`() => new Promise((resolve) => {
+                document.querySelector('[data-name="page-tab"][data-page-id="${ownedIds[0]}"]').click();
+                document.querySelector('[data-name="persephone-menu"]').click();
+                const isInBar = () => Boolean(document.activeElement?.closest('[data-name="menu-bar-content"]'));
+                const before = isInBar();
+                setTimeout(() => resolve({ before, after: isInBar() }), 600);
+            })`);
+            ctx.expect(inBar).toEqual({ before: true, after: true });
+            await ctx.app.window.menuBar.close();
+            await waitForPageEditorFocus(ctx, ownedIds[0]);
+        } finally {
+            await closeBar(ctx);
+            await closePages(ctx, ownedIds);
         }
     }),
 

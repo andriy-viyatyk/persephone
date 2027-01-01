@@ -116,9 +116,10 @@ export class StandalonePages {
             return existing;
         }
 
+        // Only the page has the fixed id. The editor's own id names its cache files, and those of a page that was just
+        // closed may still be deleted while the new one writes its draft.
         const { editor } = newTextPageEditor({
             state: (state) => {
-                state.id = id;
                 state.title = build.title;
                 state.language = build.language;
                 state.editor = editorRegistry.validateForLanguage(

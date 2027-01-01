@@ -262,7 +262,10 @@ export const browserService = {
         const registration = browserGuests.get(key);
         registration?.hardReload();
     },
-    /** `deleted`: the profile is gone, so its session stops for good and is emptied once its pages have closed. */
+    /**
+     * `deleted`: the profile is gone, so its session stops until a new profile of that name opens a page, and is emptied
+     * with its saved permissions once its pages have closed.
+     */
     async clearProfileData(partition: string, deleted = false): Promise<void> {
         if (!isPersistentBrowserProfilePartition(partition)) {
             console.warn(`[IPC] Rejected invalid partition for ${BrowserChannel.clearProfileData}`);
@@ -276,8 +279,13 @@ export const browserService = {
         };
         if (!deleted) return empty();
         await browserNetworkService.retire(partition, async () => {
-            await waitForNoContents(ses, DELETED_PROFILE_PAGES_MS);
-            await empty();
+            try {
+                await waitForNoContents(ses, DELETED_PROFILE_PAGES_MS);
+                await empty();
+            } finally {
+                const parsed = parseBrowserPartition(partition);
+                if (parsed?.kind === "profile") clearProfilePermissionDecisions(parsed.profileName);
+            }
         });
     },
     async clearCache(partition: string): Promise<void> {

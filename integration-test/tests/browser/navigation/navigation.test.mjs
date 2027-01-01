@@ -181,6 +181,16 @@ key`,
         }
     }),
 
+    test("a blank browser page puts the caret in the address", async (ctx) => {
+        let page;
+        try {
+            page = { id: (await ctx.app.pages.showBrowserPage({})).id };
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(
+                `() => Boolean(document.activeElement?.closest('[data-name="page-slot"][data-page-id="${page.id}"] [data-name="url-input"]'))`,
+            ), (focused) => focused === true);
+        } finally { await closeBrowserPage(ctx, page); }
+    }),
+
     test("URL bar focuses, submits fixture URLs, and shows visited history", async (ctx) => {
         let page;
         try {

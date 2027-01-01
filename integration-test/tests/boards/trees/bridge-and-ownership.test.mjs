@@ -86,10 +86,11 @@ export default [
             // Read the rows the Explorer already rendered for the declined request. Calling
             // listItems() here would start a new listing, which legitimately prompts again.
             const slot = `[data-name="page-slot"][data-page-id=${JSON.stringify(treeId)}]`;
-            const rows = await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => Array.from(
+            // The root row is there before the answer. The board's watch may list again meanwhile and open the question again.
+            await ctx.waitFor((active) => /* dialog options require ctx.call */ active.call("window.screen.evaluate", [`() => Array.from(
                 document.querySelectorAll(${JSON.stringify(slot)} + ' [role="treeitem"]'),
-                (row) => row.textContent ?? "")`), (values) => Array.isArray(values) && values.length > 0);
-            ctx.expect(rows.some((text) => text.includes("board-vars-declined:failed"))).toBe(true);
+                (row) => row.textContent ?? "")`], { dialog: true }),
+            (rows) => Array.isArray(rows) && rows.some((text) => text.includes("board-vars-declined:failed")), { message: "the row of the declined request" });
         } finally {
             await closePendingDialog(ctx);
             if (treeId) await ctx.app.pages.closePage(treeId).catch(() => undefined);

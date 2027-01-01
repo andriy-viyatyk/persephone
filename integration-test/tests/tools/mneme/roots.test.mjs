@@ -41,7 +41,7 @@ async function missingFolder(ctx) {
             await ctx.waitFor(errorText, (text) => text.includes("gone-folder"),
                 { message: "the row of the bad root shows the reason" });
 
-            await ctx.app.window.screen.click('[data-name="mneme-remove-e273-bad"]');
+            await ctx.call("window.screen.click", ['[data-name="mneme-remove-e273-bad"]'], { dialog: true });
             await ctx.waitFor(
                 (activeContext) => activeContext.call("dialogs[0].title", undefined, { dialog: true }).catch(() => ""),
                 (title) => title === "Remove root",

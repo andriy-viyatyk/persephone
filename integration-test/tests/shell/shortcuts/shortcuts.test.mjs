@@ -1,4 +1,5 @@
 import { test } from "../../../lib/context.mjs";
+import { inMain } from "../../helpers/main-script.mjs";
 import { addFileBackedPage, closeOwnedPages, closePagesCreatedSince, focusNeutralWindow, pagePath, pressNativeShortcut, pressWindowShortcut, replacePageContent, waitForPageEditorFocus } from "../../helpers/shell-helpers.mjs";
 
 const folder = "us-2038-shortcuts";
@@ -105,6 +106,31 @@ export default [
             ctx.expect(await ctx.callText("fs.read", [page.filePath])).toBe("saved by Ctrl+S\n");
         } finally {
             await closeOwnedPages(ctx, [page?.id]);
+            await closePagesCreatedSince(ctx, initialIds);
+            await ctx.app.fs.removeDir(ctx.fixture(folder), true).catch(() => {});
+        }
+    }),
+
+    test("Ctrl+A selects in the shown page after another page was hidden while the window had no focus", async (ctx) => {
+        const initialIds = new Set((await ctx.app.pages.all).map((entry) => entry.id));
+        const owned = [];
+        try {
+            const hidden = await addFileBackedPage(ctx, `${folder}/select`, "hidden.txt", "hidden page\n");
+            owned.push(hidden.id);
+            const shown = await addFileBackedPage(ctx, `${folder}/select`, "shown.txt", "shown page\n");
+            owned.push(shown.id);
+
+            await inMain(ctx, `for (const window of electron.BrowserWindow.getAllWindows()) window.blurWebView();`);
+            await ctx.waitFor((active) => active.app.window.screen.evaluate("() => document.hasFocus()"), (focused) => !focused);
+            await ctx.app.pages.showPage(hidden.id);
+            await waitForPageEditorFocus(ctx, hidden.id);
+            await ctx.app.pages.showPage(shown.id);
+
+            await replacePageContent(ctx, shown.id, "replaced\n");
+            ctx.expect(await ctx.callText(`pages[${JSON.stringify(shown.id)}].content`)).toBe("replaced\n");
+            ctx.expect(await ctx.callText(`pages[${JSON.stringify(hidden.id)}].content`)).toBe("hidden page\n");
+        } finally {
+            await closeOwnedPages(ctx, owned);
             await closePagesCreatedSince(ctx, initialIds);
             await ctx.app.fs.removeDir(ctx.fixture(folder), true).catch(() => {});
         }

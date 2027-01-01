@@ -77,10 +77,12 @@ export default [
             const raw = await handle.app.openCapture({ source: "microphone", processing: "raw" });
             await handle.app.readCapture(raw, 1);
             await handle.app.closeCapture(keeper);
-            // An unplug: the track ends and fires `ended`.
+            // An unplug: the track ends and fires `ended`. After the answer: the last capture takes the audio window with it,
+            // and a script that runs there then never returns.
             const unplugged = await inAudioWindow(ctx, `(() => {
-                for (const track of window.__testMedia.tracks) { track.stop(); track.dispatchEvent(new Event("ended")); }
-                return window.__testMedia.tracks.length;
+                const { tracks } = window.__testMedia;
+                setTimeout(() => { for (const track of tracks) { track.stop(); track.dispatchEvent(new Event("ended")); } }, 0);
+                return tracks.length;
             })()`);
             ctx.expect(unplugged).toBe(1);
             ctx.expect(await captureClosed(ctx, handle.app, raw)).toEqual({ code: "handler-closed", message: "Microphone disconnected." });

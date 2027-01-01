@@ -4,6 +4,7 @@ import { closePublishedSample, openPublishedBoard, waitForDom, selectBoardSettin
 
 const requiresPublishedBoard = { requires: ["launch", "published-board-checkout"] };
 const CLI_REQUIRED_TEXT = "Install the Claude or Codex CLI and sign in before starting a session.";
+const PROMPT_TEXT = "Synthetic offline Agent Chat test";
 const SETTING_IDS = [
     "claude-executable",
     "default-model",
@@ -81,26 +82,22 @@ export default [
             handle = await openPublishedBoard(ctx, "claude-agent");
             const userData = (await ctx.app.main.runtime.paths).userData;
             const workingDirectory = path.join(userData, "test-home");
-            await handle.editor.evaluate(`async () => {
-                const cwd = document.querySelector('#cwd');
-                cwd.value = ${JSON.stringify(workingDirectory)};
-                cwd.dispatchEvent(new Event('input', { bubbles: true }));
-                const prompt = document.querySelector('#prompt');
-                prompt.textContent = 'Synthetic offline Agent Chat test';
-                prompt.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'Synthetic offline Agent Chat test' }));
-                document.querySelector('#send').click();
-            }`);
+            await handle.editor.type("#cwd", workingDirectory);
+            await handle.editor.type('#prompt [role="textbox"]', PROMPT_TEXT);
+            await handle.editor.click("#send");
 
             const outcome = await waitForDom(ctx, handle.editor, `() => ({
                 message: document.querySelector('#error-text')?.textContent.trim() ?? '',
                 sessionItems: document.querySelectorAll('.session-item').length,
                 sessionRows: document.querySelectorAll('.session-row').length,
                 acceptText: document.querySelector('#accept')?.textContent.trim(),
+                prompt: document.querySelector('#prompt [role="textbox"]')?.textContent.trim(),
             })`, (value) => value?.message === CLI_REQUIRED_TEXT && value.sessionItems === 0 && value.sessionRows === 0);
             ctx.expect(outcome.message).toBe(CLI_REQUIRED_TEXT);
             ctx.expect(outcome.sessionItems).toBe(0);
             ctx.expect(outcome.sessionRows).toBe(0);
             ctx.expect(outcome.acceptText).toBe("Accept and download");
+            ctx.expect(outcome.prompt).toBe(PROMPT_TEXT); // not sent, so it is still there
         } finally {
             await closePublishedSample(ctx, handle);
         }

@@ -134,7 +134,8 @@ The renderer can clear all browsing data for a partition via `ipcRenderer.invoke
 - "Clear data" button on each profile row in Settings
 - Profile deletion (confirmation dialog). The data is emptied first, so a failure keeps the profile; then the entry is
   removed, which stops the profile's open pages in every window, and main retires the partition and empties it again
-  once those pages are gone. Data shared with another profile's folder is kept
+  once those pages are gone, with its saved site permissions. A new profile with the same name waits for that: its
+  first page gets its route after the old data is gone. Data shared with another profile's folder is kept
 
 ### Automatic Cache Cleanup on Page Close
 

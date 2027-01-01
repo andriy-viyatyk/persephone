@@ -91,7 +91,8 @@ export async function selectBoardSettings(ctx, namespace) {
     const settingsSelector = SETTING_SECTION(namespace);
     await ctx.app.pages.showSettingsPage();
     await ctx.waitFor((active) => active.app.pages.all, (pages) => pages.some((page) => page.editor === "settings-view"));
-    await ctx.app.window.screen.click(settingsSelector);
+    // The name of the section: in the middle of a short one is a field, and the click would open it.
+    await ctx.app.window.screen.click(`${settingsSelector} [data-type="settings-section"] > :first-child > [data-type="text"]`);
     return settingsSelector;
 }
 

@@ -161,10 +161,9 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
                 // Skip it when the tab has started loading a page by then (an agent's openBrowser):
                 // the late focus took the caret from that page, and typed text went to the URL bar.
                 this.focusTimer = setTimeout(() => {
-                    const url = this.model.activeTab?.url || "";
                     // A page mounted behind the visible one must not take the user's focus.
                     if (isDrawnBehind(this.root)) return;
-                    if (!url || url === "about:blank") this.model.urlBar.focusUrlInput();
+                    if (this.model.urlBar.asksForAddress) this.model.urlBar.focusUrlInput();
                 }, 100);
             }
         }
