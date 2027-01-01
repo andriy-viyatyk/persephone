@@ -97,7 +97,8 @@ export class BrowserUrlBarModel {
      */
     get asksForAddress(): boolean {
         const tab = this.model.activeTab;
-        return (!tab?.url || tab.url === DEFAULT_URL) && !tab?.homeUrl && !this.model.tor.hasPendingUrl;
+        if (tab?.url && tab.url !== DEFAULT_URL) return false;
+        return !(tab && this.model.navigation.isAddressOnItsWay(tab.id)) && !this.model.tor.hasPendingUrl;
     }
 
     get showSearchEngineSelector() {

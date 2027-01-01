@@ -87,7 +87,9 @@ buttons above the page while the mouse is on it. The kit's list does that by its
 tab state to `BrowserTabsModel`, then focuses the URL bar when the new tab is blank
 (`about:blank`). The tabs panel's "New tab" button uses this facade so a blank tab added to an existing
 browser page receives the same URL-bar focus as the initial blank tab. Tabs opened with a URL keep
-focus on the loading webview instead of stealing it for the URL bar.
+focus on the loading webview instead of stealing it for the URL bar. The initial blank tab asks
+`BrowserUrlBarModel.asksForAddress`: not while an address is on its way, which `navigate` has before
+Chromium reports it and a Tor page keeps until Tor is connected.
 
 ### URL bar presentation
 

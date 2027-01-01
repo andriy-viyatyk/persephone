@@ -88,7 +88,7 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | cURL and fetch text, one reader and writer (also bundled into REST Client): `looksLikeHttpCommand`, `writeHttpCommand`, `headerRecord`; app adapter `http-request.ts` | `/src/shared/http-command/`, `/src/renderer/core/utils/http-request.ts` |
 | Exact self-write echo guard (`createEchoGuard`, bounded token matching with clear-on-nonmatch) | `/src/renderer/core/utils/echo-guard.ts` |
 | Platform-native path utilities (archive-aware; POSIX backslashes remain filename characters) | `/src/renderer/core/utils/file-path.ts` |
-| Sidebar-focus guard (`isFocusInSidebar` — navigation from a sidebar panel doesn't steal editor focus; page activation still autofocuses) | `/src/renderer/core/utils/focus-utils.ts` |
+| Focus guards: `isFocusInSidebar` (navigation from a panel), `isFocusInKeyboardPopover` (popovers, Menu Bar); `releaseFocusInInactiveWindow` | `/src/renderer/core/utils/focus-utils.ts` |
 | Legacy byte-size formatter entry point (`formatBytes`, re-exported from the locale-aware formatter) | `/src/renderer/core/utils/format-bytes.ts` |
 | Locale-aware date, relative-time, number, unit, and byte-size formatting | `/src/renderer/core/utils/format.ts` |
 | Toast-on-failure wrapper (`guard(label, fn, level?)` — the "try, notify, carry on" handler shape) | `/src/renderer/core/utils/guard.ts` |

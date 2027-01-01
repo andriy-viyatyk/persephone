@@ -2,6 +2,7 @@ import { t } from "../../../shared/i18n/t";
 import { formatShortcut, keymap } from "../../../shared/keymap";
 import { api } from "../../../ipc/renderer/api";
 import { pages } from "../../api/pages";
+import type { PageModel } from "../../api/pages/PageModel";
 import { menuFolders, type MenuFolder } from "../../api/window/menu-folders";
 import {
     getMenuBarSourceFolders,
@@ -109,6 +110,8 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
     private previousOpen: boolean | undefined;
     /** For Escape, tooltips and what is opened from it, the open bar is one of the things that lie above the page. */
     private layer: Layer | undefined;
+    /** Had the keyboard when the bar was opened. */
+    private pageBefore: PageModel | undefined;
 
     public constructor(props: MenuBarProps) {
         super(props);
@@ -200,22 +203,26 @@ export class MenuBarView extends VanillaView<MenuBarProps> {
             closeByPress: () => undefined, // a click on the backdrop does it
             close: () => this.props.onClose?.(),
         };
+        this.pageBefore = pages.query.focusedPage;
         addLayer(this.layer);
         this.content.focus();
     }
 
     private leave(): void {
-        const { layer } = this;
+        const { layer, pageBefore } = this;
         if (!layer) return;
         removeLayer(layer);
         this.layer = undefined;
+        this.pageBefore = undefined;
         const active = document.activeElement;
         const hadFocus = active === document.body || this.content.contains(active)
             || hasLostFocusToOpener(this.content, this.props.anchor?.());
         if (!hadFocus) return;
-        restoreFocus(layer.focusBefore ?? null);
-        // Another page is in front now, and it did not take the keyboard from the open bar.
-        if (document.activeElement === document.body || this.content.contains(document.activeElement)) pages.focusPageInFront();
+        // A page chosen in the open bar did not take the keyboard from it. The one before may still be seen beside it.
+        if (pages.query.focusedPage === pageBefore) restoreFocus(layer.focusBefore ?? null);
+        // Nobody has it when that place is hidden now: a page was shown just before the bar.
+        const isNowhere = document.activeElement === document.body || this.content.contains(document.activeElement);
+        if (pages.query.focusedPage !== pageBefore || isNowhere) pages.focusPageInFront();
     }
 
     private refreshFolders(): void {

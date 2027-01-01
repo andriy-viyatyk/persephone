@@ -111,30 +111,35 @@ export default [
         }
     }),
 
-    test("Ctrl+A selects in the shown page after another page was hidden while the window had no focus", async (ctx) => {
+    ...[false, true].map((isGrouped) => test(isGrouped
+        ? "Ctrl+A selects in the shown page after the other page of its group was shown while the window had no focus"
+        : "Ctrl+A selects in the shown page after another page was hidden while the window had no focus", async (ctx) => {
         const initialIds = new Set((await ctx.app.pages.all).map((entry) => entry.id));
         const owned = [];
         try {
-            const hidden = await addFileBackedPage(ctx, `${folder}/select`, "hidden.txt", "hidden page\n");
-            owned.push(hidden.id);
+            const other = await addFileBackedPage(ctx, `${folder}/select`, "other.txt", "other page\n");
+            owned.push(other.id);
             const shown = await addFileBackedPage(ctx, `${folder}/select`, "shown.txt", "shown page\n");
             owned.push(shown.id);
+            if (isGrouped) await ctx.app.pages.group(other.id, shown.id);
 
             await inMain(ctx, `for (const window of electron.BrowserWindow.getAllWindows()) window.blurWebView();`);
             await ctx.waitFor((active) => active.app.window.screen.evaluate("() => document.hasFocus()"), (focused) => !focused);
-            await ctx.app.pages.showPage(hidden.id);
-            await waitForPageEditorFocus(ctx, hidden.id);
+            await ctx.app.pages.showPage(other.id);
+            await waitForPageEditorFocus(ctx, other.id);
             await ctx.app.pages.showPage(shown.id);
+            if (isGrouped) await waitForPageEditorFocus(ctx, shown.id);
 
             await replacePageContent(ctx, shown.id, "replaced\n");
             ctx.expect(await ctx.callText(`pages[${JSON.stringify(shown.id)}].content`)).toBe("replaced\n");
-            ctx.expect(await ctx.callText(`pages[${JSON.stringify(hidden.id)}].content`)).toBe("hidden page\n");
+            ctx.expect(await ctx.callText(`pages[${JSON.stringify(other.id)}].content`)).toBe("other page\n");
         } finally {
+            await inMain(ctx, `for (const window of electron.BrowserWindow.getAllWindows()) window.focusOnWebView();`).catch(() => {});
             await closeOwnedPages(ctx, owned);
             await closePagesCreatedSince(ctx, initialIds);
             await ctx.app.fs.removeDir(ctx.fixture(folder), true).catch(() => {});
         }
-    }),
+    })),
 
     test("Ctrl+plus zooms the window in", async (ctx) => {
         const originalZoom = await ctx.app.window.zoomLevel;

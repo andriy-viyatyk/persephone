@@ -9,9 +9,6 @@ Overview of all active and planned epics and tasks.
 ## Active
 
 - *(no epic)*
-  - [ ] US-2716: No "Settings" heading above the Settings page, the page tab shows the name already (`SettingsView`); implemented, smoke-tested, not reviewed yet
-  - [ ] US-2717: A local `npm run dist` packs only the build output of `.vite`, not dev logs and leftover folders (`electron-builder.yml`); implemented, an installer built with the same file list has the normal size, not reviewed yet
-  - [ ] US-2718: Fixes from the full UI test runs on Windows and Ubuntu: Ctrl+A no longer acts on a hidden page, a page that was just shown does not take the keyboard from the open Menu Bar, a log page opened again right after it was closed keeps its draft, and a new browser profile does not get the permissions or the stopped session of a deleted one with the same name, and a Tor page opened from a link no longer puts the caret in the address bar while Tor connects; outdated or wrong tests corrected, 5 new ones; on Linux the right button moves an image while drawing (persephone-ui-kit); implemented, affected tests pass, not reviewed yet
 
 ## Planned
 
@@ -19,6 +16,7 @@ Overview of all active and planned epics and tasks.
   - [ ] [US-2269: Promotion follow-ups (tracking)](tasks/US-2269-promotion-follow-ups/README.md) — what US-2265 left open: 3 maintainer waits + Glama rating, Glama Auto-Release and ai-vision npm keywords (user), optional articles/pitches
   - [ ] [US-2139: Board hotkeys](tasks/US-2139-board-hotkeys/README.md) — recorded idea, not investigated: a board declares an action with a default hotkey, the user can rebind it, and it works with no board page open
   - [ ] [US-2719: A clear mark on the active tab of a browser page](tasks/US-2719-browser-active-tab-mark/README.md) — recorded idea, not investigated: in the narrow tab list the active tab is hard to find when several tabs have the same icon; decided: a border in the accent color around it
+  - [ ] [US-2720: A new browser profile named like a deleted one, except for case, does not load pages](tasks/US-2720-profile-names-differ-in-case/README.md) — recorded bug, not investigated: after `Work` is deleted, pages of a new profile `work` do not load
 
 ## Scheduled
 

@@ -5,6 +5,7 @@
  * The leases of one id are counted, and the visible page and its content do not change.
  */
 import { OFFSTAGE_ATTRIBUTE } from "../../../shared/offstage-slot";
+import { releaseFocusInInactiveWindow } from "../../core/utils/focus-utils";
 
 type Listener = (id: string) => void;
 
@@ -59,18 +60,6 @@ export function slotPresence(visible: boolean, id: string): SlotPresence {
     return visible ? "visible" : offstageLeases.has(id) ? "offstage" : "hidden";
 }
 
-/**
- * What is hidden loses the focus, but while the window itself has no focus the browser sends no `blur` for it. An editor
- * that is not told goes on as the focused one: Monaco then runs Ctrl+A and Ctrl+Z of the shown page in the hidden one.
- */
-function releaseFocus(element: HTMLElement): void {
-    const active = document.activeElement;
-    if (document.hasFocus() || !(active instanceof HTMLElement) || !element.contains(active)) return;
-    active.blur();
-    active.dispatchEvent(new FocusEvent("blur"));
-    active.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
-}
-
 /** The only writer of a slot's `display`; `shownDisplay` is the value of a slot that is drawn. */
 export function setSlotPresence(element: HTMLElement, presence: SlotPresence, shownDisplay: string): void {
     if (presence === "offstage") {
@@ -87,7 +76,7 @@ export function setSlotPresence(element: HTMLElement, presence: SlotPresence, sh
         element.style.zIndex = "";
         element.style.pointerEvents = "";
     }
-    if (presence === "hidden") releaseFocus(element);
+    if (presence === "hidden" && element.contains(document.activeElement)) releaseFocusInInactiveWindow();
     element.style.display = presence === "visible" ? shownDisplay : "none";
 }
 

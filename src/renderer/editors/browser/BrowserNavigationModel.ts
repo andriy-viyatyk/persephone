@@ -43,7 +43,19 @@ export class BrowserNavigationModel {
     /** Newest-first navigation history kept per tab. */
     private static readonly NAV_HISTORY_LIMIT = 100;
 
+    /** By tab, the address that `navigate` has and Chromium has not reported yet. */
+    private readonly addressOnItsWay = new Map<string, string>();
+
     constructor(private readonly model: BrowserEditor) {}
+
+    isAddressOnItsWay(internalTabId: string): boolean {
+        return this.addressOnItsWay.has(internalTabId);
+    }
+
+    /** The load has ended without a page, for example as a download. A newer address stays. */
+    loadEndedWithoutPage(internalTabId: string, url: string): void {
+        if (this.addressOnItsWay.get(internalTabId) === url) this.addressOnItsWay.delete(internalTabId);
+    }
 
     getSearchEngine(): SearchEngine {
         const id = this.model.state.get().searchEngineId;
@@ -97,6 +109,7 @@ export class BrowserNavigationModel {
         });
         if (!this.model.webview.get(tab.id)) this.setFutureUrl(tab.id, normalizedUrl);
         this.model.urlBar.syncFromUrl(normalizedUrl);
+        this.addressOnItsWay.set(tab.id, normalizedUrl);
         this.model.webview.load(tab.id, normalizedUrl);
     };
 
@@ -112,6 +125,7 @@ export class BrowserNavigationModel {
     /** Commit the URL reported by Chromium, the only runtime URL write for an attached guest. */
     commitNavigation = (internalTabId: string, url: string, updates: Partial<Pick<BrowserTabData, "canGoBack" | "canGoForward" | "favicon">>): void => {
         let active = false;
+        this.addressOnItsWay.delete(internalTabId);
         this.model.state.update((state) => {
             const tab = state.tabs.find((item) => item.id === internalTabId);
             if (!tab) return;

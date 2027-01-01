@@ -11,10 +11,6 @@ files:
   # Only the build output: .vite also collects dev logs and leftover folders that must not ship.
   - .vite/build/**/*
   - .vite/renderer/main_window/**/*
-  - "!.vite/module-service-host/**"
-  - "!.vite/node-script-host/**"
-  - "!.vite/terminal-host/**"
-  - "!.vite/test-host/**"
   - "!node_modules/**/{CHANGELOG.md,README.md,readme.md,LICENSE,license,LICENCE}"
   # koffi ships prebuilt binaries for every OS plus its C++ sources; the app needs only the build for
   # the target platform (index.js picks the binary with a per-platform switch, so the others are never

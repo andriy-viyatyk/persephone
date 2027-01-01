@@ -110,7 +110,8 @@ export class BrowserWebviewModel {
     }
     /** The address the tab shows is not loaded again, unless it is shown by an error page. */
     private loadReady(tabId: string, webview: Electron.WebviewTag, url: string): void {
-        if (this.errorPages.has(tabId) || webview.getURL() !== url) void webview.loadURL(url).catch((): void => undefined);
+        if (!this.errorPages.has(tabId) && webview.getURL() === url) return;
+        void webview.loadURL(url).catch(() => this.model.navigation.loadEndedWithoutPage(tabId, url));
     }
     isRegistered = (tabId: string): boolean => this.registeredGuests.has(tabId);
     isVisible(tabId: string): boolean {

@@ -191,6 +191,20 @@ key`,
         } finally { await closeBrowserPage(ctx, page); }
     }),
 
+    test("a blank tab that showed a page before puts the caret in the address after a restart", async (ctx) => {
+        let page;
+        try {
+            page = { id: (await ctx.app.pages.showBrowserPage({ url: ctx.httpUrl("/") })).id };
+            await ctx.app.pages[page.id].editor.waitFor({ selector: "body" });
+            await ctx.app.pages[page.id].editor.navigateAndWait("about:blank");
+            await ctx.restartApp();
+            await ctx.app.pages.showPage(page.id);
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(
+                `() => Boolean(document.activeElement?.closest('[data-name="page-slot"][data-page-id="${page.id}"] [data-name="url-input"]'))`,
+            ), (focused) => focused === true);
+        } finally { await closeBrowserPage(ctx, page); }
+    }, { requires: ["launch"] }),
+
     test("URL bar focuses, submits fixture URLs, and shows visited history", async (ctx) => {
         let page;
         try {

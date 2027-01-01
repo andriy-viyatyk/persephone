@@ -160,6 +160,30 @@ export default [
         }
     }),
 
+    test("The partner of a group chosen in the open Menu Bar has the keyboard when the bar closes", async (ctx) => {
+        const ownedIds = [];
+        try {
+            await addPages(ctx, ownedIds, ["us-2718-left.txt", "us-2718-right.txt"]);
+            const [left, right] = ownedIds;
+            await ctx.app.pages.group(left, right);
+            await ctx.app.pages.showPage(left);
+            await ctx.app.window.screen.click(`[data-name="page-slot"][data-page-id="${left}"] [data-name="page-editor"]`);
+            await waitForPageEditorFocus(ctx, left);
+
+            await ctx.app.window.menuBar.open("open-tabs");
+            await ctx.app.window.screen.click(rowSelector, { nth: await rowIndex(ctx, "us-2718-right.txt") });
+            await ctx.waitFor((active) => active.app.pages.activePage, (page) => page.id === right);
+            // A page that is shown takes the focus a moment later. The open bar has kept it by then.
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => new Promise((resolve) => setTimeout(
+                () => resolve(Boolean(document.activeElement?.closest('[data-name="menu-bar-content"]'))), 600))`)).toBe(true);
+            await ctx.app.window.screen.pressKey("Escape");
+            await waitForPageEditorFocus(ctx, right);
+        } finally {
+            await closeBar(ctx);
+            await closePages(ctx, ownedIds);
+        }
+    }),
+
     test("Ctrl+F searches the Script Library after its folder is changed", async (ctx) => {
         const folderA = ctx.fixture("us-2626/first");
         const folderB = ctx.fixture("us-2626/second");

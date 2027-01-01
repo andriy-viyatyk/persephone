@@ -201,7 +201,7 @@ export async function createPageEditor(
 /** A new text page: host, settings, mark, content, restore, editor. */
 export function newTextPageEditor(options: {
     sessionOnly?: boolean;
-    /** Initial host state (title, language, editor, a fixed id). */
+    /** Initial host state (title, language, editor). */
     state?: Parameters<TextFileModel["state"]["update"]>[0];
     /** Writes content or a password; runs after the mark. */
     fill?: (host: TextFileModel) => void;

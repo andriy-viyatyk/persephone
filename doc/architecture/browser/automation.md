@@ -77,7 +77,7 @@ The active page, what it shows and the user's focus stay as they are, and an ope
 
 | Rule | Owner |
 |---|---|
-| Which hidden slots are drawn behind (leases, counted per page and inner-tab id) and how such a slot is placed: its own place, `z-index: -1`, no pointer events, `aria-hidden`, `data-offstage` | `components/page-manager/offstage-leases.ts`; `AppPageManagerView` and `PageManagerView` apply it (a right-pinned page takes the popover's place) |
+| Which hidden slots are drawn behind (leases, counted per page and inner-tab id) and how such a slot is placed: its own place, `z-index: -1`, no pointer events, `aria-hidden`, `data-offstage`. A slot that gets hidden also loses the focus while the window has none | `components/page-manager/offstage-leases.ts`; `AppPageManagerView` and `PageManagerView` apply it (a right-pinned page takes the popover's place) |
 | What a target needs to be drawn | `IAutomationTarget.acquireRender` (`BrowserTargetModel`: app page and inner tab; `BoardTargetModel`: app page; a pop-up window and the app window need none) |
 | Lease, readiness, focus guard and the wait for the first frames, for every operation of `AutomationSurface.run` except a timed wait, a response wait and the reads of recorded events (requests, console, errors, dialogs, `handleDialog`). Navigations, `waitForNavigation` and `waitForURL` do not wait for frames: a pending load would hold the frame check | `automation/render-lease.ts` |
 | The user's focus: keys take the focus from another guest first, and the focus goes back after the operation | `automation/user-focus.ts` |

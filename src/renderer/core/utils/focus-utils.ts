@@ -12,7 +12,7 @@
 // the secondary-views container; during activation it is on the page chrome or
 // the body (clicking a tab blurs the sidebar), and keyboard-driven page
 // switches (which keep sidebar focus) go through `showPage`, which focuses the
-// editor unconditionally.
+// editor, unless a dialog, a popover or the Menu Bar holds the keyboard.
 
 /**
  * True when keyboard focus currently lives inside a sidebar (secondary-views)
@@ -32,4 +32,16 @@ export function isFocusInSidebar(): boolean {
  */
 export function isFocusInKeyboardPopover(): boolean {
     return !!document.activeElement?.closest("[data-keeps-keyboard]");
+}
+
+/**
+ * Call it before the focus leaves an element by code: while the window itself has no focus the browser sends no `blur` then.
+ * An editor that is not told goes on as the focused one: Monaco runs Ctrl+A and Ctrl+Z of the next editor in it.
+ */
+export function releaseFocusInInactiveWindow(): void {
+    const active = document.activeElement;
+    if (document.hasFocus() || !(active instanceof HTMLElement) || active === document.body) return;
+    active.blur();
+    active.dispatchEvent(new FocusEvent("blur"));
+    active.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
 }

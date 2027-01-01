@@ -61,7 +61,8 @@ When the user says **"let's publish new build"** (or similar), follow the steps 
 
    **Last full UI test run:** 2027-01-01, dev build of commit `591093d7b`, 3 workers: 1944 passed, 11 failed, 26 skipped.
    The 21 skipped `desktop` tests passed on the main desktop; not run: 2 tests that need Tor, 3 that need Linux. The 11
-   pass with the fixes of US-2718 (run on their own; the full suite has not run on those fixes). The last run with a
+   pass with the fixes of US-2718. The full suite has not run on those fixes, by decision of the user (2027-01-02): only the modules
+   they can affect, 359 passed, 0 failed. The last run with a
    prod build was on 2026-12-26, before the move to persephone-ui-kit.
 
    **Last full run on Ubuntu** (`persephone-vm`, `--workers 2 --with git,mneme`): 2027-01-01, prod build of `591093d7b` with the
