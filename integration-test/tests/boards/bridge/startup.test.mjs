@@ -85,6 +85,14 @@ export default [
             ctx.expect(await footerHeight()).toBeGreaterThan(0);
         })),
 
+    test("startup: the frame of a board has a name but no tooltip", (ctx) =>
+        withBoard(ctx, PLAIN_BOARD, async ({ id }) => {
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => {
+                const frame = document.querySelector('[data-page-id=${JSON.stringify(id)}] iframe');
+                return { title: frame.title, name: frame.ariaLabel };
+            }`)).toEqual({ title: "", name: "Board" });
+        })),
+
     test("startup: a board with panels of its own has no frame around its page", async (ctx) => {
         const pageEdge = (id) => ctx.app.window.screen.evaluate(`() => parseFloat(getComputedStyle(document
             .querySelector('[data-page-id=${JSON.stringify(id)}] .ornament-page-area')).borderTopWidth)`);

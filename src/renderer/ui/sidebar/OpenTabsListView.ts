@@ -64,8 +64,8 @@ export class OpenTabsListView extends VanillaView<OpenTabsListProps> {
             this.syncPageSubscriptions();
             this.updateList();
         });
-        this.own(boardIdentity.onChanged((event) => {
-            if (event.kind === "text") this.updateList();
+        this.own(boardIdentity.onChanged(({ texts }) => {
+            if (texts.size) this.updateList();
         }));
         this.previousOpen = this.props.open;
         void this.loadWindowPages();

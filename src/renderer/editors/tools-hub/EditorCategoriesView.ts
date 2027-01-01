@@ -12,7 +12,7 @@ import { boardIdentity } from "../board/board-identity";
 import { fpBasename } from "../../core/utils/file-path";
 import { VanillaView } from "../../view/vanilla-view";
 import { InputView } from "../../controls/InputView";
-import { EditorCategoryColumnListView, type EditorCategoryColumn } from "./EditorCategoryColumnListView";
+import { EditorCategoryColumnListView, type EditorCategoryColumn, type EditorCategoryColumnListProps } from "./EditorCategoryColumnListView";
 import { editorCategories } from "../../api/editor-categories";
 import { getCreatableItems, getCreatableItemLabel } from "../../api/creatable-items";
 import { createCreatableItemIcon } from "./creatable-item-icon";
@@ -51,6 +51,7 @@ export class EditorCategoriesView extends VanillaView<EditorCategoriesViewProps>
         const settingsKeys = ["editor-categories", "browser-profiles"] as const satisfies readonly AppSettingsKey[];
         for (const key of settingsKeys) this.own(settings.watch(key, () => this.render()));
         this.own(boardRegistry.subscribeMembership(() => this.refreshBoards()));
+        this.own(boardIdentity.onChanged(() => this.list?.update(this.listProps())));
         void boardRegistry.load().then(this.refreshBoards, this.refreshBoards);
         this.render();
     }
@@ -69,6 +70,13 @@ export class EditorCategoriesView extends VanillaView<EditorCategoriesViewProps>
         this.releaseRename();
         if (this.list) this.releaseChild(this.list);
         this.list?.root.remove();
+        const list = new EditorCategoryColumnListView(this.listProps());
+        this.list = this.child(list);
+        this.root.append(list.root);
+        list.mount();
+    }
+
+    private listProps(): EditorCategoryColumnListProps {
         const categories = editorCategories.categories();
         const items = getCreatableItems(settings.get("browser-profiles"));
         const itemRows = items.map((item) => ({
@@ -89,7 +97,7 @@ export class EditorCategoriesView extends VanillaView<EditorCategoriesViewProps>
                 return item ? [{ ...item, categoryId: category.id }] : [];
             }),
         }));
-        const list = new EditorCategoryColumnListView({
+        return {
             columns,
             height: "calc(100% - 36px)",
             rowData: (row) => ({ kind: "category-item", categoryId: row.categoryId, ref: editorCategories.decodeRef(row.ref) }),
@@ -130,10 +138,7 @@ export class EditorCategoriesView extends VanillaView<EditorCategoriesViewProps>
                     void app.events.openRawLink.sendAsync(createLinkData(encodePersephoneBoardLink(ref.root)));
                 } else items.find((item) => item.id === row.ref)?.create();
             },
-        });
-        this.list = this.child(list);
-        this.root.append(list.root);
-        list.mount();
+        };
     }
 
     /** Every trusted board is eligible, whatever file types it declares. */

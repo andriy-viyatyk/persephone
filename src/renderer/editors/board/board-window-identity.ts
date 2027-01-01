@@ -52,14 +52,10 @@ export function installBoardWindowIdentity(): () => void {
     if (!appWindow.isBoardMode) return () => {};
     const identity = new BoardWindowIdentity();
     identity.start();
-    const unsubscribe = boardIdentity.onChanged((event) => {
-        if (event.kind === "text") {
-            if (appWindow.boardRoot && BoardRoot.tryFrom(event.root)?.equals(appWindow.boardRoot)) {
-                void identity.refresh();
-            }
-        } else if (event.root && appWindow.boardRoot && BoardRoot.tryFrom(event.root)?.equals(appWindow.boardRoot)) {
-            void identity.refresh();
-        }
+    const unsubscribe = boardIdentity.onChanged(({ texts, icons }) => {
+        const { boardRoot } = appWindow;
+        if (!boardRoot) return;
+        if ([...texts, ...icons].some((root) => BoardRoot.tryFrom(root)?.equals(boardRoot))) void identity.refresh();
     });
     return () => {
         unsubscribe();

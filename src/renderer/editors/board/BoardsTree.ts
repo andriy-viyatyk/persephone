@@ -1,5 +1,4 @@
 import { RootsTree, type RootsTreeOptions, type RootsTreeRow } from "../../components/RootsTree";
-import { subscribeBoardIconChanges } from "../../components/icons/board-icon-cache";
 import { createBoardGlyphElement } from "../../components/icons/board-glyph-element";
 import { fpBasename } from "../../core/utils/file-path";
 import { t } from "../../../shared/i18n/t";
@@ -29,9 +28,9 @@ export class BoardsTree extends RootsTree {
 
     protected override onMount(): void {
         super.onMount();
-        this.own(subscribeBoardIconChanges(() => this.refreshIcons()));
-        this.own(boardIdentity.onChanged((event) => {
-            if (event.kind === "text") this.showBoards(this.boards);
+        this.own(boardIdentity.onChanged(({ texts, icons }) => {
+            if (icons.size) this.refreshIcons();
+            if (texts.size) this.showBoards(this.boards);
         }));
     }
 

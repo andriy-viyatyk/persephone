@@ -144,6 +144,36 @@ export function afterPaint(run: () => void): () => void {
     };
 }
 
+/** How long a `PacedQueue` may hold up one frame. */
+const PACED_QUEUE_FRAME_MS = 8;
+
+/**
+ * Runs many small tasks a few per frame, in order, so that a view that asks for all of them at once does not
+ * wait for them. For work that blocks the window, such as file reads: `app.fs` reads synchronously.
+ */
+export class PacedQueue {
+    private readonly tasks: (() => Promise<void>)[] = [];
+    private running = false;
+
+    public run<T>(task: () => Promise<T>): Promise<T> {
+        return new Promise<T>((resolve, reject) => {
+            this.tasks.push(async () => { try { resolve(await task()); } catch (error) { reject(error); } });
+            if (!this.running) void this.drain();
+        });
+    }
+
+    private async drain(): Promise<void> {
+        this.running = true;
+        while (this.tasks.length > 0) {
+            await new Promise<void>((resolve) => { afterPaint(resolve); });
+            const end = performance.now() + PACED_QUEUE_FRAME_MS;
+            do await this.tasks.shift()?.();
+            while (this.tasks.length > 0 && performance.now() < end);
+        }
+        this.running = false;
+    }
+}
+
 type PendingRaf = {
     active: boolean;
     release: Cleanup;

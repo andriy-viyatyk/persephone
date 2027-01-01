@@ -7,7 +7,7 @@ import { uiPreferences } from "../../api/ui-preferences";
 import { createLinkData } from "../../../shared/link-data";
 import { encodePersephoneBoardLink } from "../../content/persephone-board-link";
 import { VanillaView } from "../../view/vanilla-view";
-import { EditorCategoryColumnListView, type EditorCategoryColumn, type EditorCategoryDragData } from "../../editors/tools-hub/EditorCategoryColumnListView";
+import { EditorCategoryColumnListView, type EditorCategoryColumn, type EditorCategoryColumnListProps, type EditorCategoryDragData } from "../../editors/tools-hub/EditorCategoryColumnListView";
 import { editorCategories } from "../../api/editor-categories";
 import { getCreatableItems, getCreatableItemLabel } from "../../api/creatable-items";
 import { createCreatableItemIcon } from "../../editors/tools-hub/creatable-item-icon";
@@ -74,6 +74,7 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
         this.query = value;
         this.filterView?.update(this.filterProps());
         this.renderList();
+        if (this.list) this.list.root.scrollLeft = 0; // to the first match
         this.setActiveRow(this.rows().length > 0 ? 0 : null);
     };
 
@@ -161,9 +162,7 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
     }
 
     private renderList(): void {
-        this.activeIndex = -1; // the rows are new
-        if (this.list) this.releaseChild(this.list);
-        this.list?.root.remove();
+        this.activeIndex = -1; // the rows can be new
         const eligible = getCreatableItems(settings.get("browser-profiles")).map((item) => ({
             ref: item.id, label: getCreatableItemLabel(item), icon: createCreatableItemIcon(item),
             create: item.create,
@@ -201,7 +200,7 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
         })).filter((column) => column.id === "top" || column.rows.length > 0);
         const other = allRows.filter((row) => !membership.has(row.ref) && (!query || row.label.toLocaleLowerCase().includes(query)));
         columns.push({ id: "other", label: t("shell.editorCategoryOther"), rows: other.map((row) => ({ ref: row.ref, label: row.label, icon: row.icon, categoryId: "other", categoryItem: false })) });
-        const list = new EditorCategoryColumnListView({
+        const props: EditorCategoryColumnListProps = {
             columns,
             height: "auto",
             draggable: false,
@@ -216,7 +215,12 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
                 item?.create();
             },
             rowDataName: "editor-category-popover-item",
-        });
+        };
+        if (this.list) {
+            this.list.update(props);
+            return;
+        }
+        const list = new EditorCategoryColumnListView(props);
         list.root.dataset.name = "editor-category-column-list";
         this.list = this.child(list);
         this.root.insertBefore(list.root, this.resizeHandle);

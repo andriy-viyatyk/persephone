@@ -134,6 +134,11 @@ not. In `editors/tools-hub/`, `EditorsTreeView` merges the built-in catalog with
 and `EditorCategoriesView` shares its column-flow list with the anchored new-tab popover. The old
 `pinned-editors` array is moved into Top at settings load and removed.
 
+A list of all boards does not wait for their files: it starts with folder names and the default glyph. The names and icons
+are read through `boardReadQueue`, a few milliseconds per frame, because `app.fs` reads synchronously. `boardIdentity.onChanged`
+then notifies at most once per frame with the roots that changed, and `EditorCategoryColumnListView` changes only the
+names and icons of its rows while the rows themselves stay the same.
+
 ## Editor Folder Structure
 
 Every editor follows this pattern:

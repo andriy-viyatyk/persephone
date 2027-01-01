@@ -277,7 +277,7 @@ export class BoardFrameSession {
         const grant = boardRegistry.grant(this.boardRoot);
         if (!this.alive || host !== this.boardHost || !grant || this.iframe) return;
         const iframe = document.createElement("iframe");
-        iframe.title = t("board.frameTitle");
+        iframe.ariaLabel = t("board.frameTitle"); // not `title`: that is a tooltip over the whole board
         iframe.allow = grant.iframeFeatures().join("; ");
         this.iframeGrant = grant;
         this.iframe = iframe;

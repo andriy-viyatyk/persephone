@@ -10,6 +10,7 @@ import {
     readTabOrder,
     replacePageContent,
 } from "../../helpers/shell-helpers.mjs";
+import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { MENU } from "../../helpers/ui-parts.mjs";
 
 const folder = "us-2033-tabs";
@@ -324,8 +325,19 @@ export default [
         try {
             await ctx.call("window.screen.click", ['[data-name="page-tabs-add"] [data-name="split-caret"]'], { dialog: true });
             await ctx.waitFor(rows, (list) => list.length > 1);
+            // Small, so that the matches do not fit either: the highlighted first match must be in sight.
+            const scrolled = await ctx.call("window.screen.evaluate", [`() => {
+                const list = document.querySelector('${popover} [data-name="editor-category-column-list"]');
+                list.parentElement.style.setProperty("--editor-categories-popover-width", "280px");
+                list.parentElement.style.setProperty("--editor-categories-popover-height", "200px");
+                list.scrollLeft = 250;
+                return list.scrollLeft;
+            }`], { dialog: true });
+            ctx.expect(scrolled).toBeGreaterThan(200);
             await press("e");
             await waitForActive(0, "The first match is not highlighted");
+            ctx.expect(await ctx.call("window.screen.evaluate",
+                [`() => document.querySelector('${popover} [data-name="editor-category-column-list"]').scrollLeft`], { dialog: true })).toBe(0);
             await press("ArrowDown");
             await waitForActive(1, "Arrow Down does not start from the highlighted row");
             await ctx.call("window.screen.type", ['[data-name="editor-categories-filter"] input', "e"], { dialog: true });
@@ -358,6 +370,45 @@ export default [
         } finally {
             if ((await list()).count > 0) await press("Escape");
             await ctx.app.settings.set("browser-profiles", profiles);
+        }
+    }),
+
+    test("the new page list opens at once and fills in the icons of boards without building its rows again", async (ctx) => {
+        const source = fixtureBoard(ctx, "toolbar-values/board");
+        const manifest = JSON.parse(await ctx.app.fs.read(path.join(source, "board-manifest.json")));
+        const roots = ["one", "two", "three"].map((name) => ctx.fixture(`${folder}/live-icons/${name}`));
+        const names = roots.map((root) => path.basename(root));
+        try {
+            for (const root of roots) {
+                await ctx.app.fs.write(path.join(root, "index.html"), "<p>board</p>");
+                await ctx.app.fs.write(path.join(root, "icon.svg"), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>');
+                await ctx.app.fs.write(path.join(root, "board-manifest.json"),
+                    JSON.stringify({ ...manifest, name: path.basename(root), settings: undefined }));
+                await trustFixtureBoard(ctx, root);
+            }
+            // In one call, because the icons come within a few frames after the list.
+            const result = await ctx.call("window.screen.evaluate", [`async () => {
+                const rows = () => Array.from(document.querySelectorAll('[data-name="editor-categories-popover"] [data-part=row]'));
+                const boards = (list) => list.filter((row) => ${JSON.stringify(names)}.includes(row.textContent.trim()));
+                document.querySelector('[data-name="page-tabs-add"] [data-name="split-caret"]').click();
+                const first = rows();
+                const iconsAtOpen = boards(first).filter((row) => row.querySelector("img")).length;
+                const end = performance.now() + 5000;
+                while (performance.now() < end && boards(rows()).some((row) => !row.querySelector("img"))) {
+                    await new Promise((resolve) => setTimeout(resolve, 20));
+                }
+                const last = rows();
+                return {
+                    shownAtOnce: boards(first).length, iconsAtOpen,
+                    icons: boards(last).filter((row) => row.querySelector("img")).length,
+                    sameRows: first.length === last.length && first.every((row, index) => row === last[index]),
+                };
+            }`], { dialog: true });
+            ctx.expect(result).toEqual({ shownAtOnce: 3, iconsAtOpen: 0, icons: 3, sameRows: true });
+        } finally {
+            const open = await ctx.call("window.screen.evaluate", ['() => Boolean(document.querySelector("[data-name=editor-categories-popover]"))'], { dialog: true });
+            if (open) await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+            for (const root of roots) await untrustBoard(ctx, root);
         }
     }),
 

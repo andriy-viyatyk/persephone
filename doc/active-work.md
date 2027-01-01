@@ -8,8 +8,7 @@ Overview of all active and planned epics and tasks.
 
 ## Active
 
-- *(no epic)*
-  - [ ] US-2711: The language icon of an inactive page tab no longer reacts to the mouse (implemented, not reviewed)
+*Nothing at the moment.*
 
 ## Planned
 

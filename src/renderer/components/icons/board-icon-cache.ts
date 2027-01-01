@@ -1,3 +1,4 @@
+import { boardReadQueue } from "../../api/boards/board-read-queue";
 import { fs } from "../../api/fs";
 import { fpJoin } from "../../core/utils/file-path";
 
@@ -44,7 +45,7 @@ export async function resolveBoardIcon(boardRoot: string): Promise<string | null
     const inflight = pending.get(boardRoot);
     if (inflight) return inflight;
 
-    const probe = (async () => {
+    const probe = boardReadQueue.run(async () => {
         let found = "";
         for (const name of ICON_FILES) {
             const p = fpJoin(boardRoot, name);
@@ -54,7 +55,7 @@ export async function resolveBoardIcon(boardRoot: string): Promise<string | null
         pending.delete(boardRoot);
         notify(boardRoot);
         return found || null;
-    })();
+    });
     pending.set(boardRoot, probe);
     return probe;
 }

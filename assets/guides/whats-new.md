@@ -34,6 +34,9 @@ Release notes and changelog for Persephone (formerly js-notepad).
 ### Bug Fixes
 
 - **Browser: typing in the address bar always lists your matching earlier searches,** also in a new tab of the page and after `Escape` closed the list.
+- **The list of editors and boards at the arrow beside + opens at once.** With many boards its first opening took a second or more. The names and icons of the boards now fill in while it is open.
+- **The language icon of a tab that is not active no longer lights up** under the mouse. A click on it shows the page, as on the rest of the tab.
+- **No "Board" tooltip any more** while the mouse is over a board.
 - **CSV without a header row: columns stay where you put them.** After you moved a column, each later visit with an edit could write the columns in another order.
 - **Edits after switching the editor survive a crash.** When you had switched a page, from text to Grid for example, and Persephone then ended without closing, your last edits could be lost.
 - **Explorer: keys are for the outlined row.** After the arrow keys had gone on to another row, `Delete`, `F2`, `Ctrl+C` and `Ctrl+X` still took the row you had clicked.

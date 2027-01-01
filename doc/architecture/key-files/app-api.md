@@ -97,7 +97,7 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | One load at a time with one follow-up, for polls (`CoalescedRequest`) | `/src/renderer/core/utils/coalesced-request.ts` |
 | JSON parsing helpers (`tryParseJson<T>` parse-or-fall-back; `parseObject` / `parseJSON5`) | `/src/renderer/core/utils/parse-utils.ts` |
 | Markdown link resolution (relative → `file://`; Azure DevOps wiki root-relative pages + `.attachments`) | `/src/renderer/core/utils/path-utils.ts` |
-| Owner-bound scheduling helpers (`OwnerScheduler`, first/settled layout waits, paint-boundary callbacks, and focus-after-paint cancellation) | `/src/renderer/core/utils/scheduling.ts` |
+| Owner-bound scheduling helpers (`OwnerScheduler`, first/settled layout waits, paint-boundary callbacks, focus after paint, and the `PacedQueue` for many small tasks) | `/src/renderer/core/utils/scheduling.ts` |
 | Shared text codec (`decodeBuffer` / `encodeString`; platform and locale fallback) | `/src/renderer/core/utils/text-encoding.ts` |
 | Element-wise identity comparison for freshly allocated model arrays (`sameItems`) | `/src/renderer/core/utils/utils.ts` |
 | `contextMenuEvent` and `contextMenuPromise` on the native `MouseEvent` (type augmentation) | `/src/renderer/types/events.d.ts` |

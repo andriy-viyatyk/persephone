@@ -108,9 +108,7 @@ export class EditorsTreeView extends VanillaView<EditorsTreeViewProps> {
         this.own(boardGitCatalog.subscribe(this.refresh));
         const settingsKeys = ["browser-profiles", "editor-categories"] as const satisfies readonly AppSettingsKey[];
         for (const key of settingsKeys) this.own(settings.watch(key, this.refresh));
-        this.own(boardIdentity.onChanged((event) => {
-            if (event.kind === "text") this.refresh();
-        }));
+        this.own(boardIdentity.onChanged(this.refresh));
         void boardRegistry.load().then(this.refresh, this.refresh);
         this.refresh();
     }

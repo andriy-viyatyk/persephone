@@ -96,7 +96,7 @@ Evidence: `PageTabView.ts:350-368,465-471` and `ui-element-contract.md:98-124`.
 |---|---|---|
 | Any tab | One per open page | `[data-name="page-tab"]` |
 | Active tab | The page currently shown | `[data-name="page-tab"][data-active]` |
-| Language button | Chooses Monaco syntax highlighting for the active page | `[data-name="tab-language"]` |
+| Language button | Chooses Monaco syntax highlighting for the active page; on any other tab it is only an icon, and a click on it shows that page | `[data-name="tab-language"]` |
 | Close button | Closes a page, or ungroups it when grouped; becomes a dot for unsaved changes | `[data-name="tab-close"]` |
 | Mute button | Appears when the page plays audio | `[data-name="tab-sound"]` |
 | Sessions button | Appears after the title, before sound or close, while the board has a browser session open | `[data-name="tab-sessions"]` |

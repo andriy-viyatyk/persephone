@@ -12,7 +12,7 @@ import { settings } from "../../api/settings/settings";
 import type { EditorModelInstance as EditorModel } from "../../editors/base/EditorModel";
 import { displayPageTitle } from "../../editors/tab-title-registry";
 import { editorlessPageTitle } from "../../editors/explorer/page-explorer";
-import { onBoardDisplayTextChanged } from "../../api/boards/board-display-text";
+import { boardIdentity } from "../../editors/board/board-identity";
 import { monacoLanguages } from "../../core/utils/monaco-languages";
 import { TraitTypeId, getTraitDragData, hasTraitDragData, setTraitDragData } from "../../core/traits";
 import { createEditorIconElement, createFileTypeIconElement, subscribeFileIconElements } from "../../components/icons/icon-elements";
@@ -198,8 +198,8 @@ export class PageTabView extends VanillaView<PageTabProps> {
 
         this.iconUnsubscribe = subscribeFileIconElements(() => this.updateIcons());
         this.own(() => this.iconUnsubscribe?.());
-        this.own(onBoardDisplayTextChanged(() => {
-            if (this.currentEditor) this.applyEditorProjection(this.projectEditorState(this.currentEditor));
+        this.own(boardIdentity.onChanged(({ texts }) => {
+            if (texts.size && this.currentEditor) this.applyEditorProjection(this.projectEditorState(this.currentEditor));
         }));
         this.languageSettingsSubscription = this.ownSubscription(settings.watch("tab-recent-languages", () => this.updateLanguageMenu()));
         this.bindModelState();

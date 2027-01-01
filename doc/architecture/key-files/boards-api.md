@@ -16,6 +16,7 @@ Renderer APIs of boards and user tools, and the shared board rules. Design: [boa
 | Board environment-variable file format, shared parser, and strict editor-shape validator | `/src/renderer/api/board-vars/types.ts` |
 | Board lifecycle and catalog API (`app.boards`): create, open, register, rename, shortcuts, published boards; register is consent | `/src/renderer/api/boards.ts` |
 | Local board manifest display-text cache (`manifest.*` translations loaded from board packs, with refresh/invalidation events and English fallback) | `/src/renderer/api/boards/board-display-text.ts` |
+| Queue that reads the names and icons of boards a few per frame (`boardReadQueue`) | `/src/renderer/api/boards/board-read-queue.ts` |
 | Runtime board editor source adapter (keeps trust/manifest matching in board registries and contributes resolution and switch candidates to the catalog) | `/src/renderer/api/boards/board-editor-source.ts` |
 | Board-host RPC handlers (board calls/themes, per-frame `events.wait` cursors, validated link opening including host-page navigation, board opening, TypeScript project registration) | `/src/renderer/api/boards/board-host-rpc.ts` |
 | Board language packs: fallback chain, placeholder checks, `en-XA` pseudo text, registration context | `/src/renderer/api/boards/board-i18n.ts` |

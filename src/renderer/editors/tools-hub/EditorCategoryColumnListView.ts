@@ -39,7 +39,16 @@ export interface EditorCategoryColumnListProps {
     droppable?: boolean;
 }
 
+/** Everything of the columns that changes the elements, except the names and icons of the rows. */
+function layoutOf(columns: readonly EditorCategoryColumn[]): string {
+    return JSON.stringify(columns.map(({ id, label, placeholder, rows }) => [
+        id, label, placeholder, rows.map((row) => [row.ref, row.categoryId, row.categoryItem, row.trailing]),
+    ]));
+}
+
 export class EditorCategoryColumnListView extends VanillaView<EditorCategoryColumnListProps> {
+    private shownLayout = "";
+
     public constructor(props: EditorCategoryColumnListProps) {
         super(props);
         this.root.dataset.type = "editor-category-column-list";
@@ -64,9 +73,27 @@ export class EditorCategoryColumnListView extends VanillaView<EditorCategoryColu
         event.preventDefault();
         list.scrollLeft += delta;
     };
-    protected onUpdate(): void { this.render(); }
+    protected onUpdate(): void { if (!this.refreshRows()) this.render(); }
+
+    /** The same rows with other names or icons: changes only those, so the list neither flickers nor loses the keyboard. */
+    private refreshRows(): boolean {
+        const { columns } = this.props;
+        if (layoutOf(columns) !== this.shownLayout) return false;
+        const elements = this.root.querySelectorAll<HTMLElement>("[data-part=row]");
+        columns.flatMap((column) => column.rows).forEach((row, index) => {
+            const label = elements[index].querySelector<HTMLElement>("[data-part=row-label]");
+            if (!label) return;
+            if (label.textContent !== row.label) label.textContent = row.label;
+            const icon = label.previousSibling;
+            if (!row.icon || icon?.isEqualNode(row.icon)) return;
+            icon?.remove();
+            label.before(row.icon.cloneNode(true));
+        });
+        return true;
+    }
 
     private render(): void {
+        this.shownLayout = layoutOf(this.props.columns);
         this.root.replaceChildren();
         this.root.style.height = this.props.height ?? "100%";
         for (const column of this.props.columns) {
