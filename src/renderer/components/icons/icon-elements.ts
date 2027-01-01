@@ -2,7 +2,7 @@ import type { ITreeProviderItem } from "../../api/types/io.tree";
 import { createBoardGlyphElement } from "./board-glyph-element";
 import { pointsToFolder } from "../../core/traits/linkTraits";
 import { GitIcon, MemoryIcon, type SvgIconComponent, type SvgIconProps } from "../../theme/icons";
-import { DefaultIcon } from "../../theme/language-icons";
+import { DefaultIcon, FolderIcon } from "../../theme/language-icons";
 import { MEMORY_ICON_COLOR } from "../../theme/palette-colors";
 import { fpBasename, fpExtname, isPlainLocalPath } from "../../core/utils/file-path";
 import { getHostname, getFaviconPathSync } from "./favicon-cache";
@@ -73,17 +73,12 @@ export function createFileIconElement(options: {
     });
 }
 
-/** Create the folder emoji element without adding another wrapper around it. */
-export function createFolderIconElement(): HTMLSpanElement {
-    const element = document.createElement("span");
-    element.className = "folder-icon";
-    element.style.fontSize = "13px";
-    element.textContent = "\u{1F4C1}";
-    element.setAttribute("aria-hidden", "true"); // an emoji is read out as a word
-    return element;
+/** The yellow folder, for every place that shows one. */
+export function createFolderIconElement(size = 16): SVGElement {
+    return createSvg(FolderIcon, { className: "folder-icon", width: size, height: size });
 }
 
-/** The 16px row icon of a flat file list (`FileListView`, `FileGridView`): folder emoji or file-type icon. */
+/** The 16px row icon of a flat file list (`FileListView`, `FileGridView`): folder or file-type icon. */
 export function createFileRowIconElement(item: { filePath: string; isFolder?: boolean }): Element {
     return item.isFolder
         ? createFolderIconElement()

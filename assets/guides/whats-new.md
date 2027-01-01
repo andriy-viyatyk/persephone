@@ -29,6 +29,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Boards can lie on the page with panels of their own,** like Settings or the browser, without a frame around all of them (`ownPanels` in the manifest). The new Agent Chat and Excel Viewer do.
 - **New boards look like Persephone.** A board that you or your AI agent creates starts with persephone-ui-kit, the controls that Persephone itself is made of. Each board has its own copy, which an update of Persephone never changes. Agents have a guide for designing a good board, the documentation of all components without the internet, and calls to add or update the kit (`boards.copyUiKit`, `boards.getUiKit`). Your existing boards stay as they are.
 - **Explorer tooltips show file details.** Point at a file in the Explorer to see its size and modified time under its path.
+- **Folders have an icon of their own,** the same size as the icons of files, instead of an emoji.
 
 ### Bug Fixes
 

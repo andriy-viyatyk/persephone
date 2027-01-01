@@ -51,6 +51,7 @@ function profileColorLabel(name: string): string {
 function profileColorMenuId(name: string): string {
     return `profile-color-${name.toLowerCase().replace(/\s+/g, "-")}`;
 }
+import { createFolderIconElement } from "../../../components/icons/icon-elements";
 import { createSectionRoot, helpIcon, panel, settingsFieldLabel, settingsLabel, text } from "./settings-native";
 
 function groupPermissionDecisions(entries: BrowserPermissionDecisionEntry[]): Array<[string, BrowserPermissionDecisionEntry[]]> {
@@ -94,7 +95,7 @@ function createBookmarksField(config: {
         host: config.host,
         leadingContent: (hasValue) => [
             ...(hasValue ? [settingsLabel(t("settings.bookmarkFileLabel"))] : []),
-            settingsLabel("📁"),
+            createFolderIconElement(),
         ],
         fallback: "",
         reportErrors: true,

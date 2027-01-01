@@ -135,13 +135,7 @@ export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelSta
         this.syncViewModeLoad();
     }
 
-    getIconElement = (): HTMLElement => {
-        const wrapper = document.createElement("span");
-        wrapper.style.display = "inline-block";
-        wrapper.style.transform = "translate(-2px, -3px)";
-        wrapper.append(createFolderIconElement());
-        return wrapper;
-    };
+    getIconElement = (): Element => createFolderIconElement();
 
     /** Decoded category path from the tree-category:// link in filePath. */
     get categoryPath(): string | undefined {

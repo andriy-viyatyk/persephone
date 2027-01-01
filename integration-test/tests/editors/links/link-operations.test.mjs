@@ -388,7 +388,7 @@ export default [
             const page = await openLinksPage(ctx, "us-2580/folder-link", "collection.link.json",
                 collection([folderLink(folder, { tags: ["t1"] })]));
             await waitForElement(ctx, treeRow("Docs"));
-            ctx.expect(await evaluate(ctx, `() => ${treeRow("Docs").find}.textContent.includes("\\u{1F4C1}")`)).toBe(true);
+            ctx.expect(await evaluate(ctx, `() => ${treeRow("Docs").find}.querySelector("svg.folder-icon") !== null`)).toBe(true);
             const menu = await rightClick(ctx, treeRow("Docs"));
             await pressKey(ctx, "Escape");
 
@@ -468,7 +468,7 @@ export default [
             await expandTreeRow(ctx, "Work");
             await sample(() => evaluate(ctx, `() => Boolean(${treeRow("Sub").find})`), 2000);
             const unnamed = await evaluate(ctx, `() => Array.from(document.querySelectorAll('[data-name="link-category-panel"] [role="treeitem"]'))
-                .filter((row) => row.checkVisibility({ checkVisibilityCSS: true }) && !row.innerText.replace(/[\\u{1F4C1}\\d\\s]/gu, "")).length`);
+                .filter((row) => row.checkVisibility({ checkVisibilityCSS: true }) && !row.innerText.replace(/[\\d\\s]/g, "")).length`);
             ctx.expect({ categories: categoriesByTitle(saved), unnamed })
                 .toEqual({ categories: { Alpha: "Work", Beta: "Work/Old", Gamma: "Work/Sub" }, unnamed: 0 });
         } finally {

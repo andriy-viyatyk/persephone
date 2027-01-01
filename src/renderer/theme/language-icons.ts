@@ -5,6 +5,11 @@ export const DefaultIcon = createIconWithViewBox("150 150 900 700")(
     `<path fill="currentColor" d="M394.1 537.8h411.7v54.7H394.1v-54.7zm0-130.3H624v54.7H394.1v-54.7zm0-130.3h411.7v54.7H394.1v-54.7zm0 390.9H700v54.7H394.1v-54.7z" />`
 );
 
+/** A folder: the darker back with its tab, and the front before it. Yellow in every theme, as file icons keep their colors. */
+export const FolderIcon = createIcon(16)(
+    `<path fill="#E0960F" d="M1 4.25A1.25 1.25 0 0 1 2.25 3H5.6c.35 0 .68.14.91.4L7.6 4.5h6.15A1.25 1.25 0 0 1 15 5.75V9H1z" /><path fill="#FFC63F" d="M1 6.5h14v5.75a1.25 1.25 0 0 1-1.25 1.25H2.25A1.25 1.25 0 0 1 1 12.25z" />`
+);
+
 export const CsvIcon = createIconWithViewBox("150 150 900 700")(
     `<g><path fill="#e6194b" d="M394.1 277.2h140v54.7h-140v-54.7z"></path><path fill="#3cb44b" d="M554.1 277.2h120v54.7h-120v-54.7z"></path><path fill="#ffe119" d="M694.1 277.2h111.7v54.7h-111.7v-54.7z"></path><path fill="#4363d8" d="M394.1 407.5h140v54.7h-140v-54.7z"></path><path fill="#f58231" d="M554.1 407.5h120v54.7h-120v-54.7z"></path><path fill="#911eb4" d="M694.1 407.5h111.7v54.7h-111.7v-54.7z"></path><path fill="#42d4f4" d="M394.1 537.8h140v54.7h-140v-54.7z"></path><path fill="#f032e6" d="M554.1 537.8h120v54.7h-120v-54.7z"></path><path fill="#bfef45" d="M694.1 537.8h111.7v54.7h-111.7v-54.7z"></path><path fill="#e6194b" d="M394.1 668.1h140v54.7h-140v-54.7z"></path><path fill="#3cb44b" d="M554.1 668.1h120v54.7h-120v-54.7z"></path><path fill="#ffe119" d="M694.1 668.1h111.7v54.7h-111.7v-54.7z"></path></g>`
 );

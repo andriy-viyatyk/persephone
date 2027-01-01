@@ -8,20 +8,11 @@
     /* The kit sizes an icon that is directly in one of its places. These are in an element of their own there, or at the end of a row. */
     :is(.pk-button, .pk-icon-button) > * svg,
     .pk-menu-icon > * svg,
+    [data-part="side-panel-icon"] > svg,
     .pk-list-trailing svg {
         flex: none;
         width: var(--pk-icon);
         height: var(--pk-icon);
-    }
-
-    /* An emoji, which stands lower than the letters beside it. A list gives it a box of its own. */
-    .folder-icon {
-        padding-bottom: 3px;
-    }
-
-    .pk-list-icon > .folder-icon {
-        padding-bottom: 1px;
-        line-height: 1;
     }
 
     /* A web page under the mouse would take over what the user drags. For an iframe the kit has the same rule. */
