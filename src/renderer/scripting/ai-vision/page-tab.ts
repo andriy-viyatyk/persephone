@@ -8,7 +8,7 @@ import { tabIsActive, tabSoundInputs } from "../../api/pages/page-tab-state";
 
 const TAB_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "page-tab", purpose: "This page's tab.", where: "in the header tab strip" },
-    { name: "tab-language", purpose: "This page's language/editor-type button, when the editor has one.", where: "inside this page's tab" },
+    { name: "tab-language", purpose: "This page's language button, when the editor has one; on an inactive tab it takes no mouse input, so activate the page first.", where: "inside this page's tab" },
     { name: "tab-close", purpose: "Close or ungroup button.", where: "right edge of this page's tab" },
     { name: "tab-sound", purpose: "Mute/unmute button, while the sound indicator is shown.", where: "inside this page's tab" },
 ];

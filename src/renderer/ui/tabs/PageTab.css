@@ -199,6 +199,12 @@
         cursor: default;
     }
 
+    /* The language menu opens only from the active tab. On any other tab the icon is a plain part of
+     * the tab: no highlight and no tooltip of its own, and a click or a drag belongs to the tab. */
+    [data-type="page-tab"]:not([data-active]) [data-name="tab-language"] {
+        pointer-events: none;
+    }
+
     [data-type="page-tab"][data-pinned] {
         width: 44px;
         min-width: 44px;

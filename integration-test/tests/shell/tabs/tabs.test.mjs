@@ -10,6 +10,7 @@ import {
     readTabOrder,
     replacePageContent,
 } from "../../helpers/shell-helpers.mjs";
+import { MENU } from "../../helpers/ui-parts.mjs";
 
 const folder = "us-2033-tabs";
 
@@ -357,6 +358,42 @@ export default [
         } finally {
             if ((await list()).count > 0) await press("Escape");
             await ctx.app.settings.set("browser-profiles", profiles);
+        }
+    }),
+
+    test("the language icon reacts to the mouse only on the active tab", async (ctx) => {
+        const owned = new Set();
+        const { screen } = ctx.app.window;
+        const icon = (pageId) => `[data-name="page-tab"][data-page-id="${pageId}"] [data-name="tab-language"]`;
+        const isHovered = (pageId) => screen.evaluate(
+            `() => document.querySelector(${JSON.stringify(icon(pageId))}).matches(":hover")`);
+        // By position: on an inactive tab the icon takes no mouse input, so a locator refuses it.
+        const centerOf = async (pageId) => {
+            const box = await screen.boundingBox(icon(pageId));
+            return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        };
+        const menuIsOpen = () => screen.evaluate(`() => Boolean(document.querySelector(${JSON.stringify(MENU)}))`);
+        try {
+            const first = await openTextPage(ctx, `${folder}/language-icon`, "first.txt", "first page\n");
+            owned.add(first.id);
+            const second = await openTextPage(ctx, `${folder}/language-icon`, "second.txt", "second page\n");
+            owned.add(second.id);
+            await ctx.app.pages.showPage(second.id);
+
+            await screen.mouseMove(await centerOf(second.id));
+            ctx.expect(await isHovered(second.id)).toBe(true);
+            await screen.mouseMove(await centerOf(first.id));
+            ctx.expect(await isHovered(first.id)).toBe(false);
+
+            await screen.clickAt(await centerOf(first.id));
+            await ctx.waitFor((activeContext) => activeContext.app.pages.activePage.id, (id) => id === first.id);
+            ctx.expect(await menuIsOpen()).toBe(false);
+            await screen.click(icon(first.id));
+            await ctx.waitFor(menuIsOpen, Boolean);
+            await screen.pressKey("Escape");
+            await ctx.waitFor(menuIsOpen, (open) => !open);
+        } finally {
+            await closeOwnedPages(ctx, owned);
         }
     }),
 
