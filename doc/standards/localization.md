@@ -102,8 +102,8 @@ pack; it loads like any other pack. Roadmap D16 (scrambling Russian text) was wi
 - The earlier label/title/placeholder/tooltip/children positions, text assignments, and known UI
   text helpers.
 
-This visitor is a scan, not proof that a file has no remaining UI literals. Positional helper
-arguments and defaults can be invisible to it: inspect arguments such as `settingsFieldLabel()`
+This visitor is a scan, not proof that a file has no remaining UI literals. It doesn't know the option
+`empty` of the kit's lists. Positional helper arguments and defaults can be invisible to it too: inspect arguments such as `settingsFieldLabel()`
 and other local UI helpers, as well as descriptions, messages, and accessibility text. Keep checks
 receiver- or file-scoped when property names also carry data. Exempt agent-only catalog data files
 in ESLint with a rationale rather than adding inline disable comments.
@@ -120,11 +120,24 @@ Every translated menu item keeps a stable `id` so automation selects by identity
 Built-in dialog buttons likewise retain and compare their stable `id`; the translated label is
 presentation only. Keep custom caller labels and returned values as caller data.
 
-### Catalog and component conventions
+### Texts of controls and of the kit
 
-UIKit stays independent of the app catalog. Component defaults come from
-`src/renderer/controls/control-text.ts` via `controlText()`; Persephone supplies localized
-overrides once with `setControlText()` at startup. Explicit caller-provided text remains authoritative.
+`src/renderer/view/` and `src/renderer/controls/` can't import the app catalog, and the kit knows nothing of Persephone. Both get their texts at startup from
+`src/renderer/i18n/startup.ts`. Text that a caller gives always wins.
+
+| Texts of | English and type | Translated in | Given by |
+|---|---|---|---|
+| `controls/` | `defaultControlText` in `controls/control-text.ts`, read with `controlText()` | `i18n/startup.ts` | `setControlText()` |
+| the kit's `core` | the kit's own `texts`, type `Texts` | `translatedCoreTexts()` in `i18n/kit-texts.ts` | `Object.assign(texts, …)` |
+| the kit's `dates`, `advanced`, `markdown-viewer`, `av-grid` | the same in each package, such as `GridTexts` | the other functions in `i18n/kit-texts.ts` | `setLaterKitTexts()`; `controls/kit-*.ts` hands them on when the package is loaded |
+
+- The functions in `kit-texts.ts` return the types of the kit. So a text that is new in the kit is a compile error until it has a message. Add the message to
+  `src/shared/i18n/en/uikit.ts`, or use one that means the same in another area.
+- A placeholder that the kit fills in goes through as it is: `t("uikit.countOfAll", { count: "{count}", all: "{all}" })`.
+- `UsedDateTexts` leaves out texts of the kit that no field in Persephone shows. Who begins to use such a field takes its texts out of that list.
+- The area `uikit` is for texts of the kit and of `controls/`. Its name stays, because language packs of users have its keys.
+
+### Catalog conventions
 
 Monaco NLS uses the explicit language allow-list in `src/renderer/i18n/monaco-nls.ts` (`cs`, `de`,
 `es`, `fr`, `it`, `ja`, `ko`, `pl`, `pt-BR`, `tr`, `zh-CN`, `zh-TW`). Unsupported languages keep

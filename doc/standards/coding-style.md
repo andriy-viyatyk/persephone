@@ -104,28 +104,10 @@ content.
 
 ## Renderer views
 
-Renderer components and editor chrome use native `VanillaView` classes and DOM events. Keep
-framework-specific rendering out of the renderer; use the model/view lifecycle and native slots
-described in [model-view-pattern.md](model-view-pattern.md) and [vanilla-views.md](vanilla-views.md).
-
-### Native root props
-
-Keep a component's consumed props in a named `…OwnProps` interface and compose that with its
-allowed native root attributes. In a view that forwards residual attributes, define the component
-owned keys as a checked tuple:
-
-```typescript
-const OWN_KEYS = ["name", "value", "onChange"] as const
-    satisfies readonly (keyof ExampleOwnProps)[];
-const checkedOwnKeys: CompleteKeys<ExampleOwnProps, typeof OWN_KEYS> = OWN_KEYS;
-const rest = splitProps(props, checkedOwnKeys);
-```
-
-`CompleteKeys` makes a newly added owned prop fail type-checking until the view handles it;
-`splitProps` copies the remaining enumerable props without changing their order. Do not keep a
-separate handwritten rest-prop blacklist. `dom-props.ts` also provides `setOrRemoveAttr`,
-`toggleAttr`, and `cssLength` for shared DOM attribute and CSS-length operations. These helpers are
-in `uikit/shared/` and should be imported directly by path.
+Renderer views are `VanillaView` classes with DOM events, drawn with persephone-ui-kit. What to take for a control, a list or a
+dialog, names for agents, texts and icons: [Writing UI in Persephone](../../src/renderer/controls/CLAUDE.md). How a view and its model
+are written: [model-view-pattern.md](model-view-pattern.md) and [vanilla-views.md](vanilla-views.md). Where a view goes:
+[where-ui-code-lives.md](where-ui-code-lives.md).
 
 ### Callbacks on an update path
 
@@ -134,136 +116,86 @@ A callback that crosses a props or update boundary is a bound field, created onc
 
 ## Styling with static CSS
 
-Renderer styling is co-located static CSS. Do not add runtime-generated styles. Application code
-outside `src/renderer/uikit/` and `src/renderer/ui/` (editors, `components/` folders, feature code)
-**must not** pass `style=` or `className=` to UIKit components: compose UIKit primitives by props.
-The full set of UIKit authoring rules (data-attribute state model, controlled-component contract,
-trait-based data binding, naming) is in [`src/renderer/controls/CLAUDE.md`](../../src/renderer/controls/CLAUDE.md);
-that file is the canonical authoring reference, and this section is the project-wide rule.
+Renderer styling is plain static CSS: one stylesheet beside the view that imports it. No CSS modules, no class names or `<style>` elements
+from code. When an editor draws generated content or hosts a third-party widget, the styles for it are in the stylesheet of the editor too
+(`MarkdownView.css`, `BrowserView.css`).
 
-When an editor owns presentation for generated content or a third-party/native host, keep that CSS in
-a stylesheet beside the editor and scope it below a semantic editor root (for example,
-`MarkdownBlock.css` or `BrowserView.css`). Such styles are an editor boundary, not a new UIKit
-primitive or a generic styling escape hatch. Prefer existing UIKit layout and control props for the
-surrounding chrome.
+`style` from code is for measured layout, image dimensions, the width of a single field and third-party hosts. `theme/root.css` owns the
+static geometry of the application, `theme/global-styles.ts` the stylesheet that depends on the theme.
 
-Inline styles are appropriate for measured layout, image dimensions, and third-party or native hosts.
-Static component presentation belongs in a co-located stylesheet and must preserve selector
-specificity, `data-*` state behavior, direct-child SVG sizing, keyframes, theme-token resolution, and
-computed-style precedence. `theme/root.css` owns the static application geometry;
-`theme/global-styles.ts` owns the theme-dependent native stylesheet.
+### Layers
 
-### Co-located CSS
-
-A component has one styling system for its DOM subtree: plain Vite CSS, not a CSS module, a runtime
-class-name generator, or a second global style registry. The stylesheet is co-located and imported by
-its owner (`controls/ButtonView.ts` imports `Button.css`). Editor-local stylesheets are a model
-for co-location and loading only: their class-root selectors and literal values are not the model for
-UIKit scoping or token usage. New component styles must begin at the required root selector:
+The order is declared once in `src/renderer/theme/style-layers.css`:
 
 ```css
-@layer uikit {
-    [data-type="button"] {
-        /* base rules, variants, then interaction states */
-    }
+@layer base, controls, app, editor;
+```
 
-    [data-type="button"] [data-part="label"] {
-        /* stable internal structure */
+| Layer | Holds |
+|---|---|
+| `base` | native inputs and buttons (`theme/global-styles.ts`) |
+| `controls` | persephone-ui-kit (`controls/kit.css` and `kit-*.css`) and `src/renderer/controls/` |
+| `app` | `src/renderer/ui/`, `src/renderer/components/` |
+| `editor` | `src/renderer/editors/` |
+
+Write every rule in the layer of its folder. Another name makes a layer that wins over all of these, and a rule without a layer wins over every layer.
+The order holds also for stylesheets that load later. Within a layer keep this order: base layout and paint, variants and sizes, hover and focus, then
+selected, active, and disabled overrides.
+
+### Selectors
+
+Begin at the root of the view, a `[data-type]` or a class of its own, and name inner regions with `data-part`:
+
+```css
+@layer app {
+    [data-type="file-grid"] .pk-grid-data-cell:is([data-column-key="icon"], [data-column-key="status"]) {
+        justify-content: center;
+        padding: 0;
     }
 }
 ```
 
-Use the established `data-part` vocabulary for stable internal regions; do not rename existing part
-names or rely on generic global selectors. Direct-child selectors are appropriate when the rule
-depends on DOM shape. An owning parent may target a descendant's `[data-type]` or `[data-part]` from
-its own stylesheet, as `CollapsiblePanelStack`, `DataGrid`, and `theme/global-styles.ts` do. That is an
-owner relationship, not a public styling escape hatch. UIKit components omit public `style` and
-`className` props, although their implementation may set a narrowly typed custom property on its own
-raw root element.
+- State is an attribute (`aria-selected`, `disabled`, `data-…`), not a class. Without the state the attribute is gone.
+- Classes `pk-…` and their states come from the kit. Use those that the page of the component describes, below a root of your own; what you change for all of
+  Persephone is in `controls/kit.css`.
+- When a rule sets `display` on an element that code hides with `hidden`, add `<selector>[hidden] { display: none; }` in the same layer: the browser's own rule loses.
+- Keyframes have global names: `persephone-<view>-<animation>`, as `persephone-page-tab-working-orbit`. Never `spin` or `pulse`.
 
-When an author stylesheet sets `display` on a component root, add a same-layer counter-rule using
-that root selector: `<root-selector>[hidden] { display: none; }`. The user-agent `[hidden]` rule can
-lose to author CSS, so a vanilla view's `element.hidden = ...` toggle is not reliable without this
-explicit rule. Keep the selector scoped to the root it owns.
+### Variables
 
-### Tokens, colors, and runtime values
+- `--pk-…`: the roles and sizes of the kit, for what stands beside its components: `--pk-surface`, `--pk-text-muted`, `--pk-divider`, `--pk-height`,
+  `--pk-gap-panels`. All of them: `ui-kit/packages/core/docs/theme.md`. Those that begin with `--_pk-` belong to the kit alone.
+- `--color-…`: the colours of Persephone's themes (`theme/color.ts`).
+- `--space-…`, `--gap-…`, `--radius-…`, `--size-…`, `--font-…`: Persephone's sizes (`theme/tokens.ts`), which `createPanelElement` and `createTextElement` use.
+- A number from code goes into a variable of the view on its own element, such as `--editor-categories-popover-width`, never on `:root`.
 
-Static CSS consumes theme and design-token variables directly:
-
-```css
-[data-type="panel"] {
-    color: var(--color-text-default, currentColor);
-    padding: calc(var(--space-md, 0px) * 2);
-    border-radius: var(--radius-md, 0px);
-}
-```
-
-Use `var(--color-...)` names from `theme/color.ts` and the theme definitions. Use the app token
-families `--space-*`, `--gap-*`, `--radius-*`, `--size-*`, and `--font-*`. Do not copy
-theme color literals into CSS or make CSS import `color.ts`, `themeState`, or `resolveColor()`;
-those JavaScript APIs are for canvas, Monaco, webviews, data URIs, and other non-CSS consumers.
-
-Scalar runtime geometry or appearance belongs in a component-prefixed custom property on the
-consuming element, such as `--spinner-size`, `--progress-pill-top`, or `--tree-indent-size`.
-Every `var()` use needs a usable fallback. Boolean or finite state belongs in `data-*` attributes,
-with inactive booleans omitted, rather than a class per state. Component-owned custom properties
-are implementation details, never a hidden public styling API, and must not be written to `:root`
-or a shared ancestor. Measurements, third-party/native-host values, and one-off placement may
-remain inline when the owning task records why no static CSS consumer exists.
-
-### Keyframes and cascade layers
-
-Keyframes belong in the owning component stylesheet and use the stable global form
-`persephone-<component-kebab-name>-<animation-kebab-name>`, as `persephone-spinner-spin` in
-`uikit/Spinner/Spinner.css`. Do not render a `<style>` element from a component or use generic names
-such as `spin`, `pulse`, or `loading`. `notification-slide-in`, `browser-loading-pulse`, and
-`recording-pulse` do not follow this form; do not copy them.
-
-The layer order is declared once at startup in `src/renderer/theme/style-layers.css`:
-
-```css
-@layer base, uikit, app, editor;
-```
-
-New styles use `uikit` for UIKit, `app` for shell/coupled chrome, and `editor` for editor-local CSS;
-`base` is reserved for reset and token infrastructure. Layer order is stable even when lazy chunks
-load later. Unlayered CSS outranks every layer, so related owner and descendant rules must be in
-layers together or keep an explicitly reviewed specificity relationship. Within a layer keep this
-order: base layout and paint, variants and sizes, hover and focus, then selected, active, and disabled
-overrides.
-
-After a stylesheet change, compare default, hover, focus, selected, disabled, loading, and variant
-states, including direct-child SVG sizing and equal-specificity rules. Typecheck cannot detect a
-cascade or insertion-order regression.
+After a stylesheet change compare rest, hover, focus, selected and disabled, in a dark and in a light theme. No check sees a mistake in the cascade.
 
 ### Use Theme Colors — No Hardcoded Colors
 
 All UI colors must come from the theme. Never use hex codes, `rgb()`/`rgba()`, or CSS named colors in
-stylesheets or inline styles. In CSS use `var(--color-...)`; in TypeScript use the `color` object.
+stylesheets or inline styles. In CSS use `var(--pk-...)` or `var(--color-...)`; in TypeScript use the `color` object.
 Colors written into user content (such as annotation ink and generated diagrams) live as named
 constants in their renderer module; panel and chrome colors still come from `color`.
 
 ```css
-/* GOOD - uses theme variables */
-[data-type="button"] {
-    color: var(--color-text-default);
-    background-color: var(--color-bg-default);
-}
+/* GOOD - variables of the theme */
+color: var(--pk-text-muted);
+background-color: var(--color-bg-light);
 
-/* BAD - hardcoded colors break theming */
-[data-type="button"] {
-    color: rgba(204, 204, 204, 1);
-    background-color: #1f1f1f;
-}
+/* BAD - breaks theming */
+color: rgba(204, 204, 204, 1);
 ```
 
 ```typescript
 import color from "../../theme/color";
 
-element.style.borderColor = color.border.default; // for values set from code
+pin.style.color = color.misc.blue; // for values set from code
 ```
 
-If a needed color doesn't exist in `color`, add it to `color.ts` and all theme definitions in `src/renderer/theme/themes/`.
+For a canvas, Monaco or a data URI, which can't read variables, take the value with `resolveColor()`.
+
+If a needed color doesn't exist in `color`, mix it from one that is there (`color-mix()`), or add it to `color.ts`, `theme-color-vars.ts` and all theme definitions in `src/renderer/theme/themes/`.
 
 ## No Direct Node.js `fs` or `path` Imports
 
@@ -332,28 +264,15 @@ This pattern is used in `McpConnectionManager.ts` for the MCP SDK client modules
 
 ## File Organization
 
-### One Component Per File
+### One View Per File
 
-A view and its props live in one file named for the component, such as `uikit/Divider/DividerView.ts`:
-
-```typescript
-export interface DividerOwnProps {
-    orientation?: "horizontal" | "vertical";
-}
-
-export class DividerView extends VanillaView<DividerProps> {
-    public constructor(props: DividerProps) {
-        super(props, document.createElement("div"));
-    }
-}
-
-// Types can be in the same file or a separate types.ts
-```
+A view and its props live in one file named for the view, such as `controls/DotView.ts` with `DotProps` and `DotView`. Types that
+code without the view needs are in a file of their own (`components/file-list/FileList.ts`).
 
 ### Import from the Defining File
 
-Import a component from the file that defines it (`uikit/Divider/DividerView`). Do not add barrel
-files. Only `uikit/DataGrid` and `uikit/Menu` have an `index.ts` surface.
+Import a view from the file that defines it (`controls/ButtonView`). Do not add barrel files. The kit is imported by the names of its
+packages, and `advanced`, `dates`, `av-grid` and `markdown-viewer` through `controls/kit-*.ts`.
 
 ### Import Order
 
@@ -378,13 +297,13 @@ import type { MyType } from './types';
 
 | Type | Convention | Example |
 |------|------------|---------|
-| Component | PascalCase | `Spinner`, `PageTab` |
+| Class of a view | PascalCase, ends with `View` | `SpinnerView`, `PageTabView` |
 | Function | camelCase | `formatDate`, `handleClick` |
 | Constant | UPPER_SNAKE_CASE | `MAX_PAGE_HISTORY_ENTRIES`, `DEFAULT_WIDTH` |
 | Interface/Type | PascalCase | `EditorModel`, `EditorDescriptor` |
 | File (native view) | PascalCaseView.ts | `SpinnerView.ts` |
 | File (utility) | kebab-case.ts | `csv-utils.ts` |
-| Folder | kebab-case | `data-grid`, `text-editor` |
+| Folder | kebab-case | `tree-provider`, `link-editor` |
 
 ## Error Handling
 

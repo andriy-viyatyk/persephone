@@ -235,7 +235,7 @@ const vanillaViewPlugin = {
                         const key = propertyKey(node);
                         const isEditorRegistryName = filename.endsWith("/src/renderer/editors/register-editors.ts")
                             && key === "name";
-                        if (["label", "title", "placeholder", "tooltip", "children", "emptyText", "emptyMessage", "ariaLabel", "aria-label"].includes(key)
+                        if (["label", "title", "placeholder", "tooltip", "children", "empty", "emptyText", "emptyMessage", "ariaLabel", "aria-label"].includes(key)
                             || isEditorRegistryName) {
                             report(node.value);
                         }

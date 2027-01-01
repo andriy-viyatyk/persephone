@@ -2,7 +2,11 @@
 
 How to write the DOM side of a `VanillaView`: update hazards, binding, the props pump, dynamic children, virtualized
 views, imperative widgets and deferred work. The classes, the model split and the lifecycle are in the
-[model-view pattern](model-view-pattern.md).
+[model-view pattern](model-view-pattern.md), and what to take for a control, a list or a dialog in
+[Writing UI in Persephone](../../src/renderer/controls/CLAUDE.md).
+
+"Update" on this page is that of a `VanillaView`. A component of persephone-ui-kit is different: its `update` takes only what
+changes, compares it with what it has, and keeps what the user enters.
 
 ## Vanilla update and event hazards
 
@@ -17,19 +21,16 @@ the write before performing it, and do not read a mutable `this.*` field or row 
 write unless the refreshed value is explicitly what the handler wants. Reading a mutable view field
 after a write can create a race that typecheck, lint, and production builds will not detect.
 
-Never replace a UIKit primitive's generated `data-type` with an app-specific value. Primitive CSS
-is keyed by that attribute, so overriding it detaches every attribute-keyed rule for the primitive,
-including selection, drag, hover, and slot styling. Add a class or a separate data attribute for
+Never replace the `data-type` that a view of `controls/` or `createPanelElement` has written, and never assign `className` on its
+root: stylesheets hang on both, those of the kit on `pk-…`. Add a class with `classList` or a separate data attribute for
 application-specific state.
 
 `VanillaView.listen()` returns an idempotent release function in addition to registering the normal
 dispose cleanup. Keep that handle when the target can be removed or replaced while the view stays
 alive, and call it before detaching the target. A stable root listener can be installed once and
-delegated to current descendants instead. Virtualized cell wrappers are a deliberate third case:
-`ListBoxView`, `TreeView`, `LinksListView`, and `LinksTilesView` install their base listeners once
-per retained wrapper, not once per occupant; pooled wrappers keep those listeners while they are
-recycled, and their owning view disposes them. Do not convert that bounded wrapper strategy into
-per-render registration or dispose a row view merely because its wrapper left the visible window.
+delegated to current descendants instead. Virtualized cells are a third case: `PooledRowHost` installs its listeners once for each
+wrapper and not for each occupant; the wrappers keep them while they are recycled, and the owning view disposes them. Do not turn
+that into a registration at each render, and do not dispose a row view because its wrapper has left the visible window.
 
 ```typescript
 const release = this.listen(transientButton, "click", this.handleClick);
@@ -84,8 +85,7 @@ DOM structure should use `document.createElement`, explicit properties, and `app
 code-owned `innerHTML` is acceptable when clearer, but runtime data must never be interpolated
 into markup. `replaceChildren` is allowed for a region the view owns outright, never for a
 [`KeyedList`](../../src/renderer/view/keyed-list.ts)-managed container. For conditional
-owned roots, use [`SubtreeSwap`](../../src/renderer/view/subtree-swap.ts); both helpers
-are direct imports from `uikit/shared/`.
+owned roots, use [`SubtreeSwap`](../../src/renderer/view/subtree-swap.ts).
 
 ## The props-pump convention
 
@@ -101,41 +101,42 @@ the live subscription for the data it renders. If a child cannot subscribe to a 
 smallest targeted setter needed for that live value rather than rebuilding a props object and
 calling `update()` for every state dispatch.
 
-This convention does not eliminate channels for values that do not exist at construction time. A
-DataGrid instance created during a mounted grid branch reaches its host through the deferred `onGrid` callback —
-a lifecycle notification rather than an ordinary child prop. A secondary-view header is **not** such
-a channel: `headerHost` is a plain `HTMLDivElement` the panel stack owns and hands to the panel view
-as a normal prop.
-Likewise, editor roots that capture a stable
+This convention does not eliminate channels for values that do not exist at construction time, such as a grid that a mounted branch
+makes and hands to its host by a callback. Likewise, editor roots that capture a stable
 model may reject an unexpected model-identity replacement at their boundary. These cases are
 separate from the `VanillaView.update()` equality decision.
 
-The native attribute contract remains intentionally broad. `NativeHTMLAttributes` and component
-`Omit` surfaces are compatibility types; each view should define the props it owns separately and
-exclude them from root forwarding with `splitProps`. A checked
-`CompleteKeys<SectionItemOwnProps, typeof TREE_OWN_KEYS>` assignment (in `SectionItemView`) verifies that the owned-key tuple includes every
-field of the own-props type; define the tuple with `as const satisfies readonly (keyof SectionItemOwnProps)[]`. This
-replaces handwritten rest-prop blacklists. Residual attributes and listeners are applied during the
-initial mount pass, with targeted setters for verified live fields. The shared `dom-props.ts` module
-also owns `setOrRemoveAttr`, `toggleAttr`, and `cssLength`.
+### Native attributes
+
+A view that is a native button or input passes its other props on to the element with `NativeProps`
+([`view/dom-props.ts`](../../src/renderer/view/dom-props.ts)). It gets the names of the props that the view handles itself:
+
+```typescript
+// controls/ButtonView.ts
+export interface ButtonProps extends NativeButtonAttributes, ButtonOwnProps {}
+
+const OWN: Record<keyof ButtonOwnProps | "type", true> = {
+    name: true, title: true, disabled: true, variant: true, size: true, icon: true, children: true, type: true,
+};
+
+private readonly native = new NativeProps(this.root, OWN);
+```
+
+The type of `OWN` makes a new prop a compile error until it is listed. `native.apply(props)` writes only what has changed, so an
+attribute that a menu or popover has written to the button stays. `native.clear()` belongs into `own()`. Don't write a list of
+other props by hand, and add an attribute to `NativeAttributes` only when a view uses it.
 
 ### Stable callbacks are fields
 
 Every `onX` handler that crosses a props or update boundary is a bound method stored as a field and
-created once. Do not allocate an arrow handler inside a props builder or an update path. A
-documented example is [`DataGridView.ts`](../../src/renderer/uikit/DataGrid/DataGridView.ts),
-which installs stable callback trampolines and updates their behavior through current props.
-`TreeProviderView.treeProps()` passes stable callback fields. When a stable callback reads external
-state that affects cell output, the owner supplies the changing value through `TreeProps.repaintSignal`,
-which joins Tree's global repaint inputs. This keeps callback identity separate from rendered data;
-callbacks whose output is fully determined by row items need no additional signal.
+created once, when the receiver compares it or hands it on. Do not allocate it in a props builder or an update path.
+`renderCell` in [`PooledRowHost`](../../src/renderer/view/pooled-row-host.ts) is the strict case: the grid compares it by identity, and a
+new function would repaint every visible cell at every update.
 
-The reason is recorded in the header of
-[`DataGridView.ts:10-32`](../../src/renderer/uikit/DataGrid/DataGridView.ts#L10-L32):
-`VanillaView.update()` has no equality gate, so a parent can re-push fresh props on each update;
-replacing a stable callback with a new function identity turns that pump into needless downstream
-work even when handler behavior has not changed. A stable field can still read the view's current
-props or model state when it is invoked, so identity and behavior are separate concerns.
+`VanillaView.update()` has no equality gate, so a parent can push fresh props at each update; a new function identity turns that
+into needless work below even when its behaviour has not changed. A stable field can still read the view's current
+props or model state when it is invoked, so identity and behavior are separate concerns. `NativeProps` takes a new handler without
+registering a listener again, so `onClick` of a button may be an arrow.
 
 An inline arrow in a construction-time descriptor is legitimate when that descriptor is built once
 and retained, such as a menu item or toolbar button. It does not create identity churn on an update
@@ -216,80 +217,37 @@ should use a subscription or setter and can make verification pass for the wrong
 
 ## Virtualized DOM views
 
-Large collection views use av-grid's `RenderGrid`, reached through
-the [`uikit/DataGrid`](../../src/renderer/uikit/DataGrid/) boundary. Its `RenderGridModel` owns the
-render window, sticky-region geometry, scroll/resize handling and dirty-cell information;
-`RenderGrid` owns the DOM shell and the pooled elements, and schedules paints from the model's
-repaint callback.
-Fixed-height consumers use `RenderGrid` directly.
+Take a list, a tree or a grid of the kit first: they draw only the rows in view by themselves
+([lists and trees](../../src/renderer/controls/CLAUDE.md#lists-and-trees)). The engine below them, the package
+`@persephone-ui/render-grid`, is for what they can't show:
 
-`MeasuredRowGrid` is av-grid's companion for rows whose heights are known only after rendering. A
-cell renderer may nominate a content element through its `measure` callback; the companion's
-`ResizeObserver` feeds committed heights back into the grid's row geometry. The companion owns
-observation and measurement policy, while `RenderGridModel` remains the sole owner of render-window
-and geometry calculation. Both forms expose the actual scroll element and consumers pass the
-small `GridModelCapability` shape rather than leaking more engine details.
+| Rows | Take | Example |
+|---|---|---|
+| of one height, with views of your own, also in several columns | `PooledRowHost` (`view/pooled-row-host.ts`) | `editors/link-editor/LinksTilesView.ts`, `components/file-search/FileSearchView.ts` |
+| whose height is known only after they are drawn | `MeasuredRowGrid` of the package | `editors/log-view/LogBodyView.ts` |
 
-The cell contract is deliberately framework-free: `renderCell` returns an `HTMLElement` or
-`undefined`, and the renderer applies the computed pixel geometry to that element with
-`applyCellStyle` from [`view/cell-style.ts`](../../src/renderer/view/cell-style.ts).
-This is required for both fixed-height and measured-row grids: `MeasuredRowGrid` owns observation
-and row-height updates, but delegates cell positioning to each renderer. A cell renderer should
-update an existing `previous` element when possible, use `recycle()` only for a detached pooled
-element, and overwrite every property it owns because pooled elements retain their previous
-contents, attributes, classes, and listeners. The engine's `RerenderInfo` is a dirty set: report the
-smallest changed scope (`cells`, `rows`, `columns`, or `all`, or every row from one row down when rows
-moved) so a state change does not repaint
-unrelated visible cells.
+Its documentation is `ui-kit/packages/render-grid/docs/api.md`. `RenderGridModel` owns the window of rows, the geometry, scrolling and
+what has to be painted; `RenderGrid` owns the elements and the pool. Don't keep a copy of that state, and pass
+`GridModelCapability` to an owner that only scrolls or repaints.
 
-Use a consumer-owned reuse key when different cell kinds own incompatible subtrees. Reuse is then
-restricted to compatible pooled cells; a renderer still performs a total update for both
-`previous` and `recycle()` paths. Virtualized cells must own their DOM subtrees directly: do not dispose a child view merely because its cell was
-evicted. Dispose pooled child views with the owning grid view, or explicitly discard a poisoned
-record when an update throws.
+- **A cell is an element with an owner.** `renderCell` returns an `HTMLElement` and puts it in its place with `applyCellStyle`
+  ([`view/cell-style.ts`](../../src/renderer/view/cell-style.ts)). `PooledRowHost` does both for you.
+- **Elements are used again**, with their contents, attributes, classes and listeners. Write everything at each update, also what
+  is not there now. Different kinds of rows have different keys (`kindFor`, `setReuseKey`), so that one never gets the element of the other.
+- **Leaving the window is not the end.** Row views are disposed with the grid view, with a change of the kind, or after an update that threw.
+- **An icon or another single node** may be kept for an item, but before you skip a refill compare the host and not only the
+  node: `node.parentNode === host`. Another cell may have taken it.
+- **Nothing repaints by itself.** Report the smallest scope that has changed (`RerenderInfo`: `cells`, `rows`, `columns`, `all`, or from one row
+  down). State that a row reads and that isn't in its item needs a repaint of its own. Without it the row is wrong until
+  something else repaints it, which looks like a drawing error and not like the missing call that it is.
+- **When a collection changes without new rows, publish what has changed with the version**, in the same state update: some rows, a
+  range, or `"all"` (`renderChange` in `LogViewEditor`). Keep `"all"` for a change in every row. A change of the version with the
+  same number of rows and an empty scope is a mistake: warn about it in development.
+- **Rows and highlight change in one state update.** The height of the contents is applied with the next paint, so a scroll to a new
+  row before that ends at a wrong place, without an error. The model has a method that scrolls after the paint.
 
-`ListBoxView` and `TreeView` compose this engine for virtualized rows. Their model state and view
-props must expose every value that changes cell output through a stable repaint signature or an
-explicit state-to-view callback. Do not rely on an incidental parent render to recreate a row
-renderer: in a vanilla view there is no render pass to hide a missing dependency. Geometry that
-depends on a scrollbar or a newly attached container is recomputed from the view's measured DOM,
-and scroll-to-row requests that arrive before a usable paint remain pending until the paint path
-can satisfy them.
-
-`ListBoxModel` is a plain props model, not a `TComponentModel` and has no component driver. It owns
-resolved items and selection projection, compares incoming props through
-[`createRepaintTracker`](../../src/renderer/uikit/shared/repaint-tracker.ts), and returns the
-corresponding dirty-row or full-grid repaint information to `ListBoxView`. The tracker keeps row,
-global, and local inputs in separate identity groups; add a prop to the group matching the rows it
-invalidates, and omit values already detected by `RenderGridModel.inputChanged()`.
-
-For a caller-controlled selection predicate that reads mutable external state, either replace the
-predicate identity when its answers change or pass a changing `ListBoxProps.selectionSignal`.
-`MultiListBox` uses the latter to keep its membership predicate stable while repainting selection
-changes. A signal is invalidation-only; it does not become the selection value.
-
-`PooledRowHost` is the shared boundary for fixed-height row collections built on `RenderGrid`. It
-owns the grid wrapper pool, retained row views, wrapper event routing, and teardown. A view adapter
-supplies row count, kind, create/update, and event behavior. `ListShellArms` owns the stable-root
-loading, empty, and real-list transitions and calls into the pooled host only while real rows are
-shown. Tree and list consumers use these helpers so wrapper and grid lifetime rules stay consistent.
-
-Repaint-signature callback entries are compared by identity. A predicate such as `isSelected` may
-read a mutable set or other model field, but changing that field in place is not an invalidation
-signal: replace the predicate with a new closure when its answers change. Compare the underlying
-values first so unrelated state updates keep the same predicate and do not request a global repaint.
-The same rule applies to list views such as `FileListView`; a stable predicate over mutable
-selection state can otherwise leave row attributes stale. A callback whose identity is intentionally
-stable may still read current state when invoked; identity is the repaint signal, not a snapshot
-requirement.
-
-When a plain collection changes without replacing every rendered row, publish the invalidation
-scope beside the version signal in the same state notification. The scope may be a row index set,
-a contiguous range, or an explicit `"all"` sentinel for a full replacement. The view maps it to
-the grid's dirty-row update; it must not consume a side channel that assumes exactly one reader.
-Keep a full invalidation for changes that alter every row's projection, such as a global display
-option or a complete filtered projection. In development, an assertion or warning should catch a
-version change with unchanged row count and an empty invalidation scope.
+A view that decides by several inputs whether to do something at an update has a `DepsGate`
+([`view/deps-gate.ts`](../../src/renderer/view/deps-gate.ts)): an array of a fixed length, asked at most once in each update.
 
 ### Direct-DOM checklist
 
@@ -343,10 +301,8 @@ when it will not be handed to `fillSlot` again; use an array, persistent element
 root for content that may be projected more than once.
 
 When checking a panel, assert visibility separately from content: `textContent`
-includes text in a `display: none` subtree. Use `offsetParent` for ordinary-flow elements; for
-fixed-position overlays such as popovers, dialogs, menus, and tooltips, use
-`getBoundingClientRect()` together with computed visibility because `offsetParent` is `null` by
-design.
+includes text in a `display: none` subtree. Use `offsetParent` for ordinary-flow elements. A menu, popover, dialog or tooltip of the
+kit is in the document only while it is open.
 
 ## Deferred work and focus
 

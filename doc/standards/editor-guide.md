@@ -40,7 +40,8 @@ Three questions decide the shape of your editor:
 ├── MyEditor.ts              # EditorModel subclass
 ├── MyEditorBodyView.ts       # Native body
 ├── MyEditorView.ts           # Main native page view, when present
-└── components/              # (optional) Editor-specific components
+├── MyEditorView.css          # Its styles, in the layer `editor`
+└── components/              # (optional) Editor-specific views
 ```
 
 The main native page view lives in `XxxEditorView.ts`, where `Xxx` is the editor name. Keep
@@ -97,8 +98,8 @@ The only custom editor-icon contract is `getIconElement?: () => Element | undefi
 `createIconElement("name", props)` for registry icons or
 `createIconComponentElement(icon, props)` for an icon component without a registry name. The node is
 single-use: appending it to another host moves it, so build it at the point of use and never cache,
-memoise, hoist, or share one node across tabs, panels, buttons, or menus. For a registry name that is
-wrong, `createIconElement` produces an empty `<svg>`; inspect for that symptom when a glyph is missing.
+memoise, hoist, or share one node across tabs, panels, buttons, or menus. A wrong registry name
+is a compile error, and `createIconElement` throws for it.
 
 ### Text-bearing editor (extends `TextHostEditorModel`)
 
@@ -195,9 +196,7 @@ Choose the page chrome before writing the view:
 - **`PageToolbarView`** — use for a non-text editor that needs the standard page toolbar but does not
   need text-host actions, script panel, footer, or editor overlay. The Image editor is the native
   toolbar example. The page toolbar's native view is the canonical implementation for
-  non-text editors. The toolbar clips its content; pass `overflowVisible: true` only when a toolbar
-  control deliberately draws over the editor body, as the Video Player's URL input does while
-  focused.
+  non-text editors.
 - **`EditorStatusBarView`** — the shared footer. It shows the page's pipe status (loading, done,
   error) and provider icon; with a `host` it adds the script toggle and encoding, and
   `contributions` fills its slot. `TextChromeView` mounts it for you; a non-text editor whose page
@@ -217,7 +216,7 @@ bindings, and disposal.
 
 An editor body is often a flex child of the shared chrome. Set `minHeight: 0` on the flex panel
 that must shrink when the body or a nested widget writes measured height into its own subtree. This
-applies to av-grid/DataGrid hosts and to any other imperative or virtualized component that stores
+applies to the grid and the lists of the kit and to any other imperative or virtualized component that stores
 its measured height in the DOM. Without the override, the flex item's default content-based minimum
 can preserve the last measured size even after the container becomes smaller, causing the body to
 overflow and cover sibling controls such as the script-panel splitter.
@@ -276,8 +275,8 @@ export class MyEditorView extends VanillaView<{ model: MyEditor }> {
 ```
 
 For generated-content renderers or third-party/native hosts, import a stylesheet beside the
-editor and scope its selectors below a semantic editor root. Do not add a general-purpose
-`className` or `style` escape hatch to UIKit to carry those rules.
+editor, in the layer `editor`, and scope its selectors below a semantic editor root. Controls, lists,
+grids and dialogs come from persephone-ui-kit: [Writing UI in Persephone](../../src/renderer/controls/CLAUDE.md).
 
 For a text-bearing native editor, construct `TextEditorPageView` in the main `XxxEditorView`,
 register it with `child()`, and mount/update it alongside the editor body. Supply the retained body
@@ -435,9 +434,9 @@ Register the panel with `secondaryViewRegistry.register({ id, labelKey, label, l
 `register-editors.ts`. `loadView` returns a module whose default export is a
 `VanillaViewCtor<SecondaryViewProps<MyEditor>>`; use the owning model type so panel views
 retain their model's concrete API. The secondary-view host owns the asynchronous load,
-stable root, and retirement lifecycle. Build headers with `SideBarPanelHeaderView` against the
-provided `headerHost`, pass DOM `Node` slots, and keep editor bodies out of secondary views unless
-the editor explicitly owns that panel. Do not register a replaced record view with `this.child()`.
+stable root, and retirement lifecycle. Fill the header with `createSideBarPanelHeader` and the
+`headerHost` of the props (title, icon, actions), `update()` it when the title changes and `dispose()` it with
+the view. Keep editor bodies out of secondary views unless the editor explicitly owns that panel.
 
 ## Traits
 
@@ -489,7 +488,7 @@ Also check:
 
 - **Simple viewer:** `/src/renderer/editors/image/` — image viewer with annotations and save, no content host
 - **Text-bearing minimal:** `/src/renderer/editors/svg/` — read-only `VanillaView` preview over the host (`/src/renderer/editors/html/` adds an image-export capability)
-- **Text-bearing complex:** `/src/renderer/editors/grid/` — JSON/CSV grid editor with a native `DataGridView`, full edit/save flow, shared content echo guard, and host-slot settings
-- **Markdown renderer:** `/src/renderer/editors/markdown/` — native `TextEditorPageView` shell with a native body and hand-written HAST-to-DOM rendering
+- **Text-bearing complex:** `/src/renderer/editors/grid/` — JSON/CSV grid editor with the kit's `AVGrid`, full edit/save flow, shared content echo guard, and host-slot settings
+- **Markdown renderer:** `/src/renderer/editors/markdown/` — native `TextEditorPageView` shell around the kit's Markdown viewer (`MarkdownView`), with Persephone's links, diagrams and block buttons
 - **No-host with sidebar:** `/src/renderer/editors/explorer/` — Explorer sidebar editor with no main content area
 - **Multi-process editor:** `/src/renderer/editors/browser/` — webview-based browser spanning three processes ([architecture doc](../architecture/browser-editor.md))

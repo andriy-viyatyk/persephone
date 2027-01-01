@@ -125,8 +125,8 @@ New or changed English messages in `src/shared/i18n/en/` reach **every** built-i
 | Work with boards              | [architecture/boards.md](architecture/boards.md) |
 | Work with another subsystem (data files, platform, MCP server, security, theming, …) | the page that [architecture/overview.md](architecture/overview.md#related-documentation) links |
 | Modify the browser editor     | [architecture/browser-editor.md](architecture/browser-editor.md) |
-| Add a UI component            | [standards/component-guide.md](standards/component-guide.md) — see also [`src/renderer/controls/CLAUDE.md`](../src/renderer/controls/CLAUDE.md) |
-| UIKit vs components/ split    | [standards/uikit-vs-components-split.md](standards/uikit-vs-components-split.md) |
+| Write any UI (controls, lists, menus, dialogs, styles, names) | [`src/renderer/controls/CLAUDE.md`](../src/renderer/controls/CLAUDE.md); a dialog, a shared view: [standards/component-guide.md](standards/component-guide.md) |
+| Decide where UI code goes     | [standards/where-ui-code-lives.md](standards/where-ui-code-lives.md) |
 | Work with context menus       | [architecture/context-menu.md](architecture/context-menu.md) |
 | Work with drag-and-drop       | [architecture/trait-system.md](architecture/trait-system.md) |
 | Build complex components      | [standards/model-view-pattern.md](standards/model-view-pattern.md) |
@@ -166,11 +166,11 @@ preview, and the bundled REST Client board for `.rest.json` collections.
 ## Tech Stack
 
 - **Runtime:** Electron 44 — [Castlabs ECS](https://github.com/castlabs/electron-releases) fork with Widevine DRM (nodeIntegration: true, contextIsolation: false)
-- **Frontend:** framework-free `VanillaView` classes; the shipped renderer has no React runtime
+- **Frontend:** framework-free `VanillaView` classes with the components of persephone-ui-kit, a git submodule in `/ui-kit` (empty: `git submodule update --init`); no React
 - **Editor:** Monaco
 - **State:** custom reactive primitives (TOneState, TGlobalState, TComponentState, TModel)
 - **Build:** Vite 8 (rolldown) — `scripts/dev.mjs` (dev + HMR), `scripts/build-prod.mjs`, electron-builder
-- **Styling:** static/co-located CSS; no Emotion; editor-local CSS for generated content and third-party hosts
+- **Styling:** static/co-located CSS in layers; no Emotion
 
 ## Commands
 
@@ -202,10 +202,12 @@ may leave the old package in place and skip its binary download. For the current
 | `/src/renderer/automation` | Path-based browser-like automation, CDP, snapshots | |
 | `/src/renderer/audio` | Hidden audio window, capture sources, playback, DSP | |
 | `/src/renderer/view` | What every view is built on: `VanillaView`, keyed lists, slots, pooled rows | `vanilla-view.ts` |
-| `/src/renderer/controls` | What Persephone adds to persephone-ui-kit (submodule `/ui-kit`): small views with its icons and names, dialogs, menus, panel and text helpers, and the files that load the kit | [`CLAUDE.md`](../src/renderer/controls/CLAUDE.md) (from before the kit; rewritten when EPIC-293 closes) || `/src/renderer/components` | Persephone-coupled views and models (icons, file lists, trees, page manager); never a new pure primitive | [uikit-vs-components-split.md](standards/uikit-vs-components-split.md) |
+| `/src/renderer/controls` | What Persephone adds to the kit: small views, dialogs, menus, panel and text helpers, the files that load the kit | [`CLAUDE.md`](../src/renderer/controls/CLAUDE.md) |
+| `/src/renderer/components` | Shared views that need the application: icons, file lists, trees, page manager | [`CLAUDE.md`](../src/renderer/components/CLAUDE.md) |
 | `/src/renderer/core` | State primitives (`state/`), utilities (`utils/file-path.ts` for paths) | |
 | `/src/renderer/theme` | Styling | `color.ts` (color tokens) |
 | `/boards-assets` | Recommended-components catalog for Boards | |
+| `/ui-kit` | Submodule persephone-ui-kit; has its own rules and repository | `packages/core/docs/index.md` |
 | `/assets` | Static assets: `guides/` (user guides, shipped inside the app: About page and `F1`), board templates, agent files | |
 | `/doc` | Developer documentation; epics in `/doc/epics` | |
 | `/.agents/skills` | Canonical shared skills: review, document, userdoc | |

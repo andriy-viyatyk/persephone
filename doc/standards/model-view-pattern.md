@@ -1,7 +1,8 @@
 # Model-View Pattern
 
 This document describes the model-view pattern used for complex components in Persephone. Renderer
-components use framework-free `VanillaView` classes and native DOM slots.
+components use framework-free `VanillaView` classes and native DOM slots. A component of persephone-ui-kit has its
+behaviour itself: it is a child of the view, and the model has only the state of the application.
 
 This page covers the pattern, its classes, the implementation steps and the lifecycle. How to write the DOM side
 (binding, props, selectors, dynamic children, virtualized views, deferred work) is in [Vanilla views](vanilla-views.md).
@@ -231,9 +232,8 @@ reads in explicit view lifecycle hooks.
 The model remains independent of DOM creation and rendering. The view owns a stable DOM root and
 uses native events; the model receives domain values and callbacks rather than framework-specific
 event objects. Two narrow exceptions are intentional: a model may read DOM geometry when that
-measurement is the model's purpose (for example, av-grid's `RenderGridModel` measures its grid and scroll
-container), and it may own listeners for a bounded pointer-capture gesture that it starts and
-cleans up as one operation (as `PopoverModel` does during resize). These exceptions must not become
+measurement is the model's purpose, and it may own listeners for a bounded pointer-capture gesture that it starts and
+cleans up as one operation. These exceptions must not become
 general rendering or document-querying responsibilities.
 
 ### Mounted-view ports
@@ -305,9 +305,9 @@ mount and drains model-owned resources.
 
 ## Choosing a boundary
 
-Native components compose `VanillaView` instances directly. The concrete end-to-end reference is
-[`PathInputView`](../../src/renderer/uikit/PathInput/PathInputView.ts), which combines the driver,
-`bind`, `KeyedList`, native events, and static CSS. Do not add a general-purpose renderer adapter
+Views compose other views and components of the kit directly. A short end-to-end reference is
+[`PagePipeStatusView`](../../src/renderer/components/pipe-status/PagePipeStatusView.ts) with `PagePipeStatusModel`: the driver, a state
+subscription, a popover, native events and static CSS. Do not add a general-purpose renderer adapter
 for ordinary DOM nodes or views.
 
 ## Derived values and prop updates
@@ -343,6 +343,12 @@ class MyViewModel extends TComponentModel<MyState, MyProps> {
 The field is current before the next state/view consequence runs. If a derivation is genuinely
 expensive and cannot be eagerly maintained, introduce an explicitly invalidated cache alongside
 the write path that invalidates it; do not hide invalidation behind a dependency array.
+
+### No derived field inside of `state.update`
+
+While the function that is given to `state.update` runs, `this.state.get()` and every field derived from it still have the old values. A
+value that is computed from them there is one step behind, without an error. Compute it before the update from explicit
+values, and read conditions from the draft.
 
 ### Lifecycle Summary
 

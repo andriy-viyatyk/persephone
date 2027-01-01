@@ -42,7 +42,7 @@ The in-app copy in `/assets/guides/` is canonical: users read these guides in th
 - Standards: [Coding style](./standards/coding-style.md), [How to add](./standards/how-to-add.md),
   [Editor guide](./standards/editor-guide.md), [Component guide](./standards/component-guide.md),
   [Model-view pattern](./standards/model-view-pattern.md), [Vanilla views](./standards/vanilla-views.md),
-  [UIKit vs components](./standards/uikit-vs-components-split.md),
+  [Where UI code lives](./standards/where-ui-code-lives.md),
   [ai-vision descriptors](./standards/ai-vision-descriptors.md), [Guide structure](./standards/guide-structure.md),
   [Localization](./standards/localization.md), [Integration tests](./standards/integration-tests.md),
   [Task completion](./standards/task-completion.md), [Release process](./standards/release-process.md)

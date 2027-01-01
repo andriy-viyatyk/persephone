@@ -23,12 +23,12 @@ Documentation Map of `doc/agents-common.md`, and read them. A large subsystem pa
 in its folder that it names. Always read `overview.md`, `folder-structure.md` and `doc/standards/coding-style.md`.
 
 ### Key rules to validate
-1. **Folder placement** — New files are in the correct layer (`api/`, `ui/`, `editors/`, `scripting/`, `components/`, `core/`)
+1. **Folder placement** — New files are in the correct layer (`api/`, `ui/`, `editors/`, `scripting/`, `components/`, `controls/`, `view/`, `core/`); for views see `where-ui-code-lives.md`
 2. **Dynamic imports** — Editor code uses `import()` not static imports
-3. **No hardcoded colors** — All colors come from `color.ts` theme tokens
+3. **No hardcoded colors** — All colors come from `color.ts` theme tokens or the kit's `--pk-…` variables
 4. **Direct imports** — No barrel imports (avoid circular dependencies)
 5. **Object Model usage** — Code uses `app.settings`, `app.fs`, `app.pages`, etc. instead of accessing stores directly
-6. **Framework-free views** — New renderer views are `VanillaView` classes with an explicit model/view lifecycle (`model-view-pattern.md`, `vanilla-views.md`); the shipped renderer has no React runtime
+6. **Framework-free views** — New renderer views are `VanillaView` classes with an explicit model/view lifecycle (`model-view-pattern.md`, `vanilla-views.md`), drawn with persephone-ui-kit as `src/renderer/controls/CLAUDE.md` says: names for agents, translated texts, CSS layers; the shipped renderer has no React runtime
 7. **Styling** — Static/co-located CSS for native views and scoped local CSS for editor-generated content, per `coding-style.md`; no new Emotion styling
 8. **Script API** — Any new scripting API has `.d.ts` types in `api/types/`
 9. **No direct `require("path")`** — Use `file-path` utility (`/src/renderer/core/utils/file-path.ts`) for all path operations. Only `file-path.ts` itself may import `path` directly.

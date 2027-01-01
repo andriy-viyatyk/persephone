@@ -651,7 +651,7 @@ throwing native teardown cannot strand it.
 **3. `uikit/` imported from `components/` — a real layer violation, fixed.** The new generic `Icon`
 face was placed in `components/icons/Icon.tsx`, and `uikit/Popover/PopoverView.tsx:10` imported it —
 **the only `uikit/ → components/` import in the codebase**, against uikit's standalone/extraction-ready
-rule (`uikit/CLAUDE.md`, [uikit-vs-components-split](../standards/uikit-vs-components-split.md)). Moved
+rule (`uikit/CLAUDE.md`, `uikit-vs-components-split.md`). Moved
 to `uikit/Icon/Icon.tsx` and repointed all 13 importers. `uikit/ → theme/` is the established
 direction (`uikit/shared/slots.ts` already depends on `theme/icon-registry`), so the face belongs in
 uikit, not the other way round.

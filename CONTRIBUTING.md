@@ -43,20 +43,23 @@ Thank you for your interest in contributing to Persephone! This document provide
 
 ## Project Structure
 
-js-notepad is an Electron application with the following structure:
+Persephone is an Electron application with the following structure:
 
 ```
 /src
   /main              # Electron main process
-  /renderer          # React frontend
+  /renderer          # Frontend: plain TypeScript, no framework
     /api             # Object Model — app.settings, app.pages, app.fs, app.events, etc.
     /ui              # Application shell — MainPage, tabs, sidebar, dialogs
     /editors         # ALL editors (text, grid, markdown, pdf, browser, etc.)
     /scripting       # Script execution, context, library require, autoload
-    /components      # Reusable UI components
+    /components      # Shared views that need the application
+    /controls        # What Persephone adds to persephone-ui-kit
+    /view            # What every view is built on
     /core            # State primitives, utilities
     /theme           # Styling and color tokens
   /ipc               # Inter-process communication
+/ui-kit              # persephone-ui-kit, a git submodule
 ```
 
 For detailed architecture documentation, see [/doc/architecture/](doc/architecture/).
@@ -94,20 +97,20 @@ For detailed architecture documentation, see [/doc/architecture/](doc/architectu
 ### General
 
 - Use TypeScript for all new code
-- Use Emotion for styling (styled components or css prop)
-- Use functional React components with hooks
-- Keep components focused and reusable
+- Write views as `VanillaView` classes with the components of persephone-ui-kit: see [Writing UI in Persephone](src/renderer/controls/CLAUDE.md)
+- Style with a CSS file beside the view, in the layer of its folder
+- Keep views focused
 
 ### Naming Conventions
 
 | Type | Convention | Example |
 |------|------------|---------|
-| Files | PascalCase for components | `TextEditor.tsx` |
+| Files | PascalCase for classes | `ButtonView.ts` |
 | Files | kebab-case for utilities | `file-utils.ts` |
-| Components | PascalCase | `EditorToolbar` |
+| Views | PascalCase with `View` at the end | `PageToolbarView` |
 | Functions | camelCase | `parseJsonContent` |
 | Constants | UPPER_SNAKE_CASE | `MAX_FILE_SIZE` |
-| Types/Interfaces | PascalCase with prefix | `TPageModel`, `IEditorConfig` |
+| Types/Interfaces | PascalCase with prefix | `TDialogModel`, `ITreeProvider` |
 
 ### Code Style
 
@@ -116,12 +119,6 @@ For detailed architecture documentation, see [/doc/architecture/](doc/architectu
 function calculateSum(values: number[]): number {
   return values.reduce((sum, val) => sum + val, 0);
 }
-
-// Good: Styled component
-const Container = styled.div`
-  display: flex;
-  padding: 8px;
-`;
 ```
 
 ### Important Patterns
@@ -129,7 +126,7 @@ const Container = styled.div`
 1. **Dynamic Imports** - Use `import()` for editors to maintain code splitting
 2. **Direct Imports** - Prefer direct imports over barrel imports to avoid circular dependencies
 3. **State Management** - Use Object Model APIs (`app.settings`, `app.pages`, etc.) and state primitives in `/src/renderer/core/state/`
-4. **No Hardcoded Colors** - All colors from `color.ts` theme tokens; use `universal-colors.ts` for theme-independent indicators
+4. **No Hardcoded Colors** - All colors from `color.ts` or the kit's `--pk-…` variables
 5. **No Direct `require("path")`** - Use `file-path` utility; only `file-path.ts` may import `path`
 6. **No Direct `require("fs")`** - Use `app.fs`; only `fs.ts` and documented exceptions may import `fs`
 

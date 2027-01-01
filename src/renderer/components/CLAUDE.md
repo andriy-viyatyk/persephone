@@ -1,16 +1,20 @@
-# `src/renderer/components/` — KEEP-only folder
+# `src/renderer/components/`
 
-This folder holds **persephone-coupled components only**. Each remaining sub-folder depends on `app.*` APIs, the page model, the file system, or the scripting system — that's the criterion for living here.
+Views and models that several places use and that need the application: `app.*`, the page model, files, file icons or IPC. Something without such a need doesn't
+go here: [where UI code lives](../../../doc/standards/where-ui-code-lives.md). How views are written: [Writing UI in Persephone](../controls/CLAUDE.md).
 
-**New reusable primitives do NOT go here.** They go in [`src/renderer/controls/`](../controls/CLAUDE.md).
+| Folder | Holds |
+|---|---|
+| `catalog-publish/` | The dialog that publishes a board or toolset to a catalog, with its model |
+| `file-grid/` | Files in a grid (`AVGrid`): icon, name and status, sorting, selection of ranges. For the Git "Changes" panel |
+| `file-list/` | Files below each other (the kit's `List`): one click opens, search, selected path. For Recent Files and the files of a commit |
+| `file-search/` | Search in the content of files, with its results |
+| `git-tree/` | The commits with the graph of branches (`AVGrid`), and the Git models (`GitTreeModel`, `GitChangesModel`, `GitBranchesModel`, `GitRepoModel`) |
+| `icons/` | Icons of files, languages, folders, editors and boards, and favicons |
+| `page-manager/` | The pages side by side, with their splitter |
+| `pipe-status/` | How loading of a page's content goes: the sign in the status bar and the page while it loads |
+| `tree-provider/` | The tree of an `ITreeProvider` (`TreeProviderView`, whose rows are `ProviderTree`) and the page of one folder (`CategoryView`), with their menus, keys, clipboard and dragging |
+| `RootsTree.ts` | The tree of folders with a manifest: base class of the trees of boards and toolsets |
 
-Remaining folders:
-- `icons/` — uses Persephone's icon registration system
-- `page-manager/` — coupled to `PageModel` lifecycle
-- `file-search/` — uses `app.fs`
-- `tree-provider/` — coupled to `ITreeProvider` contracts; holds both the tree (`TreeProviderView`) and the folder page it navigates to (`CategoryView`), plus the plural / drop actions they share
-- `file-list/` — single-column flat file list (icons + single-click, title search, selected-path highlight, per-item menu, trailing slot) built on `ListBox` + `FileIcon`; used by the Recent files panel and the Git Tree commit diff file list
-- `file-grid/` — `DataGrid`/av-grid-based flat file list (icon / path / status columns, header-as-label, sorting, range selection + range-copy, single/double click, context-menu passthrough); built on `DataGrid` + `FileIcon`. Used by the Git Tree "Changes" panel. Kept beside `file-list/` on purpose (EPIC-173): a header, cell focus and sorting suit the multi-select Changes panel, not a click-to-open list. Both build row icons with `createFileRowIconElement`
-- `git-tree/` — Git Tree component (`DataGrid`/av-grid + SVG branch graph) and the git data submodels (`GitTreeModel`, `GitChangesModel`)
-
-See [`/doc/standards/uikit-vs-components-split.md`](../../../doc/standards/uikit-vs-components-split.md) for the permanent contract.
+`file-list/` and `file-grid/` are two on purpose: a header, sorting and ranges help where the user works with many files, and are in the way where a click opens one.
+Both take their icons from `createFileRowIconElement`.
