@@ -125,7 +125,7 @@ the bounded exact-content echo guard.
 
 The glyph that represents an editor — on its page tab, in the Tools & Editors list, and at the start of its sidebar panel headers — comes from one of two sources, decided per editor:
 
-- **`noLanguage` editors** (`noLanguage = true`) supply their own icon through `getIconElement` — e.g. `this.getIconElement = () => createIconComponentElement(GitIcon)`. These are editors with no Monaco language (Git Tree, Archive, Explorer, Storybook, …). An editor that sets `noLanguage` but no `getIconElement` shows no icon.
+- **`noLanguage` editors** (`noLanguage = true`) supply their own icon through `getIconElement` — e.g. `this.getIconElement = () => createIconComponentElement(GitIcon)`. These are editors with no Monaco language (Git Tree, Archive, Explorer, …). An editor that sets `noLanguage` but no `getIconElement` shows no icon.
 - **Language editors** (`noLanguage = false`, the default) derive a file-type icon from their
   `language` + `title` via the native resolver in
   `components/icons/language-icon-resolver.ts`, which resolves the language map, compound-extension

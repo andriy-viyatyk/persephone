@@ -6,7 +6,7 @@ How `SecondaryViewsView` renders panels, the `PageModel` methods and the `page.p
 
 **Source:** [`SecondaryViewsView.ts`](../../../src/renderer/editors/base/secondary-views/SecondaryViewsView.ts) and the native secondary-view registry.
 
-The native rendering loop nests: outer loop over models (`flatMap`), inner loop over each model's `secondaryView[]` panel IDs. Every `(model, panelId)` pair is rendered — there is **no** panel-id-uniqueness restriction (the page may render multiple panels of the same type — one per repo). The panel descriptor `id` is the **composite** key ([composite panel keys](mechanism.md#composite-panel-keys)); the registry lookup and the `LazySecondaryViewView panelId` prop stay **bare**:
+The native rendering loop nests: outer loop over models (`flatMap`), inner loop over each model's `secondaryView[]` panel IDs. Every `(model, panelId)` pair is rendered — there is **no** panel-id-uniqueness restriction (the page may render multiple panels of the same type — one per repo). A panel is known to the stack by its **composite** key ([composite panel keys](mechanism.md#composite-panel-keys)); the registry lookup and the `LazySecondaryViewView panelId` prop stay **bare**:
 
 ```typescript
 this.props.views.flatMap((model) => {
@@ -17,46 +17,54 @@ this.props.views.flatMap((model) => {
 });
 ```
 
-Each descriptor is backed by a native `LazySecondaryViewView` and a native
-`CollapsiblePanelStackView`. The stack's `childrenFactory(header, isOpen)` receives the
-stack-created header before the content is built, so a secondary provider can create/update its
-lazy child exactly once with the real header element. The secondary view's `headerHost` prop is that
-stack-owned element, and `childrenFactory` is authoritative for constructing the panel content (also
-when `children` is present).
+The panels stand in the kit's `PanelStack` (`ui-kit/packages/core/docs/components/panel-stack.md`), where one panel is
+open and the others are only their headers. Every `(model, panelId)` pair has a record with its `LazySecondaryViewView`, and
+`SecondaryViewsView` turns the records into the `items` of the stack:
 
-The view record key and the accordion `id` are both `panelKey(model.id, panelId)` (`::`). `activePanel` (composite) is passed to `CollapsiblePanelStack` after the bare-seed resolution described in [composite panel keys](mechanism.md#composite-panel-keys).
+| Item of the stack | From |
+|---|---|
+| `value` | The composite key `panelKey(model.id, panelId)` (`::`) |
+| `name` (`data-name` of the panel) | The bare `panelId` |
+| `label`, `tooltip`, `icon`, `actions` | What the panel's view has shown in its header (below) |
+| `content` | The root of its `LazySecondaryViewView` |
 
-**Panel header icon:** each panel header leads with an icon so panels from different editors are distinguishable at a glance. The icon is resolved here — **per-panel registry override first, owning-editor DOM icon otherwise** — by `createIconElement()` or `createEditorIconElement()`. Editor models that own a no-language glyph may expose `getIconElement()`; language editors use the shared file-icon resolver. The resulting `Node` is passed as `SecondaryViewProps.iconElement` to the native panel and then to `SideBarPanelHeaderView`.
+`activePanel` (composite) is the stack's `value`, after the bare-seed resolution described in
+[composite panel keys](mechanism.md#composite-panel-keys). A click on a header calls `onActivatePanel`.
 
-**Native headers — `SideBarPanelHeaderView`:** `CollapsiblePanelStackView` owns the header `<div>` and passes it to each secondary view as `headerHost`. Each secondary view creates a [`SideBarPanelHeaderView`](../../../src/renderer/editors/base/secondary-views/SideBarPanelHeaderView.ts), which adopts its caller-owned `Node` values into that host and lays them out as `[icon] [title group] [actions] [show-main zone]`. It accepts `title: string | Node`, a generic `badge?: Node`, and `actions?: Node`; callers own the lifetime of supplied nodes and must provide fresh nodes for each host/use. Appending a node to another host moves it, so do not cache, memoise, hoist, or share one between panels or other consumers:
+**Headers.** The stack owns the header. A panel's view says what stands in it through its prop `headerHost`
+(`SidePanelHeaderHost`), and uses [`createSideBarPanelHeader`](../../../src/renderer/editors/base/secondary-views/SideBarPanelHeaderView.ts)
+for it:
 
-- the **icon** is rendered first and unwrapped so it stays a direct child of the header `<div>` — the stack's `[data-part="header"] > svg { width: 14; height: 14 }` rule sizes only direct-child SVGs;
-- the **title group** (`badge` + `title`) is a flex-grow `Panel` with `width={0}` + `overflow: hidden`, so the title (`<Text truncate size="md">`) and a `truncate` `Tag` badge ellipsize as the sidebar narrows;
-- the **actions** region is a `Panel` with `shrink={false}`, so the buttons stay pinned and fully visible — the label group is what gives way, never the buttons;
-- the actions region is marked `data-part="header-buttons"`; `CollapsiblePanelStack` excludes that region from its header-toggle handler, so pressing a panel action does not collapse the panel;
-- the **show-main zone** is a standardized right-edge button (chevron-right icon, separated by a vertical divider) that appears when the `onShowMain` prop is provided. Clicking it promotes the editor to the page's main view (`stopPropagation` prevents panel toggle). Pass `showMainTitle` to override the tooltip (default: `"Show in main view"`) and `showMainActive={true}` to tint the chevron blue when this editor is already the main view. The zone is always visible — it does not hide when already main; the active tint is the indicator instead.
+- **`icon`**: `SecondaryViewProps.iconElement`, which `SecondaryViewsView` has resolved: the icon of the panel's registration if it
+  has one, else that of the owning editor (`createEditorIconElement()`; editors without a language have `getIconElement()`).
+  It is shown already while the view loads.
+- **`badge`**: an element between the icon and the title, such as the `TagView` with the name of a repository. When there is
+  little room, it gives way first.
+- **`title`**, `titleAttribute`: the text, and the tooltip on it.
+- **`actions`**: one element at the right end, for example a panel with icon buttons. A click there doesn't open the panel.
+- **`onShowMain`**: adds the button that shows the editor in the main view (`data-type="sidebar-show-main"`). `showMainTitle` is its
+  tooltip (default: `shell.secondaryViewHeaderTooltip`), and with `showMainActive` it has the accent color, as the editor is
+  the main one already. It is not hidden then.
 
-This replaces per-panel hand-rolled portal + layout. Native children are directly owned by the header host, so no portal or framework-specific header root is needed. The show-main zone (`data-type="sidebar-show-main"`) remains in the `pointer-events: auto` allowlist and guards the header's hover-lighten with `:not(:has([data-type="sidebar-show-main"]:hover))` so the header bar and the zone light up independently.
+An element can stand in one place only, so each panel makes its own. `update` takes all props every time; `dispose` empties the
+header.
 
-**`alwaysRenderContent`:** Keeps panel content mounted when collapsed (`display: none`). Required for native providers to keep their header handle and other owned resources synchronized while a panel is collapsed.
+**Closed panels stay:** the view of a panel lives as long as its record, also while the panel is closed, so it keeps its header up
+to date. `expanded` tells it whether it is the open one.
 
 **Owner/view contract:** `SecondaryViewsView` receives the owner-supplied `views` list and the
 `SecondaryViewsModel` as `nav`. It binds the model's `width` and `activePanel` fields directly, so
 layout notifications do not pump a snapshot through the panel tree. The owner supplies two stable
-commands and an optional completion callback: `onActivatePanel(panelId)` routes through `setSecondaryViewsState({ activePanel: panelId })`
-and preserves panel-expansion side effects; `onResizeWidth(width)` routes through
-`setSecondaryViewsState({ width })` and preserves clamping and persistence mirrors; `onResizeEnd(width)`
-runs after a moved gesture so the owner can persist the settled value. Owners update
-the child only when the ordered `views` model list changes; a fresh array with the same model
-identities is not itself a change.
+commands: `onActivatePanel(panelId)` routes through `setSecondaryViewsState({ activePanel: panelId })`
+and preserves panel-expansion side effects; `onResizeWidth(width)` comes once, when the user lets the splitter go, and the owner
+saves the width with the page and as the preferred one for new pages (`rememberSecondaryViewsWidth`). The owner hands its
+props down at every change; the view compares the panels by their composite keys, because a model can change its own
+`secondaryView` list while the list of models stays the same.
 
-The sidebar container is capped at 90% of its page area, including the half-pane area of a grouped
-page. The splitter continues to report live width changes to the page model, while an optional
-drag-end signal records the final moved width in the global UI-preference cache; a click without
-movement does not record a value. The same splitter completion callback is used by other layout
-surfaces that need to persist a settled dimension without handling every pointer move.
+The width is that of the kit's `Splitter` beside the sidebar. It
+leaves the sidebar and the page 120 pixels each, and makes the sidebar smaller for as long as there is too little room.
 
-**Reactivity:** attached editors are held outside reactive state; `panelEditors` derives the contributing editors. PageModel's page-state notifications cause the owner to re-read `panelEditors`; it uses element-wise model identity to update the child only when the ordered list changes. Once mounted, `SecondaryViewsView` binds `width` and `activePanel` directly from `SecondaryViewsModel.state`.
+**Reactivity:** attached editors are held outside reactive state; `panelEditors` derives the contributing editors. PageModel's page-state notifications cause the owner to re-read `panelEditors`. Once mounted, `SecondaryViewsView` binds `width` and `activePanel` directly from `SecondaryViewsModel.state`.
 
 **Registry:** [`secondary-view-registry.ts`](../../../src/renderer/editors/base/secondary-views/secondary-view-registry.ts) maps panel IDs to dynamically-loaded `VanillaViewCtor<SecondaryViewProps>` classes. There is one native registration shape with no runtime renderer discriminator. [`LazySecondaryViewView`](../../../src/renderer/editors/base/secondary-views/LazySecondaryViewView.ts) owns a stable host, cancels stale dynamic imports, and explicitly disposes/removes a panel record when it retires. All built-in secondary providers use this native contract; a board secondary panel uses the native `BoardSecondaryView` and its native `BoardWebview` frame, so its panel host does not add a separate framework root.
 

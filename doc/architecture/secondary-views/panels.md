@@ -42,19 +42,17 @@ rather than a clipboard-specific editor. A file list is one absolute path per li
 payloads remain readable. The AiVision `clipboard.read(id)` contract returns file items as
 `string[]`.
 
-The selected row is persistent navigation state (`selectionStyle: "focus"`) identifying the item
-shown by the host page. Rows use the shared file-icon resolver with synthetic `.txt`, `.png`, and
+The selected row is persistent navigation state: the `value` of the kit's `List` is the item that the
+host page shows. Rows use the shared file-icon resolver with synthetic `.txt`, `.png`, and
 `.html` inputs for text, image, and HTML items; heterogeneous file lists use the resolver's generic
-extensionless file icon. The preview is the row label, followed by an outlined local-calendar time
+extensionless file icon. The preview is the row label, followed by a local-calendar time
 badge (`HH:mm` for today and `-Nd HH:mm` for older dates, with a matching tooltip). The badge and
 per-row Copy action share one trailing slot and swap on hover or focus, so the row does not shift.
 
-Arrow Up/Down are handled by a capture-phase listener on the panel: each changed press steps from
-the selected row, selects it, and opens it through the same host route as a click. The ListBox active
-index follows selection only, so hover does not open a row or leave a stale active highlight. Opens
+The arrow keys open an item too, as one reviews the captured ones one by one: `ClipboardList` extends the
+kit's `List`, and every key that goes to another row opens it through the same host route as a click. Opens
 are serialized in strict FIFO order and ignore queued work after disposal; selection claims list
-focus and completed opens restore it. Home/End/Page keys and Enter remain on the ListBox's normal
-keyboard path. Copy-back triggers a fresh capture, so the panel follows the copied content to the
+focus and completed opens restore it. Copy-back triggers a fresh capture, so the panel follows the copied content to the
 new top row. Removal, clearing, and listener-health/restart actions remain owned by the panel view
 and the main clipboard service.
 When history is disabled, the panel shows the Settings affordance and suppresses Restart while
@@ -64,10 +62,10 @@ PageModel closes that sidebar-only page after the dispatch completes.
 
 ### Git Tree panel
 
-`GitTreeEditorModel` hosts **one** panel next to the commit graph — `"git-changes"` (label "Git") — composed over focused submodels (`changes`, `branches`, plus `gitTree` for the graph), mirroring how `BrowserEditor` composes submodels. All share the editor's repo root and refresh path. The panel body is split into three segments by an in-body `SegmentedControl` (`Changes` / `Branches` / `Tags`, default `Changes`); the active segment is persisted as `gitPanelTab` in the editor descriptor so it survives navigation + restart.
+`GitTreeEditorModel` hosts **one** panel next to the commit graph — `"git-changes"` (label "Git") — composed over focused submodels (`changes`, `branches`, plus `gitTree` for the graph), mirroring how `BrowserEditor` composes submodels. All share the editor's repo root and refresh path. The panel body is split into three segments by the kit's `SegmentedControl` (`Changes` / `Branches` / `Tags`, default `Changes`); the active segment is persisted as `gitPanelTab` in the editor descriptor so it survives navigation + restart.
 
 The panel is assembled from a container plus three header-less segment bodies:
-- `GitPanelSecondaryView` — the registered panel: owns the shared `SideBarPanelHeaderView`, the segment `SegmentedControl`, and the segment-switch wiring.
+- `GitPanelSecondaryView` — the registered panel: owns the panel's header, the segment `SegmentedControl`, and the segment-switch wiring.
 - `GitChangesView` — the `Changes` segment (working-tree status).
 - `GitRefsView` — the `Branches` (`show="branches"`) and `Tags` (`show="tags"`) segments.
 
@@ -75,7 +73,7 @@ The panel is assembled from a container plus three header-less segment bodies:
 
 **Working-copy Git (main).** Every command goes through `runWorkingCopy` (`main/git/git-runner.ts`): only exit code 0 is success, and a caller accepts a normal "no" by its code (`acceptExit`), never by a blanket `catch`. Path lists are built only by `withPaths` (literal pathspecs after `--`). Reads parse NUL-separated output; status, refs, log and commit-file results carry `error` when Git could not be read. Every command gets fixed `-c` settings for the display options that would change what the parsers read, and Git keeps the user's SSH and password programs from the environment (`connection-environment.ts`), redacted in `GitFailure`. Catalog Git keeps none of those.
 
-**Multiple repos coexist.** Opening a second repo's `.git` creates a second `GitTreeEditorModel`, so the page shows one panel per repo (distinct composite keys — see [composite panel keys](mechanism.md#composite-panel-keys)). Each header leads with the repository name (`model.repoName`) rendered as an outlined `Tag` badge — mirroring the Git Tree editor toolbar — to disambiguate.
+**Multiple repos coexist.** Opening a second repo's `.git` creates a second `GitTreeEditorModel`, so the page shows one panel per repo (distinct composite keys — see [composite panel keys](mechanism.md#composite-panel-keys)). Each header leads with the repository name (`model.repoName`) shown as a `TagView` badge — mirroring the Git Tree editor toolbar — to disambiguate.
 
 **Header.** Title is a static `Git (<n>)` where `<n>` is the unique changed-file count — the union of the unstaged + staged repo-relative paths, so a partially-staged file (present in both lists) is counted once; it reads plain `Git` when there are no changes. The count lives in the header (not a segment) so it stays visible while the panel is collapsed, letting the user spot which repos have changes without expanding each one. The header carries **Refresh**, the editor's sole manual **"x"** close (`requestClose()` — tears down the whole editor), and the **"Show Git Tree"** promote-to-main zone (`model.showGitTree()`). The **"AZ"** sort toggle lives in the body toolbar next to the SegmentedControl and shows only for the `Branches` / `Tags` segments.
 
@@ -96,17 +94,16 @@ renamed file carries the file's name at that revision in `RevSel.path`.
 
 A refs tree built by `git-refs-tree.ts` (`buildRefsTree`) from the `GitRefs` DTO, with three fixed roots: **Branches** (local, with `/`-folder nesting), **Remotes** (one node per remote, branches nested), and **Tags** (flat). `GitRefsView` renders a subset by segment: `show="branches"` shows the Branches + Remotes roots; `show="tags"` shows the tag leaves flat.
 
-- **Active branch** reads head-green (`REF_COLOR.head`) — icon + label — matching the graph's current-branch decoration; no selection background.
+- **Active branch** reads head-green (`REF_COLOR.head`) — icon + label — matching the graph's current-branch decoration; the tree has no selected row.
 - **Ordering** is historical (most-recent-first) by default; the body-toolbar **"AZ" toggle** switches to alphabetical (persisted as `branchesAlphabetical` in the editor descriptor, shared by both ref segments). The refs read (`main/git/working-copy-status.ts`) sorts refs by committer/creator date; `buildRefsTree(refs, alphabetical)` either preserves that order (folders interleave by most-recent member) or sorts by name.
-- **Hover** highlight uses the `Tree`'s controlled `activeIndex` / `onActiveChange`.
-- **Click-to-reveal:** clicking a ref focuses its commit's "Comment" cell in the graph (`GitTreeModel.revealRef` via the registered `DataGridInstance` handle from `setGrid`); if the ref's tip isn't among the loaded commits, the last row is focused so "Load more / Load all" is in view. Guarded by `isTreeVisible()` (the grid is mounted only when the Git Tree is the page's main editor).
+- **Click-to-reveal:** clicking a ref focuses its commit's "Comment" cell in the graph (`GitTreeModel.revealRef` through the `AVGrid` that `GitTreeView` gives the model with `setGrid`); if the ref's tip isn't among the loaded commits, the last row is focused so "Load more / Load all" is in view. Guarded by `isTreeVisible()` (the grid is mounted only when the Git Tree is the page's main editor).
 - **Switch context menu** (right-click a leaf): "Switch to Branch" (local; current branch disabled), "Switch to Remote Branch" (creates/reuses a local tracking branch), or "Switch to Tag '<name>' Commit" (detached HEAD at the tagged commit). All call `model.switchTo()`.
 
 #### `Changes` segment (`GitChangesView`)
 
 The working-tree view: unstaged (top) + staged (bottom) `FileGrid`s split by a `Splitter`.
 
-- **Stage / unstage / commit.** A bar above the Staged grid carries a "Commit" button (left) + the stage/unstage arrows (right). Commit opens the modal `showCommitDialog` (`api/dialogs/CommitDialog.ts`, view `ui/dialogs/CommitDialogView.ts`) — an editable branch field, required unless HEAD is detached (red border when a required one is empty, via the UIKit `Input` `invalid` prop) + editable author Name/Email (prepopulated from git config) + message. The author identity is applied as a per-commit `-c` override (no config file is written); a second action button, **Commit & Push**, commits and then pushes.
+- **Stage / unstage / commit.** A bar above the Staged grid carries a "Commit" button (left) + the stage/unstage arrows (right). Commit opens the modal `showCommitDialog` (`api/dialogs/CommitDialog.ts`, view `ui/dialogs/CommitDialogView.ts`) — an editable branch field, required unless HEAD is detached (marked when a required one is empty, with `invalid` of `InputView`) + editable author Name/Email (prepopulated from git config) + message. The author identity is applied as a per-commit `-c` override (no config file is written); a second action button, **Commit & Push**, commits and then pushes.
 
   The dialog **drives the commit itself** and is git-agnostic: the caller injects an `onAction` callback (which calls `model.changes.commit(message, identity, branch, openedBranch)`), and the dialog gates closing on it via `TDialogModel.canClose` — staying open on failure (e.g. an invalid or duplicate branch name) for a fix-and-retry, closing only on success, with its action buttons disabled while in flight (`committing`). The model compares the field with the branch checked out at that moment: the same name commits to it (an empty one keeps a detached HEAD detached); another name creates **and checks out** that branch first (`git switch -c`, which carries the staged index). If the field was not touched and HEAD moved while the dialog was open, nothing is committed and the user is told. The dialog compares the edited value against the open-time branch (`originalBranch`) and relabels the action button **"Create Branch & Commit"** in that case (the button's action identity stays `"Commit"`).
 - **Stage/unstage/reset** are also available via double-click and a right-click context menu on the file grid (`FileGrid`). `git-change-paths.ts` says which paths a change touches (only the unstage of a rename also names the old path) and which resets delete the file (`?`, unstaged `A`). `working-copy-discard-guard.ts` refuses the whole reset before anything changes when it would destroy a file the user did not select.

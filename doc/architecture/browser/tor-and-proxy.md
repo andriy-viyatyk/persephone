@@ -114,7 +114,7 @@ The consequences handled explicitly:
   `BrowserProfileNetworkModel.routeSrc`/`routedFetchUrl` drop everything else (the last also covers a
   favicon restored from older state). `resolveRoutedSrc`'s local-scheme pass-through stays for
   user-owned Link-editor images. Markdown fetched from the web follows the same rule
-  (`rehypeMarkdownOverrides`: a web document's `img` src is resolved against its URL and dropped
+  (`createUrlResolver` in `editors/markdown/markdown-links.ts`: a web document's `img` src is resolved against its URL and dropped
   unless it is a web image); local documents keep local and UNC images.
 - **Tab-strip favicons.** `BrowserTabsPanel` draws each tab's favicon with an `<img>` in the app
   renderer, so it resolves the URL through the same route (`routeSrc`).

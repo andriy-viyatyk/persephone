@@ -26,7 +26,7 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | Dialog/popper view registry | `/src/renderer/api/dialogs/dialog-view-registry.ts` |
 | Dialog/popper state and the one end of a dialog or popper (first close wins, `model.dispose()`, then the promise settles); `isModalOpen` / `isPageAutoFocusBlocked` | `/src/renderer/api/dialogs/dialogs-state.ts` |
 | Which dialogs, popup menus and toasts an agent may not read (those of a user's private page) | `/src/renderer/api/dialogs/agent-visibility.ts` |
-| av-grid context menu shown through the app popup menu | `/src/renderer/api/dialogs/grid-context-menu.ts` |
+| The context menu of a grid, shown as the app popup menu (`showGridContextMenu`) | `/src/renderer/api/dialogs/grid-context-menu.ts` |
 | Namespace collision dialog model (non-blocking advisory at board registration; Register-anyway / Cancel) | `/src/renderer/api/dialogs/NamespaceCollisionDialog.ts` |
 | Open URL dialog model | `/src/renderer/api/dialogs/OpenUrlDialog.ts` |
 | Toolset registration dialog model (`showRegisterToolsetDialog`; RCE gate, MCP-initiated only) | `/src/renderer/api/dialogs/RegisterToolsetDialog.ts` |
@@ -71,7 +71,7 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | Hidden audio renderer host and capture-source pool, playback, source subscriptions, track-end watch and open-failure codes, speech gate, and capture worklet loading | `/src/renderer/audio/audio-window.ts`, `/src/renderer/audio/CaptureSourcePool.ts`, `/src/renderer/audio/PlaybackChannel.ts`, `/src/renderer/audio/dsp/ComputerAudioGate.ts`, `/src/renderer/audio/dsp/PcmAudioCapture.ts`, `/src/renderer/audio/dsp/StereoPcmCapture.ts`, `/src/renderer/audio/dsp/audio-worklet-loader.ts` |
 | DTLN microphone cleaning pipeline, timestamped loopback alignment, and worker | `/src/renderer/audio/dsp/DtlnAudioPipeline.ts`, `/src/renderer/audio/dsp/DtlnEngine.ts`, `/src/renderer/audio/dsp/LoopbackReference.ts`, `/src/renderer/audio/dsp/dtln-cleaning-worker.ts`, `/src/renderer/audio/dsp/echo-tuning.ts` |
 | Base event, context menu event and the application event types | `/src/renderer/core/events/BaseEvent.ts`, `/src/renderer/core/events/context-menu.ts`, `/src/renderer/api/events/events.ts`, `/src/renderer/api/events/index.ts` |
-| Native CSS property type contract shared by core and UIKit | `/src/renderer/core/native-css-properties.ts` |
+| Types of native CSS properties, for core and controls/ | `/src/renderer/core/native-css-properties.ts` |
 | Synchronous startup environment (profile data folder and parsed `appSettings.json`) | `/src/renderer/core/startup-environment.ts` |
 | State primitives | `/src/renderer/core/state/` |
 | Component command mailbox | `/src/renderer/core/state/ComponentQueue.ts` |
@@ -84,7 +84,7 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | ILink trait definition | `/src/renderer/core/traits/linkTraits.ts` |
 | `underWindowLock`: one task at a time across windows (Web Lock) | `/src/renderer/core/utils/window-lock.ts` |
 | Trait registry + TraitTypeId | `/src/renderer/core/traits/TraitRegistry.ts` |
-| Trait system core (`resolveTraited`, `resolveTraitedOne`, and `resolveTraitAccessor`) | `/src/renderer/core/traits/traits.ts` |
+| Trait system core (`TraitKey`, `TraitSet`) | `/src/renderer/core/traits/traits.ts` |
 | cURL and fetch text, one reader and writer (also bundled into REST Client): `looksLikeHttpCommand`, `writeHttpCommand`, `headerRecord`; app adapter `http-request.ts` | `/src/shared/http-command/`, `/src/renderer/core/utils/http-request.ts` |
 | Exact self-write echo guard (`createEchoGuard`, bounded token matching with clear-on-nonmatch) | `/src/renderer/core/utils/echo-guard.ts` |
 | Platform-native path utilities (archive-aware; POSIX backslashes remain filename characters) | `/src/renderer/core/utils/file-path.ts` |

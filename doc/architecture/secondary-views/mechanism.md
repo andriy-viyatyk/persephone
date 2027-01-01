@@ -184,14 +184,14 @@ Editor ids are UUIDs and panel-type ids are kebab-case, so `"::"` is an unambigu
 |---------|------|-----|
 | `model.secondaryView = [...]` (declaration) | **bare** (`"git-changes"`) | Models declare the panel *type*. They never mint instance ids — uniqueness is the sidebar's job. |
 | Registry lookup (`secondaryViewRegistry.get`) | **bare** | One registered component serves every instance of a type. |
-| `activePanel` storage + panel descriptor `id` (`CollapsiblePanelStackView`) | **composite** | The accordion needs a unique identity per *rendered* panel to track which one is expanded. |
+| `activePanel` storage + the `value` of a panel in the kit's `PanelStack` | **composite** | The stack needs a unique identity per *rendered* panel to track which one is open. |
 | `expandPanel(id)` | **either** | A bare id resolves to the owning editor's composite; a composite is passed through. |
 | `onPanelExpanded(panelId)` + the `panelExpanded` event | **bare** | Editors/subscribers reason about panel *type*, not instances. `setSecondaryViewsState` extracts the bare id from the composite before notifying. |
 | `activePanelId` getter | **bare** | Convenience for "is panel X expanded" checks (Explorer/Archive use `this.page?.activePanelId === "explorer"`). |
 
-**Seed/legacy resolution:** the default `activePanel` seed (`"explorer"`) and any legacy persisted bare value are resolved to their composite by `resolveActivePanel` (`SecondaryViewsModel.ts`, used by `PageModel`) and at render time by `SecondaryViewsView.resolveActiveKey`. When a detached owner or a restore descriptor names a panel that is no longer composed, PageModel (`_enforceActivePanelExpanded`) selects the first currently composed panel's composite key; if none exists it leaves the active key empty. After any accordion click, `activePanel` is already composite.
+**Seed/legacy resolution:** the default `activePanel` seed (`"explorer"`) and any legacy persisted bare value are resolved to their composite by `resolveActivePanel` (`SecondaryViewsModel.ts`, used by `PageModel`) and at render time by `SecondaryViewsView.resolveActiveKey`. When a detached owner or a restore descriptor names a panel that is no longer composed, PageModel (`_enforceActivePanelExpanded`) selects the first currently composed panel's composite key; if none exists it leaves the active key empty. After any click on a header, `activePanel` is already composite.
 
-**Same-type dedup is a model-level concern, not a render-level one.** Re-clicking the *same* repo's `.git` reuses the existing `GitTreeEditorModel` via `matchesNavigationTarget` (see [page navigation](../pages/navigation.md)), so no duplicate model is created. Different repos correctly produce distinct models, and the sidebar renders a `"git-changes"` panel for each. `CollapsiblePanelStackView` (UIKit) is untouched — it operates on whatever id string it is given, so feeding it composite keys needs no change.
+**Same-type dedup is a model-level concern, not a render-level one.** Re-clicking the *same* repo's `.git` reuses the existing `GitTreeEditorModel` via `matchesNavigationTarget` (see [page navigation](../pages/navigation.md)), so no duplicate model is created. Different repos correctly produce distinct models, and the sidebar renders a `"git-changes"` panel for each. The stack takes any string as the `value` of a panel, so it knows nothing of composite keys.
 
 ## Persistence
 

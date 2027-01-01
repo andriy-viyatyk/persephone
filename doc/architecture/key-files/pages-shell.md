@@ -34,7 +34,7 @@ Pages, tabs, the window shell, sidebar, dialogs views and icons. Design: [pages]
 | Editor icon resolver for tabs and panel headers (`getIconElement`) and the builder-backed SVG and IMG icon bridge | `/src/renderer/components/icons/icon-elements.ts` |
 | File/language icon resolver (language, compound-extension, system, board, and default precedence) | `/src/renderer/components/icons/language-icon-resolver.ts` |
 | Application page host and popover: lazy activation, grouping, compare mode, right-pinned popover geometry, focus and Escape | `/src/renderer/components/page-manager/AppPageManagerView.ts`, `/src/renderer/components/page-manager/AppPageManagerView.css` |
-| Application page-group splitter and absolute pane layout | `/src/renderer/components/page-manager/GroupContainer.ts`, `/src/renderer/components/page-manager/SplitLayout.ts`, `/src/renderer/uikit/Splitter/SplitterView.ts` |
+| Page groups: pane layout by coordinates, and the handle between two grouped pages | `/src/renderer/components/page-manager/GroupContainer.ts`, `/src/renderer/components/page-manager/SplitLayout.ts`, `/src/renderer/components/page-manager/GroupSplitter.ts` |
 | Hidden page and inner-tab slots that are drawn behind the visible one (counted leases, the placement of such a slot) | `/src/renderer/components/page-manager/offstage-leases.ts` |
 | Whether an element is in a slot that is drawn behind, and the mark of such a slot | `/src/renderer/core/utils/offstage.ts`, `/src/shared/offstage-slot.ts` |
 | Browser internal-tab native host (append-only placeholders and retained per-tab native views) | `/src/renderer/components/page-manager/PageManagerView.ts` |
@@ -52,7 +52,7 @@ Pages, tabs, the window shell, sidebar, dialogs views and icons. Design: [pages]
 | Native dialog/popper hosts and shell-time registration | `/src/renderer/ui/dialogs/DialogsView.ts`, `/src/renderer/ui/dialogs/poppers/PoppersView.ts`, `/src/renderer/ui/dialogs/register-dialog-views.ts` |
 | Shared keyed dialog/popper slot lifecycle; a view that throws is removed, reported and its model closed | `/src/renderer/ui/dialogs/ModelViewSlotHost.ts` |
 | Native application popup-menu view | `/src/renderer/ui/dialogs/poppers/AppPopupMenuView.ts` |
-| Native sidebar/menu views (Menu Bar, panels, lists, pinned rail); folder rows with their drag and drop | `/src/renderer/ui/sidebar/*View.ts`, `/src/renderer/ui/sidebar/folder-item-record.ts` |
+| Native sidebar/menu views (Menu Bar with its folder list, panels, lists) | `/src/renderer/ui/sidebar/*View.ts` |
 | Menu Bar folder presentation table and right-view adapters | `/src/renderer/ui/sidebar/menu-bar-folder-ui.ts`, `/src/renderer/ui/sidebar/MenuBarView.ts` |
 | Tools & Editors sidebar panel: Editors tree and Tools tabs, open-in-tab button | `/src/renderer/ui/sidebar/ToolsEditorsPanelView.ts` |
 | New-tab categorized editor popover | `/src/renderer/ui/tabs/EditorCategoriesPopoverView.ts` |

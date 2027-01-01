@@ -163,7 +163,6 @@ The registry key is shown below; for singleton entries it is also the persisted 
 | `about-page` | `about-view` | About and guides; `atContents` resets the guide browser when requested |
 | `settings-page` | `settings-view` | Settings |
 | `mneme-config-page` | `mneme-config` | Mneme configuration |
-| `storybook-page` | `storybook-view` | Storybook |
 | `tools-hub-page` | `tools-hub-view` | Tools & Editors; can select a tab after showing |
 | `clipboard-page` | custom Explorer page | Clipboard panel in an editorless page |
 | `mcp-ui-log` | `log-view` | MCP Log page — shared by `pages.logView` and script `ui` |

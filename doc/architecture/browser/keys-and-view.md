@@ -131,7 +131,7 @@ runtime.
 ## Page zoom
 
 Each internal tab persists its own `zoomPercent` (50–200, default 100). `BrowserEditorView` exposes
-the active tab's value through a toolbar button and a popover with a vertical Slider and presets.
+the active tab's value through a toolbar button and a popover with a vertical slider and presets.
 The popover wheel and guest keyboard or Ctrl+wheel zoom intents change the value in 5% steps.
 `BrowserWebviewModel` updates tab state and sends `BrowserChannel.setZoom`; the main process
 validates the value and verifies that the requesting renderer owns the registered guest.

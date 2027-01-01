@@ -84,7 +84,7 @@ The active page, what it shows and the user's focus stay as they are, and an ope
 | A wheel, screenshot or `role=` query that gets no answer (a minimized or covered window, or a busy page) fails with `page-not-rendered` at the operation timeout, but not before 2 s | `answerFromDrawnPage` in `automation/render-lease.ts` |
 | A guest of a minimized window is not throttled while an operation runs, and then the page sees itself visible. `evaluate` and `waitForFunction` (`asItIs`), a timed wait and a response wait wake nothing | `main/cdp/cdp-guest-rendering.ts` |
 
-Code that reacts to a frame, such as `dismissOverlays`, the popover's close, the URL bar's first focus and a board
+Code that reacts to a frame, such as `reportFramePress` (`view/frame-press.ts`), the page popover's close, the URL bar's first focus and a board
 frame's focus on load, ignores an element that is drawn behind (`isDrawnBehind`, `core/utils/offstage.ts`; the mark
 itself is in `shared/offstage-slot.ts`): automation's input is not the user's. A board screenshot is cut out of the window, so
 a board that is not visible is refused with `page-not-visible`, also while another operation draws it behind; main

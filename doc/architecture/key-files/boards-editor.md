@@ -36,7 +36,7 @@ The board editor and its frames, the tool editors and the bundled boards. Design
 | Boards panel editor, Explorer-root binding, and board/toolset operations | `/src/renderer/editors/board/BoardsPanelEditorModel.ts`, `/src/renderer/editors/board/BoardsSecondaryView.ts` |
 | Board-declared footer status-bar view (native rendering, action delivery, and live element declarations) | `/src/renderer/editors/board/BoardStatusBarItems.ts`, `/src/renderer/editors/board/BoardStatusBarItems.css` |
 | Board stream-host editor model (owns stream-pipe resolution and URL eligibility) | `/src/renderer/editors/board/BoardStreamEditorModel.ts` |
-| Reusable boards tree (folder-compacted; single-root + multi-root; board-click / trailing-action / context-menu slots) | `/src/renderer/editors/board/BoardsTreeView.ts` |
+| Boards tree: folders with a board in them, icons, names and an untrusted mark | `/src/renderer/editors/board/BoardsTree.ts` |
 | Board automation adapter: each board frame is a tab (`tabs`, `switchTab`) and CDP targets the frame | `/src/renderer/editors/board/BoardTargetModel.ts` |
 | In-board toolbar (File Explorer root fallback from declared working folder through claim, file folder, and board root; existing sidebar toggle; page history and board controls) | `/src/renderer/editors/board/BoardToolbar.ts` |
 | Board-declared toolbar control view: renders the model's items (the values), sends user changes, keeps focus, caret and scroll; element declarations | `/src/renderer/editors/board/BoardToolbarControls.ts` |
@@ -59,6 +59,6 @@ The board editor and its frames, the tool editors and the bundled boards. Design
 | Board page-state and content-resource owners | `/src/renderer/editors/board/model/BoardPageStateStore.ts` |
 | Board source grant inbox (queued source handoff, scoped grants and private-session rules) | `/src/renderer/editors/board/model/BoardSourceInbox.ts` |
 | Board working-folder declaration (absolute-directory validation, trusted main-frame generation lifetime, and transient per-editor state) | `/src/renderer/editors/board/model/BoardWorkingFolder.ts` |
-| Shared registered-toolsets tree (`ToolsTreeView`) | `/src/renderer/editors/tools/ToolsTreeView.ts` |
+| Tree of registered toolsets (`ToolsTree`) | `/src/renderer/editors/tools/ToolsTree.ts` |
 | Per-toolset editor model (`toolset-view`; manifest info + tool list + open-log) | `/src/renderer/editors/toolset/ToolsetEditorModel.ts` |
 | Converted Toolset editor view (native standalone editor view) | `/src/renderer/editors/toolset/ToolsetEditorView.ts` |

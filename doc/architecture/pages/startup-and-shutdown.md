@@ -27,7 +27,7 @@ pages host board content in an iframe.
 ### Startup details
 
 **Renderer entry.** `src/renderer.ts` imports `renderer/i18n/startup.ts` synchronously, so the locale, language-pack
-catalogs and UIKit text overrides are ready before views are created. It awaits `loadMonacoNls()`
+catalogs and the texts of the UI kit are ready before views are created. It awaits `loadMonacoNls()`
 (`renderer/i18n/monaco-nls.ts`) before any import that can load Monaco. The loader imports the languages Monaco
 ships explicitly; other locales leave Monaco's widgets in English. Tab titles of the app are formatted by functions in
 `editors/tab-title-registry.ts` and exposed as `EditorModel.displayTitle`; stored and API titles stay English.

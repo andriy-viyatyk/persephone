@@ -135,13 +135,13 @@ whose bridge never connects.
 ## Chrome layer for authors
 
 **Chrome parity:** `board-base.css` carries an opt-in class layer — `.p-toolbar`, `.p-btn` (+ variant modifiers),
-`.p-input` / `.p-select`, `.p-sep`, `.p-spacer`, `.p-toolbar-title` — whose metrics are ported from the app's own
-`uikit/Toolbar/`, `uikit/Button/`, `uikit/Input/` and `theme/tokens.ts` and expressed through the `--p-*` contract.
+`.p-input` / `.p-select`, `.p-sep`, `.p-spacer`, `.p-toolbar-title` — whose sizes are those of the app's own toolbars,
+buttons and inputs (`theme/tokens.ts`), expressed through the `--p-*` contract. It is not the UI kit, which boards don't get.
 It exists because boards are agent-authored: an agent left to invent its own chrome reliably produces a bar half
 again too tall (comfortable-looking vertical padding on a control) painted on `--p-panel`, a *content* surface,
 rather than the darker `--p-bg-dark` the app's chrome uses. The layer also encodes the app's control-size split,
 which is the failure that survives an author getting the bar height right: a toolbar control is the **small** tier
-(24px, 12px text — every editor toolbar in the app passes `size="sm"`), while the 26px medium size belongs on a page
+(24px, 12px text, as in every editor toolbar of the app), while the 26px medium size belongs on a page
 or in a dialog. `.p-btn` therefore defaults to 26px but takes the small metrics automatically inside a `.p-toolbar`,
 with `.md` as the escape hatch — a bar of medium buttons looks plausible in isolation and only reads as oversized
 next to the app's own chrome, so it is not a mistake an author catches by looking at the board alone. Opt-in by
@@ -196,9 +196,9 @@ Disable or Enable in place of Unregister.
 ## Discovery and switching
 
 **Discovery & switching:** Boards are listed wherever a boards tree is rendered — a shared, fully-expanded tree
-(folders compacted VS Code-style; `BoardsTreeView.ts` over `components/roots-tree-build.ts`) fed from the renderer
-`BoardRegistry`, with the Boards panel adding local `.boards` discovery. The same root-tree builder also supplies
-the registered-toolsets tree. The **Explorer-sibling "Boards" panel** (`BoardsSecondaryView`, backed by
+(folders compacted VS Code-style; `BoardsTree.ts`, which extends `components/RootsTree.ts`) fed from the renderer
+`BoardRegistry`, with the Boards panel adding local `.boards` discovery. The tree of registered toolsets
+(`editors/tools/ToolsTree.ts`) extends the same class. The **Explorer-sibling "Boards" panel** (`BoardsSecondaryView`, backed by
 `ExplorerEditor` exactly like Search) lists permitted board roots beneath the Explorer root plus manifest-bearing
 direct children of its `.boards` folder; untrusted discoveries open the existing trust view, and discovery does not
 grant permission. The global **"Tools & Editors → Editors" tree** (`EditorsTreeView.ts`) lists all trusted boards

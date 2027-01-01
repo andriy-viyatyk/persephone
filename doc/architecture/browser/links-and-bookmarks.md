@@ -55,7 +55,7 @@ The budget is per call site: a context-menu item that merely appears or disappea
 - **View Actual DOM / Show Resources:** Uses `ipcRenderer.invoke(BrowserChannel.collectDom, key)` to collect the full DOM from the main process. The main process iterates `webContents.mainFrame.framesInSubtree` to collect DOM from all frames (including cross-origin iframes), then uses cheerio to inject each iframe's DOM inside the corresponding `<iframe>` element in the parent HTML.
 - **Show Resources:** Combines links extracted from that DOM with the network log and loaded font URLs. `BrowserChannel.collectLoadedResources` reads each frame's Resource Timing entries in the main process, including cache hits and requests made before the network log started; destroyed or navigating frames are skipped. The browser's finite timing buffers can limit the results. DOM favicons use image thumbnails and the image viewer; media links target the video viewer, which also plays audio. Network entries become bash `curl` commands (`network-log-links.ts`, written by `shared/http-command/`): every value is one quoted word, and a value with a control character or `!` is written as `$'…'` with escapes. A request body that a command cannot carry (NUL, or a HEAD body) is left out of the command; an entry whose URL, method or a header contains a line break or NUL is left out of the list.
 - **Copy for selections:** Uses the renderer's helper, which writes through main-process IPC, instead of `webview.copy()` because the webview loses focus when the popup menu opens. Renderer-owned writes should use the native path for focus independence and compatibility with other history tools; see [Clipboard writes](../../standards/coding-style.md#clipboard-writes). Native webview editing commands, including a page's own Ctrl+C, are still captured by the clipboard watcher: Chromium owns those writes through Electron's main-process pid, which the watcher trusts only for its `CanIncludeInClipboardHistory` marker. Its explicit `ExcludeClipboardContentFromMonitorProcessing` marker remains authoritative.
-- **Popup dismissal:** Webview clicks don't bubble to the renderer DOM. A transparent overlay (`webview-click-overlay`) is rendered over the webview area while a popup menu is open, allowing clicks to reach the renderer's `document` and trigger the popup's dismiss handler.
+- **Popup dismissal:** Webview clicks don't bubble to the renderer DOM. A transparent overlay (`data-webview-click-overlay`) lies over the webview area while a popup menu is open, so that a click reaches the renderer's `document` and the kit closes the menu.
 - **skipInspect:** The browser context menu provides its own "Inspect Element" item, so `showAppPopupMenu` is called with `{ skipInspect: true }` to suppress the app's default "Inspect" item.
 
 ## Browser Panel Host
@@ -204,8 +204,8 @@ Only source 1 reads the live page, and it is the one that can be slow. The URL, 
 
 A right-anchored native overlay that renders the Link Editor with Categories/Tags panel on the left of the list. Key behaviors:
 
-- Initial width = 60% of browser page, max 90%, resizable via Splitter
-- Width persisted in component state
+- Initial width = 60% of the browser page, resizable with the kit's `Splitter`, which leaves 60 pixels beside it
+- The width is in the state of the browser page
 - The parent builds drawer props at use time. The drawer may recover a zero initial width during
   `mount()` by writing the measured width back to browser state, so a post-mount update must read
   the current state rather than reuse a pre-mount props snapshot.

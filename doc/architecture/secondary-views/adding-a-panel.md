@@ -88,7 +88,7 @@ secondaryViewRegistry.register({
 
 ## Step 3: Create the native panel provider
 
-Create a `VanillaView<SecondaryViewProps>` provider. Build a `SideBarPanelHeaderView` against `headerHost`; pass `iconElement`, a string or DOM `Node` title, an optional caller-owned `badge` node, and native action roots. Keep the panel body and all subscriptions under the view's lifecycle ownership:
+Create a `VanillaView<SecondaryViewProps>` provider. Make its header with `createSideBarPanelHeader` and the `headerHost` from the props: the `iconElement`, a title text, an optional `badge` element, and one element with the actions ([headers](rendering-and-api.md#rendering-in-secondaryviews)). Keep the panel body and all subscriptions under the view's lifecycle ownership:
 
 ```typescript
 export default class MySecondaryView extends VanillaView<SecondaryViewProps> {
@@ -122,9 +122,9 @@ export default class MySecondaryView extends VanillaView<SecondaryViewProps> {
 
 A title-only panel supplies only `headerHost`, `iconElement`, and `title`. Conditional actions are native roots: mount or update the action view only while `expanded !== false`, and pass `actions: undefined` when the panel is collapsed.
 
-`SecondaryViewProps` also carries `expanded` — `true` when this panel is the one currently expanded in the stack, `false` when it is collapsed to a header strip. Panels stay mounted while collapsed (`alwaysRenderContent`), and the native header remains synchronized, so actions that only make sense while the body is visible should be omitted when `expanded === false`. This does not gate the show-main zone: keep `onShowMain` supplied while collapsed so the chevron remains available.
+`SecondaryViewProps` also carries `expanded` — `true` when this panel is the one currently expanded in the stack, `false` when it is collapsed to its header. Panels stay mounted while collapsed, so actions that only make sense while the body is visible should be omitted when `expanded === false`. This does not gate the show-main zone: keep `onShowMain` supplied while collapsed so the chevron remains available.
 
-To add a standardized "show main view" button at the right edge, pass `onShowMain` (a callback that calls `page.promoteToMain(model)` or an editor-specific equivalent) and optionally `showMainActive` (blue-tints the chevron when the editor is already main) and `showMainTitle` (tooltip override). The zone is always rendered when `onShowMain` is provided — never hidden, even when already main:
+To add a standardized "show main view" button at the right edge, pass `onShowMain` (a callback that calls `page.promoteToMain(model)` or an editor-specific equivalent) and optionally `showMainActive` (gives it the accent color when the editor is already main) and `showMainTitle` (tooltip override). The zone is always rendered when `onShowMain` is provided — never hidden, even when already main:
 
 ```typescript
 this.header.update({

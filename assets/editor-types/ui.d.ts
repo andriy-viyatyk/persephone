@@ -312,8 +312,8 @@ export interface IUserInterface {
     createProgress(label?: string): Promise<IProgressHandle>;
 
     /**
-     * Show a brief centered notification that auto-dismisses.
-     * Does not block user interaction.
+     * Show a brief notification at the top right of the window, which goes by itself after
+     * `timeout` milliseconds (default: 2000). Does not block user interaction.
      *
      * @example
      * app.ui.notifyProgress("Copied to clipboard");

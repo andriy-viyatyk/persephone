@@ -53,8 +53,9 @@ Rules that every change must keep:
 ## Renderer Architecture
 
 The renderer has a framework-free application shell. `src/renderer.ts` performs the asynchronous bootstrap and calls
-the `mount(container)` export of `src/renderer/index.ts`. The shell, coupled components, editor bodies and Storybook
-are `VanillaView` classes. Global styles are installed by `theme/global-styles.ts`.
+the `mount(container)` export of `src/renderer/index.ts`. The shell, coupled components and editor bodies
+are `VanillaView` classes, drawn with the components of persephone-ui-kit ([UI kit](#ui-kit)). Global styles are installed
+by `theme/global-styles.ts`.
 
 ```
 /src/renderer/
@@ -64,7 +65,8 @@ are `VanillaView` classes. Global styles are installed by `theme/global-styles.t
 ├── content/          # Content delivery: providers, transformers, pipes
 ├── scripting/        # Script execution engine and API wrappers
 ├── automation/       # Browser-like automation, CDP, input, snapshots
-├── uikit/            # Standalone component library
+├── view/             # What every view is built on: VanillaView, keyed lists, slots, pooled rows
+├── controls/         # What Persephone adds to persephone-ui-kit, and the files that load it
 ├── components/       # Persephone-coupled views and models
 ├── core/             # State primitives and utilities
 ├── theme/            # Colors, icons, theme definitions
@@ -83,7 +85,8 @@ Folder detail: [folder-structure.md](folder-structure.md).
 | **content/** | Content I/O pipeline — providers, transformers, pipes | `ContentPipe.ts`, `parsers.ts`, `resolvers.ts`, `providers/`, `transformers/` |
 | **scripting/** | Script sandbox, API wrappers, facades | `ScriptRunner.ts`, `ScriptContext.ts`, `api-wrapper/` |
 | **automation/** | Target-neutral browser-like operations, one host selector-execution entry, page-side selector grammar (open shadow roots, `frame=` steps), locator reads, predicate waits, CDP sessions, input sessions, and host-scoped refs | `selector-execution.ts`, `page-scripts.ts`, `locator-reads.ts`, `wait-for-function.ts`, `json-value.ts`, `context-loss.ts`, operation modules, target models |
-| **uikit/** | Standalone reusable framework-free component library built from `VanillaView` classes and native DOM builders | `Button/`, `Menu/`, `Tree/`, `ListBox/`, `Select/`, `DataGrid/` (the av-grid boundary), … — import from defining files; see `controls/CLAUDE.md` |
+| **view/** | Base class of all views, and DOM helpers: lists with keys, slots, pooled rows, `data-name` | `vanilla-view.ts`, `keyed-list.ts`, `fill-slot.ts`, `name-element.ts` |
+| **controls/** | Small views for what is only a stylesheet in the kit, Persephone's dialog, menu and popover on those of the kit, and the files that load the kit; see `controls/CLAUDE.md` | `ButtonView.ts`, `InputView.ts`, `DialogFrameView.ts`, `MenuView.ts`, `kit.css`, `kit-grid.ts` |
 | **components/** | Persephone-coupled components and native views only (KEEP-only) | `icons/`, `page-manager/`, `file-search/`, `tree-provider/`, `file-list/`, `file-grid/`, `git-tree/` |
 | **core/** | State primitives, utilities | `state/` (TOneState, TModel), `utils/` |
 | **theme/** | Design tokens, themes, static global geometry | `color.ts`, `root.css`, `themes/` |
@@ -97,25 +100,27 @@ The following rules are enforced at error level by `import-x/no-restricted-paths
 2. **Core (`coreBoundary`):** `core/` imports only `core/` and `shared/`, except the documented `io.tree.d.ts` imports in the two link traits and `html-resources.ts`, and `ui.d.ts` in `guard.ts`.
 3. **Shared (`sharedBoundary`):** `shared/` imports no renderer or main code except the documented script declaration contracts in `link-data.ts` and `types.ts`; IPC contracts are permitted.
 4. **Content (`contentZones`):** `content/` does not import `components/` or `scripting/`; editor imports are limited to the catalog, registry and browser action files. These retain file-to-editor resolution and the browser `instanceof` check.
-5. **Components (`componentsZone`, `componentsScriptingZone`):** non-story `components/` does not import `scripting/`; its only permitted editor module is the generic `editors/base/editor-catalog.ts`.
-6. **UIKit (`uikitZone`, Rule 6):** non-story `uikit/` imports only `core/`, `theme/` and itself among renderer layers, plus the two dependency-free files `shared/disposable-store.ts` and `shared/shortcut-keys.ts` (exceptions stated in `uikitZone`); it does not import other `shared/` modules, IPC, main, renderer composition roots, host or preload modules. Stories retain the UI boundary.
-7. **Theme (`themeZones`):** `theme/` does not import UIKit or application layers. It may import only the pure `shared/platform.ts` helper for platform-owned theme values; that helper has no renderer dependency. Its only permitted IPC module is `ipc/renderer/api`, used for native theme synchronization.
+5. **Components (`componentsZone`, `componentsScriptingZone`):** `components/` does not import `scripting/`; its only permitted editor module is the generic `editors/base/editor-catalog.ts`.
+6. **View and controls (`viewZone`, `controlsZone`, Rule 6):** of `src/`, `view/` imports only `core/`, `theme/`, itself and the dependency-free `shared/disposable-store.ts`; `controls/` imports only `view/`, `core/`, `theme/` and itself.
+7. **Theme (`themeZones`):** `theme/` does not import `view/`, `controls/` or application layers. It may import only the pure `shared/platform.ts` helper for platform-owned theme values; that helper has no renderer dependency. Its only permitted IPC module is `ipc/renderer/api`, used for native theme synchronization.
 8. **API (`apiBoardZone`, `capabilitiesBoardZone`):** its board-editor imports are limited by the documented exceptions, and capabilities cannot import board-editor implementation.
 9. **Editor base (the `editors/base` zones):** editor base does not import board or catalog implementation or domain modules, except the pure `shared/board/board-editor-id.ts` helper.
 10. **Audio (`audioZone`):** `audio/` does not import other renderer layers; IPC and shared contracts remain available.
 11. **Automation (`automationZone`):** `automation/` imports only `api/`, `core/`, IPC and shared contracts among the listed layers.
-12. **Guides (`guidesZone`):** `guides/` does not import audio, automation, components, content, editors, i18n, scripting, theme, renderer types or UIKit.
-13. **Internationalization (`i18nZone`):** `i18n/` does not import API, audio, automation, components, content, editors, guides, scripting, theme or renderer types; UIKit remains allowed.
+12. **Guides (`guidesZone`):** `guides/` does not import audio, automation, components, content, editors, i18n, scripting, theme, renderer types, `view/` or `controls/`.
+13. **Internationalization (`i18nZone`):** `i18n/` does not import API, audio, automation, components, content, editors, guides, scripting, theme or renderer types; `controls/` remains allowed, which takes the translated texts.
 14. **Main Git plumbing (`mainGitZone`):** `src/main/git/` imports no board or catalog module (`main/board-catalog/`, `main/catalog/`, `shared/board/`, `shared/catalog/`); they depend on it, never the reverse.
 15. **Main catalogs (`mainCatalogZone`):** `src/main/catalog/` serves every catalog kind and imports neither `main/board-catalog/`, `main/board/` nor `shared/board/`; board catalog code builds on it.
+16. **UI kit (`no-restricted-imports`):** everything in `src/` imports the kit by the names of its packages, never by a path into `ui-kit/`. `core/` and `shared/` can't import it at all (rules 2 and 3).
 
 There is also no runtime import cycle in `src/`; `scripts/import-cycles-check.mjs` checks this in `npm run lint`
 (type-only and lazy `import()` imports do not count).
 
-Layer roles, for orientation (the zones above are the enforced part): `core/` is the foundation; `uikit/` is the
-standalone component library (the contract that lets it become a separate package); `components/` holds
+Layer roles, for orientation (the zones above are the enforced part): `core/` is the foundation; `view/` and
+`controls/` are the base of all views and know nothing of the application; `components/` holds
 Persephone-coupled views (`icons/`, `page-manager/`, `file-search/`, `tree-provider/`, `file-list/`, `file-grid/`,
-`git-tree/`, `pipe-status/`), and new pure primitives go in `uikit/` instead; `api/` is the Object Model and service
+`git-tree/`, `pipe-status/`, `catalog-publish/`), and never a pure primitive ([where UI code
+lives](../standards/where-ui-code-lives.md)); `api/` is the Object Model and service
 layer; `content/` is the link and I/O pipeline; `editors/` implement page types; `scripting/` wraps `api/`, `editors/`
 and `content/` for scripts; `ui/` owns shell views and wiring and imports the lower layers. `scripting/` and `editors/`
 may import every layer below them.
@@ -128,6 +133,41 @@ The remaining targets are not enforced as complete boundaries. These edges exist
 4. **API -> components:** the creatable-item folder icon.
 5. **Content -> editors:** the documented catalog, registry and browser files.
 6. **Components -> editors:** the documented generic catalog file.
+
+## UI Kit
+
+Buttons, inputs, lists, trees, menus, dialogs, the grid and the Markdown viewer come from
+[persephone-ui-kit](https://github.com/andriy-viyatyk/persephone-ui-kit), a library with a repository of its own. It is a git
+submodule in `ui-kit/` at a fixed commit, and is built from its source with the rest of the renderer: an empty folder needs
+`git submodule update --init`.
+`tsconfig.json` (`paths`) and `vite.renderer.config.ts` (`ui-kit/vite.aliases.ts`) know its packages by name.
+
+| Package | How it is loaded |
+|---|---|
+| `@persephone-ui/core` | At the start: `src/renderer.ts` loads `controls/kit.css`, and every view imports the components directly. `src/renderer/index.ts` starts its tooltips and the x of its inputs |
+| `@persephone-ui/advanced` | `controls/kit-advanced.ts`, with the views that need it: trees, find bar, image viewport, tab list, path and tags fields |
+| `@persephone-ui/dates` | `controls/kit-dates.ts` |
+| `@persephone-ui/av-grid` | `controls/kit-grid.ts`, which loads the two above too, as the grid uses them |
+| `@persephone-ui/markdown-viewer` | `controls/kit-markdown.ts` |
+| `@persephone-ui/render-grid` | Directly: it has no stylesheet and no texts |
+
+- **Import what a `kit-*.ts` exports from there, not from the package.** Each one brings the stylesheet of its package and
+  gives it the translated texts. From the package itself take only types, and functions without a UI.
+- **Stylesheets are in cascade layers**, in the order of `theme/style-layers.css`: `base` (native elements), `controls` (the kit
+  and `controls/`), `app` (`ui/`, `components/`), `editor` (`editors/`). A rule without a layer wins over all of them.
+- **Colors** come from the `--p-*` variables, which `theme/p-vars.ts` sets from the theme; the kit makes its `--pk-*` from them.
+- **Texts:** `i18n/kit-texts.ts` translates them. `i18n/startup.ts` gives those of `core` to the kit at once, and the others to
+  `controls/control-text.ts`, from where each `kit-*.ts` takes its own.
+- **A component of the kit and a `VanillaView` fit together:** `this.child(...)` takes both. `update` of a component takes only the
+  options that change, that of a view all of them. `nameElement` gives a component its `data-type` and `data-name`
+  ([UI element contract](ui-element-contract.md)).
+- **What belongs into the kit and what into Persephone** is in [where UI code lives](../standards/where-ui-code-lives.md) and in
+  `ui-kit/docs/principles.md`. A change of the kit is committed and pushed in its repository first, then
+  the submodule here.
+
+Documentation of the kit, in the submodule: `ui-kit/docs/architecture.md`, and for each package the components with their rules,
+options and examples. Start with `ui-kit/packages/core/docs/index.md`, which lists the components of `dates` and `advanced` too;
+the grid is in `ui-kit/packages/av-grid/docs/index.md`, the Markdown viewer in `ui-kit/packages/markdown-viewer/docs/index.md`.
 
 ## Object Model
 

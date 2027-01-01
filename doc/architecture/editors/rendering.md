@@ -73,19 +73,23 @@ finished releasing its model references.
 
 ## Markdown and Mermaid rendering security
 
-Markdown rendering parses raw HTML for compatibility, then sanitizes the resulting HAST before
-creating DOM nodes. Script, frame, form, style, and other active-content elements are removed, and
-URL-bearing properties are checked against the Markdown link and image scheme allowlists. The
-sanitizer preserves the boolean `open` attribute on `<details>`; a later HAST pass wraps the
-non-`<summary>` children in `.md-details-body` for the scoped Markdown preview styling.
-`markdown-sanitize.ts` also owns the content-origin policy. Only a local document (a local path or
-`file:`, `mneme:`, `persephone-guide:`) may load `file:` or network-share resources and render Mermaid. In
-untrusted Markdown, resource attributes (including `srcset`) keep only web image URLs, a `style` with a
-function that is not known to load nothing is removed, and Mermaid blocks show as code.
-`MarkdownBlockView` derives the origin from `filePath` (no path is untrusted); a caller whose text does
-not come from that file passes `origin`. The Markdown view passes `"routed"` for a page whose content came
-over Tor or a proxy (its resource attributes keep only `data:` images), `"untrusted"` for a page of a
+Markdown is shown by the kit's `MarkdownViewer`; `MarkdownView` extends it. The kit makes a text safe before anything of it gets
+into the page: no scripts, frames, forms or stylesheets, no classes and ids, no style that moves or loads something, and
+addresses only in `href` and `src` (`ui-kit/packages/markdown-viewer/docs/links-and-images.md`). It asks `resolveUrl` for each of
+these addresses, and takes what it gets for an image without another check.
+
+`createUrlResolver` in `editors/markdown/markdown-links.ts` is that function: it finds relative addresses from the place of the
+document, allows only known schemes, and owns the content-origin policy. Only a local document (a local path or
+`file:`, `mneme:`, `persephone-guide:`) may load `file:` or network-share images and draw Mermaid diagrams
+(`canRenderDiagrams`). In untrusted Markdown only web images load, and a diagram shows as code.
+`MarkdownView` derives the origin from `filePath` (no path is untrusted); a caller whose text does
+not come from that file passes `origin`. `MarkdownBodyView` passes `"routed"` for a page whose content came
+over Tor or a proxy (only `data:` images load), `"untrusted"` for a page of a
 private session, and `"local"` for a page with no path.
+
+What Persephone adds to the viewer's blocks is in `markdown-blocks.ts`: Mermaid diagrams (`MermaidDiagramView`), Monaco's colors for
+languages that the kit doesn't know, what Copy puts on the clipboard, and the "Open in …" buttons.
+
 Mermaid diagrams render with `securityLevel: "strict"`; error rendering is suppressed and the
 temporary body container is removed after each render, including when parsing fails.
 
@@ -115,7 +119,7 @@ side without changing the natural-size `IImageExport.exportPng()` contract, and 
 and original dimensions alongside the PNG blob. It remains view-independent, so the facade can read
 an inactive image page without using viewport geometry.
 
-Each model builds its own source before delegating: Mermaid uses its rendered SVG data URL (rendering on demand via `renderMermaid` when the preview has not been generated), SVG builds the `image/svg+xml` data URL from host content, and the Image viewer rasterises the displayed image URL. The shared `ImageViewport` UIKit component's clipboard copy shares the same canvas path (`imageElementToPngBlob`). Its zoom/pan model is view-local; the editor models remain responsible for source data and export capabilities.
+Each model builds its own source before delegating: Mermaid uses its rendered SVG data URL (rendering on demand via `renderMermaid` when the preview has not been generated), SVG builds the `image/svg+xml` data URL from host content, and the Image viewer rasterises the displayed image URL. The previews stand in the kit's `ImageViewport`, which zooms and moves the picture. Its `onCopy` (Ctrl+C) goes to the same `ImageActions` as the toolbar's Copy.
 
 The Image viewer's annotation state is owned by `ImageAnnotationModel`, while `ImageAnnotationView` and `ImageAnnotationPanelView` render and edit that state. `ImageAnnotationModel` also owns the natural image size, which `ImageEditor.loadAnnotationDimensions()` alone measures. While the size is unknown (the image does not load, or has no raster size) there is no drawing, nothing is written, and stored marks stay on disk. Committed marks use natural-image pixel coordinates and are stored separately from the page descriptor in a versioned `<editor-id>_annotations.txt` cache file, managed by `ImageAnnotationStore`. Restore validates the shape and image dimensions before adopting marks; invalid or size-mismatched data is discarded. The store serializes debounced writes, clears an empty cache, and flushes before editor state is saved. Image editors declare their duplicate-cache ownership through `EditorModel.ownsDuplicateCache()`, so duplication copies both cached image bytes and annotation data under the new editor id.
 

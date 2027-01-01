@@ -4,11 +4,11 @@ Tree providers, Explorer, file lists, link editor, archive and folder pages. Des
 
 | Purpose | Files |
 |---|---|
-| DataGrid-based file list (range select + sorting + range-copy; core types plus native view) | `/src/renderer/components/file-grid/FileGrid.ts`, `/src/renderer/components/file-grid/FileGridView.ts` |
-| Flat file list (icons + single-click; stable selection predicate replacement when the selected path changes; core model/types plus native view) | `/src/renderer/components/file-list/FileList.ts`, `/src/renderer/components/file-list/FileListView.ts` |
+| File list in the kit's grid (range select, sorting, range copy): core types and native view | `/src/renderer/components/file-grid/FileGrid.ts`, `/src/renderer/components/file-grid/FileGridView.ts` |
+| Flat file list (icons, one click opens): the kit's list with the files as rows; core types and native view | `/src/renderer/components/file-list/FileList.ts`, `/src/renderer/components/file-list/FileListView.ts` |
 | FileSearch native view and pooled result row | `/src/renderer/components/file-search/FileSearchRowView.ts` |
 | File-search view: progress bindings, invalidation from the first changed row, cell renderer | `/src/renderer/components/file-search/FileSearchView.ts` |
-| Compacted tree builder of the boards and tools trees: path roots to folder and leaf nodes | `/src/renderer/components/roots-tree-build.ts` |
+| Base of the boards and tools trees (`RootsTree`), and its compacted tree builder: path roots to folder and leaf nodes | `/src/renderer/components/RootsTree.ts`, `/src/renderer/components/roots-tree-build.ts` |
 | Folder page view model: list and tiles, search, multi-selection, plural menus, drops, drag-out; selection is not persisted | `/src/renderer/components/tree-provider/CategoryViewModel.ts` |
 | Delete questions and flow (`deleteItemAction`, `deleteItemsBatch`): Recycle Bin where supported, separate permanent-delete question | `/src/renderer/components/tree-provider/delete-actions.ts` |
 | Tree-provider drop dispatcher (`resolveTraitDrop`, `executeTraitDropAction`): move, link import or file import with self guards | `/src/renderer/components/tree-provider/drop-dispatch.ts` |
@@ -18,16 +18,19 @@ Tree providers, Explorer, file lists, link editor, archive and folder pages. Des
 | Explorer OS clipboard (Cut, Copy, Paste with Windows Explorer; `copyPathsToOsClipboard`) | `/src/renderer/components/tree-provider/os-clipboard.ts` |
 | Shared plural tree-provider actions (`pruneNestedItems` drops items already covered by a selected folder; `buildMultiItemMenuItems` builds the plural clipboard/delete menu) | `/src/renderer/components/tree-provider/plural-actions.ts` |
 | Shared provider-item controller (CRUD context, item/background and plural menus, drag items, OS drag-out, Delete/F2/clipboard keys, and batch delete for tree and folder views) | `/src/renderer/components/tree-provider/provider-item-controller.ts` |
-| Provider tree expansion and search projection (saved expanded paths, normal/deep-search expansion, visible hrefs, and filtered tree construction) | `/src/renderer/components/tree-provider/provider-tree-expansion.ts`, `/src/renderer/components/tree-provider/tree-search-filter.ts` |
+| Which folders of a provider tree are open, also those not loaded yet (`ProviderTreeExpansion`) | `/src/renderer/components/tree-provider/provider-tree-expansion.ts` |
+| Which rows a key such as Delete is for: the selected ones, or the row the keyboard is on (`keyTargets`) | `/src/renderer/components/tree-provider/key-targets.ts` |
+| Nested drag enter/leave counter per drop target (`DragEnterCounter`), for the folder page | `/src/renderer/components/tree-provider/drag-enter-counter.ts` |
 | Provider tree data store: root builds, child listing on expansion, generation guards, watch-batch refresh | `/src/renderer/components/tree-provider/provider-tree-store.ts`, `/src/renderer/components/tree-provider/tree-provider-node.ts`, `/src/renderer/components/tree-provider/provider-tree-folder-watches.ts` |
 | Provider tree folder loading: deduplicated child requests, invalidation, and re-listing loaded folders after rebuilds | `/src/renderer/components/tree-provider/provider-tree-loading.ts` |
-| Provider-backed tree view model (Explorer, Archive, Mneme, scripts, link categories): expansion, search, watch refresh, selection | `/src/renderer/components/tree-provider/provider-tree-watch-controller.ts` |
+| Watch of a provider tree: change batches refresh the loaded folders, or the tree is built again | `/src/renderer/components/tree-provider/provider-tree-watch-controller.ts` |
 | Tree drop actions for Explorer tree and folder page (`moveItemsInto`, `importFilesInto`, `dropOsFilesInto`) | `/src/renderer/components/tree-provider/tree-drop-actions.ts` |
 | Local copy and move dialog flow (`transferLocalFiles`: question, overwrite check `confirmOverwriteClashes`, progress, report) | `/src/renderer/components/tree-provider/local-file-actions.ts` |
 | Tree live source (resolves the owned, page-independent source and its transfer capability for clipboard and drop actions, with caller-chosen unavailable wording) | `/src/renderer/components/tree-provider/tree-live-source.ts` |
 | New name in a tree folder (`resolveNewChild`: the one rule for New File, New Folder and Rename, valid and not taken; a case-only rename is not a clash) | `/src/renderer/components/tree-provider/tree-provider-path.ts` |
-| Native provider-tree and folder-content views: hover changes, selection predicate, secondary row content, lazy file tooltip details, CategoryView | `/src/renderer/components/tree-provider/TreeProviderView.ts`, `/src/renderer/components/tree-provider/CategoryView.ts`, `/src/renderer/components/tree-provider/file-details-tooltip.ts` |
-| Tree plural selection (`selectedValues`, `selectedNodes`: only rendered rows, `dragItemsFor`); nested items are pruned before every plural action | `/src/renderer/components/tree-provider/TreeProviderViewModel.ts` |
+| Rows of a provider tree (`ProviderTree`): the kit's `MultiTree` with nodes, icons, loading, clicks and drag and drop; `ProviderTreeOwner` is what it asks its view | `/src/renderer/components/tree-provider/ProviderTree.ts` |
+| Provider tree view (tree, search field, messages, dragging), folder page view, and lazy file details in tooltips | `/src/renderer/components/tree-provider/TreeProviderView.ts`, `/src/renderer/components/tree-provider/CategoryView.ts`, `/src/renderer/components/tree-provider/file-details-tooltip.ts` |
+| Provider tree view model (Explorer, Archive, Mneme, link categories): build, search, reveal, saved state, and the selection (`selectedNodes`: only rendered rows, `dragItemsFor`) | `/src/renderer/components/tree-provider/TreeProviderViewModel.ts` |
 | Accepted tree provider tracker: follows the board that owns a provider type and reports owner changes, for Explorer, folder pages and watches | `/src/renderer/content/tree-providers/accepted-tree-provider-tracker.ts` |
 | File tree provider (filesystem listing, folder presentation and folder-editor resolution, watch classification, file details); a link to a folder is a folder item with `isLink` | `/src/renderer/content/tree-providers/FileTreeProvider.ts` |
 | Mneme link traits (`MnemeLink`: `LINK` + `FILE_LINK`) | `/src/renderer/content/tree-providers/mnemeLinkTraits.ts` |

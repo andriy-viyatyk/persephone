@@ -59,7 +59,7 @@ zero-sized, preserving the same layout contract in both modes.
 
 ### Tab Reordering
 
-Internal browser tabs are reordered by dragging, with the kit's own row dragging of the list in `BrowserTabsPanelView`; on drop, `BrowserTabsModel.moveTab(fromId, toId)` splices the tab from its source position and inserts it at the target position. Since webviews are rendered through `PageManagerView` with stable native DOM placeholders, reordering the `state.tabs` array doesn't cause webview reloads. If a tab is dragged into a different group (see Tab Grouping below), it receives a new group ID.
+Internal browser tabs are reordered by dragging, in the kit's tab list (`BrowserTabsPanelView`); on drop, `BrowserTabsModel.moveTab(fromId, toId)` splices the tab from its source position and inserts it at the target position. Since webviews are rendered through `PageManagerView` with stable native DOM placeholders, reordering the `state.tabs` array doesn't cause webview reloads. If a tab is dragged into a different group (see Tab Grouping below), it receives a new group ID.
 
 ### Tab Grouping
 
@@ -68,14 +68,14 @@ Each `BrowserTabData` has a `groupId` field (e.g. `bg-1`, `bg-2`). Tabs opened f
 - **Manual actions** (plus button, bookmark click) create a new group.
 - **Link-opened tabs** (`target="_blank"`, "Open Link in New Tab" context menu) inherit the parent tab's `groupId` and are inserted after the active tab.
 
-`BrowserTabsPanelView` visualizes groups with a 2px left border (via `::before`, separated from the
-tab's own selection border). Groups alternate between two brightness levels based on the sequential
-order of first appearance in the tab list (`groupColors`).
+`BrowserTabsPanelView` gives the `groupId` to the kit's tab list as the `group` of the tab: tabs of one group are joined
+by a line, and a group of one tab has none.
 
 Group IDs are persisted in `getRestoreData()`. `applyRestoreData()` assigns fresh group IDs to restored tabs that lack one (backward compatibility).
 
-The compact tab hover preview is owned by `BrowserTabsPanel` and displayed through a native
-`PopoverView`, which uses the shared `@floating-ui/dom` positioning library.
+The tabs panel is made narrow with the splitter beside it. Then only the icons are seen, and a tab shows its title and
+buttons above the page while the mouse is on it. The kit's list does that by itself
+(`ui-kit/packages/advanced/docs/components/tab-list.md`).
 
 ### Tab Activation History
 
@@ -85,7 +85,7 @@ The compact tab hover preview is owned by `BrowserTabsPanel` and displayed throu
 
 `BrowserEditor.addTab()` is the editor-level entry point for creating internal tabs. It delegates
 tab state to `BrowserTabsModel`, then focuses the URL bar when the new tab is blank
-(`about:blank`). The tabs panel's plus row uses this facade so a blank tab added to an existing
+(`about:blank`). The tabs panel's "New tab" button uses this facade so a blank tab added to an existing
 browser page receives the same URL-bar focus as the initial blank tab. Tabs opened with a URL keep
 focus on the loading webview instead of stealing it for the URL bar.
 
@@ -94,7 +94,7 @@ focus on the loading webview instead of stealing it for the URL bar.
 A page controls its URL, so the URL bar never shows it raw. The rules live in
 `url-display.ts`: `BrowserUrlBarModel.syncFromUrl` (and Escape) store the committed URL with its
 `user:password@` removed (`stripUrlUserinfo`, as in Chrome), so the editable text never reads as
-another site. While the field is not focused, `BrowserToolbarView` passes the UIKit `InputView` a
+another site. While the field is not focused, `BrowserToolbarView` passes the `InputView` a
 `display` rendering (`BrowserUrlDisplayView`) for `http(s):` URLs: scheme and path dimmed, the host in
 the strong text colour. It sits in the same grid cell over the field's (transparent) text and ignores
 the mouse, so clicks, focus, selection and automation (`url-input`) still reach the real `<input>`.

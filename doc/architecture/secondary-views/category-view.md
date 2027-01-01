@@ -20,8 +20,8 @@ handle as its child, mounts it, updates it from the current projection, and rele
 item arm changes or the content disappears; the stable host remains a structural slot owned by the
 Category view.
 
-This is the same caller-supplied owned-view pattern as `PopoverView`'s required
-`contentView(host) => IMountableView`: the caller selects the concrete view and keeps the import
+This is the same caller-supplied owned-view pattern as the option `view(host) => IMountableView` of
+`PopoverView`: the caller selects the concrete view and keeps the import
 boundary, while the receiving view owns the returned handle's lifetime. The typed handle gives
 CategoryView a direct update path instead of a raw `Node`-returning render callback, so projection changes and the
 required grid invalidation happen in one synchronous reconciliation. The factory stays in
@@ -70,13 +70,13 @@ class scan.
 
 ### Breadcrumb Navigation
 
-CategoryEditor renders a `Breadcrumb` (UIKit) on the left of its toolbar showing the path from the provider's root (`provider.displayName` as the root chip) down to the current folder. Clicking the root chip or any intermediate chip navigates the **same page** to that ancestor — it builds a `tree-category://` link via `encodeCategoryLink({ type, url: sourceUrl, category })` and dispatches `openRawLink` with the host's model ID as `sourceId` (the same mechanism as folder double-click, so the secondary panel survives the navigation). The root chip navigates to `provider.rootPath`.
+CategoryEditor shows the kit's `Breadcrumb` on the left of its toolbar showing the path from the provider's root (`provider.displayName` as the root part) down to the current folder. Clicking the root or any part between navigates the **same page** to that ancestor — it builds a `tree-category://` link via `encodeCategoryLink({ type, url: sourceUrl, category })` and dispatches `openRawLink` with the host's model ID as `sourceId` (the same mechanism as folder double-click, so the secondary panel survives the navigation). The root part navigates to `provider.rootPath`. With too little room, the first parts go into a menu at its start.
 
 The path segmentation is provider-specific because category-path conventions differ, so it is delegated to the provider via the `ITreeProvider.getCategorySegments(category)` method:
 
 ```typescript
 interface ITreeProvider {
-    /** Ordered breadcrumb segments root → leaf (excludes the root chip).
+    /** Ordered breadcrumb segments root → leaf (excludes the root part).
      *  Each segment's `category` can be fed to encodeCategoryLink({ category }). */
     getCategorySegments(category: string): ICategorySegment[]; // { label, category }
 }
@@ -99,8 +99,6 @@ provider when the category is strictly below the root (`TreePathSemantics.parent
 `isParentRowOf` recognizes it, including a copy that passed through the scripting facade. It opens
 the parent's folder view, even when the parent folder is claimed.
 
-The UIKit `Breadcrumb` is used with its opt-in `clipStart` prop: on overflow it shrinks within the toolbar row and clips the **start** (root) side, keeping the trailing (current) folder visible. See [`controls/CLAUDE.md`](../../../src/renderer/controls/CLAUDE.md) for the component contract.
-
 ### Selection, Drag-and-Drop and Live Refresh
 
 The folder page is a peer of the Explorer tree, not a read-only preview: where the provider allows
@@ -118,10 +116,11 @@ items that already sit in the target folder are left out (`itemsToBring`, `isAlr
 `api/copy-files.ts`).
 
 **Shown selection** (tree and folder page) — an action takes only rows that are rendered now: in the filtered tree
-and with every ancestor open (`selectedNodes`, `selectionItems()`). A hidden row stays selected and is left alone.
-The delete question names the items it takes. The tree publishes every new tree or filter view through one
-`publish`, which projects filter and expansion, prunes the selection and reconciles folder watches; expand and
-collapse do the same in `publishExpansionChange`.
+and with every ancestor open (`selectedNodes`, `selectionItems()`). A hidden row stays selected and is left alone. A key takes the row that the
+keyboard is on, when it isn't one of the selected ones (`keyTargets`).
+The delete question names the items it takes. The tree publishes every new tree through one
+`publish`, which prunes the selection and reconciles folder watches; expand and
+collapse do the same in `publishExpansionChange`. Which rows a search finds is up to the kit's tree.
 
 **Links on disk.** `FileTreeProvider` asks a symbolic link or junction for its target asynchronously, with a time
 limit; a link to a folder is a directory item with `isLink`, a broken or unanswered one a file row. Deleting a link
@@ -197,9 +196,9 @@ PageModel
 
 When a `LinkEditor` (links, standalone) is opened as a secondary view with available tags, the Tags navigation panel (`"link-tags"`) renders two parts:
 
-**Top:** `LinkTagsPanel` — existing tag selector (unchanged from main editor). User selects a tag, which updates shared `LinkEditor.state.selectedTag`.
+**Top:** `LinkTagsPanelView` with the kit's `CategoryList`. The user selects a tag, which updates shared `LinkEditor.state.selectedTag`.
 
-**Bottom:** `LinksList` grid with links for the selected tag. Clicking a link dispatches `openRawLink` with:
+**Bottom:** `LinksListView` with the links of the selected tag. Clicking a link dispatches `openRawLink` with:
 - `sourceId: "link-tag"` — signals that this link came from tag-based navigation
 - `selectedTag: string` — the selected tag, stored in `ILinkData.selectedTag`
 - Link is opened in the same page (if standalone) or in player if appropriate

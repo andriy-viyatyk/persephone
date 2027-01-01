@@ -5,6 +5,8 @@
   variables on `:root`; numeric exports remain available for JavaScript calculations
 - Built-in theme definitions live in `src/renderer/theme/themes/` (8 themes: 6 dark and 2 light); named custom
   themes are derived from stored base colors and overrides in `src/renderer/theme/custom-theme.ts`
+- The UI kit reads the `--p-*` variables, the same ones that boards get; `src/renderer/theme/p-vars.ts` takes them from the theme.
+  So a theme switch needs nothing in the components of the kit
 - `themeState` in `src/renderer/theme/theme-state.ts` is the shared `{ id, isDark }` snapshot; Monaco, canvas,
   webview, and other native consumers use `get()` and `subscribe()`
 - `resolveColor()` in `src/renderer/theme/themes/index.ts` is the single JavaScript path for resolving a theme color

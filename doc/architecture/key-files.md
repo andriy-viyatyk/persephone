@@ -18,7 +18,7 @@ Related: [folder-structure.md](folder-structure.md) for the folders, [overview.m
 | [main-process](key-files/main-process.md) | Startup, windows, tray, native dialogs, IPC endpoints and OS services in main | `main`, `ipc` |
 | [shared-build](key-files/shared-build.md) | Cross-process helpers, platform, i18n-free shared rules, preload, build scripts, config, Rust helpers | `shared`, `scripts`, sidecar crates |
 | [pages-shell](key-files/pages-shell.md) | Open, close, move and restore pages and tabs; sidebar, tab menu, shell views, icons | `api/pages`, `renderer/ui`, `components/page-manager` |
-| [editors-core](key-files/editors-core.md) | How is an editor registered, restored or switched? Shared editor views and menu items, settings, about, storybook | `editors/base`, `editors/shared` |
+| [editors-core](key-files/editors-core.md) | How is an editor registered, restored or switched? Shared editor views and menu items, settings, about | `editors/base`, `editors/shared` |
 | [editors](key-files/editors.md) | Text (Monaco), grid, Markdown, HTML, image, video, log view, Mneme and other editors | other `editors/*` |
 | [content-files](key-files/content-files.md) | Who opens, reads, saves, watches and drafts a file? Pipes, providers, links, content host | `renderer/content`, `editors/content-host` |
 | [trees-links](key-files/trees-links.md) | Explorer tree, its context menu items, folder pages, file lists, drag and drop, link editor, archive | `components/tree-provider`, `content/tree-providers` |
@@ -35,5 +35,5 @@ Related: [folder-structure.md](folder-structure.md) for the folders, [overview.m
 | [catalogs](key-files/catalogs.md) | List, install, update, publish and release boards, tools and site extensions | catalog folders, `editors/tools-hub` |
 | [site-extensions](key-files/site-extensions.md) | Site extension store, trust, injection, fetch and actions | site extension files |
 | [capabilities](key-files/capabilities.md) | Capability bus: who provides an intent, routing, permission to use it | capability files |
-| [ui-theme](key-files/ui-theme.md) | UIKit components, list and tree views, colors, themes, translations | `uikit`, `theme`, `i18n` |
+| [ui-theme](key-files/ui-theme.md) | How the UI kit is loaded, buttons, fields, dialogs, menus, panels, `VanillaView`, colors, themes, translations | `controls`, `view`, `theme`, `i18n` |
 | [test-host](key-files/test-host.md) | The UI test runner, test mode and the integration suite | `test-host`, `main/test-mode`, `integration-test` |

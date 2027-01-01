@@ -18,6 +18,7 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 | `patches/` | Dependency patches (`patch-package`) |
 | `build/` | Installer resources |
 | `doc/` | Developer documentation |
+| `ui-kit/` | persephone-ui-kit, a git submodule with its own documentation: the components of the UI ([UI kit](overview.md#ui-kit)) |
 
 ## Assets
 
@@ -125,7 +126,7 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 | `api/window/` | App window, its identity, screen, recording and Menu Bar |
 | `audio/` | Hidden audio window; `dsp/` |
 | `automation/` | Browser-like automation and CDP sessions |
-| `components/` | App-coupled views: `catalog-publish/`, `file-grid/`, `file-list/`, `file-search/`, `git-tree/`, `icons/`, `page-manager/`, `pipe-status/`, `tree-provider/` |
+| `components/` | App-coupled views: `RootsTree.ts`, `catalog-publish/`, `file-grid/`, `file-list/`, `file-search/`, `git-tree/`, `icons/`, `page-manager/`, `pipe-status/`, `tree-provider/` |
 | `content/` | Content pipeline: links, `providers/`, `transformers/`, `tree-providers/`, `open-actions/` |
 | `core/` | `state/`, `events/`, `traits/`, `utils/` |
 | `editors/` | All editors, one folder each (see below) |
@@ -134,7 +135,8 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 | `theme/` | Colors, tokens, themes |
 | `types/` | Global type declarations |
 | `ui/` | Window shell: `app/`, `tabs/`, `sidebar/`, `dialogs/`, `link-menus/`, `voice-typing/` |
-| `uikit/` | Reusable primitives, one folder each; `shared/` holds the view base |
+| `view/` | What every view is built on: `VanillaView`, keyed lists, slots, pooled rows |
+| `controls/` | What Persephone adds to the UI kit: small views, dialog, menu, popover, panel and text helpers, and the `kit-*.ts` files that load the kit |
 
 ### `src/renderer/editors/`
 
@@ -142,7 +144,7 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 `content-host/` (text document host), and one folder per editor:
 `about`, `archive`, `board` (with `frame/`, `model/`, `chrome/`), `board-info`, `browser`, `category`, `clipboard`, `compare`,
 `env-vars`, `explorer`, `file-diff`, `git-tree`, `grid`, `html`, `image`, `link-editor`, `log-view`, `markdown`, `mcp-inspector`,
-`mermaid`, `mneme-config`, `mneme-root`, `monaco`, `restore-failed`, `settings`, `storybook`, `svg`, `tools`, `tools-hub`,
+`mermaid`, `mneme-config`, `mneme-root`, `monaco`, `restore-failed`, `settings`, `svg`, `tools`, `tools-hub`,
 `toolset`, `video`.
 
 `browser/` holds the editor, its state and models at the top, and these folders: `site-extensions/`, `page-model/` (page remote and WebMCP),
@@ -158,8 +160,8 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 | New internal service | `/api/internal/` |
 | New file of the browser editor | The subsystem folder in `/editors/browser/`; the editor, its state and models stay at the top |
 | New main-process service | `/src/main/<subsystem>/`; no file at the root of `src/main/` |
-| New reusable UIKit primitive | `/uikit/<ComponentName>/` |
-| New persephone-coupled component | `/components/<existing-keep-folder>/` (`icons/`, `page-manager/`, `file-search/`, `file-list/`, `file-grid/`, `tree-provider/`, `git-tree/`) |
+| New UI component | The UI kit, `controls/` or a feature folder: [where UI code lives](../standards/where-ui-code-lives.md) |
+| New persephone-coupled component | `/components/<existing-keep-folder>/` (`icons/`, `page-manager/`, `file-search/`, `file-list/`, `file-grid/`, `tree-provider/`, `git-tree/`, `pipe-status/`, `catalog-publish/`) |
 | New utility | `/core/utils/` |
 | New scripting facade | `/scripting/api-wrapper/[Name]Facade.ts` |
 
@@ -170,7 +172,9 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 import { pages } from "../../api/pages";
 import { app } from "../../api/app";
 
-// Specific component imports — UIKit primitives
+// The UI kit by the names of its packages; a package with a kit-*.ts through that file
+import { List } from "@persephone-ui/core";
+import { AVGrid } from "../../controls/kit-grid";
 import { ButtonView } from "../../controls/ButtonView";
 
 // Type-only imports for code splitting (erased at compile time)

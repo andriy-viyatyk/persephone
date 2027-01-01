@@ -13,7 +13,7 @@ The renderer reaches the service through typed IPC. The always-listed and pinnab
 opens a fixed-ID singleton page that attaches only the `ClipboardPanelEditor`, so it composes only the Clipboard
 panel. The panel supports copy/open/remove/clear actions and listener-health monitoring; its disabled state offers
 Settings while stored rows remain usable. Each row resolves a leading icon from its clipboard flavour, keeps the
-preview text primary, and uses an outlined local-calendar time badge that shares the trailing slot with the
+preview text primary, and uses a local-calendar time badge that shares the trailing slot with the
 hover/focus Copy action. The selected row is persistent page-navigation state; Arrow Up/Down select and open from
 that row through the normal host route, while the panel serializes those opens in FIFO order and restores list focus
 after navigation. A successful copy follows the recaptured item to its new top row. The Settings page owns

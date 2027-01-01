@@ -38,9 +38,9 @@ graph TB
         end
 
         subgraph EDIT["Editors (/editors/)"]
-            E1["Text-Bearing Editors<br/><i>Monaco, Grid, Markdown,<br/>Link, LogView,<br/>SVG, HTML, Mermaid, Draw</i>"]
-            E4["Bundled REST Client board<br/><i>assets/boards/rest-client</i>"]
-            E2["Standalone Editors<br/><i>PDF, Image, Browser, Archive,<br/>Video, MCP, Storybook,<br/>About, Settings, Compare</i>"]
+            E1["Text-Bearing Editors<br/><i>Monaco, Grid, Markdown,<br/>Link, LogView,<br/>SVG, HTML, Mermaid</i>"]
+            E4["Bundled boards<br/><i>assets/boards/</i>"]
+            E2["Standalone Editors<br/><i>Image, Browser, Archive,<br/>Video, MCP, Board,<br/>About, Settings, Compare</i>"]
             E3["Registry + Base<br/><i>editorRegistry, EditorModel,<br/>TextFileModel contentHost,<br/>CONTENT_HOST_TRAIT</i>"]
         end
 
@@ -50,20 +50,24 @@ graph TB
             S3["Wrappers &amp; Facades<br/><i>PageWrapper, AppWrapper,<br/>10 EditorFacades</i>"]
         end
 
-        subgraph UIKIT["UIKit (/uikit/) — standalone library"]
-            UK1["Buttons &amp; Form Inputs<br/><i>Button, Input, Textarea,<br/>Checkbox, RadioGroup, Select,<br/>MultiSelect, Slider, SegmentedControl</i>"]
-            UK2["Menus &amp; Overlays<br/><i>Menu, Popover, Tooltip,<br/>Dialog, Notification</i>"]
-            UK3["Layout &amp; Containers<br/><i>Panel, Splitter, Toolbar,<br/>CollapsiblePanelStack, Spacer, Divider</i>"]
-            UK4["Lists &amp; Tree<br/><i>ListBox, MultiListBox,<br/>Tree, CategoryList</i>"]
-            UK5["Data Grid (av-grid)"]
-            UK6["Virtualization (av-grid RenderGrid / MeasuredRowGrid)"]
+        subgraph CONTROLS["Controls (/controls/) and views (/view/)"]
+            CT1["Views around the kit<br/><i>ButtonView, InputView, MenuView,<br/>PopoverView, DialogFrameView</i>"]
+            CT2["Loading the kit<br/><i>kit.css, kit-advanced, kit-dates,<br/>kit-grid, kit-markdown</i>"]
+            CT3["Base of all views<br/><i>VanillaView, KeyedList, fillSlot,<br/>PooledRowHost, nameElement</i>"]
         end
 
-        subgraph COMP["Components (/components/) — persephone-coupled (KEEP-only)"]
+        subgraph KIT["persephone-ui-kit (submodule /ui-kit/)"]
+            K1["core<br/><i>Button, Input, Select, List, Tree,<br/>Menu, Popover, Dialog, Splitter, PanelStack</i>"]
+            K2["advanced, dates<br/><i>MultiTree, TabList, FindBar,<br/>ImageViewport, Minimap, DateInput</i>"]
+            K3["av-grid, markdown-viewer<br/><i>AVGrid, MarkdownViewer</i>"]
+            K4["render-grid<br/><i>RenderGrid, MeasuredRowGrid</i>"]
+        end
+
+        subgraph COMP["Components (/components/) — persephone-coupled"]
             C1["icons/<br/><i>FileIcon, LanguageIcon</i>"]
             C2["page-manager/<br/><i>Native placeholder page host</i>"]
             C3["file-search/<br/><i>File content search</i>"]
-            C4["tree-provider/<br/><i>TreeProviderView</i>"]
+            C4["tree-provider/<br/><i>TreeProviderView, CategoryView</i>"]
         end
 
         subgraph CORE["Core (/core/)"]
@@ -85,23 +89,26 @@ graph TB
     %% Renderer layer dependencies (top-down)
     UI --> API
     UI --> EDIT
-    UI --> UIKIT
+    UI --> CONTROLS
+    UI --> KIT
     UI --> COMP
     EDIT --> API
-    EDIT --> UIKIT
+    EDIT --> CONTROLS
+    EDIT --> KIT
     EDIT --> COMP
     EDIT --> CORE
     SCRIPT --> API
     SCRIPT --> EDIT
-    COMP --> UIKIT
+    COMP --> CONTROLS
+    COMP --> KIT
     COMP --> API
     COMP --> CORE
     COMP --> THEME
-    UIKIT --> CORE
-    UIKIT --> THEME
+    CONTROLS --> KIT
+    CONTROLS --> CORE
+    CONTROLS --> THEME
     API --> CORE
     API --> THEME
-    CORE --> THEME
 
     %% Styles
     style MAIN fill:#e3f2fd
@@ -111,7 +118,8 @@ graph TB
     style UI fill:#fce4ec
     style EDIT fill:#f3e5f5
     style SCRIPT fill:#e0f2f1
-    style UIKIT fill:#fff3e0
+    style CONTROLS fill:#fff3e0
+    style KIT fill:#ffe0b2
     style COMP fill:#fff8e1
     style CORE fill:#e8eaf6
     style THEME fill:#fafafa

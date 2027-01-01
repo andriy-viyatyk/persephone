@@ -32,7 +32,7 @@ GlobalEventService.handleContextMenu()
     v
 AppPopupMenuModel
     -> Adds default items (Copy, Paste, Inspect)
-    -> Shows the native Menu view via the popper host
+    -> Opens as a popper: AppPopupMenuView with a MenuView
 ```
 
 `showAppPopupMenu` accepts `skipDefaults` for menus that must contain only caller-supplied items;
@@ -114,12 +114,18 @@ onContextMenu = (e: MouseEvent) => {
         { label: "Action 1", onClick: () => { ... } },
         { label: "Action 2", onClick: () => { ... }, startGroup: true },
     );
-    // No stopPropagation — event bubbles to GlobalEventService
+    // Neither preventDefault nor stopPropagation: the event has to reach GlobalEventService
 };
 ```
 
-**Used by:** `PageTabView`, `ProviderItemController` (tree and folder page), `MenuBarView`, `MarkdownBlockView`, `BrowserTabsPanel`,
-`BrowserUrlBarModel`, `link-item-actions.ts`, `ListBoxModel`, `TreeModel`, `ThemeSection`, `RepositoryRowView`.
+**Used by:** `PageTabView`, `ProviderItemController` (tree and folder page), `MarkdownView`, `BrowserTabsPanel`,
+`BrowserUrlBarModel`, `link-item-actions.ts`, `ThemeSection`.
+
+A list or tree of the kit has no context menu of its own. `addListMenu(list, itemsOf)` (`controls/list-rows.ts`) gives it
+one of this pattern: `itemsOf` gets the row under the mouse, or `undefined` for the empty place below the rows, and returns
+the items. `MenuBarView`, `RepositoriesView`, `EditorsTreeView`, `RootsTree`, `GitRefsView`, `FileListView` and
+`ClipboardSecondaryView` use it. Where the row needs more than items, a view listens for `contextmenu` itself and asks
+`list.itemOf(event)` for the row, as `TreeProviderView` does.
 
 ### Pattern 2: Non-bubbling handlers (direct display)
 
@@ -131,9 +137,11 @@ const items: MenuItem[] = [ ... ];
 showAppPopupMenu(clientX, clientY, items);
 ```
 
-**Used by:** `editors/browser/webview-context-menu.ts`, `views/BrowserSiteActionsView.ts` and `api/dialogs/grid-context-menu.ts`.
-Only the grid handler has a DOM event to stop: it calls `e.stopPropagation()` to prevent `GlobalEventService` from showing
-a duplicate menu.
+**Used by:** `editors/browser/webview-context-menu.ts`, `views/BrowserSiteActionsView.ts` and `showGridContextMenu`
+(`api/dialogs/grid-context-menu.ts`), which a page gives its grid as `onGridContextMenu`.
+
+`GlobalEventService` shows no menu for an event whose default is prevented. So whoever shows a menu of their own for a DOM
+event calls `preventDefault()`, as the grid and the menu of the kit do, and doesn't have to stop the event.
 
 ## EventChannel Integration (Script Extension)
 
@@ -150,7 +158,7 @@ The EventChannel system allows scripts to subscribe to context menu events and m
 ### Example: TreeProviderView
 
 ```
-Tree cell onContextMenu
+TreeProviderView: contextmenu on the tree, itemOf(event) gives the row
     -> onItemContextMenu: sets target, pushes file/folder items (Layer 1)
     -> Fires linkContextMenu.sendAsync (Layer 2)
        -> tree-context-menus handler adds "Open in New Tab", etc.
@@ -216,14 +224,14 @@ expand/collapse.
 
 ### Markdown links
 
-`MarkdownBlockView`'s `onContextMenu` builds its own items rather than firing `linkContextMenu` —
+`MarkdownView` (`showLinkMenu`) builds its own items rather than firing `linkContextMenu` —
 its target is an anchor in rendered HTML, not an `ILink` tree item. It offers "Open in New Tab"
 first, then "Copy Link", then the browser items for `http(s)` links.
 
 "Open in New Tab" is the pointer-only equivalent of Ctrl+click, which the view already
 supports: a plain click navigates the current page in place (pushing the document onto the
-page back-stack), and a modified click falls through to the anchor's default navigation, which
-the main process routes into a new tab. Both are offered because a link can be followed with
+page back-stack), and a click with a key or the middle button opens it in a new tab through the same
+`openLink` as the menu item. Both are offered because a link can be followed with
 one hand on the mouse. It is shown for every href except `http(s)` — already served by the
 "Open in …Browser" items — and `#` anchors, which scroll in place and have no document to open.
 
@@ -271,29 +279,24 @@ interface MenuItem {
     invisible?: boolean;        // Hidden from menu
     startGroup?: boolean;       // Separator line above this item
     hotKey?: string;            // Display shortcut text (right side)
-    selected?: boolean;         // Initially highlighted
-    id?: string;                // Identifier
+    selected?: boolean;         // true: has a check mark and is highlighted first; false: could have one
+    id?: string;                // Identifier, written as data-name on the row
     items?: MenuItem[];         // Submenu items (renders arrow icon)
-    minor?: boolean;            // Lighter text styling
+    minor?: boolean;            // Has no effect
 }
 ```
 
 ## Menu View
 
-`MenuView` (`/src/renderer/controls/MenuView.ts`) renders the actual menu:
+The menu itself is the kit's: keys, submenus, size and place are described in
+`ui-kit/packages/core/docs/components/menu.md`. `MenuView` (`/src/renderer/controls/MenuView.ts`) extends it and adds only what is Persephone's: it takes
+`MenuItem`s as above, puts in the icons of Persephone, and gives the search field, which a menu of more than 20 items has,
+its translated text.
 
-- **Portal-based** — attaches the native menu root to the overlay layer
-- **Virtualized** — uses the `ListBox` primitive for performance with many items
-- **Search filtering** — shows search field when items > 20
-- **Submenu support** — items with `items[]` property render a submenu on hover
-- **Keyboard navigation** — arrow keys, Enter, Escape, Page Up/Down. Arrow Right or Enter opens a submenu, Arrow Left
-  returns to the parent row; in the search field the arrows act on the menu only when the caret cannot move that way
-- **Opening from a button** — the button holds a `MenuToggle` (`uikit/Menu/MenuToggle.ts`), so a second press closes the
-  menu. Focus return and Escape come from [`focus-restore.ts`](../../src/renderer/uikit/shared/focus-restore.ts)
-- **Dynamic sizing** — calculates width/height based on content, bounded by the smaller of the
-  available space and the caller's `Popover` `maxHeight` (menus pass `MAX_HEIGHT`, 500px). Only a
-  numeric or `px` value participates; a `%`/`vh`/`calc()` string yields to the available space,
-  because it cannot be compared numerically.
+- **`showAppPopupMenu`** opens one at a point, or at the `anchor` button. It is a popper, so `popupMenu` in `call` and
+  `closeAppPopupMenu` reach it.
+- **A button with a menu that is always the same** has a `MenuView` of its own: `new MenuView({ name, button, items })`. The
+  kit opens and closes it with the button, and `SplitButtonView` is made in this way.
 
 ## Adding a New Context Menu
 
@@ -306,13 +309,13 @@ interface MenuItem {
    ctxEvent.items.push(...yourItems);
    ```
 3. Add your target kind to `ContextMenuTargetKind` union in `core/events/context-menu.ts` and `api/types/events.d.ts`
-4. Do NOT call `stopPropagation` — let the event bubble to `GlobalEventService`
+4. Call neither `preventDefault` nor `stopPropagation`: the event has to reach `GlobalEventService`
 
 ### For a non-bubbling handler (canvas, IPC, etc.)
 
 1. Build your `MenuItem[]` array
 2. Call `showAppPopupMenu(x, y, items)` directly
-3. Call `e.stopPropagation()` and `e.preventDefault()` to prevent duplicate menus
+3. Call `e.preventDefault()`, so that `GlobalEventService` shows no second menu
 
 ### For EventChannel integration (scriptable context menu)
 
@@ -323,4 +326,4 @@ interface MenuItem {
 5. Add the interface to `IAppEvents` in `api/types/events.d.ts`
 6. Update `IApp` or event types for IntelliSense
 
-Files: [app-api](key-files/app-api.md) (events, popup menu) and [ui-theme](key-files/ui-theme.md) (Menu).
+Files: [app-api](key-files/app-api.md) (events, popup menu) and [ui-theme](key-files/ui-theme.md) (menu view).

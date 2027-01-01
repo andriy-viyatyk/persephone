@@ -164,9 +164,9 @@ Two related lifecycle details are easy to misread:
 - `VanillaView.update(props)` assigns `this.props` before calling `onUpdate(props)`. Inside that
   hook, `this.props` is already the new value, never the previous props. Keep an old-value
   comparison in the view if the transition itself matters.
-- A UIKit primitive's own `data-type` is part of its styling contract. Do not override it with an
-  app-specific value. Attribute-keyed CSS rules, including selection, drag, hover, and slot rules,
-  will no longer match; use an additive class or a separate data attribute instead.
+- The `data-type` that a view of `controls/` sets on its root is part of its styling contract (`[data-type="input"]`
+  in `Input.css`), and agents and tests read it. Do not override it with an app-specific value; use an additive
+  class or a separate data attribute instead.
 
 ### Subscribing from a native view
 
@@ -327,7 +327,7 @@ at most one load runs, and a `run` during it asks for one more after it.
 
 ## EditorModel Pattern
 
-Located in `/src/renderer/editors/base/`. Every editor (Monaco, Grid, Markdown, Link, Log View, SVG, HTML, Mermaid, Draw, Browser, PDF, Image, Video, Board, etc.) subclasses `EditorModel<TState>`.
+Located in `/src/renderer/editors/base/`. Every editor (Monaco, Grid, Markdown, Link, Log View, SVG, HTML, Mermaid, Browser, Image, Video, Board, etc.) subclasses `EditorModel<TState>`.
 
 ### EditorModel\<TState\>
 

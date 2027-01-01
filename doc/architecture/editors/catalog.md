@@ -4,7 +4,7 @@ Which editors exist, what each one opens, and what is special about single edito
 
 ## Editor Catalog
 
-29 registered editor IDs (`register-editors.ts`; `GridEditor` serves three of them). `explorer`, `boards`, `clipboard` and `draw-view` are restore-only registrations. Compare mode is not a registered editor (`CompareEditor` is a view that `PageContentView` mounts). The `Text host?` column indicates whether the editor exposes a `TextFileModel` through `contentHost`; these editors can switch between each other on the same page. The `Trait?` column indicates whether the editor exposes `CONTENT_HOST_TRAIT` — these participate in owner-orchestrated switching.
+28 registered editor IDs (`register-editors.ts`; `GridEditor` serves three of them). `explorer`, `boards`, `clipboard` and `draw-view` are restore-only registrations. Compare mode is not a registered editor (`CompareEditor` is a view that `PageContentView` mounts). The `Text host?` column indicates whether the editor exposes a `TextFileModel` through `contentHost`; these editors can switch between each other on the same page. The `Trait?` column indicates whether the editor exposes `CONTENT_HOST_TRAIT` — these participate in owner-orchestrated switching.
 
 | Editor ID | Class | File types | Text host? | Trait? |
 |-----------|-------|------------|---------------|--------|
@@ -30,7 +30,6 @@ Which editors exist, what each one opens, and what is special about single edito
 | `about-view` | `AboutEditor` | (none — opened via UI) | — | — |
 | `settings-view` | `SettingsEditor` | (none — opened via UI) | — | — |
 | `video-view` | `VideoEditor` | `.mp4`, `.webm`, `.ogg`, `.m3u8`, `.m3u`, `.mp3`, `.wav`, `.aac`, `.flac`, `.m4a`, `.wma`, `.opus`, `.avi`, `.mkv`, `.mov` | — | — |
-| `storybook-view` | `StorybookEditorModel` | (none — opened via UI) | — | — |
 | `mneme-config` | `MnemeConfigEditorModel` | (none — opened via UI) | — | — |
 | `restore-failed` | `RestoreFailedEditor` | (none — stands in for an editor that could not be restored) | — | — |
 | `board-view` | `BoardEditorModel` | folders carrying `board-manifest.json` (opened via `persephone-board://`; also acts as a custom editor for files via `fileMasks` or for folders via `folderEditorMasks` — see [Custom-Editor Boards](custom-editor-boards.md)) | — | — |
@@ -58,8 +57,8 @@ only when its line is unchanged.
 
 Grid uses each column's `key` as its identity. Generated blank columns use the next available
 spreadsheet-style name (`a` through `z`, then `aa`, `ab`, and so on). `GridEditor` also remembers
-keys minted during an av-grid batch until `onColumnsChange` reports the committed column set;
-av-grid may call `newColumn` several times before publishing the batch, so committed state alone
+keys minted during a batch of the kit's grid until `onColumnsChange` reports the committed column set;
+the grid may call `newColumn` several times before publishing the batch, so committed state alone
 is not sufficient to allocate unique keys. Header-free CSV rows are normalized to the same letter
 sequence, while headered CSV uses the header text as the key. A repeated header gets `a (2)`, an
 empty header cell or a field past the header gets the letter of its position, and `Column.name`
@@ -74,10 +73,10 @@ deliberately no migration from the former numeric ordinal keys: a numeric key ca
 CSV header, so it does not identify which naming scheme produced it.
 
 A persisted filter or sort naming a column that is gone is therefore routine — toggling the CSV
-header row renames every column at once — and av-grid validates both loudly, failing the whole
+header row renames every column at once — and the kit's grid validates both loudly, failing the whole
 grid over one casualty (`Unknown column "0" in filters[0]`). So `GridBodyView` passes only the
 filters whose column is live, and `setGrid` applies a remembered sort only when its column is
-there. Both prune on the way to av-grid rather than in state, so a filter whose column comes back
+there. Both prune on the way to the grid rather than in state, so a filter whose column comes back
 — the same header toggle, undone — is still there when it does.
 
 Each format has a codec in `editors/grid/formats/`. `codec.parse(content, options)` returns a
