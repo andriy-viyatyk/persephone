@@ -118,4 +118,57 @@ export default [
             await closePublishedSample(ctx, handle);
         }
     }, requiresPublishedBoard),
+
+    test("the user moves with clicks, and a message written meanwhile reaches the agent", async (ctx) => {
+        let handle;
+        try {
+            handle = await openPublishedBoard(ctx, "chess");
+            await waitForChessModel(ctx, handle.id);
+            const { editor } = handle;
+            const model = ctx.app.pages[handle.id].editor.app;
+            await model.newGame("black");
+
+            await editor.click('[data-sq="e2"]');
+            await editor.click('[data-sq="e4"]');
+            ctx.expect(await model.history).toEqual(["e4"]);
+
+            // Nobody waits while the user writes.
+            await editor.type('[data-name="chat-input"]', "Synthetic question");
+            await editor.pressKey("Enter");
+            const turn = await model.waitForTurn(1);
+            ctx.expect(turn.isAgentTurn).toBe(true);
+            ctx.expect(turn.userSaid).toEqual(["Synthetic question"]);
+            ctx.expect((await model.waitForTurn(1)).userSaid).toBe(undefined);
+
+            await model.move("e5");
+            await editor.click('[data-name="takeback"]');
+            ctx.expect(await model.history).toEqual([]);
+            ctx.expect(await model.isUserTurn).toBe(true);
+        } finally {
+            await closePublishedSample(ctx, handle);
+        }
+    }, requiresPublishedBoard),
+
+    test("a pawn on the last rank becomes the piece that the user chooses", async (ctx) => {
+        let handle;
+        try {
+            handle = await openPublishedBoard(ctx, "chess");
+            await waitForChessModel(ctx, handle.id);
+            const { editor } = handle;
+            const model = ctx.app.pages[handle.id].editor.app;
+            await model.newGame("black");
+            for (const [user, agent] of [["a4", "b5"], ["axb5", "a6"], ["bxa6", "Nc6"], ["a7", "Rb8"]]) {
+                await model.userMove(user);
+                await model.move(agent);
+            }
+
+            await editor.click('[data-sq="a7"]');
+            await editor.click('[data-sq="b8"]');
+            ctx.expect((await model.history).length).toBe(8);
+            await editor.click('[data-name="promote-knight"]');
+            ctx.expect((await model.lastMove).san).toBe("axb8=N");
+        } finally {
+            await closePublishedSample(ctx, handle);
+        }
+    }, requiresPublishedBoard),
 ];
