@@ -48,7 +48,7 @@ export default [
                 await dialogs.restore();
             }
             const outcome = await waitForDom(ctx, editor, `({ saved: window.audioRecorder.saved,
-                error: document.getElementById("notice").hidden ? "" : document.getElementById("notice-text").textContent })`,
+                error: document.querySelector('.pk-notification[data-tone="danger"]')?.textContent ?? "" })`,
             (value) => value && (value.saved || value.error));
             ctx.expect(outcome).toEqual({ saved: true, error: "" });
 
@@ -62,6 +62,45 @@ export default [
             ctx.expect(decoded.channels).toBe(2);
             ctx.expect(Math.abs(decoded.seconds - seconds) < 0.2).toBe(true);
             ctx.expect(decoded.peak > 0.8 && decoded.peak <= 1).toBe(true);
+        } finally {
+            await closePublishedSample(ctx, handle);
+        }
+    }, { requires: ["launch", "published-board-checkout"] }),
+
+    test("an unsaved recording and its crop are there after a reload, and deleting it asks first", async (ctx) => {
+        const handle = await openPublishedBoard(ctx, "audio-recorder");
+        const { editor } = handle;
+        const range = "({ duration: window.audioRecorder.duration, start: window.audioRecorder.cropStart, end: window.audioRecorder.cropEnd })";
+        const recordable = () => waitForDom(ctx, editor, "!!window.audioRecorder?.ready && !document.getElementById('record').disabled", (ready) => ready === true);
+        try {
+            await recordable();
+            await editor.click('[data-name="record"]');
+            await waitForDom(ctx, editor, "window.audioRecorder.capturing && window.audioRecorder.duration", (seconds) => seconds > 2);
+            await editor.click('[data-name="record"]');
+            await waitForDom(ctx, editor, "!document.getElementById('save').disabled", (ready) => ready === true);
+
+            await editor.evaluate("document.getElementById('crop-start').value = ''");
+            await editor.type("#crop-start", "0:01");
+            await editor.pressKey("Enter");
+            await editor.pressKey("ArrowLeft", { target: '[data-name="crop-end-handle"]' });
+            const cropped = await editor.evaluate(range);
+            ctx.expect(cropped.start).toBe(1);
+            ctx.expect(Math.abs(cropped.duration - cropped.end - 0.1) < 0.01).toBe(true);
+
+            await editor.reload();
+            await recordable();
+            ctx.expect(await editor.evaluate(range)).toEqual(cropped);
+
+            await editor.click('[data-name="delete-recording"]');
+            await waitForDom(ctx, editor, "!!document.querySelector('dialog[open]')", (open) => open === true);
+            await editor.pressKey("Escape");
+            await waitForDom(ctx, editor, "!!document.querySelector('dialog[open]')", (open) => open === false);
+            ctx.expect((await editor.evaluate(range)).duration).toBe(cropped.duration);
+
+            await editor.click('[data-name="delete-recording"]');
+            await waitForDom(ctx, editor, "!!document.querySelector('dialog[open]')", (open) => open === true);
+            await editor.evaluate("document.querySelector('dialog[open] .pk-dialog-buttons button').click()");
+            await waitForDom(ctx, editor, "window.audioRecorder.duration", (seconds) => seconds === 0);
         } finally {
             await closePublishedSample(ctx, handle);
         }
