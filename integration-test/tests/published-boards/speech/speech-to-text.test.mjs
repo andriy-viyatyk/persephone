@@ -9,7 +9,6 @@ const requiresPublishedBoard = { requires: ["launch", "published-board-checkout"
 // Exact English pack values from speech-to-text/lang/en.json.
 const NOT_INSTALLED_TEXT = "Not installed";
 const NOT_READY_TEXT = "Install the runtime and a model";
-const SETUP_NEEDED_TEXT = "Install the engine and selected model";
 const NOT_READY_MESSAGE = "Install the whisper.cpp runtime and choose an installed model in the Speech to Text board.";
 
 async function waitForProvider(ctx) {
@@ -50,28 +49,64 @@ export default [
         try {
             handle = await openPublishedBoard(ctx, "speech-to-text");
             const state = await waitForDom(ctx, handle.editor, `() => ({
-                engine: document.querySelector('#engine-state')?.textContent?.trim(),
-                setup: document.querySelector('#setup-summary')?.textContent?.trim(),
-                runtime: document.querySelector('#runtime-row .asset-meta')?.textContent?.trim(),
-                modelCount: document.querySelectorAll('#model-list .asset-row').length,
-                modelMeta: [...document.querySelectorAll('#model-list .asset-row .asset-meta')].map(node => node.textContent.trim()),
-                hintHidden: document.querySelector('#not-ready-hint')?.hidden,
-                recorderDisabled: document.querySelector('#test-button')?.disabled,
-                runtimeDownloadVisible: (() => {
-                    const button = document.querySelector('#runtime-row .asset-actions button');
-                    return Boolean(button && !button.hidden && button.getClientRects().length);
-                })()
-            })`, (value) => value?.runtime?.startsWith(`${NOT_INSTALLED_TEXT} ·`)
-                && value.modelCount === 5 && value.modelMeta.length === 5
-                && value.modelMeta.every((item) => item.startsWith(`${NOT_INSTALLED_TEXT} ·`))
-                && value.engine === NOT_READY_TEXT && value.setup === SETUP_NEEDED_TEXT);
-            ctx.expect(state.engine).toBe(NOT_READY_TEXT);
-            ctx.expect(state.setup).toBe(SETUP_NEEDED_TEXT);
+                runtime: document.querySelector('[data-name="runtime"] .pk-field-hint')?.textContent,
+                states: [...document.querySelectorAll('#runtime-row > *, #model-list > *')].map(row => row.dataset.state),
+                selectable: document.querySelectorAll('#model-list input:not(:disabled)').length,
+                downloads: [...document.querySelectorAll('[data-name="download"]')].filter(button => button.getClientRects().length).length,
+                setup: document.querySelector('#setup')?.innerText.split('\\n')[0],
+                install: document.querySelector('#install')?.innerText,
+                testDisabled: document.querySelector('#test-button')?.disabled
+            })`, (value) => value?.states.length === 6 && value.states.every(Boolean) && Boolean(value.install));
             ctx.expect(state.runtime.startsWith(`${NOT_INSTALLED_TEXT} ·`)).toBe(true);
-            ctx.expect(state.modelMeta.every((value) => value.startsWith(`${NOT_INSTALLED_TEXT} ·`))).toBe(true);
-            ctx.expect(state.hintHidden).toBe(false);
-            ctx.expect(state.recorderDisabled).toBe(true);
-            ctx.expect(state.runtimeDownloadVisible).toBe(true);
+            ctx.expect(state.states).toEqual(Array(6).fill("missing"));
+            ctx.expect(state.selectable).toBe(0);
+            ctx.expect(state.downloads).toBe(6);
+            ctx.expect(state.setup).toBe(NOT_READY_TEXT);
+            // The engine and the default model together.
+            ctx.expect(state.install).toContain("594.9");
+            ctx.expect(state.testDisabled).toBe(true);
+        } finally {
+            await closePublishedSample(ctx, handle);
+        }
+    }, requiresPublishedBoard),
+
+    test("the microphone test says why it can't transcribe", async (ctx) => {
+        let handle;
+        try {
+            handle = await openPublishedBoard(ctx, "speech-to-text");
+            await waitForDom(ctx, handle.editor, "() => Boolean(window.speechToText && document.querySelector('#install-text').textContent)", Boolean);
+            // Without a model the button is disabled, so the test begins where the button would.
+            await handle.editor.evaluate("() => { void window.speechToText.recorder.start({ isLive: false }); }");
+            const state = await waitForDom(ctx, handle.editor, `() => ({
+                phase: window.speechToText.recorder.phase,
+                status: document.querySelector('#recording-status').textContent,
+                isError: document.querySelector('#recording-status').hasAttribute('data-error')
+            })`, (value) => value?.phase === "idle" && value.isError);
+            ctx.expect(state.status).toBe(NOT_READY_MESSAGE);
+        } finally {
+            await closePublishedSample(ctx, handle);
+        }
+    }, requiresPublishedBoard),
+
+    test("Audio debug waits for the next request and stops", async (ctx) => {
+        let handle;
+        try {
+            handle = await openPublishedBoard(ctx, "speech-to-text");
+            await waitForDom(ctx, handle.editor, "() => Boolean(window.speechToText && document.querySelector('#install-text').textContent)", Boolean);
+            await handle.editor.evaluate("() => document.querySelector('summary[data-name=\"audio-debug\"]').click()");
+            const read = `() => ({
+                status: document.querySelector('#debug-status').textContent,
+                canRecord: !document.querySelector('#debug-record').disabled,
+                canStop: !document.querySelector('#debug-stop').disabled,
+                canPlay: !document.querySelector('#debug-play').disabled
+            })`;
+            await waitForDom(ctx, handle.editor, read, (value) => value?.canRecord);
+            await handle.editor.evaluate("() => document.querySelector('#debug-record').click()");
+            const waiting = await waitForDom(ctx, handle.editor, read, (value) => value?.canStop);
+            ctx.expect(waiting).toEqual({ status: "Waiting for an accepted request…", canRecord: false, canStop: true, canPlay: false });
+            await handle.editor.evaluate("() => document.querySelector('#debug-stop').click()");
+            const stopped = await waitForDom(ctx, handle.editor, read, (value) => value?.canRecord);
+            ctx.expect(stopped).toEqual({ status: "Recording stopped.", canRecord: true, canStop: false, canPlay: false });
         } finally {
             await closePublishedSample(ctx, handle);
         }
