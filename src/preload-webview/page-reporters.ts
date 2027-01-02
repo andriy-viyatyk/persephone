@@ -8,12 +8,13 @@ import { isCtrlShortcut, letterShortcuts } from "../shared/shortcut-keys";
 export function installPageReporters(): void {
     const { ipcRenderer } = require("electron");
 function getFavicon(): string {
-    const links = document.querySelectorAll<HTMLLinkElement>(
-        'link[rel="icon"], link[rel="shortcut icon"], link[rel*="icon"]',
-    );
-    // Prefer the last matching link (sites often append the best one last)
-    for (let i = links.length - 1; i >= 0; i--) {
-        if (links[i].href) return capGuestFavicon(links[i].href);
+    // `~=` takes "icon" and "shortcut icon". The home screen icon of a phone has an opaque ground, so it is only for a page without any of those.
+    for (const selector of ['link[rel~="icon"]', 'link[rel^="apple-touch-icon"]']) {
+        const links = document.querySelectorAll<HTMLLinkElement>(selector);
+        // Prefer the last matching link (sites often append the best one last)
+        for (let i = links.length - 1; i >= 0; i--) {
+            if (links[i].href) return capGuestFavicon(links[i].href);
+        }
     }
     return "";
 }

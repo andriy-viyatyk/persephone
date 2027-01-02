@@ -12,7 +12,10 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ## Version 5.0.29 (Upcoming)
 
-*No changes yet.*
+### Bug Fixes
+
+- **Browser: a tab shows the icon that the page has for tabs.** Some pages also have an icon for the home screen of a phone, often on a white ground, and the tab showed that one when it came last.
+- **Sliders show their value again:** the part before the thumb has its color, in Persephone and in boards that get persephone-ui-kit from now on.
 
 ---
 

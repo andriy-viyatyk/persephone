@@ -107,6 +107,26 @@ export default [
         }
     }),
 
+    test("a tab shows the icon of its page, and the icon for a phone only when there is no other", async (ctx) => {
+        let page;
+        try {
+            page = await openBrowserPage(ctx, tabsUrl(ctx, "icons.html"));
+            await waitForFixtureText(ctx, page, "US-2721 icons fixture");
+            await ctx.app.pages[page.id].editor.addTab(tabsUrl(ctx, "phone-icon.html"));
+            await waitForFixtureText(ctx, page, "US-2721 phone icon fixture");
+            await activatePage(ctx, page.id);
+            const icons = await ctx.waitFor(
+                async (activeContext) => await activeContext.app.window.screen.evaluate(
+                    "() => [...document.querySelectorAll('img[src*=\"/image.png?\"]')].filter((image) => image.checkVisibility()).map((image) => image.src.split('?')[1]).join(' ')",
+                ),
+                (value) => value.split(" ").length === 2,
+            );
+            ctx.expect(icons).toBe("tab only-phone");
+        } finally {
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
     test("target=_blank opens a second inner browser tab", async (ctx) => {
         let page;
         try {

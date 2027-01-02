@@ -121,9 +121,10 @@ bar.
 
 Favicons use a caching strategy to avoid showing the globe icon during same-origin navigations:
 
-1. When a favicon is received (from preload), it's cached by origin: `model.tabs.cacheFavicon(url, favicon)`
-2. On `did-navigate`, the cached favicon for the new URL's origin is applied immediately
-3. The preload script then fires with the actual favicon, updating if different
+1. The preload reports the last `icon` link of the page; its `apple-touch-icon` only when it has no other (`page-reporters.ts`)
+2. When a favicon is received (from preload), it's cached by origin: `model.tabs.cacheFavicon(url, favicon)`
+3. On `did-navigate`, the cached favicon for the new URL's origin is applied immediately
+4. The preload script then fires with the actual favicon, updating if different
 
 The `getIconElement()` method on `BrowserEditor` builds the current DOM glyph synchronously from the
 browser mode and profile color; it never draws the page's favicon.
