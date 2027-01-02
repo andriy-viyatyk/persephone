@@ -26,7 +26,7 @@ export default [
             ctx.expect(await sample.editor.frameReady).toBe(true);
             await waitForModel(ctx, sample.id, "isLoaded", (value) => value === true);
             await waitForStats(ctx, sample.id);
-            await sample.editor.waitFor({ selector: "#canvas svg", state: "visible" });
+            await sample.editor.waitFor({ selector: "#diagram img", state: "visible" });
         } finally {
             await closePublishedSample(ctx, sample);
         }
@@ -71,10 +71,49 @@ export default [
             ctx.expect(await waitForModel(ctx, sample.id, "currentPage", (value) => value === 2)).toBe(2);
             const activeTab = await ctx.callText(
                 `pages[${JSON.stringify(sample.id)}].editor.evaluate`,
-                ["() => document.querySelector('#tabs .tab.active')?.textContent"],
+                ["() => document.querySelector('#pages [role=tab][aria-selected=true]')?.textContent"],
             );
             ctx.expect(activeTab).toBe("Archive");
         } finally {
+            await closePublishedSample(ctx, sample);
+        }
+    }, requiresPublishedBoard),
+
+    test("draws shapes with own properties, and returns from the text editor to the same draw.io page", async (ctx) => {
+        let sample;
+        let original;
+        try {
+            sample = await openPublishedSample(ctx, "drawio-viewer", sampleRel);
+            const page = ctx.app.pages[sample.id];
+            await waitForModel(ctx, sample.id, "isLoaded", (value) => value === true);
+            const boardEditor = await sample.editor.id;
+            await sample.editor.click("#pages [role=tab] >> nth=1");
+            ctx.expect(await waitForModel(ctx, sample.id, "currentPage", (value) => value === 2)).toBe(2);
+
+            // draw.io writes a shape that has properties as an <object> around its cell.
+            await page.editorSwitches.switchTo("monaco");
+            original = await ctx.callText(`pages[${JSON.stringify(sample.id)}].content`);
+            const changed = original.replace(
+                /<mxCell id="archive-store" value="Archive Store"([^>]*)>([\s\S]*?)<\/mxCell>/,
+                '<object id="archive-store" label="Cold Store" owner="records"><mxCell$1>$2</mxCell></object>',
+            );
+            ctx.expect(changed).toContain("Cold Store");
+            await ctx.set(`pages[${JSON.stringify(sample.id)}].content`, changed);
+            await page.editorSwitches.switchTo(boardEditor);
+
+            await waitForModel(ctx, sample.id, "isLoaded", (value) => value === true);
+            ctx.expect(await waitForModel(ctx, sample.id, "currentPage", (value) => value === 2)).toBe(2);
+            const shape = await sample.editor.app.getShape("Cold Store");
+            ctx.expect(shape.data).toEqual({ owner: "records" });
+            // Only what is drawn can have a ring.
+            await sample.editor.app.focusShape("Cold Store");
+            await sample.editor.waitFor({ selector: ".dv-ring", state: "visible" });
+        } finally {
+            if (original) {
+                // The file as it was, for the other tests, and no question when the page closes.
+                await ctx.set(`pages[${JSON.stringify(sample.id)}].content`, original);
+                await ctx.app.pages[sample.id].save();
+            }
             await closePublishedSample(ctx, sample);
         }
     }, requiresPublishedBoard),
