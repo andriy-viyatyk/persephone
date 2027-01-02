@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { test } from "../../../lib/context.mjs";
 import { closePublishedSample, openPublishedSample, samePublishedRoot } from "../helpers.mjs";
@@ -16,6 +17,7 @@ function minimalImportPe() {
     const coff = 0x84;
     u16(coff, 0x8664);
     u16(coff + 2, 2);
+    u32(coff + 4, 1767225600); // 2026-01-01 00:00 UTC
     u16(coff + 16, 0xf0);
     u16(coff + 18, 0x0022);
 
@@ -50,7 +52,7 @@ function minimalImportPe() {
     u32(idata + 20, 0x400);
     u32(idata + 36, 0xc0000040);
 
-    // One IMAGE_IMPORT_DESCRIPTOR maps the lookup table, DLL name, and hint/name through .idata.
+    // The first IMAGE_IMPORT_DESCRIPTOR maps the lookup table, DLL name, and hint/name through .idata.
     u32(0x400, 0x2040);
     u32(0x40c, 0x2060);
     u32(0x410, 0x2050);
@@ -59,13 +61,33 @@ function minimalImportPe() {
     ascii(0x460, "KERNEL32.dll\0");
     u16(0x470, 0);
     ascii(0x472, "ExitProcess\0");
+    // The second one imports a function by its number: 115 is WSAStartup.
+    u32(0x414, 0x2080);
+    u32(0x420, 0x20a0);
+    u32(0x424, 0x2090);
+    u64(0x480, 0x8000000000000073n);
+    u64(0x490, 0x8000000000000073n);
+    ascii(0x4a0, "WS2_32.dll\0");
     return bytes;
 }
 
 async function openPeSample(ctx) {
     const file = ctx.fixture("boards-samples/pe-viewer/minimal-import.exe");
     await writeFile(file, minimalImportPe());
-    return openPublishedSample(ctx, "pe-viewer", "pe-viewer/minimal-import.exe");
+    const handle = await openPublishedSample(ctx, "pe-viewer", "pe-viewer/minimal-import.exe");
+    const editor = ctx.app.pages[handle.id].editor;
+    ctx.expect(samePublishedRoot(await editor.boardRoot, handle.root)).toBe(true);
+    await ctx.waitFor(`pages[${JSON.stringify(handle.id)}].editor.frameReady`, (ready) => ready === true);
+    await ctx.waitFor(() => editor.evaluate("() => document.querySelector('#viewer').hidden"), (hidden) => hidden === false, { timeout: 10000 });
+    return handle;
+}
+
+const contentOf = (editor) => editor.evaluate("() => document.querySelector('#part-content').innerText");
+
+/** Selects a part in the list at the left and returns its text, once it has `text` in it. */
+async function showPart(ctx, editor, part, text) {
+    await editor.click(`#parts [data-name="${part}"]`);
+    return ctx.waitFor(() => contentOf(editor), (content) => content.includes(text), { timeout: 10000 });
 }
 
 export default [
@@ -73,18 +95,26 @@ export default [
         const handle = await openPeSample(ctx);
         try {
             const editor = ctx.app.pages[handle.id].editor;
-            ctx.expect(samePublishedRoot(await editor.boardRoot, handle.root)).toBe(true);
-            await ctx.waitFor(`pages[${JSON.stringify(handle.id)}].editor.frameReady`, (ready) => ready === true);
-            await ctx.waitFor(() => editor.evaluate("() => document.querySelector('#tabs').classList.contains('show')"), (visible) => visible === true, { timeout: 10000 });
-            const overview = await editor.evaluate("() => document.querySelector('#panel').innerText");
-            ctx.expect(overview.includes("PE32+")).toBe(true);
-            ctx.expect(overview.includes("x64")).toBe(true);
-            await editor.click("text=Headers");
-            const headers = await editor.evaluate("() => document.querySelector('#panel').innerText");
-            ctx.expect(headers).toContain("Machine");
+            const kinds = await editor.evaluate("() => document.querySelector('#kinds').innerText");
+            ctx.expect(kinds).toContain("PE32+");
+            ctx.expect(kinds).toContain("x64");
+            const headers = await showPart(ctx, editor, "headers", "Machine");
             ctx.expect(headers).toContain("x64 (AMD64)");
-            ctx.expect(headers).toContain("Sections");
-            ctx.expect(headers).toContain("2");
+            ctx.expect(headers).toContain("Optional header");
+        } finally {
+            await closePublishedSample(ctx, handle);
+        }
+    }, { requires: ["launch", "published-board-checkout"] }),
+
+    // The import hash is that of pefile 2024.8.26 for the same bytes.
+    test("PE viewer shows when the sample was compiled, and its hashes", async (ctx) => {
+        const handle = await openPeSample(ctx);
+        try {
+            const editor = ctx.app.pages[handle.id].editor;
+            const sha256 = createHash("sha256").update(minimalImportPe()).digest("hex");
+            const overview = await ctx.waitFor(() => contentOf(editor), (content) => content.includes(sha256), { timeout: 10000 });
+            ctx.expect(overview).toContain("Jan 1, 2026");
+            ctx.expect(overview).toContain("60815f7d8cbc45b76fd9da8831006224");
         } finally {
             await closePublishedSample(ctx, handle);
         }
@@ -94,32 +124,23 @@ export default [
         const handle = await openPeSample(ctx);
         try {
             const editor = ctx.app.pages[handle.id].editor;
-            ctx.expect(samePublishedRoot(await editor.boardRoot, handle.root)).toBe(true);
-            await editor.click("text=Sections");
-            const sections = await editor.evaluate("() => document.querySelector('#panel').innerText");
-            ctx.expect(sections).toContain("Sections (2)");
+            const sections = await showPart(ctx, editor, "sections", ".idata");
             ctx.expect(sections).toContain(".text");
-            ctx.expect(sections).toContain(".idata");
         } finally {
             await closePublishedSample(ctx, handle);
         }
     }, { requires: ["launch", "published-board-checkout"] }),
 
-    test("PE viewer renders the sample import library and symbol", async (ctx) => {
+    test("PE viewer renders the sample import libraries, also a function imported by its number", async (ctx) => {
         const handle = await openPeSample(ctx);
         try {
             const editor = ctx.app.pages[handle.id].editor;
-            ctx.expect(samePublishedRoot(await editor.boardRoot, handle.root)).toBe(true);
-            await editor.click("text=Imports");
-            await ctx.waitFor(() => editor.evaluate("() => document.querySelector('#panel').innerText"), (text) => text.includes("KERNEL32.dll"), { timeout: 10000 });
-            const imports = await editor.evaluate("() => document.querySelector('#panel').innerText");
-            ctx.expect(imports).toContain("KERNEL32.dll");
-            ctx.expect(imports).toContain("1 libraries, 1 imported symbols.");
-            if (!(await editor.evaluate("() => document.querySelector('details.imp').open"))) {
-                await editor.click("details.imp summary");
-            }
-            const expandedImports = await editor.evaluate("() => document.querySelector('#panel').innerText");
-            ctx.expect(expandedImports).toContain("ExitProcess");
+            await showPart(ctx, editor, "imports", "KERNEL32.dll");
+            ctx.expect(await editor.evaluate("() => document.querySelector('#part-summary').innerText")).toBe("2 libraries, 2 imported symbols");
+            await editor.click("#part-tools [data-name=tree-expanded]");
+            const imports = await ctx.waitFor(() => contentOf(editor), (content) => content.includes("ExitProcess"), { timeout: 10000 });
+            ctx.expect(imports).toContain("WS2_32.dll");
+            ctx.expect(imports).toContain("WSAStartup");
         } finally {
             await closePublishedSample(ctx, handle);
         }
@@ -130,10 +151,10 @@ export default [
         try {
             const editor = ctx.app.pages[handle.id].editor;
             ctx.expect(samePublishedRoot(await editor.boardRoot, handle.root)).toBe(true);
-            await ctx.waitFor(() => editor.evaluate("() => document.querySelector('#state').classList.contains('show') && document.querySelector('#state').classList.contains('error')"), (error) => error === true, { timeout: 10000 });
-            const state = await editor.evaluate("() => ({ text: document.querySelector('#state').innerText, tabsVisible: document.querySelector('#tabs').classList.contains('show') })");
+            await ctx.waitFor(() => editor.evaluate("() => document.querySelector('#message').dataset.tone"), (tone) => tone === "danger", { timeout: 10000 });
+            const state = await editor.evaluate("() => ({ text: document.querySelector('#message').innerText.trim(), isViewerHidden: document.querySelector('#viewer').hidden })");
             ctx.expect(state.text.startsWith("Could not open this file.")).toBe(true);
-            ctx.expect(state.tabsVisible).toBe(false);
+            ctx.expect(state.isViewerHidden).toBe(true);
         } finally {
             await closePublishedSample(ctx, handle);
         }
