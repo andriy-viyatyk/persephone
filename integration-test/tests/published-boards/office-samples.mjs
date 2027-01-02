@@ -120,7 +120,8 @@ function slideXml(title, body) {
 <p:sld xmlns:a="${DRAWING_NS}" xmlns:r="${OFFICE_REL_NS}" xmlns:p="${PRESENTATION_NS}"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr><p:sp><p:nvSpPr><p:cNvPr id="2" name="Title 1"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>${title}</a:t></a:r><a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp><p:sp><p:nvSpPr><p:cNvPr id="3" name="Content Placeholder 2"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>${body}</a:t></a:r><a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
 }
 
-export async function writePowerPointSample(ctx) {
+/** `change(entries)` may change the files in the deck. */
+export async function writePowerPointSample(ctx, change = () => {}) {
     const typeOverrides = [
         ["ppt/presentation.xml", "presentation.main+xml"],
         ["ppt/presProps.xml", "presProps+xml"],
@@ -165,8 +166,20 @@ export async function writePowerPointSample(ctx) {
         "ppt/slides/_rels/slide2.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="${PACKAGE_NS}"><Relationship Id="rId1" Type="${OFFICE_REL_NS}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>`,
     };
+    change(entries);
     return writeSample(ctx, "powerpoint-viewer", "sample.pptx", entries);
 }
+
+/** The second slide file comes first, and has a red box without text and speaker notes. */
+export const writeReorderedPowerPointSample = (ctx) => writePowerPointSample(ctx, (entries) => {
+    const presentation = "ppt/presentation.xml";
+    entries[presentation] = entries[presentation].replace(/(<p:sldId id="256"[^>]*>)(<p:sldId id="257"[^>]*>)/, "$2$1");
+    const box = `<p:sp><p:nvSpPr><p:cNvPr id="9" name="Box"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="914400" y="3200400"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="CC0000"/></a:solidFill></p:spPr></p:sp>`;
+    entries["ppt/slides/slide2.xml"] = entries["ppt/slides/slide2.xml"].replace("</p:spTree>", `${box}</p:spTree>`);
+    const relations = "ppt/slides/_rels/slide2.xml.rels";
+    entries[relations] = entries[relations].replace("</Relationships>", `<Relationship Id="rId2" Type="${OFFICE_REL_NS}/notesSlide" Target="../notesSlides/notesSlide1.xml"/></Relationships>`);
+    entries["ppt/notesSlides/notesSlide1.xml"] = slideXml("Ignored", "Say this first.").replaceAll("p:sld", "p:notes");
+});
 
 export async function writeBrokenPowerPointSample(ctx) {
     const presentationType = "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml";

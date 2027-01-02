@@ -1,6 +1,6 @@
 import { test } from "../../../lib/context.mjs";
 import { closePublishedSample, openPublishedSample } from "../helpers.mjs";
-import { writeBrokenPowerPointSample, writePowerPointSample } from "../office-samples.mjs";
+import { writeBrokenPowerPointSample, writePowerPointSample, writeReorderedPowerPointSample } from "../office-samples.mjs";
 
 async function waitForPowerPointModel(ctx, pageId) {
     return ctx.waitFor(
@@ -72,6 +72,29 @@ export default [
         }
     }, { requires: ["launch", "published-board-checkout"] }),
 
+    test("shows the slides in the order of the deck, with shapes, notes and a picture in the list", async (ctx) => {
+        await writeReorderedPowerPointSample(ctx);
+        let handle;
+        try {
+            handle = await openPublishedSample(ctx, "powerpoint-viewer", "powerpoint-viewer/sample.pptx");
+            await waitForPowerPointModel(ctx, handle.id);
+            const editor = ctx.app.pages[handle.id].editor;
+            const outline = await editor.app.getOutline();
+            ctx.expect(outline.map((slide) => slide.title)).toEqual(["Sample Details", "Sample Overview"]);
+            const shown = () => editor.evaluate("() => ({ fills: [...document.querySelectorAll('[data-slide=\"1\"] svg rect')].map((box) => getComputedStyle(box).fill), notes: document.querySelector('#notes-text').textContent, counter: document.querySelector('#counter').textContent, selected: document.querySelector('#list [aria-selected=true]')?.dataset.name })");
+            const first = await shown();
+            ctx.expect(first.fills.includes("rgb(204, 0, 0)")).toBe(true);
+            ctx.expect(first.notes).toBe("Say this first.");
+            ctx.expect(first.counter).toBe("1 / 2");
+            await editor.click('[data-name="slide-2"]');
+            const second = await ctx.waitFor(shown, (state) => state.counter === "2 / 2", { timeout: 15000 });
+            ctx.expect(second.selected).toBe("slide-2");
+            ctx.expect(second.notes).toBe("No notes for this slide");
+        } finally {
+            await closePublishedSample(ctx, handle);
+        }
+    }, { requires: ["launch", "published-board-checkout"] }),
+
     test("reports a parse error for a broken PowerPoint deck", async (ctx) => {
         await writeBrokenPowerPointSample(ctx);
         let handle;
@@ -83,9 +106,9 @@ export default [
             ctx.expect(error.length).toBeGreaterThan(0);
             const editor = ctx.app.pages[handle.id].editor;
             ctx.expect(await editor.app.isLoaded).toBe(false);
-            const state = await editor.evaluate("() => { const element = document.querySelector('#state'); return { visible: element.classList.contains('show'), text: element.innerText.trim() }; }");
+            const state = await editor.evaluate("() => { const element = document.querySelector('#message'); return { visible: !element.hidden, text: document.querySelector('#message-title').textContent }; }");
             ctx.expect(state.visible).toBe(true);
-            ctx.expect(state.text === "This deck has no slides.").toBe(false);
+            ctx.expect(state.text).toBe("Could not open this file.");
         } finally {
             await closePublishedSample(ctx, handle);
         }
