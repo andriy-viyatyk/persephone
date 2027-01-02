@@ -94,7 +94,7 @@ export default [
             ctx.expect(view.prompts.join(" ")).toContain("Please edit the sample note.");
             ctx.expect(view.prompts.join(" ")).toContain("Find the second needle phrase.");
             ctx.expect(view.answers.join(" ")).toContain("The second needle phrase is in this synthetic answer.");
-            ctx.expect(view.meta.some(({ text }) => text.includes("turns 2"))).toBe(true);
+            ctx.expect(view.meta.some(({ text }) => text.includes("Turns 2"))).toBe(true);
             ctx.expect(view.meta.some(({ title }) => title === "Input 140\nOutput 50\nCache read 10\nCache write 5")).toBe(true);
 
             await handle.editor.click("#transcript details.tool > summary");
@@ -113,7 +113,7 @@ export default [
             ctx.expect(diff.added).toContain("new phrase");
             ctx.expect(diff.removed).toContain("old phrase");
             const toolResult = await handle.editor.evaluate(
-                "() => [...document.querySelectorAll('#transcript details.tool .out')].map((node) => node.textContent).join(' ')",
+                "() => [...document.querySelectorAll('#transcript details.tool .code')].map((node) => node.textContent).join(' ')",
             );
             ctx.expect(toolResult).toContain("Synthetic edit succeeded.");
             ctx.expect((await sessionView(handle.editor)).answers.join(" ")).toContain("The second needle phrase is in this synthetic answer.");
@@ -149,7 +149,7 @@ export default [
             ctx.expect(view.prompts.join(" ")).toContain("Second synthetic Codex prompt.");
             ctx.expect(view.answers.join(" ")).toContain("First synthetic Codex answer.");
             ctx.expect(view.answers.join(" ")).toContain("Second synthetic Codex answer.");
-            ctx.expect(view.meta.some(({ text }) => text.includes("turns 2"))).toBe(true);
+            ctx.expect(view.meta.some(({ text }) => text.includes("Turns 2"))).toBe(true);
             ctx.expect(view.meta.some(({ title }) => title === "Input 160\nOutput 30\nCache read 0\nCache write 0")).toBe(true);
         } finally {
             await closePublishedSample(ctx, handle);
@@ -199,7 +199,7 @@ export default [
                 async () => {
                     try {
                         return await handle.editor.evaluate(
-                            "() => ({hits:document.querySelectorAll('#outline .ot.hit').length,info:document.querySelector('#findInfo')?.textContent,marks:document.querySelectorAll('#transcript mark').length})",
+                            "() => ({hits:document.querySelectorAll('#outline [data-hit]').length,info:document.querySelector('#findInfo')?.textContent,marks:CSS.highlights.get('log-find')?.size || 0})",
                         );
                     } catch {
                         return null;
