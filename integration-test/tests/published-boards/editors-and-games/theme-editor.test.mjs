@@ -235,6 +235,92 @@ export default [
         }
     }, requiresPublishedBoard),
 
+    test("makes a light theme from a dark one that can be read, and takes it back", async (ctx) => {
+        let handle;
+        let originalTheme;
+        let originalCustomIds;
+        try {
+            handle = await openPublishedBoard(ctx, "theme-editor");
+            ({ originalTheme, originalCustomIds } = await readThemeState(ctx));
+            await waitForThemeEditor(ctx, handle.id);
+            const editor = handle.editor;
+            await setBaseColors(editor);
+            // Colors for a dark background: the theme keeps their hue and makes them dark enough for a light one.
+            await editor.app.setBaseColor("link", "#5dade2");
+            await editor.app.setBaseColor("warning", "gold");
+            ctx.expect((await editor.app.draft).base.warning).toBe("#ffd700"); // Persephone reads no names
+
+            const result = await editor.app.randomize({ mode: "light" });
+            ctx.expect(result.accepted).toBe(true);
+            ctx.expect((await editor.app.derived).isDark).toBe(false);
+            const contrast = await editor.app.contrast;
+            ctx.expect(contrast["misc-link/bg-default"].meetsAA).toBe(true);
+            ctx.expect(contrast["warning-text/bg-default"].meetsAA).toBe(true);
+
+            ctx.expect(await editor.app.undo()).toBe(true);
+            const { base } = await editor.app.draft;
+            ctx.expect(base.background).toBe("#101820");
+            ctx.expect(base.link).toBe("#5dade2");
+            ctx.expect(base.warning).toBe("#ffd700");
+        } finally {
+            await cleanupThemeEditor(ctx, handle, undefined, originalTheme, originalCustomIds);
+        }
+    }, requiresPublishedBoard),
+
+    test("offers the colors that Persephone has, and applies a variant", async (ctx) => {
+        let handle;
+        let originalTheme;
+        let originalCustomIds;
+        try {
+            handle = await openPublishedBoard(ctx, "theme-editor");
+            ({ originalTheme, originalCustomIds } = await readThemeState(ctx));
+            await waitForThemeEditor(ctx, handle.id);
+            const editor = handle.editor;
+            const { colors } = await ctx.call("themes.get", ["persephone"], { maxLength: 1000000 });
+            const keys = await editor.app.overrideKeys;
+            ctx.expect(keys.filter((key) => key.startsWith("--color-")).sort().join()).toBe(Object.keys(colors).sort().join());
+
+            await editor.app.setView("variants");
+            await ctx.waitFor(async () => (await editor.app.variants)?.length, (count) => count === 100);
+            await editor.click('[data-name="variant-4"]');
+            const variant = (await editor.app.variants)[3];
+            await ctx.waitFor(async () => (await ctx.app.themes.current).colors["--color-bg-default"], (color) => color === variant.colors.background);
+            ctx.expect((await editor.app.draft).base.accent).toBe(variant.colors.accent);
+        } finally {
+            await cleanupThemeEditor(ctx, handle, undefined, originalTheme, originalCustomIds);
+        }
+    }, requiresPublishedBoard),
+
+    test("picks a color on its button, and takes it back with Ctrl+Z", async (ctx) => {
+        let handle;
+        let originalTheme;
+        let originalCustomIds;
+        try {
+            handle = await openPublishedBoard(ctx, "theme-editor");
+            ({ originalTheme, originalCustomIds } = await readThemeState(ctx));
+            await waitForThemeEditor(ctx, handle.id);
+            const editor = handle.editor;
+            await setBaseColors(editor);
+
+            await editor.click('[data-name="well-accent"]');
+            await editor.type('[data-name="color-value"]', "rgb(230, 126, 34)");
+            await ctx.waitFor(async () => (await editor.app.draft).base.accent, (color) => color === "#e67e22");
+            // Near the corner at the top right a color is almost as strong as it can be.
+            await editor.click('[data-name="color-area"]', { position: { x: 219, y: 5 } });
+            await ctx.waitFor(async () => (await editor.app.draft).base.accent, (color) => color !== "#e67e22");
+            const picked = (await editor.app.draft).base.accent;
+            const [red, , blue] = picked.match(/[\da-f]{2}/g).map((pair) => parseInt(pair, 16));
+            ctx.expect(red > 240 && blue < 20).toBe(true);
+
+            await editor.pressKey("Control+z");
+            await ctx.waitFor(async () => (await editor.app.draft).base.accent, (color) => color !== picked); // how far depends on how quickly the changes came
+            await editor.pressKey("Escape");
+            ctx.expect(await editor.evaluate("() => document.querySelector('[data-name=\"color-area\"]') === null")).toBe(true);
+        } finally {
+            await cleanupThemeEditor(ctx, handle, undefined, originalTheme, originalCustomIds);
+        }
+    }, requiresPublishedBoard),
+
     test("opens from the theme.edit capability", async (ctx) => {
         let handle;
         let root;
