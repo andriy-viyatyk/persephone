@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { samePath } from "../../helpers/path-comparison.mjs";
@@ -162,11 +162,11 @@ export default [
             );
             await waitForModel(ctx, handle.editor);
             const previewCount = await ctx.waitFor(
-                () => handle.editor.evaluate("() => document.querySelectorAll('#playlist-preview-list li').length"),
+                () => handle.editor.evaluate("() => document.querySelectorAll('.pk-dialog .pk-list-item').length"),
                 (count) => count === 2,
             );
             ctx.expect(previewCount).toBe(2);
-            await handle.editor.click("#playlist-import-play");
+            await handle.editor.click('[data-name="playlist-play"]');
 
             const app = handle.editor.app;
             const first = await ctx.waitFor(
@@ -241,6 +241,55 @@ export default [
             const searched = await app.listTracks({ text: "Violet Hor", limit: 10 });
             ctx.expect(searched.total).toBe(1);
             ctx.expect(searched.items[0].id).toBe("synthetic-violet");
+        } finally {
+            await closePublishedSample(ctx, handle);
+        }
+    }, requiresPublishedBoard),
+    test("browses the catalog panel, plays a track from the list and rates it", async (ctx) => {
+        const folder = "boards-samples/audio-player/panel/";
+        const tracks = [
+            { id: "synthetic-cedar", title: "Cedar Road", artist: "Aster Vale", category: "Ambient/Drone" },
+            { id: "synthetic-copper", title: "Copper Sky", artist: "Aster Vale", category: "Ambient/Piano" },
+            { id: "synthetic-harbour", title: "Harbour", artist: "Northern Loop", category: "Jazz" },
+        ];
+        for (const track of tracks) {
+            track.href = await writeFixture(ctx, `${folder}${track.id}.wav`, createWavBuffer(30));
+        }
+        const catalogPath = await writeFixture(
+            ctx,
+            `${folder}panel.music.link.json`,
+            JSON.stringify({ type: "link-editor", links: tracks, state: {} }, null, 2) + "\n",
+        );
+        let handle;
+        try {
+            handle = await openPublishedSample(ctx, "audio-player", "audio-player/panel/panel.music.link.json");
+            await waitForModel(ctx, handle.editor);
+            const { editor } = handle;
+            const listed = () => editor.evaluate(
+                "() => [...document.querySelectorAll('#catalog-list .pk-list-label')].map((label) => label.textContent).sort()",
+            );
+            await ctx.waitFor(listed, (titles) => titles?.length === 3);
+
+            // A search of the panel opens the branches around what it finds.
+            await editor.type('[data-name="catalog-panel-filter"]', "piano");
+            await editor.click('[data-name="category:Ambient/Piano"]');
+            ctx.expect(await ctx.waitFor(listed, (titles) => titles?.length === 1)).toEqual(["Copper Sky"]);
+            await editor.click('[data-name="category:Ambient"]');
+            ctx.expect(await ctx.waitFor(listed, (titles) => titles?.length === 2)).toEqual(["Cedar Road", "Copper Sky"]);
+
+            await editor.click("#catalog-list .pk-list-label", { nth: 1 });
+            const playing = await ctx.waitFor(
+                () => editor.app.getNowPlaying(),
+                (state) => state !== null && samePath(state.href, tracks[1].href) && state.position > 0,
+            );
+            ctx.expect(playing.mode).toBe("catalog");
+            await editor.app.pause();
+
+            await editor.click("#catalog-list [data-playing] .rating-star", { nth: 3 });
+            await ctx.waitFor(
+                async () => JSON.parse(await readFile(catalogPath, "utf8")).links[1].rating,
+                (rating) => rating === 4,
+            );
         } finally {
             await closePublishedSample(ctx, handle);
         }
