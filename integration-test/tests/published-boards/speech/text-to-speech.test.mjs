@@ -19,21 +19,60 @@ export default [
         try {
             handle = await openPublishedBoard(ctx, "text-to-speech");
             const state = await waitForDom(ctx, handle.editor, `() => ({
-                status: document.querySelector('#status')?.textContent?.trim(),
-                installHidden: document.querySelector('#install')?.hidden,
-                controls: ['#speak', '#language', '#voice'].map(selector => {
-                    const element = document.querySelector(selector);
-                    return Boolean(element && !element.hidden && element.getClientRects().length);
-                })
-            })`, (value) => value?.status === NOT_READY_TEXT
-                && value.installHidden === false && value.controls?.length === 3);
-            ctx.expect(state.status).toBe(NOT_READY_TEXT);
-            ctx.expect(state.controls).toEqual([true, true, true]);
+                setup: document.querySelector('#setup')?.hidden === false && document.querySelector('#setup-text')?.textContent,
+                engine: document.querySelector('#engine-text')?.textContent,
+                install: document.querySelector('#install')?.disabled === false,
+                speak: document.querySelector('#speak')?.disabled,
+                controls: ['[data-name="language"]', '[data-name="voice"]', '#speed', '#volume'].map(selector =>
+                    Boolean(document.querySelector(selector)?.getClientRects().length)),
+            })`, (value) => value?.setup === NOT_READY_TEXT);
+            ctx.expect(state.engine).toContain("Not installed");
+            ctx.expect(state.install).toBe(true);
+            ctx.expect(state.speak).toBe(true);
+            ctx.expect(state.controls).toEqual([true, true, true, true]);
         } finally {
             await closePublishedSample(ctx, handle);
         }
     // "windows": the board's runtime installer supports Windows x64 only; on Linux it says so instead.
     }, { requires: [...requiresPublishedBoard.requires, "windows"] }),
+
+    test("has a sample text for every language of the service, and keeps the volume", async (ctx) => {
+        let handle;
+        try {
+            handle = await openPublishedBoard(ctx, "text-to-speech");
+            await waitForDom(ctx, handle.editor, "() => document.querySelector('#engine-text')?.textContent", Boolean);
+            const { message } = await readChannel(ctx, handle.editor, { type: "describe" });
+            const samples = await handle.editor.evaluate("async () => (await import('./src/samples.js')).samples");
+            ctx.expect(Object.keys(samples).sort()).toEqual([...message.languages].sort());
+            ctx.expect(Object.values(samples).every((text) => text.includes("45"))).toBe(true);
+
+            const volume = await handle.editor.evaluate(`async () => {
+                const slider = document.querySelector('#volume');
+                slider.value = 2.5;
+                slider.dispatchEvent(new Event('input'));
+                slider.dispatchEvent(new Event('change'));
+                return document.querySelector('#volume-value').textContent;
+            }`);
+            ctx.expect(volume).toBe("250%");
+            await handle.editor.reload();
+            await waitForDom(ctx, handle.editor, "() => document.querySelector('#volume-value')?.textContent", (value) => value === "250%");
+        } finally {
+            await closePublishedSample(ctx, handle);
+        }
+    }, requiresPublishedBoard),
+
+    test("shows the license of the voices", async (ctx) => {
+        let handle;
+        try {
+            handle = await openPublishedBoard(ctx, "text-to-speech");
+            await waitForDom(ctx, handle.editor, "() => document.querySelector('#engine-text')?.textContent", Boolean);
+            await handle.editor.click("#licenses");
+            await waitForDom(ctx, handle.editor, "() => document.querySelector('.ts-license')?.textContent.slice(0, 200)",
+                (text) => text?.includes("Open RAIL-M License"));
+        } finally {
+            await closePublishedSample(ctx, handle);
+        }
+    }, requiresPublishedBoard),
 
     test("registers speech.synthesize and describes local voices", async (ctx) => {
         let handle;

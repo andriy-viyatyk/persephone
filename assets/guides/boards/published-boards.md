@@ -134,8 +134,7 @@ See the [Scripting API Reference](../scripting/api/app-proc-and-boards.md#boards
 
 A `board-manifest.json` can declare `"retiredInAppVersion": "5.0.26"` to hide a catalog board from
 search and install offers in that Persephone version and newer; earlier versions still offer it. An
-installed copy keeps working, and Board Info still manages its versions. Terminal was retired this
-way when it became a built-in board in 5.0.26.
+installed copy keeps working, and Board Info still manages its versions.
 
 ---
 
