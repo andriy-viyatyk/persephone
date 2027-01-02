@@ -6,7 +6,7 @@
 
 [![Persephone MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/andriy-viyatyk/persephone/badges/score.svg)](https://glama.ai/mcp/servers/andriy-viyatyk/persephone)
 
-![Demo Video](https://github.com/user-attachments/assets/4ce53cd9-62b9-4a03-b59a-f92e3f877bf2)
+![Demo Video](https://github.com/user-attachments/assets/1cf1d8e1-9837-4ce2-a206-51b56d91db1c)
 
 ## One viewer for everything
 
